@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 45,
-    "techLeadReportsCount": 264,
+    "techLeadReportsCount": 265,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 65,
@@ -552,6 +552,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-11-28",
+      "phaseOrStory": "ACTION_ITEM-32.3",
+      "reportFile": "2026-11-28-action-item-32-3-gates-e2e-and-prehydration-fix-tech-lead-report.md",
+      "domain": "gates-ui-prehydration-e2e (bugfix)",
+      "summary": "Remove hardcoded fallback workspace UUID 404 before workspace hydration in useGatesAdaptiveHumanReview and re-select ws-gates-e2e after reloadColdFromPg in 06-gates E2E."
+    },
     {
       "date": "2026-11-28",
       "phaseOrStory": "ACTION_ITEM-32.2",

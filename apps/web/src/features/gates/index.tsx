@@ -5,6 +5,7 @@ import { resolveGlobalScopeLabel } from "../../components/platformSetupWorkspace
 import { useShellNavigation } from "../../components/ShellContainer";
 import { resolveEffectiveWorkspaceId } from "../../components/shellScopeOptions";
 import { useI18n } from "../../i18n";
+import { useAuthSessionStore } from "../../stores/authSessionStore";
 import {
   type AlertFeedback,
   type AlertFeedbackInput,
@@ -15,11 +16,12 @@ import { GatesAdaptiveHumanReviewSection } from "./GatesAdaptiveHumanReviewSecti
 export function GatesFeaturePanel() {
   const { dictionary, isFr } = useI18n();
   const gatesPanel = dictionary.featureCockpitGates.gates.panel;
-  const { workspaces, scopes } = usePlatformSetup();
+  const { workspaces, scopes, isInitialLoading } = usePlatformSetup();
   const { activeScopeId, navigateToRoute } = useShellNavigation();
+  const authEmail = useAuthSessionStore((s) => s.email);
   const activeScopeNode = scopes.find((s) => s.id === activeScopeId);
-  const resolvedWsId = resolveEffectiveWorkspaceId(activeScopeId, workspaces);
-  const activeWorkspace = workspaces.find((w) => w.workspaceId === resolvedWsId) ?? workspaces[0];
+  const resolvedWsId = resolveEffectiveWorkspaceId(activeScopeId, workspaces, authEmail);
+  const activeWorkspace = workspaces.find((w) => w.workspaceId === resolvedWsId);
 
   const [actionFeedback, setActionFeedbackRaw] = useState<AlertFeedback | null>(null);
   const setActionFeedback = useCallback((next: AlertFeedbackInput) => {
@@ -61,6 +63,7 @@ export function GatesFeaturePanel() {
       {/* Dedicated Focus View: 4-block briefing, chunk validation, <15s guard & staged Jira */}
       <GatesAdaptiveHumanReviewSection
         activeWorkspaceId={activeWorkspace?.workspaceId}
+        isWorkspaceHydrating={isInitialLoading}
         isFr={isFr}
         onFeedback={setActionFeedback}
       />

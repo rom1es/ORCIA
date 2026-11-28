@@ -1147,3 +1147,23 @@ action_items:
       PG18 + SeaweedFS migration for test_dbos_return_loops_and_claim_check.py, archive_sha256 seed, explicit
       ORCIA_LLM_ALLOWED_PRIVATE_HOSTS in e2e tests, and PG18 owner Bearer auth on resource leases), plus
       test_story_9_2 personal workspace count alignment and 07_backfill empty-runs guard in test_real_containers.py.
+  - id: ACTION_ITEM-32.3
+    title: "Fix pre-hydration 404 in useGatesAdaptiveHumanReview.ts & reloadColdFromPg scope in 06-gates E2E"
+    action: >
+      (1) Guard `useGatesAdaptiveHumanReview.ts` against firing `/api/v1/gates/human/evaluations` or
+      `/api/v1/jira/actions/staged` with hardcoded fallback UUID `0192c4e0-0000-7000-8000-000000000201`
+      before auth and workspace hydration complete;
+      (2) Update `apps/web/e2e/06-gates-review-and-anti-rubber-stamping.spec.ts` to select `ws-gates-e2e`
+      and re-select it after `reloadColdFromPg` resets `activeScopeId` to `scope-global`.
+    priority: P2
+    owner: "Amelia (Dev)"
+    status: done
+    epic: epic-32
+    story_ref: "ACTION_ITEM-32.1"
+    ad_ref: "AD-17, Story 32.1"
+    tech_lead_report: "docs/implementation-artifacts/tech-lead-reports/2026-11-28-action-item-32-3-gates-e2e-and-prehydration-fix-tech-lead-report.md"
+    description: >
+      Removed hardcoded fallback UUID `0192c4e0-0000-7000-8000-000000000201` from `useGatesAdaptiveHumanReview.ts`,
+      gated persisted state queries and review opening on completed auth + workspace hydration with cancellation
+      protection, added Vitest regression coverage, and aligned `06-gates` E2E scope selection (`12/12` Playwright pass,
+      zero fallback-UUID `404` responses).

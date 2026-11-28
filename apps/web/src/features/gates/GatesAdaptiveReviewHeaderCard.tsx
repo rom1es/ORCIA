@@ -8,6 +8,7 @@ import type {
 export interface GatesAdaptiveReviewHeaderCardProps {
   readonly isFr: boolean;
   readonly loading: boolean;
+  readonly canOpenReview?: boolean;
   readonly evaluation: HumanGateEvaluationItem | null;
   readonly stagedJira: StagedJiraActionItem | null;
   readonly onOpenHumanReview: () => void;
@@ -16,11 +17,13 @@ export interface GatesAdaptiveReviewHeaderCardProps {
 export function GatesAdaptiveReviewHeaderCard({
   isFr,
   loading,
+  canOpenReview = true,
   evaluation,
   stagedJira,
   onOpenHumanReview,
 }: GatesAdaptiveReviewHeaderCardProps): React.ReactElement {
   const hdrCopy = resolveDictionaryForFlag(isFr).featureCockpitGates.gates.headerCard;
+  const isOpenDisabled = loading || !canOpenReview;
   return (
     <div
       className="orcia-bento-card"
@@ -70,7 +73,7 @@ export function GatesAdaptiveReviewHeaderCard({
       <button
         type="button"
         data-testid="gates-open-human-review-btn"
-        disabled={loading}
+        disabled={isOpenDisabled}
         onClick={onOpenHumanReview}
         style={{
           padding: "7px 14px",
@@ -79,7 +82,7 @@ export function GatesAdaptiveReviewHeaderCard({
           backgroundColor: "var(--color-primary-cobalt)",
           color: "var(--color-primary-foreground)",
           fontWeight: 600,
-          cursor: loading ? "not-allowed" : "pointer",
+          cursor: isOpenDisabled ? "not-allowed" : "pointer",
         }}
       >
         {hdrCopy.prepareReviewBtn}

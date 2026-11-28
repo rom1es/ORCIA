@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-25-2026 09:10
-last_updated: 11-26-2026 21:02
+last_updated: 11-28-2026 12:05
 project: ORCIA
 project_key: NOKEY
 tracking_system: file-system
@@ -528,21 +528,3 @@ action_items:
     description: >
       Deferred explicitly in Epic 31 Grill Decisions (D2/R2). Epic 31 enforces single-truth WORKSPACE-only pack
       activation; automated template propagation for newly provisioned workspaces is tracked under ACTION_ITEM-31.2.
-  - id: ACTION_ITEM-32.3
-    title: "Fix pre-hydration 404 in useGatesAdaptiveHumanReview.ts & reloadColdFromPg scope in 06-gates E2E"
-    action: >
-      (1) Guard `useGatesAdaptiveHumanReview.ts` against firing `/api/v1/workspaces/{fallback}/gates` with fallback
-      UUID `0192c4e0-0000-7000-8000-000000000201` before workspace hydration completes;
-      (2) Update `apps/web/e2e/06-gates-review-and-anti-rubber-stamping.spec.ts` `reloadColdFromPg` flow to re-select
-      the target workspace scope after `localStorage.clear()` resets `activeScopeId` to `scope-global`.
-    priority: P2
-    owner: "Amelia (Dev)"
-    status: open
-    epic: epic-32
-    story_ref: "ACTION_ITEM-32.1"
-    ad_ref: "AD-17, Story 32.1"
-    description: >
-      Pre-existing frontend/E2E bug surfaced during ACTION_ITEM-32.1 (`06-gates-review-and-anti-rubber-stamping.spec.ts`).
-      `apps/web/src/features/gates/useGatesAdaptiveHumanReview.ts:30` falls back to hardcoded demo UUID
-      `0192c4e0-0000-7000-8000-000000000201` on initial render before workspace hydration, emitting an unguarded `404`
-      when E2E creates its own workspace, and `reloadColdFromPg` clears `localStorage` without re-selecting the workspace.

@@ -6,6 +6,7 @@ import { resetDay0 } from "./support/day0";
 import { createFirstAdminViaUi } from "./support/firstAdmin";
 import { createBuAndTeamViaUi, createWorkspaceViaUi } from "./support/orgAndWorkspace";
 import { apiGet, apiPost, reloadColdFromPg } from "./support/typedApiRequest";
+import { selectWorkspaceInSidebar } from "./support/workspaceAndCatalogHelpers";
 
 /**
  * TEST-05 · 06 — Gates tri-modales (UJ-6, Epic 4, FR-6/FR-18/FR-19).
@@ -27,13 +28,23 @@ test.describe("TEST-05 · 06 — Gates : briefing de revue et anti-rubber-stampi
     resetDay0();
     await createFirstAdminViaUi(page);
     await createBuAndTeamViaUi(page);
-    await createWorkspaceViaUi(page, "Espace Gates E2E", "ws-gates-e2e");
+    const ws = await createWorkspaceViaUi(page, "Espace Gates E2E", "ws-gates-e2e");
 
     const serverErrors = watchApiServerErrors(page);
+    const fallbackUuid404s: string[] = [];
+    page.on("response", (res) => {
+      if (
+        res.status() === 404 &&
+        res.url().includes("0192c4e0-0000-7000-8000-000000000201")
+      ) {
+        fallbackUuid404s.push(`${res.status()} ${res.url()}`);
+      }
+    });
     await page.goto("/gates");
     await expect(page.getByTestId("gates-adaptive-human-review-section")).toBeVisible({
       timeout: 30000,
     });
+    await selectWorkspaceInSidebar(page, { workspaceId: ws.id, workspaceName: ws.name });
 
     // 1. Préparer la revue humaine (4 blocs + sections > 1 000 mots + action Jira STAGED)
     await page.getByTestId("gates-open-human-review-btn").click();
@@ -136,6 +147,9 @@ test.describe("TEST-05 · 06 — Gates : briefing de revue et anti-rubber-stampi
 
     // 7. Survie au F5 à froid après éviction RAM + purge du stockage navigateur
     await reloadColdFromPg(page);
+    // Clearing localStorage resets activeScopeId to scope-global (personal workspace);
+    // re-select ws-gates-e2e to verify real PG18 persistence for that workspace.
+    await selectWorkspaceInSidebar(page, { workspaceId: ws.id, workspaceName: ws.name });
     await expect(page.getByTestId("gates-human-evaluation-status-badge")).toHaveAttribute(
       "data-status",
       "PASS",
@@ -159,6 +173,7 @@ test.describe("TEST-05 · 06 — Gates : briefing de revue et anti-rubber-stampi
       2,
       "approbations de découpages persistées dans chunk_approvals PG18",
     );
+    expect(fallbackUuid404s, fallbackUuid404s.join("\n")).toEqual([]);
     expect(serverErrors, serverErrors.join("\n")).toEqual([]);
   });
 });

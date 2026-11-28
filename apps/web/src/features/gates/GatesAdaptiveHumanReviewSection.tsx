@@ -12,12 +12,14 @@ import { useGatesAdaptiveHumanReview } from "./useGatesAdaptiveHumanReview";
 
 export interface GatesAdaptiveHumanReviewSectionProps {
   activeWorkspaceId?: string;
+  isWorkspaceHydrating?: boolean;
   isFr: boolean;
   onFeedback: (message: AlertFeedbackInput) => void;
 }
 
 export function GatesAdaptiveHumanReviewSection({
   activeWorkspaceId,
+  isWorkspaceHydrating = false,
   isFr,
   onFeedback,
 }: GatesAdaptiveHumanReviewSectionProps) {
@@ -27,6 +29,7 @@ export function GatesAdaptiveHumanReviewSection({
     evaluation,
     stagedJira,
     loading,
+    canOpenReview,
     challengeModalOpen,
     challengedSectionKey,
     setChallengeModalOpen,
@@ -34,7 +37,12 @@ export function GatesAdaptiveHumanReviewSection({
     handleInspectHypotheses,
     handleDecideChunk,
     handleFinalizeGate,
-  } = useGatesAdaptiveHumanReview({ activeWorkspaceId, isFr, onFeedback });
+  } = useGatesAdaptiveHumanReview({
+    activeWorkspaceId,
+    isWorkspaceHydrating,
+    isFr,
+    onFeedback,
+  });
 
   const briefingJson = (evaluation?.briefing_4blocks_jsonb ?? {}) as Record<
     string,
@@ -69,6 +77,7 @@ export function GatesAdaptiveHumanReviewSection({
       <GatesAdaptiveReviewHeaderCard
         isFr={isFr}
         loading={loading}
+        canOpenReview={canOpenReview}
         evaluation={evaluation}
         stagedJira={stagedJira}
         onOpenHumanReview={() => void handleOpenHumanReview()}

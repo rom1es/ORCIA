@@ -18,16 +18,19 @@ function buildLargeSectionText(prefix: string, phrase: string, count = 95): stri
 
 interface UseGatesAdaptiveHumanReviewArgs {
   readonly activeWorkspaceId?: string;
+  readonly isWorkspaceHydrating?: boolean;
   readonly isFr: boolean;
   readonly onFeedback: (message: AlertFeedbackInput) => void;
 }
 
 export function useGatesAdaptiveHumanReview({
   activeWorkspaceId,
+  isWorkspaceHydrating = false,
   isFr,
   onFeedback,
 }: UseGatesAdaptiveHumanReviewArgs) {
-  const workspaceId = activeWorkspaceId || "0192c4e0-0000-7000-8000-000000000201";
+  const workspaceId = activeWorkspaceId?.trim() ?? "";
+  const isWorkspaceReady = !isWorkspaceHydrating && workspaceId.length > 0;
   const locale = resolveLocaleForFlag(isFr);
   const reviewCopy = resolveDictionaryForFlag(isFr, locale).featureCockpitGates.gates.humanReview;
   const [evaluation, setEvaluation] = useState<HumanGateEvaluationItem | null>(null);
@@ -39,39 +42,60 @@ export function useGatesAdaptiveHumanReview({
   const isHydrating = useAuthSessionStore((s) => s.isHydrating);
   const accessToken = useAuthSessionStore((s) => s.accessToken);
 
-  const loadPersistedState = useCallback(async () => {
-    const client = createOrciaApiClient({ baseUrl: "", locale });
-    try {
-      const [evalRes, jiraRes] = await Promise.all([
-        client.listHumanGateEvaluations(workspaceId),
-        client.listStagedJiraActions(workspaceId),
-      ]);
-      setEvaluation(evalRes.evaluations[evalRes.evaluations.length - 1] ?? null);
-      setStagedJira(jiraRes.actions[jiraRes.actions.length - 1] ?? null);
-    } catch (err: unknown) {
-      const msg = err instanceof Error ? err.message : reviewCopy.loadErrorFallback;
-      onFeedback({
-        tone: "crimson",
-        message: formatI18nTemplate(reviewCopy.loadErrorBannerTemplate, { msg }),
-      });
-    }
-  }, [
-    workspaceId,
-    locale,
-    onFeedback,
-    reviewCopy.loadErrorBannerTemplate,
-    reviewCopy.loadErrorFallback,
-  ]);
+  const loadPersistedState = useCallback(
+    async (isCancelled?: () => boolean) => {
+      if (!workspaceId) {
+        return;
+      }
+      const client = createOrciaApiClient({ baseUrl: "", locale });
+      try {
+        const [evalRes, jiraRes] = await Promise.all([
+          client.listHumanGateEvaluations(workspaceId),
+          client.listStagedJiraActions(workspaceId),
+        ]);
+        if (isCancelled?.()) {
+          return;
+        }
+        setEvaluation(evalRes.evaluations[evalRes.evaluations.length - 1] ?? null);
+        setStagedJira(jiraRes.actions[jiraRes.actions.length - 1] ?? null);
+      } catch (err: unknown) {
+        if (isCancelled?.()) {
+          return;
+        }
+        const msg = err instanceof Error ? err.message : reviewCopy.loadErrorFallback;
+        onFeedback({
+          tone: "crimson",
+          message: formatI18nTemplate(reviewCopy.loadErrorBannerTemplate, { msg }),
+        });
+      }
+    },
+    [
+      workspaceId,
+      locale,
+      onFeedback,
+      reviewCopy.loadErrorBannerTemplate,
+      reviewCopy.loadErrorFallback,
+    ],
+  );
 
   useEffect(() => {
-    if (isHydrating) {
+    if (isHydrating || !isWorkspaceReady) {
+      setEvaluation(null);
+      setStagedJira(null);
       return;
     }
+    let cancelled = false;
     onFeedback(null);
-    void loadPersistedState();
-  }, [loadPersistedState, isHydrating, accessToken, onFeedback]);
+    void loadPersistedState(() => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [loadPersistedState, isHydrating, isWorkspaceReady, accessToken, onFeedback]);
 
   const handleOpenHumanReview = async () => {
+    if (!isWorkspaceReady) {
+      return;
+    }
     setLoading(true);
     const client = createOrciaApiClient({ baseUrl: "", locale });
     const runId = "0195f000-0000-7000-8000-000000000701";
@@ -203,6 +227,7 @@ export function useGatesAdaptiveHumanReview({
     evaluation,
     stagedJira,
     loading,
+    canOpenReview: isWorkspaceReady,
     challengeModalOpen,
     challengedSectionKey,
     setChallengeModalOpen,
