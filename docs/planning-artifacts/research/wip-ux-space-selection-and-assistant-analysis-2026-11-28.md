@@ -4,7 +4,7 @@
 - **Date**: `2026-11-28`
 - **Branch**: `wip/ux-space-selection-and-assistant-analysis` (from `622096c`)
 - **Perspectives**: `Sally (UX)` & `Winston (Architecture)`
-- **Context**: Consolidated findings from 10 interactive UI/UX and architecture review exchanges.
+- **Context**: Consolidated findings from 11 interactive UI/UX and architecture review exchanges.
 
 ---
 
@@ -31,6 +31,8 @@
 | `WIP-UX-17` | `Mes Espaces` vs `/ontology`: Two competing Glossary screens (`Glossaire métier →` button vs Tab 4 `Glossaire & Règles Métiers`) + empty `"Équipe ()"` badge | UX Duplication + Bug | High | Track C / A |
 | `WIP-UX-18` | `Mes Espaces` tabs: Rename `"Documents & Sources"` → `"Sources"` and `"Livrables & Artefacts"` → `"Livrables"` | UX Copy | Low | Track A |
 | `WIP-UX-19` | `Mes Espaces` (`Vue d'ensemble`): `+ Demander une adaptation pour cet espace` blindly inserts a hardcoded dummy `RULE_FRESHNESS_DRIFT` waiver with zero runtime effect | Demo/Test Artifact + UX Confusion | High | Track C |
+| `WIP-UX-20` | `Mes Agents` → `Mon Assistant`: `"Utiliser dans Mon Assistant"` reuses old conversation & failed sends silently lose the user's prompt | Bug (P1) | High | Track A |
+| `WIP-UX-21` | `Mes Agents` / `Mon Assistant` / `Mes Espaces`: Raw English/UUID `"Pack 'orcia-docs' must be activated..."` dead-end & Pack activation buried in `Membres & Équipe` | UX Flow + Bug | High | Track A / C |
 
 ---
 
@@ -229,13 +231,26 @@
 
 ---
 
-## 10. Suggested Remediation Tracks
+## 10. `WIP-UX-20` & `WIP-UX-21` — Agent Handoff, Lost Prompt on Error & Pack Activation Dead-End
+
+### `WIP-UX-20` — Bug (P1): `"Utiliser dans Mon Assistant"` reuses old thread & failed turn wipes typed prompt
+- **Old thread reused**: `apps/web/src/features/catalog/index.tsx#L210-L213` (`onUseAgentInAssistant`) only calls `writeAssistantPrefillPrompt(\`${agent.handle} \`)` + `navigateToRoute("/assistant")` without starting a new thread (`threads.startNewThread()`), resetting stream state, or switching to `Discussion active`.
+- **Typed prompt disappears on error**: `AssistantSpeedSelectorAndStreamView.tsx#L114` clears the input (`st.setPromptText("")`) immediately on submit. When the backend rejects the turn, `isGenerating` resets to `false`, so `apps/web/src/features/inbox/index.tsx#L199-L203` evaluates `hideDuplicateCompletedStream = (!isGenerating && activeConversation.turns.length > 0)` as **`true`** — hiding the newly submitted user bubble completely while leaving the composer empty.
+- **Fix**: `onUseAgentInAssistant` / `onUseSkillInAssistant` must start a fresh conversation on `Discussion active`; on any turn failure, never hide the failed user message (render failed bubble + `"Réessayer"` OR restore the prompt into the composer).
+
+### `WIP-UX-21` — UX Flow + Bug: Unclear Pack-activation error & hidden activation UI
+- **Root cause**: `redacteur-documentation-orcia` belongs to pack `orcia-docs`. New workspaces (e.g. `BEST-PROJECT`) start with 0 active packs, and `packages/orcia-core/src/orcia_core/packs/_internal/_sql_workspace_pack_views.py#L229` raises raw English + raw UUID: `Pack 'orcia-docs' must be activated in workspace '<uuid>' before execution.` Meanwhile `Mes Agents` (`catalog/index.tsx`) ignores workspace pack activation and offers `"Utiliser dans Mon Assistant"` anyway, and the Pack activation toggle (`<WorkspacePacksTabSection />`) is hidden at the bottom of `Mes Espaces` → **Tab 5 `Membres & Équipe`** (`apps/web/src/features/workspaces/WorkspaceMembersAndSettingsTab.tsx#L204`).
+- **Fix**: (1) Translate the error cleanly in French using the **workspace name** (never raw UUID) with an inline 1-click CTA **`Activer le pack « orcia-docs » dans <Espace>`** (or role-blocker notice per `WIP-UX-12`); (2) Show workspace pack activation status in `Mes Agents`; (3) Move `<WorkspacePacksTabSection />` out of `Membres & Équipe` into a clearly named `Packs` or `Paramètres & Packs` tab/section.
+
+---
+
+## 11. Suggested Remediation Tracks
 
 - **Track A — Quick-Win Fixes** (independent, low risk):
-  - `WIP-UX-05`, `WIP-UX-08`, `WIP-UX-09` (tab-gating), `WIP-UX-14` (gate `buildAssistantCitationCardPreview` strictly on real server evidence / explicit artifact & stop duplicating raw text wall), `WIP-UX-03d` (`/org-units` privacy filter), `WIP-UX-04` (modal badge/heading), `WIP-UX-11` (temp password banner spacing/flex), `WIP-UX-12` immediate bug fixes (gate admin PII with `canConfigurePlatform`, fix `X/N` count & row layout), `WIP-UX-17` micro-bug (`"Équipe ()"`), and `WIP-UX-18` (rename `"Sources"` & `"Livrables"`).
+  - `WIP-UX-05`, `WIP-UX-08`, `WIP-UX-09` (tab-gating), `WIP-UX-14` (gate `buildAssistantCitationCardPreview` strictly on real server evidence / explicit artifact & stop duplicating raw text wall), `WIP-UX-20` (start new thread on `"Utiliser dans Mon Assistant"` + preserve/restore user prompt on turn error), `WIP-UX-21` (human-readable French pack error with workspace name instead of UUID), `WIP-UX-03d` (`/org-units` privacy filter), `WIP-UX-04` (modal badge/heading), `WIP-UX-11` (temp password banner spacing/flex), `WIP-UX-12` immediate bug fixes (gate admin PII with `canConfigurePlatform`, fix `X/N` count & row layout), `WIP-UX-17` micro-bug (`"Équipe ()"`), and `WIP-UX-18` (rename `"Sources"` & `"Livrables"`).
 - **Track B — AI Capabilities & Assistant Status UX**:
   - `WIP-UX-07` (Gemini native / Ollama tool-calling presets & Admin override toggle) + `WIP-UX-06` (clearer status messaging).
 - **Track C — Product / UX Redesign** (recommend `/grill-me` or `bmad-correct-course` first):
-  - `WIP-UX-01` (sidebar vs contextual space selection), `WIP-UX-02` (lifecycle phase), `WIP-UX-03` (`Privé` vs `Confidentiel` + `ACTION_ITEM-28.1`), `WIP-UX-09` (3-tab views vs left rail), `WIP-UX-12` (role-personalized checklists + cross-role prerequisite pattern), `WIP-UX-13` (remove redundant Quick Access cards & inline Process Launch bar from Cockpit + update E2E `19-orchestration*`), `WIP-UX-14` + `WIP-UX-15` (Master-Detail `Dossiers` view with folder conversations + inline message-bubble citations/opt-in process CTA), `WIP-UX-16` (separate `"Mes Espaces"` page header / `+ Nouvel espace` from selected space card), `WIP-UX-17` (eliminate dual Glossary split-brain between `/ontology` and Tab 4), and `WIP-UX-19` (remove dummy waiver button; make waivers strictly contextual to real drift/conflicts with runtime enforcement & revoke).
+  - `WIP-UX-01` (sidebar vs contextual space selection), `WIP-UX-02` (lifecycle phase), `WIP-UX-03` (`Privé` vs `Confidentiel` + `ACTION_ITEM-28.1`), `WIP-UX-09` (3-tab views vs left rail), `WIP-UX-12` (role-personalized checklists + cross-role prerequisite pattern), `WIP-UX-13` (remove redundant Quick Access cards & inline Process Launch bar from Cockpit + update E2E `19-orchestration*`), `WIP-UX-14` + `WIP-UX-15` (Master-Detail `Dossiers` view with folder conversations + inline message-bubble citations/opt-in process CTA), `WIP-UX-16` (separate `"Mes Espaces"` page header / `+ Nouvel espace` from selected space card), `WIP-UX-17` (eliminate dual Glossary split-brain between `/ontology` and Tab 4), `WIP-UX-19` (remove dummy waiver button; make waivers strictly contextual to real drift/conflicts with runtime enforcement & revoke), and `WIP-UX-21` (inline 1-click pack activation from error/`Mes Agents` & relocate `<WorkspacePacksTabSection />` out of `Membres & Équipe`).
 - **Track D — Dedicated Post-Merge Scrub PR (`WIP-UX-10`)**:
   - Replace all `BGPN`, `MonCompte`, `DS3C` (and `mon-compte` codename / optional UI label) across code, packs, tests, specs, and docs, regenerate site catalog (`pnpm site:sync && pnpm site:check`), and verify `git grep -iE` + `git ls-files` return 0 matches.
