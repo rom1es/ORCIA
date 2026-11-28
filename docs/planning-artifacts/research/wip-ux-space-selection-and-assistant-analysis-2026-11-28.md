@@ -4,7 +4,7 @@
 - **Date**: `2026-11-28`
 - **Branch**: `wip/ux-space-selection-and-assistant-analysis` (from `622096c`)
 - **Perspectives**: `Sally (UX)` & `Winston (Architecture)`
-- **Context**: Consolidated findings from 5 interactive UI/UX and architecture review exchanges.
+- **Context**: Consolidated findings from 6 interactive UI/UX and architecture review exchanges.
 
 ---
 
@@ -21,6 +21,7 @@
 | `WIP-UX-07` | `Mon Assistant`: `Le modèle IA actif ne prend pas en charge les outils de l'espace` + `Rapide` lock | Capability Detection + UX Copy | High | Track B |
 | `WIP-UX-08` | `Mon Assistant`: `+ Nouvelle conversation` click does nothing / stuck draft bubble | Bug | High (P1) | Track A |
 | `WIP-UX-09` | `Mon Assistant`: All 3 tabs keep rendering full Conversation canvas | Bug / UX Layout | High | Track A / C |
+| `WIP-UX-10` | Repo-wide confidentiality scrub (`BGPN`, `MonCompte`, `DS3C` + `mon-compte` codename) — zero `grep` constraint | Hygiene / Scrub | High | Track D |
 
 ---
 
@@ -126,19 +127,33 @@
 
 ---
 
-## 6. Suggested Remediation Tracks
+## 6. `WIP-UX-10` — Full-Repository Confidentiality Scrub (Zero-`grep` Constraint)
+
+### Verified Repo-Wide Inventory (`git ls-files` / `git grep -i`)
+- **Exact terms (`bgpn` | `moncompte` | `ds3c`)**: **22 tracked files** (`75` occurrences total); **0 Alembic migrations** (`infra/migrations/`):
+  - `bgpn`: 6 files, 10 occurrences — **0 production code files** (only tech-lead reports, `sprint-change-proposal-2026-11-24-epic-29`, `scripts/tlr_index_legacy.json`, and generated `tech-lead-reports/README.md`, `apps/web/src/generated/orciaSiteManifest.ts`, `docs/site-catalog/index.html`).
+  - `moncompte`: 6 files, 28 occurrences — **0 production code files** (unit/frontend tests + 2 tech-lead reports).
+  - `ds3c`: 11 files, 37 occurrences — **1 production UI file** (`apps/web/src/i18n/locales/feature_admin_catalog_settings_labels_fr.ts#L72-L73`: `"GitLab DS3C"`, `"https://gitlab.ds3c.internal"`), 6 test files (`apps/web/src/__tests__/story-17-2*`, `story-18-1*`, `packages/ui/src/__tests__/searchable-select.test.tsx`, `tests/integration/api/test_story_17_2*`, `tests/unit/test_story_17_{2,3,4}*`), and 4 tech-lead reports.
+- **Variant split (`mon[-_ ]compte`)**: **123 files, 338 occurrences** fall into two distinct categories:
+  1. **Client project / SDLC pack codename (~30 files — must scrub)**: `packs/sdlc/workflows/vsm-mon-compte-idea-to-prod.yaml` (filename + content), `packs/sdlc/{apm.yml,pack.yaml,gates/hunter-prd-challenger.md}`, `packages/orcia-connectors/` (`_connectors_locales.py`, `adapters/atlassian_jira.py`, `adapters/git_provider.py` default `"mon-compte/crl-back"`, `bounded_workflow_models.py` `"MON-COMPTE"`), `apps/web/src/i18n/locales/process_catalog_{workflows,vsm_p2}_{en,fr}.ts`, `process_studio_ui_labels_{en,fr}.ts` (`"confluence://mon-compte/socle-architecture"`), E2E/unit tests (`20-process-studio-v2-finops-and-log-sink.spec.ts`, `story-24-1`, `autonomyTriggersAndWorkflowsV2Handlers.ts`), and `specs/` + `docs/`.
+  2. **Generic French UI label `"Mon Compte"` (= *"My Account"* profile menu, ~90 files — product decision)**: confirm whether to keep generic `"Mon Compte"` (scrubbing only `moncompte` + project codename `mon-compte`) OR rename the French profile menu label (e.g. `"Mon Profil"`), regenerate `openapi.json`, and rename 2 tech-lead report files (`17-4-*`, `20-3-*`) so even `"mon[-_ ]?compte"` returns 0 matches.
+
+### Hard Zero-`grep` Constraint — Pitfalls & Verification Protocol
+1. **Generated files (`R-CORE-11`)**: Never hand-edit `tech-lead-reports/README.md`, `apps/web/src/generated/orciaSiteManifest.ts`, or `docs/site-catalog/index.html`; edit source reports and `scripts/tlr_index_legacy.json`, then run `pnpm site:sync && pnpm site:check`.
+2. **Filenames**: Verify `git ls-files` as well as file contents (`packs/sdlc/workflows/vsm-mon-compte-idea-to-prod.yaml`, plus the 2 `tech-lead-reports/` filenames if `"Mon Compte"` UI labels are also scrubbed).
+3. **Self-referential trap**: This WIP doc itself contains the literal terms — redact or delete it once remediation completes before running the final `git grep -iE` zero-match check. Any permanent CI regression guard must use bracketed regex literals (`[b]gpn`, `[m]oncompte`, `[d]s3c`) so the guard itself never triggers `grep`.
+4. **Runtime DB & Git History**: `BGPN` / `MonCompte-Team` in local screenshots live in local PG18 rows (clear via `pnpm db:reset`); sanitizing git commit history requires a separate `git filter-repo` pass if desired.
+- **Execution timing**: Run as a **dedicated final scrub PR on `main` after the other active conversation merges**.
+
+---
+
+## 7. Suggested Remediation Tracks
 
 - **Track A — Quick-Win Fixes** (independent, low risk):
-  - `WIP-UX-05`: Scope `orcia.assistant_active_folder_id.v1` by `workspaceId`, reset on workspace switch / missing folder, and pass `activeFolder?.folderId ?? null` in `ensureThreadForTurn`.
-  - `WIP-UX-08`: Lift/reset `lastSubmittedPrompt`, `lastSubmittedFiles`, and `localStoppedFlag`, and reset tab, `activeThreadId`, and feedback in `onNewConversation`.
-  - `WIP-UX-09` (immediate fix): Gate `assistant-stream-card` strictly to `activeTabId === "active"`, render only the active tab's panel, and update saved empty-state copy.
-  - `WIP-UX-03d`: Exclude `PRIVATE_USER` and unauthorized `CONFIDENTIAL_RESTRICTED` workspaces from `GET /api/v1/org-units` `attached_workspaces`.
-  - `WIP-UX-04`: Remove redundant `workspace-active-scope-banner` and duplicate `<h2>` inside `<OrciaDialog>` in `CreateWorkspaceCard`.
+  - `WIP-UX-05`, `WIP-UX-08`, `WIP-UX-09` (immediate tab-gating), `WIP-UX-03d` (`/org-units` privacy filter), `WIP-UX-04` (remove redundant modal badge/heading).
 - **Track B — AI Capabilities & Assistant Status UX**:
-  - `WIP-UX-07`: Audit Gemini native / Ollama tool-calling support & presets, expose `supports_tools` / `supports_tools_override` in Admin AI Models UI, and add model name + Admin link to the composer notice.
-  - `WIP-UX-06` + `WIP-UX-07`: Consolidate the two status pills into clearer user-centric messaging.
+  - `WIP-UX-07` (Gemini native / Ollama tool-calling presets & Admin override toggle) + `WIP-UX-06` (clearer status messaging).
 - **Track C — Product / UX Redesign** (recommend `/grill-me` or `bmad-correct-course` first):
-  - `WIP-UX-01`: Revisit global sidebar `Espace actif` vs contextual workspace selection and remove silent `PRIVATE_USER` fallbacks.
-  - `WIP-UX-02`: Either wire `lifecycle_phase` to real UX value or remove it from workspace creation.
-  - `WIP-UX-03`: Align `Privé` (auto-provisioned vs manually created), `Confidentiel` member invites (`ACTION_ITEM-28.1`), and FinOps billing semantics.
-  - `WIP-UX-09` (UX architecture option): Evaluate strict 3-tab views vs. a collapsible left rail for saved conversations & folders.
+  - `WIP-UX-01` (sidebar vs contextual space selection), `WIP-UX-02` (lifecycle phase), `WIP-UX-03` (`Privé` vs `Confidentiel` + `ACTION_ITEM-28.1`), `WIP-UX-09` (3-tab views vs left rail).
+- **Track D — Dedicated Post-Merge Scrub PR (`WIP-UX-10`)**:
+  - Replace all `BGPN`, `MonCompte`, `DS3C` (and `mon-compte` codename / optional UI label) across code, packs, tests, specs, and docs, regenerate site catalog (`pnpm site:sync && pnpm site:check`), and verify `git grep -iE` + `git ls-files` return 0 matches.
