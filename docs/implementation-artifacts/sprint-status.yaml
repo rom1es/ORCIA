@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-25-2026 09:10
-last_updated: 11-28-2026 15:10
+last_updated: 11-29-2026 00:15
 project: ORCIA
 project_key: NOKEY
 tracking_system: file-system
@@ -40,6 +40,15 @@ development_status:
   epic-13: in-progress
   13-1-registre-des-capacites-controle-ci-et-prd-v2: review # reste en review tant que CAP-ACT-1 / CAP-ACT-5 (passage en runtime) ne sont pas terminés
   epic-13-retrospective: optional
+  # Epic 33 — Space-Centric UX Redesign (Alternative A, AD-14 A3)
+  epic-33: backlog
+  33-1-contextual-sidebar-space-routes-shims-and-new-space-modal: backlog
+  33-2a-soft-pack-activation-space-core-views-and-waiver-cleanup: backlog
+  33-2b-scoped-agents-processes-admin-rbac-mcp-and-org-glossary: backlog
+  33-3-assistant-full-canvas-history-drawer-citations-and-capability-pill: backlog
+  33-4-cockpit-decision-hub-cross-role-prereq-and-activity-feed: backlog
+  33-5-e2e-rgaa-governance-sync-and-legacy-shim-retirement: backlog
+  epic-33-retrospective: optional
 action_items:
   - id: SEC-01
     title: "Chiffrement GitOps des secrets d'équipe via Mozilla SOPS + age (.env.secrets.enc)"
@@ -527,3 +536,18 @@ action_items:
     description: >
       Deferred explicitly in Epic 31 Grill Decisions (D2/R2). Epic 31 enforces single-truth WORKSPACE-only pack
       activation; automated template propagation for newly provisioned workspaces is tracked under ACTION_ITEM-31.2.
+  - id: ACTION_ITEM-33.1
+    title: "Folders as Projects inside a Space (Assistant Folders UI) — deferred (D3)"
+    action: >
+      Re-introduce Folders as scoped Projects inside a Space in Mon Assistant on top of the preserved PG18
+      assistant_folders API once the Space-Centric UX (Epic 33) stabilizes in production.
+    priority: P3
+    depends_on: ["33-3-assistant-full-canvas-history-drawer-citations-and-capability-pill"]
+    owner: "Amelia (Dev) / Marc (PM)"
+    status: open
+    epic: epic-33
+    story_ref: "33-3-assistant-full-canvas-history-drawer-citations-and-capability-pill"
+    ad_ref: "AD-14, D3"
+    description: >
+      Deferred explicitly in WIP UX decision D3 and AD-14 Amendment A3. Story 33.3 removes Folder UI from
+      Mon Assistant while preserving backend endpoints and PG18 tables intact for future Project-level folders.

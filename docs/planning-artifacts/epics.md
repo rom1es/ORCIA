@@ -64,3 +64,4 @@ Individual epics and stories live in `docs/planning-artifacts/epics/epic-NN.md`.
 | Epic 30 | Honest Save Semantics, Clean Conversational Prompts, Real PG18 Process Runs & Focus Review, and Agent Lifecycle Hardening (`Stories 30.1`..`30.6`) | [`epics/epic-30.md`](epics/epic-30.md) |
 | Epic 31 | Declarative APM-Compatible Business Packs, Unified Workspace Activation, Qualified Namespacing & Pack Composer (`Stories 31.1`..`31.7`) | [`epics/epic-31.md`](epics/epic-31.md) |
 | Epic 32 | Test Pyramid Pruning, Token Economy & Anti-Bloat Tech Debt (`Stories 32.1`..`32.5`) | [`epics/epic-32.md`](epics/epic-32.md) |
+| Epic 33 | Space-Centric UX Redesign — Alternative A (`Stories 33.1`, `33.2a`, `33.2b`, `33.3`..`33.5`, `AD-14` A3) | [`epics/epic-33.md`](epics/epic-33.md) |

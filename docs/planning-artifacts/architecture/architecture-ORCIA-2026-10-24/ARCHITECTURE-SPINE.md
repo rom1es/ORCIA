@@ -7,7 +7,7 @@ paradigm: 'Modular Monolith Hexagonal (Ports & Adapters) + Event-Checkpointed Du
 scope: 'ORCIA Platform MVP (FR-1..FR-30, UJ-1..UJ-12, UX Direction C + Enrichissements BMAD)'
 status: final
 created: '2026-10-24'
-updated: '2026-11-27'
+updated: '2026-11-29'
 binds: ['FR-1..FR-30']
 sources:
   - 'docs/planning-artifacts/product-brief.md'
@@ -156,6 +156,8 @@ Hexagonal Modular Monolith + PG18 DBOS ([context](adr/00-spine-context.md)):
 - **Rule:**
   - org_units decouples workspaces (owner_org_unit_id, workspace_datasources); BU_DIRECTOR=READ_ONLY_OBSERVER; CONFIDENTIAL_RESTRICTED masks admins.
   - workspace_customization_overrides Base->TEAM->WORKSPACE->USER (run-lock.json SHA-256); Core=ORCIA only (BmadSkillPackAdapter in orcia-pack-sdlc).
+  - Alternative A shell (A3): single contextual 240px/64px sidebar (`[` collapse, `<768px` drawer), hydrated URL truth `/spaces/$workspaceId/*` (non-enumerable `403`/`404` Space guard, no silent redirect) replacing `localStorage` scope (all flat + `/settings*` shims retired in 33.5); `/admin` per-tab RBAC (`PLATFORM_ADMIN`: all tabs incl. Global Packs; `SECOPS`: `iam`+`connectors`/MCP bench only; explicit `403`), Space MCP Exposure in `Agents`, `Revues`/`/inbox` & `/catalog` folded cleanly, Org Glossary in `Mon Organisation` (retiring `/ontology`).
+  - Two-phase soft pack activation (D4): `POST .../packs/<slug>/activate` (`allow_unbound=True`, no `PATCH`) returns `200` + `missing_datasource_slots` (`Sources` badge); targeted-pack-only `422 ERR_PACK_SLOT_UNBOUND` on execution (plain Assistant turns `workflow_pack_id=None` & unrelated ready packs unblocked, unbound packs excluded from `run_lock_manifests`).
 - **Detail:** [adr/AD-14-decouplage-arbre-d-equipes-espace-solution.md](adr/AD-14-decouplage-arbre-d-equipes-espace-solution.md)
 
 ### AD-15 — Assistant Harness & V5 [ADOPTED]
@@ -386,3 +388,4 @@ Full tree: [adr/00-spine-context.md](adr/00-spine-context.md).
 - Redis prompt cache (ACTION_ITEM-26.3, FR-33): if SQL p95 > 50 ms.
 - Native Ollama `/api/chat` & Gemini `/interactions` tools (ACTION_ITEM-26.4, CAP-076): supports_tools=false (Gemini REST `:generateContent` shipped in Wave 0 Lot 0.2).
 - PG18/UI SSRF allowlist (ACTION_ITEM-26.5): ORCIA_LLM_ALLOWED_PRIVATE_HOSTS (AD-21).
+- Assistant Folders as Projects inside a Space (`ACTION_ITEM-33.1`, D3): Folder UI dropped from `Mon Assistant` (backend API/PG18 retained intact).

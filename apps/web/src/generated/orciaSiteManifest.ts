@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-11-28",
+  "lastSyncedDate": "2026-11-29",
   "stats": {
     "activeRoutesCount": 29,
     "uiPrimitivesCount": 134,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 45,
-    "techLeadReportsCount": 267,
+    "techLeadReportsCount": 268,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 65,
@@ -552,6 +552,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-11-29",
+      "phaseOrStory": "2026-11-29-epic-33-wave1-architecture-and-blueprint",
+      "reportFile": "2026-11-29-epic-33-wave1-architecture-and-blueprint-tech-lead-report.md",
+      "domain": "Architecture & UX Blueprint (doc)",
+      "summary": "Lock AD-14 Amendment A3 (Alternative A contextual sidebar), update ARCHITECTURE-SPINE.md, author Epic 33 (Stories 33.1, 33.2a, 33.2b, 33.3-33.5), and register backlog in epics.md and sprint-status.ya…"
+    },
     {
       "date": "2026-11-28",
       "phaseOrStory": "WAVE0-LOT2-PRIVACY-PII-D8-32-4",
