@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from orcia_core.blackboard._internal.sql_blackboard_queries import (
+    clear_blackboard_readiness_caches,
     list_active_workspace_blackboard_snapshots_pg,
 )
 from orcia_core.blackboard.models import (
@@ -30,5 +31,6 @@ __all__ = [
     "StepExecutionEntity",
     "StepExecutionStatus",
     "StepMemlogEntry",
+    "clear_blackboard_readiness_caches",
     "list_active_workspace_blackboard_snapshots_pg",
 ]

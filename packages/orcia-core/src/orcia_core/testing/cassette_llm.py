@@ -4,10 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import math
+import operator
 import struct
 import time
 from collections.abc import AsyncIterator, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
+from itertools import repeat
 from typing import Any
 
 from orcia_core.ports.embedding import EMBEDDING_FIXED_DIMENSION, EmbeddingPort
@@ -110,26 +113,44 @@ class DeterministicCassetteLLM(LlmGatewayPort):
         )
 
 
+@lru_cache(maxsize=2048)
+def _cassette_vector_1024_cached(text: str) -> tuple[float, ...]:
+    """Derive a cached deterministic 1024-dim unit-normalized tuple from `text` ($0 cost)."""
+    sha256 = hashlib.sha256
+    current = sha256(text.encode("utf-8")).digest()
+    buf = bytearray(EMBEDDING_FIXED_DIMENSION * 4)
+    for offset in range(0, len(buf), 32):
+        current = sha256(current).digest()
+        buf[offset : offset + 32] = current
+    raw = struct.unpack(f"{EMBEDDING_FIXED_DIMENSION}f", buf)
+    sq_sum = math.sumprod(raw, raw)
+    if math.isfinite(sq_sum):
+        values = raw
+        norm = math.sqrt(sq_sum) or 1.0
+    else:
+        values = tuple(val if math.isfinite(val) else 0.0 for val in raw)
+        norm = math.sqrt(math.sumprod(values, values)) or 1.0
+    return tuple(map(round, map(operator.truediv, values, repeat(norm)), repeat(6)))
+
+
 def _cassette_vector_1024(text: str) -> list[float]:
     """Derive a deterministic 1024-dim unit-normalized vector from `text` ($0 cost)."""
-    current = hashlib.sha256(text.encode("utf-8")).digest()
-    values: list[float] = []
-    while len(values) < EMBEDDING_FIXED_DIMENSION:
-        current = hashlib.sha256(current).digest()
-        for val in struct.unpack("8f", current):
-            values.append(val if math.isfinite(val) else 0.0)
-            if len(values) == EMBEDDING_FIXED_DIMENSION:
-                break
-    norm = math.sqrt(sum(v * v for v in values)) or 1.0
-    return [round(v / norm, 6) for v in values]
+    return list(_cassette_vector_1024_cached(text))
 
 
 class DeterministicCassetteEmbedding(EmbeddingPort):
     """Deterministic 1024-dim embedding adapter for CI/E2E cassette mode (`0 $` network calls)."""
 
+    def __init__(self, *, mapping_id: str | None = None) -> None:
+        self._mapping_id = (mapping_id or "").strip()
+
     @property
     def dimension(self) -> int:
         return EMBEDDING_FIXED_DIMENSION
+
+    @property
+    def cache_key(self) -> str:
+        return f"cassette:{self._mapping_id or 'default'}:{self.dimension}"
 
     async def embed(self, texts: Sequence[str]) -> list[list[float]]:
         return [_cassette_vector_1024(text) for text in texts]

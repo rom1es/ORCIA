@@ -16,17 +16,66 @@ from __future__ import annotations
 
 import io
 import zipfile
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 import pytest
-from fastapi.testclient import TestClient
+from fastapi import FastAPI
+from httpx import ASGITransport, AsyncClient
+from tests.integration._shared_pg18_seeds_fixture import seed_org_workspace_admin
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
+from tests.integration._story_31_5_fixture_extra import issue_tok_hdr
+from tests.integration.api._story_30_3_fixtures import activate_system_packs_with_slots_in_ws
 
-from orcia_api.main import app, create_app
+from orcia_api.main import create_app
 
 
-def test_packs_registry_healthcheck_and_zip_export_endpoints() -> None:
+@asynccontextmanager
+async def _pg18_client(
+    topo: SharedIntegrationTopology,
+    slug_suffix: str,
+    *,
+    activate_packs: bool = False,
+) -> AsyncIterator[tuple[FastAPI, AsyncClient, dict[str, str], str]]:
+    seeded = await seed_org_workspace_admin(
+        topo.async_database_url,
+        org_slug=f"ent-{slug_suffix}",
+        workspace_slug=f"ws-{slug_suffix}",
+        admin_email=f"admin-{slug_suffix}@orcia.test",
+    )
+    app = create_app()
+    async with (
+        app.router.lifespan_context(app),
+        AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client,
+    ):
+        if activate_packs:
+            await activate_system_packs_with_slots_in_ws(
+                app.state.db_engine,
+                workspace_id=seeded.workspace_id,
+                include_orcia_docs=True,
+            )
+        hdrs = issue_tok_hdr(
+            app,
+            uid=seeded.admin_user_id,
+            email=seeded.admin_email,
+            role="PLATFORM_ADMIN",
+            org_id=seeded.org_unit_id,
+        )
+        yield app, client, hdrs, seeded.workspace_id
+
+
+@pytest.mark.asyncio
+async def test_packs_registry_healthcheck_and_zip_export_endpoints(
+    isolated_worker_pg18_env: SharedIntegrationTopology,
+) -> None:
     """Verify `GET /api/v1/packs` and `POST /api/v1/packs/export/{workspace_id}`."""
-    with TestClient(app) as client:
-        resp = client.get("/api/v1/packs")
+    async with _pg18_client(isolated_worker_pg18_env, "322-packs") as (
+        _app,
+        client,
+        hdrs,
+        _ws_id,
+    ):
+        resp = await client.get("/api/v1/packs", headers=hdrs)
         assert resp.status_code == 200
         data = resp.json()
         pack_ids = {p["id"] for p in data["packs"]}
@@ -41,9 +90,10 @@ def test_packs_registry_healthcheck_and_zip_export_endpoints() -> None:
         assert len(sdlc["connector_health"]) == 3
         assert all(item["health"]["ok"] is True for item in sdlc["connector_health"])
 
-        export_resp = client.post(
+        export_resp = await client.post(
             "/api/v1/packs/export/ws-mon-compte",
             params={"pack_id": "orcia-pack-sdlc"},
+            headers=hdrs,
         )
         assert export_resp.status_code == 200
         assert export_resp.headers["content-type"] == "application/zip"
@@ -53,15 +103,23 @@ def test_packs_registry_healthcheck_and_zip_export_endpoints() -> None:
             assert "sdlc/workflows/vsm-mon-compte-idea-to-prod.yaml" in names
 
 
-def test_vsm_and_workflow_v2_draft_fork_and_what_if_simulation() -> None:
+@pytest.mark.asyncio
+async def test_vsm_and_workflow_v2_draft_fork_and_what_if_simulation(
+    isolated_worker_pg18_env: SharedIntegrationTopology,
+) -> None:
     """Verify VSM listing, workflow draft forking (`CA-9.1.2`), and What-If dry-run (`CA-9.3.4`)."""
-    with TestClient(app) as client:
-        vsm_resp = client.get("/api/v1/vsm/vsm-mon-compte-idea-to-prod")
+    async with _pg18_client(isolated_worker_pg18_env, "322-vsm") as (
+        _app,
+        client,
+        hdrs,
+        _ws_id,
+    ):
+        vsm_resp = await client.get("/api/v1/vsm/vsm-mon-compte-idea-to-prod", headers=hdrs)
         assert vsm_resp.status_code == 200
         vsm = vsm_resp.json()
         assert len(vsm["phases"]) == 4
 
-        wf_resp = client.get("/api/v1/workflows/v2/wf-01-qualification-prd")
+        wf_resp = await client.get("/api/v1/workflows/v2/wf-01-qualification-prd", headers=hdrs)
         assert wf_resp.status_code == 200
         wf = wf_resp.json()
         assert wf["status"] == "published"
@@ -69,9 +127,10 @@ def test_vsm_and_workflow_v2_draft_fork_and_what_if_simulation() -> None:
         # Modify a PUBLISHED workflow -> auto-forks as -draft
         modified_wf = dict(wf)
         modified_wf["title"] = "Qualification & PRD (Fork Studio)"
-        put_resp = client.put(
+        put_resp = await client.put(
             "/api/v1/workflows/v2/wf-01-qualification-prd",
             json={"workflow": modified_wf, "publish": False},
+            headers=hdrs,
         )
         assert put_resp.status_code == 200
         saved = put_resp.json()
@@ -80,9 +139,10 @@ def test_vsm_and_workflow_v2_draft_fork_and_what_if_simulation() -> None:
         assert saved["workflow"]["version"].endswith("-draft")
 
         # Run What-If sandbox simulation -> 0 external writes
-        what_if_resp = client.post(
+        what_if_resp = await client.post(
             "/api/v1/workflows/v2/wf-01-qualification-prd/what-if",
             json={"sample_inputs": {"demande_source": "MCIA-101"}},
+            headers=hdrs,
         )
         assert what_if_resp.status_code == 200
         impact = what_if_resp.json()
@@ -91,18 +151,22 @@ def test_vsm_and_workflow_v2_draft_fork_and_what_if_simulation() -> None:
         assert impact["sub_steps_evaluated"] == 3
 
 
-def test_dbos_bounded_workflow_claim_check_amend_diff_and_return_loop(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.asyncio
+async def test_dbos_bounded_workflow_claim_check_amend_diff_and_return_loop(
+    isolated_worker_pg18_env: SharedIntegrationTopology,
 ) -> None:
     """Verify cyclic idempotency (`:iter-{iteration}`), S3 Claim-Check, diff amend, and loops."""
-    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
-    monkeypatch.setenv("DATABASE_URL", "")
-    with TestClient(create_app()) as client:
+    async with _pg18_client(isolated_worker_pg18_env, "322-loop", activate_packs=True) as (
+        _app,
+        client,
+        hdrs,
+        ws_id,
+    ):
         # 1. Start wf-01-qualification-prd (3 sub-steps: qualification -> prd -> jira)
-        start_resp = client.post(
+        start_resp = await client.post(
             "/api/v1/workflows/v2/wf-01-qualification-prd/runs",
-            json={"inputs": {"demande_source": "MCIA-42"}},
+            json={"inputs": {"demande_source": "MCIA-42"}, "workspace_id": ws_id},
+            headers=hdrs,
         )
         assert start_resp.status_code == 200
         run = start_resp.json()["run"]
@@ -116,7 +180,7 @@ def test_dbos_bounded_workflow_claim_check_amend_diff_and_return_loop(
         orig_sha = sub1["artifact_pointer"]["sha256"]
 
         # 2. Approve sub-step 1 (with amended markdown in S3) -> advances to sub-step 2 (prd)
-        sig1 = client.post(
+        sig1 = await client.post(
             f"/api/v1/runs/{run_id}/hitl-signal",
             json={
                 "action": "AMEND_DIFF",
@@ -128,6 +192,7 @@ def test_dbos_bounded_workflow_claim_check_amend_diff_and_return_loop(
                     "## WSJF\nScore WSJF = 8.5\n"
                 ),
             },
+            headers=hdrs,
         )
         assert sig1.status_code == 200
         run = sig1.json()["run"]
@@ -136,9 +201,10 @@ def test_dbos_bounded_workflow_claim_check_amend_diff_and_return_loop(
         assert run["sub_step_records"][1]["sub_step_id"] == "prd"
 
         # 3. Approve sub-step 2 (prd) -> advances to sub-step 3 (jira, with WritePreviewCard)
-        sig2 = client.post(
+        sig2 = await client.post(
             f"/api/v1/runs/{run_id}/hitl-signal",
             json={"action": "APPROVE", "actor_id": "u-claire-po"},
+            headers=hdrs,
         )
         assert sig2.status_code == 200
         run = sig2.json()["run"]
@@ -149,9 +215,10 @@ def test_dbos_bounded_workflow_claim_check_amend_diff_and_return_loop(
         assert sub3["write_preview_card"] is not None
 
         # 4. Approve sub-step 3 WritePreviewCard -> runs Gates Pipeline -> WAITING_FINAL_ANCHOR
-        sig3 = client.post(
+        sig3 = await client.post(
             f"/api/v1/runs/{run_id}/hitl-signal",
             json={"action": "APPROVE", "actor_id": "u-claire-po"},
+            headers=hdrs,
         )
         assert sig3.status_code == 200
         run = sig3.json()["run"]
@@ -159,7 +226,7 @@ def test_dbos_bounded_workflow_claim_check_amend_diff_and_return_loop(
         assert run["gate_report"] is not None
 
         # 5. Trigger Action 3 on Final Anchor Card: REJECT_AND_LOOP -> iter-2 in corrections mode
-        sig_loop = client.post(
+        sig_loop = await client.post(
             f"/api/v1/runs/{run_id}/hitl-signal",
             json={
                 "action": "REJECT_AND_LOOP",
@@ -168,6 +235,7 @@ def test_dbos_bounded_workflow_claim_check_amend_diff_and_return_loop(
                 "target_sub_step_id": "prd",
                 "correction_remarks": "Préciser les hypothèses de gain WSJF sur le segment pro.",
             },
+            headers=hdrs,
         )
         assert sig_loop.status_code == 200
         run = sig_loop.json()["run"]
@@ -179,17 +247,21 @@ def test_dbos_bounded_workflow_claim_check_amend_diff_and_return_loop(
         assert "segment pro" in (last_rec["correction_remarks_applied"] or "")
 
 
-def test_external_delegated_gate_workflow_mode(
-    monkeypatch: pytest.MonkeyPatch,
+@pytest.mark.asyncio
+async def test_external_delegated_gate_workflow_mode(
+    isolated_worker_pg18_env: SharedIntegrationTopology,
 ) -> None:
     """Verify `EXTERNAL_DELEGATED_GATE` (`wf-08-dev-external-gate`) exposes MCP bundle & gates."""
-    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
-    monkeypatch.setenv("DATABASE_URL", "")
-    with TestClient(create_app()) as client:
-        start_resp = client.post(
+    async with _pg18_client(isolated_worker_pg18_env, "322-ext", activate_packs=True) as (
+        _app,
+        client,
+        hdrs,
+        ws_id,
+    ):
+        start_resp = await client.post(
             "/api/v1/workflows/v2/wf-08-dev-external-gate/runs",
-            json={"inputs": {"us_key": "MCIA-US-204"}},
+            json={"inputs": {"us_key": "MCIA-US-204"}, "workspace_id": ws_id},
+            headers=hdrs,
         )
         assert start_resp.status_code == 200
         run = start_resp.json()["run"]
@@ -199,7 +271,7 @@ def test_external_delegated_gate_workflow_mode(
         assert run["mcp_context_bundle"]["expected_event"] == "git:pr_opened"
 
         # Simulate external git:pr_opened completion -> runs Gatekeeper -> WAITING_FINAL_ANCHOR
-        ext_sig = client.post(
+        ext_sig = await client.post(
             f"/api/v1/runs/{run_id}/hitl-signal",
             json={
                 "action": "APPROVE",
@@ -209,6 +281,7 @@ def test_external_delegated_gate_workflow_mode(
                     "Implémentation complète de MCIA-US-204 validée par les tests unitaires."
                 ),
             },
+            headers=hdrs,
         )
         assert ext_sig.status_code == 200
         run = ext_sig.json()["run"]

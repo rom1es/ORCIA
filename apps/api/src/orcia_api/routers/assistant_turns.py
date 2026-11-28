@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 import json
 from collections.abc import AsyncIterator
 from typing import Annotated
@@ -37,16 +36,14 @@ from orcia_api.routers._assistant_usage_telemetry import (
     resolve_audit_ledger_sink,
 )
 from orcia_api.routers._assistant_workspace_context import (
+    prefetch_turn_inputs_and_endpoint,
     resolve_effective_speed,
-    resolve_folder_notes,
-    resolve_turn_history,
     to_active_turn_response,
 )
 from orcia_api.routers._pack_readiness_preflight import enforce_pack_slot_readiness_preflight
 from orcia_api.routers.assistant_background_turns import start_background_assistant_turn
 from orcia_api.routers.assistant_llm_bridge import (
     ensure_active_chat_model_if_live,
-    resolve_configured_llm_endpoint,
     resolve_request_locale,
 )
 from orcia_api.routers.assistant_llm_prompts import (
@@ -87,13 +84,18 @@ async def create_assistant_turn_endpoint(
     llm_port: LlmStreamingPortDep,
 ) -> AssistantTurnAcceptedResponse:
     """Converged N1-N6 turn entry point (`Speed 1` & `Speed 2/3`) returning `202` + `turn_id`."""
-    await enforce_assistant_workspace_guard(request, user, payload.workspace_id, require_write=True)
+    ws_access = await enforce_assistant_workspace_guard(
+        request, user, payload.workspace_id, require_write=True
+    )
+    pre_ws_uuid = (
+        ws_access.workspace.id if ws_access and getattr(ws_access, "workspace", None) else None
+    )
     await enforce_active_agents_for_assistant_prompt(request, payload.user_prompt)
     await enforce_pack_slot_readiness_preflight(
         request, workspace_id=payload.workspace_id, prompt_text=payload.user_prompt
     )
     effective_deep, effective_speed, resolved_speed = resolve_effective_speed(payload)
-    await ensure_active_chat_model_if_live(
+    live_ep = await ensure_active_chat_model_if_live(
         request,
         requested_tier=payload.requested_tier,
         workspace_id=payload.workspace_id,
@@ -108,23 +110,21 @@ async def create_assistant_turn_endpoint(
     try:
         active_hat = resolve_default_hat(explicit_hat=payload.hat, user=user)
         resolved_locale = resolve_request_locale(request, payload.locale)
-        history, resolved_notes, ep, turn_ctx = await asyncio.gather(
-            resolve_turn_history(request, payload, user=user),
-            resolve_folder_notes(request, payload, user=user),
-            resolve_configured_llm_endpoint(
-                request, requested_tier=payload.requested_tier, workspace_id=payload.workspace_id
-            ),
-            _ctx_asm.assemble_real_workspace_context_for_turn_async(
-                request,
-                workspace_id=payload.workspace_id,
-                user_id=user.id,
-                hat=active_hat,
-                user_prompt=payload.user_prompt,
-                user=user,
-                embedding_port=_embedding_port,
-                locale=resolved_locale,
+        turn_ctx = await _ctx_asm.assemble_real_workspace_context_for_turn_async(
+            request,
+            workspace_id=payload.workspace_id,
+            user_id=user.id,
+            hat=active_hat,
+            user_prompt=payload.user_prompt,
+            user=user,
+            embedding_port=_embedding_port,
+            locale=resolved_locale,
+            pre_resolved_ws_uuid=pre_ws_uuid,
+            concurrent_prefetch=lambda: prefetch_turn_inputs_and_endpoint(
+                request, payload, user=user, live_ep=live_ep
             ),
         )
+        history, resolved_notes, ep = turn_ctx.prefetch_result
         tier_eff = payload.requested_tier or (ep.tier if ep is not None else "medium")
         plan = await turn_engine.n2_plan_and_assemble_async(
             user,
@@ -166,12 +166,10 @@ async def create_assistant_turn_endpoint(
             has_evidence=turn_ctx.has_evidence,
             pack_key=turn_ctx.pack_key,
         )
-        default_thinking = " · ".join(
-            f"{t}: {s}"
-            for t, s in detect_adaptive_thinking_steps_for_question(
-                payload.user_prompt, locale=resolved_locale
-            )
+        steps = detect_adaptive_thinking_steps_for_question(
+            payload.user_prompt, locale=resolved_locale
         )
+        default_thinking = " · ".join(f"{t}: {s}" for t, s in steps)
         trace_id = str(getattr(getattr(request, "state", None), "trace_id", "") or "")
         max_budget = ep.max_tokens_budget if ep is not None else 8192
         tools_schema, tool_catalog, tool_router = await resolve_turn_tools_and_router_async(

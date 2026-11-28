@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
+import weakref
 from typing import Any
 from uuid import UUID
 
@@ -32,7 +34,12 @@ def _parse_json_list(raw: Any) -> list[Any]:
     return []
 
 
-_READY_BB_ENGINES: set[int] = set()
+_READY_BB_ENGINES: weakref.WeakSet[Any] = weakref.WeakSet()
+
+
+def clear_blackboard_readiness_caches() -> None:
+    """Clear engine table-readiness WeakSet for E2E cache eviction."""
+    _READY_BB_ENGINES.clear()
 
 
 async def list_active_workspace_blackboard_snapshots_pg(
@@ -65,8 +72,10 @@ async def list_active_workspace_blackboard_snapshots_pg(
             clean_ws = str(ws_row[0])
 
     async with engine.connect() as conn:
-        eng_key = id(engine)
-        if eng_key not in _READY_BB_ENGINES:
+        is_ready = False
+        with contextlib.suppress(TypeError):
+            is_ready = engine in _READY_BB_ENGINES
+        if not is_ready:
             reg_row = (
                 await conn.execute(
                     sa.text(
@@ -77,7 +86,8 @@ async def list_active_workspace_blackboard_snapshots_pg(
             ).one()
             if reg_row[0] is None or reg_row[1] is None:
                 return ()
-            _READY_BB_ENGINES.add(eng_key)
+            with contextlib.suppress(TypeError):
+                _READY_BB_ENGINES.add(engine)
         rows = (
             (
                 await conn.execute(

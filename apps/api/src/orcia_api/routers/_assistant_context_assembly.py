@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any
 
@@ -19,13 +19,14 @@ from orcia_api.dependencies._core_providers import (
     get_ontology_and_rag_services,
 )
 from orcia_api.routers._assistant_ontology_context import (
+    fetch_ontology_and_rag_for_turn,
+)
+from orcia_api.routers._assistant_ontology_context import (
     resolve_ranked_pg18_ontology_for_turn as resolve_ranked_pg18_ontology_for_turn,
 )
 from orcia_api.routers._assistant_prompt_sanitization import resolve_active_pack_key_from_request
-from orcia_api.routers.ontology_rag_helpers import build_sql_rag_repo_from_request
 from orcia_core.blackboard import list_active_workspace_blackboard_snapshots_pg
 from orcia_core.observability.logging import get_logger
-from orcia_core.ontology.context_ranker import build_websearch_or_query
 from orcia_core.orchestration._assistant_conversational_prompt import (
     build_conversational_base_context,
 )
@@ -38,7 +39,6 @@ from orcia_core.orchestration.assistant_governance_models import ConversationalG
 from orcia_core.permissions.models import UserIdentity
 from orcia_core.ports.embedding import EmbeddingPort
 from orcia_core.rag._context_adapters_helpers import build_blackboard_slices
-from orcia_core.rag.errors import NoActiveEmbeddingModelError, RagReindexInProgressError
 
 logger = get_logger("orcia.assistant.context")
 
@@ -61,6 +61,7 @@ class AssembledTurnContext:
     response_tone: str | None = None
     response_format: str | None = None
     personal_instructions: str | None = None
+    prefetch_result: Any = None
 
 
 async def assemble_real_workspace_context_for_turn_async(
@@ -73,14 +74,21 @@ async def assemble_real_workspace_context_for_turn_async(
     user: UserIdentity | None = None,
     embedding_port: EmbeddingPort | None = None,
     locale: str = "fr",
+    pre_resolved_ws_uuid: str | None = None,
+    concurrent_prefetch: Callable[[], Awaitable[Any]] | None = None,
 ) -> AssembledTurnContext:
     """Assemble Mode A, PG18 ontology, PG18 RAG/Blackboard `EvidenceTable` with `perf_counter`."""
     t_total = time.perf_counter()
     engine = get_configured_db_engine(request)
-    ws_uuid = (
-        await resolve_assistant_workspace_uuid(request, workspace_id) if engine else workspace_id
-    )
-    ws_uuid = workspace_id if ws_uuid == "GLOBAL" else ws_uuid
+    if pre_resolved_ws_uuid:
+        ws_uuid = workspace_id if pre_resolved_ws_uuid == "GLOBAL" else pre_resolved_ws_uuid
+    else:
+        resolved = (
+            await resolve_assistant_workspace_uuid(request, workspace_id)
+            if engine
+            else workspace_id
+        )
+        ws_uuid = workspace_id if resolved == "GLOBAL" else resolved
 
     active_pack_key = resolve_active_pack_key_from_request(request, workspace_id)
 
@@ -115,23 +123,27 @@ async def assemble_real_workspace_context_for_turn_async(
             )
         return text, gov_ctx, round((time.perf_counter() - t0) * 1000.0, 3)
 
-    async def _fetch_ontology() -> tuple[Any, ...]:
-        t1 = time.perf_counter()
-        try:
-            res: tuple[Any, ...] = await resolve_ranked_pg18_ontology_for_turn(
-                request,
-                workspace_id=workspace_id,
-                user_prompt=user_prompt,
-                hat=hat,
-                embedding_port=embedding_port,
-                resolved_ws_uuid=ws_uuid,
-            )
-        except Exception as exc:
-            logger.warning(
-                "assistant_ontology_l1_l4_resolution_fallback", error_type=type(exc).__name__
-            )
-            res = ((), (), (), (), None)
-        return *res, round((time.perf_counter() - t1) * 1000.0, 3)
+    async def _fetch_ontology_and_rag() -> tuple[tuple[Any, ...], tuple[Any, ...], float]:
+        if engine is not None:
+            async with engine.connect() as shared_conn:
+                return await fetch_ontology_and_rag_for_turn(
+                    request,
+                    workspace_id=workspace_id,
+                    ws_uuid=ws_uuid,
+                    user_prompt=user_prompt,
+                    hat=hat,
+                    embedding_port=embedding_port,
+                    shared_conn=shared_conn,
+                )
+        return await fetch_ontology_and_rag_for_turn(
+            request,
+            workspace_id=workspace_id,
+            ws_uuid=ws_uuid,
+            user_prompt=user_prompt,
+            hat=hat,
+            embedding_port=embedding_port,
+            shared_conn=None,
+        )
 
     async def _fetch_blackboard() -> tuple[list[Any], float]:
         t3 = time.perf_counter()
@@ -151,38 +163,31 @@ async def assemble_real_workspace_context_for_turn_async(
             return None
         return await prepare_server_source_uri_authorizer(request, user, workspace_id=workspace_id)
 
-    (
-        (assembled_text, gov_ctx, mode_a_ms),
-        (ranked_concepts, ranked_axioms, concepts_dicts, axioms_dicts, ontology_summary, ont_ms),
-        (bb_slices, blackboard_ms),
-        authorizer,
-    ) = await asyncio.gather(
-        _fetch_mode_a(), _fetch_ontology(), _fetch_blackboard(), _fetch_authorizer()
-    )
+    async def _run_prefetch() -> Any:
+        return await concurrent_prefetch() if concurrent_prefetch is not None else None
 
-    t2 = time.perf_counter()
-    rag_hits: tuple[Any, ...] = ()
-    sql_rag_repo = build_sql_rag_repo_from_request(request)
-    expanded_terms = [rc.concept.canonical_term for rc in ranked_concepts]
-    expanded_query = f"{user_prompt} {' '.join(expanded_terms)}".strip()
-    rag_websearch_query = build_websearch_or_query(user_prompt, expanded_terms)
-    if sql_rag_repo is not None and rag_websearch_query:
-        query_emb: tuple[float, ...] | None = None
-        if embedding_port is not None:
-            try:
-                query_emb = tuple(await embedding_port.embed_query(expanded_query))
-            except (NoActiveEmbeddingModelError, RagReindexInProgressError):
-                query_emb = None
-        try:
-            rag_hits = await sql_rag_repo.search_hybrid_rrf(
-                workspace_id=ws_uuid,
-                query_text=rag_websearch_query,
-                query_embedding=query_emb,
-                limit=5,
-            )
-        except Exception as exc:
-            logger.warning("assistant_pg18_rag_search_fallback", error_type=type(exc).__name__)
-    rag_ms = round((time.perf_counter() - t2) * 1000.0, 3)
+    gather_res = await asyncio.gather(
+        _fetch_mode_a(),
+        _fetch_ontology_and_rag(),
+        _fetch_blackboard(),
+        _fetch_authorizer(),
+        _run_prefetch(),
+    )
+    assembled_text, gov_ctx, mode_a_ms = gather_res[0]
+    (
+        (
+            ranked_concepts,
+            ranked_axioms,
+            concepts_dicts,
+            axioms_dicts,
+            ontology_summary,
+            ont_ms,
+        ),
+        rag_hits,
+        rag_ms,
+    ) = gather_res[1]
+    bb_slices, blackboard_ms = gather_res[2]
+    authorizer, prefetch_result = gather_res[3], gather_res[4]
 
     candidate_uris = tuple(
         dict.fromkeys([*(h.source_uri for h in rag_hits), *(s.source_uri for s in bb_slices)])
@@ -235,6 +240,7 @@ async def assemble_real_workspace_context_for_turn_async(
         response_tone=gov_ctx.response_tone if gov_ctx else None,
         response_format=gov_ctx.favorite_format if gov_ctx else None,
         personal_instructions=gov_ctx.personal_instructions if gov_ctx else None,
+        prefetch_result=prefetch_result,
     )
 
 

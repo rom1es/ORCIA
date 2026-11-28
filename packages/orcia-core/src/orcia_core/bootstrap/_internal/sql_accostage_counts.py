@@ -62,7 +62,14 @@ async def get_accostage_pg18_counts(engine: AsyncEngine) -> AccostagePg18Counts:
                         ) AS models_count,
                         (SELECT COUNT(*)::int FROM workspace_datasources) AS sources_count,
                         GREATEST(
-                            (SELECT COUNT(*)::int FROM workflow_definitions_v2),
+                            (
+                                SELECT COUNT(*)::int
+                                FROM workflow_definitions_v2 w
+                                LEFT JOIN declarative_pack_bundles dpb
+                                    ON dpb.id = w.pack_bundle_id
+                                WHERE w.pack_bundle_id IS NULL
+                                   OR COALESCE(dpb.bundle_kind, '') <> 'SYSTEM'
+                            ),
                             (SELECT COUNT(*)::int FROM workflow_runs)
                         ) AS workflows_count
                     """

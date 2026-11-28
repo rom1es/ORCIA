@@ -75,11 +75,27 @@ _E2E_EVICTABLE_STATE_ATTRS: tuple[str, ...] = (
     "workflow_v2_runs_store",
     "ontology_rag_seeded_bundle",
     "ontology_rag_runtime_bundle",
+    "_ontology_turn_cache",
+    "governed_assistant_tool_router",
+    "assistant_thread_messages_repository",
+    "assistant_tool_idempotency_store",
     "gate_repository",
     "connector_quota_guard_service",
     "finops_sanitizer",
     "connector_invoker",
 )
+
+
+def _clear_module_level_caches() -> None:
+    from orcia_core.blackboard import clear_blackboard_readiness_caches
+    from orcia_core.ontology import clear_ontology_readiness_caches
+    from orcia_core.packs import clear_pack_readiness_caches
+    from orcia_core.testing.cassette_llm import _cassette_vector_1024_cached
+
+    clear_ontology_readiness_caches()
+    clear_pack_readiness_caches()
+    clear_blackboard_readiness_caches()
+    _cassette_vector_1024_cached.cache_clear()
 
 
 @router.post(
@@ -107,6 +123,7 @@ async def evict_memory_caches(request: Request) -> EvictMemoryCachesResponse:
             setattr(request.app.state, attr, None)
             cleared.append(attr)
 
+    _clear_module_level_caches()
     initialize_app_services(request.app)
 
     trace_id = str(getattr(request.state, "trace_id", None) or get_current_trace_id())

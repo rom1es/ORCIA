@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import re
 from typing import Any
 
@@ -51,6 +52,135 @@ def resolve_effective_speed(
     return effective_deep_audit, effective_speed, resolved_for_llm
 
 
+def _resolve_inline_notes(payload: AssistantTurnCreateRequest) -> str | None:
+    raw = payload.folder_pinned_notes
+    return raw.strip() if raw and raw.strip() else None
+
+
+async def _extract_thread_history(
+    request: Request,
+    payload: AssistantTurnCreateRequest,
+    *,
+    user: UserIdentity | None,
+    folders_svc: Any,
+    overview: Any,
+    history: list[dict[str, Any]],
+) -> list[dict[str, Any]]:
+    try:
+        folders_by_id = {f.folder_id: f for f in overview.folders}
+        target_thread = {t.thread_id: t for t in overview.threads}.get(
+            payload.thread_id or ""
+        ) or getattr(folders_svc, "_threads", {}).get(payload.thread_id)
+        if target_thread is not None and target_thread.folder_id:
+            folder = folders_by_id.get(target_thread.folder_id) or getattr(
+                folders_svc, "_folders", {}
+            ).get(target_thread.folder_id)
+            if user is not None and folder is not None:
+                enforce_folder_turn_access(folder, user)
+        persisted = await get_assistant_thread_messages_repository(
+            request
+        ).list_messages_for_thread(
+            workspace_id=payload.workspace_id, thread_id=payload.thread_id or ""
+        )
+        history.extend(
+            {"role": m.role, "content": m.content} for m in persisted if m.content.strip()
+        )
+    except OrciaDomainError:
+        raise
+    except Exception as exc:
+        logger.warning(
+            "assistant_thread_history_resolution_fallback", error_type=type(exc).__name__
+        )
+    return history
+
+
+def _extract_folder_notes(
+    payload: AssistantTurnCreateRequest,
+    *,
+    user: UserIdentity | None,
+    folders_svc: Any,
+    overview: Any,
+) -> str | None:
+    inline = _resolve_inline_notes(payload)
+    try:
+        folder = next(
+            (f for f in overview.folders if f.folder_id == payload.folder_id), None
+        ) or getattr(folders_svc, "_folders", {}).get(payload.folder_id)
+        if folder is not None:
+            if user is not None:
+                enforce_folder_turn_access(folder, user)
+            if inline is not None:
+                return inline
+            pinned = str(folder.pinned_notes_markdown or "").strip()
+            if pinned:
+                return pinned
+    except OrciaDomainError:
+        raise
+    except Exception as exc:
+        logger.warning("assistant_folder_notes_resolution_fallback", error_type=type(exc).__name__)
+    return inline
+
+
+async def resolve_turn_history_and_folder_notes(
+    request: Request,
+    payload: AssistantTurnCreateRequest,
+    *,
+    user: UserIdentity | None = None,
+) -> tuple[list[dict[str, Any]], str | None]:
+    """Resolve thread history and pinned folder notes with at most one overview query."""
+    history: list[dict[str, Any]] = [
+        {"role": m.role, "content": m.content, "name": m.name, "tool_call_id": m.tool_call_id}
+        for m in payload.conversation_history
+    ]
+    need_history = bool(payload.thread_id and not history)
+    need_notes = bool(payload.folder_id)
+    inline = _resolve_inline_notes(payload)
+    if not need_history and not need_notes:
+        return history, inline
+    folders_svc = get_assistant_folders_and_sharing_service(request)
+    try:
+        overview = await folders_svc.get_workspace_overview_async(workspace_id=payload.workspace_id)
+    except OrciaDomainError:
+        raise
+    except Exception as exc:
+        logger.warning(
+            "assistant_folder_overview_resolution_fallback", error_type=type(exc).__name__
+        )
+        return history, inline
+    if need_history:
+        await _extract_thread_history(
+            request, payload, user=user, folders_svc=folders_svc, overview=overview, history=history
+        )
+    notes = (
+        _extract_folder_notes(payload, user=user, folders_svc=folders_svc, overview=overview)
+        if need_notes
+        else inline
+    )
+    return history, notes
+
+
+async def prefetch_turn_inputs_and_endpoint(
+    request: Request,
+    payload: AssistantTurnCreateRequest,
+    *,
+    user: UserIdentity,
+    live_ep: Any,
+) -> tuple[list[dict[str, Any]], str | None, Any]:
+    """Concurrently resolve history, folder notes, and LLM endpoint inside turn assembly."""
+    if live_ep is not None:
+        h, n = await resolve_turn_history_and_folder_notes(request, payload, user=user)
+        return h, n, live_ep
+    from orcia_api.routers.assistant_llm_resolver import resolve_configured_llm_endpoint
+
+    (h, n), resolved_ep = await asyncio.gather(
+        resolve_turn_history_and_folder_notes(request, payload, user=user),
+        resolve_configured_llm_endpoint(
+            request, requested_tier=payload.requested_tier, workspace_id=payload.workspace_id
+        ),
+    )
+    return h, n, resolved_ep
+
+
 async def resolve_turn_history(
     request: Request,
     payload: AssistantTurnCreateRequest,
@@ -58,45 +188,13 @@ async def resolve_turn_history(
     user: UserIdentity | None = None,
 ) -> list[dict[str, Any]]:
     """Build multi-turn conversation history from PG18 `assistant_thread_messages` with ACLs."""
-    history: list[dict[str, Any]] = [
-        {"role": m.role, "content": m.content, "name": m.name, "tool_call_id": m.tool_call_id}
-        for m in payload.conversation_history
-    ]
-    if payload.thread_id and not history:
-        try:
-            folders_svc = get_assistant_folders_and_sharing_service(request)
-            overview = await folders_svc.get_workspace_overview_async(
-                workspace_id=payload.workspace_id
-            )
-            folders_by_id = {f.folder_id: f for f in overview.folders}
-            threads_by_id = {t.thread_id: t for t in overview.threads}
-            target_thread = threads_by_id.get(payload.thread_id)
-            if target_thread is None:
-                mem_threads = getattr(folders_svc, "_threads", {})
-                target_thread = mem_threads.get(payload.thread_id)
-            if target_thread is not None:
-                folder = None
-                if target_thread.folder_id:
-                    folder = folders_by_id.get(target_thread.folder_id) or getattr(
-                        folders_svc, "_folders", {}
-                    ).get(target_thread.folder_id)
-                if user is not None and folder is not None:
-                    enforce_folder_turn_access(folder, user)
-            messages_repo = get_assistant_thread_messages_repository(request)
-            persisted = await messages_repo.list_messages_for_thread(
-                workspace_id=payload.workspace_id,
-                thread_id=payload.thread_id,
-            )
-            for msg in persisted:
-                if msg.content.strip():
-                    history.append({"role": msg.role, "content": msg.content})
-        except OrciaDomainError:
-            raise
-        except Exception as exc:
-            logger.warning(
-                "assistant_thread_history_resolution_fallback",
-                error_type=type(exc).__name__,
-            )
+    history, _ = await resolve_turn_history_and_folder_notes(
+        request,
+        payload.model_copy(update={"folder_id": None})
+        if hasattr(payload, "model_copy")
+        else payload,
+        user=user,
+    )
     return history
 
 
@@ -107,32 +205,14 @@ async def resolve_folder_notes(
     user: UserIdentity | None = None,
 ) -> str | None:
     """Resolve pinned folder notes after enforcing `enforce_folder_turn_access` ACLs."""
-    if payload.folder_id:
-        try:
-            folders_svc = get_assistant_folders_and_sharing_service(request)
-            overview = await folders_svc.get_workspace_overview_async(
-                workspace_id=payload.workspace_id
-            )
-            folder = next((f for f in overview.folders if f.folder_id == payload.folder_id), None)
-            if folder is None:
-                folder = getattr(folders_svc, "_folders", {}).get(payload.folder_id)
-            if folder is not None:
-                if user is not None:
-                    enforce_folder_turn_access(folder, user)
-                if payload.folder_pinned_notes and payload.folder_pinned_notes.strip():
-                    return payload.folder_pinned_notes.strip()
-                if folder.pinned_notes_markdown.strip():
-                    return folder.pinned_notes_markdown.strip()
-        except OrciaDomainError:
-            raise
-        except Exception as exc:
-            logger.warning(
-                "assistant_folder_notes_resolution_fallback",
-                error_type=type(exc).__name__,
-            )
-    if payload.folder_pinned_notes and payload.folder_pinned_notes.strip():
-        return payload.folder_pinned_notes.strip()
-    return None
+    _, notes = await resolve_turn_history_and_folder_notes(
+        request,
+        payload.model_copy(update={"thread_id": None})
+        if hasattr(payload, "model_copy")
+        else payload,
+        user=user,
+    )
+    return notes
 
 
 def to_active_turn_response(

@@ -258,10 +258,11 @@ async def test_story_23_5_federated_search_reads_real_pg18_without_invented_data
                     sa.text(
                         """
                         INSERT INTO declarative_pack_bundles (
-                            id, pack_id, slug, name, version, rbac_namespace, bundle_sha256
+                            id, pack_id, slug, name, version, rbac_namespace,
+                            bundle_sha256, archive_sha256
                         ) VALUES (
                             CAST(:id AS uuid), 'pack-fin-235', 'pack-finance-235',
-                            'Pack Finance SEPA 235', '2.0.0', 'finance', :sha
+                            'Pack Finance SEPA 235', '2.0.0', 'finance', :sha, :sha
                         )
                         """
                     ),

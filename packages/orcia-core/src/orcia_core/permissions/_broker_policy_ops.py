@@ -143,9 +143,19 @@ async def list_policies_pg(service: PermissionBrokerService) -> list[PermissionB
     if not await service._pg_ready():
         return service.list_policies()
     assert service._sql_repo is not None
-    policies = await service._sql_repo.ensure_policies_seeded(tuple(service._policies.values()))
-    for p in policies:
-        service._policies[p.policy_key] = p
+    repo = service._sql_repo
+    if getattr(repo, "_policies_seeded", False) and service._policies_pg_fingerprint is not None:
+        compute_fp = getattr(repo, "compute_policies_fingerprint", None)
+        if callable(compute_fp):
+            fp = await compute_fp()
+            if isinstance(fp, tuple) and fp == service._policies_pg_fingerprint:
+                return service.list_policies()
+    policies = await repo.ensure_policies_seeded(tuple(service._policies.values()))
+    service._policies = {p.policy_key: p for p in policies}
+    compute_fp = getattr(repo, "compute_policies_fingerprint", None)
+    if callable(compute_fp):
+        fp = await compute_fp()
+        service._policies_pg_fingerprint = fp if isinstance(fp, tuple) else None
     return policies
 
 

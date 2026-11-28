@@ -681,3 +681,26 @@ async def test_sql_platform_setup_store_hydrates_llm_tiers_from_mappings_unit() 
     empty_counts = await get_accostage_pg18_counts(fake_engine)
     assert empty_counts.users_count == 0
     assert empty_counts.admin_created is False
+
+    executed_sql = str(conn.execute.call_args.args[0])
+    assert "LEFT JOIN declarative_pack_bundles" in executed_sql
+    assert "COALESCE(dpb.bundle_kind, '') <> 'SYSTEM'" in executed_sql
+
+    async def _fake_counts_populated(
+        stmt: object, params: dict[str, object] | None = None
+    ) -> MagicMock:
+        _ = (stmt, params)
+        res = MagicMock()
+        res.first.return_value = (1, 2, 3, 4, 5, 0)
+        return res
+
+    conn.execute.side_effect = _fake_counts_populated
+    zero_wf_counts = await get_accostage_pg18_counts(fake_engine)
+    assert (
+        zero_wf_counts.users_count,
+        zero_wf_counts.org_units_count,
+        zero_wf_counts.workspaces_count,
+        zero_wf_counts.models_count,
+        zero_wf_counts.sources_count,
+        zero_wf_counts.workflows_count,
+    ) == (1, 2, 3, 4, 5, 0)

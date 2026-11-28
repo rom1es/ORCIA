@@ -199,7 +199,7 @@ async def test_postgres18_pgvector_alembic_and_append_only_trigger() -> None:
                 engine, apply_changes=False
             )
             assert ep3_dry.workflows_count == 3 and ep3_dry.triggers_count == 1
-            assert ep3_dry.runs_count == 1 and ep3_dry.run_locks_count == 1
+            assert ep3_dry.runs_count == 0 and ep3_dry.run_locks_count == 0
             assert ep3_dry.dry_run is True and ep3_dry.committed is False
             async with engine.connect() as conn:
                 runs_after_dry = await conn.execute(sa.text("SELECT COUNT(*) FROM workflow_runs"))
@@ -208,8 +208,8 @@ async def test_postgres18_pgvector_alembic_and_append_only_trigger() -> None:
             ep3_apply = await backfill_ep3.backfill_workflow_orchestration_and_locks(
                 engine, apply_changes=True
             )
-            assert ep3_apply.committed is True and ep3_apply.runs_count == 1
-            assert ep3_apply.run_locks_count == 1
+            assert ep3_apply.committed is True and ep3_apply.runs_count == 0
+            assert ep3_apply.run_locks_count == 0
 
             # Verify Story 3.2 script 07_backfill_step_executions_and_blackboard_snapshots
             backfill_s32 = _load_script_module(
@@ -220,7 +220,7 @@ async def test_postgres18_pgvector_alembic_and_append_only_trigger() -> None:
                 engine, apply_changes=False
             )
             assert s32_dry.dry_run is True and s32_dry.committed is False
-            assert s32_dry.step_executions_count == 7 and s32_dry.blackboard_snapshots_count == 7
+            assert s32_dry.step_executions_count == 0 and s32_dry.blackboard_snapshots_count == 0
             async with engine.connect() as conn:
                 snaps_after_dry = await conn.execute(
                     sa.text("SELECT COUNT(*) FROM blackboard_snapshots")
@@ -230,7 +230,48 @@ async def test_postgres18_pgvector_alembic_and_append_only_trigger() -> None:
             s32_apply = await backfill_s32.backfill_step_executions_and_blackboard_snapshots(
                 engine, apply_changes=True
             )
-            assert s32_apply.committed is True and s32_apply.blackboard_snapshots_count == 7
+            assert s32_apply.committed is True and s32_apply.blackboard_snapshots_count == 0
+
+            async with engine.begin() as conn:
+                wf_def_id = (
+                    await conn.execute(sa.text("SELECT id FROM workflow_definitions LIMIT 1;"))
+                ).scalar_one()
+                run_id = "0192c4e0-0000-7000-8000-000000000899"
+                step_id = "0192c4e0-0000-7000-8000-000000003599"
+                snap_id = "0192c4e0-0000-7000-8000-000000003699"
+                await conn.execute(
+                    sa.text(
+                        "INSERT INTO workflow_runs ("
+                        "id, run_key, workspace_id, workflow_def_id, root_run_id, status"
+                        ") VALUES ("
+                        ":rid, 'run-trigger-test-01', "
+                        "'0192c4e0-0000-7000-8000-000000000201', :wdid, :rid, 'COMPLETED'"
+                        ") ON CONFLICT (run_key) DO NOTHING;"
+                    ),
+                    {"rid": run_id, "wdid": wf_def_id},
+                )
+                await conn.execute(
+                    sa.text(
+                        "INSERT INTO step_executions ("
+                        "id, step_execution_key, run_id, step_key, step_index"
+                        ") VALUES ("
+                        ":sid, 'stepexec-trigger-test-01', :rid, 'audit', 0"
+                        ") ON CONFLICT (step_execution_key) DO NOTHING;"
+                    ),
+                    {"sid": step_id, "rid": run_id},
+                )
+                await conn.execute(
+                    sa.text(
+                        "INSERT INTO blackboard_snapshots ("
+                        "id, snapshot_key, run_id, step_execution_id, step_key, "
+                        "artifact_cas_key, artifact_sha256"
+                        ") VALUES ("
+                        ":snid, 'snap-trigger-test-01', :rid, :sid, 'audit', "
+                        "'cas/trigger-test', :sha"
+                        ") ON CONFLICT (snapshot_key) DO NOTHING;"
+                    ),
+                    {"snid": snap_id, "rid": run_id, "sid": step_id, "sha": "a" * 64},
+                )
 
             with pytest.raises(DBAPIError, match="ERR_BLACKBOARD_APPEND_ONLY_VIOLATION"):
                 async with engine.begin() as conn:

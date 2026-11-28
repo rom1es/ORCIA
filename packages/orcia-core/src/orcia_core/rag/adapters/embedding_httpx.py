@@ -45,16 +45,25 @@ class HttpxOpenAiCompatibleEmbeddingAdapter(EmbeddingPort):
         model_name: str,
         api_key: str | None = None,
         timeout_seconds: float = 30.0,
+        mapping_id: str | None = None,
     ) -> None:
         self._client = http_client
         self._raw_endpoint = endpoint_uri.strip().rstrip("/")
         self._model_name = model_name.strip()
         self._api_key = api_key.strip() if api_key else None
         self._timeout = timeout_seconds
+        self._mapping_id = (mapping_id or "").strip()
 
     @property
     def dimension(self) -> int:
         return EMBEDDING_FIXED_DIMENSION
+
+    @property
+    def cache_key(self) -> str:
+        return (
+            f"openai_compatible:{self._mapping_id}:{self._raw_endpoint}:"
+            f"{self._model_name}:{self.dimension}"
+        )
 
     def _resolve_url_and_is_ollama_native(self) -> tuple[str, bool]:
         parsed = urlparse(self._raw_endpoint)
@@ -169,16 +178,25 @@ class HttpxGeminiNativeEmbeddingAdapter(EmbeddingPort):
         model_name: str,
         api_key: str | None = None,
         timeout_seconds: float = 30.0,
+        mapping_id: str | None = None,
     ) -> None:
         self._client = http_client
         self._raw_endpoint = endpoint_uri.strip().rstrip("/")
         self._model_name = model_name.strip()
         self._api_key = api_key.strip() if api_key else None
         self._timeout = timeout_seconds
+        self._mapping_id = (mapping_id or "").strip()
 
     @property
     def dimension(self) -> int:
         return EMBEDDING_FIXED_DIMENSION
+
+    @property
+    def cache_key(self) -> str:
+        return (
+            f"gemini_native:{self._mapping_id}:{self._raw_endpoint}:"
+            f"{self._model_name}:{self.dimension}"
+        )
 
     def _resolve_url_and_model_path(self) -> tuple[str, str]:
         model_path = (

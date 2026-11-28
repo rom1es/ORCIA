@@ -19,6 +19,9 @@ from orcia_core.packs._internal.seaweedfs_pack_cas import (
 from orcia_core.packs._internal.sql_declarative_packs import SqlPackBundleV2Repository
 from orcia_core.packs._internal.sql_pack_ontology_resolution import (
     WorkspacePackEffectiveResolution,
+    clear_pack_readiness_caches,
+    ensure_wpa_table_ready,
+    load_workspace_active_pack_priorities_conn,
     load_workspace_active_pack_priorities_pg,
     resolve_workspace_pack_ontology_pg,
 )
@@ -187,14 +190,17 @@ __all__ = [
     "build_lockfile_dict",
     "build_pack_cas_key",
     "build_pinned_run_lock_payload",
+    "clear_pack_readiness_caches",
     "compute_archive_sha256",
     "decode_json_dict",
+    "ensure_wpa_table_ready",
     "evaluate_pack_slot_readiness",
     "format_agent_mention",
     "format_pack_resource_uri",
     "format_skill_command",
     "is_binding_effectively_bound",
     "load_tenant_infra_identifiers_conn",
+    "load_workspace_active_pack_priorities_conn",
     "load_workspace_active_pack_priorities_pg",
     "parse_qualified_entity_ref",
     "resolve_workspace_entity_candidates",

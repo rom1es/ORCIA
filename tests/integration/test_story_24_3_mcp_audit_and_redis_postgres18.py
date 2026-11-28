@@ -138,6 +138,7 @@ async def test_real_composition_root_mcp_audit_redis_cold_pg18_and_reset(
     monkeypatch.setenv("DATABASE_URL", pg_url)
     monkeypatch.setenv("REDIS_URL", redis_url)
     monkeypatch.setenv("ORCIA_ENV", "e2e")
+    monkeypatch.setenv("ORCIA_LLM_ALLOWED_PRIVATE_HOSTS", "127.0.0.1")
     monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-24-3-jwt-secret-0001")

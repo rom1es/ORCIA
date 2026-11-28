@@ -1128,3 +1128,22 @@ action_items:
       Discovered during Story 32.3 AST route-guard audit for scripts/lint_tests.py --ratchet. All 18 routes
       hardened with ScopeAccessGuard, RunAccessGuard, RBAC, observer-mode rejection (403 ERR_OBSERVER_MODE_READ_ONLY),
       and fail-closed HMAC verification, with unguarded_routes_allowlist reduced to [].
+  - id: ACTION_ITEM-32.2
+    title: "Fix 12 pre-existing full-pg18 failures confirmed on baseline 622096c"
+    action: >
+      Resolve the 12 legacy PG18 integration test failures across 9 files identified during ACTION_ITEM-32.1 full-pg18
+      and cross-checked on baseline 622096c, plus 2 newly-surfaced legacy PG18 tests (`test_story_9_2_first_user_lock_postgres18.py`
+      and `test_real_containers.py` / `07_backfill_step_executions_and_blackboard_snapshots.py`).
+    priority: P1
+    depends_on: ["ACTION_ITEM-32.1"]
+    owner: "Amelia (Dev)"
+    status: done
+    epic: epic-32
+    story_ref: "ACTION_ITEM-32.1"
+    tech_lead_report: "docs/implementation-artifacts/tech-lead-reports/2026-11-28-action-item-32-2-legacy-pg18-integration-fixes-tech-lead-report.md"
+    description: >
+      Resolved all 12 baseline failures across Clusters A-F (Day-0 accostage SYSTEM pack workflow exclusion,
+      warm prompt assembly SQL/connection/embedding/sumprod optimizations meeting <= 100ms under -n 4 + --branch coverage,
+      PG18 + SeaweedFS migration for test_dbos_return_loops_and_claim_check.py, archive_sha256 seed, explicit
+      ORCIA_LLM_ALLOWED_PRIVATE_HOSTS in e2e tests, and PG18 owner Bearer auth on resource leases), plus
+      test_story_9_2 personal workspace count alignment and 07_backfill empty-runs guard in test_real_containers.py.

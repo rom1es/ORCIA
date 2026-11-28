@@ -23,42 +23,9 @@ from orcia_core.ports.embedding import EmbeddingPort
 
 _TOKEN_RE = re.compile(r"[a-z0-9_\u00c0-\u00ff-]{3,}", re.IGNORECASE)
 _STOPWORDS: frozenset[str] = frozenset(
-    {
-        "the",
-        "and",
-        "for",
-        "with",
-        "that",
-        "this",
-        "from",
-        "are",
-        "was",
-        "what",
-        "how",
-        "why",
-        "who",
-        "when",
-        "where",
-        "which",
-        "les",
-        "des",
-        "une",
-        "pour",
-        "dans",
-        "avec",
-        "sur",
-        "par",
-        "qui",
-        "que",
-        "quoi",
-        "est",
-        "sont",
-        "aux",
-        "du",
-        "pas",
-        "plus",
-        "comment",
-    }
+    ("the", "and", "for", "with", "that", "this", "from", "are", "was", "what", "how")
+    + ("why", "who", "when", "where", "which", "les", "des", "une", "pour", "dans", "avec")
+    + ("sur", "par", "qui", "que", "quoi", "est", "sont", "aux", "du", "pas", "plus", "comment")
 )
 
 
@@ -87,9 +54,9 @@ class RankedOntologyContext:
 def _cosine_similarity(a: Sequence[float], b: Sequence[float]) -> float:
     if not a or not b or len(a) != len(b):
         return 0.0
-    dot = sum(x * y for x, y in zip(a, b, strict=False))
-    norm_a = math.sqrt(sum(x * x for x in a))
-    norm_b = math.sqrt(sum(y * y for y in b))
+    dot = math.sumprod(a, b)
+    norm_a = math.sqrt(math.sumprod(a, a))
+    norm_b = math.sqrt(math.sumprod(b, b))
     if norm_a <= 0.0 or norm_b <= 0.0:
         return 0.0
     return dot / (norm_a * norm_b)
@@ -198,10 +165,12 @@ async def rank_ontology_with_optional_embedding_async(
     team_chain_scope_ids: tuple[str, ...] = (),
     run_scope_id: str | None = None,
     active_pack_priorities: Mapping[str, int] | None = None,
+    resolved_snapshot: ResolvedOntologySnapshot | None = None,
+    cached_concept_embeddings: Mapping[str, Sequence[float]] | None = None,
     top_k: int = 8,
 ) -> RankedOntologyContext:
     """Resolve `workspace_id` ontology snapshot and rank concepts (+ embeddings if active)."""
-    snapshot = governance_service.resolve_snapshot(
+    snapshot = resolved_snapshot or governance_service.resolve_snapshot(
         enterprise_scope_id=enterprise_scope_id,
         domain_scope_id=domain_scope_id,
         team_chain_scope_ids=team_chain_scope_ids,
@@ -213,26 +182,32 @@ async def rank_ontology_with_optional_embedding_async(
         c for c in snapshot.concepts_by_term.values() if c.snapshot_branch_status == "ACTIVE"
     ]
     query_embedding: Sequence[float] | None = None
-    concept_embeddings: dict[str, Sequence[float]] | None = None
+    concept_embeddings: Mapping[str, Sequence[float]] | None = None
 
     if embedding_port is not None and active_concepts and query_text.strip():
-        concept_texts = [
-            f"{c.canonical_term} {' '.join(c.synonyms)} {c.definition_text}"
-            for c in active_concepts
-        ]
-        all_vecs = await embedding_port.embed([query_text, *concept_texts])
-        if len(all_vecs) == 1 + len(active_concepts):
-            query_embedding = all_vecs[0]
-            concept_embeddings = {
-                c.concept_key: vec for c, vec in zip(active_concepts, all_vecs[1:], strict=True)
-            }
+        if cached_concept_embeddings:
+            q_vecs = await embedding_port.embed([query_text])
+            if q_vecs:
+                query_embedding = q_vecs[0]
+                concept_embeddings = cached_concept_embeddings
+        else:
+            concept_texts = [
+                f"{c.canonical_term} {' '.join(c.synonyms)} {c.definition_text}"
+                for c in active_concepts
+            ]
+            all_vecs = await embedding_port.embed([query_text, *concept_texts])
+            if len(all_vecs) == 1 + len(active_concepts):
+                query_embedding = all_vecs[0]
+                concept_embeddings = {
+                    c.concept_key: vec for c, vec in zip(active_concepts, all_vecs[1:], strict=True)
+                }
 
     return rank_ontology_snapshot_for_query(
         snapshot,
         query_text=query_text,
         active_hat=active_hat,
         query_embedding=query_embedding,
-        concept_embeddings=concept_embeddings,
+        concept_embeddings=dict(concept_embeddings) if concept_embeddings is not None else None,
         top_k=top_k,
     )
 

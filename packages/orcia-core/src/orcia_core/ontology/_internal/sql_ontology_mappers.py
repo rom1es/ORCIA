@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import asyncio
+import contextlib
 import json
+import weakref
 from typing import Any, cast
 from uuid import UUID
 
@@ -169,15 +171,22 @@ def row_to_proposal(row: Any) -> OntologyPromotionProposal:
     )
 
 
-_TOPOLOGY_TABLES_READY_ENGINES: set[int] = set()
+_TOPOLOGY_TABLES_READY_ENGINES: weakref.WeakSet[Any] = weakref.WeakSet()
+
+
+def clear_topology_readiness_caches() -> None:
+    """Clear topology table-readiness WeakSet for E2E cache eviction."""
+    _TOPOLOGY_TABLES_READY_ENGINES.clear()
 
 
 async def load_org_and_workspaces_context(
     engine: AsyncEngine,
 ) -> tuple[tuple[OrgUnitNode, ...], tuple[WorkspaceEntity, ...]]:
     """Load `org_units` and `workspaces` from PG18 concurrently across two connections."""
-    eng_key = id(engine)
-    if eng_key not in _TOPOLOGY_TABLES_READY_ENGINES:
+    is_ready = False
+    with contextlib.suppress(TypeError):
+        is_ready = engine in _TOPOLOGY_TABLES_READY_ENGINES
+    if not is_ready:
         async with engine.connect() as conn:
             res = await conn.execute(
                 sa.text("SELECT to_regclass('public.org_units'), to_regclass('public.workspaces')")
@@ -189,7 +198,8 @@ async def load_org_and_workspaces_context(
             elif res.scalar() is None:
                 return (), ()
             if isinstance(engine, AsyncEngine):
-                _TOPOLOGY_TABLES_READY_ENGINES.add(eng_key)
+                with contextlib.suppress(TypeError):
+                    _TOPOLOGY_TABLES_READY_ENGINES.add(engine)
 
     async def _fetch_org_units() -> tuple[OrgUnitNode, ...]:
         async with engine.connect() as conn:

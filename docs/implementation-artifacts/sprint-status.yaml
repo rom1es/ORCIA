@@ -528,29 +528,21 @@ action_items:
     description: >
       Deferred explicitly in Epic 31 Grill Decisions (D2/R2). Epic 31 enforces single-truth WORKSPACE-only pack
       activation; automated template propagation for newly provisioned workspaces is tracked under ACTION_ITEM-31.2.
-  - id: ACTION_ITEM-32.2
-    title: "Fix 12 pre-existing full-pg18 failures confirmed on baseline 622096c"
+  - id: ACTION_ITEM-32.3
+    title: "Fix pre-hydration 404 in useGatesAdaptiveHumanReview.ts & reloadColdFromPg scope in 06-gates E2E"
     action: >
-      Resolve the 12 legacy PG18 integration test failures across 9 files identified during ACTION_ITEM-32.1 full-pg18
-      and cross-checked on baseline 622096c:
-      (1-4) tests/integration/api/test_dbos_return_loops_and_claim_check.py::{test_packs_registry_healthcheck_and_zip_export_endpoints,
-      test_vsm_and_workflow_v2_draft_fork_and_what_if_simulation, test_dbos_bounded_workflow_claim_check_amend_diff_and_return_loop,
-      test_external_delegated_gate_workflow_mode} (empty pack set / 404);
-      (5) tests/integration/api/test_story_23_5_federated_search_postgres18.py::test_story_23_5_federated_search_reads_real_pg18_without_invented_data
-      (NotNullViolationError on declarative_pack_bundles.archive_sha256);
-      (6, 10) tests/integration/api/test_story_26_7_unified_turn_engine_postgres18.py & test_story_26_5_real_context_and_history_postgres18.py
-      (warm prompt assembly p95 > 100ms under -n 4 concurrency);
-      (7-8) tests/integration/test_story_24_3_mcp_audit_and_redis_postgres18.py & test_story_24_2_triggers_dna_waivers_postgres18.py
-      (422 ERR_UNSAFE_LLM_ENDPOINT_URL on 127.0.0.1 in ORCIA_ENV=e2e);
-      (9, 11) tests/integration/api/test_story_25_1_personal_workspace_postgres18.py & test_contextual_help_and_accostage_postgres18.py
-      (Day-0 GET /api/v1/bootstrap/accostage-status returns completed_count == 1 instead of 0);
-      (12) tests/integration/test_story_22_3_folders_notifications_broker_pg18.py
-      (403 ERR_SCOPE_ACCESS_DENIED on POST /api/v1/resource-leases/acquire).
-    priority: P1
+      (1) Guard `useGatesAdaptiveHumanReview.ts` against firing `/api/v1/workspaces/{fallback}/gates` with fallback
+      UUID `0192c4e0-0000-7000-8000-000000000201` before workspace hydration completes;
+      (2) Update `apps/web/e2e/06-gates-review-and-anti-rubber-stamping.spec.ts` `reloadColdFromPg` flow to re-select
+      the target workspace scope after `localStorage.clear()` resets `activeScopeId` to `scope-global`.
+    priority: P2
     owner: "Amelia (Dev)"
     status: open
     epic: epic-32
     story_ref: "ACTION_ITEM-32.1"
+    ad_ref: "AD-17, Story 32.1"
     description: >
-      Tracked from ACTION_ITEM-32.1 pre-merge verification so pre-existing full-pg18 breakage on baseline 622096c is
-      explicitly triaged and resolved rather than silently buried.
+      Pre-existing frontend/E2E bug surfaced during ACTION_ITEM-32.1 (`06-gates-review-and-anti-rubber-stamping.spec.ts`).
+      `apps/web/src/features/gates/useGatesAdaptiveHumanReview.ts:30` falls back to hardcoded demo UUID
+      `0192c4e0-0000-7000-8000-000000000201` on initial render before workspace hydration, emitting an unguarded `404`
+      when E2E creates its own workspace, and `reloadColdFromPg` clears `localStorage` without re-selecting the workspace.

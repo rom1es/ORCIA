@@ -112,6 +112,27 @@ class SqlPermissionBrokerRepository:
             )
             return [row_to_policy(r) for r in rows]
 
+    async def compute_policies_fingerprint(self) -> tuple[int, int]:
+        """Return `(hash, count)` across all columns of `permission_broker_policies`."""
+        stmt = sa.text(
+            "SELECT COALESCE(bit_xor(hashtextextended("
+            "id::text || '|' || COALESCE(policy_key, '') || '|' || "
+            "COALESCE(uri_pattern, '') || '|' || COALESCE(connector_scheme, '') || '|' || "
+            "COALESCE(required_role, '') || '|' || COALESCE(approver_team, '') || '|' || "
+            "COALESCE(request_url_template, '') || '|' || COALESCE(sla_hours::text, '') || '|' || "
+            "COALESCE(procedure_markdown, '') || '|' || "
+            "COALESCE(service_principal_allowed::text, '') || '|' || "
+            "COALESCE(approved_by_admin_id::text, '') || '|' || "
+            "COALESCE(human_anchor_author_id::text, '') || '|' || "
+            "COALESCE(human_anchor_signature, '') || '|' || "
+            "COALESCE(freshness_ttl_days::text, ''), 0)), 0)::bigint AS p_hash, "
+            "COUNT(*)::bigint AS p_cnt "
+            "FROM permission_broker_policies"
+        )
+        async with self._engine.connect() as conn:
+            row = (await conn.execute(stmt)).one()
+            return (int(row[0]), int(row[1]))
+
     async def find_workspace_datasource(
         self, target_uri: str, *, workspace_id: str | None = None
     ) -> dict[str, Any] | None:

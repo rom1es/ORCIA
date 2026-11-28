@@ -188,6 +188,7 @@ async def import_policy_markdown_pg(
     )
     persisted = await service._sql_repo.upsert_policy(policy)
     service._policies[persisted.policy_key] = persisted
+    service.invalidate_policies_cache()
     return persisted
 
 

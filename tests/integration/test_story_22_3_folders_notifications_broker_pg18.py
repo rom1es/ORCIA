@@ -176,7 +176,7 @@ async def test_story_22_3_folders_notifications_leases_and_broker_pg18(
 
             r_lease = await client1.post(
                 "/api/v1/resource-leases/acquire",
-                params={"persona_key": "marc"},
+                headers={"Authorization": f"Bearer {admin_token}"},
                 json={
                     "resource_uris": ["git://gitlab.internal/platform/infra-core"],
                     "holder_run_id": "0195f000-0000-7000-8000-000000000701",
@@ -298,7 +298,7 @@ async def test_story_22_3_folders_notifications_leases_and_broker_pg18(
 
             r_fenced = await client2.post(
                 "/api/v1/resource-leases/fenced-write",
-                params={"persona_key": "marc"},
+                headers={"Authorization": f"Bearer {admin_token}"},
                 json={
                     "resource_uri": "git://gitlab.internal/platform/infra-core",
                     "fencing_token": r_lease.json()["leases"][0]["fencing_token"],

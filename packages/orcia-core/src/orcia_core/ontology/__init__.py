@@ -3,8 +3,12 @@
 from __future__ import annotations
 
 from orcia_core.ontology._internal.sql_ontology_context import (
+    clear_ontology_readiness_caches,
+    compute_ontology_pack_fingerprint_conn,
+    ensure_ontology_tables_ready,
     list_axioms_pg,
     list_relations_pg,
+    load_ontology_governance_service_conn,
     load_ontology_governance_service_pg,
 )
 from orcia_core.ontology._internal.sql_ontology_mappers import load_org_and_workspaces_context
@@ -265,8 +269,11 @@ __all__ = [
     "can_read_ontology_item",
     "can_review_promotion_target",
     "can_write_ontology_level",
+    "clear_ontology_readiness_caches",
+    "compute_ontology_pack_fingerprint_conn",
     "create_proposal_pg",
     "decide_proposal_pg",
+    "ensure_ontology_tables_ready",
     "find_org_unit",
     "find_workspace",
     "get_proposal_pg",
@@ -275,6 +282,7 @@ __all__ = [
     "list_concepts_pg",
     "list_proposals_pg",
     "list_relations_pg",
+    "load_ontology_governance_service_conn",
     "load_ontology_governance_service_pg",
     "load_org_and_workspaces_context",
     "record_ontology_audit_event_pg",

@@ -253,9 +253,26 @@ async def test_story_9_2_postgres18_exclusive_users_table_lock_under_concurrency
                 assert len(loaded_snap.workflows) == 1
 
                 async with engine.connect() as conn:
-                    ws_cnt = int(
+                    team_ws_cnt = int(
                         (
-                            await conn.execute(sa.text("SELECT COUNT(*) FROM workspaces"))
+                            await conn.execute(
+                                sa.text(
+                                    "SELECT COUNT(*) FROM workspaces "
+                                    "WHERE COALESCE("
+                                    "settings_jsonb->>'ui_visibility_mode', 'STANDARD'"
+                                    ") <> 'PRIVATE_USER'"
+                                )
+                            )
+                        ).scalar_one()
+                    )
+                    personal_ws_cnt = int(
+                        (
+                            await conn.execute(
+                                sa.text(
+                                    "SELECT COUNT(*) FROM workspaces "
+                                    "WHERE settings_jsonb->>'ui_visibility_mode' = 'PRIVATE_USER'"
+                                )
+                            )
                         ).scalar_one()
                     )
                     ep_cnt = int(
@@ -273,7 +290,8 @@ async def test_story_9_2_postgres18_exclusive_users_table_lock_under_concurrency
                             )
                         ).scalar_one()
                     )
-                    assert ws_cnt == 1
+                    assert team_ws_cnt == 1
+                    assert personal_ws_cnt == 1
                     assert ep_cnt >= 1
                     assert ps_cnt == 1
 

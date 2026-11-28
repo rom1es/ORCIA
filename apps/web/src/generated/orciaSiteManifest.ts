@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-11-27",
+  "lastSyncedDate": "2026-11-28",
   "stats": {
     "activeRoutesCount": 29,
     "uiPrimitivesCount": 134,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 45,
-    "techLeadReportsCount": 263,
+    "techLeadReportsCount": 264,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 65,
@@ -552,6 +552,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-11-28",
+      "phaseOrStory": "ACTION_ITEM-32.2",
+      "reportFile": "2026-11-28-action-item-32-2-legacy-pg18-integration-fixes-tech-lead-report.md",
+      "domain": "integration-pg18-reliability (hygiene)",
+      "summary": "Resolve all 12 pre-existing full-pg18 failures across 9 legacy integration test files and 6 root-cause clusters while preserving strict PG18, SSRF, ScopeAccessGuard, and SLA invariants."
+    },
     {
       "date": "2026-11-27",
       "phaseOrStory": "Story 32.5",

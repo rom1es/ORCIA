@@ -8,7 +8,7 @@ bounded recursive CTE (`WITH RECURSIVE ... WHERE depth <= 2`) on `tripartite_tra
 from __future__ import annotations
 
 import sqlalchemy as sa
-from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, AsyncSession, async_sessionmaker
 
 from orcia_core.rag._internal.sql_hybrid_search_helpers import (
     execute_lexical_only_bm25_search,
@@ -35,6 +35,82 @@ from orcia_core.rag.models import (
     TripartiteTraceEdgeEntity,
 )
 
+_SQL_HYBRID_RRF_SEARCH = sa.text(
+    """
+    WITH candidate_chunks AS (
+        SELECT
+            c.id,
+            c.chunk_key,
+            COALESCE(p.chunk_key, c.chunk_key) AS parent_chunk_key,
+            d.doc_key AS document_key,
+            c.datasource_alias,
+            d.source_uri,
+            d.revision_tag,
+            c.contextual_header,
+            COALESCE(p.content_text, c.content_text) AS injected_content,
+            d.is_stale,
+            COALESCE(ds.role, 'ACTIVE') AS datasource_role,
+            ROW_NUMBER() OVER (
+                ORDER BY (
+                    CASE
+                        WHEN CAST(:active_model_id AS text) IS NOT NULL
+                             AND (
+                                 c.embedding_model_id IS NULL
+                                 OR c.embedding_model_id
+                                 != CAST(:active_model_id AS uuid)
+                             )
+                        THEN NULL
+                        ELSE c.embedding
+                    END <=> CAST(:vec_literal AS halfvec(1024))
+                ) ASC NULLS LAST,
+                c.chunk_key ASC
+            ) AS vector_rank,
+            ROW_NUMBER() OVER (
+                ORDER BY ts_rank_cd(
+                    '{0.1, 0.2, 0.4, 1.0}',
+                    c.search_tsv,
+                    websearch_to_tsquery('simple', :query_text)
+                ) DESC,
+                c.chunk_key ASC
+            ) AS bm25_rank
+        FROM kb_chunks c
+        JOIN kb_documents d ON d.id = c.document_id
+        LEFT JOIN workspace_datasources ds ON ds.id = d.datasource_id
+        LEFT JOIN kb_chunks p ON p.id = c.parent_chunk_id
+        WHERE c.workspace_id = CAST(:workspace_id AS uuid)
+          AND c.chunk_role != 'PARENT'
+          AND (
+              CAST(:active_model_id AS text) IS NULL
+              OR c.embedding_model_id IS NULL
+              OR c.embedding_model_id = CAST(:active_model_id AS uuid)
+          )
+    )
+    SELECT
+        chunk_key,
+        parent_chunk_key,
+        document_key,
+        datasource_alias,
+        source_uri,
+        revision_tag,
+        contextual_header,
+        injected_content,
+        is_stale,
+        datasource_role,
+        vector_rank::int AS vector_rank,
+        bm25_rank::int AS bm25_rank,
+        ROUND(
+            (
+                (1.0 / (:rrf_k + vector_rank))
+                + (1.0 / (:rrf_k + bm25_rank))
+            )::numeric,
+            6
+        )::float8 AS rrf_score
+    FROM candidate_chunks
+    ORDER BY rrf_score DESC, chunk_key ASC
+    LIMIT :limit;
+    """
+)
+
 
 class SqlHybridRagRepository:
     """Async SQLAlchemy 2.1 repository executing `halfvec(1024)` + `ts_rank_cd` RRF (`k=60`)."""
@@ -56,9 +132,28 @@ class SqlHybridRagRepository:
         embedding_model_id: str | None = None,
         rrf_k: int = 60,
         limit: int = 5,
+        conn: AsyncConnection | None = None,
     ) -> tuple[HybridRagHit, ...]:
         """Execute native SQL hybrid search (`halfvec(1024)` + `ts_rank_cd`) or lexical BM25."""
+        bind = getattr(self._session_factory, "kw", {}).get("bind")
         if query_embedding is None:
+            if conn is not None:
+                return await execute_lexical_only_bm25_search(
+                    conn,
+                    workspace_id=workspace_id,
+                    query_text=query_text,
+                    rrf_k=rrf_k,
+                    limit=limit,
+                )
+            if isinstance(bind, AsyncEngine):
+                async with bind.connect() as local_conn:
+                    return await execute_lexical_only_bm25_search(
+                        local_conn,
+                        workspace_id=workspace_id,
+                        query_text=query_text,
+                        rrf_k=rrf_k,
+                        limit=limit,
+                    )
             async with self._session_factory() as session:
                 return await execute_lexical_only_bm25_search(
                     session,
@@ -68,98 +163,27 @@ class SqlHybridRagRepository:
                     limit=limit,
                 )
         vec_literal = self.format_halfvec_literal(query_embedding, dim=1024)
-        async with self._session_factory() as session:
-            rows = (
-                (
-                    await session.execute(
-                        sa.text(
-                            """
-                            WITH candidate_chunks AS (
-                                SELECT
-                                    c.id,
-                                    c.chunk_key,
-                                    COALESCE(p.chunk_key, c.chunk_key) AS parent_chunk_key,
-                                    d.doc_key AS document_key,
-                                    c.datasource_alias,
-                                    d.source_uri,
-                                    d.revision_tag,
-                                    c.contextual_header,
-                                    COALESCE(p.content_text, c.content_text) AS injected_content,
-                                    d.is_stale,
-                                    COALESCE(ds.role, 'ACTIVE') AS datasource_role,
-                                    ROW_NUMBER() OVER (
-                                        ORDER BY (
-                                            CASE
-                                                WHEN CAST(:active_model_id AS text) IS NOT NULL
-                                                     AND (
-                                                         c.embedding_model_id IS NULL
-                                                         OR c.embedding_model_id
-                                                         != CAST(:active_model_id AS uuid)
-                                                     )
-                                                THEN NULL
-                                                ELSE c.embedding
-                                            END <=> CAST(:vec_literal AS halfvec(1024))
-                                        ) ASC NULLS LAST,
-                                        c.chunk_key ASC
-                                    ) AS vector_rank,
-                                    ROW_NUMBER() OVER (
-                                        ORDER BY ts_rank_cd(
-                                            '{0.1, 0.2, 0.4, 1.0}',
-                                            c.search_tsv,
-                                            websearch_to_tsquery('simple', :query_text)
-                                        ) DESC,
-                                        c.chunk_key ASC
-                                    ) AS bm25_rank
-                                FROM kb_chunks c
-                                JOIN kb_documents d ON d.id = c.document_id
-                                LEFT JOIN workspace_datasources ds ON ds.id = d.datasource_id
-                                LEFT JOIN kb_chunks p ON p.id = c.parent_chunk_id
-                                WHERE c.workspace_id = CAST(:workspace_id AS uuid)
-                                  AND c.chunk_role != 'PARENT'
-                                  AND (
-                                      CAST(:active_model_id AS text) IS NULL
-                                      OR c.embedding_model_id IS NULL
-                                      OR c.embedding_model_id = CAST(:active_model_id AS uuid)
-                                  )
-                            )
-                            SELECT
-                                chunk_key,
-                                parent_chunk_key,
-                                document_key,
-                                datasource_alias,
-                                source_uri,
-                                revision_tag,
-                                contextual_header,
-                                injected_content,
-                                is_stale,
-                                datasource_role,
-                                vector_rank::int AS vector_rank,
-                                bm25_rank::int AS bm25_rank,
-                                ROUND(
-                                    (
-                                        (1.0 / (:rrf_k + vector_rank))
-                                        + (1.0 / (:rrf_k + bm25_rank))
-                                    )::numeric,
-                                    6
-                                )::float8 AS rrf_score
-                            FROM candidate_chunks
-                            ORDER BY rrf_score DESC, chunk_key ASC
-                            LIMIT :limit;
-                            """
-                        ),
-                        {
-                            "workspace_id": workspace_id,
-                            "query_text": query_text,
-                            "vec_literal": vec_literal,
-                            "active_model_id": embedding_model_id,
-                            "rrf_k": rrf_k,
-                            "limit": limit,
-                        },
-                    )
+        hybrid_params = {
+            "workspace_id": workspace_id,
+            "query_text": query_text,
+            "vec_literal": vec_literal,
+            "active_model_id": embedding_model_id,
+            "rrf_k": rrf_k,
+            "limit": limit,
+        }
+        if conn is not None:
+            rows = (await conn.execute(_SQL_HYBRID_RRF_SEARCH, hybrid_params)).mappings().all()
+            return rows_to_hybrid_hits(rows)
+        if isinstance(bind, AsyncEngine):
+            async with bind.connect() as local_conn:
+                rows = (
+                    (await local_conn.execute(_SQL_HYBRID_RRF_SEARCH, hybrid_params))
+                    .mappings()
+                    .all()
                 )
-                .mappings()
-                .all()
-            )
+                return rows_to_hybrid_hits(rows)
+        async with self._session_factory() as session:
+            rows = (await session.execute(_SQL_HYBRID_RRF_SEARCH, hybrid_params)).mappings().all()
             return rows_to_hybrid_hits(rows)
 
     async def traverse_tripartite_neighborhood(

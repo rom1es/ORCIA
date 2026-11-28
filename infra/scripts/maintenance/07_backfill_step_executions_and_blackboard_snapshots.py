@@ -56,8 +56,16 @@ async def backfill_step_executions_and_blackboard_snapshots(
         primary_org_unit_id="0192c4e0-0000-7000-8000-000000000104",
     )
 
+    if not svc.runs:
+        return Story32BackfillReport(
+            step_executions_count=0,
+            blackboard_snapshots_count=0,
+            dry_run=not apply_changes,
+            committed=apply_changes,
+        )
+
     root_run = svc.runs[0]
-    svc.engine.run_background_fast_path_audit(lead_user, run_id=root_run.id)
+    await svc.engine.run_background_fast_path_audit_async(lead_user, run_id=root_run.id)
 
     upsert_step_sql = sa.text(
         "INSERT INTO step_executions ("

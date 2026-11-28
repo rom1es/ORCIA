@@ -73,6 +73,7 @@ class PermissionBrokerService(PermissionBrokerDelegationMixin):
         self._evaluator, self._vault_cipher = evaluator, vault_cipher
         self._access_channel = access_channel
         self._engine: object | None = engine
+        self._policies_pg_fingerprint: tuple[int, int] | None = None
         self._sql_repo: SqlPermissionBrokerRepository | None = (
             SqlPermissionBrokerRepository(engine) if engine is not None else None
         )
@@ -81,9 +82,14 @@ class PermissionBrokerService(PermissionBrokerDelegationMixin):
             for c in passthrough_credentials
         }
 
+    def invalidate_policies_cache(self) -> None:
+        """Clear cached PG18 policy fingerprint so the next read re-syncs from PG18."""
+        self._policies_pg_fingerprint = None
+
     def set_engine(self, engine: object | None) -> None:
         """Bind or refresh the SQLAlchemy `AsyncEngine` from the Composition Root."""
         self._engine = engine
+        self._policies_pg_fingerprint = None
         self._sql_repo = SqlPermissionBrokerRepository(engine) if engine is not None else None
 
     async def _pg_ready(self) -> bool:

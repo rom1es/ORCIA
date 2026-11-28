@@ -56,23 +56,19 @@ async def get_embedding_port(request: Request) -> EmbeddingPort:
     if engine is None and test_reindex_mgr is None:
         engine = get_configured_db_engine(request)
 
+    explicit_port = getattr(request.app.state, "embedding_port", None)
+    auth_svc = getattr(request.app.state, "auth_service", None)
+
     if engine is not None:
+        if explicit_port is not None:
+            async with engine.connect() as conn:
+                await check_rag_operational_on_conn(conn)
+            return cast(EmbeddingPort, explicit_port)
+        if auth_svc is None:
+            initialize_app_services(request.app)
+            auth_svc = request.app.state.auth_service
         async with engine.connect() as conn:
             await check_rag_operational_on_conn(conn)
-
-    explicit_port = getattr(request.app.state, "embedding_port", None)
-    if explicit_port is not None:
-        return cast(EmbeddingPort, explicit_port)
-
-    http_client = get_or_create_async_http_client(request)
-
-    auth_svc = getattr(request.app.state, "auth_service", None)
-    if auth_svc is None:
-        initialize_app_services(request.app)
-        auth_svc = request.app.state.auth_service
-
-    if engine is not None:
-        async with engine.connect() as conn:
             resolved = await get_active_global_embedding_model_pg18(
                 conn, cipher=auth_svc.vault_cipher
             )
@@ -80,6 +76,11 @@ async def get_embedding_port(request: Request) -> EmbeddingPort:
                 raise NoActiveEmbeddingModelError(detail_code="ERR_RAG_NO_ACTIVE_EMBEDDING_DETAIL")
             rec, api_key = resolved
     else:
+        if explicit_port is not None:
+            return cast(EmbeddingPort, explicit_port)
+        if auth_svc is None:
+            initialize_app_services(request.app)
+            auth_svc = request.app.state.auth_service
         from orcia_api.dependencies.orchestration_and_settings import (
             get_ai_models_hub_service,
         )
@@ -99,10 +100,14 @@ async def get_embedding_port(request: Request) -> EmbeddingPort:
                 target_host=host,
             )
 
+    if hasattr(request, "state"):
+        request.state.active_embedding_model_id = rec.id
+    http_client = get_or_create_async_http_client(request)
+
     if is_cassette_llm_enabled():
         from orcia_core.testing.cassette_llm import DeterministicCassetteEmbedding
 
-        return DeterministicCassetteEmbedding()
+        return DeterministicCassetteEmbedding(mapping_id=rec.id)
 
     if rec.protocol_mode == "gemini_native":
         return HttpxGeminiNativeEmbeddingAdapter(
@@ -110,12 +115,14 @@ async def get_embedding_port(request: Request) -> EmbeddingPort:
             endpoint_uri=rec.endpoint_uri,
             model_name=rec.model_name,
             api_key=api_key,
+            mapping_id=rec.id,
         )
     return HttpxOpenAiCompatibleEmbeddingAdapter(
         http_client=http_client,
         endpoint_uri=rec.endpoint_uri,
         model_name=rec.model_name,
         api_key=api_key,
+        mapping_id=rec.id,
     )
 
 

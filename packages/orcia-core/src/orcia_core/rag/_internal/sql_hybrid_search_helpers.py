@@ -6,7 +6,7 @@ from collections.abc import Iterable
 from typing import Any, cast
 
 import sqlalchemy as sa
-from sqlalchemy.ext.asyncio import AsyncSession
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncSession
 
 from orcia_core.rag.models import (
     HybridRagHit,
@@ -19,7 +19,7 @@ from orcia_core.rag.models import (
 def format_halfvec_literal(embedding: tuple[float, ...], dim: int = 1024) -> str:
     """Format a float vector as a `pgvector` `halfvec(dim)` literal string."""
     padded = list(embedding[:dim]) + [0.0] * max(0, dim - len(embedding))
-    return "[" + ",".join(f"{v:.6f}" for v in padded) + "]"
+    return "[" + ",".join(map("{:.6f}".format, padded)) + "]"
 
 
 def rows_to_hybrid_hits(rows: Iterable[Any]) -> tuple[HybridRagHit, ...]:
@@ -53,7 +53,7 @@ def rows_to_hybrid_hits(rows: Iterable[Any]) -> tuple[HybridRagHit, ...]:
 
 
 async def execute_lexical_only_bm25_search(
-    session: AsyncSession,
+    session: AsyncSession | AsyncConnection,
     *,
     workspace_id: str,
     query_text: str,

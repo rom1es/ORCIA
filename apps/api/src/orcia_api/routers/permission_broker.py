@@ -246,6 +246,17 @@ async def delete_permission_policy_endpoint(
         trace_id=trace_id,
         instance=inst,
     )
+    broker_svc = getattr(request.app.state, "permission_broker_service", None)
+    if broker_svc is not None:
+        for stale_key in [
+            k
+            for k, p in broker_svc._policies.items()
+            if p.id in (outcome.deleted_id, outcome.deleted_uuid)
+            or p.policy_key == outcome.deleted_id
+        ]:
+            broker_svc._policies.pop(stale_key, None)
+        if hasattr(broker_svc, "invalidate_policies_cache"):
+            broker_svc.invalidate_policies_cache()
     return GuardedEntityDeleteResponse(
         entity_type=outcome.entity_type,
         deleted_id=outcome.deleted_id,

@@ -50,6 +50,15 @@ class FakeDeterministicEmbeddingAdapter(EmbeddingPort):
     def dimension(self) -> int:
         return EMBEDDING_FIXED_DIMENSION
 
+    @property
+    def cache_key(self) -> str:
+        if not self._cassette:
+            return f"fake:default:{self.dimension}"
+        digest = hashlib.sha256(
+            "|".join(f"{k}={self._cassette[k]}" for k in sorted(self._cassette)).encode("utf-8")
+        ).hexdigest()[:16]
+        return f"fake:{digest}:{self.dimension}"
+
     async def embed(self, texts: Sequence[str]) -> list[list[float]]:
         self.call_count += 1
         self.last_texts = list(texts)
