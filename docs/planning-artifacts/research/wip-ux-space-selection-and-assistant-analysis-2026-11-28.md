@@ -4,7 +4,7 @@
 - **Date**: `2026-11-28`
 - **Branch**: `wip/ux-space-selection-and-assistant-analysis` (from `622096c`)
 - **Perspectives**: `Sally (UX)` & `Winston (Architecture)`
-- **Context**: Consolidated findings from 6 interactive UI/UX and architecture review exchanges.
+- **Context**: Consolidated findings from 7 interactive UI/UX and architecture review exchanges.
 
 ---
 
@@ -22,6 +22,9 @@
 | `WIP-UX-08` | `Mon Assistant`: `+ Nouvelle conversation` click does nothing / stuck draft bubble | Bug | High (P1) | Track A |
 | `WIP-UX-09` | `Mon Assistant`: All 3 tabs keep rendering full Conversation canvas | Bug / UX Layout | High | Track A / C |
 | `WIP-UX-10` | Repo-wide confidentiality scrub (`BGPN`, `MonCompte`, `DS3C` + `mon-compte` codename) — zero `grep` constraint | Hygiene / Scrub | High | Track D |
+| `WIP-UX-11` | Shell / Cockpit: Temporary password amber banner glued to header & CTA glued to text | Bug / UI Layout | Medium | Track A |
+| `WIP-UX-12` | Cockpit (Team Lead): Platform Admin onboarding title, `5/6` mismatch, admin PII leak & missing cross-role prerequisite pattern | Bug + UX Redesign | High | Track A / C |
+| `WIP-UX-13` | Cockpit: Redundant Quick Access cards (block 2) & unlabeled inline Process Launch form (block 3) | UX Redesign | Medium | Track C |
 
 ---
 
@@ -147,13 +150,36 @@
 
 ---
 
-## 7. Suggested Remediation Tracks
+## 7. `WIP-UX-11`, `WIP-UX-12`, `WIP-UX-13` — Personalized Cockpit & Team Lead First-Screen UX
+
+### `WIP-UX-11` — UI Layout: Temporary password warning banner integration
+- **Root causes**:
+  - `apps/web/src/components/ShellAuthFallbackView.tsx#L88-L90` renders `<TemporaryPasswordWarningBanner />` with **no bottom margin/padding** (unlike `lastSyncError` at `L82`, which wraps in `pb-3`), gluing the amber banner directly onto `<OrciaPageHeader>`.
+  - `apps/web/src/components/TemporaryPasswordWarningBanner.tsx#L16-L31` puts `className="flex items-center justify-between gap-3"` on `<OrciaAlertBanner>`, conflicting with the banner's internal icon/content flex layout and mashing `Modifier mon mot de passe` directly against the sentence with zero gap.
+- **Fix / UX advice**: Wrap in `pb-3` / `mb-4` spacing and put text + CTA inside an explicit inner `flex flex-1 flex-wrap items-center justify-between gap-3` container so the CTA aligns cleanly right.
+
+### `WIP-UX-12` — Bug + UX Redesign: Role-personalized Cockpit onboarding & cross-role prerequisites
+- **Exact bugs** (`packages/ui/src/primitives/ProgressiveDay0AccostageBanner.tsx#L62-L240`, `apps/web/src/features/cockpit/index.tsx#L92-L184`):
+  1. **Admin PII leak**: `ProgressiveDay0AccostageBanner.tsx#L127-L129` renders `"Administrateur de plateforme initialisé : <name>"` whenever `!milestones.some(m => m.key === "first-admin" && m.completed)`. Because `first-admin` is filtered out for non-admins (e.g. `Team Lead`), that condition evaluates `true` and exposes the Platform Admin's name. Also `canConfigurePlatform` (`cockpit/index.tsx#L176`) is passed as a prop and **never read**.
+  2. **Counter & numbering mismatch**: `cockpit/index.tsx#L173-L174` passes platform-wide `completedSetupStepsCount` (`5`) and hardcoded `totalCount={6}` even when only 3 milestones are visible (`3. Organisation`, `4. Premier Espace d'équipe`, `6. Premier Processus`), under a hardcoded platform title (`"Guide de Démarrage de la Plateforme"`).
+  3. **Broken row grid**: `ProgressiveDay0AccostageBanner.tsx#L215-L216` places a 3-column grid directly on `<button>` inside a `flex-col` list, causing title, icon, and status (`Terminé` / `Configurer`) to stack vertically in stretched rows.
+- **Sally & Winston's design for role-personalized Cockpit + cross-role prerequisites**:
+  - Scope onboarding title, milestones, sequential numbering (`1..N`), and progress (`X / N`) strictly to the logged-in user's role (`Platform Admin` vs `Team/BU Lead` vs `Contributor`), never leaking Platform Admin identity or admin-only steps.
+  - Introduce an explicit **upstream cross-role prerequisite** state (`blockedByProfile: "PLATFORM_ADMIN" | "TEAM_LEAD"`): when a user's action or step is blocked because another profile hasn't finished setup (e.g., AI models or enterprise connectors unconfigured), keep the user's own progress clean and show a neutral, PII-free prerequisite indicator (`"En attente d'un Administrateur de plateforme : configuration des modèles IA"`) + optional `"Copier la demande"` CTA explaining *why* the user cannot proceed and *which profile* owns the prerequisite.
+
+### `WIP-UX-13` — UX Redesign: Purpose of Cockpit Block 2 (Quick Access) & Block 3 (Inline Process Launch)
+- **Block 2 (`CockpitOrientationCards` in `StreamlinedCockpitView.tsx#L105-L111`)**: Empty-state fallback shown only when `totalDecisions === 0`. It duplicates `Mon Assistant`, `Mes Processus`, and `Mes Espaces` already permanently visible in the left sidebar. **Advice**: Replace with a calm empty state (`"Aucune décision ni revue en attente — tout est à jour"`) and personalized status.
+- **Block 3 (`CockpitRunsSection.tsx#L97-L170`, `cockpit/index.tsx#L104-L136`)**: Legacy unlabeled quick-launch form duplicating `Mes Processus` and the workspace selector (`cockpit-select-workspace`, conflicting with `WIP-UX-01`), listing `Assistant ORCIA` as a process, and failing silently on empty title (`L109`). **Advice**: Remove the inline form from Cockpit (keep process launching in `Mes Processus`, optionally keeping one secondary `"Lancer un processus →"` link), dedicating Cockpit strictly to pending decisions/approvals, active alerts, and the user's recent runs. *(Note: `apps/web/e2e/19-orchestration-whatif-replay-and-gates.spec.ts#L40` targets `cockpit-select-workspace` and must be updated when removed.)*
+
+---
+
+## 8. Suggested Remediation Tracks
 
 - **Track A — Quick-Win Fixes** (independent, low risk):
-  - `WIP-UX-05`, `WIP-UX-08`, `WIP-UX-09` (immediate tab-gating), `WIP-UX-03d` (`/org-units` privacy filter), `WIP-UX-04` (remove redundant modal badge/heading).
+  - `WIP-UX-05`, `WIP-UX-08`, `WIP-UX-09` (tab-gating), `WIP-UX-03d` (`/org-units` privacy filter), `WIP-UX-04` (modal badge/heading), `WIP-UX-11` (temp password banner spacing/flex), and `WIP-UX-12` immediate bug fixes (gate admin PII with `canConfigurePlatform`, fix `X/N` count & row layout).
 - **Track B — AI Capabilities & Assistant Status UX**:
   - `WIP-UX-07` (Gemini native / Ollama tool-calling presets & Admin override toggle) + `WIP-UX-06` (clearer status messaging).
 - **Track C — Product / UX Redesign** (recommend `/grill-me` or `bmad-correct-course` first):
-  - `WIP-UX-01` (sidebar vs contextual space selection), `WIP-UX-02` (lifecycle phase), `WIP-UX-03` (`Privé` vs `Confidentiel` + `ACTION_ITEM-28.1`), `WIP-UX-09` (3-tab views vs left rail).
+  - `WIP-UX-01` (sidebar vs contextual space selection), `WIP-UX-02` (lifecycle phase), `WIP-UX-03` (`Privé` vs `Confidentiel` + `ACTION_ITEM-28.1`), `WIP-UX-09` (3-tab views vs left rail), `WIP-UX-12` (role-personalized checklists + cross-role prerequisite pattern), `WIP-UX-13` (remove redundant Quick Access cards & inline Process Launch bar from Cockpit + update E2E `19-orchestration*`).
 - **Track D — Dedicated Post-Merge Scrub PR (`WIP-UX-10`)**:
   - Replace all `BGPN`, `MonCompte`, `DS3C` (and `mon-compte` codename / optional UI label) across code, packs, tests, specs, and docs, regenerate site catalog (`pnpm site:sync && pnpm site:check`), and verify `git grep -iE` + `git ls-files` return 0 matches.
