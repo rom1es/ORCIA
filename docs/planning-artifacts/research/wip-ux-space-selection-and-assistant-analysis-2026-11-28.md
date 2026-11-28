@@ -1,6 +1,6 @@
 # WIP Analysis — Space Selection, Workspace Creation & Assistant UX
 
-- **Status**: `WIP — Analysis Consolidated & Spaces Decisions D1–D5 Locked`
+- **Status**: `WIP — All Decisions D1–D10 Locked (Ready for Post-Merge Spec & Remediation)`
 - **Date**: `2026-11-28`
 - **Branch**: `wip/ux-space-selection-and-assistant-analysis` (from `622096c`)
 - **Perspectives**: `Sally (UX)` & `Winston (Architecture)`
@@ -120,10 +120,15 @@
 
 ---
 
-## 8. Locked Design Decisions (`D1`–`D5` — Spaces UX Grill)
+## 8. Locked Design Decisions (`D1`–`D10` — Full Grill)
 
 - **`D1` — 2-Level Space Navigation (~260px total)**: Remove global sidebar `Espace actif` (`Tous mes espaces`) dropdown (`WIP-UX-01`). Level 1 keeps global entries (`Cockpit`, `Mon Organisation`, `FinOps`, `Administration`, `Aide`) + **`Mes Espaces`** list (`🔒 Mon espace personnel` + Team Spaces, capped/searchable when many) + `+ Nouvel espace` (`WIP-UX-16`). Clicking a Space auto-collapses Level 1 to a `60px` icon rail and opens a `200px` Level-2 vertical sidebar with the full Space menu: `Assistant`, `Processus`, `Agents`, `Sources` (`WIP-UX-18`), `Livrables` (`WIP-UX-18`), `Glossaire`, `Packs`, `Paramètres` (eliminating the nested 5-tab bar).
 - **`D2` — 1 Auto Personal Space + Minimal `+ Nouvel espace`**: Keep exactly 1 auto-provisioned `Mon espace personnel` per user (`AD-16`). `+ Nouvel espace` creates Team Spaces only with **Name + Billing Team only** (drops `WIP-UX-02` lifecycle phase, `WIP-UX-03` manual `Privé`, and `WIP-UX-04` scope banner).
 - **`D3` — Defer Folders (`WIP-UX-05`, `WIP-UX-15`, folder-triggered `WIP-UX-14`)**: Space = main shared team/domain context (e.g., *RH — BU France*); Folders = future *Projects* inside a Space. Drop all Folder UI in `Mon Assistant` now while keeping backend API/PG18 intact; track `"Folders as Projects inside a Space"` as a deferred `action_item`.
 - **`D4` — Strict Per-Space Pack Governance + Dedicated `Packs` Explorer (`WIP-UX-21`)**: Both Team Spaces and Personal Space include the Level-2 **`Packs`** explorer screen. `Agents` and `Processus` inside a Space strictly show only capabilities from Packs activated in that Space (plus custom Space items). Empty `Agents`/`Processus` display a role-aware empty state (`Activer des packs →` for Team Leads / Personal Space owner; neutral cross-role prerequisite notice per `WIP-UX-12` for Contributors). Pack cards show required Sources upfront and allow immediate activation with a soft **`Sources à relier`** badge + inline link to `Sources` instead of hard-blocking with `422`.
 - **`D5` — Retire Half-Wired & Duplicate Surfaces**: Hide `Confidentiel` until member-invite UI is implemented (`ACTION_ITEM-28.1` item 4); retire standalone duplicate `/ontology` (`WIP-UX-17`, keeping Glossary per Space + Org); rename tabs to `Sources` & `Livrables` (`WIP-UX-18`).
+- **`D6` — `Mon Assistant` History Drawer, Inline Citations & Opt-In Drafts (`WIP-UX-09`, `WIP-UX-14`, `WIP-UX-08`, `WIP-UX-20`)**: Replace stacked tabs with a collapsible conversation history drawer inside `Assistant` + full-height chat canvas (no Folders UI per `D3`). Remove the bottom raw-Markdown wall and unrequested `"Brouillon de Document"` card; render collapsible citations inside the assistant bubble only when non-empty, and make `"Poursuivre dans un Processus"` an opt-in message toolbar action.
+- **`D7` — Role-Personalized `Cockpit` Decision Hub + Recent Activity (`WIP-UX-12`, `WIP-UX-13`)**: Remove Quick Access cards and inline Process Launch form. Dedicate Cockpit to pending approvals/gates awaiting the user, active/blocked runs across their Spaces, a **recent activity & executed processes feed (24h / 7d toggle)**, and role-specific onboarding with neutral cross-role prerequisite notices (`blockedByProfile`, zero Platform Admin PII, hidden once complete).
+- **`D8` — AI Tool-Calling Detection & Single Calm Capability Badge (`WIP-UX-06`, `WIP-UX-07`)**: Fix Gemini native tool-calling inference (`ai_models_capabilities.py` / presets) and expose a `Supports tools` toggle in Admin AI Models. Replace the two noisy composer pills with 1 calm status badge naming the active model, concrete impact, and Admin CTA (or cross-role notice for non-admins).
+- **`D9` — Hide Workspace Waivers Until Real Enforcement (`WIP-UX-19`)**: Remove the hardcoded `RULE_FRESHNESS_DRIFT` dummy button and hide the Waivers UI completely until real drift/rule-conflict enforcement is prioritized (update E2E `17-workspace-sources*` and unit tests accordingly).
+- **`D10` — Confidentiality Scrub Scope (`WIP-UX-10`)**: Keep generic French UI profile label `"Mon Compte"` (= *My Account*); scrub `BGPN`, `MonCompte` (1 word), `DS3C`, and the `mon-compte` project/SDLC pack codename (`vsm-mon-compte-idea-to-prod.yaml`, connector defaults, tests, docs, `pnpm site:sync && pnpm site:check`) so those return 0 `git grep` matches in a dedicated post-merge PR on `main`.
