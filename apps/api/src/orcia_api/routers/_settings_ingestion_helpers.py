@@ -21,6 +21,7 @@ from orcia_core.permissions import (
     PlatformSettingsService,
     SecretInputSpec,
 )
+from orcia_core.permissions.errors import AuthenticationRequiredError
 from orcia_core.rag import ConnectorHubAndIngestionService
 
 
@@ -69,8 +70,10 @@ async def execute_guarded_document_ingestion(
     request: Request,
     hub_svc: ConnectorHubAndIngestionService,
 ) -> DocumentIngestionResponse:
-    """Resolve user (Bearer > actor_persona), enforce workspace write access, and ingest."""
-    actor = resolve_request_user(request, persona_key=payload.actor_persona)
+    """Enforce strict Bearer-only auth (zero actor_persona fallback), write guard, and ingest."""
+    if not (request.headers.get("Authorization") or "").strip():
+        raise AuthenticationRequiredError(instance=str(request.url.path))
+    actor = resolve_request_user(request)
     await enforce_workspace_write_access(request, actor, payload.workspace_id)
     rep = hub_svc.ingest_document_with_guardrails(
         actor,

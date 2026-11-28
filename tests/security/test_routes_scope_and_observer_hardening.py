@@ -186,3 +186,42 @@ async def test_all_18_routes_401_403_observer_and_2xx(monkeypatch: pytest.Monkey
             )
             assert r_v_obs.status_code == 403
             assert r_v_obs.json()["error_code"] == "ERR_OBSERVER_MODE_READ_ONLY"
+
+        # Route #18: strict Bearer-only (no fallback to payload.actor_persona even if flag is on)
+        orig_imp = c.app.state.auth_service.allow_persona_impersonation
+        c.app.state.auth_service.allow_persona_impersonation = True
+        try:
+            r_ing_no_bearer = await client.post(
+                "/api/v1/settings/connectors/ingest",
+                json={
+                    "workspace_id": c.ws_a,
+                    "uri": "doc://sec/no-bearer.md",
+                    "title": "No Bearer",
+                    "raw_extracted_text": "hello",
+                    "actor_persona": "karim",
+                },
+            )
+            assert r_ing_no_bearer.status_code == 401
+        finally:
+            c.app.state.auth_service.allow_persona_impersonation = orig_imp
+
+        # Route #10: fail-closed 401 when both Jira & default webhook secrets are unset or empty
+        valid_sig_j = compute_webhook_hmac_sha256(bad_j, JIRA_WH_SECRET)
+        monkeypatch.delenv("ORCIA_JIRA_WEBHOOK_SECRET", raising=False)
+        monkeypatch.delenv("ORCIA_DEFAULT_WEBHOOK_SECRET", raising=False)
+        r_j_unset = await client.post(
+            "/api/v1/webhooks/jira/issue-updated",
+            content=bad_j,
+            headers={"Content-Type": "application/json", "X-Orcia-Webhook-Signature": valid_sig_j},
+        )
+        assert r_j_unset.status_code == 401
+        assert r_j_unset.json()["error_code"] == "ERR_WEBHOOK_SIGNATURE_INVALID"
+        monkeypatch.setenv("ORCIA_JIRA_WEBHOOK_SECRET", "")
+        monkeypatch.setenv("ORCIA_DEFAULT_WEBHOOK_SECRET", "")
+        r_j_empty = await client.post(
+            "/api/v1/webhooks/jira/issue-updated",
+            content=bad_j,
+            headers={"Content-Type": "application/json", "X-Orcia-Webhook-Signature": valid_sig_j},
+        )
+        assert r_j_empty.status_code == 401
+        assert r_j_empty.json()["error_code"] == "ERR_WEBHOOK_SIGNATURE_INVALID"
