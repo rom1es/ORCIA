@@ -63321,6 +63321,38 @@
               "title": "Mapping Id",
               "type": "string"
             }
+          },
+          {
+            "in": "query",
+            "name": "actor_persona",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Actor Persona"
+            }
+          },
+          {
+            "in": "query",
+            "name": "persona_key",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Persona Key"
+            }
           }
         ],
         "responses": {
@@ -69810,6 +69842,40 @@
       "post": {
         "description": "Process `jira:issue_updated` (`Done`) and publish Replay event to `domain_events_outbox`.",
         "operationId": "handle_jira_issue_updated_webhook_route_api_v1_webhooks_jira_issue_updated_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "x-orcia-webhook-signature",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Orcia-Webhook-Signature"
+            }
+          },
+          {
+            "in": "header",
+            "name": "x-hub-signature-256",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "X-Hub-Signature-256"
+            }
+          }
+        ],
         "requestBody": {
           "content": {
             "application/json": {

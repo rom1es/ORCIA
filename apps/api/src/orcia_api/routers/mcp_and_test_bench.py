@@ -19,6 +19,7 @@ from orcia_api.dependencies import (
 from orcia_api.locales._router_locale_messages import get_router_copy
 from orcia_api.routers._agents_lifecycle_guards import enforce_active_agents_for_refs
 from orcia_api.routers._mcp_assistant_ask_bridge import dispatch_governed_mcp_invoke_async
+from orcia_api.routers._route_security_guards import authorize_settings_admin_connector_access
 from orcia_api.routers.auth import resolve_request_user
 from orcia_api.schemas.mcp_test_bench import (
     ConfigureAgentMcpExposureRequest,
@@ -88,6 +89,7 @@ async def test_and_discover_connector(
     audit_svc: AuditLedgerServiceDep,
 ) -> RemoteServiceTestAndDiscoverResponse:
     """Execute the 4-step Hot Test Bench (`🔌`) and record `ADMIN_CONNECTION_TEST` audit."""
+    authorize_settings_admin_connector_access(request, user)
     res = svc.test_and_discover_remote_service(
         actor_role=user.platform_role,
         protocol=body.protocol,

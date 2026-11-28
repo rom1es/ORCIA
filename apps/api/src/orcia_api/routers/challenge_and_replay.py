@@ -14,6 +14,7 @@ from fastapi import APIRouter, Path, Query, Request
 from orcia_api.dependencies import get_auth_service, get_orchestration_service
 from orcia_api.routers._finops_auth_guards import enforce_observer_headers_guard
 from orcia_api.routers._finops_scope_guards import sync_evaluator_topology_from_pg
+from orcia_api.routers._route_security_guards import enforce_run_access
 from orcia_api.routers.auth import PROBLEM_RESPONSES, resolve_request_user
 from orcia_api.routers.orchestration_sql_wiring import (
     hydrate_run_from_sql_if_missing,
@@ -112,7 +113,8 @@ async def preview_upstream_challenge(
     persona_key: str | None = Query(default=None, min_length=1, max_length=64),
 ) -> UpstreamChallengePreviewResponse:
     """Compute DAG + Ontology `What-If Impact Preview` for an upstream step (`UX-DR7`)."""
-    resolve_request_user(request, persona_key=persona_key)
+    user = resolve_request_user(request, persona_key=persona_key)
+    await enforce_run_access(request, user, run_id, require_write=True)
     svc = get_orchestration_service(request)
     await hydrate_run_from_sql_if_missing(request, svc, run_id)
     preview = svc.engine.challenge_and_replay.preview_upstream_challenge(

@@ -7,6 +7,7 @@ from fastapi import APIRouter, Query, Request
 from orcia_api.dependencies import get_bootstrap_service
 from orcia_api.routers._finops_auth_guards import enforce_observer_headers_guard
 from orcia_api.routers._finops_scope_guards import sync_evaluator_topology_from_pg
+from orcia_api.routers._route_security_guards import resolve_authorized_workspace_ids
 from orcia_api.routers.auth import PROBLEM_RESPONSES, resolve_request_user
 from orcia_api.schemas.human_gates import (
     ChunkApprovalSchemaItem,
@@ -104,13 +105,17 @@ async def list_human_gate_evaluations_endpoint(
     workspace_id: str | None = Query(default=None, min_length=1, max_length=128),
     persona_key: str | None = Query(default=None, min_length=1, max_length=64),
 ) -> HumanGateEvaluationListResponse:
-    resolve_request_user(request, persona_key=persona_key)
+    user = resolve_request_user(request, persona_key=persona_key)
+    authorized_ws = await resolve_authorized_workspace_ids(
+        request, user, requested_workspace_id=workspace_id
+    )
     bootstrap_svc = get_bootstrap_service(request)
     records = await bootstrap_svc.gate_service.human_service.list_evaluations_async(
-        workspace_id=workspace_id
+        workspace_id=next(iter(authorized_ws)) if workspace_id is not None else None
     )
+    filtered = [r for r in records if r.workspace_id in authorized_ws]
     return HumanGateEvaluationListResponse(
-        evaluations=[_serialize_human_gate(r) for r in records],
+        evaluations=[_serialize_human_gate(r) for r in filtered],
         trace_id=_trace(request),
     )
 

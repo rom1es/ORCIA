@@ -11,6 +11,7 @@ from orcia_api.routers._assistant_process_wiring import resume_assistant_process
 from orcia_api.routers._blackboard_arbitration_routes import arbitration_router
 from orcia_api.routers._finops_auth_guards import enforce_observer_headers_guard
 from orcia_api.routers._finops_scope_guards import sync_evaluator_topology_from_pg
+from orcia_api.routers._route_security_guards import enforce_run_access
 from orcia_api.routers.auth import PROBLEM_RESPONSES, resolve_request_user
 from orcia_api.routers.orchestration_sql_wiring import (
     hydrate_run_from_sql_if_missing,
@@ -58,7 +59,8 @@ async def get_run_blackboard_state(
     persona_key: str | None = Query(default=None, min_length=1, max_length=64),
 ) -> RunBlackboardStateResponse:
     """Return durable `step_executions`, active snapshots, pending arbitrations & anchors."""
-    resolve_request_user(request, persona_key=persona_key)
+    user = resolve_request_user(request, persona_key=persona_key)
+    await enforce_run_access(request, user, run_id, require_write=False)
     svc = get_orchestration_service(request)
     await hydrate_run_from_sql_if_missing(request, svc, run_id)
     run = svc.engine._get_run(run_id, instance=str(request.url.path))
@@ -98,7 +100,8 @@ async def hydrate_step_context(
     persona_key: str | None = Query(default=None, min_length=1, max_length=64),
 ) -> StepHydrateResponse:
     """Resolve isolated `HydratedStepContext` for Step $k$ (`JitStepHydrator`, `AD-13`)."""
-    resolve_request_user(request, persona_key=persona_key)
+    user = resolve_request_user(request, persona_key=persona_key)
+    await enforce_run_access(request, user, payload.run_id, require_write=True)
     svc = get_orchestration_service(request)
     await hydrate_run_from_sql_if_missing(request, svc, payload.run_id)
     run = svc.engine._get_run(payload.run_id, instance=str(request.url.path))

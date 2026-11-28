@@ -239,24 +239,5 @@
     "tests/unit/test_story_7_4_post_hoc_audit_and_autonomous_metrics.py"
   ],
   "redundancy_audit_exempt_files": [],
-  "unguarded_routes_allowlist": [
-    "apps/api/src/orcia_api/routers/_ai_models_test_and_reindex_routes.py:get_ai_model_delete_impact",
-    "apps/api/src/orcia_api/routers/blackboard_and_engine.py:get_run_blackboard_state",
-    "apps/api/src/orcia_api/routers/blackboard_and_engine.py:hydrate_step_context",
-    "apps/api/src/orcia_api/routers/catalog.py:resolve_effective_workflow",
-    "apps/api/src/orcia_api/routers/challenge_and_replay.py:preview_upstream_challenge",
-    "apps/api/src/orcia_api/routers/datasource_webhooks.py:ingest_datasource_webhook",
-    "apps/api/src/orcia_api/routers/gates.py:list_gate_evaluations_endpoint",
-    "apps/api/src/orcia_api/routers/human_gates.py:list_human_gate_evaluations_endpoint",
-    "apps/api/src/orcia_api/routers/jira_and_mcp.py:call_governed_mcp_tool",
-    "apps/api/src/orcia_api/routers/jira_and_mcp.py:handle_jira_issue_updated_webhook_route",
-    "apps/api/src/orcia_api/routers/jira_and_mcp.py:list_staged_jira_actions",
-    "apps/api/src/orcia_api/routers/jira_and_mcp.py:search_workspace_jira_jql",
-    "apps/api/src/orcia_api/routers/jira_and_mcp.py:stage_jira_workflow_action",
-    "apps/api/src/orcia_api/routers/mcp_and_test_bench.py:test_and_discover_connector",
-    "apps/api/src/orcia_api/routers/orchestration.py:compile_artifact_template",
-    "apps/api/src/orcia_api/routers/orchestration.py:validate_workflow_manifest",
-    "apps/api/src/orcia_api/routers/portal_and_help.py:resolve_contextual_help",
-    "apps/api/src/orcia_api/routers/settings_and_studio.py:ingest_document_endpoint"
-  ]
+  "unguarded_routes_allowlist": []
 }

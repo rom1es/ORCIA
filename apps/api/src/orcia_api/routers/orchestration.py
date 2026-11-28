@@ -17,6 +17,10 @@ from orcia_api.routers._orchestration_v1_serializers import (
     serialize_run,
     serialize_workflow,
 )
+from orcia_api.routers._route_security_guards import (
+    enforce_observer_mode_guard,
+    enforce_workspace_write_access,
+)
 from orcia_api.routers.auth import PROBLEM_RESPONSES, resolve_request_user
 from orcia_api.routers.orchestration_sql_wiring import (
     hydrate_orchestration_runs_from_sql,
@@ -97,7 +101,10 @@ async def validate_workflow_manifest(
     persona_key: str | None = Query(default=None, min_length=1, max_length=64),
 ) -> WorkflowManifestValidateResponse:
     """Validate DAG syntax, criticality vs regime, Intention -> Code, and SUB_WORKFLOW <= 3."""
-    resolve_request_user(request, persona_key=persona_key)
+    user = resolve_request_user(request, persona_key=persona_key)
+    enforce_observer_mode_guard(request, user)
+    if payload.workspace_id is not None:
+        await enforce_workspace_write_access(request, user, payload.workspace_id)
     svc = get_orchestration_service(request)
     report = svc.validate_workflow_manifest(
         payload.raw_manifest,
@@ -161,7 +168,8 @@ async def compile_artifact_template(
     persona_key: str | None = Query(default=None, min_length=1, max_length=64),
 ) -> ArtifactTemplateCompileResponse:
     """Compile dual-view Multi-Audience Artifact Template (`FR-12`)."""
-    resolve_request_user(request, persona_key=persona_key)
+    user = resolve_request_user(request, persona_key=persona_key)
+    await enforce_workspace_write_access(request, user, payload.workspace_id)
     compiled = get_orchestration_service(request).compile_artifact_template(
         payload.template_key,
         variables=payload.variables,

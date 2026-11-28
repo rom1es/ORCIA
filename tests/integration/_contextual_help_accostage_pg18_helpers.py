@@ -180,6 +180,7 @@ async def verify_contextual_help_resolution_and_cache(
     ]:
         r_help = await client.get(
             "/api/v1/help/resolve",
+            headers=auth_headers,
             params={"route": route, "lang": "fr", "pack": "core"},
         )
         assert r_help.status_code == 200, r_help.text
@@ -230,6 +231,7 @@ async def verify_contextual_help_resolution_and_cache(
     # Verify Redis cache hit on second GET, then hot publish + rollback in PG18
     r_help_cached = await client.get(
         "/api/v1/help/resolve",
+        headers=auth_headers,
         params={"route": "/finops", "lang": "fr", "pack": "core"},
     )
     assert r_help_cached.status_code == 200, r_help_cached.text
@@ -252,6 +254,7 @@ async def verify_contextual_help_resolution_and_cache(
 
     r_after_pub = await client.get(
         "/api/v1/help/resolve",
+        headers=auth_headers,
         params={"route": "/finops", "lang": "fr", "pack": "core"},
     )
     assert r_after_pub.status_code == 200

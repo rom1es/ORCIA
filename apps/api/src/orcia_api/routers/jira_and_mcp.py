@@ -4,9 +4,18 @@ from __future__ import annotations
 
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, Query, Request
+from fastapi import APIRouter, Depends, Header, Query, Request
 
 from orcia_api.dependencies import get_jira_staged_action_service, get_mcp_server_service
+from orcia_api.routers._jira_webhook_helpers import (
+    authorize_jira_webhook_request,
+    serialize_staged_jira_action,
+)
+from orcia_api.routers._route_security_guards import (
+    enforce_run_workspace_consistency,
+    enforce_workspace_write_access,
+    resolve_authorized_workspace_ids,
+)
 from orcia_api.routers.auth import PROBLEM_RESPONSES, resolve_request_user
 from orcia_api.schemas.jira_and_mcp import (
     CommitStagedJiraActionRequest,
@@ -19,12 +28,11 @@ from orcia_api.schemas.jira_and_mcp import (
     McpToolCallResponse,
     McpToolDescriptorSchema,
     McpToolsListResponse,
-    StagedJiraActionItemSchema,
     StagedJiraActionListResponse,
     StageJiraActionRequest,
     StageJiraActionResponse,
 )
-from orcia_connectors.jira_actions import MultiProjectJiraStagedActionService, StagedJiraActionItem
+from orcia_connectors.jira_actions import MultiProjectJiraStagedActionService
 from orcia_core.observability.logging import get_current_trace_id
 from orcia_core.orchestration.errors import ObserverModeReadOnlyError
 from orcia_core.orchestration.mcp_server import GovernedMcpServerService
@@ -40,28 +48,6 @@ def _trace(request: Request) -> str:
     return str(getattr(request.state, "trace_id", None) or get_current_trace_id())
 
 
-def _serialize_staged(item: StagedJiraActionItem) -> StagedJiraActionItemSchema:
-    return StagedJiraActionItemSchema(
-        staged_action_id=item.staged_action_id,
-        workspace_id=item.workspace_id,
-        run_id=item.run_id,
-        step_execution_id=item.step_execution_id,
-        project_alias=item.project_alias,
-        project_key=item.project_key,
-        action_type=item.action_type,
-        issue_key=item.issue_key,
-        summary=item.summary,
-        target_transition=item.target_transition,
-        fields_payload=item.fields_payload,
-        status=item.status,
-        idempotency_key=item.idempotency_key,
-        provenance_run_lock_uri=item.provenance_run_lock_uri,
-        provenance_run_lock_sha256=item.provenance_run_lock_sha256,
-        executed_issue_key=item.executed_issue_key,
-        replayed_from_cache=item.replayed_from_cache,
-    )
-
-
 @router.post(
     "/api/v1/jira/jql/search",
     response_model=JiraJqlSearchResponse,
@@ -75,7 +61,8 @@ async def search_workspace_jira_jql(
     persona_key: PersonaQuery = None,
 ) -> JiraJqlSearchResponse:
     """Query Jira issues on the selected workspace project alias (`jira:product`, `jira:secops`)."""
-    resolve_request_user(request, persona_key=persona_key)
+    user = resolve_request_user(request, persona_key=persona_key)
+    await enforce_workspace_write_access(request, user, payload.workspace_id)
     project_key = svc.resolve_project_key(payload.project_alias)
     issues = svc.search_jql(
         workspace_id=payload.workspace_id,
@@ -104,10 +91,19 @@ async def list_staged_jira_actions(
     persona_key: PersonaQuery = None,
 ) -> StagedJiraActionListResponse:
     """List staged or executed Jira actions from PostgreSQL 18 for F5 rehydration."""
-    resolve_request_user(request, persona_key=persona_key)
-    items = await svc.list_staged_actions_async(workspace_id=workspace_id)
+    user = resolve_request_user(request, persona_key=persona_key)
+    authorized_ws = await resolve_authorized_workspace_ids(
+        request, user, requested_workspace_id=workspace_id
+    )
+    items = await svc.list_staged_actions_async(
+        workspace_id=next(iter(authorized_ws)) if workspace_id is not None else None
+    )
     return StagedJiraActionListResponse(
-        actions=[_serialize_staged(item) for item in items],
+        actions=[
+            serialize_staged_jira_action(item)
+            for item in items
+            if item.workspace_id in authorized_ws
+        ],
         trace_id=_trace(request),
     )
 
@@ -126,8 +122,10 @@ async def stage_jira_workflow_action(
 ) -> StageJiraActionResponse:
     """Validate `GET /rest/api/3/issue/{key}/transitions` and persist staged Jira action in PG18."""
     user = resolve_request_user(request, persona_key=persona_key)
-    if user.platform_role in ("OBSERVER", "BU_DIRECTOR"):
-        raise ObserverModeReadOnlyError(instance=str(request.url.path))
+    await enforce_workspace_write_access(request, user, payload.workspace_id)
+    await enforce_run_workspace_consistency(
+        request, run_id=payload.run_id, expected_workspace_id=payload.workspace_id
+    )
     staged = await svc.stage_action_async(
         workspace_id=payload.workspace_id,
         run_id=payload.run_id,
@@ -141,7 +139,7 @@ async def stage_jira_workflow_action(
         staged_by=user.id,
     )
     return StageJiraActionResponse(
-        staged_action=_serialize_staged(staged),
+        staged_action=serialize_staged_jira_action(staged),
         draft_artifact_jsonb=await svc.get_step_draft_artifact_async(payload.step_execution_id),
         trace_id=_trace(request),
     )
@@ -170,7 +168,7 @@ async def commit_staged_jira_action(
         approved_by=user.id,
     )
     return CommitStagedJiraActionResponse(
-        executed_action=_serialize_staged(executed),
+        executed_action=serialize_staged_jira_action(executed),
         trace_id=_trace(request),
     )
 
@@ -185,8 +183,22 @@ async def handle_jira_issue_updated_webhook_route(
     payload: JiraIssueUpdatedWebhookRequest,
     request: Request,
     svc: JiraSvcDep,
+    x_orcia_webhook_signature: Annotated[
+        str | None, Header(alias="x-orcia-webhook-signature")
+    ] = None,
+    x_hub_signature_256: Annotated[str | None, Header(alias="x-hub-signature-256")] = None,
 ) -> JiraIssueUpdatedWebhookResponse:
     """Process `jira:issue_updated` (`Done`) and publish Replay event to `domain_events_outbox`."""
+    raw_body = await request.body()
+    authorize_jira_webhook_request(
+        request,
+        raw_body,
+        x_orcia_webhook_signature=x_orcia_webhook_signature,
+        x_hub_signature_256=x_hub_signature_256,
+    )
+    await enforce_run_workspace_consistency(
+        request, run_id=payload.run_id, expected_workspace_id=payload.workspace_id
+    )
     notif = await svc.handle_issue_updated_webhook_async(
         webhook_event=payload.webhook_event,
         issue_key=payload.issue_key,
@@ -253,6 +265,12 @@ async def call_governed_mcp_tool(
 ) -> McpToolCallResponse:
     """Execute an MCP tool call while materially blocking `human_authored_required: true` writes."""
     user = resolve_request_user(request, persona_key=persona_key)
+    await enforce_workspace_write_access(request, user, payload.workspace_id)
+    arg_run_id = payload.arguments.get("run_id") if isinstance(payload.arguments, dict) else None
+    if isinstance(arg_run_id, str) and arg_run_id.strip():
+        await enforce_run_workspace_consistency(
+            request, run_id=arg_run_id.strip(), expected_workspace_id=payload.workspace_id
+        )
     is_observer = user.platform_role in ("OBSERVER", "BU_DIRECTOR")
     res = await svc.call_tool_async(
         tool_name=payload.tool_name,

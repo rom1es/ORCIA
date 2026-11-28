@@ -12,6 +12,8 @@ Covers:
 
 from __future__ import annotations
 
+import json
+
 import pytest
 from fastapi.testclient import TestClient
 from tests.unit.fakes.in_memory_stores import InMemoryOutboxRelay
@@ -29,6 +31,7 @@ from orcia_core.permissions.broker_models import (
     PermissionBrokerTicket,
     resolve_active_access_request_channel,
 )
+from orcia_core.permissions.webhook_security import compute_webhook_hmac_sha256
 from orcia_kernel.ports import get_access_request_channel, register_access_request_channel
 from orcia_pack_sdlc.jira_actions import (
     JiraAccessRequestChannelAdapter,
@@ -216,7 +219,7 @@ def test_jira_multi_project_staged_actions_gate_commit_and_webhook() -> None:
     assert len(outbox.pending_events) == 1
 
 
-def test_governed_mcp_server_and_fastapi_routes() -> None:
+def test_governed_mcp_server_and_fastapi_routes(monkeypatch: pytest.MonkeyPatch) -> None:
     """Verify `/api/v1/mcp/*` and `/api/v1/jira/*` routes including human anchor protection."""
     mcp = GovernedMcpServerService()
     assert len(mcp.list_tools()) == 5
@@ -342,16 +345,31 @@ def test_governed_mcp_server_and_fastapi_routes() -> None:
     assert list_staged_res.json()["actions"][-1]["staged_action_id"] == staged_id
     assert list_staged_res.json()["actions"][-1]["status"] == "EXECUTED"
 
+    wh_payload = {
+        "webhook_event": "jira:issue_updated",
+        "issue_key": "PAYSEC-204",
+        "new_status": "Done",
+        "workspace_id": "0192c4e0-0000-7000-8000-000000000201",
+        "run_id": "run-501",
+        "step_execution_id": "step-exec-501",
+    }
+    wh_body = json.dumps(wh_payload).encode("utf-8")
+    unsigned_res = client.post(
+        "/api/v1/webhooks/jira/issue-updated",
+        content=wh_body,
+        headers={"Content-Type": "application/json"},
+    )
+    assert unsigned_res.status_code == 401
+    assert unsigned_res.json()["error_code"] == "ERR_WEBHOOK_SIGNATURE_INVALID"
+
+    monkeypatch.setenv(
+        "ORCIA_JIRA_WEBHOOK_SECRET", "story-4-4-wh-secret"
+    )  # pragma: allowlist secret
+    wh_sig = compute_webhook_hmac_sha256(wh_body, "story-4-4-wh-secret")
     wh_res = client.post(
         "/api/v1/webhooks/jira/issue-updated",
-        json={
-            "webhook_event": "jira:issue_updated",
-            "issue_key": "PAYSEC-204",
-            "new_status": "Done",
-            "workspace_id": "0192c4e0-0000-7000-8000-000000000201",
-            "run_id": "run-501",
-            "step_execution_id": "step-exec-501",
-        },
+        content=wh_body,
+        headers={"Content-Type": "application/json", "X-Orcia-Webhook-Signature": wh_sig},
     )
     assert wh_res.status_code == 200
     assert wh_res.json()["replay_triggered"] is True

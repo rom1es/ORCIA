@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 45,
-    "techLeadReportsCount": 262,
+    "techLeadReportsCount": 263,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 65,
@@ -607,6 +607,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-11-27-agent-token-diet-tech-lead-report.md",
       "domain": "Agent Harness / Token Economy / Documentation Governance (hygiene)",
       "summary": "Cut per-turn and per-activation agent context (BMAD facts, AGENTS.md, skills, spine, epics, TLR index) by condensing, splitting and auto-generating the files agents load."
+    },
+    {
+      "date": "2026-11-27",
+      "phaseOrStory": "ACTION_ITEM-32.1",
+      "reportFile": "2026-11-27-action-item-32-1-unguarded-routes-hardening-tech-lead-report.md",
+      "domain": "security-hardening (hygiene)",
+      "summary": "Harden all 18 allowlisted API routes with ScopeAccessGuard, RunAccessGuard, RBAC, observer-mode rejection, and HMAC verification, driving unguarded_routes_allowlist to []."
     },
     {
       "date": "2026-11-26",

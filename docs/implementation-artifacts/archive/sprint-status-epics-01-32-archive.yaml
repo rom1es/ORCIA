@@ -1109,3 +1109,22 @@ action_items:
     description: >
       Raw heuristic inventory (3,809 hits / 461 files): docs/implementation-artifacts/archive/2026-11-20-i18n-audit-inventory-raw.md.
       Tracked via Epic 27 (27-1..27-8) on branch feat/epic-27-bilingual-i18n-and-deterministic-locale-guards.
+  - id: ACTION_ITEM-32.1
+    title: "Enforce ScopeAccessGuard / RunAccessGuard on unguarded orchestration & blackboard routes"
+    action: >
+      Add ScopeAccessGuard / RunAccessGuard enforcement to all 18 allowlisted routes across orchestration.py,
+      blackboard_and_engine.py, catalog.py, challenge_and_replay.py, datasource_webhooks.py, gates.py,
+      human_gates.py, jira_and_mcp.py, mcp_and_test_bench.py, portal_and_help.py, settings_and_studio.py,
+      and _ai_models_test_and_reindex_routes.py, driving unguarded_routes_allowlist in
+      scripts/lint_tests_ratchet.json to [].
+    priority: P1
+    depends_on: ["32-3-combined-coverage-diff-cover-shared-pg18-infra-and-ratchet-lint"]
+    owner: "Amelia (Dev) / Winston (Architect)"
+    status: done
+    epic: epic-32
+    story_ref: "32-3-combined-coverage-diff-cover-shared-pg18-infra-and-ratchet-lint"
+    ad_ref: "AD-06, AD-19, AD-21, T-D10, O9"
+    description: >
+      Discovered during Story 32.3 AST route-guard audit for scripts/lint_tests.py --ratchet. All 18 routes
+      hardened with ScopeAccessGuard, RunAccessGuard, RBAC, observer-mode rejection (403 ERR_OBSERVER_MODE_READ_ONLY),
+      and fail-closed HMAC verification, with unguarded_routes_allowlist reduced to [].

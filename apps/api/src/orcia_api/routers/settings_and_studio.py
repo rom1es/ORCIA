@@ -25,8 +25,11 @@ from orcia_api.routers._settings_helpers import (
     serialize_grant,
     to_setting_response,
 )
+from orcia_api.routers._settings_ingestion_helpers import (
+    execute_guarded_document_ingestion,
+    execute_patch_platform_setting,
+)
 from orcia_api.routers.auth import resolve_request_user
-from orcia_api.routers.ontology_rag_helpers import persist_ingested_document_pg
 from orcia_api.schemas.settings_and_studio import (
     ConnectorTestConnectionResponse,
     DelegateGrantRequest,
@@ -42,22 +45,17 @@ from orcia_api.schemas.settings_and_studio import (
     ResourceDiscoveryResponse,
     RolePermissionGrantResponse,
 )
-from orcia_core.audit_finops import (
-    SqlAuditLedgerService,
-    map_domain_event_to_ledger_entry,
-)
+from orcia_core.audit_finops import SqlAuditLedgerService
 from orcia_core.bootstrap import (
     create_iam_grants_on_postgres18,
     delete_iam_grant_on_postgres18,
     list_iam_grants_from_postgres18,
 )
-from orcia_core.kernel.events import SettingsChanged
 from orcia_core.observability.logging import get_current_trace_id, get_logger
 from orcia_core.permissions import (
     AuthAndOrganizationService,
     HierarchicalRbacService,
     PlatformSettingsService,
-    SecretInputSpec,
 )
 from orcia_core.permissions.errors import OrciaDomainError
 from orcia_core.rag import ConnectorHubAndIngestionService
@@ -206,36 +204,15 @@ async def patch_platform_setting(
     if_match: Annotated[str | None, Header(alias="If-Match")] = None,
 ) -> PlatformSettingResponse:
     """Mutate a versioned platform setting enforcing `If-Match` (`428`/`412`, `Story 8.3`)."""
-    actor = auth.resolve_user(persona_key=payload.actor_persona)
-    sec_in = (
-        SecretInputSpec(
-            action=payload.secret_input.action,
-            plaintext_value=payload.secret_input.plaintext_value,
-        )
-        if payload.secret_input is not None
-        else None
-    )
-    updated = settings_svc.patch_setting(
-        actor,
-        scope_level=payload.scope_level,
-        scope_id=payload.scope_id,
-        category=payload.category,
-        key=payload.key,
-        value_jsonb=payload.value_jsonb,
+    return await execute_patch_platform_setting(
+        payload,
+        request,
+        response,
+        auth=auth,
+        settings_svc=settings_svc,
+        audit_svc=audit_svc,
         if_match=if_match,
-        secret_input=sec_in,
-        instance=str(request.url.path),
     )
-    response.headers["ETag"] = updated.etag
-
-    # Trace SettingsChanged immediately in audit_ledger
-    if settings_svc._outbox_events:
-        last_evt = settings_svc._outbox_events[-1]
-        if isinstance(last_evt, SettingsChanged):
-            entry = map_domain_event_to_ledger_entry(last_evt)
-            await audit_svc.record_entry(entry)
-
-    return to_setting_response(updated)
 
 
 @router.post("/admin/outbox/replays", response_model=OutboxReplayResponse)
@@ -294,47 +271,10 @@ def test_connector_connection_endpoint(
 async def ingest_document_endpoint(
     payload: DocumentIngestionRequest,
     request: Request,
-    auth: Annotated[AuthAndOrganizationService, Depends(get_auth_service)],
     hub_svc: Annotated[ConnectorHubAndIngestionService, Depends(get_connector_hub_service)],
 ) -> DocumentIngestionResponse:
     """Run guarded document ingestion (`C0-C3`, `0 char` OCR, PII arbitration, `Story 8.4`)."""
-    actor = auth.resolve_user(persona_key=payload.actor_persona)
-    rep = hub_svc.ingest_document_with_guardrails(
-        actor,
-        workspace_id=payload.workspace_id,
-        uri=payload.uri,
-        title=payload.title,
-        raw_extracted_text=payload.raw_extracted_text,
-        classification=payload.classification,
-        pii_decision=payload.pii_decision,
-        instance=str(request.url.path),
-    )
-    if rep.status == "INDEXED":
-        await persist_ingested_document_pg(
-            request,
-            document_id=rep.document_id,
-            workspace_id=rep.workspace_id,
-            datasource_id=None,
-            datasource_alias=rep.title,
-            uri=rep.uri,
-            title=rep.title,
-            content_text=payload.raw_extracted_text,
-        )
-    return DocumentIngestionResponse(
-        document_id=rep.document_id,
-        workspace_id=rep.workspace_id,
-        uri=rep.uri,
-        title=rep.title,
-        classification=rep.classification,
-        status=rep.status,
-        extracted_char_count=rep.extracted_char_count,
-        pii_detected=rep.pii_detected,
-        pii_categories=list(rep.pii_categories),
-        arbitration_options=list(rep.arbitration_options),
-        pseudonymized=rep.pseudonymized,
-        audit_derogation_recorded=rep.audit_derogation_recorded,
-        indexed_chunk_id=rep.indexed_chunk_id,
-    )
+    return await execute_guarded_document_ingestion(payload, request, hub_svc)
 
 
 @router.post(

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import json
 import os
 import subprocess
 import sys
@@ -17,6 +18,8 @@ from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
 from testcontainers.postgres import PostgresContainer
 from testcontainers.redis import RedisContainer
+
+from orcia_core.permissions.webhook_security import compute_webhook_hmac_sha256
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 DB_NAME = "orcia_story_24_1"
@@ -127,6 +130,9 @@ async def test_real_composition_root_jira_mcp_vsm_cold_pg18_and_reset(
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-24-1-jwt-secret-0001")
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", "orcia-24-1-vault-key-0001")
+    monkeypatch.setenv(
+        "ORCIA_JIRA_WEBHOOK_SECRET", "orcia-24-1-jira-wh-secret"
+    )  # pragma: allowlist secret
     monkeypatch.setenv("ORCIA_ENABLE_PG_SESSION_MAKER", "1")
     monkeypatch.delenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", raising=False)
 
@@ -199,17 +205,21 @@ async def test_real_composition_root_jira_mcp_vsm_cold_pg18_and_reset(
             assert r_commit.status_code == 200, r_commit.text
             assert r_commit.json()["executed_action"]["status"] == "EXECUTED"
 
-            r_wh = await client1.post(
-                "/api/v1/webhooks/jira/issue-updated",
-                headers=auth_headers,
-                json={
+            wh_body = json.dumps(
+                {
                     "webhook_event": "jira:issue_updated",
                     "issue_key": "PAYBUILD-101",
                     "new_status": "Done",
                     "workspace_id": ws_id,
                     "run_id": "0195f241-0000-7000-8000-000000000101",
                     "step_execution_id": "0195f241-0000-7000-8000-000000000201",
-                },
+                }
+            ).encode("utf-8")
+            wh_sig = compute_webhook_hmac_sha256(wh_body, "orcia-24-1-jira-wh-secret")
+            r_wh = await client1.post(
+                "/api/v1/webhooks/jira/issue-updated",
+                content=wh_body,
+                headers={"Content-Type": "application/json", "X-Orcia-Webhook-Signature": wh_sig},
             )
             assert r_wh.status_code == 200, r_wh.text
             assert r_wh.json()["replay_triggered"] is True

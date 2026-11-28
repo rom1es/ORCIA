@@ -8,13 +8,13 @@ Exposes:
 from __future__ import annotations
 
 import json
-import os
 from datetime import UTC, datetime
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Header, Path, Query, Request
 
 from orcia_api.dependencies import get_auth_service, get_or_create_shared_db_engine
+from orcia_api.routers._datasource_webhook_helpers import verify_workspace_datasource_webhook
 from orcia_api.routers._finops_auth_guards import enforce_observer_headers_guard
 from orcia_api.routers._finops_scope_guards import sync_evaluator_topology_from_pg
 from orcia_api.routers.auth import resolve_request_user
@@ -36,16 +36,9 @@ from orcia_core.kernel.events import (
 )
 from orcia_core.kernel.ids import new_uuid7_str
 from orcia_core.observability.logging import get_current_trace_id, get_logger
-from orcia_core.permissions.crypto import PassthroughVaultCipher
-from orcia_core.permissions.enterprise_connectors_crypto import (
-    extract_url_host,
-    unpack_encrypted_secret,
-)
 from orcia_core.permissions.errors import (
     ObserverModeReadOnlyError,
-    ResourceNotFoundError,
     ScopeAccessDeniedError,
-    WebhookSignatureInvalidError,
 )
 from orcia_core.permissions.webhook_security import verify_webhook_hmac_sha256
 from orcia_core.rag.source_freshness_reconciler import (
@@ -101,41 +94,16 @@ async def ingest_datasource_webhook(
             remote_fingerprint_sha256="unknown",
         )
 
-    engine = get_or_create_shared_db_engine(request)
-    ctx = await get_datasource_webhook_context_from_postgres18(engine, datasource_id=datasource_id)
-    if ctx is None:
-        raise ResourceNotFoundError(
-            detail_override=f"Datasource '{datasource_id}' not found.",
-            instance=str(request.url.path),
-        )
-
-    # Resolve webhook secret and verify HMAC-SHA256
-    auth_svc = getattr(request.app.state, "auth_service", None)
-    cipher = (
-        getattr(auth_svc, "vault_cipher", None)
-        or getattr(request.app.state, "vault_cipher", None)
-        or PassthroughVaultCipher(os.environ.get("ORCIA_PASSTHROUGH_MASTER_KEY", "0" * 32))
-    )
     sig_hdr = x_orcia_webhook_signature or x_hub_signature_256
-    webhook_secret: str | None = None
-    if ctx.webhook_secret_encrypted:
-        try:
-            webhook_secret = unpack_encrypted_secret(
-                cipher,
-                owner_id=ctx.connector_id or ctx.datasource_id,
-                packed=ctx.webhook_secret_encrypted,
-                scheme=ctx.connector_scheme or "git",
-                host=extract_url_host(ctx.connector_base_url or ""),
-            )
-        except Exception as exc:
-            logger.warning("Failed to decrypt webhook secret: %s", exc)
-    if not webhook_secret:
-        webhook_secret = os.environ.get("ORCIA_DEFAULT_WEBHOOK_SECRET")
-
-    if (webhook_secret or sig_hdr) and (
-        not webhook_secret or not verify_webhook_hmac_sha256(raw_body, webhook_secret, sig_hdr)
-    ):
-        raise WebhookSignatureInvalidError(instance=str(request.url.path))
+    engine = get_or_create_shared_db_engine(request)
+    ctx = await verify_workspace_datasource_webhook(
+        request,
+        engine=engine,
+        datasource_id=datasource_id,
+        raw_body=raw_body,
+        signature_header=sig_hdr,
+        fetch_context=get_datasource_webhook_context_from_postgres18,
+    )
 
     delivery_key = x_webhook_delivery_id or req_payload.delivery_key
     outcome = reconcile_incoming_fingerprint(

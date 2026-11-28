@@ -12,6 +12,7 @@ from orcia_api.dependencies import (
 )
 from orcia_api.routers._ai_models_helpers import (
     execute_model_connection_test,
+    require_ai_models_admin_read,
     require_ai_models_platform_admin,
     resolve_mapping_decrypted_key,
 )
@@ -163,6 +164,7 @@ async def test_ai_model_connection(
 async def get_ai_model_delete_impact(
     mapping_id: Annotated[str, Path(min_length=1, max_length=128)],
     request: Request,
+    _user: Annotated[UserIdentity, Depends(require_ai_models_admin_read)],
     hub_svc: Annotated[AiModelsHubService, Depends(get_ai_models_hub_service)],
 ) -> AiModelDeleteImpactResponse:
     """Analyze workflow and active run dependencies before deleting a model."""

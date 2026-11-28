@@ -74,6 +74,36 @@ def require_ai_models_platform_admin(
     return user
 
 
+def _authorize_platform_admin_identity(user: UserIdentity, *, path: str, request: Request) -> None:
+    active_hat = request.headers.get("x-orcia-active-hat", "").strip().upper()
+    is_platform_admin = user.platform_role == "PLATFORM_ADMIN" or "PLATFORM_ADMIN" in user.roles
+    if not is_platform_admin or (active_hat and active_hat != "PLATFORM_ADMIN"):
+        raise ScopeAccessDeniedError(instance=path)
+
+
+def require_ai_models_admin_read(
+    request: Request,
+    actor_persona: Annotated[str | None, Query()] = None,
+    persona_key: Annotated[str | None, Query()] = None,
+) -> UserIdentity:
+    """Resolve authenticated identity and enforce `PLATFORM_ADMIN` RBAC on read endpoints."""
+    path = str(request.url.path)
+    has_bearer = bool(request.headers.get("Authorization"))
+    effective_persona = (
+        None
+        if has_bearer
+        else (
+            actor_persona
+            or persona_key
+            or request.headers.get("x-orcia-persona", "").strip()
+            or None
+        )
+    )
+    user = resolve_request_user(request, persona_key=effective_persona)
+    _authorize_platform_admin_identity(user, path=path, request=request)
+    return user
+
+
 def to_secret_input_spec(payload: SecretInputPayload | None) -> SecretInputSpec | None:
     """Convert Pydantic `SecretInputPayload` into domain `SecretInputSpec`."""
     if payload is None:
@@ -248,6 +278,7 @@ __all__ = [
     "compute_tiers_coverage",
     "execute_model_connection_test",
     "execute_models_discovery",
+    "require_ai_models_admin_read",
     "require_ai_models_platform_admin",
     "resolve_mapping_decrypted_key",
     "to_item_response",

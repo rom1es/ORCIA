@@ -21,6 +21,7 @@ from orcia_api.routers._entity_delete_rbac import (
     prepare_entity_delete_guards,
 )
 from orcia_api.routers._finops_scope_guards import sync_evaluator_topology_from_pg
+from orcia_api.routers._route_security_guards import authorize_authenticated_help_access
 from orcia_api.routers.auth import PROBLEM_RESPONSES, resolve_request_user
 from orcia_api.schemas._pack_composer import GuardedEntityDeleteResponse
 from orcia_api.schemas.catalog import (
@@ -191,6 +192,7 @@ async def resolve_contextual_help(
     pack: str = Query(default="core", min_length=1, max_length=128),
     lang: Literal["fr", "en"] = Query(default="fr"),
 ) -> ContextualHelpResolveResponse:
+    authorize_authenticated_help_access(request)
     svc = get_contextual_help_service(request)
     res = await svc.resolve_for_route_async(route=route, pack=pack, lang=lang)
     return ContextualHelpResolveResponse(
