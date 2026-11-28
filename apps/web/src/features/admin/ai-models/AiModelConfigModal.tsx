@@ -140,6 +140,10 @@ export function AiModelConfigModal({
             isDiscovering={s.isDiscovering}
             discoveryError={s.discoveryError}
             onRefreshDiscovery={() => void s.triggerDiscovery({ explicit: true })}
+            effectiveSupportsTools={s.effectiveSupportsTools}
+            supportsToolsOverride={s.supportsToolsOverride}
+            onToggleSupportsToolsOverride={(next) => s.setSupportsToolsOverride(next)}
+            onResetSupportsToolsOverride={() => s.setSupportsToolsOverride(null)}
           />
         )}
       </div>

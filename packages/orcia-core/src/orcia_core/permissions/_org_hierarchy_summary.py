@@ -4,7 +4,10 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
-from typing import Any, Literal
+from typing import TYPE_CHECKING, Any, Literal
+
+if TYPE_CHECKING:
+    from orcia_core.permissions.models import UserIdentity
 
 from orcia_core.permissions._permissions_locales import format_org_unit_deletion_details
 from orcia_core.permissions.errors import OrgUnitNotEmptyError
@@ -194,12 +197,57 @@ def list_evaluator_org_unit_summaries(
     return sort_org_unit_summaries_dfs(summaries)
 
 
+def _ws_attr(obj: Any, attr: str, alt: str | None = None) -> str:
+    val = getattr(obj, attr, None)
+    if val is None and isinstance(obj, Mapping):
+        val = obj.get(attr)
+        if val is None and alt:
+            val = obj.get(alt)
+    return str(val or "").strip()
+
+
+def filter_workspaces_visible_to_caller(
+    user: UserIdentity,
+    workspaces: Sequence[Any],
+    memberships: Sequence[Any] = (),
+) -> list[Any]:
+    """Filter workspaces using the 3-branch visibility rule (`WIP-UX-03d`, `AD-14`, `AD-16`)."""
+    caller_id = str(getattr(user, "id", "") or "").strip().lower()
+    caller_ou_id = str(getattr(user, "primary_org_unit_id", "") or "").strip().lower()
+    member_ws_ids: set[str] = set()
+    if caller_id:
+        for mem in memberships:
+            ws_id = _ws_attr(mem, "workspace_id", "workspaceId")
+            mem_uid = _ws_attr(mem, "user_id", "userId").lower()
+            mem_ou = _ws_attr(mem, "invited_org_unit_id", "invitedOrgUnitId").lower()
+            if ws_id and (mem_uid == caller_id or (caller_ou_id and mem_ou == caller_ou_id)):
+                member_ws_ids.add(ws_id)
+
+    visible: list[Any] = []
+    for ws in workspaces:
+        ui_mode = _ws_attr(ws, "ui_visibility_mode", "uiVisibilityMode").upper()
+        vis_mode = _ws_attr(ws, "visibility_mode", "visibilityMode").upper() or "STANDARD"
+        personal_owner = _ws_attr(ws, "personal_owner_user_id", "personalOwnerUserId").lower()
+        if ui_mode == "PRIVATE_USER" or personal_owner:
+            if caller_id and personal_owner == caller_id:
+                visible.append(ws)
+            continue
+        if vis_mode == "CONFIDENTIAL_RESTRICTED" or ui_mode == "CONFIDENTIAL_RESTRICTED":
+            ws_id = _ws_attr(ws, "id")
+            if caller_id and ws_id in member_ws_ids:
+                visible.append(ws)
+            continue
+        visible.append(ws)
+    return visible
+
+
 __all__ = [
     "AttachedWorkspaceRef",
     "OrgUnitKind",
     "OrgUnitSummary",
     "assert_org_unit_deletable",
     "build_org_unit_summary",
+    "filter_workspaces_visible_to_caller",
     "generate_new_org_unit_id",
     "list_evaluator_org_unit_summaries",
     "map_node_to_kind",

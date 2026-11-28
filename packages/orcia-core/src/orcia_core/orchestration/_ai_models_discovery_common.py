@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
@@ -36,9 +37,39 @@ def parse_ollama_tags_response(body: dict[str, Any]) -> list[DiscoveredModel]:
     return sorted(models, key=lambda m: m.id.lower())
 
 
+def build_openai_discovered_models(
+    raw_items: list[dict[str, Any]],
+    *,
+    endpoint_uri: str,
+    provider_slug: str | None,
+    detector: Callable[..., bool],
+) -> list[DiscoveredModel]:
+    """Normalize OpenAI-compatible `/v1/models` payload entries deterministically."""
+    models = [
+        DiscoveredModel(
+            id=str(item.get("id") or ""),
+            display_name=str(item.get("id") or ""),
+            owned_by=item.get("owned_by"),
+            usage_hint="unknown",
+            supports_tools=detector(
+                item,
+                protocol_mode="openai_compatible",
+                endpoint_uri=endpoint_uri,
+                provider_slug=provider_slug,
+                usage_hint="unknown",
+                model_id=str(item.get("id") or ""),
+            ),
+        )
+        for item in raw_items
+        if str(item.get("id") or "")
+    ]
+    return sorted(models, key=lambda m: m.id.lower())
+
+
 __all__ = [
     "DiscoveredModel",
     "MAX_PAGINATED_MODELS",
     "ModelUsageHint",
+    "build_openai_discovered_models",
     "parse_ollama_tags_response",
 ]

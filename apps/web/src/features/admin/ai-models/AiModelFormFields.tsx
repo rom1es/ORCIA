@@ -16,6 +16,7 @@ import {
   AiModelAuthAndEndpointFields,
   aiModelInputStyle,
 } from "./AiModelAuthAndEndpointFields";
+import { AiModelSupportsToolsField } from "./AiModelSupportsToolsField";
 
 export { aiModelInputStyle };
 
@@ -50,6 +51,10 @@ export interface AiModelFormFieldsProps {
   readonly isDiscovering?: boolean;
   readonly discoveryError?: string | null;
   readonly onRefreshDiscovery?: () => void;
+  readonly effectiveSupportsTools: boolean;
+  readonly supportsToolsOverride: boolean | null;
+  readonly onToggleSupportsToolsOverride: (next: boolean) => void;
+  readonly onResetSupportsToolsOverride: () => void;
 }
 
 export function AiModelFormFields({
@@ -83,6 +88,10 @@ export function AiModelFormFields({
   isDiscovering = false,
   discoveryError = null,
   onRefreshDiscovery,
+  effectiveSupportsTools,
+  supportsToolsOverride,
+  onToggleSupportsToolsOverride,
+  onResetSupportsToolsOverride,
 }: AiModelFormFieldsProps): React.ReactElement {
   const tierDisplayNames: Record<UiInferenceTier, string> = {
     simple: tierLabels.simpleBadge,
@@ -276,6 +285,16 @@ export function AiModelFormFields({
         discoveryError={discoveryError}
         onRefreshDiscovery={onRefreshDiscovery}
       />
+
+      {usage === "chat" && (
+        <AiModelSupportsToolsField
+          labels={labels}
+          effectiveSupportsTools={effectiveSupportsTools}
+          supportsToolsOverride={supportsToolsOverride}
+          onToggleOverride={onToggleSupportsToolsOverride}
+          onResetToAuto={onResetSupportsToolsOverride}
+        />
+      )}
     </>
   );
 }

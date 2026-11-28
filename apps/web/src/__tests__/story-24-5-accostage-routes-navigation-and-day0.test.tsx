@@ -16,10 +16,7 @@ import { enDictionary } from "../i18n/locales/en";
 import { frDictionary } from "../i18n/locales/fr";
 import { createOrciaQueryClient, createOrciaRouter } from "../router";
 import { resetAuthSessionStore, useAuthSessionStore } from "../stores/authSessionStore";
-import {
-  resetVitestApiBackend,
-  seedVitestPlatformSetupState,
-} from "./vitest.setup";
+import { resetVitestApiBackend, seedVitestPlatformSetupState } from "./vitest.setup";
 
 async function renderAppAtRoute(routePath: string) {
   const queryClient = createOrciaQueryClient();
@@ -149,16 +146,24 @@ describe("Story 24.5 — Accostage Identity, Route Targets (USER24-BUG-2), Zone 
 
       const { unmount } = await renderAppAtRoute("/cockpit");
 
-      await waitFor(() => {
-        expect(screen.getByTestId("progressive-day0-accostage-banner")).toBeDefined();
-        expect(screen.getByTestId("welcome-setup-admin-identity-name").textContent).toBe(
-          "Alice Administratrice",
+      if (tc.expectedVisibleKeys.length === 0) {
+        await waitFor(() => {
+          expect(screen.getByTestId("cockpit-empty-first-panel")).toBeDefined();
+        });
+        expect(screen.queryByTestId("progressive-day0-accostage-banner")).toBeNull();
+      } else {
+        await waitFor(() => {
+          expect(screen.getByTestId("progressive-day0-accostage-banner")).toBeDefined();
+        });
+        const banner = screen.getByTestId("progressive-day0-accostage-banner");
+        expect(screen.queryByTestId("welcome-setup-admin-identity-name")).toBeNull();
+        expect(banner.textContent).not.toContain("Alice Administratrice");
+        expect(banner.textContent).not.toContain("alice.admin@orcia.fr");
+        expect(banner.textContent).not.toContain(tc.displayName);
+        expect(screen.getByTestId("accostage-progress-pill").textContent).toBe(
+          `0 / ${tc.expectedVisibleKeys.length} complétées`,
         );
-      });
-
-      expect(screen.getByTestId("welcome-setup-admin-identity-name").textContent).not.toContain(
-        tc.displayName,
-      );
+      }
       expect(screen.queryByTestId("welcome-setup-step2-card")).toBeNull();
       expect(screen.queryByTestId("accostage-milestone-first-admin")).toBeNull();
       expect(screen.queryByTestId("accostage-milestone-step-llm")).toBeNull();

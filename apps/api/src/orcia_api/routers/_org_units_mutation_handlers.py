@@ -68,6 +68,8 @@ async def execute_patch_org_unit(
                     "ontology_lead_user_ids" in payload.model_fields_set
                 ),
                 member_user_ids=payload.member_user_ids,
+                caller_user_id=str(caller.id or ""),
+                caller_primary_org_unit_id=str(caller.primary_org_unit_id or ""),
             )
             svc.evaluator.upsert_org_unit(
                 OrgUnitNode(
@@ -118,6 +120,7 @@ async def execute_patch_org_unit(
             payload,
             resolved_lead=resolved_lead,
             resolved_members=resolved_members,
+            caller=caller,
         )
     await record_governance_audit_event(
         request,

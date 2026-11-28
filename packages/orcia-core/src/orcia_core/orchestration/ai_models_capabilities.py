@@ -7,18 +7,21 @@ from urllib.parse import urlparse
 
 from orcia_core.orchestration.ai_models_urls import (
     is_anthropic_provider,
+    is_gemini_interactions_only_model,
     is_gemini_native_provider,
 )
 
 
 def is_non_v1_ollama_endpoint(endpoint_uri: str, provider_slug: str | None = None) -> bool:
-    """Return True for native Ollama endpoints not targeting `/v1` OpenAI compatibility."""
+    """Return True for explicit non-OpenAI Ollama paths (`/api`, `/api/chat`, `/api/tags`)."""
     u = (endpoint_uri or "").strip().lower().rstrip("/")
     p = (provider_slug or "").strip().lower()
     path = urlparse(u).path.lower().rstrip("/")
     if path.endswith("/v1") or "/v1/" in path:
         return False
-    return "ollama" in p or ":11434" in u or path.endswith(("/api/chat", "/api/tags", "/api"))
+    if path.endswith(("/api/chat", "/api/tags", "/api")):
+        return True
+    return "ollama" in p and path.endswith("/api/embeddings")
 
 
 def infer_default_supports_tools(
@@ -29,16 +32,18 @@ def infer_default_supports_tools(
     usage: str = "chat",
     model_name: str = "",
 ) -> bool:
-    """Infer deterministic 0-token `supports_tools` default (`D5 + R7`, `ACTION_ITEM-26.4`)."""
+    """Infer deterministic 0-token `supports_tools` default (`D8`, `AD-24.8`)."""
     if usage == "embedding":
         return False
-    if protocol_mode == "gemini_native" or is_gemini_native_provider(endpoint_uri, provider_slug):
-        return False
     if is_non_v1_ollama_endpoint(endpoint_uri, provider_slug):
+        return False
+    if is_gemini_interactions_only_model(model_name):
         return False
     m_low = (model_name or "").strip().lower()
     if any(tok in m_low for tok in ("embed", "bge-", "e5-large", "nomic-embed", "mxbai-embed")):
         return False
+    if protocol_mode == "gemini_native" or is_gemini_native_provider(endpoint_uri, provider_slug):
+        return True
     if protocol_mode == "anthropic_messages" or is_anthropic_provider(endpoint_uri, provider_slug):
         return True
     return True
@@ -53,10 +58,10 @@ def detect_discovered_model_supports_tools(
     usage_hint: str = "unknown",
     model_id: str = "",
 ) -> bool:
-    """Inspect 0-token provider metadata for `supports_tools`, honoring `ACTION_ITEM-26.4`."""
+    """Inspect 0-token provider metadata for `supports_tools` (`D8`, `AD-24.8`)."""
     if usage_hint == "embedding":
         return False
-    if protocol_mode == "gemini_native" or is_gemini_native_provider(endpoint_uri, provider_slug):
+    if is_gemini_interactions_only_model(model_id):
         return False
     if is_non_v1_ollama_endpoint(endpoint_uri, provider_slug):
         return False

@@ -164,42 +164,47 @@ async def test_accostage_status_identity_role_filtering_and_inbox_help_against_p
             role="OBSERVER",
         )
 
-        # CONTRIBUTOR: real platform_admin_display_name == Alice Administratrice
-        # (never Claire Collaboratrice)
+        # CONTRIBUTOR: non-admin receives zero Platform Admin PII (WIP-UX-12)
         r_contrib_acc = await client.get(
             "/api/v1/bootstrap/accostage-status",
             headers=contrib_headers,
         )
         assert r_contrib_acc.status_code == 200, r_contrib_acc.text
         contrib_acc = r_contrib_acc.json()
-        assert contrib_acc["platform_admin_display_name"] == "Alice Administratrice"
+        assert contrib_acc["platform_admin_display_name"] is None
+        assert contrib_acc["first_admin_display_name"] is None
+        assert contrib_acc["first_admin_email"] is None
         assert [m["key"] for m in contrib_acc["visible_milestones"]] == [
             "first-space",
             "pilot-workflow-run",
         ]
 
-        # BU_LEAD: sees org-unit, space, pilot-workflow-run (no admin milestones)
+        # BU_LEAD: sees org-unit, space, pilot-workflow-run (zero admin PII)
         r_bulead_acc = await client.get(
             "/api/v1/bootstrap/accostage-status",
             headers=bu_lead_headers,
         )
         assert r_bulead_acc.status_code == 200, r_bulead_acc.text
         bulead_acc = r_bulead_acc.json()
-        assert bulead_acc["platform_admin_display_name"] == "Alice Administratrice"
+        assert bulead_acc["platform_admin_display_name"] is None
+        assert bulead_acc["first_admin_display_name"] is None
+        assert bulead_acc["first_admin_email"] is None
         assert [m["key"] for m in bulead_acc["visible_milestones"]] == [
             "first-org-unit",
             "first-space",
             "pilot-workflow-run",
         ]
 
-        # READ_ONLY_OBSERVER: sees 0 interactive milestones, still real admin name
+        # READ_ONLY_OBSERVER: sees 0 interactive milestones and zero admin PII
         r_obs_acc = await client.get(
             "/api/v1/bootstrap/accostage-status",
             headers=observer_headers,
         )
         assert r_obs_acc.status_code == 200, r_obs_acc.text
         obs_acc = r_obs_acc.json()
-        assert obs_acc["platform_admin_display_name"] == "Alice Administratrice"
+        assert obs_acc["platform_admin_display_name"] is None
+        assert obs_acc["first_admin_display_name"] is None
+        assert obs_acc["first_admin_email"] is None
         assert obs_acc["visible_milestones"] == []
 
         # 4. Dedicated /inbox Zone 4 contextual help resolution in FR and EN against PG18

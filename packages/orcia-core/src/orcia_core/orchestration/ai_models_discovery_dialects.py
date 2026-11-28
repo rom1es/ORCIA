@@ -12,6 +12,7 @@ from orcia_core.orchestration._ai_models_discovery_common import (
     MAX_PAGINATED_MODELS,
     DiscoveredModel,
     ModelUsageHint,
+    build_openai_discovered_models,
     parse_ollama_tags_response,
 )
 from orcia_core.orchestration.ai_models_capabilities import detect_discovered_model_supports_tools
@@ -110,6 +111,14 @@ async def discover_gemini_native(
                         display_name=m.get("displayName") or model_id,
                         description=m.get("description"),
                         usage_hint=hint,
+                        supports_tools=detect_discovered_model_supports_tools(
+                            m,
+                            protocol_mode="gemini_native",
+                            endpoint_uri=base_url,
+                            provider_slug="google",
+                            usage_hint=hint,
+                            model_id=model_id,
+                        ),
                     ),
                 )
             )
@@ -259,31 +268,17 @@ async def discover_openai_compatible(
         raise ModelDiscoveryAuthFailedError(instance=instance)
     if res.status_code >= 400:
         raise ModelDiscoveryNetworkError(
-            detail_override=f"Provider returned HTTP {res.status_code}.",
-            instance=instance,
+            detail_override=f"Provider returned HTTP {res.status_code}.", instance=instance
         )
 
     body: dict[str, Any] = res.json()
     if isinstance(body.get("data"), list):
-        models = [
-            DiscoveredModel(
-                id=str(item.get("id") or ""),
-                display_name=str(item.get("id") or ""),
-                owned_by=item.get("owned_by"),
-                usage_hint="unknown",
-                supports_tools=detect_discovered_model_supports_tools(
-                    item,
-                    protocol_mode="openai_compatible",
-                    endpoint_uri=base_url,
-                    provider_slug=provider_slug,
-                    usage_hint="unknown",
-                    model_id=str(item.get("id") or ""),
-                ),
-            )
-            for item in body["data"]
-            if str(item.get("id") or "")
-        ]
-        return sorted(models, key=lambda m: m.id.lower())
+        return build_openai_discovered_models(
+            body["data"],
+            endpoint_uri=base_url,
+            provider_slug=provider_slug,
+            detector=detect_discovered_model_supports_tools,
+        )
     if isinstance(body.get("models"), list):
         return parse_ollama_tags_response(body)
     return []

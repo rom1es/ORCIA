@@ -348,12 +348,30 @@ async def test_supports_tools_false_never_sends_tools_and_gemini_native_ollama_d
             endpoint_uri="https://generativelanguage.googleapis.com/v1beta",
             protocol_mode="gemini_native",
             provider_slug="google",
+            model_name="gemini-2.5-flash",
+        )
+        is True
+    )
+    assert (
+        infer_default_supports_tools(
+            endpoint_uri="https://generativelanguage.googleapis.com/v1beta",
+            protocol_mode="gemini_native",
+            provider_slug="google",
+            model_name="deep-research-pro-preview",
         )
         is False
     )
     assert (
         infer_default_supports_tools(
             endpoint_uri="http://localhost:11434",
+            protocol_mode="openai_compatible",
+            provider_slug="ollama",
+        )
+        is True
+    )
+    assert (
+        infer_default_supports_tools(
+            endpoint_uri="http://localhost:11434/api/chat",
             protocol_mode="openai_compatible",
             provider_slug="ollama",
         )
@@ -399,7 +417,7 @@ async def test_supports_tools_false_never_sends_tools_and_gemini_native_ollama_d
             protocol_mode="openai_compatible",
             provider_slug="ollama",
         )
-    assert gem_models[0].supports_tools is False
+    assert gem_models[0].supports_tools is True
     assert ollama_native_models[0].supports_tools is False
 
     # Outgoing LLM payload NEVER contains `tools` when `supports_tools=False`
@@ -461,14 +479,14 @@ def test_api_rejects_speed_2_and_3_with_422_err_model_tools_unsupported(
         rec = hub.create_mapping(
             scope_level="GLOBAL",
             scope_id="0195f000-0000-7000-8000-000000000000",
-            display_name="Gemini Native",
+            display_name="Ollama Native Chat",
             inference_tier="medium",
-            provider_slug="google",
-            model_family="Gemini",
-            model_name="gemini-2.5-flash",
-            endpoint_uri="https://generativelanguage.googleapis.com/v1beta",
+            provider_slug="ollama",
+            model_family="Ollama",
+            model_name="llama3.2:latest",
+            endpoint_uri="http://localhost:11434/api/chat",
             auth_mode="none_local",
-            protocol_mode="gemini_native",
+            protocol_mode="openai_compatible",
             usage="chat",
         )
         assert rec.supports_tools is False

@@ -8,6 +8,7 @@ import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { resetPersistedWorkflowsV2 } from "../features/processes/processStudioV2Data";
 import { I18nProvider } from "../i18n";
 import { createOrciaQueryClient, createOrciaRouter } from "../router";
+import { backendState } from "./setup/mockBackendState";
 import {
   getRecordedVitestApiCalls,
   seedVitestPlatformSetupState,
@@ -28,6 +29,22 @@ describe("Story 16.3 — Dual-Mode Processes Hub & Studio (Goal-Driven vs Milest
   beforeEach(() => {
     resetPersistedWorkflowsV2();
     seedVitestPlatformSetupState({});
+    backendState.workspaces = [
+      {
+        id: "0195f000-0000-7000-8000-000000000201",
+        slug: "studio-workspace",
+        name: "Studio Workspace",
+        owner_org_unit_id: "0192c4e0-0000-7000-8000-000000000001",
+        owner_org_unit_name: "ORCIA Root Organization",
+        visibility_mode: "STANDARD",
+        lifecycle_phase: "BUILD",
+        effective_role: "PLATFORM_ADMIN",
+        access_mode: "ADMIN",
+        access_origin: "DIRECT_TEAM",
+        is_personal: false,
+        finops_cost_usd: 0,
+      },
+    ];
   });
 
   afterEach(() => {

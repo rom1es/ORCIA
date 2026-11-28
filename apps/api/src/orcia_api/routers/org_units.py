@@ -49,7 +49,12 @@ from orcia_core.bootstrap import (
     list_org_units_from_postgres18,
 )
 from orcia_core.observability.logging import get_logger
-from orcia_core.permissions import OrgUnitNode, OrgUnitSummary, list_evaluator_org_unit_summaries
+from orcia_core.permissions import (
+    OrgUnitNode,
+    OrgUnitSummary,
+    filter_workspaces_visible_to_caller,
+    list_evaluator_org_unit_summaries,
+)
 from orcia_core.permissions.errors import OrciaDomainError
 from orcia_core.permissions.org_user_validation import KnownOrgUser
 
@@ -82,7 +87,14 @@ async def list_org_units(
     if pg_sync_enabled():
         try:
             engine = get_or_create_shared_db_engine(request)
-            summaries = await list_org_units_from_postgres18(engine, q=q, kind=kind, limit=limit)
+            summaries = await list_org_units_from_postgres18(
+                engine,
+                q=q,
+                kind=kind,
+                limit=limit,
+                caller_user_id=str(caller.id or ""),
+                caller_primary_org_unit_id=str(caller.primary_org_unit_id or ""),
+            )
             if q is None and kind is None and limit is None:
                 sync_evaluator_from_summaries(svc.evaluator, summaries)
             else:
@@ -96,10 +108,13 @@ async def list_org_units(
             classify_and_handle_pg_error(exc, operation="list_org_units")
             summaries = None
     if summaries is None:
+        visible_ws = filter_workspaces_visible_to_caller(
+            caller, svc.evaluator.workspaces, svc.evaluator.memberships
+        )
         full_summaries = list_evaluator_org_unit_summaries(
             svc.evaluator.org_units,
-            [w.owner_org_unit_id for w in svc.evaluator.workspaces],
-            svc.evaluator.workspaces,
+            [w.owner_org_unit_id for w in visible_ws],
+            visible_ws,
         )
         if q is not None or kind is not None or limit is not None:
             summaries = filter_org_unit_summaries_in_memory(

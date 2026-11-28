@@ -247,7 +247,7 @@ Hexagonal Modular Monolith + PG18 DBOS ([context](adr/00-spine-context.md)):
 - **Prevents:** Fake RAG, hardcoded models, or drift.
 - **Rule:**
   - No hardcoded models/Day-0 seeds; /settings/ai-models/discover 0-token probe (SSRF AD-21); real max_tokens=1/dim-1024 probes; 1 GLOBAL embed (dim 1024; Anthropic/Ollama /api/embeddings banned) via EmbeddingPort (HTTPX, no SDKs); SHA-256 banned.
-  - No embed->422 ERR_NO_ACTIVE_EMBEDDING_MODEL on non-SOURCE_CODE RAG (SOURCE_CODE NULL & chat up); swaps->rag_reindexing_jobs (503); tool_calls=openai_compatible/anthropic only (422 ERR_MODEL_TOOLS_UNSUPPORTED).
+  - No embed->422 ERR_NO_ACTIVE_EMBEDDING_MODEL on non-SOURCE_CODE RAG (SOURCE_CODE NULL & chat up); swaps->rag_reindexing_jobs (503); tool_calls=openai_compatible/anthropic/gemini_native (422 ERR_MODEL_TOOLS_UNSUPPORTED for unsupported/interactions-only/Ollama `/api/chat`).
 - **Detail:** [adr/AD-24-hub-des-modeles-ia-fiable-decouverte.md](adr/AD-24-hub-des-modeles-ia-fiable-decouverte.md)
 
 ### AD-25 — AssistantTurnEngine & N1-N5 [ADOPTED]
@@ -384,5 +384,5 @@ Full tree: [adr/00-spine-context.md](adr/00-spine-context.md).
 - Mode B Studio (ACTION_ITEM-26.1): post-Epic 26 (Mode A).
 - /three-speed/* facade (ACTION_ITEM-26.2): omitted (/api/v1/assistant/turns*).
 - Redis prompt cache (ACTION_ITEM-26.3, FR-33): if SQL p95 > 50 ms.
-- Gemini/non-/v1 Ollama tools (ACTION_ITEM-26.4, CAP-076): supports_tools=false.
+- Native Ollama `/api/chat` & Gemini `/interactions` tools (ACTION_ITEM-26.4, CAP-076): supports_tools=false (Gemini REST `:generateContent` shipped in Wave 0 Lot 0.2).
 - PG18/UI SSRF allowlist (ACTION_ITEM-26.5): ORCIA_LLM_ALLOWED_PRIVATE_HOSTS (AD-21).

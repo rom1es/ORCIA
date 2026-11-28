@@ -97,9 +97,18 @@ export function CockpitFeaturePanel() {
     readOnlyObserver,
     visibleMilestoneKeys: accostageCounts?.visibleMilestoneKeys,
   });
-  const realPlatformAdminDisplayName =
-    accostageCounts?.platformAdminDisplayName ?? platformAdmin?.displayName ?? null;
-  const realPlatformAdminEmail = platformAdmin?.email ?? null;
+  const realPlatformAdminDisplayName = canConfigurePlatform
+    ? (accostageCounts?.platformAdminDisplayName ?? platformAdmin?.displayName ?? null)
+    : null;
+  const realPlatformAdminEmail = canConfigurePlatform
+    ? (platformAdmin?.email ?? null)
+    : null;
+  const visibleCompletedCount =
+    milestones.length > 0
+      ? milestones.filter((m) => m.completed).length
+      : completedSetupStepsCount;
+  const visibleTotalCount = milestones.length > 0 ? milestones.length : 6;
+  const showAccostageCard = !(accostageSummary.adminCreated && milestones.length === 0);
 
   const handleLaunchRun = (event: React.FormEvent) => {
     event.preventDefault();
@@ -168,20 +177,22 @@ export function CockpitFeaturePanel() {
       />
 
       {/* Major Block 1: Onboarding */}
-      <OrciaDataCard testId="cockpit-block-accostage">
-        <ProgressiveDay0AccostageBanner
-          completedCount={completedSetupStepsCount}
-          totalCount={6}
-          defaultCompact={showGovernanceSection}
-          canConfigurePlatform={canConfigurePlatform}
-          adminCreated={accostageSummary.adminCreated}
-          adminDisplayName={realPlatformAdminDisplayName}
-          adminEmail={realPlatformAdminEmail}
-          milestones={milestones}
-          labels={dictionary.progressiveAccostage}
-          onNavigateMilestone={(href) => navigateToRoute(href)}
-        />
-      </OrciaDataCard>
+      {showAccostageCard && (
+        <OrciaDataCard testId="cockpit-block-accostage">
+          <ProgressiveDay0AccostageBanner
+            completedCount={visibleCompletedCount}
+            totalCount={visibleTotalCount}
+            defaultCompact={showGovernanceSection}
+            canConfigurePlatform={canConfigurePlatform}
+            adminCreated={accostageSummary.adminCreated}
+            adminDisplayName={realPlatformAdminDisplayName}
+            adminEmail={realPlatformAdminEmail}
+            milestones={milestones}
+            labels={dictionary.progressiveAccostage}
+            onNavigateMilestone={(href) => navigateToRoute(href)}
+          />
+        </OrciaDataCard>
+      )}
 
       {/* Major Block 2: Overview & Process Launch */}
       <section

@@ -54,6 +54,8 @@ async def update_org_unit_on_postgres18(
     ontology_lead_user_ids: Sequence[str] | None = None,
     ontology_lead_user_ids_provided: bool = False,
     member_user_ids: Sequence[str] | None = None,
+    caller_user_id: str | None = None,
+    caller_primary_org_unit_id: str | None = None,
 ) -> OrgUnitSummary:
     """Update name, parent_id, billing_enabled, lead_user_ids, or member_user_ids on PG18."""
     async with engine.begin() as conn:
@@ -164,6 +166,12 @@ async def update_org_unit_on_postgres18(
         await sync_iam_lead_roles_from_org_units(conn, list(impacted))
         impacted_ontology = {*target.ontology_lead_user_ids, *next_ontology_leads}
         await sync_iam_ontology_lead_roles_from_org_units(conn, list(impacted_ontology))
+        if caller_user_id is not None:
+            _, ws_counts, ws_refs = await load_all_nodes_and_workspaces(
+                conn,
+                caller_user_id=caller_user_id,
+                caller_primary_org_unit_id=caller_primary_org_unit_id,
+            )
 
     return build_org_unit_summary(
         updated_node,

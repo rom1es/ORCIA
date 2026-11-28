@@ -154,6 +154,14 @@ export async function fetchAndBuildHydrationOutcome(params: {
       ...(existingLocal?.memberTeamIds ? { memberTeamIds: existingLocal.memberTeamIds } : {}),
     };
     writeCachedPlatformAdmin(syncedAdmin);
+  } else if (
+    status.first_admin_initialized &&
+    !status.first_admin_email &&
+    !status.platform_admin_display_name &&
+    (params.currentUserEmail ?? "").trim().length > 0
+  ) {
+    syncedAdmin = null;
+    writeCachedPlatformAdmin(null);
   }
 
   if (

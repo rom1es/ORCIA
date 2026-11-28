@@ -444,11 +444,10 @@ action_items:
       and active-embedding + RRF 5-turn warm assembly holds p50=65.945 ms / p95=66.798 ms (<= 100 ms), so Redis prompt
       cache remains deferred (open, P3) without invalidation complexity. Amend FR-33 / Story 10.2 if cache remains unneeded.
   - id: ACTION_ITEM-26.4
-    title: "Native Gemini REST functionCall & native Ollama /api/chat tool-calling parsers - deferred (R7)"
+    title: "Native Ollama /api/chat & Gemini /interactions tool-calling parsers - deferred (R7)"
     action: >
-      Add native tool-call delta parsing and tool-result formatting for native Gemini REST (functionCall /
-      functionResponse) and non-/v1 native Ollama (/api/chat message.tool_calls) if required beyond OpenAI-compatible
-      /v1 and Anthropic endpoints.
+      Add native tool-call delta parsing and tool-result formatting for non-/v1 native Ollama (/api/chat message.tool_calls)
+      and Gemini /interactions-only endpoints if required beyond OpenAI-compatible /v1, Anthropic, and Gemini native REST.
     priority: P3
     depends_on: ["26-6a-llm-streaming-port-tool-calls-and-loop-budgets"]
     owner: "Amelia (Dev)"
@@ -457,8 +456,8 @@ action_items:
     story_ref: "26-6a-llm-streaming-port-tool-calls-and-loop-budgets"
     ad_ref: "AD-24, AD-25"
     description: >
-      Simplification R7 (Recommended Set). Epic 26 keeps all 3 native text/reasoning streaming adapters (including
-      Gemini CAP-076) and scopes native tool calling to OpenAI-compatible (/v1) and Anthropic.
+      Simplification R7 (narrowed in Wave 0 Lot 0.2 D8). Standard Gemini native REST (`functionCall` / `functionResponse`)
+      shipped in Wave 0 Lot 0.2; native Ollama `/api/chat` and Gemini `/interactions`-only tool loops remain deferred.
   - id: ACTION_ITEM-26.5
     title: "PG18 & Admin UI dynamic SSRF allowlist for private LLM endpoints - deferred (R8)"
     action: >
@@ -528,18 +527,3 @@ action_items:
     description: >
       Deferred explicitly in Epic 31 Grill Decisions (D2/R2). Epic 31 enforces single-truth WORKSPACE-only pack
       activation; automated template propagation for newly provisioned workspaces is tracked under ACTION_ITEM-31.2.
-  - id: ACTION_ITEM-32.4
-    title: "Remove hardcoded fallback workspace UUID in WorkflowFiveBlocksCanvas.tsx"
-    action: >
-      Remove `DEFAULT_FALLBACK_WORKSPACE_ID = "0192c4e0-0000-7000-8000-000000000201"` in
-      `apps/web/src/features/processes/studio/WorkflowFiveBlocksCanvas.tsx:37` and gate Process Studio
-      workspace-scoped queries/actions on completed auth and workspace hydration.
-    priority: P3
-    owner: "Amelia (Dev)"
-    status: open
-    epic: epic-32
-    story_ref: "ACTION_ITEM-32.3"
-    ad_ref: "AD-17"
-    description: >
-      Follow-up surfaced during Winston's review of ACTION_ITEM-32.3 (`WorkflowFiveBlocksCanvas.tsx:37`).
-      Kept out of ACTION_ITEM-32.3 scope to isolate `/gates` changes from `/processes` E2E specs.

@@ -28,6 +28,7 @@ interface UseStudioWorkflowControllerArgs {
   locale: "fr" | "en";
   modesCopy: ProcessOrchestrationModesCopy;
   workspaceId?: string;
+  canFetchAuthenticated?: boolean;
 }
 
 export function useStudioWorkflowController({
@@ -35,6 +36,7 @@ export function useStudioWorkflowController({
   locale,
   modesCopy,
   workspaceId,
+  canFetchAuthenticated = true,
 }: UseStudioWorkflowControllerArgs) {
   const processCopy = CATEGORY_A_CONTROLLER_BY_LOCALE[locale].processes;
   const isMountedRef = useRef<boolean>(true);
@@ -66,6 +68,9 @@ export function useStudioWorkflowController({
   }, [initialWf]);
 
   useEffect(() => {
+    if (!canFetchAuthenticated) {
+      return;
+    }
     let cancelled = false;
     createProcessesApiClient(locale)
       .getWorkflowV2(targetId)
@@ -91,7 +96,7 @@ export function useStudioWorkflowController({
     return () => {
       cancelled = true;
     };
-  }, [targetId, locale, initialWf, processCopy.processResource]);
+  }, [targetId, locale, initialWf, processCopy.processResource, canFetchAuthenticated]);
 
   const persistUpdate = (
     nextWf: WorkflowDefinitionV2Item,

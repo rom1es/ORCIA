@@ -63,6 +63,7 @@ export function ProgressiveDay0AccostageBanner({
   completedCount,
   totalCount = 6,
   defaultCompact = false,
+  canConfigurePlatform = false,
   adminCreated = false,
   adminDisplayName,
   adminEmail: serverAdminEmail,
@@ -73,8 +74,9 @@ export function ProgressiveDay0AccostageBanner({
 }: ProgressiveDay0AccostageBannerProps): React.ReactElement {
   const [isCompact, setIsCompact] = useState<boolean>(defaultCompact);
 
-  const effectiveCompletedCount = Math.max(0, Math.min(totalCount, completedCount));
-  const isAllCompleted = effectiveCompletedCount >= totalCount;
+  const effectiveTotalCount = Math.max(0, totalCount);
+  const effectiveCompletedCount = Math.max(0, Math.min(effectiveTotalCount, completedCount));
+  const isAllCompleted = effectiveTotalCount > 0 && effectiveCompletedCount >= effectiveTotalCount;
   const effectiveCompact = isAllCompleted ? isCompact : false;
 
   useEffect(() => {
@@ -124,7 +126,8 @@ export function ProgressiveDay0AccostageBanner({
           >
             {progressText}
           </span>
-          {adminCreated &&
+          {canConfigurePlatform &&
+            adminCreated &&
             (adminDisplayName || serverAdminEmail) &&
             !milestones.some((m) => m.key === "first-admin" && m.completed) && (
               <span
@@ -197,9 +200,12 @@ export function ProgressiveDay0AccostageBanner({
           className="flex flex-col gap-1.5"
         >
           {milestones.map((m) => {
+            const adminIdentity = canConfigurePlatform
+              ? adminDisplayName || serverAdminEmail || ""
+              : "";
             const detailHint =
-              m.key === "first-admin" && m.completed && (adminDisplayName || serverAdminEmail)
-                ? (adminDisplayName || serverAdminEmail || "")
+              m.key === "first-admin" && m.completed && adminIdentity
+                ? adminIdentity
                 : m.completed
                   ? (labels.milestoneDoneLabel ?? "")
                   : (labels.milestoneOpenLabel ?? "");
@@ -212,27 +218,29 @@ export function ProgressiveDay0AccostageBanner({
                 onClick={() => onNavigateMilestone?.(m.targetRoute)}
                 className={
                   m.completed
-                    ? "grid grid-cols-[minmax(200px,260px)_24px_minmax(0,1fr)] sm:grid-cols-[minmax(220px,280px)_24px_1fr] items-center gap-3 rounded border px-3 py-1.5 text-left text-xs transition-colors bg-[var(--color-gate-pass-bg)] border-[var(--color-gate-pass)] text-[var(--color-gate-pass)]"
-                    : "grid grid-cols-[minmax(200px,260px)_24px_minmax(0,1fr)] sm:grid-cols-[minmax(220px,280px)_24px_1fr] items-center gap-3 rounded border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] hover:border-[var(--color-action-primary)] px-3 py-1.5 text-left text-xs transition-colors"
+                    ? "block w-full rounded border px-3 py-1.5 text-left text-xs transition-colors bg-[var(--color-gate-pass-bg)] border-[var(--color-gate-pass)] text-[var(--color-gate-pass)]"
+                    : "block w-full rounded border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] text-[var(--color-text-primary)] hover:border-[var(--color-action-primary)] px-3 py-1.5 text-left text-xs transition-colors"
                 }
               >
-                <span className="truncate font-medium leading-snug">{m.title}</span>
-                <span className="flex items-center justify-center">
-                  <OrciaIcon
-                    name={m.completed ? "check" : "arrowRight"}
-                    size={14}
-                    className="shrink-0"
-                  />
-                </span>
-                <span
-                  data-testid={
-                    m.key === "first-admin" && m.completed
-                      ? "welcome-setup-admin-identity-name"
-                      : undefined
-                  }
-                  className="truncate text-[11px] opacity-80"
-                >
-                  {detailHint}
+                <span className="grid w-full grid-cols-[minmax(200px,260px)_24px_minmax(0,1fr)] sm:grid-cols-[minmax(220px,280px)_24px_1fr] items-center gap-3">
+                  <span className="truncate font-medium leading-snug">{m.title}</span>
+                  <span className="flex items-center justify-center">
+                    <OrciaIcon
+                      name={m.completed ? "check" : "arrowRight"}
+                      size={14}
+                      className="shrink-0"
+                    />
+                  </span>
+                  <span
+                    data-testid={
+                      canConfigurePlatform && m.key === "first-admin" && m.completed
+                        ? "welcome-setup-admin-identity-name"
+                        : undefined
+                    }
+                    className="truncate text-[11px] opacity-80"
+                  >
+                    {detailHint}
+                  </span>
                 </span>
               </button>
             );

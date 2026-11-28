@@ -13,6 +13,7 @@ import { useCallback, useEffect, useState } from "react";
 import type { AiModelsHubDictionary } from "../../../i18n/locales/ai_models_hub_labels";
 import {
   discoverProviderModelsViaApi,
+  inferFrontendSupportsToolsDefault,
   isGoogleGeminiFamily,
   resolveEffectiveLlmProtocolMode,
   type LlmProtocolMode,
@@ -46,6 +47,7 @@ export function useAiModelConfigModalState(params: {
   const [secretInputText, setSecretInputText] = useState<string>("");
   const [protocolMode, setProtocolMode] = useState<LlmProtocolMode>("openai_compatible");
   const [usage, setUsage] = useState<"chat" | "embedding">("chat");
+  const [supportsToolsOverride, setSupportsToolsOverride] = useState<boolean | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState<boolean>(false);
   const [discoveredModels, setDiscoveredModels] = useState<DiscoveredModelOption[]>([]);
@@ -66,6 +68,7 @@ export function useAiModelConfigModalState(params: {
       setEnvVarName(initialMapping.env_var_name || "");
       setProtocolMode(initialMapping.protocol_mode);
       setUsage((initialMapping.usage as "chat" | "embedding") ?? "chat");
+      setSupportsToolsOverride(initialMapping.supports_tools_override ?? null);
       setRawApiKey("");
       setSecretAction("keep");
       setSecretInputText("");
@@ -84,6 +87,7 @@ export function useAiModelConfigModalState(params: {
       setSecretInputText("");
       setProtocolMode("openai_compatible");
       setUsage("chat");
+      setSupportsToolsOverride(null);
     }
     setErrorMessage(null);
     setDiscoveryError(null);
@@ -92,6 +96,20 @@ export function useAiModelConfigModalState(params: {
   }, [initialMapping, mode, open]);
 
   const isGemini = isGoogleGeminiFamily(modelFamily, endpointUri);
+  const resolvedProtocol = resolveEffectiveLlmProtocolMode(modelFamily, endpointUri, protocolMode);
+  const inferredSupportsTools = inferFrontendSupportsToolsDefault({
+    usage, modelFamily, endpointUri, protocolMode: resolvedProtocol, modelName: primaryModel,
+  });
+  const effectiveSupportsTools =
+    usage === "embedding"
+      ? false
+      : (supportsToolsOverride ??
+          (mode === "edit" &&
+          initialMapping &&
+          endpointUri.trim() === initialMapping.endpoint_uri &&
+          primaryModel.trim() === initialMapping.model_name
+            ? Boolean(initialMapping.supports_tools)
+            : inferredSupportsTools));
 
   const triggerDiscovery = useCallback(
     async (opts?: { forcedEndpoint?: string; forcedKey?: string; explicit?: boolean }) => {
@@ -213,6 +231,9 @@ export function useAiModelConfigModalState(params: {
               ? { action: "set", plaintext_value: rawApiKey.trim() }
               : null,
           fallback_order: 1,
+          ...(usage === "chat" && supportsToolsOverride !== null
+            ? { supports_tools_override: supportsToolsOverride }
+            : {}),
         };
         if (await onSubmitCreate(payload, andTest)) onOpenChange(false);
       } else if (mode === "edit" && initialMapping) {
@@ -224,6 +245,7 @@ export function useAiModelConfigModalState(params: {
           env_var_name: authMode === "env_var" ? envVarName.trim() : null,
           protocol_mode: effectiveProtocol,
           usage,
+          ...(usage === "chat" ? { supports_tools_override: supportsToolsOverride } : {}),
           secret_input:
             authMode === "api_key" && rawApiKey.trim()
               ? { action: "set", plaintext_value: rawApiKey.trim() }
@@ -271,8 +293,8 @@ export function useAiModelConfigModalState(params: {
       setHasUserInteracted(true);
       setRawApiKey(val);
     },
-    isGemini, usage, setUsage, errorMessage, isSubmitting,
-    discoveredModels, isDiscovering, discoveryError,
+    isGemini, usage, setUsage, supportsToolsOverride, setSupportsToolsOverride, effectiveSupportsTools,
+    errorMessage, isSubmitting, discoveredModels, isDiscovering, discoveryError,
     triggerDiscovery, handleSecretAction, handleFormSubmit,
   };
 }

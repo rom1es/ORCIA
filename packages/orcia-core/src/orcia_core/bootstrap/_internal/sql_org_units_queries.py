@@ -13,6 +13,10 @@ from uuid import UUID
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from orcia_core.bootstrap._internal._sql_org_units_visibility import (
+    build_caller_visibility_params,
+    build_visible_workspaces_where_sql,
+)
 from orcia_core.bootstrap._internal.sql_org_known_users import (
     load_known_org_users_from_postgres18,
 )
@@ -87,17 +91,26 @@ async def ensure_org_units_schema(conn: AsyncConnection) -> None:
 
 async def load_all_nodes_and_workspaces(
     conn: AsyncConnection,
+    *,
+    caller_user_id: str | None = None,
+    caller_primary_org_unit_id: str | None = None,
 ) -> tuple[
     dict[str, OrgUnitNode],
     dict[str, int],
     dict[str, tuple[AttachedWorkspaceRef, ...]],
 ]:
-    """Load all `org_units` and their attached workspaces in a single query (zero N+1)."""
+    """Load `org_units` and attached workspaces (caller-scoped when `caller_user_id` is set)."""
     await ensure_org_units_schema(conn)
+    ws_where = build_visible_workspaces_where_sql("w") if caller_user_id is not None else ""
+    params = (
+        build_caller_visibility_params(caller_user_id, caller_primary_org_unit_id)
+        if caller_user_id is not None
+        else {}
+    )
     rows = (
         await conn.execute(
             sa.text(
-                """
+                f"""
                 SELECT o.id, o.slug, o.name, o.unit_type, o.parent_id,
                        o.billing_enabled, o.lead_user_id, o.member_user_ids_jsonb,
                        o.lead_user_ids_jsonb, o.ontology_lead_user_ids_jsonb,
@@ -105,21 +118,25 @@ async def load_all_nodes_and_workspaces(
                        COALESCE(ws.attached_ws_json, '[]'::jsonb) AS attached_ws_json
                 FROM org_units o
                 LEFT JOIN (
-                    SELECT owner_org_unit_id,
+                    SELECT w.owner_org_unit_id,
                            COUNT(*) AS ws_cnt,
                            COALESCE(
                                jsonb_agg(
-                                   jsonb_build_object('id', id::text, 'slug', slug, 'name', name)
-                                   ORDER BY name ASC, slug ASC
+                                   jsonb_build_object(
+                                       'id', w.id::text, 'slug', w.slug, 'name', w.name
+                                   )
+                                   ORDER BY w.name ASC, w.slug ASC
                                ),
                                '[]'::jsonb
                            ) AS attached_ws_json
-                    FROM workspaces
-                    GROUP BY owner_org_unit_id
+                    FROM workspaces w
+                    {ws_where}
+                    GROUP BY w.owner_org_unit_id
                 ) ws ON ws.owner_org_unit_id = o.id
                 ORDER BY o.created_at ASC, o.slug ASC
                 """
-            )
+            ),
+            params,
         )
     ).fetchall()
     nodes_by_id: dict[str, OrgUnitNode] = {}

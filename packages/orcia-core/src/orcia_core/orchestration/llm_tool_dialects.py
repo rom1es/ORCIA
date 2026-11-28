@@ -1,8 +1,10 @@
-"""Native Tool-Calling Parsing & Message Formatting for 2 Dialects (`D5 + R7`, `Story 26.6a`).
+"""Native Tool-Calling Parsing & Message Formatting (`D5 + R7`, `Story 26.6a`, `D8`).
 
-Supports strictly:
+Supports:
 - `openai_compatible` (OpenAI, vLLM, Ollama `/v1`, Azure): `delta.tool_calls` + `role: "tool"`
 - `anthropic_messages` (Anthropic `/v1/messages`): `tool_use` / `input_json_delta` + `tool_result`
+- `gemini_native` (Google Gemini REST `:generateContent` / `:streamGenerateContent`):
+  `functionCall` + `functionResponse`
 """
 
 from __future__ import annotations
@@ -11,6 +13,7 @@ import json
 from collections.abc import Sequence
 from typing import Any
 
+from orcia_core.orchestration._llm_tool_dialects_gemini import process_gemini_candidate_chunk
 from orcia_core.ports.llm_streaming_port import ToolCallDelta
 
 
@@ -248,6 +251,10 @@ class ToolCallAccumulator:
                             arguments_delta=arg_delta,
                         )
                     )
+        gem_deltas, gem_finish = process_gemini_candidate_chunk(self._slots, chunk)
+        emitted.extend(gem_deltas)
+        if gem_finish:
+            self.finish_reason = gem_finish
         return emitted
 
     def finalize_tool_calls(self) -> tuple[dict[str, Any], ...]:

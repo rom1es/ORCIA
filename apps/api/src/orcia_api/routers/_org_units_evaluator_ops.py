@@ -4,15 +4,18 @@ from __future__ import annotations
 
 from orcia_api.schemas.auth_and_org import OrgUnitCreateRequest, OrgUnitPatchRequest
 from orcia_core.permissions import (
+    AttachedWorkspaceRef,
     MatrixPermissionEvaluator,
     OrgUnitKind,
     OrgUnitNode,
     OrgUnitSummary,
+    UserIdentity,
     assert_bu_has_no_members,
     assert_bu_only_ontology_leads,
     assert_org_unit_deletable,
     assert_unique_org_unit_slug,
     build_org_unit_summary,
+    filter_workspaces_visible_to_caller,
     generate_new_org_unit_id,
     normalize_member_user_ids,
     normalize_org_unit_slug,
@@ -85,6 +88,7 @@ def update_in_evaluator(
     *,
     resolved_lead: str | None = None,
     resolved_members: tuple[str, ...] | None = None,
+    caller: UserIdentity | None = None,
 ) -> OrgUnitSummary:
     """Update unit in memory evaluator when PostgreSQL sync is disabled or disconnected."""
     units_by_id = {u.id: u for u in evaluator.org_units}
@@ -166,8 +170,25 @@ def update_in_evaluator(
     )
     evaluator.upsert_org_unit(updated)
     units_by_id[updated.id] = updated
-    ws_cnt = sum(1 for w in evaluator.workspaces if w.owner_org_unit_id == updated.id)
-    return build_org_unit_summary(updated, units_by_id, attached_workspaces_count=ws_cnt)
+    visible_ws = (
+        filter_workspaces_visible_to_caller(caller, evaluator.workspaces, evaluator.memberships)
+        if caller is not None
+        else list(evaluator.workspaces)
+    )
+    attached = sorted(
+        (
+            AttachedWorkspaceRef(id=w.id, slug=w.slug, name=w.name)
+            for w in visible_ws
+            if w.owner_org_unit_id == updated.id
+        ),
+        key=lambda r: (r.name.lower(), r.slug.lower()),
+    )
+    return build_org_unit_summary(
+        updated,
+        units_by_id,
+        attached_workspaces_count=len(attached),
+        attached_workspaces=attached,
+    )
 
 
 def delete_in_evaluator(evaluator: MatrixPermissionEvaluator, org_unit_id: str) -> str:

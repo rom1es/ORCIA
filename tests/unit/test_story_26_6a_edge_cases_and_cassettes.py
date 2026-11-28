@@ -42,16 +42,24 @@ def test_ai_models_capabilities_and_port_conversions() -> None:
         provider_slug="openai",
         usage_hint="embedding",
     )
+    assert detect_discovered_model_supports_tools(
+        {},
+        protocol_mode="gemini_native",
+        endpoint_uri="https://g",
+        provider_slug="google",
+        model_id="gemini-2.5-flash",
+    )
     assert not detect_discovered_model_supports_tools(
         {},
         protocol_mode="gemini_native",
         endpoint_uri="https://g",
         provider_slug="google",
+        model_id="deep-research-pro-preview",
     )
     assert not detect_discovered_model_supports_tools(
         {},
         protocol_mode="openai_compatible",
-        endpoint_uri="http://localhost:11434/api",
+        endpoint_uri="http://localhost:11434/api/chat",
         provider_slug="ollama",
     )
     assert not detect_discovered_model_supports_tools(

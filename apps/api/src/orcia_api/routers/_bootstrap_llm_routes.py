@@ -53,6 +53,7 @@ def serialize_accostage_status(
     *,
     boot_epoch: str | None = None,
     counts: bm.AccostagePg18Counts | None = None,
+    include_admin_pii: bool = False,
 ) -> bs.AccostageStatusResponse:
     """Serialize `AccostageStatusReport` into OpenAPI response DTO."""
     admin_created = counts.admin_created if counts is not None else rep.first_admin_initialized
@@ -67,9 +68,9 @@ def serialize_accostage_status(
         amber_warning_badge=rep.amber_warning_badge,
         completed_milestone_keys=list(rep.completed_milestone_keys),
         first_admin_initialized=rep.first_admin_initialized,
-        first_admin_email=rep.first_admin_email,
-        first_admin_display_name=rep.first_admin_display_name,
-        platform_admin_display_name=rep.platform_admin_display_name,
+        first_admin_email=rep.first_admin_email if include_admin_pii else None,
+        first_admin_display_name=rep.first_admin_display_name if include_admin_pii else None,
+        platform_admin_display_name=rep.platform_admin_display_name if include_admin_pii else None,
         visible_milestones=[
             bs.AccostageMilestoneItem(
                 index=m.index,
@@ -138,10 +139,12 @@ async def register_welcome_setup_progressive_llm(
         if user_role is not None or is_observer
         else rep
     )
+    include_admin_pii = str(user_role or "").strip().upper() == "PLATFORM_ADMIN" and not is_observer
     return serialize_accostage_status(
         scoped_rep,
         trace_id_for_bootstrap(request),
         boot_epoch=policy_state.boot_epoch,
+        include_admin_pii=include_admin_pii,
     )
 
 

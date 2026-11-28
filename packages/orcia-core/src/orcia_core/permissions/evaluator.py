@@ -69,6 +69,10 @@ class MatrixPermissionEvaluator:
     def workspaces(self) -> tuple[WorkspaceEntity, ...]:
         return tuple(self._workspaces_by_id.values())
 
+    @property
+    def memberships(self) -> tuple[WorkspaceMembershipEntity, ...]:
+        return tuple(self._memberships)
+
     def get_org_unit(self, org_unit_id_or_slug: str) -> OrgUnitNode | None:
         if org_unit_id_or_slug in self._org_units_by_id:
             return self._org_units_by_id[org_unit_id_or_slug]

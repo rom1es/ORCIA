@@ -85,21 +85,43 @@ async def test_story_26_6a_alembic_roundtrip_and_supports_tools_pg18_vertical(
             assert ws.status_code in (200, 201), ws.text
             ws_id = ws.json()["id"]
 
-            # 1. Create Gemini Native mapping -> defaults to supports_tools=false in PG18
+            # 1. Create standard Gemini Native mapping -> defaults to supports_tools=True (D8)
+            r_gem_std = await client.post(
+                "/api/v1/settings/ai-models/mappings",
+                headers=hdrs,
+                json={
+                    "scope_level": "GLOBAL",
+                    "display_name": "Gemini Native Standard D8",
+                    "inference_tier": "simple",
+                    "effort": "fast",
+                    "provider_slug": "google",
+                    "model_family": "Google Gemini",
+                    "model_name": "gemini-2.5-flash",
+                    "endpoint_uri": "https://generativelanguage.googleapis.com/v1beta",
+                    "auth_mode": "none_local",
+                    "protocol_mode": "gemini_native",
+                    "usage": "chat",
+                },
+            )
+            assert r_gem_std.status_code in (200, 201), r_gem_std.text
+            assert r_gem_std.json()["supports_tools"] is True
+            assert r_gem_std.json()["supports_tools_override"] is None
+
+            # 2. Create Ollama /api/chat mapping -> defaults to supports_tools=false in PG18
             r_gem = await client.post(
                 "/api/v1/settings/ai-models/mappings",
                 headers=hdrs,
                 json={
                     "scope_level": "GLOBAL",
-                    "display_name": "Gemini Native 26.6a",
+                    "display_name": "Ollama Chat 26.6a",
                     "inference_tier": "medium",
                     "effort": "balanced",
-                    "provider_slug": "google",
-                    "model_family": "Gemini",
-                    "model_name": "gemini-2.5-flash",
-                    "endpoint_uri": "https://generativelanguage.googleapis.com/v1beta",
+                    "provider_slug": "ollama",
+                    "model_family": "Ollama",
+                    "model_name": "llama3.2:latest",
+                    "endpoint_uri": "http://localhost:11434/api/chat",
                     "auth_mode": "none_local",
-                    "protocol_mode": "gemini_native",
+                    "protocol_mode": "openai_compatible",
                     "usage": "chat",
                 },
             )

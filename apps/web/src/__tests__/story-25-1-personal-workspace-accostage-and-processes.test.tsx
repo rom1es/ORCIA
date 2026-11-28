@@ -23,11 +23,7 @@ async function renderCockpitWithRouter(initialLocale: "fr" | "en" = "fr") {
   const router = createOrciaRouter({ queryClient, history });
   await router.load();
   const view = render(
-    <QueryClientProvider client={queryClient}>
-      <I18nProvider initialLocale={initialLocale}>
-        <RouterProvider router={router} />
-      </I18nProvider>
-    </QueryClientProvider>,
+    <QueryClientProvider client={queryClient}><I18nProvider initialLocale={initialLocale}><RouterProvider router={router} /></I18nProvider></QueryClientProvider>,
   );
   return { ...view, router };
 }
@@ -199,7 +195,8 @@ describe("Story 25.1 — Personal Workspace, Unified 6-Step Accostage & Mes Proc
     expect(adminBtn.className).toContain("bg-[var(--color-gate-pass-bg)]");
     expect(adminBtn.className).toContain("border-[var(--color-gate-pass)]");
     expect(adminBtn.className).toContain("text-[var(--color-gate-pass)]");
-    expect(adminBtn.className).toContain("grid-cols-");
+    expect(adminBtn.className).toContain("w-full");
+    expect(adminBtn.querySelector('[class*="grid-cols-"]')).not.toBeNull();
     expect(adminBtn.querySelector('[data-orcia-icon="check"]')).not.toBeNull();
     expect(wsBtn.querySelector('[data-orcia-icon="arrowRight"]')).not.toBeNull();
 

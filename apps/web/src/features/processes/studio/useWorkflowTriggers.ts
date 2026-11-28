@@ -59,6 +59,7 @@ export function useWorkflowTriggers({
   const [triggersSubmitting, setTriggersSubmitting] = useState<boolean>(false);
 
   const apiClient = useMemo(() => createOrciaApiClient({ baseUrl: "", locale }), [locale]);
+  const trimmedWorkspaceId = workspaceId.trim();
 
   const formatTriggerError = useCallback(
     (err: unknown) =>
@@ -67,24 +68,30 @@ export function useWorkflowTriggers({
   );
 
   const refreshTriggers = useCallback(async () => {
+    if (!trimmedWorkspaceId) {
+      setTriggers([]);
+      setTriggersError(null);
+      return;
+    }
     try {
-      const resp = await apiClient.listWorkflowTriggers(workspaceId, workflowId);
+      const resp = await apiClient.listWorkflowTriggers(trimmedWorkspaceId, workflowId);
       setTriggers((resp.items ?? []).map(mapTriggerResponse));
       setTriggersError(null);
     } catch (err) {
       setTriggersError(formatTriggerError(err));
     }
-  }, [apiClient, workspaceId, workflowId, formatTriggerError]);
+  }, [apiClient, trimmedWorkspaceId, workflowId, formatTriggerError]);
 
   useEffect(() => {
     void refreshTriggers();
   }, [refreshTriggers]);
 
   const handleCreateTrigger = async (draft: CreateWorkflowTriggerDraft) => {
+    if (!trimmedWorkspaceId) return;
     setTriggersSubmitting(true);
     setTriggersError(null);
     try {
-      await apiClient.createWorkflowTrigger(workspaceId, workflowId, {
+      await apiClient.createWorkflowTrigger(trimmedWorkspaceId, workflowId, {
         trigger_type: draft.triggerType,
         trigger_key: draft.triggerKey?.trim() || undefined,
         cron_expr: draft.triggerType === "CRON" ? draft.cronExpr : undefined,
@@ -114,10 +121,11 @@ export function useWorkflowTriggers({
   };
 
   const handleUpdateTrigger = async (triggerId: string, draft: UpdateWorkflowTriggerDraft) => {
+    if (!trimmedWorkspaceId) return;
     setTriggersSubmitting(true);
     setTriggersError(null);
     try {
-      await apiClient.updateWorkflowTrigger(workspaceId, workflowId, triggerId, {
+      await apiClient.updateWorkflowTrigger(trimmedWorkspaceId, workflowId, triggerId, {
         status: draft.status,
         auto_help_on_publish: draft.autoHelpOnPublish,
         webhook_secret: draft.webhookSecret
@@ -137,10 +145,11 @@ export function useWorkflowTriggers({
   };
 
   const handleDeleteTrigger = async (triggerId: string) => {
+    if (!trimmedWorkspaceId) return;
     setTriggersSubmitting(true);
     setTriggersError(null);
     try {
-      await apiClient.deleteWorkflowTrigger(workspaceId, workflowId, triggerId);
+      await apiClient.deleteWorkflowTrigger(trimmedWorkspaceId, workflowId, triggerId);
       await refreshTriggers();
       onBanner(triggersLabels.deletedSuccessBanner);
     } catch (err) {
@@ -151,10 +160,11 @@ export function useWorkflowTriggers({
   };
 
   const handleFireTrigger = async (triggerId: string) => {
+    if (!trimmedWorkspaceId) return;
     setTriggersSubmitting(true);
     setTriggersError(null);
     try {
-      await apiClient.fireManualWorkflowTrigger(workspaceId, workflowId, triggerId, {});
+      await apiClient.fireManualWorkflowTrigger(trimmedWorkspaceId, workflowId, triggerId, {});
       await refreshTriggers();
       onBanner(triggersLabels.firedSuccessBanner);
     } catch (err) {
@@ -165,10 +175,11 @@ export function useWorkflowTriggers({
   };
 
   const handleResetCircuit = async (triggerId: string) => {
+    if (!trimmedWorkspaceId) return;
     setTriggersSubmitting(true);
     setTriggersError(null);
     try {
-      await apiClient.resetWorkflowTriggerCircuit(workspaceId, workflowId, triggerId);
+      await apiClient.resetWorkflowTriggerCircuit(trimmedWorkspaceId, workflowId, triggerId);
       await refreshTriggers();
       onBanner(triggersLabels.resetSuccessBanner);
     } catch (err) {

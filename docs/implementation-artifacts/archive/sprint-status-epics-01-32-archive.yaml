@@ -1167,3 +1167,20 @@ action_items:
       gated persisted state queries and review opening on completed auth + workspace hydration with cancellation
       protection, added Vitest regression coverage, and aligned `06-gates` E2E scope selection (`12/12` Playwright pass,
       zero fallback-UUID `404` responses).
+  - id: ACTION_ITEM-32.4
+    title: "Remove hardcoded fallback workspace UUID in WorkflowFiveBlocksCanvas.tsx"
+    action: >
+      Remove `DEFAULT_FALLBACK_WORKSPACE_ID = "0192c4e0-0000-7000-8000-000000000201"` in
+      `apps/web/src/features/processes/studio/WorkflowFiveBlocksCanvas.tsx:37` and gate Process Studio
+      workspace-scoped queries/actions on completed auth and workspace hydration.
+    priority: P3
+    owner: "Amelia (Dev)"
+    status: done
+    epic: epic-32
+    story_ref: "ACTION_ITEM-32.3"
+    ad_ref: "AD-17"
+    tech_lead_report: "docs/implementation-artifacts/tech-lead-reports/2026-11-28-wave0-lot2-privacy-pii-tool-calling-and-32-4-tech-lead-report.md"
+    description: >
+      Removed hardcoded fallback workspace UUID from `WorkflowFiveBlocksCanvas.tsx`, gated `getWorkflowV2`
+      on completed auth hydration and workspace-scoped autonomy-contract/trigger queries and mutations on
+      completed auth + workspace hydration, and verified with `action-item-32-4-studio-prehydration-guard.test.tsx`.

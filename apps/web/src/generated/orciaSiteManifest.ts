@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 45,
-    "techLeadReportsCount": 266,
+    "techLeadReportsCount": 267,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 65,
@@ -552,6 +552,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-11-28",
+      "phaseOrStory": "WAVE0-LOT2-PRIVACY-PII-D8-32-4",
+      "reportFile": "2026-11-28-wave0-lot2-privacy-pii-tool-calling-and-32-4-tech-lead-report.md",
+      "domain": "org-units-privacy-cockpit-ai-models-studio (ux)",
+      "summary": "Wave 0 Lot 0.2: org-units privacy filter (WIP-UX-03d), banner layout (WIP-UX-11), Cockpit/API PII scrub & grid (WIP-UX-12), Gemini/Ollama tool-calling + toggle (D8), Studio guard (32.4)."
+    },
     {
       "date": "2026-11-28",
       "phaseOrStory": "WAVE0-LOT1-D10",

@@ -8,6 +8,10 @@ from collections.abc import Sequence
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from orcia_core.bootstrap._internal._sql_org_units_visibility import (
+    build_caller_visibility_params,
+    build_visible_workspaces_where_sql,
+)
 from orcia_core.permissions.org_hierarchy import OrgUnitKind, OrgUnitSummary
 
 
@@ -22,6 +26,8 @@ async def query_filtered_org_unit_summaries(
     q: str | None = None,
     kind: OrgUnitKind | None = None,
     limit: int | None = None,
+    caller_user_id: str | None = None,
+    caller_primary_org_unit_id: str | None = None,
 ) -> list[OrgUnitSummary]:
     """Execute single-query filtered search on PostgreSQL 18 with deterministic ordering."""
     from orcia_core.bootstrap._internal.sql_org_units_queries import (
@@ -32,6 +38,10 @@ async def query_filtered_org_unit_summaries(
 
     where_clauses = ["o.unit_type != 'ENTERPRISE'"]
     params: dict[str, object] = {}
+
+    if caller_user_id is not None:
+        params.update(build_caller_visibility_params(caller_user_id, caller_primary_org_unit_id))
+    ws_where = build_visible_workspaces_where_sql("w") if caller_user_id is not None else ""
 
     if kind is not None:
         where_clauses.append("o.unit_type = :kind")
@@ -60,17 +70,18 @@ async def query_filtered_org_unit_summaries(
         FROM org_units o
         LEFT JOIN org_units p ON p.id = o.parent_id
         LEFT JOIN (
-            SELECT owner_org_unit_id,
+            SELECT w.owner_org_unit_id,
                    COUNT(*) AS ws_cnt,
                    COALESCE(
                        jsonb_agg(
-                           jsonb_build_object('id', id::text, 'slug', slug, 'name', name)
-                           ORDER BY name ASC, slug ASC
+                           jsonb_build_object('id', w.id::text, 'slug', w.slug, 'name', w.name)
+                           ORDER BY w.name ASC, w.slug ASC
                        ),
                        '[]'::jsonb
                    ) AS attached_ws_json
-            FROM workspaces
-            GROUP BY owner_org_unit_id
+            FROM workspaces w
+            {ws_where}
+            GROUP BY w.owner_org_unit_id
         ) ws ON ws.owner_org_unit_id = o.id
         WHERE {where_sql}
         ORDER BY o.unit_type ASC, o.name ASC, o.slug ASC

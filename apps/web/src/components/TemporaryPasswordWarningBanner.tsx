@@ -16,18 +16,20 @@ export function TemporaryPasswordWarningBanner({
     <OrciaAlertBanner
       tone="amber"
       testId="temporary-password-warning-banner"
-      className="flex items-center justify-between gap-3 px-4 py-2 text-xs"
+      className="px-4 py-2 text-xs"
     >
-      <span>{copy.warningText}</span>
-      <button
-        type="button"
-        data-testid="temporary-password-open-settings-btn"
-        onClick={onOpenSettings}
-        className="orcia-ds-btn orcia-ds-btn-primary"
-        style={{ padding: "4px 8px", fontSize: "12px" }}
-      >
-        {copy.changePasswordCta}
-      </button>
+      <div className="flex flex-1 flex-wrap items-center justify-between gap-3">
+        <span>{copy.warningText}</span>
+        <button
+          type="button"
+          data-testid="temporary-password-open-settings-btn"
+          onClick={onOpenSettings}
+          className="orcia-ds-btn orcia-ds-btn-primary"
+          style={{ padding: "4px 8px", fontSize: "12px" }}
+        >
+          {copy.changePasswordCta}
+        </button>
+      </div>
     </OrciaAlertBanner>
   );
 }

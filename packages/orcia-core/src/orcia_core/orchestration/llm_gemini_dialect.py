@@ -6,6 +6,8 @@ import re
 from typing import Any
 from urllib.parse import urlparse
 
+from orcia_core.orchestration.llm_tool_dialects import parse_json_arguments
+
 _THINK_TAG_RE = re.compile(r"<think>(.*?)</think>", re.DOTALL | re.IGNORECASE)
 _UNCLOSED_THINK_RE = re.compile(r"<think>(.*)$", re.DOTALL | re.IGNORECASE)
 
@@ -82,14 +84,59 @@ def build_gemini_native_request_body(
         for m in messages
         if m.get("role") == "system" and str(m.get("content") or "").strip()
     ]
-    contents = [
-        {
-            "role": "model" if m.get("role") == "assistant" else "user",
-            "parts": [{"text": str(m.get("content") or "")}],
-        }
-        for m in messages
-        if m.get("role") != "system"
-    ]
+    contents: list[dict[str, Any]] = []
+    tool_names_by_id: dict[str, str] = {}
+    for m in messages:
+        role = str(m.get("role") or "user").strip().lower()
+        if role == "system":
+            continue
+        raw_tcs = m.get("tool_calls")
+        if role == "assistant" and isinstance(raw_tcs, (list, tuple)) and raw_tcs:
+            parts: list[dict[str, Any]] = []
+            txt = str(m.get("content") or "")
+            if txt:
+                parts.append({"text": txt})
+            for tc in raw_tcs:
+                if not isinstance(tc, dict):
+                    continue
+                raw_fn = tc.get("function")
+                fn_obj: dict[str, Any] = raw_fn if isinstance(raw_fn, dict) else {}
+                tc_id = str(tc.get("id") or "")
+                tc_name = str(tc.get("name") or fn_obj.get("name") or "")
+                if tc_id and tc_name:
+                    tool_names_by_id[tc_id] = tc_name
+                raw_args = tc["arguments"] if "arguments" in tc else fn_obj.get("arguments")
+                parts.append(
+                    {"functionCall": {"name": tc_name, "args": parse_json_arguments(raw_args)}}
+                )
+            contents.append({"role": "model", "parts": parts})
+            continue
+        if role == "tool":
+            tc_id = str(m.get("tool_call_id") or "")
+            fn_name = str(m.get("name") or tool_names_by_id.get(tc_id) or "tool")
+            fr_part = {
+                "functionResponse": {
+                    "name": fn_name,
+                    "response": {"content": str(m.get("content") or "")},
+                }
+            }
+            if (
+                contents
+                and contents[-1].get("role") == "user"
+                and isinstance(contents[-1].get("parts"), list)
+                and contents[-1]["parts"]
+                and "functionResponse" in contents[-1]["parts"][0]
+            ):
+                contents[-1]["parts"].append(fr_part)
+            else:
+                contents.append({"role": "user", "parts": [fr_part]})
+            continue
+        contents.append(
+            {
+                "role": "model" if role == "assistant" else "user",
+                "parts": [{"text": str(m.get("content") or "")}],
+            }
+        )
     body: dict[str, Any] = {
         "contents": contents or [{"role": "user", "parts": [{"text": "Hello"}]}]
     }

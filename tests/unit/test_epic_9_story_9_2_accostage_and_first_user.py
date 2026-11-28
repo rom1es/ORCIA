@@ -297,8 +297,19 @@ def test_story_9_2_api_endpoints_welcome_setup_and_accostage(
     assert admin_body["display_name"] == "Romain Admin"
     assert admin_body["platform_role"] == "PLATFORM_ADMIN"
 
-    # 2c. Subsequent GET /api/v1/bootstrap/accostage-status reflects first_admin_initialized=True
-    resp_after = client.get("/api/v1/bootstrap/accostage-status")
+    # 2c. Unauthenticated GET accostage-status hides admin PII; PLATFORM_ADMIN sees it
+    resp_unauth = client.get("/api/v1/bootstrap/accostage-status")
+    assert resp_unauth.status_code == 200
+    unauth_body = resp_unauth.json()
+    assert unauth_body["first_admin_initialized"] is True
+    assert unauth_body["first_admin_email"] is None
+    assert unauth_body["first_admin_display_name"] is None
+    assert unauth_body["platform_admin_display_name"] is None
+
+    resp_after = client.get(
+        "/api/v1/bootstrap/accostage-status",
+        headers={"Authorization": f"Bearer {admin_body['access_token']}"},
+    )
     assert resp_after.status_code == 200
     after_body = resp_after.json()
     assert after_body["first_admin_initialized"] is True

@@ -55,12 +55,25 @@ async def list_org_units_from_postgres18(
     q: str | None = None,
     kind: OrgUnitKind | None = None,
     limit: int | None = None,
+    caller_user_id: str | None = None,
+    caller_primary_org_unit_id: str | None = None,
 ) -> list[OrgUnitSummary]:
     """Return non-enterprise `OrgUnitSummary` items (filtered or ordered in DFS tree order)."""
     async with engine.connect() as conn:
         if q is not None or kind is not None or limit is not None:
-            return await query_filtered_org_unit_summaries(conn, q=q, kind=kind, limit=limit)
-        nodes_by_id, ws_counts, ws_refs = await load_all_nodes_and_workspaces(conn)
+            return await query_filtered_org_unit_summaries(
+                conn,
+                q=q,
+                kind=kind,
+                limit=limit,
+                caller_user_id=caller_user_id,
+                caller_primary_org_unit_id=caller_primary_org_unit_id,
+            )
+        nodes_by_id, ws_counts, ws_refs = await load_all_nodes_and_workspaces(
+            conn,
+            caller_user_id=caller_user_id,
+            caller_primary_org_unit_id=caller_primary_org_unit_id,
+        )
     return build_sorted_summaries(nodes_by_id, ws_counts, ws_refs)
 
 

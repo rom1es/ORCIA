@@ -34,13 +34,13 @@ import {
 
 export type { StudioViewMode };
 
-const DEFAULT_FALLBACK_WORKSPACE_ID = "0192c4e0-0000-7000-8000-000000000201";
-
 export function WorkflowFiveBlocksCanvas({ workflowId }: { workflowId?: string }) {
   const { locale, isFr, dictionary } = useI18n();
   const { activeScopeId, navigateToRoute, openHelpSection } = useShellNavigation();
-  const { workspaces } = usePlatformSetup();
+  const { workspaces, isInitialLoading } = usePlatformSetup();
   const authEmail = useAuthSessionStore((s) => s.email);
+  const isAuthHydrating = useAuthSessionStore((s) => s.isHydrating);
+  const isAuthenticated = useAuthSessionStore((s) => s.isAuthenticated);
   const modesCopy = dictionary.processOrchestrationModes;
   const studioCopy = dictionary.processStudioUi.studio;
   const contractLabels = dictionary.autonomyContract;
@@ -53,11 +53,13 @@ export function WorkflowFiveBlocksCanvas({ workflowId }: { workflowId?: string }
   const [showRunDrawer, setShowRunDrawer] = useState<boolean>(false);
 
   const resolvedWorkspaceId = useMemo(
-    () =>
-      resolveEffectiveWorkspaceId(activeScopeId, workspaces, authEmail) ||
-      DEFAULT_FALLBACK_WORKSPACE_ID,
+    () => resolveEffectiveWorkspaceId(activeScopeId, workspaces, authEmail),
     [activeScopeId, workspaces, authEmail],
   );
+  const canFetchAuthenticated = !isAuthHydrating && isAuthenticated;
+  const canOperateWorkspace =
+    canFetchAuthenticated && !isInitialLoading && resolvedWorkspaceId.length > 0;
+  const effectiveWorkspaceId = canOperateWorkspace ? resolvedWorkspaceId : "";
 
   const {
     workflow,
@@ -79,7 +81,8 @@ export function WorkflowFiveBlocksCanvas({ workflowId }: { workflowId?: string }
     targetId,
     locale,
     modesCopy,
-    workspaceId: resolvedWorkspaceId,
+    workspaceId: effectiveWorkspaceId,
+    canFetchAuthenticated,
   });
 
   const {
@@ -94,7 +97,7 @@ export function WorkflowFiveBlocksCanvas({ workflowId }: { workflowId?: string }
     handleSignAutonomyContract,
     handleRevokeAutonomyContract,
   } = useWorkflowAutonomyContract({
-    workspaceId: resolvedWorkspaceId,
+    workspaceId: effectiveWorkspaceId,
     workflowId: workflow.id,
     workflowVersion: workflow.version,
     knowledgeBaseRefs: workflow.knowledge_base_refs,
@@ -116,7 +119,7 @@ export function WorkflowFiveBlocksCanvas({ workflowId }: { workflowId?: string }
     handleFireTrigger,
     handleResetCircuit,
   } = useWorkflowTriggers({
-    workspaceId: resolvedWorkspaceId,
+    workspaceId: effectiveWorkspaceId,
     workflowId: workflow.id,
     locale,
     triggersLabels,

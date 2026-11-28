@@ -33,26 +33,33 @@ export function useWorkflowAutonomyContract({
   const [contractSubmitting, setContractSubmitting] = useState<boolean>(false);
 
   const apiClient = useMemo(() => createOrciaApiClient({ baseUrl: "" }), []);
+  const trimmedWorkspaceId = workspaceId.trim();
 
   const refreshAutonomyContractState = useCallback(async () => {
+    if (!trimmedWorkspaceId) {
+      setContractState(null);
+      setContractError(null);
+      return;
+    }
     try {
-      const state = await apiClient.getAutonomyContractState(workspaceId, workflowId);
+      const state = await apiClient.getAutonomyContractState(trimmedWorkspaceId, workflowId);
       setContractState(state);
       setContractError(null);
     } catch (err) {
       setContractError(err instanceof Error ? err.message : contractLabels.loadErrorBanner);
     }
-  }, [apiClient, workspaceId, workflowId, contractLabels.loadErrorBanner]);
+  }, [apiClient, trimmedWorkspaceId, workflowId, contractLabels.loadErrorBanner]);
 
   useEffect(() => {
     void refreshAutonomyContractState();
   }, [refreshAutonomyContractState]);
 
   const handleSignAutonomyContract = async (draft: SignAutonomyContractDraft) => {
+    if (!trimmedWorkspaceId) return;
     setContractSubmitting(true);
     setContractError(null);
     try {
-      await apiClient.signAutonomyContract(workspaceId, workflowId, {
+      await apiClient.signAutonomyContract(trimmedWorkspaceId, workflowId, {
         workflow_version: workflowVersion,
         workflow_sha256: `sha256-${workflowId}-${workflowVersion}`,
         criticality: workflowId.includes("help") ? "LOW_NON_CRITICAL" : "STANDARD",
@@ -75,10 +82,11 @@ export function useWorkflowAutonomyContract({
   };
 
   const handleRevokeAutonomyContract = async () => {
+    if (!trimmedWorkspaceId) return;
     setContractSubmitting(true);
     setContractError(null);
     try {
-      await apiClient.revokeAutonomyContract(workspaceId, workflowId, {
+      await apiClient.revokeAutonomyContract(trimmedWorkspaceId, workflowId, {
         scope_path: "GLOBAL",
       });
       await refreshAutonomyContractState();

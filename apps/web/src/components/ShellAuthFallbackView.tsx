@@ -86,7 +86,9 @@ export function ShellCentralWorkspaceBody({
         </div>
       )}
       {mustChangePassword && (
-        <TemporaryPasswordWarningBanner isFr={isFr} onOpenSettings={onOpenAccountSecurity} />
+        <div className="pb-3">
+          <TemporaryPasswordWarningBanner isFr={isFr} onOpenSettings={onOpenAccountSecurity} />
+        </div>
       )}
       <div className="flex-1">{children}</div>
     </div>

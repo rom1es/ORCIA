@@ -102,6 +102,13 @@ export interface AiModelsHubDictionary {
   readonly secretApiKeyEditPlaceholder: string;
   readonly closeErrorLabel: string;
   readonly testTimeoutError: string;
+  readonly supportsToolsLabel: string;
+  readonly supportsToolsToggleLabel: string;
+  readonly supportsToolsModeAuto: string;
+  readonly supportsToolsModeOverride: string;
+  readonly supportsToolsResetAutoBtn: string;
+  readonly supportsToolsEnabledHint: string;
+  readonly supportsToolsDisabledHint: string;
   readonly reindexPanel: {
     readonly title: string;
     readonly activeModelPrefix: string;
@@ -229,6 +236,13 @@ export const AI_MODELS_HUB_FR: AiModelsHubDictionary = {
   secretApiKeyEditPlaceholder: "Laisser vide pour conserver la clé enregistrée (••••••••)...", // pragma: allowlist secret
   closeErrorLabel: "Fermer l'erreur",
   testTimeoutError: "Délai d'attente dépassé (16 s) : le fournisseur IA n'a pas répondu à temps.",
+  supportsToolsLabel: "Appels d'outils (connectors & modes Standard/Approfondi)",
+  supportsToolsToggleLabel: "Ce modèle prend en charge l'appel d'outils natif",
+  supportsToolsModeAuto: "Détection auto",
+  supportsToolsModeOverride: "Forcé admin",
+  supportsToolsResetAutoBtn: "Rétablir auto",
+  supportsToolsEnabledHint: "Actif : modes Rapide, Standard et Approfondi autorisés.",
+  supportsToolsDisabledHint: "Désactivé : limité au mode Rapide sans outils.",
   reindexPanel: {
     title: "Réindexation Sémantique & Corpus Vectoriel",
     activeModelPrefix: "Modèle actif :",

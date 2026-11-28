@@ -106,6 +106,13 @@ export const AI_MODELS_HUB_EN: AiModelsHubDictionary = {
   secretApiKeyEditPlaceholder: "Leave blank to keep stored API key (••••••••)...", // pragma: allowlist secret
   closeErrorLabel: "Close error",
   testTimeoutError: "Connection test timed out (16s): the AI provider did not respond in time.",
+  supportsToolsLabel: "Tool calling (connectors & Standard/Deep modes)",
+  supportsToolsToggleLabel: "Model supports native tool calling",
+  supportsToolsModeAuto: "Auto-detected",
+  supportsToolsModeOverride: "Admin override",
+  supportsToolsResetAutoBtn: "Reset to auto",
+  supportsToolsEnabledHint: "Enabled: Fast, Standard, and Deep modes are allowed.",
+  supportsToolsDisabledHint: "Disabled: restricted to Fast mode without tools.",
   reindexPanel: {
     title: "Semantic Reindexing & Vector Corpus",
     activeModelPrefix: "Active model:",

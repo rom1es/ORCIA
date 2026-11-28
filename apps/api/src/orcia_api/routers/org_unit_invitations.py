@@ -55,6 +55,7 @@ from orcia_core.permissions import (
     IamAuthSource,
     OrgUnitSummary,
     assert_can_invite_org_user,
+    filter_workspaces_visible_to_caller,
     list_evaluator_org_unit_summaries,
 )
 from orcia_core.permissions.errors import (
@@ -157,7 +158,11 @@ async def invite_org_unit_user(
                 instance=str(request.url.path),
             )
             await refresh_evaluator_org_units_from_pg(auth_svc, engine)
-            summaries = await list_org_units_from_postgres18(engine)
+            summaries = await list_org_units_from_postgres18(
+                engine,
+                caller_user_id=str(caller.id or ""),
+                caller_primary_org_unit_id=str(caller.primary_org_unit_id or ""),
+            )
             updated_summary = next((s for s in summaries if s.id == target_node.id), None)
         except OrciaDomainError:
             raise
@@ -220,10 +225,13 @@ async def invite_org_unit_user(
     await sync_auth_service_user_by_email_from_pg(request, auth_svc, cleaned_email)
 
     if updated_summary is None:
+        visible_ws = filter_workspaces_visible_to_caller(
+            caller, auth_svc.evaluator.workspaces, auth_svc.evaluator.memberships
+        )
         all_summaries = list_evaluator_org_unit_summaries(
             auth_svc.evaluator.org_units,
-            [w.owner_org_unit_id for w in auth_svc.evaluator.workspaces],
-            auth_svc.evaluator.workspaces,
+            [w.owner_org_unit_id for w in visible_ws],
+            visible_ws,
         )
         updated_summary = next(
             (s for s in all_summaries if s.id == target_node.id),

@@ -230,3 +230,33 @@ export async function discoverProviderModelsViaApi(params: {
     return { ok: false, models: [], error: errMsg };
   }
 }
+
+export function inferFrontendSupportsToolsDefault(params: {
+  readonly usage: "chat" | "embedding";
+  readonly modelFamily: string;
+  readonly endpointUri: string;
+  readonly protocolMode: LlmProtocolMode;
+  readonly modelName: string;
+}): boolean {
+  if (params.usage === "embedding") return false;
+  const u = params.endpointUri.trim().toLowerCase().replace(/\/+$/, "");
+  const pathMatch = /^https?:\/\/[^/]+([^?#]*)/.exec(u);
+  const path = (pathMatch?.[1] ?? "").replace(/\/+$/, "");
+  const fam = params.modelFamily.trim().toLowerCase();
+  if (!path.endsWith("/v1") && !path.includes("/v1/")) {
+    if (path.endsWith("/api/chat") || path.endsWith("/api/tags") || path.endsWith("/api")) {
+      return false;
+    }
+    if (fam.includes("ollama") && path.endsWith("/api/embeddings")) return false;
+  }
+  const mLow = params.modelName.trim().toLowerCase().replace(/^models\//, "");
+  if (
+    mLow.startsWith("antigravity-") ||
+    mLow.startsWith("deep-research-") ||
+    mLow.includes("interactions") ||
+    ["embed", "bge-", "e5-large", "nomic-embed", "mxbai-embed"].some((t) => mLow.includes(t))
+  ) {
+    return false;
+  }
+  return true;
+}

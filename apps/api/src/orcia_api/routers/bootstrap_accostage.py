@@ -116,11 +116,13 @@ async def get_accostage_status(request: Request) -> bs.AccostageStatusResponse:
         )
     policy_state, _, _ = await resolve_auth_policy_runtime(request)
     user_role, is_observer = resolve_optional_caller_role(request)
+    include_admin_pii = str(user_role or "").strip().upper() == "PLATFORM_ADMIN" and not is_observer
     return serialize_accostage_status(
         svc.get_accostage_status(user_role=user_role, read_only_observer=is_observer),
         trace_id_for_bootstrap(request),
         boot_epoch=policy_state.boot_epoch,
         counts=counts,
+        include_admin_pii=include_admin_pii,
     )
 
 

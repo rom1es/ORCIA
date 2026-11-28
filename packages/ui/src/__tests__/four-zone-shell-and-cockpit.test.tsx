@@ -328,7 +328,8 @@ describe("Story 9.1 — 4-Zone Direction C Shell, 8 Non-Numbered Menus & Streaml
     expect(adminMilestone.getAttribute("data-completed")).toBe("true");
     expect(adminMilestone.className).toContain("bg-[var(--color-gate-pass-bg)]");
     expect(adminMilestone.className).toContain("text-[var(--color-gate-pass)]");
-    expect(adminMilestone.className).toContain("grid-cols-");
+    expect(adminMilestone.className).toContain("w-full");
+    expect(adminMilestone.querySelector('[class*="grid-cols-"]')).not.toBeNull();
     expect(adminMilestone.querySelector('[data-orcia-icon="check"]')).not.toBeNull();
     expect(wsMilestone.querySelector('[data-orcia-icon="arrowRight"]')).not.toBeNull();
 
