@@ -4,7 +4,7 @@
 - **Date**: `2026-11-28`
 - **Branch**: `wip/ux-space-selection-and-assistant-analysis` (from `622096c`)
 - **Perspectives**: `Sally (UX)` & `Winston (Architecture)`
-- **Context**: Consolidated findings from 4 interactive UI/UX and architecture review exchanges.
+- **Context**: Consolidated findings from 5 interactive UI/UX and architecture review exchanges.
 
 ---
 
@@ -19,6 +19,8 @@
 | `WIP-UX-05` | `Mon Assistant`: `Folder not found: <uuid>` error on first message | Bug | High (P1) | Track A |
 | `WIP-UX-06` | `Mon Assistant`: `Dialogue direct & glossaire actifs · Recherche documentaire inactive` | UX Copy | Medium | Track B |
 | `WIP-UX-07` | `Mon Assistant`: `Le modèle IA actif ne prend pas en charge les outils de l'espace` + `Rapide` lock | Capability Detection + UX Copy | High | Track B |
+| `WIP-UX-08` | `Mon Assistant`: `+ Nouvelle conversation` click does nothing / stuck draft bubble | Bug | High (P1) | Track A |
+| `WIP-UX-09` | `Mon Assistant`: All 3 tabs keep rendering full Conversation canvas | Bug / UX Layout | High | Track A / C |
 
 ---
 
@@ -106,10 +108,30 @@
 
 ---
 
-## 5. Suggested Remediation Tracks
+## 5. `WIP-UX-08` & `WIP-UX-09` — `Mon Assistant`: `+ Nouvelle conversation` No-Op & Tab Isolation
+
+### `WIP-UX-08` — Bug (P1): `+ Nouvelle conversation` leaves draft user bubble & current tab untouched
+- **Click chain**: `AssistantTopToolbar.tsx#L109-L118` → `apps/web/src/features/inbox/index.tsx#L155` (`threads.startNewThread(); streaming.resetStreamState("");`).
+- **Root cause #1 (stuck user bubble)**: `AssistantSpeedSelectorAndStreamView.tsx#L111-L112` stores `st.lastSubmittedPrompt` and `st.lastSubmittedFiles` in isolated local state (`packages/ui/src/primitives/AssistantSpeedSelectorHelpers.tsx#L50-L53`) with no reset prop or effect; `L161` computes `shownUserQuestion = activeUserPrompt || st.lastSubmittedPrompt`, so resetting `activeUserPrompt` to `""` immediately falls back to `st.lastSubmittedPrompt` and keeps `<AssistantUserQuestionBubble />` (`AssistantActiveStreamContent.tsx#L92-L99`) on screen (along with `st.lastSubmittedFiles` and `st.localStoppedFlag`).
+- **Root cause #2 (no-op on draft/other tabs)**: When `activeConversationId` is already `null` (e.g., after a failed first turn), `threads.startNewThread()` (`useServerAssistantThreads.ts#L201-L204`) is a no-op. `onNewConversation` also fails to switch back to `Discussion active` (`setSavedConversationsOpen(false); setFoldersPanelOpen(false)`), and does not clear `activeFolderId`, `governanceFeedback`, or `bgSnapshot.activeThreadId` (`useAssistantStreamingTurn.ts#L113-L135`).
+- **Sally's UX advice**: Clicking `+ Nouvelle conversation` must always switch to `Discussion active`, clear the full canvas (prompt bubble, files, errors, stopped state, phantom folder), and focus the composer; when already on a clean empty draft, focus the composer (or disable the button) so it never feels dead.
+
+### `WIP-UX-09` — Bug / UX Layout: `Discussion active`, `Conversations sauvegardées`, and `Dossiers` all render the full Chat canvas
+- **Root cause**: Story 29.5 (`epic-29.md#L101-L122`) converted two old toggle booleans (`savedConversationsOpen`, `foldersPanelOpen` in `useInboxPanelController.ts#L58-L60`) into `<OrciaTabStrip>` tabs (`AssistantTopToolbar.tsx#L40-L90`), while `apps/web/src/features/inbox/index.tsx#L143-L289` kept the old 3-block vertical stack:
+  1. `InboxActiveTraceAndTurns.tsx#L112-L120` renders `SavedConversationsPanel` **above** the chat.
+  2. `index.tsx#L172-L242` renders `<OrciaDataCard testId="assistant-stream-card">` **unconditionally** on every tab.
+  3. `InboxAuxiliaryPanels.tsx#L125-L171` renders `AssistantFoldersAndCollaborativeThreadView` **below** the chat (forcing users on `Dossiers` to scroll past the full chat box).
+- **Spec contradiction**: `DESIGN.md#L88, L203-L210` defines `<OrciaTabStrip>` as a mutually exclusive view switcher. Also `SavedConversationsPanel` empty-state copy (`"Posez une question ci-dessous…"`) assumes the composer sits underneath.
+- **Sally's UX advice**: Make each tab strictly focused on its own view (`Discussion active` = chat + composer only; `Conversations sauvegardées` = saved list/search + click opens in `Discussion active` + `+ Nouvelle conversation` empty-state CTA; `Dossiers` = folder CRUD/notes/threads + `"Démarrer une discussion dans ce dossier"` CTA). Optionally evaluate during `/grill-me` (Track C) whether a collapsible left conversation/folder rail inside `Mon Assistant` would be even faster than tabs.
+
+---
+
+## 6. Suggested Remediation Tracks
 
 - **Track A — Quick-Win Fixes** (independent, low risk):
   - `WIP-UX-05`: Scope `orcia.assistant_active_folder_id.v1` by `workspaceId`, reset on workspace switch / missing folder, and pass `activeFolder?.folderId ?? null` in `ensureThreadForTurn`.
+  - `WIP-UX-08`: Lift/reset `lastSubmittedPrompt`, `lastSubmittedFiles`, and `localStoppedFlag`, and reset tab, `activeThreadId`, and feedback in `onNewConversation`.
+  - `WIP-UX-09` (immediate fix): Gate `assistant-stream-card` strictly to `activeTabId === "active"`, render only the active tab's panel, and update saved empty-state copy.
   - `WIP-UX-03d`: Exclude `PRIVATE_USER` and unauthorized `CONFIDENTIAL_RESTRICTED` workspaces from `GET /api/v1/org-units` `attached_workspaces`.
   - `WIP-UX-04`: Remove redundant `workspace-active-scope-banner` and duplicate `<h2>` inside `<OrciaDialog>` in `CreateWorkspaceCard`.
 - **Track B — AI Capabilities & Assistant Status UX**:
@@ -119,3 +141,4 @@
   - `WIP-UX-01`: Revisit global sidebar `Espace actif` vs contextual workspace selection and remove silent `PRIVATE_USER` fallbacks.
   - `WIP-UX-02`: Either wire `lifecycle_phase` to real UX value or remove it from workspace creation.
   - `WIP-UX-03`: Align `Privé` (auto-provisioned vs manually created), `Confidentiel` member invites (`ACTION_ITEM-28.1`), and FinOps billing semantics.
+  - `WIP-UX-09` (UX architecture option): Evaluate strict 3-tab views vs. a collapsible left rail for saved conversations & folders.
