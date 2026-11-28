@@ -4,7 +4,7 @@
 - **Date**: `2026-11-28`
 - **Branch**: `wip/ux-space-selection-and-assistant-analysis` (from `622096c`)
 - **Perspectives**: `Sally (UX)` & `Winston (Architecture)`
-- **Context**: Consolidated findings from 8 interactive UI/UX and architecture review exchanges.
+- **Context**: Consolidated findings from 9 interactive UI/UX and architecture review exchanges.
 
 ---
 
@@ -27,6 +27,9 @@
 | `WIP-UX-13` | Cockpit: Redundant Quick Access cards (block 2) & unlabeled inline Process Launch form (block 3) | UX Redesign | Medium | Track C |
 | `WIP-UX-14` | `Mon Assistant`: Assistant reply rendered 3× (chat + raw Markdown wall + fake `"Brouillon de Document"` card) whenever a folder is active | Bug + UX Clutter | High (P1) | Track A / C |
 | `WIP-UX-15` | `Mon Assistant` (`Dossiers`): Inverted layout (notes editor above create bar above folder list), duplicate pills, and missing folder→conversations view | UX Redesign | High | Track C |
+| `WIP-UX-16` | `Mes Espaces`: Global actions (`Glossaire métier →`, `+ Nouvel espace`) placed inside the active space's identity card | UX Hierarchy | Medium | Track C |
+| `WIP-UX-17` | `Mes Espaces` vs `/ontology`: Two competing Glossary screens (`Glossaire métier →` button vs Tab 4 `Glossaire & Règles Métiers`) + empty `"Équipe ()"` badge | UX Duplication + Bug | High | Track C / A |
+| `WIP-UX-18` | `Mes Espaces` tabs: Rename `"Documents & Sources"` → `"Sources"` and `"Livrables & Artefacts"` → `"Livrables"` | UX Copy | Low | Track A |
 
 ---
 
@@ -197,13 +200,33 @@
 
 ---
 
-## 9. Suggested Remediation Tracks
+## 9. `WIP-UX-16`, `WIP-UX-17`, `WIP-UX-18` — `Mes Espaces` Header Hierarchy, Dual Glossary Screens & Tab Labels
+
+### `WIP-UX-16` — UX Hierarchy: Global buttons inside the selected space's header card
+- **Root cause**: `apps/web/src/features/workspaces/WorkspaceCompactHeader.tsx#L84-L118` renders a single `<OrciaPageHeader>` combining the *selected space's identity* on the left (`title={activeWorkspace.name}`, `Personnel` badge, billing subtitle) with *collection/global actions* on the right (`Glossaire métier →` and `+ Nouvel espace`). Without a `"Mes Espaces"` collection header above it, those buttons visually read as sub-actions of `"Espace personnel — Rouge Gorge"`.
+- **Recommendation**: Separate the collection level (`Mes Espaces` header + `+ Nouvel espace` + space selector/list, coordinated with `WIP-UX-01`) from the active space's detail header (which should only hold actions on *that* space).
+
+### `WIP-UX-17` — UX Duplication + Bug: Two different Glossary screens (`/ontology` vs Tab 4) & `"Équipe ()"`
+- **Origin**: `WorkspaceStudioCardsAndDetailView.tsx#L46` wires `"Glossaire métier →"` to `/ontology` (legacy shortcut kept when `Vocabulaire` was removed from the sidebar), while Epic 28 (`Story 28.4`) added **Tab 4 (`Glossaire & Règles Métiers`)** directly inside each space.
+- **Functional comparison**:
+  - **`/ontology`** (*Glossaire métier partagé et base documentaire*): org-wide scope selector, glossary CRUD + `Propositions à valider` (duplicates Tab 4), plus role-adapted vocabulary, tripartite Doc/Jira/Git link search, and document freshness monitoring (`Surveillance de l'Actualité`).
+  - **Tab 4 (`Glossaire & Règles Métiers`)**: scoped to the active space, visualizes the 4-level inheritance chain (`Entreprise → Direction → Équipe → Cet Espace`), duplicates glossary CRUD + pending terms (`0/15`), and hosts automatic Starlark business-rule verification (`Règles Métiers Automatiques`).
+- **Bonus bug**: Personal spaces attached to the root org unit render `"Équipe ()"` with empty parentheses on Tab 4 (and `"Équipe de facturation : Plateforme Globale ORCIA"` in the header).
+- **Recommendation**: Remove `"Glossaire métier →"` from the individual space header (`WorkspaceCompactHeader.tsx#L95-L105`), make Tab 4 the single glossary entry inside a space, and decide in `/grill-me` (Track C) whether to fold `/ontology`'s remaining unique features (freshness → `Sources`, org-wide glossary → `Mon Organisation`) or clearly relocate it as an org-level view. Fix `"Équipe ()"` fallback rendering in Track A.
+
+### `WIP-UX-18` — UX Copy: Simplify Space Tab Labels
+- **Requested renames**: `"Documents & Sources"` → **`"Sources"`**; `"Livrables & Artefacts"` → **`"Livrables"`**.
+- **Target files (Track A)**: `apps/web/src/i18n/locales/governance_and_packs_labels_fr.ts#L8-L9,L30` (and `governance_and_packs_labels_en.ts#L8-L9,L29`), `contextual_help_catalog_{fr,en}.ts#L78`, plus test assertions in `story-28-2*`, `story-29-6*`, and `four-zone-shell-and-cockpit.test.tsx#L434`.
+
+---
+
+## 10. Suggested Remediation Tracks
 
 - **Track A — Quick-Win Fixes** (independent, low risk):
-  - `WIP-UX-05`, `WIP-UX-08`, `WIP-UX-09` (tab-gating), `WIP-UX-14` (gate `buildAssistantCitationCardPreview` strictly on real server evidence / explicit artifact & stop duplicating raw text wall), `WIP-UX-03d` (`/org-units` privacy filter), `WIP-UX-04` (modal badge/heading), `WIP-UX-11` (temp password banner spacing/flex), and `WIP-UX-12` immediate bug fixes (gate admin PII with `canConfigurePlatform`, fix `X/N` count & row layout).
+  - `WIP-UX-05`, `WIP-UX-08`, `WIP-UX-09` (tab-gating), `WIP-UX-14` (gate `buildAssistantCitationCardPreview` strictly on real server evidence / explicit artifact & stop duplicating raw text wall), `WIP-UX-03d` (`/org-units` privacy filter), `WIP-UX-04` (modal badge/heading), `WIP-UX-11` (temp password banner spacing/flex), `WIP-UX-12` immediate bug fixes (gate admin PII with `canConfigurePlatform`, fix `X/N` count & row layout), `WIP-UX-17` micro-bug (`"Équipe ()"`), and `WIP-UX-18` (rename `"Sources"` & `"Livrables"`).
 - **Track B — AI Capabilities & Assistant Status UX**:
   - `WIP-UX-07` (Gemini native / Ollama tool-calling presets & Admin override toggle) + `WIP-UX-06` (clearer status messaging).
 - **Track C — Product / UX Redesign** (recommend `/grill-me` or `bmad-correct-course` first):
-  - `WIP-UX-01` (sidebar vs contextual space selection), `WIP-UX-02` (lifecycle phase), `WIP-UX-03` (`Privé` vs `Confidentiel` + `ACTION_ITEM-28.1`), `WIP-UX-09` (3-tab views vs left rail), `WIP-UX-12` (role-personalized checklists + cross-role prerequisite pattern), `WIP-UX-13` (remove redundant Quick Access cards & inline Process Launch bar from Cockpit + update E2E `19-orchestration*`), `WIP-UX-14` + `WIP-UX-15` (Master-Detail `Dossiers` view with folder conversations + inline message-bubble citations/opt-in process CTA).
+  - `WIP-UX-01` (sidebar vs contextual space selection), `WIP-UX-02` (lifecycle phase), `WIP-UX-03` (`Privé` vs `Confidentiel` + `ACTION_ITEM-28.1`), `WIP-UX-09` (3-tab views vs left rail), `WIP-UX-12` (role-personalized checklists + cross-role prerequisite pattern), `WIP-UX-13` (remove redundant Quick Access cards & inline Process Launch bar from Cockpit + update E2E `19-orchestration*`), `WIP-UX-14` + `WIP-UX-15` (Master-Detail `Dossiers` view with folder conversations + inline message-bubble citations/opt-in process CTA), `WIP-UX-16` (separate `"Mes Espaces"` page header / `+ Nouvel espace` from selected space card), and `WIP-UX-17` (eliminate dual Glossary split-brain between `/ontology` and Tab 4).
 - **Track D — Dedicated Post-Merge Scrub PR (`WIP-UX-10`)**:
   - Replace all `BGPN`, `MonCompte`, `DS3C` (and `mon-compte` codename / optional UI label) across code, packs, tests, specs, and docs, regenerate site catalog (`pnpm site:sync && pnpm site:check`), and verify `git grep -iE` + `git ls-files` return 0 matches.
