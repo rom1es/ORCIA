@@ -1,6 +1,6 @@
 # WIP Analysis — Space Selection, Workspace Creation & Assistant UX
 
-- **Status**: `WIP — Consolidated Discovery & Analysis`
+- **Status**: `WIP — Analysis Consolidated & Spaces Decisions D1–D5 Locked`
 - **Date**: `2026-11-28`
 - **Branch**: `wip/ux-space-selection-and-assistant-analysis` (from `622096c`)
 - **Perspectives**: `Sally (UX)` & `Winston (Architecture)`
@@ -117,3 +117,13 @@
 - **Track B — AI Capabilities & Assistant Status UX**: `WIP-UX-07` (Gemini native/Ollama presets + Admin override) & `WIP-UX-06` (clearer status banner).
 - **Track C — Product / UX Redesign** (`/grill-me` or `bmad-correct-course`): `WIP-UX-01`, `WIP-UX-02`, `WIP-UX-03` (+ `ACTION_ITEM-28.1`), `WIP-UX-09` (tabs vs rail), `WIP-UX-12` (role onboarding + cross-role prerequisite pattern), `WIP-UX-13` (simplify Cockpit + update E2E `19-orchestration*`), `WIP-UX-14` + `WIP-UX-15` (Master-Detail `Dossiers` + inline bubble citations), `WIP-UX-16`, `WIP-UX-17` (`/ontology` vs Tab 4), `WIP-UX-19` (contextual real waivers + revoke + runtime enforcement), `WIP-UX-21` (1-click pack activation & relocate Packs UI).
 - **Track D — Dedicated Post-Merge Scrub PR**: `WIP-UX-10`.
+
+---
+
+## 8. Locked Design Decisions (`D1`–`D5` — Spaces UX Grill)
+
+- **`D1` — 2-Level Space Navigation (~260px total)**: Remove global sidebar `Espace actif` (`Tous mes espaces`) dropdown (`WIP-UX-01`). Level 1 keeps global entries (`Cockpit`, `Mon Organisation`, `FinOps`, `Administration`, `Aide`) + **`Mes Espaces`** list (`🔒 Mon espace personnel` + Team Spaces, capped/searchable when many) + `+ Nouvel espace` (`WIP-UX-16`). Clicking a Space auto-collapses Level 1 to a `60px` icon rail and opens a `200px` Level-2 vertical sidebar with the full Space menu: `Assistant`, `Processus`, `Agents`, `Sources` (`WIP-UX-18`), `Livrables` (`WIP-UX-18`), `Glossaire`, `Packs`, `Paramètres` (eliminating the nested 5-tab bar).
+- **`D2` — 1 Auto Personal Space + Minimal `+ Nouvel espace`**: Keep exactly 1 auto-provisioned `Mon espace personnel` per user (`AD-16`). `+ Nouvel espace` creates Team Spaces only with **Name + Billing Team only** (drops `WIP-UX-02` lifecycle phase, `WIP-UX-03` manual `Privé`, and `WIP-UX-04` scope banner).
+- **`D3` — Defer Folders (`WIP-UX-05`, `WIP-UX-15`, folder-triggered `WIP-UX-14`)**: Space = main shared team/domain context (e.g., *RH — BU France*); Folders = future *Projects* inside a Space. Drop all Folder UI in `Mon Assistant` now while keeping backend API/PG18 intact; track `"Folders as Projects inside a Space"` as a deferred `action_item`.
+- **`D4` — Strict Per-Space Pack Governance + Dedicated `Packs` Explorer (`WIP-UX-21`)**: Both Team Spaces and Personal Space include the Level-2 **`Packs`** explorer screen. `Agents` and `Processus` inside a Space strictly show only capabilities from Packs activated in that Space (plus custom Space items). Empty `Agents`/`Processus` display a role-aware empty state (`Activer des packs →` for Team Leads / Personal Space owner; neutral cross-role prerequisite notice per `WIP-UX-12` for Contributors). Pack cards show required Sources upfront and allow immediate activation with a soft **`Sources à relier`** badge + inline link to `Sources` instead of hard-blocking with `422`.
+- **`D5` — Retire Half-Wired & Duplicate Surfaces**: Hide `Confidentiel` until member-invite UI is implemented (`ACTION_ITEM-28.1` item 4); retire standalone duplicate `/ontology` (`WIP-UX-17`, keeping Glossary per Space + Org); rename tabs to `Sources` & `Livrables` (`WIP-UX-18`).
