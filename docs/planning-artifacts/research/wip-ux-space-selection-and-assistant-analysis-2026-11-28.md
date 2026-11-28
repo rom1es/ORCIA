@@ -4,7 +4,7 @@
 - **Date**: `2026-11-28`
 - **Branch**: `wip/ux-space-selection-and-assistant-analysis` (from `622096c`)
 - **Perspectives**: `Sally (UX)` & `Winston (Architecture)`
-- **Context**: Consolidated findings from 9 interactive UI/UX and architecture review exchanges.
+- **Context**: Consolidated findings from 10 interactive UI/UX and architecture review exchanges.
 
 ---
 
@@ -30,6 +30,7 @@
 | `WIP-UX-16` | `Mes Espaces`: Global actions (`Glossaire métier →`, `+ Nouvel espace`) placed inside the active space's identity card | UX Hierarchy | Medium | Track C |
 | `WIP-UX-17` | `Mes Espaces` vs `/ontology`: Two competing Glossary screens (`Glossaire métier →` button vs Tab 4 `Glossaire & Règles Métiers`) + empty `"Équipe ()"` badge | UX Duplication + Bug | High | Track C / A |
 | `WIP-UX-18` | `Mes Espaces` tabs: Rename `"Documents & Sources"` → `"Sources"` and `"Livrables & Artefacts"` → `"Livrables"` | UX Copy | Low | Track A |
+| `WIP-UX-19` | `Mes Espaces` (`Vue d'ensemble`): `+ Demander une adaptation pour cet espace` blindly inserts a hardcoded dummy `RULE_FRESHNESS_DRIFT` waiver with zero runtime effect | Demo/Test Artifact + UX Confusion | High | Track C |
 
 ---
 
@@ -200,7 +201,7 @@
 
 ---
 
-## 9. `WIP-UX-16`, `WIP-UX-17`, `WIP-UX-18` — `Mes Espaces` Header Hierarchy, Dual Glossary Screens & Tab Labels
+## 9. `WIP-UX-16`..`WIP-UX-19` — `Mes Espaces` Header, Dual Glossary, Tab Labels & Dummy Waivers
 
 ### `WIP-UX-16` — UX Hierarchy: Global buttons inside the selected space's header card
 - **Root cause**: `apps/web/src/features/workspaces/WorkspaceCompactHeader.tsx#L84-L118` renders a single `<OrciaPageHeader>` combining the *selected space's identity* on the left (`title={activeWorkspace.name}`, `Personnel` badge, billing subtitle) with *collection/global actions* on the right (`Glossaire métier →` and `+ Nouvel espace`). Without a `"Mes Espaces"` collection header above it, those buttons visually read as sub-actions of `"Espace personnel — Rouge Gorge"`.
@@ -218,6 +219,14 @@
 - **Requested renames**: `"Documents & Sources"` → **`"Sources"`**; `"Livrables & Artefacts"` → **`"Livrables"`**.
 - **Target files (Track A)**: `apps/web/src/i18n/locales/governance_and_packs_labels_fr.ts#L8-L9,L30` (and `governance_and_packs_labels_en.ts#L8-L9,L29`), `contextual_help_catalog_{fr,en}.ts#L78`, plus test assertions in `story-28-2*`, `story-29-6*`, and `four-zone-shell-and-cockpit.test.tsx#L434`.
 
+### `WIP-UX-19` — Demo/Test Artifact: Hardcoded dummy waiver button `+ Demander une adaptation pour cet espace`
+- **Intended purpose (`AD-7` + `AD-11`, `Story 11.1`)**: Temporarily acknowledge a specific `[STALE_WARNING]` source freshness drift or Level 2/3 rule conflict on a specific source URI (pinned to `source_sha256` with a TTL, while Level 1 Enterprise rules remain inviolable).
+- **Actual behavior (root cause)**:
+  - `packages/ui/src/primitives/WorkspaceFiveTabsPanels.tsx#L62-L82` renders `register-waiver-btn-workspace-default` whenever `!sources.some(s => s.freshnessStatus === "STALE_WARNING")` — i.e., **even with 0 sources, 0 rules, and on a Personal Space** — with no dialog, rule selector, justification input, or approval workflow.
+  - Clicking immediately calls `handleRegisterWaiver` (`apps/web/src/features/workspaces/useWorkspaceDnaAndWaivers.ts#L151-L165`), POSTing hardcoded dummy values (`source_sha256: "sha256:workspace-source-baseline-0001"`, `conflict_rule_id: "RULE_FRESHNESS_DRIFT"`, `norm_level: "3_WORKSPACE"`, `reason: "Dérogation locale validée par l'équipe de l'Espace."`, `ttl_days: 30`) into PG18 `workspace_exception_waivers` (scaffolding for E2E `17-workspace-sources-codegraph-dna-and-ontology.spec.ts` & `story-22-2`).
+  - **Runtime consequences**: Zero effect on workflows, agents, assistant, RAG, or gates (`evaluate_conflict_waivers` is not wired into runtime execution; the only other SQL reader is `sql_cognitive_impact.py#L139,L256`). UI exposes raw tokens (`RULE_FRESHNESS_DRIFT`, `3_WORKSPACE`) and cannot revoke/delete the waiver.
+- **Recommendation**: Remove the unconditional dummy button from Tab 1 (`Vue d'ensemble`); hide the Waivers panel when empty (and on Personal spaces); trigger waivers **only** contextually on an actual `[STALE_WARNING]` source or failing rule via a justification/TTL/approval dialog, add a Revoke action, and wire `evaluate_conflict_waivers` into gate/freshness checks (updating E2E `17-workspace-sources*`, `story-22-2`, `story-24-2`).
+
 ---
 
 ## 10. Suggested Remediation Tracks
@@ -227,6 +236,6 @@
 - **Track B — AI Capabilities & Assistant Status UX**:
   - `WIP-UX-07` (Gemini native / Ollama tool-calling presets & Admin override toggle) + `WIP-UX-06` (clearer status messaging).
 - **Track C — Product / UX Redesign** (recommend `/grill-me` or `bmad-correct-course` first):
-  - `WIP-UX-01` (sidebar vs contextual space selection), `WIP-UX-02` (lifecycle phase), `WIP-UX-03` (`Privé` vs `Confidentiel` + `ACTION_ITEM-28.1`), `WIP-UX-09` (3-tab views vs left rail), `WIP-UX-12` (role-personalized checklists + cross-role prerequisite pattern), `WIP-UX-13` (remove redundant Quick Access cards & inline Process Launch bar from Cockpit + update E2E `19-orchestration*`), `WIP-UX-14` + `WIP-UX-15` (Master-Detail `Dossiers` view with folder conversations + inline message-bubble citations/opt-in process CTA), `WIP-UX-16` (separate `"Mes Espaces"` page header / `+ Nouvel espace` from selected space card), and `WIP-UX-17` (eliminate dual Glossary split-brain between `/ontology` and Tab 4).
+  - `WIP-UX-01` (sidebar vs contextual space selection), `WIP-UX-02` (lifecycle phase), `WIP-UX-03` (`Privé` vs `Confidentiel` + `ACTION_ITEM-28.1`), `WIP-UX-09` (3-tab views vs left rail), `WIP-UX-12` (role-personalized checklists + cross-role prerequisite pattern), `WIP-UX-13` (remove redundant Quick Access cards & inline Process Launch bar from Cockpit + update E2E `19-orchestration*`), `WIP-UX-14` + `WIP-UX-15` (Master-Detail `Dossiers` view with folder conversations + inline message-bubble citations/opt-in process CTA), `WIP-UX-16` (separate `"Mes Espaces"` page header / `+ Nouvel espace` from selected space card), `WIP-UX-17` (eliminate dual Glossary split-brain between `/ontology` and Tab 4), and `WIP-UX-19` (remove dummy waiver button; make waivers strictly contextual to real drift/conflicts with runtime enforcement & revoke).
 - **Track D — Dedicated Post-Merge Scrub PR (`WIP-UX-10`)**:
   - Replace all `BGPN`, `MonCompte`, `DS3C` (and `mon-compte` codename / optional UI label) across code, packs, tests, specs, and docs, regenerate site catalog (`pnpm site:sync && pnpm site:check`), and verify `git grep -iE` + `git ls-files` return 0 matches.
