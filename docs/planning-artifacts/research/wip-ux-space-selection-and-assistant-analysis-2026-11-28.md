@@ -4,7 +4,7 @@
 - **Date**: `2026-11-28`
 - **Branch**: `wip/ux-space-selection-and-assistant-analysis` (from `622096c`)
 - **Perspectives**: `Sally (UX)` & `Winston (Architecture)`
-- **Context**: Consolidated findings from 7 interactive UI/UX and architecture review exchanges.
+- **Context**: Consolidated findings from 8 interactive UI/UX and architecture review exchanges.
 
 ---
 
@@ -25,6 +25,8 @@
 | `WIP-UX-11` | Shell / Cockpit: Temporary password amber banner glued to header & CTA glued to text | Bug / UI Layout | Medium | Track A |
 | `WIP-UX-12` | Cockpit (Team Lead): Platform Admin onboarding title, `5/6` mismatch, admin PII leak & missing cross-role prerequisite pattern | Bug + UX Redesign | High | Track A / C |
 | `WIP-UX-13` | Cockpit: Redundant Quick Access cards (block 2) & unlabeled inline Process Launch form (block 3) | UX Redesign | Medium | Track C |
+| `WIP-UX-14` | `Mon Assistant`: Assistant reply rendered 3× (chat + raw Markdown wall + fake `"Brouillon de Document"` card) whenever a folder is active | Bug + UX Clutter | High (P1) | Track A / C |
+| `WIP-UX-15` | `Mon Assistant` (`Dossiers`): Inverted layout (notes editor above create bar above folder list), duplicate pills, and missing folder→conversations view | UX Redesign | High | Track C |
 
 ---
 
@@ -169,17 +171,39 @@
 
 ### `WIP-UX-13` — UX Redesign: Purpose of Cockpit Block 2 (Quick Access) & Block 3 (Inline Process Launch)
 - **Block 2 (`CockpitOrientationCards` in `StreamlinedCockpitView.tsx#L105-L111`)**: Empty-state fallback shown only when `totalDecisions === 0`. It duplicates `Mon Assistant`, `Mes Processus`, and `Mes Espaces` already permanently visible in the left sidebar. **Advice**: Replace with a calm empty state (`"Aucune décision ni revue en attente — tout est à jour"`) and personalized status.
-- **Block 3 (`CockpitRunsSection.tsx#L97-L170`, `cockpit/index.tsx#L104-L136`)**: Legacy unlabeled quick-launch form duplicating `Mes Processus` and the workspace selector (`cockpit-select-workspace`, conflicting with `WIP-UX-01`), listing `Assistant ORCIA` as a process, and failing silently on empty title (`L109`). **Advice**: Remove the inline form from Cockpit (keep process launching in `Mes Processus`, optionally keeping one secondary `"Lancer un processus →"` link), dedicating Cockpit strictly to pending decisions/approvals, active alerts, and the user's recent runs. *(Note: `apps/web/e2e/19-orchestration-whatif-replay-and-gates.spec.ts#L40` targets `cockpit-select-workspace` and must be updated when removed.)*
+- **Block 3 (`CockpitRunsSection.tsx#L97-L170`, `cockpit/index.tsx#L104-L136`)**: Legacy unlabeled quick-launch form duplicating `Mes Processus` and the workspace selector (`cockpit-select-workspace`, conflicting with `WIP-UX-01`), listing `Assistant ORCIA` as a process, and failing silently on empty title (`L109`). **Advice**: Remove the inline form from Cockpit (keep process launching in `Mes Processus`, optionally keeping one secondary `"Lancer un processus →"` link), dedicating Cockpit strictly to pending decisions/approvals, alerts, and the user's recent runs. *(Note: `apps/web/e2e/19-orchestration-whatif-replay-and-gates.spec.ts#L40` targets `cockpit-select-workspace` and must be updated when removed.)*
 
 ---
 
-## 8. Suggested Remediation Tracks
+## 8. `WIP-UX-14` & `WIP-UX-15` — `Mon Assistant` Folders Chaos & Triple-Rendered Reply
+
+### `WIP-UX-14` — Bug + UX Clutter: Triple-copy reply & unrequested raw-Markdown `"Brouillon de Document"`
+- **Root cause**: `apps/web/src/features/inbox/inboxCitationHelpers.ts#L187-L210` checks `if (!hasServerEvidence && activeFolderTitle === null) return null;`. Whenever **any folder is active**, `buildAssistantCitationCardPreview` returns a populated card even with `0 sources`, `0 glossary items`, and `0 tool outputs` — copying the reply text into **both** `sanitizedResponseText = trimmed` and `artifactContent = trimmed.slice(0, 800)` with `artifactTitle = activeFolderTitle`.
+- **Resulting UI clutter**: `InboxAuxiliaryPanels.tsx#L173-L190` renders `<AssistantCitationPillsAndArtifactCard>` unconditionally at the bottom of the page, and `AssistantCitationPillsAndArtifactCard.tsx#L104-L109` dumps `sanitizedResponseText` as raw unformatted Markdown directly above a `<pre>` `"Brouillon de Document : <folder> DRAFT"` holding the same raw text — rendering the exact same reply **3 times** on screen with `"0 sources consultées · 0 termes du Glossaire"`.
+- **Solution**:
+  1. Remove the duplicated `sanitizedResponseText` raw text wall at the bottom of the page; keep Markdown rendering inside the chat bubble only.
+  2. Move citations/sources/glossary into a compact collapsible footer **inside the assistant message bubble**, shown **only** when `sources.length > 0 || glossaryItems.length > 0 || toolOutputs.length > 0`.
+  3. Never auto-create a `"Brouillon de Document"` card from ordinary replies just because a folder is active; turn `"Poursuivre dans un Processus / Créer un brouillon"` into an explicit message toolbar action (auto-rendering an artifact card only when a structured artifact is actually emitted).
+
+### `WIP-UX-15` — UX Redesign: Inverted `Dossiers` panel & unclear Folder mental model
+- **Root cause** (`packages/ui/src/primitives/AssistantFoldersAndCollaborativeThreadView.tsx#L128-L247`, `InboxAuxiliaryPanels.tsx#L133`):
+  1. **Upside-down hierarchy**: Top bar (`Dossier actif` / `Notes épinglées` / `Partager / Visibilité` / `Désélectionner`) → auto-opened notes textarea (`defaultNotesOpen={true}`) → create-folder input → actual folder cards buried at the bottom.
+  2. **Duplicate controls**: Duplicates the `Dossier actif : <name> ×` pill already shown in the composer above it.
+  3. **Missing core concept**: Never lists the **conversations belonging to the selected folder** (or rename/delete / `+ Nouvelle discussion dans ce dossier`), obscuring what a Folder actually does.
+- **Solution (Master-Detail inside the isolated `Dossiers` tab — combined with `WIP-UX-09`)**:
+  - Define **Dossier** cleanly as a thematic project container = `Conversations` + `Instructions permanentes` + `Visibilité`.
+  - **Master-Detail `Dossiers` tab**: **Left column** = `Mes Dossiers (N)` + `+ Nouveau dossier` + selectable folder list (name, visibility badge, conversation count); **Right column** = selected folder header (visibility selector + primary CTA `+ Nouvelle discussion dans ce dossier` jumping to `Discussion active`), **Conversations du dossier** list, and compact **Instructions du dossier** editor.
+  - Inside `Discussion active` tab: keep only the compact `📁 Dossier : <name> ×` context chip above the composer.
+
+---
+
+## 9. Suggested Remediation Tracks
 
 - **Track A — Quick-Win Fixes** (independent, low risk):
-  - `WIP-UX-05`, `WIP-UX-08`, `WIP-UX-09` (tab-gating), `WIP-UX-03d` (`/org-units` privacy filter), `WIP-UX-04` (modal badge/heading), `WIP-UX-11` (temp password banner spacing/flex), and `WIP-UX-12` immediate bug fixes (gate admin PII with `canConfigurePlatform`, fix `X/N` count & row layout).
+  - `WIP-UX-05`, `WIP-UX-08`, `WIP-UX-09` (tab-gating), `WIP-UX-14` (gate `buildAssistantCitationCardPreview` strictly on real server evidence / explicit artifact & stop duplicating raw text wall), `WIP-UX-03d` (`/org-units` privacy filter), `WIP-UX-04` (modal badge/heading), `WIP-UX-11` (temp password banner spacing/flex), and `WIP-UX-12` immediate bug fixes (gate admin PII with `canConfigurePlatform`, fix `X/N` count & row layout).
 - **Track B — AI Capabilities & Assistant Status UX**:
   - `WIP-UX-07` (Gemini native / Ollama tool-calling presets & Admin override toggle) + `WIP-UX-06` (clearer status messaging).
 - **Track C — Product / UX Redesign** (recommend `/grill-me` or `bmad-correct-course` first):
-  - `WIP-UX-01` (sidebar vs contextual space selection), `WIP-UX-02` (lifecycle phase), `WIP-UX-03` (`Privé` vs `Confidentiel` + `ACTION_ITEM-28.1`), `WIP-UX-09` (3-tab views vs left rail), `WIP-UX-12` (role-personalized checklists + cross-role prerequisite pattern), `WIP-UX-13` (remove redundant Quick Access cards & inline Process Launch bar from Cockpit + update E2E `19-orchestration*`).
+  - `WIP-UX-01` (sidebar vs contextual space selection), `WIP-UX-02` (lifecycle phase), `WIP-UX-03` (`Privé` vs `Confidentiel` + `ACTION_ITEM-28.1`), `WIP-UX-09` (3-tab views vs left rail), `WIP-UX-12` (role-personalized checklists + cross-role prerequisite pattern), `WIP-UX-13` (remove redundant Quick Access cards & inline Process Launch bar from Cockpit + update E2E `19-orchestration*`), `WIP-UX-14` + `WIP-UX-15` (Master-Detail `Dossiers` view with folder conversations + inline message-bubble citations/opt-in process CTA).
 - **Track D — Dedicated Post-Merge Scrub PR (`WIP-UX-10`)**:
   - Replace all `BGPN`, `MonCompte`, `DS3C` (and `mon-compte` codename / optional UI label) across code, packs, tests, specs, and docs, regenerate site catalog (`pnpm site:sync && pnpm site:check`), and verify `git grep -iE` + `git ls-files` return 0 matches.
