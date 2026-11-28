@@ -1,6 +1,6 @@
 import { createOrciaApiClient, type components } from "@orcia/api-client";
 import type { UiChunkDecisionAction } from "@orcia/ui";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   formatI18nTemplate,
   resolveDictionaryForFlag,
@@ -8,13 +8,10 @@ import {
 } from "../../i18n";
 import { useAuthSessionStore } from "../../stores/authSessionStore";
 import type { AlertFeedbackInput } from "../shared/alertFeedback";
+import { buildOpenHumanReviewPayloads } from "./gatesHumanReviewSeedPayloads";
 
 export type HumanGateEvaluationItem = components["schemas"]["HumanGateEvaluationSchemaItem"];
 export type StagedJiraActionItem = components["schemas"]["StagedJiraActionItemSchema"];
-
-function buildLargeSectionText(prefix: string, phrase: string, count = 95): string {
-  return `${prefix} — ${Array.from({ length: count }, () => phrase).join(" ")}`;
-}
 
 interface UseGatesAdaptiveHumanReviewArgs {
   readonly activeWorkspaceId?: string;
@@ -30,7 +27,11 @@ export function useGatesAdaptiveHumanReview({
   onFeedback,
 }: UseGatesAdaptiveHumanReviewArgs) {
   const workspaceId = activeWorkspaceId?.trim() ?? "";
-  const isWorkspaceReady = !isWorkspaceHydrating && workspaceId.length > 0;
+  const isHydrating = useAuthSessionStore((s) => s.isHydrating);
+  const isAuthenticated = useAuthSessionStore((s) => s.isAuthenticated);
+  const canOperate =
+    !isHydrating && isAuthenticated && !isWorkspaceHydrating && workspaceId.length > 0;
+
   const locale = resolveLocaleForFlag(isFr);
   const reviewCopy = resolveDictionaryForFlag(isFr, locale).featureCockpitGates.gates.humanReview;
   const [evaluation, setEvaluation] = useState<HumanGateEvaluationItem | null>(null);
@@ -39,11 +40,24 @@ export function useGatesAdaptiveHumanReview({
   const [challengeModalOpen, setChallengeModalOpen] = useState<boolean>(false);
   const [challengedSectionKey, setChallengedSectionKey] = useState<string>("sec-architecture");
 
-  const isHydrating = useAuthSessionStore((s) => s.isHydrating);
-  const accessToken = useAuthSessionStore((s) => s.accessToken);
+  const onFeedbackRef = useRef(onFeedback);
+  onFeedbackRef.current = onFeedback;
+  const isMountedRef = useRef(true);
+  const contextEpochRef = useRef(0);
+  const busyRef = useRef(false);
+
+  useEffect(() => {
+    isMountedRef.current = true;
+    return () => {
+      isMountedRef.current = false;
+    };
+  }, []);
+
+  const isActiveEpoch = (epoch: number) =>
+    isMountedRef.current && contextEpochRef.current === epoch;
 
   const loadPersistedState = useCallback(
-    async (isCancelled?: () => boolean) => {
+    async (isCancelled: () => boolean) => {
       if (!workspaceId) {
         return;
       }
@@ -53,17 +67,17 @@ export function useGatesAdaptiveHumanReview({
           client.listHumanGateEvaluations(workspaceId),
           client.listStagedJiraActions(workspaceId),
         ]);
-        if (isCancelled?.()) {
+        if (isCancelled()) {
           return;
         }
         setEvaluation(evalRes.evaluations[evalRes.evaluations.length - 1] ?? null);
         setStagedJira(jiraRes.actions[jiraRes.actions.length - 1] ?? null);
       } catch (err: unknown) {
-        if (isCancelled?.()) {
+        if (isCancelled()) {
           return;
         }
         const msg = err instanceof Error ? err.message : reviewCopy.loadErrorFallback;
-        onFeedback({
+        onFeedbackRef.current({
           tone: "crimson",
           message: formatI18nTemplate(reviewCopy.loadErrorBannerTemplate, { msg }),
         });
@@ -72,98 +86,90 @@ export function useGatesAdaptiveHumanReview({
     [
       workspaceId,
       locale,
-      onFeedback,
       reviewCopy.loadErrorBannerTemplate,
       reviewCopy.loadErrorFallback,
     ],
   );
 
   useEffect(() => {
-    if (isHydrating || !isWorkspaceReady) {
-      setEvaluation(null);
-      setStagedJira(null);
-      return;
+    const epoch = ++contextEpochRef.current;
+    busyRef.current = false;
+    setLoading(false);
+    setEvaluation(null);
+    setStagedJira(null);
+    setChallengeModalOpen(false);
+    onFeedbackRef.current(null);
+    if (!canOperate) {
+      return () => {
+        contextEpochRef.current += 1;
+      };
     }
-    let cancelled = false;
-    onFeedback(null);
-    void loadPersistedState(() => cancelled);
+    void loadPersistedState(() => !isMountedRef.current || contextEpochRef.current !== epoch);
     return () => {
-      cancelled = true;
+      contextEpochRef.current += 1;
     };
-  }, [loadPersistedState, isHydrating, isWorkspaceReady, accessToken, onFeedback]);
+  }, [loadPersistedState, canOperate]);
 
   const handleOpenHumanReview = async () => {
-    if (!isWorkspaceReady) {
+    if (!canOperate || busyRef.current) {
       return;
     }
+    const epoch = contextEpochRef.current;
+    busyRef.current = true;
     setLoading(true);
     const client = createOrciaApiClient({ baseUrl: "", locale });
-    const runId = "0195f000-0000-7000-8000-000000000701";
-    const stepExecutionId = "0195f000-0000-7000-8000-000000000801";
+    const { evaluationBody, jiraBody } = buildOpenHumanReviewPayloads(workspaceId, reviewCopy);
     try {
       const [evalRes, jiraRes] = await Promise.all([
-        client.evaluateHumanGate({
-          workspace_id: workspaceId,
-          run_id: runId,
-          step_execution_id: stepExecutionId,
-          step_key: "step-architecture-gate",
-          policy: "mandatory_full",
-          deterministic_status: "PASS",
-          agentic_score: 0.94,
-          ontology_conflicts: 0,
-          stale_warnings: 0,
-          artifact_payload: {
-            decisions: [...reviewCopy.seedDecisions],
-            hypotheses: [...reviewCopy.seedHypotheses],
-            sections: [
-              {
-                chunk_key: "sec-architecture",
-                title: reviewCopy.seedSec1Title,
-                content: buildLargeSectionText(reviewCopy.seedSec1Prefix, reviewCopy.seedPhrase),
-                human_authored_required: false,
-              },
-              {
-                chunk_key: "sec-security-jira",
-                title: reviewCopy.seedSec2Title,
-                content: buildLargeSectionText(reviewCopy.seedSec2Prefix, reviewCopy.seedPhrase),
-                human_authored_required: false,
-              },
-            ],
-          },
-        }),
-        client.stageJiraWorkflowAction({
-          workspace_id: workspaceId,
-          run_id: runId,
-          step_execution_id: stepExecutionId,
-          project_alias: "jira:product",
-          action_type: "transition_issue",
-          issue_key: "PAYBUILD-101",
-          target_transition: "Submit for Review",
-          summary: reviewCopy.seedJiraSummary,
-          fields_payload: { pr_url: "https://git.orcia.local/pr/101" },
-        }),
+        client.evaluateHumanGate(evaluationBody),
+        client.stageJiraWorkflowAction(jiraBody),
       ]);
+      if (!isActiveEpoch(epoch)) {
+        return;
+      }
       setEvaluation(evalRes.evaluation);
       setStagedJira(jiraRes.staged_action);
-      onFeedback(reviewCopy.openReviewSuccess);
+      onFeedbackRef.current(reviewCopy.openReviewSuccess);
     } catch (err: unknown) {
+      if (!isActiveEpoch(epoch)) {
+        return;
+      }
       const msg = err instanceof Error ? err.message : reviewCopy.openReviewErrorFallback;
-      onFeedback({ tone: "crimson", message: msg });
+      onFeedbackRef.current({ tone: "crimson", message: msg });
     } finally {
-      setLoading(false);
+      if (isActiveEpoch(epoch)) {
+        busyRef.current = false;
+        setLoading(false);
+      }
     }
   };
 
   const handleInspectHypotheses = async () => {
-    if (!evaluation) return;
+    if (!canOperate || !evaluation || busyRef.current) {
+      return;
+    }
+    const epoch = contextEpochRef.current;
+    busyRef.current = true;
+    setLoading(true);
     const client = createOrciaApiClient({ baseUrl: "", locale });
     try {
       const res = await client.inspectHumanGateHypotheses(evaluation.id);
+      if (!isActiveEpoch(epoch)) {
+        return;
+      }
       setEvaluation(res.evaluation);
-      onFeedback(reviewCopy.inspectHypothesesSuccess);
+      onFeedbackRef.current(reviewCopy.inspectHypothesesSuccess);
     } catch (err: unknown) {
+      if (!isActiveEpoch(epoch)) {
+        return;
+      }
       const msg = err instanceof Error ? err.message : reviewCopy.inspectHypothesesErrorFallback;
-      onFeedback({ tone: "crimson", message: msg });
+      onFeedbackRef.current({ tone: "crimson", message: msg });
+    } finally {
+      if (isActiveEpoch(epoch)) {
+        busyRef.current = false;
+        setLoading(false);
+      }
     }
   };
 
@@ -172,7 +178,12 @@ export function useGatesAdaptiveHumanReview({
     action: UiChunkDecisionAction,
     coEditedContent?: string,
   ) => {
-    if (!evaluation) return;
+    if (!canOperate || !evaluation || busyRef.current) {
+      return;
+    }
+    const epoch = contextEpochRef.current;
+    busyRef.current = true;
+    setLoading(true);
     const client = createOrciaApiClient({ baseUrl: "", locale });
     try {
       const res = await client.decideHumanGateChunk(evaluation.id, chunkKey, {
@@ -180,6 +191,9 @@ export function useGatesAdaptiveHumanReview({
         co_edited_content: coEditedContent ?? null,
         challenge_reason: action === "CHALLENGE" ? reviewCopy.defaultChallengeReason : null,
       });
+      if (!isActiveEpoch(epoch)) {
+        return;
+      }
       setEvaluation(res.evaluation);
       if (action === "CHALLENGE") {
         setChallengedSectionKey(chunkKey);
@@ -187,12 +201,20 @@ export function useGatesAdaptiveHumanReview({
       }
       const rawChunkStatus = res.chunk.status ?? "PENDING";
       const localizedChunkStatus = reviewCopy.chunkStatusLabels[rawChunkStatus] ?? rawChunkStatus;
-      onFeedback(
+      onFeedbackRef.current(
         formatI18nTemplate(reviewCopy.chunkUpdatedTemplate, { status: localizedChunkStatus }),
       );
     } catch (err: unknown) {
+      if (!isActiveEpoch(epoch)) {
+        return;
+      }
       const msg = err instanceof Error ? err.message : reviewCopy.chunkErrorFallback;
-      onFeedback({ tone: "crimson", message: msg });
+      onFeedbackRef.current({ tone: "crimson", message: msg });
+    } finally {
+      if (isActiveEpoch(epoch)) {
+        busyRef.current = false;
+        setLoading(false);
+      }
     }
   };
 
@@ -200,26 +222,60 @@ export function useGatesAdaptiveHumanReview({
     explicitHypothesesConfirmation: boolean;
     fastApprovalWarning: boolean;
   }) => {
-    if (!evaluation) return;
+    if (!canOperate || !evaluation || busyRef.current) {
+      return;
+    }
+    const epoch = contextEpochRef.current;
+    busyRef.current = true;
+    setLoading(true);
     const client = createOrciaApiClient({ baseUrl: "", locale });
     try {
       const finalized = await client.finalizeHumanGate(evaluation.id, {
         review_duration_ms: options.fastApprovalWarning ? 3200 : 18000,
         explicit_hypotheses_confirmation: options.explicitHypothesesConfirmation,
       });
+      if (!isActiveEpoch(epoch)) {
+        return;
+      }
       setEvaluation(finalized.evaluation);
       if (stagedJira && stagedJira.status === "STAGED") {
-        const committed = await client.commitStagedJiraAction({
-          staged_action_id: stagedJira.staged_action_id,
-          gate_status: "PASS",
-          run_lock_sha256: "sha256:runlock-gate-pass-verified",
-        });
-        setStagedJira(committed.executed_action);
+        try {
+          const committed = await client.commitStagedJiraAction({
+            staged_action_id: stagedJira.staged_action_id,
+            gate_status: "PASS",
+            run_lock_sha256: "sha256:runlock-gate-pass-verified",
+          });
+          if (!isActiveEpoch(epoch)) {
+            return;
+          }
+          setStagedJira(committed.executed_action);
+        } catch (jiraErr: unknown) {
+          if (!isActiveEpoch(epoch)) {
+            return;
+          }
+          const jiraMsg =
+            jiraErr instanceof Error ? jiraErr.message : reviewCopy.finalizeErrorFallback;
+          onFeedbackRef.current({
+            tone: "crimson",
+            message: formatI18nTemplate(reviewCopy.finalizeJiraCommitErrorTemplate, {
+              msg: jiraMsg,
+            }),
+          });
+          return;
+        }
       }
-      onFeedback(reviewCopy.finalizeSuccess);
+      onFeedbackRef.current(reviewCopy.finalizeSuccess);
     } catch (err: unknown) {
+      if (!isActiveEpoch(epoch)) {
+        return;
+      }
       const msg = err instanceof Error ? err.message : reviewCopy.finalizeErrorFallback;
-      onFeedback({ tone: "crimson", message: msg });
+      onFeedbackRef.current({ tone: "crimson", message: msg });
+    } finally {
+      if (isActiveEpoch(epoch)) {
+        busyRef.current = false;
+        setLoading(false);
+      }
     }
   };
 
@@ -227,7 +283,7 @@ export function useGatesAdaptiveHumanReview({
     evaluation,
     stagedJira,
     loading,
-    canOpenReview: isWorkspaceReady,
+    canOpenReview: canOperate,
     challengeModalOpen,
     challengedSectionKey,
     setChallengeModalOpen,

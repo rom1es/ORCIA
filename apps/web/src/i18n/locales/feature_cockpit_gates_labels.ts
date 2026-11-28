@@ -82,6 +82,7 @@ export interface FeatureCockpitGatesDictionary {
       readonly chunkErrorFallback: string;
       readonly finalizeSuccess: string;
       readonly finalizeErrorFallback: string;
+      readonly finalizeJiraCommitErrorTemplate: string;
       readonly defaultChallengeReason: string;
       readonly seedPhrase: string;
       readonly seedDecisions: readonly string[];

@@ -82,6 +82,7 @@ export function GatesAdaptiveReviewHeaderCard({
           backgroundColor: "var(--color-primary-cobalt)",
           color: "var(--color-primary-foreground)",
           fontWeight: 600,
+          opacity: isOpenDisabled ? 0.6 : 1,
           cursor: isOpenDisabled ? "not-allowed" : "pointer",
         }}
       >

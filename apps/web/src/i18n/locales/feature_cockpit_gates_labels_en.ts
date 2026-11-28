@@ -93,6 +93,7 @@ export const FEATURE_COCKPIT_GATES_EN: FeatureCockpitGatesDictionary = {
       chunkErrorFallback: "Section error",
       finalizeSuccess: "Human review approved and staged Jira action executed.",
       finalizeErrorFallback: "Gate finalization error",
+      finalizeJiraCommitErrorTemplate: "Gate finalized (PASS), but Jira action commit failed: {msg}",
       defaultChallengeReason: "Clarification requested on upstream alignment.",
       seedPhrase:
         "Cross-checked architectural compliance verification, snapshot lock traceability, and L1-L4 ontology axiom validation.",

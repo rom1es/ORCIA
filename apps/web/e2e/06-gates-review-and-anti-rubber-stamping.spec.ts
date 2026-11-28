@@ -1,7 +1,7 @@
 /** @uj UJ-6 | @cap CAP-032, CAP-033 */
 import { captureMilestoneScreenshot, expect, test } from "./support/e2eCaptureFixture";
 import { expectDbRowCount, expectDbRowExists } from "./support/dbAssertions";
-import { watchApiServerErrors } from "./support/apiErrors";
+import { watchUnexpectedPageAndApiErrors } from "./support/apiErrors";
 import { resetDay0 } from "./support/day0";
 import { createFirstAdminViaUi } from "./support/firstAdmin";
 import { createBuAndTeamViaUi, createWorkspaceViaUi } from "./support/orgAndWorkspace";
@@ -30,7 +30,9 @@ test.describe("TEST-05 · 06 — Gates : briefing de revue et anti-rubber-stampi
     await createBuAndTeamViaUi(page);
     const ws = await createWorkspaceViaUi(page, "Espace Gates E2E", "ws-gates-e2e");
 
-    const serverErrors = watchApiServerErrors(page);
+    const unexpectedErrors = watchUnexpectedPageAndApiErrors(page, {
+      allowedApiStatuses: [{ pathIncludes: "/finalize", status: 422 }],
+    });
     const fallbackUuid404s: string[] = [];
     page.on("response", (res) => {
       if (
@@ -99,7 +101,7 @@ test.describe("TEST-05 · 06 — Gates : briefing de revue et anti-rubber-stampi
     expect(adminToken).toBeTruthy();
     const listRes = await apiGet<{ evaluations: Array<{ id: string }> }>(
       page,
-      "/api/v1/gates/human/evaluations",
+      `/api/v1/gates/human/evaluations?workspace_id=${encodeURIComponent(ws.id)}`,
       { token: adminToken },
     );
     expect(listRes.ok()).toBeTruthy();
@@ -148,7 +150,11 @@ test.describe("TEST-05 · 06 — Gates : briefing de revue et anti-rubber-stampi
     // 7. Survie au F5 à froid après éviction RAM + purge du stockage navigateur
     await reloadColdFromPg(page);
     // Clearing localStorage resets activeScopeId to scope-global (personal workspace);
-    // re-select ws-gates-e2e to verify real PG18 persistence for that workspace.
+    // verify personal-workspace isolation before re-selecting ws-gates-e2e.
+    await expect(page.getByTestId("gates-adaptive-human-review-section")).toBeVisible({
+      timeout: 30000,
+    });
+    await expect(page.getByTestId("gates-human-evaluation-status-badge")).toHaveCount(0);
     await selectWorkspaceInSidebar(page, { workspaceId: ws.id, workspaceName: ws.name });
     await expect(page.getByTestId("gates-human-evaluation-status-badge")).toHaveAttribute(
       "data-status",
@@ -174,6 +180,6 @@ test.describe("TEST-05 · 06 — Gates : briefing de revue et anti-rubber-stampi
       "approbations de découpages persistées dans chunk_approvals PG18",
     );
     expect(fallbackUuid404s, fallbackUuid404s.join("\n")).toEqual([]);
-    expect(serverErrors, serverErrors.join("\n")).toEqual([]);
+    expect(unexpectedErrors, unexpectedErrors.join("\n")).toEqual([]);
   });
 });

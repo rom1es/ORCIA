@@ -93,6 +93,8 @@ export const FEATURE_COCKPIT_GATES_FR: FeatureCockpitGatesDictionary = {
       chunkErrorFallback: "Erreur sur la section",
       finalizeSuccess: "Validation humaine enregistrée et action Jira en attente exécutée.",
       finalizeErrorFallback: "Erreur de finalisation de la validation",
+      finalizeJiraCommitErrorTemplate:
+        "Validation finalisée (PASS), mais l'exécution de l'action Jira a échoué : {msg}",
       defaultChallengeReason: "Demande de précision sur l'alignement amont.",
       seedPhrase:
         "Vérification croisée de conformité architecturale, traçabilité du verrouillage et validation des axiomes ontologiques L1-L4.",

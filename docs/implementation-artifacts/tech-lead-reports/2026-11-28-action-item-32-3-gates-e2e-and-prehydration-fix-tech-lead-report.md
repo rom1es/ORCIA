@@ -56,16 +56,19 @@ baseline_commit: "b30aa3e"
 ### 3.1 Created & Modified Files
 | File | Action | Concise Summary |
 | :--- | :--- | :--- |
-| `apps/web/src/features/gates/useGatesAdaptiveHumanReview.ts` | Modified (`239` L `<= 300 L`) | Removed hardcoded fallback UUID `0192c4e0-0000-7000-8000-000000000201`; gated queries and `handleOpenHumanReview` on `isHydrating === false && !isWorkspaceHydrating && workspaceId.length > 0`; added cancellation guard and `canOpenReview`. |
+| `apps/web/src/features/gates/useGatesAdaptiveHumanReview.ts` | Modified (`295` L `<= 300 L`) | Removed hardcoded fallback UUID `0192c4e0-0000-7000-8000-000000000201`; gated queries and all 4 mutation handlers on `canOperate` (`!isHydrating && isAuthenticated && !isWorkspaceHydrating && workspaceId.length > 0`); added `contextEpochRef` + `isMountedRef` + `busyRef` guards, synchronous context reset, `onFeedbackRef`, and partial Jira commit failure reporting. |
+| `apps/web/src/features/gates/gatesHumanReviewSeedPayloads.ts` | Created (`64` L `<= 300 L`) | Extracted `buildLargeSectionText` and `buildOpenHumanReviewPayloads` to keep `useGatesAdaptiveHumanReview.ts` under `300 L`. |
 | `apps/web/src/features/gates/GatesAdaptiveHumanReviewSection.tsx` | Modified (`131` L `<= 300 L`) | Added `isWorkspaceHydrating` prop and forwarded `canOpenReview` to `GatesAdaptiveReviewHeaderCard`. |
-| `apps/web/src/features/gates/GatesAdaptiveReviewHeaderCard.tsx` | Modified (`92` L `<= 300 L`) | Disabled `gates-open-human-review-btn` until `canOpenReview` is true (default `true`). |
+| `apps/web/src/features/gates/GatesAdaptiveReviewHeaderCard.tsx` | Modified (`93` L `<= 300 L`) | Disabled and dimmed (`opacity: 0.6`) `gates-open-human-review-btn` until `canOpenReview` is true. |
 | `apps/web/src/features/gates/index.tsx` | Modified (`113` L `<= 300 L`) | Passed `authEmail` to `resolveEffectiveWorkspaceId`, removed `workspaces[0]` fallback, and wired `isWorkspaceHydrating={isInitialLoading}` from `usePlatformSetup()`. |
-| `apps/web/src/__tests__/use-gates-adaptive-human-review-hydration.test.tsx` | Created (`206` L `<= 300 L`) | Vitest hook test proving zero API requests before auth/workspace hydration, zero fallback UUID usage, and stale-response cancellation on workspace switch. |
-| `apps/web/e2e/06-gates-review-and-anti-rubber-stamping.spec.ts` | Modified (`179` L `<= 300 L`) | Selected `ws-gates-e2e` on `/gates` and re-selected `ws-gates-e2e` via `selectWorkspaceInSidebar` after `reloadColdFromPg`; asserted zero `404` responses containing `0192c4e0-0000-7000-8000-000000000201`. |
-| `docs/implementation-artifacts/{sprint-status.yaml,archive/sprint-status-epics-01-32-archive.yaml}` & generated site docs | Modified | Marked `ACTION_ITEM-32.3` `done` and archived it cleanly with zero overlap; synced manifest/HTML via `pnpm site:sync`. |
+| `apps/web/src/i18n/locales/feature_cockpit_gates_labels{.ts,_en.ts,_fr.ts}` | Modified (`121`/`225`/`226` L) | Added bilingual `finalizeJiraCommitErrorTemplate` for partial Jira commit failure after gate `PASS`. |
+| `apps/web/src/__tests__/use-gates-adaptive-human-review-hydration.test.tsx` | Created (`218` L `<= 300 L`) | Vitest hook test proving zero API requests while unauthenticated/hydrating/blank, token-rotation & inline-callback stability, immediate state clearing on switch/unhydration, and zero fallback-UUID usage. |
+| `apps/web/src/__tests__/gates-human-review-mutations-and-panel.test.tsx` | Created (`238` L `<= 300 L`) | Vitest component & race suite covering disabled/dimmed CTA gating, duplicate-submit guard, workspace-switch stale POST discard, and partial Jira commit failure handling. |
+| `apps/web/e2e/06-gates-review-and-anti-rubber-stamping.spec.ts` | Modified (`185` L `<= 300 L`) | Added `watchUnexpectedPageAndApiErrors` (allowing only `/finalize` `422`), workspace-filtered Step 4 `apiGet`, personal-workspace isolation assertion after `reloadColdFromPg` before re-selecting `ws-gates-e2e`, and zero fallback-UUID `404` assertion. |
+| `docs/implementation-artifacts/{sprint-status.yaml,archive/sprint-status-epics-01-32-archive.yaml}` & generated site docs | Modified | Marked `ACTION_ITEM-32.3` `done` and archived cleanly; logged follow-up `ACTION_ITEM-32.4` (`open`, `P3`) for `WorkflowFiveBlocksCanvas.tsx:37`; synced manifest/HTML via `pnpm site:sync`. |
 
 ### 3.2 Quantitative Metrics & Static Quality
-- **Vitest (`pnpm --filter @orcia/web test`)**: **`104` test files / `377` tests passed** in `60.14s`.
+- **Vitest (`pnpm --filter @orcia/web test`)**: **`105` test files / `380` tests passed** in `54.77s`.
 - **TypeScript (`pnpm --filter @orcia/web typecheck`)**: **`tsc --noEmit` passed** (`0` errors).
 - **Static & Hygiene Gates**:
   - `pnpm site:sync && pnpm site:check`: **PASS** (`265` reports, `29` routes, `134` UI primitives, `66/66` live capabilities).
@@ -73,28 +76,32 @@ baseline_commit: "b30aa3e"
   - `scripts/check_agent_rules.py`: **PASS** (`AGENTS.md=3927 B <= 4096 B`).
   - `scripts/lint_tests.py`: **PASS** (`0` strict violations, ratio `0.59`).
   - `tests/unit/tooling/test_generate_capabilities_index.py`: **4 passed** (`0` live/archive overlaps).
-  - `scripts/agent_check.py static`: **PASS** (`12` gates in `41.28s`).
-  - `scripts/agent_check.py impact`: **PASS** (`5` py + `1` vitest pkg(s) in `63.25s`).
+  - `scripts/agent_check.py static`: **PASS** (`12` gates in `23.61s`).
+  - `scripts/agent_check.py impact`: **PASS** (`5` py + `1` vitest pkg(s) in `63.25s`, baseline commit `6e4bfe8`).
 
 ### 3.3 Playwright E2E Results (`--project=desktop-cockpit`)
 - **Command**: `pnpm --filter @orcia/web exec playwright test --project=desktop-cockpit e2e/06-gates-review-and-anti-rubber-stamping.spec.ts e2e/16-ai-models-reindex-connectors-and-broker.spec.ts e2e/18-catalog-packs-wizards-and-mcp-bench.spec.ts e2e/21-assistant-citations-v5-audit-help-showcase.spec.ts --reporter=list`
-- **Outcome**: **`12/12` passed (`2.5m`)** across all 4 specs (`06`, `16`, `18`, `21`).
-- **Fallback-UUID `404` Verification**: `grep -c "0192c4e0-0000-7000-8000-000000000201"` over the complete Playwright + API server log returned **`0`**, and `fallbackUuid404s` in `06-gates` asserted `[]`.
+- **Outcome**: **`12/12` passed (`2.2m`)** across all 4 specs (`06`, `16`, `18`, `21`).
+- **Fallback-UUID `404` Verification**: `grep -c "0192c4e0-0000-7000-8000-000000000201"` over the complete Playwright + API server log returned **`0`**, `fallbackUuid404s` asserted `[]`, and `unexpectedErrors` asserted `[]`.
 
 ### 3.4 Empirical Token Telemetry (`scripts/agent_token_report.py`)
-- **Measured Run (`--conv f421d80b-4655-44cc-925e-812f92eb0e76`, pre-closure snapshot at turn 19)**:
-  - Conversations: `1`, Turns: `19` (`< 50` target)
-  - Billed Input: `1,795,342` (fresh: `314,815`, cached: `1,480,527`, avg/turn: `94,492`)
-  - Output: `34,629`
-  - Duplicate `read_file`: **`0.0%` (`0/21`)**, `generated/` reads: `0`
+- **Measured Run (`--conv f421d80b-4655-44cc-925e-812f92eb0e76`, post-remediation snapshot at turn 50)**:
+  - Conversations: `1`, Turns: `50` (initial `19` turns + Winston Round 1 & Round 2 remediation)
+  - Billed Input: `7,285,533` (fresh: `808,140`, cached: `6,477,393`, avg/turn: `145,711`)
+  - Output: `76,337`
+  - Duplicate `read_file`: **`3.7%` (`1/27`)**, `generated/` reads: `0`
 
 | Activity | Turns | Input Tokens |
 | :--- | ---: | ---: |
-| `no_tool_turn` | 3 | 349,679 |
-| `other_tool` | 1 | 86,590 |
-| `read_src` | 3 | 234,634 |
+| `no_tool_turn` | 14 | 2,316,614 |
+| `other_tool` | 4 | 597,168 |
+| `read_src` | 6 | 714,242 |
 | `read_test` | 4 | 239,863 |
-| `run_test_or_check` | 3 | 356,470 |
-| `shell_explore` | 3 | 341,417 |
-| `write_src` | 1 | 90,960 |
-| `write_test` | 1 | 95,729 |
+| `run_test_or_check` | 6 | 900,152 |
+| `shell_explore` | 9 | 1,463,048 |
+| `write_src` | 2 | 217,731 |
+| `write_test` | 5 | 836,715 |
+
+### 3.5 Architect Diff Review (`bmad-architect-worker`, `pro`)
+- **Round 1 Verdict** (`6e4bfe8`): `CHANGES_REQUIRED` — 3 Majors (cross-workspace stale UI state & unguarded in-flight mutations, missing `isAuthenticated` & `isHydrating` gates, Vitest/E2E assertion gaps) + 5 Minors (`onFeedback` ref stability, `accessToken` dependency churn, partial Jira commit error UX, disabled button opacity, pre-switch `scope-global` isolation check) + logged `ACTION_ITEM-32.4` (`WorkflowFiveBlocksCanvas.tsx:37`).
+- **Round 2 Verdict** (`6dbd4c1b-b4b8-4f87-90ce-aff0fa7eb431`): **`APPROVED`** — Confirmed all 3 Majors and Minors #1–#5 resolved cleanly, all modified/created files `<= 300 L`, monotonic test assertions, and `ACTION_ITEM-32.4` tracked in `sprint-status.yaml`.

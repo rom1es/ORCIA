@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-25-2026 09:10
-last_updated: 11-28-2026 12:05
+last_updated: 11-28-2026 15:10
 project: ORCIA
 project_key: NOKEY
 tracking_system: file-system
@@ -528,3 +528,18 @@ action_items:
     description: >
       Deferred explicitly in Epic 31 Grill Decisions (D2/R2). Epic 31 enforces single-truth WORKSPACE-only pack
       activation; automated template propagation for newly provisioned workspaces is tracked under ACTION_ITEM-31.2.
+  - id: ACTION_ITEM-32.4
+    title: "Remove hardcoded fallback workspace UUID in WorkflowFiveBlocksCanvas.tsx"
+    action: >
+      Remove `DEFAULT_FALLBACK_WORKSPACE_ID = "0192c4e0-0000-7000-8000-000000000201"` in
+      `apps/web/src/features/processes/studio/WorkflowFiveBlocksCanvas.tsx:37` and gate Process Studio
+      workspace-scoped queries/actions on completed auth and workspace hydration.
+    priority: P3
+    owner: "Amelia (Dev)"
+    status: open
+    epic: epic-32
+    story_ref: "ACTION_ITEM-32.3"
+    ad_ref: "AD-17"
+    description: >
+      Follow-up surfaced during Winston's review of ACTION_ITEM-32.3 (`WorkflowFiveBlocksCanvas.tsx:37`).
+      Kept out of ACTION_ITEM-32.3 scope to isolate `/gates` changes from `/processes` E2E specs.
