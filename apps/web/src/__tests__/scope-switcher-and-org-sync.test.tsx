@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildWorkspaceSwitcherOptions } from "../components/shellScopeOptions";
 
 describe("TopHeader Workspace Switcher explicit Team vs Workspace distinction", () => {
-  it("explicitly distinguishes an Espace (Espace · RTS) from an Équipe (Équipe · MonCompte) and a Direction (Direction (BU) · 123)", () => {
+  it("explicitly distinguishes an Espace (Espace · RTS) from an Équipe (Équipe · PortalCore) and a Direction (Direction (BU) · 123)", () => {
     const optionsFr = buildWorkspaceSwitcherOptions({
       isFr: true,
       orgUnits: [
@@ -15,8 +15,8 @@ describe("TopHeader Workspace Switcher explicit Team vs Workspace distinction", 
         },
         {
           id: "org-2",
-          name: "MonCompte",
-          slug: "moncompte",
+          name: "PortalCore",
+          slug: "portalcore",
           level: "TEAM",
           parentId: "org-1",
         },
@@ -62,14 +62,14 @@ describe("TopHeader Workspace Switcher explicit Team vs Workspace distinction", 
     const teamOpt = optionsFr.find((o) => o.id === "org-2");
     expect(teamOpt).toEqual({
       id: "org-2",
-      label: "Équipe · MonCompte",
+      label: "Équipe · PortalCore",
       groupLabel: "Mes Équipes & Espaces · Équipe",
     });
 
     const privateWsOpt = optionsFr.find((o) => o.id === "ws-2");
     expect(privateWsOpt).toEqual({
       id: "ws-2",
-      label: "Espace privé · Labo Perso · MonCompte",
+      label: "Espace privé · Labo Perso · PortalCore",
       groupLabel: "Mes Espaces Privés",
     });
 

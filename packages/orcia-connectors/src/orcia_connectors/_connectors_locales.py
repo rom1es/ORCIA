@@ -202,7 +202,7 @@ BOUNDED_WORKFLOW_LOCALES: dict[SupportedLocale, dict[str, str]] = {
 
 CONNECTOR_SEED_LOCALES: dict[SupportedLocale, dict[str, str]] = {
     "fr": {
-        "confluence_seed_title": "Dossier d'Étude d'Architecture CRL — Mon Compte",
+        "confluence_seed_title": "Dossier d'Étude d'Architecture CRL — Portal Core",
         "confluence_seed_markdown": (
             "# Dossier d'Étude d'Architecture CRL\n\n## Contexte\nSocle CRL."
         ),

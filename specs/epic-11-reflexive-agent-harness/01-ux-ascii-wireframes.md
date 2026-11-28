@@ -17,7 +17,7 @@ Ici, aucun workflow DBOS n'est impliqué. Le `ReflexiveAsyncRuntime` découpe dy
 
 ```text
 +----------------------------------------------------------------------------------------------------------------------+
-| [ORCIA]  Espace : [ Pack SDLC · Mon Compte v ]   Interlocuteur : [ 🤖 Assistant / @CRL-Archi ]   Effort : [Approfondi]|
+| [ORCIA]  Espace : [ Pack SDLC · Portal Core v ]   Interlocuteur : [ 🤖 Assistant / @CRL-Archi ]   Effort : [Approfondi]|
 | Moteur : [⚡ Orchestration Non-Déterministe Réflexive (Sans DBOS)]                                                   |
 +----------------------------------------------------------------------------------------------------------------------+
 | [≡] |  CONVERSATION ACTIVE                                                        | 📄 INSPECTEUR DE SOURCE          |

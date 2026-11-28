@@ -9,7 +9,7 @@ export const PROCESS_CATALOG_VSM_P2_FR: ProcessCatalogVsmPart2Dictionary = {
       summary: "Le PRD complet, les maquettes finalisées et les KPI d’observabilité",
       deliverable: "Le PRD complet, les maquettes finalisées et les KPI d’observabilité",
       attention_point:
-        "Cette étape et le cadrage d’architecture s’alimentent mutuellement : l’architecte challenge le besoin, le métier le réexprime à la lumière de l’architecture. Les maquettes sont produites par l’équipe UX transverse, deux à trois jours par semaine pour Mon Compte, et doivent être finalisées avant « À prioriser ».",
+        "Cette étape et le cadrage d’architecture s’alimentent mutuellement : l’architecte challenge le besoin, le métier le réexprime à la lumière de l’architecture. Les maquettes sont produites par l’équipe UX transverse, deux à trois jours par semaine pour Portal Core, et doivent être finalisées avant « À prioriser ».",
       today: {
         actors: "Le PM, le PO et l’architecte, en ateliers. Beaucoup d’allers-retours, sans livrable normé.",
         deliverable: "Les livrables de spécification, à des niveaux de finition variables",
@@ -23,7 +23,7 @@ export const PROCESS_CATALOG_VSM_P2_FR: ProcessCatalogVsmPart2Dictionary = {
       passage_point: {
         decision: "Restitution d’équipe, comité d’architecture, RSSI",
         question:
-          "Deux instances distinctes. La restitution d’équipe est systématique côté Mon Compte : l’architecte présente son étude à l’ensemble de l’équipe impliquée. Le comité d’architecture réunit les architectes de la branche, sans l’équipe produit, et n’est pas systématique : sans changement d’architecture il n’y a qu’une information, un changement mineur se traite en peer review, un changement impactant l’écosystème passe en comité et son no-go est bloquant. Le RSSI intervient selon la sensibilité.",
+          "Deux instances distinctes. La restitution d’équipe est systématique côté Portal Core : l’architecte présente son étude à l’ensemble de l’équipe impliquée. Le comité d’architecture réunit les architectes de la branche, sans l’équipe produit, et n’est pas systématique : sans changement d’architecture il n’y a qu’une information, un changement mineur se traite en peer review, un changement impactant l’écosystème passe en comité et son no-go est bloquant. Le RSSI intervient selon la sensibilité.",
         possible_outcomes: [
           "Retour vers Étape 03 (corrections)",
           "Retour vers Étape 04 (corrections)",
@@ -38,7 +38,7 @@ export const PROCESS_CATALOG_VSM_P2_FR: ProcessCatalogVsmPart2Dictionary = {
           humanValidation: "À définir : le comité d’architecture valide l’étude, aucune instance ne valide aujourd’hui les exigences produit",
         },
         complements_and_missing: [
-          "Cette étape et le cadrage d’architecture s’alimentent mutuellement : l’architecte challenge le besoin, le métier le réexprime à la lumière de l’architecture. Les maquettes sont produites par l’équipe UX transverse, deux à trois jours par semaine pour Mon Compte, et doivent être finalisées avant « À prioriser ».",
+          "Cette étape et le cadrage d’architecture s’alimentent mutuellement : l’architecte challenge le besoin, le métier le réexprime à la lumière de l’architecture. Les maquettes sont produites par l’équipe UX transverse, deux à trois jours par semaine pour Portal Core, et doivent être finalisées avant « À prioriser ».",
         ],
         guardrails: [
           "L’IA est un outil de réflexion et un assistant. L’humain est le maître de chacune des actions.",

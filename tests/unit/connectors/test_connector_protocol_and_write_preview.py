@@ -43,7 +43,7 @@ async def test_execute_write_rejects_missing_or_tampered_signed_approval_token()
     payload = {
         "project_key": "MCIA",
         "issue_type": "Feature",
-        "summary": "Refonte parcours Mon Compte",
+        "summary": "Refonte parcours Portal Core",
     }
 
     preview: WritePreviewCard = await jira.preview_write("create_item", payload)
@@ -85,7 +85,7 @@ async def test_confluence_git_mcp_and_sql_readonly_write_preview_enforcement() -
     assert conf_res["status"] == "COMMITTED"
 
     git = GitProviderConnector()
-    git_payload = {"repo": "mon-compte/crl-back", "branch": "feat/crl", "title": "feat: crl"}
+    git_payload = {"repo": "portal-core/api-back", "branch": "feat/crl", "title": "feat: crl"}
     git_preview = await git.preview_write("open_pr", git_payload)
     git_token = SignedApprovalToken.issue(preview_card=git_preview, approver_user_id="dev.lead")
     git_res = await git.execute_write(git_token, "open_pr", git_payload)

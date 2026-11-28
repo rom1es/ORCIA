@@ -122,10 +122,10 @@ async def test_connector_adapters_read_and_preview_validation() -> None:
     git = GitProviderConnector()
     with pytest.raises(ValidationDomainError):
         await git.read("")
-    res_git = await git.read("git://mon-compte/crl-back/file/README.md")
+    res_git = await git.read("git://portal-core/api-back/file/README.md")
     assert "content" in res_git
     with pytest.raises(ResourceNotFoundError):
-        await git.read("git://mon-compte/crl-back/404")
+        await git.read("git://portal-core/api-back/404")
 
     with pytest.raises(ValidationDomainError):
         await git.preview_write("  ", {})
@@ -312,7 +312,7 @@ def test_legacy_sdlc_and_indexers_instantiation() -> None:
     assert nexus_conn.health().state in ("HEALTHY", "OK")
 
     # Fetch and invoke coverage on sdlc_connectors
-    fetch_res = git_conn.fetch("git://github.com/mon-compte/app.tar.gz@main")
+    fetch_res = git_conn.fetch("git://github.com/portal-core/app.tar.gz@main")
     assert fetch_res.sha256 is not None
     with pytest.raises(ValidationDomainError):
         git_conn.fetch("http://invalid-scheme")

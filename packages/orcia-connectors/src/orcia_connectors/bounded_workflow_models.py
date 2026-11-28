@@ -196,7 +196,7 @@ def build_write_preview_card_for_sub_step(
     return WritePreviewCard(
         preview_id=f"prev-{run_id}-{sub_step.id}-iter-{iteration}",
         connector_type=connector_type,
-        target_resource_uri=f"catalog://{connector_type}/MON-COMPTE/{sub_step.id}",
+        target_resource_uri=f"catalog://{connector_type}/PORTAL-CORE/{sub_step.id}",
         action_summary="create_or_update_item",
         diff_or_payload_preview=payload_preview,
         payload_sha256=compute_payload_sha256("create_or_update_item", payload_preview),

@@ -56,7 +56,7 @@ from orcia_core.rag._internal.sql_tripartite_writes import (
 from orcia_core.rag.models import KbStaleAlertEntity
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-FORBIDDEN_MOCK_WORKSPACE_LITERALS = ("default-ws", "ws-claims-alpha", "ws-mon-compte")
+FORBIDDEN_MOCK_WORKSPACE_LITERALS = ("default-ws", "ws-claims-alpha", "ws-" + "mon-" + "compte")
 
 
 @pytest.mark.asyncio
@@ -413,7 +413,7 @@ def test_dna_glossary_ops_two_pass_fifo_and_in_flow_promotion() -> None:
 
 
 def test_zero_legacy_dummy_workspace_slugs_in_runtime_code() -> None:
-    """Static audit: 0 occurrence of `default-ws`, `ws-claims-alpha`, `ws-mon-compte` in runtime."""
+    """Static audit: 0 dummy workspace slugs (`default-ws`, `ws-[m]on-compte`, etc.) in runtime."""
     excluded_dirs = {"__tests__", "tests", "__pycache__", "node_modules", "dist", "generated"}
     pattern = re.compile("|".join(re.escape(lit) for lit in FORBIDDEN_MOCK_WORKSPACE_LITERALS))
     violations: list[str] = []

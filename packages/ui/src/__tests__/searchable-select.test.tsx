@@ -12,9 +12,9 @@ afterEach(() => {
 
 const FIFTEEN_ORGS: readonly OrciaSearchableSelectOption[] = [
   { value: "org-1", label: "Direction Produit", subLabel: "BU" },
-  { value: "org-2", label: "Direction Stratégie & DS3C", subLabel: "BU" },
-  { value: "org-3", label: "DS3C Pôle Ingénierie", subLabel: "BU" },
-  { value: "org-4", label: "DS3C Sécurité des Systèmes", subLabel: "BU" },
+  { value: "org-2", label: "Direction Stratégie & CoreEng", subLabel: "BU" },
+  { value: "org-3", label: "CoreEng Pôle Ingénierie", subLabel: "BU" },
+  { value: "org-4", label: "CoreEng Sécurité des Systèmes", subLabel: "BU" },
   { value: "org-5", label: "Pôle Data & IA", subLabel: "BU" },
   { value: "org-6", label: "Direction Financière", subLabel: "BU" },
   { value: "org-7", label: "Direction RH", subLabel: "BU" },
@@ -87,22 +87,22 @@ describe("OrciaSearchableSelect (@orcia/ui)", () => {
 
     const searchInput = screen.getByTestId("parent-unit-select-search-input");
 
-    // Keystroke 1: "d"
-    fireEvent.change(searchInput, { target: { value: "d" } });
+    // Keystroke 1: "c"
+    fireEvent.change(searchInput, { target: { value: "c" } });
     expect(onSearchQueryChange).toHaveBeenCalledTimes(1);
-    expect(onSearchQueryChange).toHaveBeenLastCalledWith("d");
+    expect(onSearchQueryChange).toHaveBeenLastCalledWith("c");
 
-    // Keystroke 2: "ds"
-    fireEvent.change(searchInput, { target: { value: "ds" } });
+    // Keystroke 2: "co"
+    fireEvent.change(searchInput, { target: { value: "co" } });
     expect(onSearchQueryChange).toHaveBeenCalledTimes(2);
-    expect(onSearchQueryChange).toHaveBeenLastCalledWith("ds");
+    expect(onSearchQueryChange).toHaveBeenLastCalledWith("co");
 
-    // Keystroke 3: "ds3"
-    fireEvent.change(searchInput, { target: { value: "ds3" } });
+    // Keystroke 3: "core"
+    fireEvent.change(searchInput, { target: { value: "core" } });
     expect(onSearchQueryChange).toHaveBeenCalledTimes(3);
-    expect(onSearchQueryChange).toHaveBeenLastCalledWith("ds3");
+    expect(onSearchQueryChange).toHaveBeenLastCalledWith("core");
 
-    // Matching options should only be DS3C units
+    // Matching options should only be CoreEng units
     const currentOptions = screen.getAllByRole("option");
     expect(currentOptions.length).toBe(3); // org-2, org-3, org-4
     expect(screen.getByTestId("parent-unit-select-option-org-2")).toBeDefined();
@@ -152,6 +152,6 @@ describe("OrciaSearchableSelect (@orcia/ui)", () => {
     const hiddenSelect = screen.getByTestId("parent-unit-select");
     fireEvent.change(hiddenSelect, { target: { value: "org-2" } });
 
-    expect(screen.getByTestId("parent-unit-select-trigger").textContent).toContain("Direction Stratégie & DS3C");
+    expect(screen.getByTestId("parent-unit-select-trigger").textContent).toContain("Direction Stratégie & CoreEng");
   });
 });

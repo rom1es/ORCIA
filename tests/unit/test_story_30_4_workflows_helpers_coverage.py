@@ -72,8 +72,8 @@ def _make_workflow(
 
 
 def _make_vsm(
-    vsm_id: str = "vsm-mon-compte-idea-to-prod",
-    slug: str = "mon-compte-idea-to-prod",
+    vsm_id: str = "vsm-portal-core-idea-to-prod",
+    slug: str = "portal-core-idea-to-prod",
 ) -> ValueStreamMapSpec:
     return ValueStreamMapSpec(
         id=vsm_id,
@@ -159,7 +159,7 @@ async def test_vsm_loading_and_sdlc_alias_fallback() -> None:
     by_slug = await helpers.get_vsm_definition_from_pg18(
         req,
         slug_store,  # type: ignore[arg-type]
-        "mon-compte-idea-to-prod",
+        "portal-core-idea-to-prod",
     )
     assert by_slug is vsm
 

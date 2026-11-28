@@ -338,7 +338,7 @@ def test_story_17_3_http_endpoints_in_memory_fallback_and_observer_guard(
             "actor_persona": "karim",
             "subject_type": "ROLE",
             "subject_id": "BU_LEAD",
-            "scope_path": "bu-ds3c/ws-confidentiel",
+            "scope_path": "bu-core-eng/ws-confidentiel",
             "verbs": ["read"],
             "effect": "INHERITANCE_BLOCK",
             "resource_kind": "DATASOURCE",

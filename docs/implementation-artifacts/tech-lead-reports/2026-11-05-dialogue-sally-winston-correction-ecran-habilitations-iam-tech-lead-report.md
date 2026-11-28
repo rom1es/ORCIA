@@ -75,7 +75,7 @@ Voici le dialogue d'analyse et de décision entre **🎨 Sally (UX Designer & UI
   > « L'utilisateur demande *"Que signifie Périmètre cible ?"*. Conformément à notre **Règle Impérative #3 (Zéro pavé explicatif dans l'espace de travail — Renvoi systématique par icône `ⓘ` vers la colonne d'aide contextuelle droite)** :
   > 1. Nous intitulons le champ **`Sur quoi ? (Périmètre cible)`** et plaçons juste à côté du libellé un bouton **`ⓘ` (`<ContextualInfoTriggerButton sectionId="iam-target-scope" ... />`)**.
   > 2. Au clic sur ce `ⓘ`, la colonne d'aide contextuelle à droite s'ouvre automatiquement et surligne la section **`help-section-iam-target-scope`** rédigée en français clair et sans jargon :
-  >    *"Qu'est-ce que le Périmètre cible (« Sur quoi ? ») ? Le périmètre cible désigne l'endroit précis de votre organisation où s'applique la règle d'habilitation : soit toute la plateforme, soit une Direction (BU) entière et ses équipes, soit un seul Espace de travail (équipe/projet). Par exemple, donner un droit à « Product Manager » sur le périmètre cible « Espace : MonCompte » signifie que ce droit ne s'exercera que dans l'espace MonCompte, sans donner accès aux autres espaces de l'entreprise."* »
+  >    *"Qu'est-ce que le Périmètre cible (« Sur quoi ? ») ? Le périmètre cible désigne l'endroit précis de votre organisation où s'applique la règle d'habilitation : soit toute la plateforme, soit une Direction (BU) entière et ses équipes, soit un seul Espace de travail (équipe/projet). Par exemple, donner un droit à « Product Manager » sur le périmètre cible « Espace : PortalCore » signifie que ce droit ne s'exercera que dans l'espace PortalCore, sans donner accès aux autres espaces de l'entreprise."* »
 
 ---
 
@@ -162,4 +162,3 @@ Voici le dialogue d'analyse et de décision entre **🎨 Sally (UX Designer & UI
   - Validation de l'absence totale des termes anglais entre parenthèses (`(ROLE)`, `(USER)`, `(ALLOW)`, `(DENY)`, `(INHERITANCE_BLOCK)`, `(create)`, `(read)`, `(update)`, `(delete)`, `(execute)`, `(grant)`) en français.
   - Validation du clic sur l'icône `ⓘ` (`contextual-info-trigger-iam-target-scope`) qui ouvre la colonne d'aide contextuelle droite (`four-zone-contextual-help-column`) et active la section `help-section-iam-target-scope` (`data-active="true"`).
   - Validation de la survie au rechargement complet `F5` (`unmount()` $\rightarrow$ `render()`).
-

@@ -91,7 +91,7 @@ async def test_packs_registry_healthcheck_and_zip_export_endpoints(
         assert all(item["health"]["ok"] is True for item in sdlc["connector_health"])
 
         export_resp = await client.post(
-            "/api/v1/packs/export/ws-mon-compte",
+            "/api/v1/packs/export/ws-portal-core",
             params={"pack_id": "orcia-pack-sdlc"},
             headers=hdrs,
         )
@@ -100,7 +100,7 @@ async def test_packs_registry_healthcheck_and_zip_export_endpoints(
         with zipfile.ZipFile(io.BytesIO(export_resp.content), "r") as zf:
             names = zf.namelist()
             assert "sdlc/pack.yaml" in names
-            assert "sdlc/workflows/vsm-mon-compte-idea-to-prod.yaml" in names
+            assert "sdlc/workflows/vsm-portal-core-idea-to-prod.yaml" in names
 
 
 @pytest.mark.asyncio
@@ -114,7 +114,7 @@ async def test_vsm_and_workflow_v2_draft_fork_and_what_if_simulation(
         hdrs,
         _ws_id,
     ):
-        vsm_resp = await client.get("/api/v1/vsm/vsm-mon-compte-idea-to-prod", headers=hdrs)
+        vsm_resp = await client.get("/api/v1/vsm/vsm-portal-core-idea-to-prod", headers=hdrs)
         assert vsm_resp.status_code == 200
         vsm = vsm_resp.json()
         assert len(vsm["phases"]) == 4

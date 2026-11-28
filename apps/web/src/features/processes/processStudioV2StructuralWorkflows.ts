@@ -123,7 +123,7 @@ const WORKFLOW_STRUCTURES: readonly WorkflowStructureSpec[] = [
     external_completion_event: "git:pr_opened",
     agent_ref: "pack://sdlc/agents/crl-socle-generateur.md",
     skills_refs: ["pack://sdlc/skills/decoupe-us-invest"],
-    knowledge_base_refs: ["confluence://mon-compte/socle-architecture"],
+    knowledge_base_refs: ["confluence://portal-core/socle-architecture"],
     triggers: [{ trigger_type: "vsm_step_entry", condition_expression: "STATUT_PRECEDENT == VALIDE" }],
     subSteps: [
       { id: "expose-mcp-context", instruction_prompt_or_ref: "Expose MCP context bundle for IDE assistant.", mcp_tools_allowed: ["mcp:git-provider (read)"], write_preview_required: false, requires_human_checkpoint: false },
@@ -145,7 +145,7 @@ const WORKFLOW_STRUCTURES: readonly WorkflowStructureSpec[] = [
     external_completion_event: null,
     agent_ref: "pack://orcia-docs/agents/redacteur-documentation-orcia.md",
     skills_refs: ["pack://orcia-docs/skills/redaction-aide-bilingue"],
-    knowledge_base_refs: ["confluence://mon-compte/socle-architecture"],
+    knowledge_base_refs: ["confluence://portal-core/socle-architecture"],
     triggers: [{ trigger_type: "vsm_step_entry", condition_expression: "STATUT_PRECEDENT == VALIDE" }],
     subSteps: [{ id: "draft-bilingual-help", instruction_prompt_or_ref: "pack://orcia-docs/agents/redacteur-documentation-orcia.md", mcp_tools_allowed: [], write_preview_required: false, requires_human_checkpoint: true }],
     deterministicGates: [{ id: "det-docs-markdown", runner: "markdown_contract_runner", config: { min_chars_per_section: 20, forbid_patterns: ["TODO", "TBD"] }, blocking: true, max_self_heal_retries: 3 }],

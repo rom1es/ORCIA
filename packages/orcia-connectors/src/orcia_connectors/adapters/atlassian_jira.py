@@ -31,7 +31,7 @@ class AtlassianJiraConnector(OrciaConnectorProtocol):
                 "key": "MCIA-101",
                 "project": "MCIA",
                 "type": "Feature",
-                "summary": "Mon Compte — Refonte parcours authentification & PRD Light",
+                "summary": "Portal Core — Refonte parcours authentification & PRD Light",
                 "status": "EN_REVUE",
             },
             "PAYBUILD-101": {

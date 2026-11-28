@@ -27,7 +27,7 @@ Pour faire évoluer l'écran **« Mes Processus »** d'ORCIA sans créer une « 
    * **Niveau Micro (Conception & Exécution Technique d'un Workflow) :** Reprend l'ergonomie épurée à **5 blocs de BMC Control-M** (`Triggers`, `Steps & Agent Pipeline`, `Toolbox MCP`, `Gates Pipeline`, `Skills & Contract`) assistée par le **Co-pilote IA à gauche** et le commutateur `Design Mode | Test Mode (What-If) | YAML`. Le popup redondant `COUCHES` de EXEMPLE est supprimé.
 4. **Étanchéité Absolue `orcia-core` vs `orcia-pack-*` :**
    * `packages/orcia-core` est 100 % agnostique : aucune mention de `Jira`, `Git`, `PRD`, `WSJF`, `SAFe`, `Rovo` ou `Copilot` n'existe dans ses schémas Pydantic. Tout typage métier passe par des URI génériques du Catalogue Fédéré (`catalog://{connector}/{entity_type}`) et des références de Pack (`pack://{pack_id}/...`).
-   * Le seed complet du POC *« Mon Compte — De l'idée à la production »* est logé exclusivement dans `packages/orcia-pack-sdlc`.
+   * Le seed complet du POC *« Portal Core — De l'idée à la production »* est logé exclusivement dans `packages/orcia-pack-sdlc`.
 5. **Clarification du Mode d'Exécution (`NATIVE_ORCIA` vs `EXTERNAL_DELEGATED_GATE`) :**
    * **`NATIVE_ORCIA` :** L'agent s'exécute sur le runtime ORCIA (`apps/worker` + LiteLLM + MCP + Sandbox). ORCIA maîtrise chaque sous-étape, chaque token et chaque appel d'outil.
    * **`EXTERNAL_DELEGATED_GATE` :** L'humain travaille dans un outil externe fermé (ex. GitHub Copilot dans l'IDE ou Rovo dans Atlassian). ORCIA n'invente pas une fausse orchestration du chat externe : il fournit le **Paquet de Contexte d'Entrée** et agit en **Sas de Contrôle (`Gatekeeper`)** sur le livrable déposé (PR Git, page Confluence, ticket Jira) en exécutant ses Gates déterministes et contradictoires avant le Point de Passage Humain.
@@ -41,7 +41,7 @@ Pour faire évoluer l'écran **« Mes Processus »** d'ORCIA sans créer une « 
 
 ## Story 9.1 : Modèle Agnostique `orcia-core` (VSM + Workflows Bornés + Claim-Check) & Seed `orcia-pack-sdlc`
 * **En tant qu'** Architecte Plateforme,
-* **Je veux** séparer dans `orcia-core` le schéma de Chaîne de Valeur (`ValueStreamMapSpec`) et le schéma de Workflow Exécutable (`WorkflowDefinitionV2`) en utilisant des pointeurs S3 `ClaimCheckPointer` et des URI génériques `catalog://`, tout en fournissant le seed *« Mon Compte »* dans `orcia-pack-sdlc`,
+* **Je veux** séparer dans `orcia-core` le schéma de Chaîne de Valeur (`ValueStreamMapSpec`) et le schéma de Workflow Exécutable (`WorkflowDefinitionV2`) en utilisant des pointeurs S3 `ClaimCheckPointer` et des URI génériques `catalog://`, tout en fournissant le seed *« Portal Core »* dans `orcia-pack-sdlc`,
 * **Afin de** garantir une note de découplage Core/Pack de $5/5$ et d'éviter tout engorgement de PostgreSQL.
 * **Critères d'Acceptation :**
   * **CA-9.1.1 (Zéro fuite SDLC dans Core) :** Aucun mot-clé métier SDLC (`jira`, `git`, `prd`, `wsjf`, `rovo`, `copilot`) n'apparaît dans `packages/orcia-core`. Un test d'architecture automatisé (`test_core_domain_isolation.py`) le vérifie à chaque build.

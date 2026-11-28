@@ -293,10 +293,12 @@ async def test_real_composition_root_jira_mcp_vsm_cold_pg18_and_reset(
             # 3. VSM v2 -> Evict -> Cold GET + SELECT PG18
             r_vsm_list = await client1.get("/api/v1/vsm", headers=auth_headers)
             assert r_vsm_list.status_code == 200, r_vsm_list.text
-            assert any(v["id"] == "vsm-mon-compte-idea-to-prod" for v in r_vsm_list.json()["items"])
+            assert any(
+                v["id"] == "vsm-portal-core-idea-to-prod" for v in r_vsm_list.json()["items"]
+            )
 
             r_vsm_get = await client1.get(
-                "/api/v1/vsm/vsm-mon-compte-idea-to-prod", headers=auth_headers
+                "/api/v1/vsm/vsm-portal-core-idea-to-prod", headers=auth_headers
             )
             assert r_vsm_get.status_code == 200, r_vsm_get.text
 
@@ -304,10 +306,10 @@ async def test_real_composition_root_jira_mcp_vsm_cold_pg18_and_reset(
             assert r_evict3.status_code == 200
 
             r_vsm_cold = await client1.get(
-                "/api/v1/vsm/vsm-mon-compte-idea-to-prod", headers=auth_headers
+                "/api/v1/vsm/vsm-portal-core-idea-to-prod", headers=auth_headers
             )
             assert r_vsm_cold.status_code == 200, r_vsm_cold.text
-            assert r_vsm_cold.json()["id"] == "vsm-mon-compte-idea-to-prod"
+            assert r_vsm_cold.json()["id"] == "vsm-portal-core-idea-to-prod"
 
         # Direct PostgreSQL 18 assertions
         async with engine.connect() as conn:

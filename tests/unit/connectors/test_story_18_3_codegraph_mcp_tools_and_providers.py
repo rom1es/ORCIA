@@ -46,9 +46,9 @@ def _make_dummy_sources() -> list[WorkspaceDatasourceRecord]:
         WorkspaceDatasourceRecord(
             id="ds-git-ok",
             workspace_id="ws-crl-1",
-            alias="mon-compte-backend",
+            alias="portal-core-backend",
             scheme="git",
-            uri="git://github.com/mon-compte/backend.git",
+            uri="git://github.com/portal-core/backend.git",
             source_nature="SOURCE_CODE",
             codegraph_enabled=True,
             codegraph_status="READY",
@@ -59,7 +59,7 @@ def _make_dummy_sources() -> list[WorkspaceDatasourceRecord]:
             workspace_id="ws-crl-1",
             alias="legacy-repo",
             scheme="git",
-            uri="git://github.com/mon-compte/legacy.git",
+            uri="git://github.com/portal-core/legacy.git",
             source_nature="SOURCE_CODE",
             codegraph_enabled=False,
             codegraph_status="DISABLED",
@@ -139,21 +139,21 @@ async def test_codegraph_mcp_connector_5_tools_execution() -> None:
 
     sym = await conn.invoke_tool(
         "codegraph_locate_symbol",
-        {"repo_alias": "mon-compte-backend", "query": "UserProfile"},
+        {"repo_alias": "portal-core-backend", "query": "UserProfile"},
         workspace_id="ws-crl-1",
     )
-    assert sym["repo_alias"] == "mon-compte-backend"
+    assert sym["repo_alias"] == "portal-core-backend"
 
     call_hier = await conn.invoke_tool(
         "codegraph_get_call_hierarchy",
-        {"repo_alias": "mon-compte-backend", "symbol": "login", "file_path": "auth.py"},
+        {"repo_alias": "portal-core-backend", "symbol": "login", "file_path": "auth.py"},
         workspace_id="ws-crl-1",
     )
     assert call_hier["symbol"] == "login"
 
     refs = await conn.invoke_tool(
         "codegraph_find_references",
-        {"repo_alias": "mon-compte-backend", "symbol": "UserProfile"},
+        {"repo_alias": "portal-core-backend", "symbol": "UserProfile"},
         workspace_id="ws-crl-1",
     )
     assert refs["symbol"] == "UserProfile"
@@ -161,7 +161,7 @@ async def test_codegraph_mcp_connector_5_tools_execution() -> None:
     blast = await conn.invoke_tool(
         "codegraph_calculate_blast_radius",
         {
-            "repo_alias": "mon-compte-backend",
+            "repo_alias": "portal-core-backend",
             "modified_files": ["src/auth.py", "src/models.py"],
             "run_lock_commit_sha": "different-sha",
         },
@@ -173,7 +173,7 @@ async def test_codegraph_mcp_connector_5_tools_execution() -> None:
     span = await conn.invoke_tool(
         "codegraph_read_span",
         {
-            "repo_alias": "mon-compte-backend",
+            "repo_alias": "portal-core-backend",
             "file_path": "src/main.py",
             "start_line": 10,
             "end_line": 20,
@@ -284,7 +284,7 @@ def test_wf_03_etude_architecture_yaml_and_workflow_runner() -> None:
         wf_def,
         run_id="run-test-blast-1",
         inputs={
-            "repo_alias": "mon-compte-crl",
+            "repo_alias": "portal-core-api",
             "modified_files": ["apps/api/main.py", "packages/core/models.py"],
             "run_lock_commit_sha": "locked-sha-abc",
             "indexed_commit_sha": "indexed-sha-xyz",
@@ -316,7 +316,7 @@ async def test_codegraph_mcp_connector_read_api_and_edge_cases() -> None:
             workspace_id="ws-crl-1",
             alias="paused-repo",
             scheme="git",
-            uri="git://github.com/mon-compte/paused.git",
+            uri="git://github.com/portal-core/paused.git",
             source_nature="SOURCE_CODE",
             codegraph_enabled=True,
             codegraph_status="PAUSED_REFERENT_RENEWAL_REQUIRED",
@@ -341,7 +341,7 @@ async def test_codegraph_mcp_connector_read_api_and_edge_cases() -> None:
     # 2. read tool invocation
     res_read = await conn.read(
         "codegraph://codegraph_locate_symbol",
-        {"query": "Test", "repo_alias": "mon-compte-backend"},
+        {"query": "Test", "repo_alias": "portal-core-backend"},
     )
     assert res_read["query"] == "Test"
 
@@ -361,34 +361,36 @@ async def test_codegraph_mcp_connector_read_api_and_edge_cases() -> None:
 
     with pytest.raises(ValidationDomainError, match="query is required"):
         await conn.invoke_tool(
-            "codegraph_locate_symbol", {"repo_alias": "mon-compte-backend"}, workspace_id="ws-crl-1"
+            "codegraph_locate_symbol",
+            {"repo_alias": "portal-core-backend"},
+            workspace_id="ws-crl-1",
         )
 
     with pytest.raises(ValidationDomainError, match="symbol and file_path are required"):
         await conn.invoke_tool(
             "codegraph_get_call_hierarchy",
-            {"repo_alias": "mon-compte-backend"},
+            {"repo_alias": "portal-core-backend"},
             workspace_id="ws-crl-1",
         )
 
     with pytest.raises(ValidationDomainError, match="symbol is required"):
         await conn.invoke_tool(
             "codegraph_find_references",
-            {"repo_alias": "mon-compte-backend"},
+            {"repo_alias": "portal-core-backend"},
             workspace_id="ws-crl-1",
         )
 
     with pytest.raises(ValidationDomainError, match="modified_files must be a list"):
         await conn.invoke_tool(
             "codegraph_calculate_blast_radius",
-            {"repo_alias": "mon-compte-backend", "modified_files": "not-a-list"},
+            {"repo_alias": "portal-core-backend", "modified_files": "not-a-list"},
             workspace_id="ws-crl-1",
         )
 
     with pytest.raises(ValidationDomainError, match="Unknown codegraph tool"):
         await conn.invoke_tool(
             "codegraph_unknown_tool",
-            {"repo_alias": "mon-compte-backend"},
+            {"repo_alias": "portal-core-backend"},
             workspace_id="ws-crl-1",
         )
 
@@ -408,9 +410,9 @@ async def test_codegraph_mcp_connector_read_api_and_edge_cases() -> None:
     )
     blast_res = await async_run_codegraph_blast_radius(
         sub_step,
-        {"repo_alias": "mon-compte-backend", "modified_files": ["src/app.py"]},
+        {"repo_alias": "portal-core-backend", "modified_files": ["src/app.py"]},
         workspace_id="ws-crl-1",
         connector=conn,
     )
     assert blast_res is not None
-    assert blast_res["repo_alias"] == "mon-compte-backend"
+    assert blast_res["repo_alias"] == "portal-core-backend"

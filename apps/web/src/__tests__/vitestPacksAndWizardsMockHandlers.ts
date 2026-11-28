@@ -28,7 +28,7 @@ const MOCK_DECLARATIVE_PACKS = [
   {
     id: "orcia-pack-sdlc",
     slug: "sdlc",
-    name: "Pack Ingénierie Logicielle & SDLC (SAFe / Mon Compte)",
+    name: "Pack Ingénierie Logicielle & SDLC (SAFe / Portal Core)",
     version: "1.0.0",
     description:
       "Pack déclaratif SDLC pour qualification, architecture, implémentation et revue.",

@@ -30,7 +30,7 @@ So that les actions Jira staged (`06 #15`), propositions MCP (`19#2 #47`) et le 
 ### Story 24.2: Déclencheurs UUIDv7 sans Collision, Waivers `await`, ADN Starlark PG18 & Purge `default-ws` (`USER24-BUG-6`)
 
 As a Tech Lead (`Amelia`) & Architecte (`Winston`),
-I want corriger la collision temporelle `f"trg-{tid[:8]}"` dans `_triggers_lifecycle_ops.py:46-47` (`trigger_key` optionnel exposé), forcer `await` + état `submitting` + persistance PG18 pour les waivers et mécanismes Starlark ADN (`dna_starlark_and_glossary_lifecycle.py` `447` L $\rightarrow$ `< 350` L), purger tout fallback `"default-ws"`/`"ws-claims-alpha"`/`"ws-mon-compte"` (en ne montant plus le détail/ADN de `/spaces` à `0` espace), et brancher le rendu des 5 onglets de `WorkspaceFiveTabsAndExternalRebaseView.tsx` sur `activeTab`,
+I want corriger la collision temporelle `f"trg-{tid[:8]}"` dans `_triggers_lifecycle_ops.py:46-47` (`trigger_key` optionnel exposé), forcer `await` + état `submitting` + persistance PG18 pour les waivers et mécanismes Starlark ADN (`dna_starlark_and_glossary_lifecycle.py` `447` L $\rightarrow$ `< 350` L), purger tout fallback `"default-ws"`/`"ws-claims-alpha"`/`"ws-[m]on-compte"` (en ne montant plus le détail/ADN de `/spaces` à `0` espace), et brancher le rendu des 5 onglets de `WorkspaceFiveTabsAndExternalRebaseView.tsx` sur `activeTab`,
 So that deux créations séquentielles de déclencheurs (`20#2 #49`) ne se heurtent plus jamais sur la clé `UUIDv7` et que la gouvernance d'espace (`17#3 #40`, `UX23-06`, `USER24-BUG-6`) repose exclusivement sur des espaces réels persistés en PostgreSQL 18 (`REM24-03`, `REM24-04`, `ARCH24-03`, `ARCH24-04`).
 
 **Dépendances :** Vague 0 (parallélisable avec `24.1` et `24.3`).
@@ -44,7 +44,7 @@ So that deux créations séquentielles de déclencheurs (`20#2 #49`) ne se heurt
 **When** `execute_create_trigger` génère une clé (via suffixe entropique `tid` complet/`[-12:]`, jamais `tid[:8]`) ou utilise le champ optionnel `trigger_key`
 **Then** `100 %` des déclencheurs créés sont persistés distinctement dans `workflow_triggers` sans erreur `409`/collision (sauf doublon utilisateur explicite retourné en `409` RFC 9457 lisible).
 
-**Given** la page `/spaces` avec `0` espace puis avec un espace réel (aucun fallback `"default-ws"`, `"ws-claims-alpha"` ou `"ws-mon-compte"`, `17#3 #40`, `USER24-BUG-6`)
+**Given** la page `/spaces` avec `0` espace puis avec un espace réel (aucun fallback `"default-ws"`, `"ws-claims-alpha"` ou `"ws-[m]on-compte"`, `17#3 #40`, `USER24-BUG-6`)
 **When** l'utilisateur visite `/spaces` sans espace, puis crée un espace, change d'onglet dans `WorkspaceFiveTabsAndExternalRebaseView` et enregistre un waiver ou compile une règle ADN Starlark
 **Then** à `0` espace ni `WorkspaceDnaAndWaiversSection` ni `default-ws` ne sont montés, le panneau des 5 onglets commute fidèlement selon `activeTab` (l'onglet 5 `Membres & Équipe` n'affiche plus `2. DOCUMENTS & SOURCES`), la requête HTTP de waiver/ADN est attendue via `await` avec indicateur `submitting`, le mécanisme Starlark signé est relu à froid depuis PostgreSQL 18 via `dependencies/workspace_and_packs.py`, et `dna_starlark_and_glossary_lifecycle.py` (`447` L) est découpé sous `< 350` L.
 

@@ -86,7 +86,7 @@ async def test_reconcile_workspaces_merges_sql_rows_when_jsonb_not_empty() -> No
         {
             "workspaceId": "ws-rts",
             "slug": "rts",
-            "name": "RTS MonCompte",
+            "name": "RTS PortalCore",
             "visibilityMode": "STANDARD",
             "lifecyclePhase": "RUN",
             "ownerOrgUnitId": "org-2",
@@ -96,8 +96,8 @@ async def test_reconcile_workspaces_merges_sql_rows_when_jsonb_not_empty() -> No
         {"id": "org-1", "slug": "direction-produit", "name": "Direction Produit", "level": "BU"},
         {
             "id": "org-2",
-            "slug": "moncompte",
-            "name": "MonCompte",
+            "slug": "portalcore",
+            "name": "PortalCore",
             "level": "TEAM",
             "parentId": "org-1",
         },
@@ -113,13 +113,13 @@ async def test_reconcile_workspaces_merges_sql_rows_when_jsonb_not_empty() -> No
             (
                 sql_ws_uuid_1,
                 "rts",
-                "RTS MonCompte",
+                "RTS PortalCore",
                 "org-2",
                 "STANDARD",
                 0.0,
                 '{"ui_workspace_id": "ws-rts"}',
-                "MonCompte",
-                "moncompte",
+                "PortalCore",
+                "portalcore",
                 "TEAM",
             ),
             # Additional workspace in SQL table (must be merged)
@@ -131,8 +131,8 @@ async def test_reconcile_workspaces_merges_sql_rows_when_jsonb_not_empty() -> No
                 "STANDARD",
                 12.5,
                 '{"ui_workspace_id": "ws-checkout"}',
-                "MonCompte",
-                "moncompte",
+                "PortalCore",
+                "portalcore",
                 "TEAM",
             ),
         ]
@@ -147,7 +147,7 @@ async def test_reconcile_workspaces_merges_sql_rows_when_jsonb_not_empty() -> No
     assert ws_ids == {"ws-rts", "ws-checkout"}
     checkout_ws = next(w for w in reconciled if w["workspaceId"] == "ws-checkout")
     assert checkout_ws["slug"] == "checkout-core"
-    assert checkout_ws["ownerOrgUnitName"] == "MonCompte"
+    assert checkout_ws["ownerOrgUnitName"] == "PortalCore"
 
 
 def test_list_evaluator_org_units_populates_attached_workspaces() -> None:

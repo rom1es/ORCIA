@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 45,
-    "techLeadReportsCount": 265,
+    "techLeadReportsCount": 266,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 65,
@@ -552,6 +552,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-11-28",
+      "phaseOrStory": "WAVE0-LOT1-D10",
+      "reportFile": "2026-11-28-wave0-lot1-confidentiality-scrub-tech-lead-report.md",
+      "domain": "confidentiality-scrub-hygiene (hygiene)",
+      "summary": "Repository-wide confidentiality scrub (zero-grep contract for legacy tokens), pack/VSM/TLR renames, derived manifest regeneration, and deterministic tooling hygiene test."
+    },
     {
       "date": "2026-11-28",
       "phaseOrStory": "ACTION_ITEM-32.3",
@@ -1283,7 +1290,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     {
       "date": "2026-11-18",
       "phaseOrStory": "Story 20.3 (CAP-060, CAP-063, CAP-064, CAP-100)",
-      "reportFile": "20-3-suppression-login-top-right-popup-mon-compte-bas-gauche-et-modale-parametres-pg18-tech-lead-report.md",
+      "reportFile": "20-3-suppression-login-top-right-popup-compte-utilisateur-bas-gauche-et-modale-parametres-pg18-tech-lead-report.md",
       "domain": "Suppression Login Top-Right, Fin du Faux Sélecteur Rôle, Popup « Mon Compte » Bas-Gauche (Style ChatGPT) & Modale Unifiée « Paramètres » 5 Onglets Persistée PG18",
       "summary": "Migration réversible 20261117_2003 (user_preferences, user_mcp_tokens SHA-256 + 09_reset_db_first_boot.py), _mcp_token_helpers.py (pat_mcp_<secrets.token_urlsafe(24)>, suppression totale…"
     },
@@ -1487,7 +1494,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "date": "2026-11-15",
       "phaseOrStory": "Correctif & UX IAM/SecOps/BU (CAP-050, CAP-051, CAP-058)",
       "reportFile": "2026-11-15-anti-lastpass-matrice-roles-modale-sync-secops-et-hierarchie-bu-tech-lead-report.md",
-      "domain": "Blocage extensions mots de passe (LastPass/1Password), Modale à la demande de la Matrice des 6 Rôles, Synchronisation RBAC SecOps (iam_accounts ↔ /auth ↔ HierarchicalRbacService) & Hiérarchie visuelle BGPN / StatusBadge cobalt pastel",
+      "domain": "Blocage extensions mots de passe (LastPass/1Password), Modale à la demande de la Matrice des 6 Rôles, Synchronisation RBAC SecOps (iam_accounts ↔ /auth ↔ HierarchicalRbacService) & Hiérarchie visuelle BU Core / StatusBadge cobalt pastel",
       "summary": "Champs type=\"search\" + data-lpignore=\"true\" & garde-fous CSS sur combobox/modales, extraction IamRoleMatrixReferenceModal (option A1) et renumérotation section SecOps, jointure SQL sql_local_a…"
     },
     {
@@ -1591,7 +1598,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     {
       "date": "2026-11-11",
       "phaseOrStory": "Story 17.4 (CAP-003, CAP-054, CAP-063, CAP-080)",
-      "reportFile": "17-4-connecteurs-sso-socle-mon-compte-passthrough-et-repli-referent-rag-tech-lead-report.md",
+      "reportFile": "17-4-connecteurs-sso-socle-compte-utilisateur-passthrough-et-repli-referent-rag-tech-lead-report.md",
       "domain": "Registre Socle Connecteurs & SSO (/api/v1/settings/connectors, Anti-SSRF 422, SecretStatus Write-Only sans pollution d'Espace), Enrichissement de 👤 Mon Compte (Passthrough AES-256-GCM 1 fois par Connecteur + Équipes FinOps) & Synchronisation RAG dans Mes Espaces › Sources avec Repli sur Membre Référent (PAUSED_REFERENT_RENEWAL_REQUIRED)",
       "summary": "Migration Alembic 20261111_1704 (enterprise_connectors, user_connector_passthrough_tokens, extension workspace_datasources), domaine pur enterprise_connectors.py, adaptateurs PG18 sql_ente…"
     },

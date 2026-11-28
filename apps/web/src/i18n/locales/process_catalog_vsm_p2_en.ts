@@ -23,7 +23,7 @@ export const PROCESS_CATALOG_VSM_P2_EN: ProcessCatalogVsmPart2Dictionary = {
       passage_point: {
         decision: "Team walkthrough, architecture board, CISO",
         question:
-          "Two distinct bodies. Team walkthrough is mandatory for Mon Compte. Architecture board gathers domain architects without product and triggers on ecosystem impact (blocking no-go). CISO joins when sensitive.",
+          "Two distinct bodies. Team walkthrough is mandatory for Portal Core. Architecture board gathers domain architects without product and triggers on ecosystem impact (blocking no-go). CISO joins when sensitive.",
         possible_outcomes: [
           "Return to Step 03 (corrections)",
           "Return to Step 04 (corrections)",

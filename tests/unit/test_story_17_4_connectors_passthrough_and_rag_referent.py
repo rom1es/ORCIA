@@ -37,7 +37,7 @@ CANARY_USER_PAT = "CANARY-USER-PAT-17-4-ROMAIN-ATTLASSIAN"  # pragma: allowlist 
     [
         "",
         "   ",
-        "ftp://gitlab.ds3c.internal/api",
+        "ftp://gitlab.corp.internal/api",
         "http://169.254.169.254/latest/meta-data/",
         "https://169.254.10.42/iam/security-credentials",
         "http://[fe80::1]/metadata",
@@ -57,7 +57,7 @@ def test_validate_safe_connector_base_url_rejects_ssrf_targets(unsafe_url: str) 
 @pytest.mark.parametrize(
     ("valid_url", "expected"),
     [
-        ("https://gitlab.ds3c.internal/", "https://gitlab.ds3c.internal"),
+        ("https://gitlab.corp.internal/", "https://gitlab.corp.internal"),
         ("https://jira.corp.local:8443", "https://jira.corp.local:8443"),
         ("https://confluence.entreprise.fr/wiki/", "https://confluence.entreprise.fr/wiki"),
         (
@@ -78,8 +78,8 @@ def test_aes_256_gcm_passthrough_encryption_and_write_only_secret_status() -> No
 
     jira = svc.create_connector(
         connector_kind="JIRA",
-        name="Jira Entreprise DS3C",
-        base_url="https://jira.ds3c.internal/",
+        name="Jira Entreprise Core",
+        base_url="https://jira.corp.internal/",
         auth_mode="PERSONAL_ACCESS_TOKEN",
         admin_secret_value=CANARY_ADMIN_SECRET,
     )
@@ -93,7 +93,7 @@ def test_aes_256_gcm_passthrough_encryption_and_write_only_secret_status() -> No
     gitlab = svc.create_connector(
         connector_kind="GITLAB",
         name="GitLab Entreprise",
-        base_url="https://gitlab.ds3c.internal",
+        base_url="https://gitlab.corp.internal",
         auth_mode="OAUTH2_PASSTHROUGH",
     )
     assert gitlab.admin_secret_status.configured is False
@@ -119,7 +119,7 @@ def test_aes_256_gcm_passthrough_encryption_and_write_only_secret_status() -> No
         owner_id="romain@orcia.fr",
         plaintext=CANARY_USER_PAT,
         scheme="jira",
-        host="jira.ds3c.internal",
+        host="jira.corp.internal",
     )
     assert CANARY_USER_PAT not in packed
     assert (
@@ -128,7 +128,7 @@ def test_aes_256_gcm_passthrough_encryption_and_write_only_secret_status() -> No
             owner_id="romain@orcia.fr",
             packed=packed,
             scheme="jira",
-            host="jira.ds3c.internal",
+            host="jira.corp.internal",
         )
         == CANARY_USER_PAT
     )
@@ -145,7 +145,7 @@ def test_team_referent_rag_sync_health_state_machine() -> None:
         slug="equipe-portail",
         name="Équipe Portail",
         unit_type="TEAM",
-        parent_id="bu-ds3c",
+        parent_id="bu-core-eng",
         billing_enabled=True,
         lead_user_id="alice@orcia.fr",
         member_user_ids=("romain@orcia.fr", "claire@orcia.fr"),
@@ -203,7 +203,7 @@ def test_team_referent_rag_sync_health_state_machine() -> None:
         slug="equipe-portail",
         name="Équipe Portail",
         unit_type="TEAM",
-        parent_id="bu-ds3c",
+        parent_id="bu-core-eng",
         billing_enabled=True,
         lead_user_id="alice@orcia.fr",
         member_user_ids=("claire@orcia.fr",),

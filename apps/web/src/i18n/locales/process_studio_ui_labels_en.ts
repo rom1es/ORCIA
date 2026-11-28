@@ -140,7 +140,7 @@ export const PROCESS_STUDIO_UI_EN: ProcessStudioUiDictionary = {
         "Product & Architecture Knowledge Base (Confluence)",
       "pack://orcia-docs/agents/redacteur-documentation-orcia.md":
         "ORCIA Documentation Reference",
-      "confluence://mon-compte/socle-architecture": "My Account Architecture Reference",
+      "confluence://portal-core/socle-architecture": "Portal Core Architecture Reference",
     },
     delegateAgents: [
       {

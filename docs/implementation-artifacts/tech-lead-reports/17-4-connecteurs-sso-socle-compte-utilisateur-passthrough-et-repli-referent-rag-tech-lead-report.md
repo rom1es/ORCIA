@@ -1,7 +1,7 @@
 # Story 17.4 — Onglet `Connecteurs & SSO` (Socle), Enrichissement de `👤 Mon Compte` (`Passthrough` par Connecteur) & Synchronisation RAG dans `Mes Espaces › Sources` avec Repli sur Membre Référent
 
 - **Date** : 2026-11-11
-- **Story / Clé Sprint** : `17-4-connecteurs-sso-socle-mon-compte-passthrough-et-repli-referent-rag` (`Epic 17` — ultime User Story clôturant l'Epic 17)
+- **Story / Clé Sprint** : `17-4-connecteurs-sso-socle-compte-utilisateur-passthrough-et-repli-referent-rag` (`Epic 17` — ultime User Story clôturant l'Epic 17)
 - **Capacité(s)** : `CAP-003`, `CAP-054`, `CAP-063`, `CAP-080` — classification : `feature`
 - **Auteur / Contexte** : Résolution complète de la confusion structurelle entre les **Connecteurs d'Entreprise & SSO du Socle** (`/settings` › onglet 4 `Connecteurs & SSO`), les **Jetons personnels `Passthrough` par outil** (`👤 Mon Compte` › `Mes Connexions Outils`) garantissant l'attribution nominative des actions Jira/Git, et les **Sources documentaires d'Espace** (`Mes Espaces › Sources`) dotées d'un choix explicite d'identité de synchronisation RAG lecture seule (`SERVICE_ACCOUNT` vs `TEAM_REFERENT_USER` avec bascule automatique en pause `PAUSED_REFERENT_RENEWAL_REQUIRED`). Exigences couvertes : `FR-21`, `FR-22`, `FR-31`, `FR-32`, `FR-34`, `AD-6`, `AD-19`, `AD-21`, `NFR-SEC-4`.
 - **Commits associés** : _À compléter en Section 3 après validation des portes CI_
@@ -17,7 +17,7 @@
   3. **Absence de repli pragmatique pour l'indexation RAG sans Compte de service DSI** : `WorkspaceDetailTabsPanel.tsx` ne distinguait pas l'identité d'indexation lecture seule (`Compte de service` vs `Membre référent de l'équipe`) et ne détectait pas le départ d'équipe, la désactivation du compte ou la révocation du jeton du référent (`PAUSED_REFERENT_RENEWAL_REQUIRED`).
 - **Invariants non négociables (`ARCHITECTURE-SPINE.md` & `GEMINI.md`)** :
   - **Étanchéité `AD-21` Write-Only + `AES-256-GCM`** (`PassthroughVaultCipher`) : aucun secret administrateur (`encrypted_admin_secret`) ni jeton utilisateur (`encrypted_token`) n'est jamais retourné en clair ; seul `SecretStatus` (`{ configured, fingerprint: "sha256:<8-hex>", updated_at }`) est exposé.
-  - **Garde-fou anti-SSRF obligatoire** : validation stricte de `base_url` rejetant `169.254.169.254`, `169.254.0.0/16`, `fe80::/10`, `metadata.google.internal`, `100.100.100.200` avec `HTTP 422 ERR_UNSAFE_CONNECTOR_ENDPOINT_URL` (RFC 9457) tout en autorisant `.local` et `.internal` (`https://gitlab.ds3c.internal`).
+  - **Garde-fou anti-SSRF obligatoire** : validation stricte de `base_url` rejetant `169.254.169.254`, `169.254.0.0/16`, `fe80::/10`, `metadata.google.internal`, `100.100.100.200` avec `HTTP 422 ERR_UNSAFE_CONNECTOR_ENDPOINT_URL` (RFC 9457) tout en autorisant `.local` et `.internal` (`https://gitlab.corp.internal`).
   - **Pureté `@orcia/ui` & `orcia_core.permissions`** : zéro import `@orcia/api-client` / `@tanstack/react-router` dans `packages/ui`, zéro import SQL/FastAPI dans `orcia_core.permissions`, et zéro fichier `> 350–400` lignes.
 
 ### 1.2 Exploration, Analyse d'Impact GitNexus, Factorisation & Dette Technique

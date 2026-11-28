@@ -7,7 +7,7 @@ Validates:
   `packages/orcia-kernel/` are permanently deleted; only `orcia-core` and `orcia-connectors`
   remain as backend Python packages under `packages/`.
 - Golden Rule #2: `packs/` contains zero `.py`, `.ts`, or `.tsx` code files.
-- Golden Rule #4: `vsm-mon-compte-idea-to-prod.yaml` contains the 11 steps, 4 phases, passage
+- Golden Rule #4: `vsm-portal-core-idea-to-prod.yaml` contains the 11 steps, 4 phases, passage
   nodes, return loops, and opportunities `P1`, `P2`, `P3`, linked to the 4 unit workflows.
 """
 
@@ -78,7 +78,7 @@ def test_declarative_pack_loader_loads_sdlc_and_orcia_docs() -> None:
     # Verify VSM (11 steps, 4 phases, human passage nodes, return loops, P1..P3)
     assert len(sdlc.vsm_specs) == 1
     vsm = sdlc.vsm_specs[0]
-    assert vsm.id == "vsm-mon-compte-idea-to-prod"
+    assert vsm.id == "vsm-portal-core-idea-to-prod"
     assert len(vsm.phases) == 4
     assert set(vsm.opportunities.keys()) == {"P1", "P2", "P3"}
 
@@ -109,5 +109,5 @@ def test_declarative_pack_loader_loads_sdlc_and_orcia_docs() -> None:
     docs = bundles["orcia-pack-docs"]
     assert "redacteur-documentation-orcia" in docs.agents_markdown
     assert len(docs.workflows) == 1
-    exported_zip = PackExporter.export_bundle_to_zip_bytes(sdlc, workspace_id="ws-mon-compte")
+    exported_zip = PackExporter.export_bundle_to_zip_bytes(sdlc, workspace_id="ws-portal-core")
     assert len(exported_zip) > 1000

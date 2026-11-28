@@ -8,7 +8,7 @@ license: Apache-2.0
 x-orcia:
   id: orcia-pack-sdlc
   slug: sdlc
-  title_fr: Pack Ingénierie Logicielle & SDLC (SAFe / Mon Compte)
+  title_fr: Pack Ingénierie Logicielle & SDLC (SAFe / Portal Core)
   title_en: Software Engineering & SDLC Pack (SAFe / My Account)
   description_fr: >-
     Chaîne de valeur de l'idée à la production (11 étapes, 4 phases, 6 jalons humains,

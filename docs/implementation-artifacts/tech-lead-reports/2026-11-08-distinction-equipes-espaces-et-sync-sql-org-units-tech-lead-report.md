@@ -31,7 +31,7 @@
   - `load_platform_setup_state_from_postgres18` & `save_platform_setup_state_to_postgres18` (`packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_platform_setup_store.py`) : appelés par `get_platform_setup_state` et `put_platform_setup_state` dans `apps/api/src/orcia_api/routers/bootstrap_accostage.py`.
   - `InnerShellContainer` (`apps/web/src/components/ShellContainer.tsx`) : construit `workspaceOptions` transmis à `FourZoneDirectionCShell` (`packages/ui/src/primitives/FourZoneDirectionCShell.tsx`).
 - **Exploration & Chiffres Clés (Base de Données PostgreSQL 18 locale)** :
-  - `org_units` contenait 3 lignes (`orcia-root` ENTERPRISE, `DS3C` BU, `MonCompte` TEAM).
+  - `org_units` contenait 3 lignes (`orcia-root` ENTERPRISE, `CoreEng` BU, `PortalCore` TEAM).
   - `workspaces` contenait 1 ligne (`RTS`, `slug: rts`, `ui_workspace_id: ws-1`).
   - `platform_settings` (`key = 'platform_setup_state_v1'`, version 54) avait été pollué par Schemathesis (`org_units: []`, `workspaces: [RTS]`, 18 entrées `llm_tiers` fuzzées).
 - **Opportunités de Factorisation & Résorption de Dette Technique Naissante** :

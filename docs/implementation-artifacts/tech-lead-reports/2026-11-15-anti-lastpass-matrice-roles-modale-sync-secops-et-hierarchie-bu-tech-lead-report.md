@@ -1,4 +1,4 @@
-# 2026-11-15 — Blocage LastPass Combobox/Modales, Modale « Matrice des 6 Rôles », Synchronisation Rôle SecOps (`iam_accounts` ↔ Session/RBAC) & Hiérarchie Visuelle Unité (`BGPN` / `StatusBadge`)
+# 2026-11-15 — Blocage LastPass Combobox/Modales, Modale « Matrice des 6 Rôles », Synchronisation Rôle SecOps (`iam_accounts` ↔ Session/RBAC) & Hiérarchie Visuelle Unité (`BU Core` / `StatusBadge`)
 
 - **Date** : 2026-11-15
 - **Story / Clé Sprint** : `2026-11-15-anti-lastpass-matrice-roles-modale-sync-secops-et-hierarchie-bu` (`Ajustement Transverse IAM / UX / Sécurité RBAC`)
@@ -7,7 +7,7 @@
   1. Empêcher LastPass et les extensions de gestionnaires de mots de passe de se déclencher sur les champs de recherche d'utilisateur/responsable/collaborateur et les modales Organisation/IAM.
   2. Désencombrer `Comptes & Habilitations` en transformant le bloc documentaire statique « Matrice des 6 Rôles Officiels de la Plateforme » en **modale d'aide à la demande** (`Voir la matrice des 6 rôles` depuis l'annuaire et la modale d'attribution de compte, Choix A1 validé), ne laissant que 2 blocs opérationnels sur la page.
   3. Corriger le blocage en consultation seule de `Exceptions & Isolation de Périmètre (SecOps)` lorsqu'un utilisateur détient le rôle `SECOPS` dans `iam_accounts` (`Romain Esnault` : `['PLATFORM_ADMIN', 'SECOPS']` en base, mais session/RBAC restreints à `PLATFORM_ADMIN`).
-  4. Re-hiérarchiser la ligne d'unité organisationnelle (`Structure de l'Organisation`) en mettant en valeur le nom (`BGPN`) plutôt que son type (`Direction / BU`) et son responsable via un `StatusBadge` `cobalt` pastel et un badge responsable `neutral` (Choix A2 validé).
+  4. Re-hiérarchiser la ligne d'unité organisationnelle (`Structure de l'Organisation`) en mettant en valeur le nom (`BU Core`) plutôt que son type (`Direction / BU`) et son responsable via un `StatusBadge` `cobalt` pastel et un badge responsable `neutral` (Choix A2 validé).
 - **Commits associés** : *En cours d'implémentation locale*
 
 ---
@@ -27,8 +27,8 @@
      1. *Écriture IAM vs cache session backend* : `PATCH /api/v1/settings/iam/accounts/{id}` (`iam_accounts.py` -> `sql_iam_accounts.py`) met à jour `iam_accounts.roles_jsonb` sans resynchroniser `UserIdentity` dans `AuthAndOrganizationService` en mémoire.
      2. *Jointure SQL & Moteur RBAC* : `load_local_auth_candidate_from_postgres18` / `load_auth_candidate_by_id_from_postgres18` (`sql_local_auth.py`) joignent uniquement `LOWER(i.email) = LOWER(u.email)` (manquant `principal_id`) et **surtout**, côté moteur RBAC `HierarchicalRbacService.delegate_grant` (`hierarchical_rbac.py:L268-L272`), `delegator_roles` n'inspecte que `delegator.platform_role` et `delegator.human_profile_archetype`, ignorant `delegator.roles` (`iam_accounts.roles_jsonb`) !
      3. *Frontend* : `SettingsIamOrganizationSection.tsx` vérifie uniquement `useAuthSessionStore` (`roles` / `activeHat`) et ne relance pas `hydrateSession({ force: true })` après édition de l'annuaire.
-4. **Point 4 — Type `Direction / BU` écrasant le nom `BGPN` (Choix A2 validé)** :
-   - Dans `SettingsOrganizationUnitRow.tsx`, les badges `Direction / BU` (`org-unit-kind-badge-*`) et `Responsable : ...` (`org-unit-lead-badge-*`) utilisent `StatusBadge` avec `tone="cobalt"`. Or dans `StatusBadge.tsx:L20-L24`, `cobalt` est le seul ton plein à fond bleu primaire `#2563EB` (identique au CTA `+ Nouvelle unité`), éclipsant visuellement `<strong>BGPN</strong>`.
+4. **Point 4 — Type `Direction / BU` écrasant le nom `BU Core` (Choix A2 validé)** :
+   - Dans `SettingsOrganizationUnitRow.tsx`, les badges `Direction / BU` (`org-unit-kind-badge-*`) et `Responsable : ...` (`org-unit-lead-badge-*`) utilisent `StatusBadge` avec `tone="cobalt"`. Or dans `StatusBadge.tsx:L20-L24`, `cobalt` est le seul ton plein à fond bleu primaire `#2563EB` (identique au CTA `+ Nouvelle unité`), éclipsant visuellement `<strong>BU Core</strong>`.
 
 ### 1.2 Exploration, Analyse d'Impact GitNexus, Factorisation & Dette Technique
 - **Analyse d'Impact GitNexus (`gitnexus_impact`, `repo: "/home/romain/Documents/Projects/ORCIA"`, `direction: "upstream"`)** :

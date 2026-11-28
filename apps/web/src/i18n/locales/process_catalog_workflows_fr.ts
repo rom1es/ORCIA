@@ -3,7 +3,7 @@ import type { ProcessCatalogWorkflowsDictionary } from "./process_catalog_packs_
 export const PROCESS_CATALOG_WORKFLOWS_FR: ProcessCatalogWorkflowsDictionary = {
   packs: {
     "orcia-pack-sdlc": {
-      name: "Pack SDLC — Mon Compte (De l'idée à la production)",
+      name: "Pack SDLC — Portal Core (De l'idée à la production)",
       description:
         "Chaîne de valeur complète en 11 étapes et 4 phases avec 4 processus métiers guidés, 4 agents spécialisés, 4 compétences et 6 contrôles qualité.",
       connectorUsedFor: {

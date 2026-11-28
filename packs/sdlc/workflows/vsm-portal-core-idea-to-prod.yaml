@@ -1,7 +1,7 @@
-id: vsm-mon-compte-idea-to-prod
-slug: mon-compte-idea-to-prod
+id: vsm-portal-core-idea-to-prod
+slug: portal-core-idea-to-prod
 title: De l’idée à la production
-subtitle: Le workflow agentique de Mon Compte
+subtitle: Le workflow agentique de Portal Core
 source_note: État des lieux au 14/09, précisé le 22/09
 guiding_principle: L’IA est un outil de réflexion et un assistant. L’humain est le
   maître de chacune des actions.
@@ -763,14 +763,14 @@ nodes:
   detail_markdown: 'Cette étape et le cadrage d’architecture s’alimentent mutuellement
     : l’architecte challenge le besoin, le métier le réexprime à la lumière de l’architecture.
     Les maquettes sont produites par l’équipe UX transverse, deux à trois jours par
-    semaine pour Mon Compte, et doivent être finalisées avant « À prioriser ».'
+    semaine pour Portal Core, et doivent être finalisées avant « À prioriser ».'
 - node_type: passage
   id: restitution-archi
   phase_id: '01'
   short_title: Restitution · comité d’archi · RSSI
   title: Restitution d’équipe, comité d’architecture, RSSI
   description: 'Deux instances distinctes. La restitution d’équipe est systématique
-    côté Mon Compte : l’architecte présente son étude à l’ensemble de l’équipe impliquée.
+    côté Portal Core : l’architecte présente son étude à l’ensemble de l’équipe impliquée.
     Le comité d’architecture réunit les architectes de la branche, sans l’équipe produit,
     et n’est pas systématique : sans changement d’architecture il n’y a qu’une information,
     un changement mineur se traite en peer review, un changement impactant l’écosystème

@@ -462,7 +462,7 @@ async def test_sql_platform_setup_relational_sync_and_reconciliation_unit() -> N
             team_uuid = uuid4()
             res.fetchall.return_value = [
                 (bu_uuid, "123", "123", "BU", ROOT_ORG_UNIT_ID),
-                (team_uuid, "moncompte", "MonCompte", "TEAM", bu_uuid),
+                (team_uuid, "portalcore", "PortalCore", "TEAM", bu_uuid),
             ]
         elif "FROM workspaces w" in sql:
             res.fetchall.return_value = [
@@ -473,8 +473,8 @@ async def test_sql_platform_setup_relational_sync_and_reconciliation_unit() -> N
                     "STANDARD",
                     '{"lifecycle_phase": "MIGRATION", "ui_workspace_id": "ws-1"}',
                     0.0,
-                    "moncompte",
-                    "MonCompte",
+                    "portalcore",
+                    "PortalCore",
                     "TEAM",
                 )
             ]
@@ -495,8 +495,8 @@ async def test_sql_platform_setup_relational_sync_and_reconciliation_unit() -> N
             },
             {
                 "id": "org-2",
-                "name": "MonCompte",
-                "slug": "moncompte",
+                "name": "PortalCore",
+                "slug": "portalcore",
                 "level": "TEAM",
                 "parentId": "org-1",
             },
@@ -525,8 +525,8 @@ async def test_sql_platform_setup_relational_sync_and_reconciliation_unit() -> N
     }
     assert reconciled_orgs[1] == {
         "id": "org-2",
-        "name": "MonCompte",
-        "slug": "moncompte",
+        "name": "PortalCore",
+        "slug": "portalcore",
         "level": "TEAM",
         "parentId": "org-1",
     }
@@ -535,7 +535,7 @@ async def test_sql_platform_setup_relational_sync_and_reconciliation_unit() -> N
     assert len(reconciled_ws) == 1
     assert reconciled_ws[0]["name"] == "RTS"
     assert reconciled_ws[0]["ownerOrgUnitId"] == "org-2"
-    assert reconciled_ws[0]["ownerOrgUnitName"] == "MonCompte"
+    assert reconciled_ws[0]["ownerOrgUnitName"] == "PortalCore"
 
     # Also exercise non-empty pass-through & ownerOrgUnitName enrichment
     passthrough_orgs = await _reconcile_org_units_on_load(conn, reconciled_orgs)
@@ -545,7 +545,7 @@ async def test_sql_platform_setup_relational_sync_and_reconciliation_unit() -> N
         [{"workspaceId": "ws-1", "name": "RTS", "ownerOrgUnitId": "org-2"}],
         reconciled_orgs,
     )
-    assert enriched_ws[0]["ownerOrgUnitName"] == "MonCompte"
+    assert enriched_ws[0]["ownerOrgUnitName"] == "PortalCore"
 
 
 @pytest.mark.asyncio

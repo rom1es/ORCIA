@@ -206,7 +206,7 @@ async def test_dual_mode_workflows_v2_pg18_persistence_dispatcher_runs_and_obser
                 params={"persona_key": "karim"},
                 json={
                     "workspace_id": ws_16_3,
-                    "inputs": {"prd_valide_uri": "catalog://docs/prd-mon-compte"},
+                    "inputs": {"prd_valide_uri": "catalog://docs/prd-portal-core"},
                     "auto_approve_checkpoints": True,
                 },
             )

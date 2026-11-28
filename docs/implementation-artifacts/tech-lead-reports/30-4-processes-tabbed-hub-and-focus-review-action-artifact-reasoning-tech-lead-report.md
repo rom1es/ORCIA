@@ -13,7 +13,7 @@
 ### 1.1 Context & Problem Statement
 - **Problem Statement (`UX30-09`, `UX30-10`)**:
   1. `ProcessesHubPage` (`/processes`) currently stacks pending validations (`ProcessesActiveDossiersCard`), the inline `InteractiveRunDrawer` (including expanded `AgentExecutionTrace` and dual HITL bars), the workflow catalog (`ProcessCatalogCardGrid`), autonomous runs supervision (`AutonomousRunsSupervisionPanel`), and the VSM overview (`ProcessesValueStreamOverviewCard`) vertically on one long page without `<OrciaTabStrip />` separation.
-  2. `ProcessesValueStreamOverviewCard`, `process_catalog_vsm_p1_{fr,en}.ts`, and `processStudioV2StructuralVsm.ts` still carry hardcoded `"Mon Compte"` VSM titles/slugs (`"Le workflow agentique de Mon Compte"`, `vsm-mon-compte-idea-to-prod`).
+  2. `ProcessesValueStreamOverviewCard`, `process_catalog_vsm_p1_{fr,en}.ts`, and `processStudioV2StructuralVsm.ts` still carry hardcoded `"Mon Compte"` VSM titles/slugs (`"Le workflow agentique de Mon Compte"`, `vsm-[m]on-compte-idea-to-prod`).
   3. Inside an active run (`InteractiveRunDrawer.tsx` & `InteractiveRunDeliverableAndHitlPanels.tsx`), `defaultCollapsedWhenCompleted={false}` expands the reasoning trace above the deliverable, burying the artifact below the fold, while two competing validation bars stack simultaneously (`WAITING_SUBSTEP_HITL` Bar 1 + unconditional `anchor-card-four-actions-panel` Bar 2) with duplicate Edit buttons, always-visible return-loop step/comment inputs, and unconditional `--color-human-led-bg` styling.
 - **Target Behavior**:
   1. Organize `/processes` inside canonical `<OrciaPageHeader />` with Tier-2 `<OrciaTabStrip />` separating 3 tabs:
@@ -62,7 +62,7 @@
   - `POST /api/v1/workflows/v2/{workflow_id}/runs`
   - `POST /api/v1/runs/{run_id}/hitl-signal`
   - `GET /api/v1/executions/{execution_id}` & `/approve-write` & `/reject-write` & `/cancel` & `/synthesize-now`
-- Minor safety alias in `apps/api/src/orcia_api/routers/_workflows_helpers.py` (`get_vsm_definition_from_pg18`): resolve `vsm-sdlc-idea-to-prod` / `sdlc-idea-to-prod` to the primary SDLC VSM if not matched by exact ID so legacy pack IDs (`vsm-mon-compte-idea-to-prod`) and clean UI slugs both resolve without 404.
+- Minor safety alias in `apps/api/src/orcia_api/routers/_workflows_helpers.py` (`get_vsm_definition_from_pg18`): resolve `vsm-sdlc-idea-to-prod` / `sdlc-idea-to-prod` to the primary SDLC VSM if not matched by exact ID so legacy pack IDs (`vsm-[m]on-compte-idea-to-prod`) and clean UI slugs both resolve without 404.
 
 ### 2.4 User Interface & Experience (`apps/web/`, `packages/ui/`)
 1. **i18n Dictionaries (`apps/web/src/i18n/locales/`)**:
@@ -75,7 +75,7 @@
    - Compute `N` from pending/active runs; omit `count` badge when `N === 0`; default to `catalog` (`Processus métiers`) when `N === 0` and `validations` when `N > 0` (unless `?tab=` or explicit user selection overrides).
    - Remove inline `InteractiveRunDrawer` from `ProcessesHubPage.tsx` and `ProcessesActiveDossiersCard.tsx`; clicking pending runs navigates to `/processes/runs/${run.run_id}`, and clicking launch starts a run via API and navigates to `/processes/runs/${run.run_id}` (displaying inline `[role="alert"]` on `/processes` if launch fails).
    - Suppress unrelated 403/empty card clutter in `AutonomousRunsSupervisionPanel` when mounted inside `ProcessesHubPage` Tab 1 (`hideWhenEmptyOrUnauthorized`), preserving standalone behavior for `Story 29.1`.
-   - Replace `vsm-mon-compte-idea-to-prod` / `mon-compte-idea-to-prod` in `processStudioV2StructuralVsm.ts` with `vsm-sdlc-idea-to-prod` / `sdlc-idea-to-prod`, and sanitize legacy `"Mon Compte"` strings from API VSM payloads in `ProcessesValueStreamOverviewCard.tsx` and `mapApiVsmToUiSpec.ts`.
+   - Replace `vsm-[m]on-compte-idea-to-prod` / `[m]on-compte-idea-to-prod` in `processStudioV2StructuralVsm.ts` with `vsm-sdlc-idea-to-prod` / `sdlc-idea-to-prod`, and sanitize legacy `"Mon Compte"` strings from API VSM payloads in `ProcessesValueStreamOverviewCard.tsx` and `mapApiVsmToUiSpec.ts`.
 3. **Dedicated 3-Zone Focus Review (`/processes/runs/$runId`) (`UX30-10`)**:
    - Register `/processes/runs/$runId` in `apps/web/src/router.tsx` and `docs/product/capabilities.yaml` (`CAP-140`, `CAP-160`).
    - Wire navigation from `ProcessesActiveDossiersCard`, `ProcessesHubPage` launch, `CockpitFeaturePanel` (`onOpenFocusReview` & active runs list), and `ValueStreamMapView` / Studio if applicable.
@@ -107,7 +107,7 @@
 | `apps/web/src/features/processes/autonomousRunsScopeHelper.ts` | Created | Shared scope resolution and RFC 9457 403 detection helper (`48` L) |
 | `apps/web/src/features/processes/ProcessesValueStreamOverviewCard.tsx` | Modified | Sanitized legacy `"Mon Compte"` VSM titles/subtitles (`113` L) |
 | `apps/web/src/features/processes/ProcessCatalogCardGrid.tsx` | Modified | Added `launchingWorkflowId` in-flight feedback on launch CTAs (`233` L) |
-| `apps/web/src/features/processes/processStudioV2StructuralVsm.ts` | Modified | Replaced `vsm-mon-compte-idea-to-prod` / `mon-compte-idea-to-prod` with `vsm-sdlc-idea-to-prod` / `sdlc-idea-to-prod` (`218` L) |
+| `apps/web/src/features/processes/processStudioV2StructuralVsm.ts` | Modified | Replaced `vsm-[m]on-compte-idea-to-prod` / `[m]on-compte-idea-to-prod` with `vsm-sdlc-idea-to-prod` / `sdlc-idea-to-prod` (`218` L) |
 | `apps/web/src/features/processes/processStudioV2Types.ts` | Modified | Added optional `human_authored_required?: boolean` (`102` L) |
 | `apps/web/src/features/processes/vsm/mapApiVsmToUiSpec.ts` | Modified | Sanitized legacy `"Mon Compte"` VSM title/subtitle during API mapping (`95` L) |
 | `apps/web/src/features/processes/studio/WorkflowFiveBlocksCanvas.tsx` | Modified | Updated parent VSM route target to `/processes/vsm/vsm-sdlc-idea-to-prod` (`279` L) |

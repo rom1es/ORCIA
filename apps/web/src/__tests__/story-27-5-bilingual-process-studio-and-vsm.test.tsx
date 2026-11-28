@@ -52,7 +52,7 @@ describe("Story 27.5 — Bilingual FR/EN Process Studio v2, VSM & Catalog Data",
   it("renders Interactive VSM, 6-Tab StepDetailSheet, and Process Studio in English without French leakage", async () => {
     const queryClient = createOrciaQueryClient();
     const history = createMemoryHistory({
-      initialEntries: ["/processes/vsm/vsm-mon-compte-idea-to-prod"],
+      initialEntries: ["/processes/vsm/vsm-portal-core-idea-to-prod"],
     });
     const router = createOrciaRouter({ queryClient, history });
     await router.load();

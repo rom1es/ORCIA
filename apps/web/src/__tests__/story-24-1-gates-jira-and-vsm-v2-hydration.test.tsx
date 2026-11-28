@@ -266,10 +266,10 @@ describe("Story 24.1 — GatesAdaptiveHumanReviewSection & ValueStreamMapView PG
       const path = new URL(url, "http://localhost").pathname;
       const method = (init?.method ?? "GET").toUpperCase();
 
-      if (path === "/api/v1/vsm/vsm-mon-compte-idea-to-prod" && method === "GET") {
+      if (path === "/api/v1/vsm/vsm-portal-core-idea-to-prod" && method === "GET") {
         return jsonRes({
-          id: "vsm-mon-compte-idea-to-prod",
-          slug: "vsm-mon-compte-idea-to-prod",
+          id: "vsm-portal-core-idea-to-prod",
+          slug: "vsm-portal-core-idea-to-prod",
           title: "Chaîne de Valeur PG18 Vérifiée",
           subtitle: "De l'Idée à la Production",
           source_note: "PG18",
@@ -304,7 +304,7 @@ describe("Story 24.1 — GatesAdaptiveHumanReviewSection & ValueStreamMapView PG
 
     const queryClient1 = createOrciaQueryClient();
     const history1 = createMemoryHistory({
-      initialEntries: ["/processes/vsm/vsm-mon-compte-idea-to-prod"],
+      initialEntries: ["/processes/vsm/vsm-portal-core-idea-to-prod"],
     });
     const router1 = createOrciaRouter({ queryClient: queryClient1, history: history1 });
     await router1.load();

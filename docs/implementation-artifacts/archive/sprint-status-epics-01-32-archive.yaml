@@ -125,7 +125,7 @@ development_status:
   17-1-coquille-ui-direction-c-reset-boutons-icones-svg-filaires-et-5-onglets-configuration: done
   17-2-organigramme-hierarchique-indente-modales-edition-membres-et-facturation: done
   17-3-annuaire-comptes-matrice-roles-delegues-secops-et-suppression-secrets-exposes: done
-  17-4-connecteurs-sso-socle-mon-compte-passthrough-et-repli-referent-rag: done
+  17-4-connecteurs-sso-socle-compte-utilisateur-passthrough-et-repli-referent-rag: done
   17-5-refonte-hub-modeles-ia-table-sante-modale-secrets-aes256-et-drainage: done
   epic-17-retrospective: optional
   # Epic 18 — Refonte Multi-Nature des Sources d'Espace (/workspaces/$wsId/sources), Moteur de Fraîcheur (SHA-256 & Sonde 24h), Contrat codegraph-mcp & Service GitNexus
@@ -149,7 +149,7 @@ development_status:
   epic-20: done
   20-1-menu-mon-organisation-delegation-bu-team-lead-invitation-iam-et-audit-scope: done
   20-2-menu-glossaire-persistance-ontologie-pg18-role-ontology-lead-et-promotions-l4-l1: done
-  20-3-suppression-login-top-right-popup-mon-compte-bas-gauche-et-modale-parametres-pg18: done
+  20-3-suppression-login-top-right-popup-compte-utilisateur-bas-gauche-et-modale-parametres-pg18: done
   20-4-page-profil-utilisateur-kpis-tokens-series-populaires-et-telemetrie-assistant: done
   epic-20-retrospective: optional
   # Epic 21 — Couverture Intégrale User Journeys (UJ-1..UJ-20), Campagne E2E Vérité PG18, Captures PNG, Audit Sally × Winston & Initialisation Epic 22

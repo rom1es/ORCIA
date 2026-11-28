@@ -23,7 +23,7 @@ class GitProviderConnector(OrciaConnectorProtocol):
 
     connector_type: str = "mcp:git-provider"
 
-    def __init__(self, *, default_repo: str = "mon-compte/crl-back") -> None:
+    def __init__(self, *, default_repo: str = "portal-core/api-back") -> None:
         self._default_repo = default_repo
         self._pull_requests: dict[str, dict[str, Any]] = {}
 

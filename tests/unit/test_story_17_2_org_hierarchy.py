@@ -502,7 +502,7 @@ def test_list_org_units_search_query_kind_and_limit(
 
     # Create 12 BU units + 2 TEAM units
     for i in range(12):
-        name = "DS3C Pôle Ingénierie" if i == 0 else f"BU Test {i + 1}"
+        name = "CoreEng Pôle Ingénierie" if i == 0 else f"BU Test {i + 1}"
         client.post(
             "/api/v1/org-units",
             headers=admin_headers,
@@ -533,11 +533,11 @@ def test_list_org_units_search_query_kind_and_limit(
     assert all(u["kind"] == "BU" for u in bu_10_units)
 
     # 3. Filter by search query q="ds3" (case & accent insensitive)
-    resp_q = client.get("/api/v1/org-units?q=ds3&kind=BU&limit=10", headers=admin_headers)
+    resp_q = client.get("/api/v1/org-units?q=core&kind=BU&limit=10", headers=admin_headers)
     assert resp_q.status_code == 200
     q_units = resp_q.json()["org_units"]
     assert len(q_units) == 1
-    assert "DS3C" in q_units[0]["name"]
+    assert "CoreEng" in q_units[0]["name"]
 
 
 def test_search_known_org_users_route_with_nfd_null_byte_and_pagination(

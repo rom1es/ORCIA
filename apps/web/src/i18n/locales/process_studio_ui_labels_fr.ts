@@ -143,7 +143,7 @@ export const PROCESS_STUDIO_UI_FR: ProcessStudioUiDictionary = {
         "Socle de connaissance produit & architecture (Confluence)",
       "pack://orcia-docs/agents/redacteur-documentation-orcia.md":
         "Référentiel documentaire ORCIA",
-      "confluence://mon-compte/socle-architecture": "Socle d'architecture Mon Compte",
+      "confluence://portal-core/socle-architecture": "Socle d'architecture Portal Core",
     },
     delegateAgents: [
       {

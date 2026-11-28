@@ -41,7 +41,7 @@ test.describe("Catalogue agents, chaîne de valeur, studio cinq blocs, autonomie
     await expect(page.getByTestId("processes-hub-vsm-hero-card")).toBeVisible({ timeout: 15000 });
     await page.getByTestId("open-interactive-vsm-btn").click();
     await expect(page.getByTestId("vsm-interactive-view")).toBeVisible({ timeout: 30000 });
-    await openVsmPage(page, "vsm-mon-compte-idea-to-prod");
+    await openVsmPage(page, "vsm-portal-core-idea-to-prod");
     await expect(page.getByTestId("vsm-step-detail-sheet-01")).toBeVisible({ timeout: 15000 });
     await captureMilestoneScreenshot(page, testInfo, "vsm-11-steps");
 

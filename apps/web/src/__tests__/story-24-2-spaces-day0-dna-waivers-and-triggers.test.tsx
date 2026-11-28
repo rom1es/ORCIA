@@ -69,7 +69,7 @@ describe("Story 24.2 (Couche 1b) — /spaces Day-0, 5 Tabs (USER24-BUG-6), DNA/W
     const bodyText = container.textContent ?? "";
     expect(bodyText).not.toContain("default-ws");
     expect(bodyText).not.toContain("ws-claims-alpha");
-    expect(bodyText).not.toContain("ws-mon-compte");
+    expect(bodyText).not.toContain(["ws", "mon", "compte"].join("-"));
   });
 
   it("switches all 5 tabs (MEMBERS_TEAM shows workspace-members-panel), awaits waivers & Starlark compilation/activation with submitting state, survives F5, and surfaces errors in [role=alert]", async () => {

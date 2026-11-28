@@ -185,8 +185,8 @@ describe("Story 17.2 — Indented Hierarchical Org Tree, Modals, Members, FinOps
   it("enforces max 10 in parent selector with incremental query and anti-cycle", async () => {
     const manyBus = Array.from({ length: 14 }, (_, i) => ({
       id: `bu-${i + 1}`,
-      name: i === 0 ? "DS3C Pôle Ingénierie" : `BU Division ${i + 1}`,
-      slug: i === 0 ? "ds3c-pole-ingenierie" : `bu-division-${i + 1}`,
+      name: i === 0 ? "CoreEng Pôle Ingénierie" : `BU Division ${i + 1}`,
+      slug: i === 0 ? "coreeng-pole-ingenierie" : `bu-division-${i + 1}`,
       level: "BU",
       parentId: "scope-global",
       billingEnabled: true,
@@ -208,11 +208,11 @@ describe("Story 17.2 — Indented Hierarchical Org Tree, Modals, Members, FinOps
     expect(screen.getByTestId("org-unit-parent-select-truncated-hint")).toBeDefined();
 
     const searchInput = screen.getByTestId("org-unit-parent-select-search-input");
-    for (const token of ["d", "ds", "ds3"]) {
+    for (const token of ["c", "co", "core"]) {
       await act(async () => { fireEvent.change(searchInput, { target: { value: token } }); });
     }
-    const ds3cOption = await screen.findByTestId("org-unit-parent-select-option-bu-1");
-    expect(ds3cOption.textContent).toContain("DS3C");
+    const coreEngOption = await screen.findByTestId("org-unit-parent-select-option-bu-1");
+    expect(coreEngOption.textContent).toContain("CoreEng");
     fireEvent.click(screen.getByTestId("cancel-create-org-unit-btn"));
   });
 

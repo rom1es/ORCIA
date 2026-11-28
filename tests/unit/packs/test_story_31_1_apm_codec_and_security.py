@@ -104,7 +104,7 @@ def _sample_apm_files(*, include_lock: bool = True) -> dict[str, bytes]:
     instr_md = "---\napplyTo: '**/*.md'\ndescription: Markdown rules\n---\nAlways use headings.\n"
     wf_path = PACKS_ROOT / "orcia-docs" / "workflows" / "wf-generate-orcia-documentation.yaml"
     wf_yaml = wf_path.read_text(encoding="utf-8")
-    vsm_path = PACKS_ROOT / "sdlc" / "workflows" / "vsm-mon-compte-idea-to-prod.yaml"
+    vsm_path = PACKS_ROOT / "sdlc" / "workflows" / "vsm-portal-core-idea-to-prod.yaml"
     vsm_yaml = vsm_path.read_text(encoding="utf-8")
     glossary_yaml = "domain: demo\nterms:\n  - key: DOR\n    label: Definition of Ready\n"
     star_code = (
@@ -147,7 +147,7 @@ def _sample_apm_files(*, include_lock: bool = True) -> dict[str, bytes]:
         "skills/check-dor/SKILL.md": skill_md.encode("utf-8"),
         "instructions/style.instructions.md": instr_md.encode("utf-8"),
         "workflows/wf-generate-orcia-documentation.yaml": wf_yaml.encode("utf-8"),
-        "workflows/vsm-mon-compte-idea-to-prod.yaml": vsm_yaml.encode("utf-8"),
+        "workflows/vsm-portal-core-idea-to-prod.yaml": vsm_yaml.encode("utf-8"),
         "ontology/glossary.yaml": glossary_yaml.encode("utf-8"),
         "ontology/mechanisms/check-title.star": star_code.encode("utf-8"),
         "ontology/mechanisms/check-title.yaml": yaml.safe_dump(star_meta).encode("utf-8"),

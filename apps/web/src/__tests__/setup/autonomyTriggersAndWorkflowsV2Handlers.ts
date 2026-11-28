@@ -190,7 +190,7 @@ export function handleAutonomyTriggersAndWorkflowsV2Route(params: {
     return jsonResponse({
       items: [
         {
-          id: "vsm-mon-compte-idea-to-prod",
+          id: "vsm-portal-core-idea-to-prod",
           title: "Chaîne de Valeur SDLC",
           subtitle: "Parcours complet en 11 étapes",
         },

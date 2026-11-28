@@ -379,7 +379,7 @@ async def test_org_units_multi_level_hierarchy_billing_members_and_guards_postgr
             # PostgreSQL 18 live search query, kind filter and limit test
             created_test_bu_ids: list[str] = []
             for idx in range(12):
-                name = f"BU Auto {idx + 1}" if idx > 0 else "DS3C Pôle Cyber"
+                name = f"BU Auto {idx + 1}" if idx > 0 else "CoreEng Pôle Cyber"
                 res = await client.post(
                     "/api/v1/org-units",
                     headers=headers,
@@ -394,11 +394,11 @@ async def test_org_units_multi_level_hierarchy_billing_members_and_guards_postgr
             assert len(pg_bu_10.json()["org_units"]) == 10
             assert all(u["kind"] == "BU" for u in pg_bu_10.json()["org_units"])
 
-            # Verify q=ds3 (ILIKE search on name/slug)
-            pg_q = await client.get("/api/v1/org-units?q=ds3&kind=BU&limit=10", headers=headers)
+            # Verify q=core (ILIKE search on name/slug)
+            pg_q = await client.get("/api/v1/org-units?q=core&kind=BU&limit=10", headers=headers)
             assert pg_q.status_code == 200
             assert len(pg_q.json()["org_units"]) == 1
-            assert "DS3C" in pg_q.json()["org_units"][0]["name"]
+            assert "CoreEng" in pg_q.json()["org_units"][0]["name"]
 
             # Scenario: POST /api/v1/settings/iam/accounts
             # -> GET /api/v1/org-units/known-users -> PATCH /api/v1/org-units/{id}

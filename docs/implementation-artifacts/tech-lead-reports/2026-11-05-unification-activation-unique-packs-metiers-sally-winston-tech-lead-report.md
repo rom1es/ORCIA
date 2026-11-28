@@ -27,8 +27,8 @@
   > *Pourquoi y avait-il ces 2 méthodes d'activation concurrentes ? Parce que lors du remplacement de l'ancien formulaire texte libre par les cartes du Catalogue, le formulaire d'en-tête (`pack-key-input` + `save-pack-btn`) avait été conservé en parallèle des nouvelles cartes. Résultat : l'utilisateur hésite entre choisir un pack dans la liste déroulante du haut ou cliquer directement sur la carte du pack qu'il a sous les yeux ! »*
 
 - **🏗️ Winston (`bmad-agent-architect`)** :
-  > *« Et il y a un second problème, purement architectural et métier, visible tout en bas de ta capture d'écran : le pack **Ingénierie Logicielle & Cycle de Vie Produit** apparaît activé deux fois — une première ligne `Actif · Plateforme entière` et une seconde ligne `Actif · Direction · DS3C` !*
-  > *Dans le modèle hiérarchique d'ORCIA (`GLOBAL ➔ BU ➔ TEAM/WORKSPACE`), la **Plateforme entière (`GLOBAL`) englobe toutes les Directions et tous les Espaces**. Activer un Pack sur la Plateforme entière tout en conservant (ou en autorisant) une seconde activation redondante sur `Direction · DS3C` crée un doublon d'état dans `platformSetupStore.tsx` et brouille la gouvernance : si l'administrateur clique sur `Désactiver` sur la ligne `Direction · DS3C`, le Pack reste en réalité actif sur `DS3C` puisqu'il est actif sur la `Plateforme entière` !*
+  > *« Et il y a un second problème, purement architectural et métier, visible tout en bas de ta capture d'écran : le pack **Ingénierie Logicielle & Cycle de Vie Produit** apparaît activé deux fois — une première ligne `Actif · Plateforme entière` et une seconde ligne `Actif · Direction · CoreEng` !*
+  > *Dans le modèle hiérarchique d'ORCIA (`GLOBAL ➔ BU ➔ TEAM/WORKSPACE`), la **Plateforme entière (`GLOBAL`) englobe toutes les Directions et tous les Espaces**. Activer un Pack sur la Plateforme entière tout en conservant (ou en autorisant) une seconde activation redondante sur `Direction · CoreEng` crée un doublon d'état dans `platformSetupStore.tsx` et brouille la gouvernance : si l'administrateur clique sur `Désactiver` sur la ligne `Direction · CoreEng`, le Pack reste en réalité actif sur `CoreEng` puisqu'il est actif sur la `Plateforme entière` !*
   > *Nous devons donc agir sur deux plans complémentaires :*
   > *1. **Unification UX radicale (Sally)** : supprimer définitivement la liste déroulante de Pack (`pack-key-input`) et le bouton `Activer sur ce périmètre` (`save-pack-btn`) de l'en-tête. En haut à droite, on ne choisit que le **Périmètre cible** (`Plateforme entière`, `Direction · ...`, `Espace · ...`). L'activation ou la désactivation se fait **exclusivement sur la carte du Pack concerné**, qui affiche directement ses badges de périmètres actifs et adapte son bouton au périmètre sélectionné.*
   > *2. **Invariant de déduplication hiérarchique (Winston)** : dans `platformSetupStore.tsx` (`registerPack`) et à l'hydratation du store, si un Pack est activé sur `GLOBAL` (`Plateforme entière`), il remplace automatiquement toute activation partielle redondante de ce même Pack sur un sous-périmètre (`BU` / `Espace`), et tant qu'un Pack est actif sur la `Plateforme entière`, les cartes indiquent explicitement qu'il couvre déjà toute l'organisation (y compris la Direction ou l'Espace sélectionné). »*
@@ -42,7 +42,7 @@
     - Aucun test dans `apps/web/src/__tests__/i18n-and-shell.test.tsx` n'utilise `pack-key-input` ni `save-pack-btn` (le test de la ligne `1007` utilise déjà `activate-pack-btn-orcia-pack-sdlc` et `deactivate-pack-btn-orcia-pack-sdlc`).
 - **Opportunités de Factorisation & Contrôle de Volumétrie** :
   - [`apps/web/src/routes/SettingsPacksSection.tsx`](../../../apps/web/src/routes/SettingsPacksSection.tsx) passe de `400` lignes à ~`330` lignes en supprimant le formulaire redondant d'en-tête (`selectedPackKey`, `pack-key-input`, `save-pack-btn`) et en intégrant proprement l'état d'activation par périmètre sur chaque carte et dans le récapitulatif épuré.
-  - Dans [`apps/web/src/components/platformSetupStore.tsx`](../../../apps/web/src/components/platformSetupStore.tsx), ajout d'une fonction pure `deduplicateConfiguredPacks(packs)` appliquée à la lecture du cache/API et dans `registerPack` pour garantir qu'un Pack activé sur `GLOBAL` ne coexiste jamais avec des entrées redondantes sur des sous-périmètres (`DS3C`, etc.).
+  - Dans [`apps/web/src/components/platformSetupStore.tsx`](../../../apps/web/src/components/platformSetupStore.tsx), ajout d'une fonction pure `deduplicateConfiguredPacks(packs)` appliquée à la lecture du cache/API et dans `registerPack` pour garantir qu'un Pack activé sur `GLOBAL` ne coexiste jamais avec des entrées redondantes sur des sous-périmètres (`CoreEng`, etc.).
 
 ---
 
@@ -56,7 +56,7 @@
   - Si un `packKey` possède une entrée avec `scopePath === "GLOBAL"`, seules l'entrée `GLOBAL` de ce `packKey` est conservée (toutes les entrées de sous-périmètres `BU` / `TEAM` / `WORKSPACE` pour ce même `packKey` sont purgées car couvertes par `GLOBAL`).
   - Sinon, déduplication stricte par couple `(packKey, scopePath)`.
 - Application de `deduplicateConfiguredPacks` :
-  - Lors de la lecture initiale (`readCachedPlatformSetupState`) et de la réhydratation API (`getPlatformSetupState`), ce qui nettoie immédiatement l'état incohérent `Plateforme entière` + `Direction · DS3C` existant ;
+  - Lors de la lecture initiale (`readCachedPlatformSetupState`) et de la réhydratation API (`getPlatformSetupState`), ce qui nettoie immédiatement l'état incohérent `Plateforme entière` + `Direction · CoreEng` existant ;
   - Dans `registerPack(input)` :
     - Si `input.scopePath === "GLOBAL"`, supprime toutes les entrées existantes de `input.packKey` (quel que soit leur sous-périmètre) et enregistre l'activation `GLOBAL`.
     - Si `input.scopePath !== "GLOBAL"` et que `input.packKey` est **déjà actif sur `GLOBAL`**, ne crée pas de doublon sous-périmètre redondant.
@@ -71,7 +71,7 @@
   - **Suppression totale** de la liste déroulante de Pack (`data-testid="pack-key-input"`) et du bouton `Activer sur ce périmètre` (`data-testid="save-pack-btn"`).
 - **Cartes du Catalogue (`installed-pack-card-${item.pack_key}`)** — point unique d'activation/désactivation :
   - Affichage des badges de périmètres où le Pack est actuellement actif (`Actif · Plateforme entière`, ou la liste des Directions/Espaces actifs avec retrait direct).
-  - Si le Pack est actif sur `Plateforme entière` (`GLOBAL`) et que l'utilisateur inspecte un sous-périmètre (`Direction · DS3C`), la carte indique clairement : *« Couvert par l'activation Plateforme entière »* et propose le bouton `Désactiver (Plateforme entière)` (`data-testid="deactivate-pack-btn-${item.pack_key}"`) au lieu de permettre une double activation redondante.
+  - Si le Pack est actif sur `Plateforme entière` (`GLOBAL`) et que l'utilisateur inspecte un sous-périmètre (`Direction · CoreEng`), la carte indique clairement : *« Couvert par l'activation Plateforme entière »* et propose le bouton `Désactiver (Plateforme entière)` (`data-testid="deactivate-pack-btn-${item.pack_key}"`) au lieu de permettre une double activation redondante.
   - Sinon, le bouton unique de la carte indique explicitement le périmètre cible :
     - S'il n'est pas actif sur le périmètre sélectionné : **`Activer sur : [Nom du périmètre]`** (`data-testid="activate-pack-btn-${item.pack_key}"`) ;
     - S'il est actif sur le périmètre sélectionné : **`Désactiver sur ce périmètre`** (`data-testid="deactivate-pack-btn-${item.pack_key}"`).
@@ -103,4 +103,3 @@
 ### 3.3 Validation & Procédure de Test (5 Couches `AD-17` + Garde-Fous UX/UI)
 - **Couche 1 — Tests Unitaires & Composants (`Vitest`)** : Validation de l'unicité de la méthode d'activation (`queryByTestId("pack-key-input") === null`, `queryByTestId("save-pack-btn") === null`) et de la déduplication hiérarchique (`Direction · Direction Produit` $\rightarrow$ `Plateforme entière`).
 - **Couches 2 à 5 — Persistance & Contrat** : Contrat JSONB `platform_setup_state` (`packs`) inchangé (`0-diff` OpenAPI) et nettoyage automatique des états déjà en cache ou en base via `deduplicateConfiguredPacks`.
-

@@ -1,7 +1,7 @@
 # Story 20.3 — Suppression du Login Top-Right, Popup « Mon Compte » en Bas à Gauche (Style ChatGPT) & Modale Unifiée « Paramètres » Persistée en PG18
 
 - **Date** : 2026-11-17
-- **Story / Clé Sprint** : `20-3-suppression-login-top-right-popup-mon-compte-bas-gauche-et-modale-parametres-pg18` (`Epic 20`, résout `UX-AUTH-DOUBLE-ICON-01`)
+- **Story / Clé Sprint** : `20-3-suppression-login-top-right-popup-compte-utilisateur-bas-gauche-et-modale-parametres-pg18` (`Epic 20`, résout `UX-AUTH-DOUBLE-ICON-01`)
 - **Capacité(s)** : `CAP-060`, `CAP-063`, `CAP-064`, `CAP-100` (mises à jour dans `docs/product/capabilities.yaml`) — classification : `feature | ux | sécurité`
 - **Auteur / Contexte** : Simplification de la coquille globale suite aux retours visuels sur le doublon entre le contrôle utilisateur en haut à droite (`ShellHeaderAccountControl`) et l'entrée `Mon Compte` en bas à gauche (`ShellSidebarFooter`), au faux sélecteur `Rôle` (`dropdown-hat-selector`) qui provoquait une confusion entre rôle RBAC et casquette métier IA (ex. Martin Pecheur affiché « Responsable d'Équipe »), et à l'absence de persistance PostgreSQL 18 des préférences utilisateur et clés IDE/MCP (`UserPreferencesAndMcpTokenService` en RAM, jeton `"pat_mcp_9a8b7c6d5e4f3a2b1c0d"` codé en dur). Alignement sur le modèle ergonomique ChatGPT en bas à gauche. Couvre `FR-32`, `AD-17`, `AD-19`, `UX-DR1`, `UX-DR2`.
 - **Commits associés** : *(en cours d'implémentation)*

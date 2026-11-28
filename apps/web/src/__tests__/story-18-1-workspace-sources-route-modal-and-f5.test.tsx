@@ -91,7 +91,7 @@ describe("Story 18.1 — Déport des Sources dans /workspaces/$wsId/sources, Mod
         {
           id: "conn-gitlab-1",
           connector_kind: "GITLAB",
-          name: "GitLab Entreprise DS3C",
+          name: "GitLab Entreprise Core",
           base_url: "https://gitlab.corp.internal",
           auth_mode: "SERVICE_SECRET",
           enabled: true,

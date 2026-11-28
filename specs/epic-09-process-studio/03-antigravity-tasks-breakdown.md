@@ -44,7 +44,7 @@ Ce plan fusionne la **simplification des packages (Epic 10)** et le **Process St
      * `skills/` (`qualification-besoin.md`, `redaction-prd-wsjf.md`, `decoupe-us-invest.md`, `diagrammes-mermaid.md`).
      * `gates/` (`det-prd-fields.yaml`, `det-de-14-points.yaml`, `det-invest-dor.yaml`, `hunter-prd-challenger.md`, `hunter-archi-contradicteur.md`, `hunter-us-controller.md`).
      * `workflows/` :
-       * `vsm-mon-compte-idea-to-prod.yaml` (la Chaîne de Valeur complète de 11 étapes, 4 phases, 5 points de passage humains, 8 boucles de retour et opportunités `P1`, `P2`, `P3` extraite de `Workflow agentique 2.html`).
+       * `vsm-portal-core-idea-to-prod.yaml` (la Chaîne de Valeur complète de 11 étapes, 4 phases, 5 points de passage humains, 8 boucles de retour et opportunités `P1`, `P2`, `P3` extraite de `Workflow agentique 2.html`).
        * `wf-01-qualification-prd.yaml` (3 sous-étapes déterministes DBOS).
        * `wf-03-etude-architecture.yaml` (4 sous-étapes déterministes DBOS).
        * `wf-06-decoupe-us.yaml` (5 sous-étapes déterministes DBOS).

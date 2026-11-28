@@ -67,7 +67,7 @@ capabilities:
     title: Exécution passthrough / service principal et Permission Broker (lien Jira pré-rempli)
     fr: [FR-22]
     origin: epic
-    origin_ref: 1-4-exécution-passthrough-service-principal-permission-broker-ia + 17-4-connecteurs-sso-socle-mon-compte-passthrough-et-repli-referent-rag
+    origin_ref: 1-4-exécution-passthrough-service-principal-permission-broker-ia + 17-4-connecteurs-sso-socle-compte-utilisateur-passthrough-et-repli-referent-rag
     status: live
     kind: feature
     uj: [UJ-7, UJ-16]
@@ -418,7 +418,7 @@ capabilities:
     title: Hub Connecteurs (Git, Jira, Confluence, SMTP_MAIL) et gestion des secrets
     fr: [FR-31]
     origin: epic
-    origin_ref: 8-4 + 17-4-connecteurs-sso-socle-mon-compte-passthrough-et-repli-referent-rag + 2026-11-15-politique-authentification-exclusive-2fa-et-isolation-locale
+    origin_ref: 8-4 + 17-4-connecteurs-sso-socle-compte-utilisateur-passthrough-et-repli-referent-rag + 2026-11-15-politique-authentification-exclusive-2fa-et-isolation-locale
     status: live
     kind: feature
     uj: [UJ-15]
@@ -524,7 +524,7 @@ capabilities:
     title: Popup Mon Compte bas-gauche style ChatGPT, modale Paramètres 5 onglets persistée PG18 (/profile, préférences, clés IDE/MCP SHA-256) et alerte mot de passe temporaire
     fr: [FR-32]
     origin: epic
-    origin_ref: 9-4, 20-3, 20-4, 29-6 + 17-4-connecteurs-sso-socle-mon-compte-passthrough-et-repli-referent-rag + 2026-11-14-suppression-org-unit-garde-pg-et-modale-dependances + 2026-11-15-correction-erreur-mot-de-passe-actuel-et-repli-ui-post-modification
+    origin_ref: 9-4, 20-3, 20-4, 29-6 + 17-4-connecteurs-sso-socle-compte-utilisateur-passthrough-et-repli-referent-rag + 2026-11-14-suppression-org-unit-garde-pg-et-modale-dependances + 2026-11-15-correction-erreur-mot-de-passe-actuel-et-repli-ui-post-modification
     status: live
     kind: feature
     uj: [UJ-16]
@@ -687,7 +687,7 @@ capabilities:
     title: Mes Espaces 5 sous-onglets, cascade de localisation d'artefacts, waivers
     fr: [FR-34]
     origin: epic
-    origin_ref: 11-1 + 17-4-connecteurs-sso-socle-mon-compte-passthrough-et-repli-referent-rag + 18-2-moteur-fraicheur-webhooks-outbox-sha256-sonde-24h-et-gouvernance-gitnexus + 28-1 + 28-2 + 28-3 + 28-4 + 29-2 + 29-6
+    origin_ref: 11-1 + 17-4-connecteurs-sso-socle-compte-utilisateur-passthrough-et-repli-referent-rag + 18-2-moteur-fraicheur-webhooks-outbox-sha256-sonde-24h-et-gouvernance-gitnexus + 28-1 + 28-2 + 28-3 + 28-4 + 29-2 + 29-6
     status: live
     kind: feature
     uj: [UJ-9, UJ-18]

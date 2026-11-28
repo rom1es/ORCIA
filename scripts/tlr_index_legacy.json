@@ -149,7 +149,7 @@
     "story": "Story 17.3 (CAP-050, CAP-051)",
     "summary": "Migration Alembic `20261111_1703` (`iam_accounts` + `role_permission_grants.resource_kind` & `INHERITANCE_BLOCK`), domaine pur `iam_accounts.py` + `role_matrix.py`, adaptateur PG18 `sql_iam_accounts.…"
   },
-  "17-4-connecteurs-sso-socle-mon-compte-passthrough-et-repli-referent-rag-tech-lead-report.md": {
+  "17-4-connecteurs-sso-socle-compte-utilisateur-passthrough-et-repli-referent-rag-tech-lead-report.md": {
     "date": "2026-11-11",
     "domain": "Registre Socle `Connecteurs & SSO` (`/api/v1/settings/connectors`, Anti-SSRF `422`, `SecretStatus` Write-Only sans pollution d'Espace), Enrichissement de `👤 Mon Compte` (`Passthrough` `AES-256-GCM` 1 fois par Connecteur + Équipes FinOps) & Synchronisation RAG dans `Mes Espaces › Sources` avec Repli sur Membre Référent (`PAUSED_REFERENT_RENEWAL_REQUIRED`)",
     "story": "Story 17.4 (CAP-003, CAP-054, CAP-063, CAP-080)",
@@ -263,7 +263,7 @@
     "story": "Story 20.2 (CAP-010, CAP-060, CAP-064)",
     "summary": "Migration réversible `20261117_2002` (`4_WORKSPACE` + colonnes de workflow de promotion & `09_reset_db_first_boot.py`), module pur `ontology/permissions.py` + adaptateur PG18 `_internal/sql_ontology_…"
   },
-  "20-3-suppression-login-top-right-popup-mon-compte-bas-gauche-et-modale-parametres-pg18-tech-lead-report.md": {
+  "20-3-suppression-login-top-right-popup-compte-utilisateur-bas-gauche-et-modale-parametres-pg18-tech-lead-report.md": {
     "date": "2026-11-18",
     "domain": "Suppression Login Top-Right, Fin du Faux Sélecteur `Rôle`, Popup « Mon Compte » Bas-Gauche (Style ChatGPT) & Modale Unifiée « Paramètres » 5 Onglets Persistée PG18",
     "story": "Story 20.3 (CAP-060, CAP-063, CAP-064, CAP-100)",
@@ -619,7 +619,7 @@
   },
   "2026-11-15-anti-lastpass-matrice-roles-modale-sync-secops-et-hierarchie-bu-tech-lead-report.md": {
     "date": "2026-11-15",
-    "domain": "Blocage extensions mots de passe (`LastPass`/`1Password`), Modale à la demande de la Matrice des 6 Rôles, Synchronisation RBAC SecOps (`iam_accounts` ↔ `/auth` ↔ `HierarchicalRbacService`) & Hiérarchie visuelle `BGPN` / `StatusBadge` cobalt pastel",
+    "domain": "Blocage extensions mots de passe (`LastPass`/`1Password`), Modale à la demande de la Matrice des 6 Rôles, Synchronisation RBAC SecOps (`iam_accounts` ↔ `/auth` ↔ `HierarchicalRbacService`) & Hiérarchie visuelle `BU Core` / `StatusBadge` cobalt pastel",
     "story": "Correctif & UX IAM/SecOps/BU (CAP-050, CAP-051, CAP-058)",
     "summary": "Champs `type=\"search\"` + `data-lpignore=\"true\"` & garde-fous CSS sur combobox/modales, extraction `IamRoleMatrixReferenceModal` (option A1) et renumérotation section SecOps, jointure SQL `sql_local_a…"
   },

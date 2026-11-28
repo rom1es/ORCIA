@@ -17,7 +17,7 @@ Pour éliminer toute surcharge cognitive (Arbitrage n°3), l'interface sépare n
 
 ```text
 +----------------------------------------------------------------------------------------------------------------------+
-| [ORCIA]  Espace : [ Pack SDLC · Mon Compte v ]   Santé : [● DBOS OK] [● S3 OK]         Rôle : [Archi / Write] [Romain]|
+| [ORCIA]  Espace : [ Pack SDLC · Portal Core v ]   Santé : [● DBOS OK] [● S3 OK]         Rôle : [Archi / Write] [Romain]|
 +----------------------------------------------------------------------------------------------------------------------+
 | [≡] |  MES PROCESSUS & CHAÎNES DE VALEUR                                                  [+ Nouveau Workflow Express]|
 |     |  Explorez la chaîne de valeur de l'équipe ou exécutez directement un workflow agentique unitaire.              |
@@ -25,7 +25,7 @@ Pour éliminer toute surcharge cognitive (Arbitrage n°3), l'interface sépare n
 |  💬 |  +----------------------------------------------------------------------------------------------------------+  |
 |  📁 |  | 🗺️ CHAÎNE DE VALEUR DE L'ÉQUIPE (MACRO-CARTOGRAPHIE VSM)                                                 |  |
 | >🔀 |  |----------------------------------------------------------------------------------------------------------|  |
-|  🤖 |  | De l'idée à la production · Le workflow agentique de Mon Compte (Pack : orcia-pack-sdlc)                 |  |
+|  🤖 |  | De l'idée à la production · Le workflow agentique de Portal Core (Pack : orcia-pack-sdlc)                 |  |
 |  🛡️ |  | 4 Temps · 11 Étapes (dont 6 augmentées par IA) · 5 Points de passage humains ◆ · 8 Boucles de retour ↩   |  |
 |  ⚙️ |  |                                                                                                          |  |
 |     |  |   [01 Funnel]──►[02 En revue]──►◆──►[03 Archi]──►[04 Exigences]──►◆──►[05 Prio]──►[06 US]──►◆──►[08 Dev] |  |
