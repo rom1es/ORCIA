@@ -9,7 +9,7 @@ import {
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import type { TranslationDictionary } from "../i18n/types";
 import { useAuthSessionStore } from "../stores/authSessionStore";
-import { getContextualHelpSectionsForRoute } from "./_contextualHelpSections";
+import { getContextualHelpSectionsForRoute, normalizeCanonicalHelpRoute } from "./_contextualHelpSections";
 
 export interface ShellContextualHelpColumnProps {
   readonly pathname?: string;
@@ -31,6 +31,7 @@ export function ShellContextualHelpColumn({
   onAskAssistant,
 }: ShellContextualHelpColumnProps): React.ReactElement {
   const effectiveRoute = pathname ?? "/cockpit";
+  const canonicalHelpRoute = normalizeCanonicalHelpRoute(effectiveRoute);
   const isAuthenticated = useAuthSessionStore((s) => s.isAuthenticated);
   const roles = useAuthSessionStore((s) => s.roles);
   const readOnlyObserver = useAuthSessionStore((s) => s.readOnlyObserver);
@@ -55,7 +56,7 @@ export function ShellContextualHelpColumn({
       return;
     }
     try {
-      const res = await apiClient.resolveContextualHelp(effectiveRoute, locale, "core");
+      const res = await apiClient.resolveContextualHelp(canonicalHelpRoute, locale, "core");
       if (res && res.active_article) {
         const art = res.active_article;
         setResolvedArticle({
@@ -89,9 +90,9 @@ export function ShellContextualHelpColumn({
         );
       }
     } catch (err: unknown) {
-      console.warn("[contextual-help] fallback to local route guide:", effectiveRoute, err);
+      console.warn("[contextual-help] fallback to local route guide:", canonicalHelpRoute, err);
     }
-  }, [apiClient, effectiveRoute, isAuthenticated, locale]);
+  }, [apiClient, canonicalHelpRoute, isAuthenticated, locale]);
 
   useEffect(() => {
     setResolvedArticle(null);

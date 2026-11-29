@@ -301,11 +301,14 @@ describe("Day-0 Modal Constraint, Login Screen Day-0 Isolation & Settings Bearer
     expect(screen.queryByTestId("topbar-notifications-badge")).toBeNull();
 
     // All navigable entries outside Cockpit (including spaces & help) are uniformly disabled at Day 0
-    for (const key of ["assistant", "processes", "agents", "spaces", "finops", "help"] as const) {
-      const btn = screen.getByTestId(`eight-menu-item-${key}`) as HTMLButtonElement;
+    for (const key of ["organization", "finops", "help"] as const) {
+      const btn = screen.getByTestId(`platform-nav-item-${key}`) as HTMLButtonElement;
       expect(btn.disabled).toBe(true);
       expect(btn.getAttribute("data-disabled-reason")).toBeTruthy();
     }
+    const newSpaceBtn = screen.getByTestId("sidebar-new-space-btn") as HTMLButtonElement;
+    expect(newSpaceBtn.disabled).toBe(true);
+    expect(newSpaceBtn.getAttribute("data-disabled-reason")).toBeTruthy();
 
     // '[' shortcut is ignored while aria-modal dialog is open
     const sidebar = screen.getByTestId("four-zone-sidebar");

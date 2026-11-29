@@ -62,7 +62,8 @@ describe("Story 24.2 (Couche 1b) — /spaces Day-0, 5 Tabs (USER24-BUG-6), DNA/W
       </I18nProvider>,
     );
 
-    expect(await screen.findByTestId("workspaces-cards-empty-state")).toBeDefined();
+    expect(await screen.findByTestId("cockpit-no-workspace-empty-state")).toBeDefined();
+    expect(screen.queryByTestId("workspaces-cards-empty-state")).toBeNull();
     expect(screen.queryByTestId("workspace-dna-and-waivers-section")).toBeNull();
     expect(screen.queryByTestId("workspace-five-tabs-view")).toBeNull();
     expect(screen.queryByTestId("dna-starlark-glossary-view")).toBeNull();
@@ -89,6 +90,7 @@ describe("Story 24.2 (Couche 1b) — /spaces Day-0, 5 Tabs (USER24-BUG-6), DNA/W
     );
 
     // 1. Wait for WorkspaceDnaAndWaiversSection & verify real 5-tab switching (USER24-BUG-6)
+    fireEvent.click(await screen.findByTestId("workspace-tab-OVERVIEW"));
     expect(await screen.findByTestId("workspace-dna-and-waivers-section")).toBeDefined();
     expect(screen.getByTestId("workspace-overview-panel")).toBeDefined();
     expect(screen.queryByTestId("dna-starlark-glossary-view")).toBeNull();
@@ -166,6 +168,8 @@ describe("Story 24.2 (Couche 1b) — /spaces Day-0, 5 Tabs (USER24-BUG-6), DNA/W
         </QueryClientProvider>
       </I18nProvider>,
     );
+
+    fireEvent.click(await screen.findByTestId("workspace-tab-OVERVIEW"));
 
     await waitFor(() => {
       expect(screen.getAllByTestId(/^waiver-item-/).length).toBe(1);

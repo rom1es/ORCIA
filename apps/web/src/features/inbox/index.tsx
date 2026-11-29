@@ -1,5 +1,5 @@
 import { AssistantSpeedSelectorAndStreamView, OrciaDataCard } from "@orcia/ui";
-import React from "react";
+import React, { useCallback } from "react";
 import { useShellNavigation } from "../../components/ShellContainer";
 import { formatI18nTemplate } from "../../i18n";
 import { useAuthSessionStore } from "../../stores/authSessionStore";
@@ -72,6 +72,10 @@ function AssistantInboxFeatureContent() {
       onNavigateAiModels={() => navigateToRoute("/settings/ai-models")}
     />
   ) : null;
+
+  const handlePrefillConsumed = useCallback(() => {
+    setPrefillPrompt(null);
+  }, [setPrefillPrompt]);
 
   const latestTurnInActiveConv =
     activeConversation?.turns[activeConversation.turns.length - 1] ?? null;
@@ -183,7 +187,7 @@ function AssistantInboxFeatureContent() {
           ragCitations={activeRagCitations}
           autocompleteSuggestions={autocompleteSuggestions}
           prefillPrompt={prefillPrompt}
-          onPrefillConsumed={() => setPrefillPrompt(null)}
+          onPrefillConsumed={handlePrefillConsumed}
           activeFolderTitle={activeFolder?.title ?? null}
           activeFolderNotes={activeFolder?.pinnedNotesMarkdown ?? null}
           onClearActiveFolder={() => selectActiveFolderAndPersist("")}

@@ -60,11 +60,16 @@ export async function createWorkspaceViaServer(params: {
   const dict = DICTIONARIES[locale];
   const copy = dict.shellChrome.platformSetupGovernance;
   const teamUnits = orgUnits.filter((u) => u.level === "TEAM");
-  const resolvedOwnerUnit =
-    orgUnits.find((u) => u.id === input.ownerOrgUnitId) ??
-    teamUnits[0] ??
-    orgUnits[orgUnits.length - 1];
-  const ownerOrgUnitId = resolvedOwnerUnit?.id;
+  const resolvedOwnerUnit = input.ownerOrgUnitId
+    ? (teamUnits.find((u) => u.id === input.ownerOrgUnitId) ??
+      orgUnits.find((u) => u.id === input.ownerOrgUnitId))
+    : teamUnits[0];
+  if (!resolvedOwnerUnit && orgUnits.length > 0) {
+    throw new ClientCodedError("ERR_CLIENT_INVALID_PAYLOAD", {
+      detail: "owner_org_unit_id",
+    });
+  }
+  const ownerOrgUnitId = resolvedOwnerUnit?.id ?? input.ownerOrgUnitId;
   const fallbackOwnerName =
     resolvedOwnerUnit?.name ??
     dict.fourZoneShell.doubleSelector?.globalPlatformLabel ??

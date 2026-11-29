@@ -190,9 +190,18 @@ export {
   type UseResponsiveBreakpointResult,
 } from "./hooks/useResponsiveBreakpoint";
 export {
+  OrciaDrawer,
+  type OrciaDrawerProps,
+} from "./primitives/OrciaDrawer";
+export {
+  ORCIA_PLATFORM_MENU_ICON_NAMES,
+  ORCIA_SPACE_MENU_ICON_NAMES,
+} from "./primitives/FourZoneShellTypes";
+export {
   computeDefaultHelpColumnOpen,
   DEFAULT_EIGHT_FIXED_MENU_ENTRIES,
   FourZoneDirectionCShell,
+  type ContextualShellLabels,
   type DoubleScopeSelectorLabels,
   type EightFixedMenuEntrySpec,
   type EightFixedMenuKey,
@@ -200,8 +209,12 @@ export {
   type FourZoneDirectionCShellProps,
   type MobileCompanionBottomTabKey,
   type MobileCompanionTabLabels,
+  type PlatformSectionKey,
   type ScopeOptionItem,
   type ShellBreadcrumbItem,
+  type ShellContextMode,
+  type ShellSpaceSummaryItem,
+  type SpaceSectionKey,
   type UiNotificationCenterItem,
   type UiNotificationCenterItemKind,
   type UnifiedScopeOptionGroup,

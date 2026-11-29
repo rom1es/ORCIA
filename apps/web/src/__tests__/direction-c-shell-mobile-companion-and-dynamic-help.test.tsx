@@ -120,16 +120,12 @@ describe("Direction C 8-Item Shell, Mobile Companion (< 768px), Accostage & Dyna
     expect(screen.queryByTestId("four-zone-sidebar")).toBeNull();
     expect(screen.getByTestId("four-zone-top-header-bar")).toBeDefined();
     expect(screen.getByTestId("mobile-menu-drawer-toggle")).toBeDefined();
-
-    const bottomBar = screen.getByTestId("mobile-bottom-tab-bar");
-    expect(bottomBar).toBeDefined();
-    expect(screen.getByTestId("mobile-companion-tab-cockpit").textContent).toContain("Cockpit");
-    expect(screen.getByTestId("mobile-companion-tab-assistant").textContent).toMatch(
-      /Assistant|Arbitrage/i,
-    );
-    expect(screen.getByTestId("mobile-companion-tab-decisions").textContent).toContain(
-      "Décisions",
-    );
+    expect(screen.queryByTestId("mobile-bottom-tab-bar")).toBeNull();
+    fireEvent.click(screen.getByTestId("mobile-menu-drawer-toggle"));
+    const drawer = await screen.findByTestId("mobile-navigation-drawer");
+    expect(drawer).toBeDefined();
+    expect(drawer.className).toContain("w-[260px]");
+    expect(drawer.className).toContain("max-w-[85vw]");
     expect(screen.queryByTestId("mobile-desktop-recommended-banner")).toBeNull();
     cockpitView.unmount();
 
@@ -151,29 +147,22 @@ describe("Direction C 8-Item Shell, Mobile Companion (< 768px), Accostage & Dyna
     const { router } = await renderAppAtRoute("/cockpit");
 
     const sidebar = await screen.findByTestId("four-zone-sidebar");
-    const menuItems = sidebar.querySelectorAll('[data-testid^="eight-menu-item-"]');
-    expect(menuItems).toHaveLength(9);
-    for (const expectedKey of [
-      "cockpit",
-      "assistant",
-      "processes",
-      "agents",
-      "spaces",
-      "organization",
-      "finops",
-      "configuration",
-      "help",
-    ]) {
-      expect(screen.getByTestId(`eight-menu-item-${expectedKey}`)).toBeDefined();
+    const menuItems = sidebar.querySelectorAll('[data-testid^="platform-nav-item-"]');
+    expect(menuItems).toHaveLength(5);
+    for (const expectedKey of ["cockpit", "organization", "finops", "admin", "help"]) {
+      expect(screen.getByTestId(`platform-nav-item-${expectedKey}`)).toBeDefined();
     }
     expect(screen.queryByTestId("sidebar-brand-logo")).toBeNull();
     expect(screen.queryByTestId("eight-menu-item-activity")).toBeNull();
     expect(screen.queryByTestId("eight-menu-item-glossary")).toBeNull();
 
-    // Unified single workspace selector (Bug 7) — no stacked sidebar-team-bu-selector
-    expect(screen.getByTestId("sidebar-unified-scope-selector")).toBeDefined();
+    // Platform Mode shows My Spaces list without legacy selector / team selector
+    expect(screen.getByTestId("sidebar-spaces-list")).toBeDefined();
+    expect(screen.getByTestId("sidebar-space-item-ws-pay")).toBeDefined();
+    expect(screen.getByTestId("sidebar-new-space-btn")).toBeDefined();
+    expect(screen.queryByTestId("eight-menu-item-cockpit")).toBeNull();
     expect(screen.queryByTestId("sidebar-team-bu-selector")).toBeNull();
-    expect(screen.getByTestId("sidebar-workspace-selector")).toBeDefined();
+    expect(screen.queryByTestId("sidebar-workspace-selector")).toBeNull();
 
     // Clickable [O] ORCIA home link + breadcrumb on /organization (no Configuration parent)
     await act(async () => {
@@ -193,7 +182,7 @@ describe("Direction C 8-Item Shell, Mobile Companion (< 768px), Accostage & Dyna
       await act(async () => {
         await router.navigate({ to: nonCockpitRoute });
       });
-      const cockpitBtn = screen.getByTestId("eight-menu-item-cockpit");
+      const cockpitBtn = screen.getByTestId("platform-nav-item-cockpit");
       expect(cockpitBtn.getAttribute("data-active")).toBe("false");
       expect(cockpitBtn.getAttribute("aria-current")).toBeNull();
     }
@@ -202,7 +191,7 @@ describe("Direction C 8-Item Shell, Mobile Companion (< 768px), Accostage & Dyna
       await router.navigate({ to: "/showcase" });
     });
     expect(screen.getByTestId("orcia-product-showcase-site-view")).toBeDefined();
-    const cockpitOnShowcase = screen.queryByTestId("eight-menu-item-cockpit");
+    const cockpitOnShowcase = screen.queryByTestId("platform-nav-item-cockpit");
     if (cockpitOnShowcase) {
       expect(cockpitOnShowcase.getAttribute("data-active")).toBe("false");
     }

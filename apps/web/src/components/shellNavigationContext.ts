@@ -6,6 +6,9 @@ export interface ShellNavigationContextValue {
   readonly activeMenuKey: EightFixedMenuKey | null;
   readonly activeScopeId: string;
   readonly setActiveScopeId?: (scopeId: string) => void;
+  readonly activeSpacePacksCount?: number;
+  readonly setActiveSpacePacksCount?: (workspaceId: string, count: number | undefined) => void;
+  readonly openNewSpaceModal?: () => void;
   readonly helpColumnOpen: boolean;
   readonly activeHelpSectionId: string | null;
   readonly disabledMenuKeys?: Partial<Record<EightFixedMenuKey, string>>;
@@ -16,8 +19,11 @@ export interface ShellNavigationContextValue {
 export const ShellNavigationContext = createContext<ShellNavigationContextValue>({
   activeModuleKey: "cockpit",
   activeMenuKey: "cockpit",
-  activeScopeId: "scope-global",
+  activeScopeId: "",
   setActiveScopeId: () => undefined,
+  activeSpacePacksCount: undefined,
+  setActiveSpacePacksCount: () => undefined,
+  openNewSpaceModal: () => undefined,
   helpColumnOpen: true,
   activeHelpSectionId: null,
   navigateToRoute: () => undefined,

@@ -61,6 +61,7 @@ const PlatformSetupContext = createContext<PlatformSetupContextValue | null>(nul
 export function PlatformSetupProvider({ children }: { children: React.ReactNode }) {
   const { locale } = useI18n();
   const [isInitialLoading, setIsInitialLoading] = useState<boolean>(() => !isVitest);
+  const [hasHydratedWorkspaces, setHasHydratedWorkspaces] = useState<boolean>(false);
   const [lastSyncError, setLastSyncError] = useState<string | null>(null);
   const [platformAdmin, setPlatformAdmin] = useState<ConfiguredPlatformAdmin | null>(() =>
     readCachedPlatformAdmin(),
@@ -145,6 +146,7 @@ export function PlatformSetupProvider({ children }: { children: React.ReactNode 
     applySnapshotToState,
     resetAllSetupState,
     setIsInitialLoading,
+    setHasHydratedWorkspaces,
     setPlatformAdmin: updatePlatformAdmin,
     setAccostageCounts,
     setLastSyncError,
@@ -226,6 +228,7 @@ export function PlatformSetupProvider({ children }: { children: React.ReactNode 
     <PlatformSetupContext.Provider
       value={{
         isInitialLoading,
+        hasHydratedWorkspaces,
         lastSyncError,
         platformAdmin,
         ...snapshot,

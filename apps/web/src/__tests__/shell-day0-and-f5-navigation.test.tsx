@@ -1,4 +1,4 @@
-import { act, fireEvent, screen, waitFor } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { enDictionary } from "../i18n/locales/en";
 import { frDictionary } from "../i18n/locales/fr";
@@ -24,31 +24,30 @@ describe("@orcia/web Day-0 empty-start, RGAA first-boot modal, and F5 navigation
     expect(screen.getByTestId("accostage-progress-pill").textContent).toBe("0 / 6 complétées");
     expect(screen.getByTestId("cockpit-no-workspace-empty-state")).toBeDefined();
 
-    expect((screen.getByTestId("eight-menu-item-cockpit") as HTMLButtonElement).disabled).toBe(false);
-    expect((screen.getByTestId("eight-menu-item-spaces") as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId("eight-menu-item-configuration") as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId("eight-menu-item-help") as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId("eight-menu-item-assistant") as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId("eight-menu-item-processes") as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId("eight-menu-item-agents") as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId("eight-menu-item-finops") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("platform-nav-item-cockpit") as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByTestId("platform-nav-item-organization") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("platform-nav-item-finops") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("platform-nav-item-help") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("platform-nav-item-admin") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("sidebar-new-space-btn") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.queryByTestId("eight-menu-item-cockpit")).toBeNull();
+    expect(screen.queryByTestId("sidebar-workspace-selector")).toBeNull();
 
     expect(screen.queryByTestId("shell-locale-toggle")).toBeNull();
     expect(screen.queryByTestId("sidebar-pack-selector")).toBeNull();
   });
 
-  it("renders the 4-Zone Direction C Shell with 8 fixed menu entries, StreamlinedCockpitView, and Day 0 Accostage Banner (Story 12.1)", async () => {
+  it("renders the 4-Zone Contextual Platform Shell with StreamlinedCockpitView and Day 0 Accostage Banner (Story 12.1 / 33.1)", async () => {
     await renderOrciaRoute("/cockpit");
 
     expect(screen.getByTestId("four-zone-direction-c-shell")).toBeDefined();
-    expect(screen.getByTestId("eight-menu-item-cockpit")).toBeDefined();
-    expect(screen.getByTestId("eight-menu-item-assistant")).toBeDefined();
-    expect(screen.getByTestId("eight-menu-item-spaces")).toBeDefined();
-    expect(screen.getByTestId("eight-menu-item-processes")).toBeDefined();
-    expect(screen.getByTestId("eight-menu-item-agents")).toBeDefined();
-    expect(screen.getByTestId("eight-menu-item-finops")).toBeDefined();
-    expect(screen.getByTestId("eight-menu-item-configuration")).toBeDefined();
-    expect(screen.getByTestId("eight-menu-item-help")).toBeDefined();
+    expect(screen.getByTestId("sidebar-platform-mode")).toBeDefined();
+    expect(screen.getByTestId("platform-nav-item-cockpit")).toBeDefined();
+    expect(screen.getByTestId("platform-nav-item-organization")).toBeDefined();
+    expect(screen.getByTestId("platform-nav-item-finops")).toBeDefined();
+    expect(screen.getByTestId("platform-nav-item-help")).toBeDefined();
+    expect(screen.getByTestId("sidebar-spaces-list")).toBeDefined();
+    expect(screen.getByTestId("sidebar-new-space-btn")).toBeDefined();
     expect(screen.getByTestId("progressive-day0-accostage-banner")).toBeDefined();
     expect(screen.getByTestId("streamlined-cockpit-view")).toBeDefined();
   });
@@ -123,18 +122,15 @@ describe("@orcia/web Day-0 empty-start, RGAA first-boot modal, and F5 navigation
     fireEvent.change(screen.getByTestId("llm-primary-model-input"), { target: { value: "claude-3-7-sonnet-persist" } });
     fireEvent.click(screen.getByTestId("save-llm-tier-btn"));
     await waitFor(() => {
-      expect((screen.getByTestId("eight-menu-item-assistant") as HTMLButtonElement).disabled).toBe(false);
+      expect((screen.getByTestId("platform-nav-item-finops") as HTMLButtonElement).disabled).toBe(false);
     });
 
-    fireEvent.click(screen.getByTestId("eight-menu-item-organization"));
-    await createOrgUnitViaModal({ name: "Direction Persistance", expectedRowTestId: "org-unit-row-org-1" });
+    fireEvent.click(screen.getByTestId("platform-nav-item-organization"));
+    await createOrgUnitViaModal({ name: "Direction Persistance", level: "TEAM", expectedRowTestId: "org-unit-row-org-1" });
 
-    await act(async () => {
-      await firstRender.router.navigate({ to: "/workspaces" });
-    });
     await createWorkspaceViaModal({ name: "Espace Survie F5" });
     await waitFor(() => {
-      expect((screen.getByTestId("eight-menu-item-finops") as HTMLButtonElement).disabled).toBe(false);
+      expect((screen.getByTestId("space-nav-item-assistant") as HTMLButtonElement).disabled).toBe(false);
     });
 
     firstRender.unmount();
@@ -142,14 +138,28 @@ describe("@orcia/web Day-0 empty-start, RGAA first-boot modal, and F5 navigation
 
     expect(screen.queryByTestId("first-boot-admin-setup-modal")).toBeNull();
     expect(screen.getByTestId("sidebar-open-my-account-btn").textContent).toContain("Romain Persistant");
-    await waitFor(() => {
-      expect((screen.getByTestId("eight-menu-item-assistant") as HTMLButtonElement).disabled).toBe(false);
-    });
-    expect((screen.getByTestId("eight-menu-item-agents") as HTMLButtonElement).disabled).toBe(false);
-    expect((screen.getByTestId("eight-menu-item-processes") as HTMLButtonElement).disabled).toBe(false);
-    expect((screen.getByTestId("eight-menu-item-finops") as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByTestId("platform-nav-item-finops") as HTMLButtonElement).disabled).toBe(false);
     expect(screen.queryByTestId("onboarding-progress-badge")).toBeNull();
-    expect(screen.getByTestId("accostage-progress-pill").textContent).toBe("4 / 6 complétées");
+    await waitFor(() => {
+      expect(screen.getByTestId("accostage-progress-pill").textContent).toBe("4 / 6 complétées");
+    });
+    const spacesList = await screen.findByTestId("sidebar-spaces-list");
+    expect(screen.getByTestId("topbar-breadcrumb").textContent).not.toContain("Espace Survie F5");
+    expect(screen.getByTestId("topbar-breadcrumb").textContent).toContain("Cockpit");
+    const spaceBtn = await within(spacesList).findByText("Espace Survie F5");
+    fireEvent.click(spaceBtn);
+    expect((await screen.findByTestId("space-nav-item-assistant") as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByTestId("space-nav-item-agents") as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByTestId("space-nav-item-processes") as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByTestId("space-nav-item-reviews") as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByTestId("space-nav-item-deliverables") as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByTestId("space-nav-item-sources") as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByTestId("space-nav-item-glossary") as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByTestId("space-nav-item-packs") as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByTestId("space-nav-item-settings") as HTMLButtonElement).disabled).toBe(false);
+    expect(screen.getByTestId("sidebar-space-mode")).toBeDefined();
+    expect(screen.getByTestId("sidebar-back-to-platform-btn")).toBeDefined();
+    expect(screen.getByTestId("topbar-breadcrumb").textContent).toContain("Espace Survie F5");
   });
 
   it("displays Notification Center setup alerts, clears disabled-button alert badges after LLM configuration, and validates team member org modal", async () => {
@@ -158,13 +168,7 @@ describe("@orcia/web Day-0 empty-start, RGAA first-boot modal, and F5 navigation
     expect(screen.getByTestId("disabled-button-alert-tooltip-first-boot-admin-submit-btn").getAttribute("role")).toBe("tooltip");
     await completeFirstBootAdminModal({ name: "Romain Admin", email: "romain@orcia.fr", password: "Secret123456!" }); // pragma: allowlist secret
 
-    const assistantMenuBtn = screen.getByTestId("eight-menu-item-assistant") as HTMLButtonElement;
-    expect(assistantMenuBtn.disabled).toBe(true);
-    expect(screen.getByTestId("disabled-button-alert-icon-eight-menu-item-assistant")).toBeDefined();
-    expect(screen.getByTestId("disabled-button-alert-icon-eight-menu-item-agents")).toBeDefined();
-    expect(screen.getByTestId("disabled-button-alert-icon-eight-menu-item-processes")).toBeDefined();
-
-    fireEvent.click(screen.getByTestId("eight-menu-item-configuration"));
+    fireEvent.click(screen.getByTestId("platform-nav-item-admin"));
     fireEvent.click(await screen.findByTestId("settings-tab-iam"));
     fireEvent.click(screen.getByTestId("iam-secops-drawer-toggle"));
     fireEvent.click(screen.getByTestId("rbac-verb-checkbox-execute"));
@@ -175,7 +179,7 @@ describe("@orcia/web Day-0 empty-start, RGAA first-boot modal, and F5 navigation
     expect((screen.getByTestId("create-rbac-grant-btn") as HTMLButtonElement).disabled).toBe(false);
     expect(screen.queryByTestId("disabled-button-alert-icon-create-rbac-grant-btn")).toBeNull();
 
-    fireEvent.click(screen.getByTestId("eight-menu-item-organization"));
+    fireEvent.click(screen.getByTestId("platform-nav-item-organization"));
     await createOrgUnitViaModal({ name: "Direction Tech", expectedRowTestId: "org-unit-row-org-1" });
     await createOrgUnitViaModal({ name: "Équipe Plateforme", level: "TEAM", expectedRowTestId: "org-unit-row-org-2" });
     expect(screen.getByTestId("org-unit-row-org-2").textContent).toContain("ÉQUIPE");
@@ -189,37 +193,33 @@ describe("@orcia/web Day-0 empty-start, RGAA first-boot modal, and F5 navigation
     expect(screen.getByTestId("notifications-vs-activity-log-box").textContent).toContain("Journal d'Activité");
     fireEvent.click(screen.getByTestId("topbar-notifications-close"));
 
-    fireEvent.click(screen.getByTestId("eight-menu-item-configuration"));
+    fireEvent.click(screen.getByTestId("platform-nav-item-admin"));
     fireEvent.click(await screen.findByTestId("settings-tab-models"));
     fireEvent.change(screen.getByTestId("llm-primary-model-input"), { target: { value: "claude-3-7-sonnet" } });
     fireEvent.change(screen.getByTestId("llm-api-key-input"), { target: { value: "sk-ant-test" } });
     fireEvent.click(screen.getByTestId("save-llm-tier-btn"));
 
-    await waitFor(() => { expect(assistantMenuBtn.disabled).toBe(false); });
-    expect(screen.queryByTestId("disabled-button-alert-icon-eight-menu-item-assistant")).toBeNull();
-    expect(screen.queryByTestId("disabled-button-alert-tooltip-eight-menu-item-assistant")).toBeNull();
+    await waitFor(() => {
+      expect((screen.getByTestId("platform-nav-item-finops") as HTMLButtonElement).disabled).toBe(false);
+      expect((screen.getByTestId("sidebar-new-space-btn") as HTMLButtonElement).disabled).toBe(false);
+    });
   });
 
   it("renders Day-0 shell in English locale and allows cancelling clean First-Boot Admin Setup Modal via Annuler button", () => {
     const { unmount } = renderShellModule("cockpit", "en");
     expect(screen.getByTestId("first-boot-admin-setup-modal")).toBeDefined();
     expect(screen.getByTestId("accostage-progress-pill").textContent).toBe("0 of 6 completed");
-    expect(screen.getByTestId("eight-menu-item-cockpit").textContent).toContain("Cockpit");
-    expect(screen.getByTestId("eight-menu-item-spaces").textContent).toContain("My Spaces");
-    expect(screen.getByTestId("eight-menu-item-configuration").textContent).toContain("Administration");
-    expect(screen.getByTestId("eight-menu-item-help").textContent).toContain("Help");
-    expect(screen.getByTestId("eight-menu-item-assistant").textContent).toContain("My Assistant");
-    expect(screen.getByTestId("eight-menu-item-processes").textContent).toContain("My Processes");
-    expect(screen.getByTestId("eight-menu-item-agents").textContent).toContain("My Agents");
-    expect(screen.getByTestId("eight-menu-item-finops").textContent).toContain("FinOps");
-    expect((screen.getByTestId("eight-menu-item-cockpit") as HTMLButtonElement).disabled).toBe(false);
-    expect((screen.getByTestId("eight-menu-item-spaces") as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId("eight-menu-item-configuration") as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId("eight-menu-item-help") as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId("eight-menu-item-assistant") as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId("eight-menu-item-processes") as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId("eight-menu-item-agents") as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByTestId("eight-menu-item-finops") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("platform-nav-item-cockpit").textContent).toContain("Cockpit");
+    expect(screen.getByTestId("platform-nav-item-organization").textContent).toContain("My Organization");
+    expect(screen.getByTestId("platform-nav-item-finops").textContent).toContain("FinOps");
+    expect(screen.getByTestId("platform-nav-item-help").textContent).toContain("Help");
+    expect(screen.getByTestId("sidebar-platform-mode").textContent).toContain("My Spaces");
+    expect((screen.getByTestId("platform-nav-item-admin") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("platform-nav-item-cockpit") as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByTestId("platform-nav-item-organization") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("platform-nav-item-finops") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("platform-nav-item-help") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("sidebar-new-space-btn") as HTMLButtonElement).disabled).toBe(true);
 
     expect(screen.queryByTestId("first-boot-admin-cancel-btn")).toBeNull();
     expect(screen.getByTestId("first-boot-admin-mandatory-badge")).toBeDefined();

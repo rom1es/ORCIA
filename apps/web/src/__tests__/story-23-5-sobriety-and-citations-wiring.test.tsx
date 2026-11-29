@@ -146,6 +146,9 @@ describe("Story 23.5 — Cockpit sobriety, ModuleWorkspaceView inbox headerless,
     expect(screen.getByTestId("module-uri-badge-ontology")).toBeTruthy();
 
     await router.navigate({ to: "/inbox" });
+    expect(await screen.findByTestId("module-view-gates")).toBeTruthy();
+    expect(screen.queryByTestId("module-uri-badge-inbox")).toBeNull();
+    await router.navigate({ to: "/spaces/$workspaceId/assistant", params: { workspaceId: WS_ID } });
     expect(await screen.findByTestId("module-view-inbox")).toBeTruthy();
     expect(screen.queryByTestId("module-uri-badge-inbox")).toBeNull();
   });
@@ -294,7 +297,7 @@ describe("Story 23.5 — Cockpit sobriety, ModuleWorkspaceView inbox headerless,
       },
     ];
 
-    await mountAppAt("/assistant");
+    await mountAppAt(`/spaces/${WS_ID}/assistant`);
 
     const wrapper = await screen.findByTestId("assistant-citations-card-wrapper");
     expect(wrapper).toBeTruthy();
@@ -305,7 +308,7 @@ describe("Story 23.5 — Cockpit sobriety, ModuleWorkspaceView inbox headerless,
 
   it("handles orcia:assistant-prefill event when InboxFeaturePanel is already mounted on /assistant", async () => {
     seedAdminSession(false);
-    await mountAppAt("/assistant");
+    await mountAppAt(`/spaces/${WS_ID}/assistant`);
 
     const input = (await screen.findByTestId(
       "assistant-three-speed-input",
@@ -319,7 +322,7 @@ describe("Story 23.5 — Cockpit sobriety, ModuleWorkspaceView inbox headerless,
     });
   });
 
-  it("renders 'ORCIA > [Équipe] > Module' breadcrumb in topbar and omits redundant global label", async () => {
+  it("renders 'ORCIA > <Screen>' on Platform Mode and 'ORCIA > [Team] > <Space> > <Section>' in Space Mode", async () => {
     seedAdminSession(false);
     const { router } = await mountAppAt("/cockpit");
 
@@ -327,22 +330,26 @@ describe("Story 23.5 — Cockpit sobriety, ModuleWorkspaceView inbox headerless,
     expect(breadcrumb.textContent).toContain("ORCIA");
     expect(breadcrumb.textContent).toContain("Cockpit");
     expect(breadcrumb.textContent).not.toContain("Plateforme Globale ORCIA");
+    expect(breadcrumb.textContent).not.toContain("Équipe Socle");
 
-    // Select the workspace scope in sidebar to surface the active team in the breadcrumb
-    const wsSelect = (await screen.findByTestId("sidebar-workspace-selector")) as HTMLSelectElement;
-    fireEvent.change(wsSelect, { target: { value: WS_ID } });
+    // Click into Space from Platform Mode My Spaces list -> enters Space Mode & surfaces Team + Space + Section
+    const spaceBtn = await screen.findByTestId(`sidebar-space-item-${WS_ID}`);
+    fireEvent.click(spaceBtn);
 
-    await waitFor(() => {
-      expect(screen.getByTestId("topbar-breadcrumb").textContent).toContain("Équipe Socle");
-      expect(screen.getByTestId("topbar-breadcrumb").textContent).toContain("Cockpit");
-    });
-
-    await router.navigate({ to: "/spaces" });
     await waitFor(() => {
       const updated = screen.getByTestId("topbar-breadcrumb").textContent ?? "";
       expect(updated).toContain("ORCIA");
       expect(updated).toContain("Équipe Socle");
-      expect(updated).toContain("Mes Espaces");
+      expect(updated).toContain("Espace Socle 23.5");
+    });
+
+    await router.navigate({ to: "/spaces/$workspaceId/settings", params: { workspaceId: WS_ID } });
+    await waitFor(() => {
+      const updated = screen.getByTestId("topbar-breadcrumb").textContent ?? "";
+      expect(updated).toContain("ORCIA");
+      expect(updated).toContain("Équipe Socle");
+      expect(updated).toContain("Espace Socle 23.5");
+      expect(updated).toContain("Paramètres");
     });
   });
 });

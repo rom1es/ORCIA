@@ -70,9 +70,11 @@ async def enforce_workspace_packs_access(
     if ws.ui_visibility_mode == "PRIVATE_USER" and (
         ws.personal_owner_user_id is None or str(ws.personal_owner_user_id) != str(user.id)
     ):
-        raise ScopeAccessDeniedError(instance=path)
+        raise ResourceNotFoundError(instance=path)
     access = auth_svc.evaluator.resolve_workspace_access(user, ws.id)
     if access is None:
+        if ws.visibility_mode == "CONFIDENTIAL_RESTRICTED":
+            raise ResourceNotFoundError(instance=path)
         raise ScopeAccessDeniedError(instance=path)
     if require_write and access.access_mode == "READ_ONLY_OBSERVER":
         raise ObserverModeReadOnlyError(instance=path)

@@ -44,6 +44,11 @@ import {
   SHELL_NOTIFICATIONS_EN,
 } from "./shell_notifications_labels_en";
 import { SHELL_AND_SEARCH_EN_LABELS } from "./shell_and_search_labels";
+import {
+  CREATE_SPACE_MODAL_EN_LABELS,
+  SPACE_PACKS_HEADER_EN_LABELS,
+  SPACE_ROUTE_GUARD_EN_LABELS,
+} from "./shell_space_mode_labels";
 import { SHOWCASE_LABELS_EN } from "./showcase_labels_en";
 import { WORKFLOW_TRIGGERS_EN_LABELS } from "./workflow_triggers_labels";
 
@@ -92,4 +97,7 @@ export const enDictionary: TranslationDictionary = {
   profileOverview: PROFILE_OVERVIEW_EN_LABELS,
   roleDisplayLabels: ROLE_DISPLAY_LABELS_EN,
   tempPasswordModal: TEMP_PASSWORD_MODAL_EN,
+  spaceRouteGuard: SPACE_ROUTE_GUARD_EN_LABELS,
+  createSpaceModal: CREATE_SPACE_MODAL_EN_LABELS,
+  spacePacksHeader: SPACE_PACKS_HEADER_EN_LABELS,
 };

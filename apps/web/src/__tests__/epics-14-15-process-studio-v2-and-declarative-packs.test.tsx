@@ -77,6 +77,21 @@ describe("Epics 14 & 15 — ORCIA Process Studio v2, Interactive VSM & Declarati
   });
 
   it("TASK-06 & TASK-07: navigates from ProcessesHubPage (/processes) to Interactive 11-Step VSM (/processes/vsm/$vsmId) and inspects the 6-tab StepDetailSheet", async () => {
+    seedVitestPlatformSetupState({
+      workspaces: [
+        {
+          workspaceId: "0195f000-0000-7000-8000-000000000311",
+          slug: "ws-equipe-alpha",
+          name: "Espace Équipe Alpha",
+          ownerOrgUnitId: "0192c4e0-0000-7000-8000-000000000101",
+          ownerOrgUnitName: "Direction Technique",
+          visibilityMode: "STANDARD",
+          lifecyclePhase: "BUILD",
+          accessMode: "CONTRIBUTOR_ACTION_REQUIRED",
+          finopsCostUsd: 0,
+        },
+      ],
+    });
     const queryClient = createOrciaQueryClient();
     const history = createMemoryHistory({ initialEntries: ["/processes"] });
     const router = createOrciaRouter({ queryClient, history });
@@ -90,7 +105,7 @@ describe("Epics 14 & 15 — ORCIA Process Studio v2, Interactive VSM & Declarati
       </I18nProvider>,
     );
 
-    expect(screen.getByTestId("processes-hub-v2-page")).toBeDefined();
+    expect(await screen.findByTestId("processes-hub-v2-page")).toBeDefined();
     expect(await screen.findByTestId("bounded-workflow-card-wf-01-qualification-prd")).toBeDefined();
     expect(screen.getByTestId("bounded-workflow-card-wf-08-dev-external-gate")).toBeDefined();
 
@@ -108,7 +123,8 @@ describe("Epics 14 & 15 — ORCIA Process Studio v2, Interactive VSM & Declarati
     expect(await screen.findByTestId("process-run-focus-review-page")).toBeDefined();
     fireEvent.click(screen.getByTestId("focus-review-back-to-processes-btn"));
     expect(await screen.findByTestId("processes-hub-v2-page")).toBeDefined();
-    fireEvent.click(screen.getByTestId("processes-tab-catalog"));
+    fireEvent.click(await screen.findByTestId("processes-tab-catalog"));
+    await screen.findByTestId("bounded-workflow-card-wf-08-dev-external-gate");
 
     // Filter by External Delegated Gate
     fireEvent.click(screen.getByTestId("workflows-hub-filter-external_delegated"));

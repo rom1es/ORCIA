@@ -112,10 +112,6 @@ describe("Story 29.2 — Scoped PATCH /api/v1/workspaces/{id}, Rollback & Single
     seedTeamLeadWorkspaces();
     const view = await mountWorkspaces("fr");
 
-    const switcher = (await screen.findByTestId(
-      "sidebar-workspace-selector",
-    )) as HTMLSelectElement;
-    fireEvent.change(switcher, { target: { value: WS_TEAM_ID } });
     await waitFor(() => {
       expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Projet Rouge Gorge");
     });
@@ -163,6 +159,11 @@ describe("Story 29.2 — Scoped PATCH /api/v1/workspaces/{id}, Rollback & Single
 
     const view = await mountWorkspaces("fr");
     await waitFor(() => {
+      expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Projet Rouge Gorge");
+    });
+    fireEvent.click(screen.getByTestId("sidebar-space-switcher-trigger"));
+    fireEvent.click(await screen.findByTestId(`space-switcher-option-${WS_PERSONAL_ID}`));
+    await waitFor(() => {
       expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Espace personnel — Rouge Gorge");
     });
     fireEvent.click(screen.getByTestId("workspace-tab-MEMBERS_TEAM"));
@@ -170,7 +171,8 @@ describe("Story 29.2 — Scoped PATCH /api/v1/workspaces/{id}, Rollback & Single
     expect(personalSelect.disabled).toBe(true);
     expect(personalSelect.value).toBe("PRIVATE_USER");
 
-    fireEvent.change(screen.getByTestId("sidebar-workspace-selector"), { target: { value: WS_TEAM_ID } });
+    fireEvent.click(screen.getByTestId("sidebar-space-switcher-trigger"));
+    fireEvent.click(await screen.findByTestId(`space-switcher-option-${WS_TEAM_ID}`));
     await waitFor(() => {
       expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Projet Rouge Gorge");
     });
@@ -210,7 +212,6 @@ describe("Story 29.2 — Scoped PATCH /api/v1/workspaces/{id}, Rollback & Single
     });
 
     const view = await mountWorkspaces("en");
-    fireEvent.change(await screen.findByTestId("sidebar-workspace-selector"), { target: { value: WS_TEAM_ID } });
     await waitFor(() => {
       expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Projet Rouge Gorge");
     });
@@ -230,7 +231,19 @@ describe("Story 29.2 — Scoped PATCH /api/v1/workspaces/{id}, Rollback & Single
 
   it("persists POST create + PATCH visibility in Tab 5 across cold storage clear and remount (F5)", async () => {
     seedVitestPlatformSetupState(
-      { org_units: [] },
+      {
+        org_units: [
+          {
+            id: TEAM_ID,
+            name: "Équipe Rouge Gorge",
+            slug: "equipe-rouge-gorge",
+            kind: "TEAM",
+            level: "TEAM",
+            parentId: null,
+            billingEnabled: true,
+          },
+        ],
+      },
       { email: "admin@orcia.fr", displayName: "Admin", roles: ["PLATFORM_ADMIN"] },
     );
     useAuthSessionStore.setState({
@@ -244,21 +257,19 @@ describe("Story 29.2 — Scoped PATCH /api/v1/workspaces/{id}, Rollback & Single
     });
 
     const firstView = await mountWorkspaces("fr");
-    fireEvent.click(await screen.findByTestId("toggle-create-workspace-form-btn"));
-    fireEvent.change(await screen.findByTestId("workspace-name-input"), {
+    fireEvent.click(await screen.findByTestId("sidebar-new-space-btn"));
+    fireEvent.change(await screen.findByTestId("create-space-name-input"), {
       target: { value: "Espace Persistant" },
     });
-    fireEvent.change(screen.getByTestId("workspace-slug-input"), {
-      target: { value: "espace-persistant" },
-    });
-    fireEvent.click(screen.getByTestId("create-workspace-submit-btn"));
+    fireEvent.click(screen.getByTestId("create-space-submit-btn"));
 
+    fireEvent.click(await screen.findByTestId("space-nav-item-settings"));
     await waitFor(() => {
       expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Espace Persistant");
     });
 
-    const sidebarSelector = screen.getByTestId("sidebar-workspace-selector") as HTMLSelectElement;
-    const wsId = sidebarSelector.value;
+    const createdBadge = document.querySelector('[data-testid^="workspace-visibility-badge-"]');
+    const wsId = createdBadge!.getAttribute("data-testid")!.replace("workspace-visibility-badge-", "");
     fireEvent.click(screen.getByTestId("workspace-tab-MEMBERS_TEAM"));
     fireEvent.change(await screen.findByTestId(`workspace-card-visibility-select-${wsId}`), {
       target: { value: "CONFIDENTIAL_RESTRICTED" },
@@ -270,7 +281,7 @@ describe("Story 29.2 — Scoped PATCH /api/v1/workspaces/{id}, Rollback & Single
     });
 
     await waitFor(() => {
-      expect(screen.queryByTestId("create-workspace-form")).toBeNull();
+      expect(screen.queryByTestId("create-workspace-modal")).toBeNull();
     });
     firstView.unmount();
     writeCachedPlatformSetupState(null);

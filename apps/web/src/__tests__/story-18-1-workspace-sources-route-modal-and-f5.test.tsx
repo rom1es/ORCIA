@@ -145,7 +145,8 @@ describe("Story 18.1 — Déport des Sources dans /workspaces/$wsId/sources, Mod
       expect(screen.queryByTestId("workspace-sources-breadcrumb")).toBeNull();
       const breadcrumb = screen.getByTestId("topbar-breadcrumb");
       expect(breadcrumb).toBeDefined();
-      expect(breadcrumb.textContent).toContain("Mes Espaces");
+      expect(breadcrumb.textContent).toContain("Architecture");
+      expect(breadcrumb.textContent).toContain("Espace Architecture & Core");
       expect(breadcrumb.textContent).toContain("Sources");
     });
 

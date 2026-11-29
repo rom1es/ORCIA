@@ -31,6 +31,7 @@ export interface FourZoneTopHeaderSectionProps {
   readonly onToggleNotifications: () => void;
   readonly effectiveNotificationCount: number;
   readonly labels: FourZoneDirectionCShellLabels;
+  readonly hideLegacyWorkspaceSelector?: boolean;
 }
 
 export function FourZoneTopHeaderSection({
@@ -57,6 +58,7 @@ export function FourZoneTopHeaderSection({
   onToggleNotifications,
   effectiveNotificationCount,
   labels,
+  hideLegacyWorkspaceSelector = false,
 }: FourZoneTopHeaderSectionProps): React.ReactElement {
   const brandName = labels.brandName ?? "ORCIA";
   const trailingBreadcrumbItems = breadcrumbItems.filter(
@@ -68,7 +70,7 @@ export function FourZoneTopHeaderSection({
       data-testid="four-zone-top-header-bar"
       className={`flex shrink-0 flex-nowrap items-center justify-between border-b min-w-0 ${isMobile ? "gap-1.5 px-2.5" : "gap-3 px-4"}`}
       style={{
-        height: "52px",
+        height: "var(--topbar-height, 56px)",
         backgroundColor: "var(--color-bg-surface)",
         borderColor: "var(--color-border-subtle)",
       }}
@@ -155,19 +157,21 @@ export function FourZoneTopHeaderSection({
           })}
         </nav>
 
-        <FourZoneTopHeaderWorkspaceSelector
-          isMobile={isMobile}
-          railCollapsed={railCollapsed}
-          activeWorkspaceName={activeWorkspaceName}
-          activeScopeId={activeScopeId}
-          workspaceOptions={workspaceOptions}
-          workspaceDropdownOpen={workspaceDropdownOpen}
-          onToggleWorkspaceDropdown={onToggleWorkspaceDropdown}
-          onCloseWorkspaceDropdown={onCloseWorkspaceDropdown}
-          onOpenWorkspaceSwitcher={onOpenWorkspaceSwitcher}
-          onSelectWorkspace={onSelectWorkspace}
-          labels={labels}
-        />
+        {!hideLegacyWorkspaceSelector && (
+          <FourZoneTopHeaderWorkspaceSelector
+            isMobile={isMobile}
+            railCollapsed={railCollapsed}
+            activeWorkspaceName={activeWorkspaceName}
+            activeScopeId={activeScopeId}
+            workspaceOptions={workspaceOptions}
+            workspaceDropdownOpen={workspaceDropdownOpen}
+            onToggleWorkspaceDropdown={onToggleWorkspaceDropdown}
+            onCloseWorkspaceDropdown={onCloseWorkspaceDropdown}
+            onOpenWorkspaceSwitcher={onOpenWorkspaceSwitcher}
+            onSelectWorkspace={onSelectWorkspace}
+            labels={labels}
+          />
+        )}
       </div>
 
       <button

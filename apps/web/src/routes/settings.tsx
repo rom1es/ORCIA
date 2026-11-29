@@ -28,7 +28,7 @@ import { SettingsSecondaryTabsSection } from "./SettingsSecondaryTabsSection";
 
 export type SettingsSectionTab = SettingsTabKey;
 
-const VALID_SETTINGS_TABS: readonly string[] = [
+export const VALID_SETTINGS_TABS: readonly string[] = [
   "iam",
   "authentication",
   "models",
@@ -80,6 +80,9 @@ export function SettingsHubView({ initialTab }: SettingsHubViewProps = {}) {
   const [activeTab, setActiveTab] = useState<SettingsSectionTab>(() =>
     resolveInitialSettingsTab(initialTab),
   );
+  useEffect(() => {
+    setActiveTab(resolveInitialSettingsTab(initialTab));
+  }, [initialTab]);
   const effectiveTab: SettingsSectionTab | null =
     access.visibleTabs.length === 0
       ? null

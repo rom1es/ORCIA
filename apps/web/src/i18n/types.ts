@@ -56,6 +56,11 @@ import type {
   ShellNotificationsDictionary,
 } from "./locales/shell_notifications_labels";
 import type { ShellAndSearchDictionarySection } from "./locales/shell_and_search_labels";
+import type {
+  CreateSpaceModalLabels,
+  SpacePacksPageHeaderLabels,
+  SpaceRouteGuardLabels,
+} from "./locales/shell_space_mode_labels";
 import type { ShowcasePublicDictionary } from "./locales/showcase_labels";
 import type { WorkflowTriggersStudioCopy } from "./locales/workflow_triggers_labels";
 
@@ -141,5 +146,8 @@ export interface TranslationDictionary
   profileOverview: UserProfileOverviewLabels;
   roleDisplayLabels: RoleDisplayLabels;
   tempPasswordModal: TemporaryPasswordInvitationModalLabels;
+  spaceRouteGuard: SpaceRouteGuardLabels;
+  createSpaceModal: CreateSpaceModalLabels;
+  spacePacksHeader: SpacePacksPageHeaderLabels;
   modulePages: Record<UiModuleKey, ModulePageCopy>;
 }

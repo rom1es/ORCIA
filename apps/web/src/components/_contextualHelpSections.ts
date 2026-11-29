@@ -8,6 +8,7 @@ import {
   CONFIGURATION_SECTIONS_FR,
   SECTIONS_BY_ROUTE_FR,
 } from "../i18n/locales/contextual_help_sections_fr";
+import { parseSpaceRouteFromPathname } from "./sessionLastVisitedSpace";
 
 export {
   CONFIGURATION_SECTIONS_EN,
@@ -18,6 +19,25 @@ export {
 
 export function normalizeCanonicalHelpRoute(pathname: string | undefined): string {
   const clean = (pathname ?? "/cockpit").split("?")[0]?.split("#")[0]?.trim() || "/cockpit";
+  const spaceRoute = parseSpaceRouteFromPathname(clean);
+  if (spaceRoute) {
+    switch (spaceRoute.section) {
+      case "assistant":
+        return "/assistant";
+      case "reviews":
+        return "/inbox";
+      case "processes":
+        return "/processes";
+      case "agents":
+        return "/agents";
+      case "glossary":
+        return "/ontology";
+      case "packs":
+        return "/settings/packs";
+      default:
+        return "/spaces";
+    }
+  }
   if (clean === "/" || clean.startsWith("/cockpit")) return "/cockpit";
   if (clean.startsWith("/inbox")) return "/inbox";
   if (clean.startsWith("/assistant")) return "/assistant";
@@ -32,6 +52,7 @@ export function normalizeCanonicalHelpRoute(pathname: string | undefined): strin
   if (clean.startsWith("/settings/packs")) return "/settings/packs";
   if (clean.startsWith("/organization")) return "/organization";
   if (
+    clean.startsWith("/admin") ||
     clean.startsWith("/settings") ||
     clean.startsWith("/configuration") ||
     clean.startsWith("/bootstrap")

@@ -6,6 +6,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-libra
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { clearPlatformSetupStorage } from "../components/platformSetupStorageHelpers";
+import { clearLastVisitedWorkspaceId } from "../components/sessionLastVisitedSpace";
 import { clearSavedActiveScopeId } from "../components/useShellContainerState";
 import { I18nProvider } from "../i18n";
 import { createOrciaQueryClient, createOrciaRouter } from "../router";
@@ -125,6 +126,7 @@ async function mountRoute(initialEntry: string, locale: "fr" | "en") {
 beforeEach(() => {
   resetVitestApiBackend();
   clearPlatformSetupStorage();
+  clearLastVisitedWorkspaceId();
   clearSavedActiveScopeId();
 });
 
@@ -135,9 +137,10 @@ afterEach(() => {
 describe("Story 28.3 — Scoped PG18 Tab 2 Sources, Tab 3 Deliverables & Tab 5 Members/Settings", () => {
   it("scopes datasources strictly by activeWorkspaceId, hides Tab 2 filter pills at 0 sources, and reveals them at >= 1 source", async () => {
     seedWorkspacesFor283({ withRuns: false });
-    const view = await mountRoute("/workspaces", "fr");
+    const view = await mountRoute(`/spaces/${WS_ALPHA_ID}/settings`, "fr");
 
     // Alpha has 1 scoped source -> Tab 1 KPI grid & Tab 2 badge "1"
+    fireEvent.click(await screen.findByTestId("workspace-tab-OVERVIEW"));
     expect(await screen.findByTestId("workspace-overview-kpi-grid")).toBeDefined();
     expect(screen.getByTestId("workspace-tab-badge-DOCUMENTS_SOURCES").textContent).toBe("1");
 
@@ -148,12 +151,11 @@ describe("Story 28.3 — Scoped PG18 Tab 2 Sources, Tab 3 Deliverables & Tab 5 M
     expect(screen.getByTestId("sources-filter-pill-all")).toBeDefined();
     expect(screen.getByTestId("sources-filter-pill-document_kb")).toBeDefined();
 
-    // Switch to Beta (0 sources) via Left Rail selector -> filter pills hidden, attach & reconcile buttons stay visible
-    await act(async () => {
-      fireEvent.change(screen.getByTestId("sidebar-workspace-selector"), {
-        target: { value: WS_BETA_ID },
-      });
-    });
+    // Switch to Beta (0 sources) via Space Switcher -> filter pills hidden, attach & reconcile buttons stay visible
+    fireEvent.click(screen.getByTestId("sidebar-space-switcher-trigger"));
+    fireEvent.click(await screen.findByTestId(`space-switcher-option-${WS_BETA_ID}`));
+    await screen.findByTestId(`space-route-shell-${WS_BETA_ID}`);
+    fireEvent.click(await screen.findByTestId("workspace-tab-DOCUMENTS_SOURCES"));
 
     await waitFor(() => {
       expect(screen.getByTestId("workspace-sources-empty-state")).toBeDefined();
@@ -187,7 +189,7 @@ describe("Story 28.3 — Scoped PG18 Tab 2 Sources, Tab 3 Deliverables & Tab 5 M
 
   it("renders Tab 3 sanitized deliverables catalog & empty state, persists Tab 5 PG18 instructions/members/settings across F5, and works in EN", async () => {
     seedWorkspacesFor283({ withRuns: true });
-    const first = await mountRoute("/workspaces", "fr");
+    const first = await mountRoute(`/spaces/${WS_ALPHA_ID}/settings`, "fr");
 
     await screen.findByTestId("workspace-five-tabs-view");
     // Tab 3 on Alpha: displays scoped deliverable with sanitized orcia:// CAS URI (zero personal-<uuid>)

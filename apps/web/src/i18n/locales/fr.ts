@@ -44,6 +44,11 @@ import {
   SHELL_NOTIFICATIONS_FR,
 } from "./shell_notifications_labels_fr";
 import { SHELL_AND_SEARCH_FR_LABELS } from "./shell_and_search_labels";
+import {
+  CREATE_SPACE_MODAL_FR_LABELS,
+  SPACE_PACKS_HEADER_FR_LABELS,
+  SPACE_ROUTE_GUARD_FR_LABELS,
+} from "./shell_space_mode_labels";
 import { SHOWCASE_LABELS_FR } from "./showcase_labels_fr";
 import { WORKFLOW_TRIGGERS_FR_LABELS } from "./workflow_triggers_labels";
 
@@ -92,4 +97,7 @@ export const frDictionary: TranslationDictionary = {
   profileOverview: PROFILE_OVERVIEW_FR_LABELS,
   roleDisplayLabels: ROLE_DISPLAY_LABELS_FR,
   tempPasswordModal: TEMP_PASSWORD_MODAL_FR,
+  spaceRouteGuard: SPACE_ROUTE_GUARD_FR_LABELS,
+  createSpaceModal: CREATE_SPACE_MODAL_FR_LABELS,
+  spacePacksHeader: SPACE_PACKS_HEADER_FR_LABELS,
 };

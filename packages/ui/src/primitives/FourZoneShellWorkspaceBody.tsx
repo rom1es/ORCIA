@@ -5,7 +5,11 @@ import type {
   DoubleScopeSelectorLabels,
   EightFixedMenuKey,
   FourZoneDirectionCShellLabels,
+  PlatformSectionKey,
   ScopeOptionItem,
+  ShellContextMode,
+  ShellSpaceSummaryItem,
+  SpaceSectionKey,
   UnifiedScopeOptionGroup,
 } from "./FourZoneShellTypes";
 import { FourZoneSidebarRail } from "./FourZoneSidebarRail";
@@ -33,6 +37,16 @@ export interface FourZoneShellWorkspaceBodyProps {
   readonly doubleSelectorLabels?: DoubleScopeSelectorLabels;
   readonly sidebarSecondarySlot?: React.ReactNode;
   readonly renderSidebarFooter?: (railCollapsed: boolean) => React.ReactNode;
+  readonly shellMode?: ShellContextMode;
+  readonly activePlatformSection?: PlatformSectionKey | null;
+  readonly activeSpaceSection?: SpaceSectionKey | null;
+  readonly activeSpace?: ShellSpaceSummaryItem | null;
+  readonly spaces?: readonly ShellSpaceSummaryItem[];
+  readonly showAdminNav?: boolean;
+  readonly onNavigatePlatform?: (section: PlatformSectionKey) => void;
+  readonly onEnterSpace?: (workspaceId: string, section?: SpaceSectionKey) => void;
+  readonly onSelectSpaceSection?: (section: SpaceSectionKey) => void;
+  readonly onOpenNewSpaceModal?: () => void;
   readonly isDesktopOnlyRoute: boolean;
   readonly mobileDesktopRecommendedText?: string;
   readonly helpColumnOpen: boolean;
@@ -64,6 +78,16 @@ export function FourZoneShellWorkspaceBody({
   doubleSelectorLabels,
   sidebarSecondarySlot,
   renderSidebarFooter,
+  shellMode,
+  activePlatformSection,
+  activeSpaceSection,
+  activeSpace,
+  spaces,
+  showAdminNav,
+  onNavigatePlatform,
+  onEnterSpace,
+  onSelectSpaceSection,
+  onOpenNewSpaceModal,
   isDesktopOnlyRoute,
   mobileDesktopRecommendedText,
   helpColumnOpen,
@@ -73,8 +97,11 @@ export function FourZoneShellWorkspaceBody({
 }: FourZoneShellWorkspaceBodyProps): React.ReactElement {
   const recommendedMsg =
     mobileDesktopRecommendedText ?? labels.mobileDesktopRecommendedText ?? "";
+  const mobilePaddingClass = shellMode
+    ? "min-h-0 min-w-0 flex-1 overflow-x-hidden p-3"
+    : "min-h-0 min-w-0 flex-1 p-3 pb-20";
   return (
-    <div className={isMobile ? "flex min-h-0 flex-1" : "flex min-h-0 flex-1 overflow-hidden"}>
+    <div className={isMobile ? "flex min-h-0 flex-1 overflow-x-hidden" : "flex min-h-0 flex-1 overflow-hidden"}>
       {!isMobile && (
         <FourZoneSidebarRail
           railCollapsed={railCollapsed}
@@ -98,6 +125,16 @@ export function FourZoneShellWorkspaceBody({
           doubleSelectorLabels={doubleSelectorLabels}
           sidebarSecondarySlot={sidebarSecondarySlot}
           renderSidebarFooter={renderSidebarFooter}
+          shellMode={shellMode}
+          activePlatformSection={activePlatformSection}
+          activeSpaceSection={activeSpaceSection}
+          activeSpace={activeSpace}
+          spaces={spaces}
+          showAdminNav={showAdminNav}
+          onNavigatePlatform={onNavigatePlatform}
+          onEnterSpace={onEnterSpace}
+          onSelectSpaceSection={onSelectSpaceSection}
+          onOpenNewSpaceModal={onOpenNewSpaceModal}
         />
       )}
 
@@ -105,7 +142,7 @@ export function FourZoneShellWorkspaceBody({
         data-testid="four-zone-central-workspace"
         className={
           isMobile
-            ? "min-h-0 min-w-0 flex-1 p-3 pb-20"
+            ? mobilePaddingClass
             : "relative h-full min-h-0 min-w-0 flex-1 overflow-y-auto p-6"
         }
         style={{

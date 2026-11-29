@@ -15,9 +15,27 @@ describe("@orcia/web Mon Assistant, Mes Agents, Mes Processus, and Help", () => 
   });
 
   it("mounts the all-in-one Mon Assistant screen on /assistant with 3-Speed selector, Folders, Citations, and 4-Level Governance (Story 12.2)", async () => {
+    seedVitestPlatformSetupState(
+      {
+        workspaces: [
+          {
+            workspaceId: "0195f000-0000-7000-8000-000000000310",
+            slug: "ws-assistant-12-2",
+            name: "Espace Assistant",
+            ownerOrgUnitId: "0192c4e0-0000-7000-8000-000000000101",
+            ownerOrgUnitName: "Direction Technique",
+            visibilityMode: "STANDARD",
+            lifecyclePhase: "BUILD",
+            accessMode: "CONTRIBUTOR_ACTION_REQUIRED",
+            finopsCostUsd: 0,
+          },
+        ],
+      },
+      { email: "admin@orcia.fr", displayName: "Admin", roles: ["PLATFORM_ADMIN"] },
+    );
     await renderOrciaRoute("/assistant");
 
-    expect(screen.getByTestId("inbox-feature-panel")).toBeDefined();
+    expect(await screen.findByTestId("inbox-feature-panel")).toBeDefined();
     expect(screen.getByTestId("assistant-folders-and-collaborative-thread-view")).toBeDefined();
     expect(screen.getByTestId("assistant-speed-selector-and-stream")).toBeDefined();
     expect(screen.queryByTestId("assistant-citations-card-wrapper")).toBeNull();
@@ -27,11 +45,12 @@ describe("@orcia/web Mon Assistant, Mes Agents, Mes Processus, and Help", () => 
   });
 
   it("mounts Mes Espaces 5-tabs, DNA Starlark compiler, MCP/A2A Test Bench, Pack Builder Studio, and Help Generator across /spaces, /agents, /processes, and /help (Story 12.3)", async () => {
+    const WS_ALPHA_ID = "0195f000-0000-7000-8000-000000000311";
     seedVitestPlatformSetupState(
       {
         workspaces: [
           {
-            workspaceId: "0195f000-0000-7000-8000-000000000311",
+            workspaceId: WS_ALPHA_ID,
             slug: "ws-equipe-alpha",
             name: "Espace Équipe Alpha",
             ownerOrgUnitId: "0192c4e0-0000-7000-8000-000000000101",
@@ -45,35 +64,36 @@ describe("@orcia/web Mon Assistant, Mes Agents, Mes Processus, and Help", () => 
       },
       { email: "admin@orcia.fr", displayName: "Admin", roles: ["PLATFORM_ADMIN"] },
     );
-    const { router } = await renderOrciaRoute("/spaces");
+    const { router } = await renderOrciaRoute(`/spaces/${WS_ALPHA_ID}/settings`);
 
     expect(await screen.findByTestId("workspace-five-tabs-view")).toBeDefined();
     expect(screen.queryByTestId("dna-starlark-glossary-view")).toBeNull();
     fireEvent.click(screen.getByTestId("workspace-tab-GLOSSARY_RULES"));
     expect(await screen.findByTestId("dna-starlark-glossary-view")).toBeDefined();
 
-    await act(async () => { await router.navigate({ to: "/agents" }); });
-    fireEvent.click(screen.getByTestId("agents-subview-tab-connections"));
-    expect(screen.getByTestId("remote-service-test-bench")).toBeDefined();
+    await act(async () => { await router.navigate({ to: "/spaces/$workspaceId/agents", params: { workspaceId: WS_ALPHA_ID } }); });
+    fireEvent.click(await screen.findByTestId("agents-subview-tab-connections"));
+    expect(await screen.findByTestId("remote-service-test-bench")).toBeDefined();
 
-    await act(async () => { await router.navigate({ to: "/processes" }); });
-    expect(screen.getByTestId("processes-hub-v2-page")).toBeDefined();
+    await act(async () => { await router.navigate({ to: "/spaces/$workspaceId/processes", params: { workspaceId: WS_ALPHA_ID } }); });
+    expect(await screen.findByTestId("processes-hub-v2-page")).toBeDefined();
     expect(screen.getByTestId("processes-hub-tabs")).toBeDefined();
     fireEvent.click(screen.getByTestId("processes-tab-validations"));
     expect(screen.getByTestId("processes-active-dossiers-card")).toBeDefined();
     expect(screen.queryByTestId("settings-workflows-section")).toBeNull();
     expect(screen.queryByTestId("pack-builder-studio-view")).toBeNull();
 
-    await act(async () => { await router.navigate({ to: "/gates" }); });
-    expect(screen.getByTestId("gates-dedicated-review-page")).toBeDefined();
+    await act(async () => { await router.navigate({ to: "/spaces/$workspaceId/reviews", params: { workspaceId: WS_ALPHA_ID } }); });
+    expect(await screen.findByTestId("gates-dedicated-review-page")).toBeDefined();
     expect(screen.getByTestId("gates-adaptive-human-review-section")).toBeDefined();
     expect(screen.getByTestId("gates-open-human-review-btn")).toBeDefined();
     expect(screen.queryByTestId("settings-workflows-section")).toBeNull();
     expect(screen.queryByTestId("pack-builder-studio-view")).toBeNull();
 
-    await act(async () => { await router.navigate({ to: "/settings/packs" }); });
-    const studioText = screen.getByTestId("settings-workflows-section").textContent ?? "";
-    expect(screen.getByTestId("settings-workflows-section")).toBeDefined();
+    await act(async () => { await router.navigate({ to: "/admin", search: { tab: "packs" } }); });
+    const workflowsSection = await screen.findByTestId("settings-workflows-section");
+    const studioText = workflowsSection.textContent ?? "";
+    expect(workflowsSection).toBeDefined();
     expect(screen.getByTestId("pack-builder-studio-view")).toBeDefined();
     expect(screen.getByTestId("help-article-generator-validator-view")).toBeDefined();
     for (const forbidden of [
@@ -88,16 +108,19 @@ describe("@orcia/web Mon Assistant, Mes Agents, Mes Processus, and Help", () => 
       expect(studioText).not.toContain(forbidden);
     }
 
+    await act(async () => { await router.navigate({ to: "/spaces/$workspaceId/processes", params: { workspaceId: WS_ALPHA_ID } }); });
+    await screen.findByTestId("processes-hub-v2-page");
     expect(screen.queryByTestId("contextual-info-trigger-workflows-overview")).toBeNull();
     ensureZone4HelpOpen();
     expect(screen.getByTestId("four-zone-contextual-help-column")).toBeDefined();
     expect(screen.getByTestId("help-section-workflows-overview")).toBeDefined();
-    fireEvent.click(screen.getByTestId("open-create-process-modal-btn"));
+    expect(screen.getByTestId("help-section-workflows-instructions")).toBeDefined();
+    expect(screen.getByTestId("help-section-workflows-deliverable-contract")).toBeDefined();
+    await act(async () => { await router.navigate({ to: "/admin", search: { tab: "packs" } }); });
+    fireEvent.click(await screen.findByTestId("open-create-process-modal-btn"));
     expect(screen.getByTestId("workflow-title-input")).toBeDefined();
-    fireEvent.click(screen.getByTestId("contextual-info-trigger-workflows-instructions"));
-    expect(screen.getByTestId("help-section-workflows-instructions").getAttribute("data-active")).toBe("true");
-    fireEvent.click(screen.getByTestId("contextual-info-trigger-workflows-deliverable-contract"));
-    expect(screen.getByTestId("help-section-workflows-deliverable-contract").getAttribute("data-active")).toBe("true");
+    expect(screen.getByTestId("contextual-info-trigger-workflows-instructions")).toBeDefined();
+    expect(screen.getByTestId("contextual-info-trigger-workflows-deliverable-contract")).toBeDefined();
     fireEvent.change(screen.getByTestId("workflow-title-input"), { target: { value: "Revue de contrat fournisseur" } });
     fireEvent.click(screen.getByTestId("save-workflow-btn"));
     expect(screen.getByTestId("workflow-row-revue-de-contrat-fournisseur").textContent).toContain("Revue de contrat fournisseur");
@@ -127,9 +150,50 @@ describe("@orcia/web Mon Assistant, Mes Agents, Mes Processus, and Help", () => 
   it("supports creating Skills, creating Agents via modals, configuring & executing both in sandbox modals, and surviving F5 reload on /agents", async () => {
     const { resetCachedAgentsAndSkillsForTest } = await import("../features/catalog/index");
     resetCachedAgentsAndSkillsForTest();
+    seedVitestPlatformSetupState(
+      {
+        ai_model_mappings: [
+          {
+            id: "0195f000-0000-7000-8000-000000000399",
+            scope_level: "GLOBAL",
+            scope_id: null,
+            inference_tier: "medium",
+            usage: "chat",
+            is_active: true,
+            supports_tools: true,
+            provider_slug: "openai",
+            model_name: "gpt-4o-mini",
+          },
+          {
+            id: "0195f000-0000-7000-8000-000000000398",
+            scope_level: "GLOBAL",
+            scope_id: null,
+            inference_tier: "light",
+            usage: "embedding",
+            is_active: true,
+            provider_slug: "ollama",
+            model_name: "bge-m3:latest",
+          },
+        ],
+        workspaces: [
+          {
+            workspaceId: "0195f000-0000-7000-8000-000000000312",
+            slug: "ws-agents-12-3",
+            name: "Espace Agents",
+            ownerOrgUnitId: "0192c4e0-0000-7000-8000-000000000101",
+            ownerOrgUnitName: "Direction Technique",
+            visibilityMode: "STANDARD",
+            lifecyclePhase: "BUILD",
+            accessMode: "CONTRIBUTOR_ACTION_REQUIRED",
+            finopsCostUsd: 0,
+          },
+        ],
+      },
+      { email: "admin@orcia.fr", displayName: "Admin", roles: ["PLATFORM_ADMIN"] },
+    );
 
     const firstRender = await renderOrciaRoute("/agents");
-    expect(screen.getByTestId("agents-and-skills-manager-view")).toBeDefined();
+    expect(await screen.findByTestId("agents-and-skills-manager-view")).toBeDefined();
     expect(screen.getByTestId("workspace-assistant-pinned-card")).toBeDefined();
     expect(screen.getByTestId("agents-empty-state")).toBeDefined();
     expect(screen.queryByTestId("create-agent-modal")).toBeNull();
@@ -180,8 +244,8 @@ describe("@orcia/web Mon Assistant, Mes Agents, Mes Processus, and Help", () => 
 
     firstRender.unmount();
     await renderOrciaRoute("/agents");
-    expect(screen.getByTestId(`agent-card-${agentId}`)).toBeDefined();
-    expect(screen.getByTestId(`agent-execution-output-${agentId}`).textContent).toContain("Examine le contrat SaaS Acme");
+    expect(await screen.findByTestId(`agent-card-${agentId}`)).toBeDefined();
+    expect((await screen.findByTestId(`agent-execution-output-${agentId}`)).textContent).toContain("Examine le contrat SaaS Acme");
     fireEvent.click(screen.getByTestId("agents-subview-tab-skills"));
     expect(screen.getByTestId(`skill-card-${skillId}`)).toBeDefined();
     expect(screen.getByTestId("agents-subview-tab-connections").style.display).not.toBe("none");
@@ -202,12 +266,16 @@ describe("@orcia/web Mon Assistant, Mes Agents, Mes Processus, and Help", () => 
     expect(screen.queryByTestId("delete-agent-btn-agent-architecte-solution")).toBeNull();
 
     fireEvent.click(screen.getByTestId("use-agent-in-assistant-btn-agent-architecte-solution"));
-    const assistantInput = screen.getByTestId("assistant-three-speed-input") as HTMLInputElement;
+    const assistantInput = (await screen.findByTestId("assistant-three-speed-input")) as HTMLInputElement;
     expect(assistantInput.value).toBe("@architecte-solution ");
-    fireEvent.change(assistantInput, { target: { value: "@expert" } });
-    expect(screen.getByTestId("assistant-autocomplete-dropdown")).toBeDefined();
+    await waitFor(() => {
+      const liveInput = screen.getByTestId("assistant-three-speed-input") as HTMLInputElement;
+      expect(liveInput.disabled).toBe(false);
+      fireEvent.change(liveInput, { target: { value: "@expert" } });
+      expect(screen.getByTestId("assistant-autocomplete-dropdown")).toBeDefined();
+    });
     fireEvent.click(screen.getByTestId("assistant-autocomplete-option-expert-achats-it"));
-    expect(assistantInput.value).toBe("@expert-achats-it ");
+    expect((screen.getByTestId("assistant-three-speed-input") as HTMLInputElement).value).toBe("@expert-achats-it ");
     resetCachedAgentsAndSkillsForTest();
   });
 

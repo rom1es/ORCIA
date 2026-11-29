@@ -165,10 +165,8 @@ describe("Story 29.1 — Multi-Workspace Processes Supervision & FinOps RBAC Sco
       </I18nProvider>,
     );
 
-    const selector = await screen.findByTestId("sidebar-workspace-selector");
-    finopsUrls.length = 0;
-    fireEvent.change(selector, { target: { value: "scope-global" } });
-
+    expect(screen.queryByTestId("sidebar-workspace-selector")).toBeNull();
+    expect(finopsUrls.some((u) => u.includes("scope_type=TEAM"))).toBe(true);
     await waitFor(() => {
       expect(finopsUrls.some((u) => u.includes("scope_type=TEAM"))).toBe(true);
     });
@@ -223,10 +221,7 @@ describe("Story 29.1 — Multi-Workspace Processes Supervision & FinOps RBAC Sco
       </I18nProvider>,
     );
 
-    const selector = await screen.findByTestId("sidebar-workspace-selector");
-    finopsUrls.length = 0;
-    fireEvent.change(selector, { target: { value: "scope-global" } });
-
+    expect(screen.queryByTestId("sidebar-workspace-selector")).toBeNull();
     await waitFor(() => {
       expect(finopsUrls.some((u) => u.includes("scope_type=BU"))).toBe(true);
     });
@@ -276,7 +271,7 @@ describe("Story 29.1 — Multi-Workspace Processes Supervision & FinOps RBAC Sco
       return origFetch(input, init);
     });
     render(<I18nProvider initialLocale="fr"><ShellContainer><FinopsFeaturePanel /></ShellContainer></I18nProvider>);
-    fireEvent.change(await screen.findByTestId("sidebar-workspace-selector"), { target: { value: "scope-global" } });
+    expect(screen.queryByTestId("sidebar-workspace-selector")).toBeNull();
     fireEvent.click(await screen.findByTestId("finops-tab-cognitive-governance"));
     fireEvent.click(await screen.findByTestId(`finops-sample-restore-btn-${RUN_ID}`));
     await waitFor(() => expect(postedBodies.length).toBe(1));

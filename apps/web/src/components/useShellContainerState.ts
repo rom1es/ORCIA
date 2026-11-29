@@ -6,68 +6,35 @@ import {
   type UiModuleKey,
 } from "@orcia/ui";
 import { ignoreBenignStorageError } from "../utils/benignBrowserError";
+import {
+  clearLastVisitedWorkspaceId,
+  clearTransientSpaceState,
+  parseSpaceRouteFromPathname,
+} from "./sessionLastVisitedSpace";
 
 export const ORCIA_ACTIVE_SCOPE_STORAGE_KEY = "orcia.shell.active_scope_id.v1";
 
-function readSavedActiveScopeId(): string | null {
+export function clearSavedActiveScopeId(): void {
   try {
-    if (typeof window === "undefined" || !window.localStorage) return null;
-    const raw = window.localStorage.getItem(ORCIA_ACTIVE_SCOPE_STORAGE_KEY);
-    return raw && raw.trim().length > 0 ? raw.trim() : null;
-  } catch (err: unknown) {
-    ignoreBenignStorageError("shell.read_active_scope", err);
-    return null;
-  }
-}
-
-function writeSavedActiveScopeId(scopeId: string | null): void {
-  try {
-    if (typeof window === "undefined" || !window.localStorage) return;
-    if (!scopeId) {
+    if (typeof window !== "undefined" && window.localStorage) {
       window.localStorage.removeItem(ORCIA_ACTIVE_SCOPE_STORAGE_KEY);
-    } else {
-      window.localStorage.setItem(ORCIA_ACTIVE_SCOPE_STORAGE_KEY, scopeId);
     }
   } catch (err: unknown) {
-    ignoreBenignStorageError("shell.write_active_scope", err);
+    ignoreBenignStorageError("shell.clear_active_scope", err);
   }
-}
-
-export function clearSavedActiveScopeId(): void {
-  writeSavedActiveScopeId(null);
 }
 
 export function useShellContainerState(
   runsLength: number,
   pathname?: string,
   options?: {
-    readonly canObserveGlobalScope?: boolean;
-    readonly defaultScopedId?: string;
-    readonly isAuthHydrating?: boolean;
-    readonly isInitialLoading?: boolean;
     readonly isAuthenticated?: boolean;
     readonly currentUserEmail?: string | null;
-    readonly validScopeIds?: readonly string[];
   },
 ) {
-  const canObserveGlobalScope = options?.canObserveGlobalScope ?? true;
-  const defaultScopedId = options?.defaultScopedId;
-  const isAuthHydrating = options?.isAuthHydrating ?? false;
-  const isInitialLoading = options?.isInitialLoading ?? false;
-  const validScopeIds = options?.validScopeIds;
-  const hasExplicitScopeSelectionRef = useRef<boolean>(readSavedActiveScopeId() !== null);
-  const [activeScopeId, setActiveScopeIdState] = useState(() => {
-    const saved = readSavedActiveScopeId();
-    if (saved) return saved;
-    return !isAuthHydrating && !canObserveGlobalScope && defaultScopedId
-      ? defaultScopedId
-      : "scope-global";
-  });
-  const setActiveScopeId = (nextScopeId: string) => {
-    hasExplicitScopeSelectionRef.current = true;
-    setActiveScopeIdState(nextScopeId);
-    writeSavedActiveScopeId(nextScopeId);
-  };
+  const spaceRoute = parseSpaceRouteFromPathname(pathname);
+  const activeScopeId = spaceRoute?.workspaceId ?? "";
+
   const prevAuthSessionRef = useRef<{
     isAuthenticated: boolean | undefined;
     email: string | null | undefined;
@@ -91,16 +58,21 @@ export function useShellContainerState(
       email: options?.currentUserEmail,
     };
     if (loggedOut || switchedUser) {
-      hasExplicitScopeSelectionRef.current = false;
-      writeSavedActiveScopeId(null);
-      setActiveScopeIdState("scope-global");
+      clearLastVisitedWorkspaceId();
+      clearTransientSpaceState();
+      clearSavedActiveScopeId();
     }
   }, [options?.isAuthenticated, options?.currentUserEmail]);
+
   const [selectedModuleOverride, setSelectedModuleOverride] = useState<UiModuleKey | null>(null);
   const [selectedMenuKeyOverride, setSelectedMenuKeyOverride] =
     useState<EightFixedMenuKey | null>(null);
   const { viewportWidthPx: viewportWidth } = useResponsiveBreakpoint();
   const [searchModalOpen, setSearchModalOpen] = useState<boolean>(false);
+  const [newSpaceModalOpen, setNewSpaceModalOpen] = useState<boolean>(false);
+  const [spacePacksCountByWs, setSpacePacksCountByWs] = useState<
+    Readonly<Record<string, number | undefined>>
+  >({});
   const [helpColumnOpen, setHelpColumnOpen] = useState<boolean>(() =>
     computeDefaultHelpColumnOpen(viewportWidth, runsLength),
   );
@@ -113,30 +85,6 @@ export function useShellContainerState(
   }, [pathname]);
 
   useEffect(() => {
-    if (isInitialLoading || !validScopeIds) return;
-    if (activeScopeId !== "scope-global" && !validScopeIds.includes(activeScopeId)) {
-      const fallback =
-        !canObserveGlobalScope && defaultScopedId ? defaultScopedId : "scope-global";
-      setActiveScopeIdState(fallback);
-      writeSavedActiveScopeId(fallback === "scope-global" ? null : fallback);
-    }
-  }, [isInitialLoading, validScopeIds, activeScopeId, canObserveGlobalScope, defaultScopedId]);
-
-  useEffect(() => {
-    if (
-      !isAuthHydrating &&
-      !isInitialLoading &&
-      !canObserveGlobalScope &&
-      activeScopeId === "scope-global" &&
-      defaultScopedId &&
-      !hasExplicitScopeSelectionRef.current &&
-      readSavedActiveScopeId() === null
-    ) {
-      setActiveScopeIdState(defaultScopedId);
-    }
-  }, [isAuthHydrating, isInitialLoading, canObserveGlobalScope, activeScopeId, defaultScopedId]);
-
-  useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "k") {
         event.preventDefault();
@@ -147,16 +95,25 @@ export function useShellContainerState(
     return () => window.removeEventListener("keydown", handleKeyDown);
   }, []);
 
+  const setActiveSpacePacksCount = (workspaceId: string, count: number | undefined): void => {
+    setSpacePacksCountByWs((prev) =>
+      prev[workspaceId] === count ? prev : { ...prev, [workspaceId]: count },
+    );
+  };
+
   return {
     viewportWidth,
     activeScopeId,
-    setActiveScopeId,
     selectedModuleOverride,
     setSelectedModuleOverride,
     selectedMenuKeyOverride,
     setSelectedMenuKeyOverride,
     searchModalOpen,
     setSearchModalOpen,
+    newSpaceModalOpen,
+    setNewSpaceModalOpen,
+    spacePacksCountByWs,
+    setActiveSpacePacksCount,
     helpColumnOpen,
     setHelpColumnOpen,
     activeHelpSectionId,

@@ -170,8 +170,30 @@ async def test_api_run_state_lock_and_guard_helpers(monkeypatch: pytest.MonkeyPa
     with pytest.raises(ResourceNotFoundError):
         await enforce_workspace_packs_access(req, WS_UUID, require_write=False)
     ev.get_workspace = lambda _w: ws_priv
+    with pytest.raises(ResourceNotFoundError):
+        await enforce_workspace_packs_access(req, WS_UUID, require_write=False)
+    ws_conf = WorkspaceEntity(
+        id=WS_UUID,
+        slug="conf",
+        name="Conf",
+        owner_org_unit_id="ou-other",
+        visibility_mode="CONFIDENTIAL_RESTRICTED",
+    )
+    ev.get_workspace = lambda _w: ws_conf
+    ev.resolve_workspace_access = lambda _u, _wid: None
+    with pytest.raises(ResourceNotFoundError):
+        await enforce_workspace_packs_access(req, WS_UUID, require_write=False)
+    ws_other_std = WorkspaceEntity(
+        id=WS_UUID,
+        slug="other-std",
+        name="OtherStd",
+        owner_org_unit_id="ou-other",
+        visibility_mode="STANDARD",
+    )
+    ev.get_workspace = lambda _w: ws_other_std
     with pytest.raises(ScopeAccessDeniedError):
         await enforce_workspace_packs_access(req, WS_UUID, require_write=False)
+    ev.resolve_workspace_access = lambda _u, _wid: SimpleNamespace(access_mode="READ_ONLY_OBSERVER")
     ws_std = WorkspaceEntity(id=WS_UUID, slug="std", name="S", owner_org_unit_id="ou-1")
     ev.get_workspace = lambda _w: ws_std
     with pytest.raises(ObserverModeReadOnlyError):

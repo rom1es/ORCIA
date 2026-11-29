@@ -31,6 +31,7 @@ export { createPlatformWorkspaceActions } from "./platformSetupWorkspaceActions"
 
 export interface PlatformSetupContextValue {
   readonly isInitialLoading: boolean;
+  readonly hasHydratedWorkspaces: boolean;
   readonly lastSyncError: string | null;
   readonly platformAdmin: ConfiguredPlatformAdmin | null;
   readonly orgUnits: readonly ConfiguredOrgUnit[];

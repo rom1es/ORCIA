@@ -1,0 +1,74 @@
+import type {
+  ContextualShellLabels,
+  CreateSpaceModalLabels,
+  SpacePacksPageHeaderLabels,
+  SpaceRouteGuardLabels,
+} from "./shell_space_mode_labels";
+
+export const CONTEXTUAL_SHELL_FR_LABELS: ContextualShellLabels = {
+  platformGroupLabel: "Plateforme",
+  mySpacesGroupLabel: "Mes Espaces",
+  personalSpaceLabel: "Mon espace personnel",
+  backToPlatformLabel: "Retour Plateforme",
+  newSpaceLabel: "Nouvel espace",
+  filterSpacesPlaceholder: "Filtrer les espaces…",
+  noSpacesMatchLabel: "Aucun espace correspondant.",
+  spaceWorkGroupLabel: "TRAVAIL",
+  spaceConfigGroupLabel: "CONFIGURATION",
+  switchSpaceAriaLabel: "Changer d'espace",
+  platformSections: {
+    cockpit: "Cockpit",
+    organization: "Mon Organisation",
+    finops: "FinOps",
+    admin: "Administration",
+    help: "Aide",
+  },
+  spaceSections: {
+    assistant: "Assistant",
+    processes: "Processus",
+    reviews: "Revues",
+    deliverables: "Livrables",
+    sources: "Sources",
+    agents: "Agents",
+    glossary: "Glossaire",
+    packs: "Packs",
+    settings: "Paramètres",
+  },
+};
+
+export const SPACE_ROUTE_GUARD_FR_LABELS: SpaceRouteGuardLabels = {
+  accessDeniedTitle: "Accès refusé à cet espace (403)",
+  accessDeniedBody:
+    "Vos habilitations actuelles ne permettent pas d'ouvrir cet espace.",
+  notFoundTitle: "Espace introuvable (404)",
+  notFoundBody:
+    "Cet espace n'existe pas ou n'est pas visible avec votre session actuelle.",
+  probeErrorTitle: "Impossible de vérifier l'accès à l'espace",
+  retryCta: "Réessayer",
+  backToCockpitCta: "Retour au Cockpit",
+};
+
+export const CREATE_SPACE_MODAL_FR_LABELS: CreateSpaceModalLabels = {
+  title: "Nouvel espace",
+  closeLabel: "Fermer",
+  nameLabel: "Nom de l'espace",
+  namePlaceholder: "Ex. : Portail Paiement",
+  nameRequiredError: "Veuillez saisir un nom d'espace.",
+  billingTeamLabel: "Équipe de facturation",
+  billingTeamPlaceholder: "Sélectionner une équipe",
+  noBillingTeamHint:
+    "Aucune équipe disponible. Créez d'abord une équipe dans Mon Organisation.",
+  configureTeamCta: "Ouvrir Mon Organisation",
+  zeroPacksHint:
+    "L'espace est créé en visibilité Standard avec 0 pack actif.",
+  cancelCta: "Annuler",
+  submitCta: "Créer l'espace",
+  submittingCta: "Création…",
+  errorContext: "Création d'espace",
+};
+
+export const SPACE_PACKS_HEADER_FR_LABELS: SpacePacksPageHeaderLabels = {
+  title: "Packs de l'espace",
+  subtitle: "Activez les packs métier et reliez leurs sources de données.",
+  badgeLabel: "Packs",
+};

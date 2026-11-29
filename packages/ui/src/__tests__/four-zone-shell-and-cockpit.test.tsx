@@ -107,9 +107,9 @@ describe("Story 9.1 — 4-Zone Direction C Shell, 8 Non-Numbered Menus & Streaml
       </FourZoneDirectionCShell>,
     );
 
-    // Zone 2: TopHeaderBar (52px) places [O] ORCIA home link top-left & hides duplicate workspace selector on Desktop while Sidebar is expanded
+    // Zone 2: TopHeaderBar (56px token) places [O] ORCIA home link top-left & hides duplicate workspace selector on Desktop while Sidebar is expanded
     const topbar = screen.getByTestId("four-zone-top-header-bar");
-    expect(topbar.style.height).toBe("52px");
+    expect(topbar.style.height).toBe("var(--topbar-height, 56px)");
     expect(screen.queryByTestId("topbar-fixed-workspace-selector")).toBeNull();
     expect(screen.queryByTestId("sidebar-brand-logo")).toBeNull();
     expect(screen.getByTestId("topbar-orcia-home-link").textContent).toContain("ORCIA");
@@ -134,9 +134,9 @@ describe("Story 9.1 — 4-Zone Direction C Shell, 8 Non-Numbered Menus & Streaml
     const notifDrawer = screen.getByTestId("topbar-notifications-drawer");
     expect(notifDrawer.style.width).toBe("min(420px, 100vw)");
 
-    // Zone 2: Sidebar (240px / 68px Rail via '[') with exactly 9 unnumbered entries (Story 25.2)
+    // Zone 2: Sidebar (240px / 64px Rail via '[') with exactly 9 unnumbered entries (Story 25.2)
     const sidebar = screen.getByTestId("four-zone-sidebar");
-    expect(sidebar.style.width).toBe("240px");
+    expect(sidebar.style.width).toBe("var(--sidebar-expanded-width, 240px)");
     expect(DEFAULT_EIGHT_FIXED_MENU_ENTRIES).toHaveLength(9);
     for (const entry of DEFAULT_EIGHT_FIXED_MENU_ENTRIES) {
       const btn = screen.getByTestId(`eight-menu-item-${entry.key}`);
@@ -145,9 +145,9 @@ describe("Story 9.1 — 4-Zone Direction C Shell, 8 Non-Numbered Menus & Streaml
     fireEvent.click(screen.getByTestId("eight-menu-item-assistant"));
     expect(onSelectMenu).toHaveBeenCalledWith("assistant", "/assistant");
 
-    // Toggle sidebar rail 240px <-> 68px via '[' key
+    // Toggle sidebar rail 240px <-> 64px via '[' key
     fireEvent.keyDown(window, { key: "[" });
-    expect(sidebar.style.width).toBe("68px");
+    expect(sidebar.style.width).toBe("var(--sidebar-collapsed-width, 64px)");
     expect(sidebar.getAttribute("data-rail-collapsed")).toBe("true");
 
     // Footer pack selector
@@ -156,9 +156,9 @@ describe("Story 9.1 — 4-Zone Direction C Shell, 8 Non-Numbered Menus & Streaml
     });
     expect(onSelectPack).toHaveBeenCalledWith("orcia-pack-builder");
 
-    // Zone 4: Contextual Help Column (340px) is open when total == 0
+    // Zone 4: Contextual Help Column (300px) is open when total == 0
     const helpCol = screen.getByTestId("four-zone-contextual-help-column");
-    expect(helpCol.style.width).toBe("340px");
+    expect(helpCol.style.width).toBe("var(--help-drawer-width, 300px)");
 
     // Rerender with viewportWidth = 1280 (< 1440px) and pendingDecisionsTotal = 2 (>= 1) -> auto-collapses!
     rerender(

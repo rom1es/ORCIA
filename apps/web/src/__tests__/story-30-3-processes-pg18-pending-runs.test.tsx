@@ -107,6 +107,7 @@ describe("Story 30.3 — Mes Processus real PG18 pending validations, zero stick
 
     await mountProcessesRoute("fr");
 
+    expect(await screen.findByTestId("processes-tab-catalog")).toBeDefined();
     expect(screen.queryByTestId("processes-tab-badge-validations")).toBeNull();
     expect(screen.getByTestId("processes-tab-catalog").getAttribute("aria-selected")).toBe("true");
     fireEvent.click(screen.getByTestId("processes-tab-validations"));
@@ -201,7 +202,7 @@ describe("Story 30.3 — Mes Processus real PG18 pending validations, zero stick
       return origFetch(input, init);
     });
 
-    fireEvent.click(screen.getByTestId("execute-workflow-btn-wf-01-qualification-prd"));
+    fireEvent.click(await screen.findByTestId("execute-workflow-btn-wf-01-qualification-prd"));
     const banner = await screen.findByTestId("processes-hub-error-banner");
     expect(banner.getAttribute("role")).toBe("alert");
     expect(banner.textContent ?? "").toContain("Aucune source de données n'est attachée à cet espace.");

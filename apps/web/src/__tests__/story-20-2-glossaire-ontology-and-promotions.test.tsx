@@ -75,13 +75,17 @@ describe("Story 20.2 — Menu Glossaire (/ontology), Séparation /help, ONTOLOGY
       </QueryClientProvider>,
     );
 
-    const helpBtn = screen.getByTestId("eight-menu-item-help");
+    const helpBtn = screen.getByTestId("platform-nav-item-help");
     expect(helpBtn.textContent).toContain("Aide");
-    expect(screen.queryByTestId("eight-menu-item-glossary")).toBeNull();
+    expect(screen.queryByTestId("platform-nav-item-glossary")).toBeNull();
 
-    fireEvent.click(screen.getByTestId("eight-menu-item-spaces"));
+    fireEvent.click(await screen.findByTestId("sidebar-space-item-ws-compta"));
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/spaces");
+      expect(router.state.location.pathname).toBe("/spaces/ws-compta/assistant");
+    });
+    fireEvent.click(await screen.findByTestId("space-nav-item-settings"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/spaces/ws-compta/settings");
     });
     const glossaryLink = await screen.findByTestId("spaces-open-glossary-link");
     fireEvent.click(glossaryLink);
@@ -93,7 +97,7 @@ describe("Story 20.2 — Menu Glossaire (/ontology), Séparation /help, ONTOLOGY
     expect(screen.queryByTestId("help-showcase-site-banner")).toBeNull();
     expect(screen.queryByTestId("help-menu-center-view")).toBeNull();
 
-    fireEvent.click(helpBtn);
+    fireEvent.click(await screen.findByTestId("platform-nav-item-help"));
     await waitFor(() => {
       expect(screen.getByTestId("help-menu-center-view")).toBeDefined();
     });

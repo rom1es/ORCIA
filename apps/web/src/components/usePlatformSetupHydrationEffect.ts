@@ -48,6 +48,7 @@ export function usePlatformSetupHydrationEffect(params: {
   readonly applySnapshotToState: (next: CachedPlatformSetupState) => void;
   readonly resetAllSetupState: () => void;
   readonly setIsInitialLoading: (v: boolean) => void;
+  readonly setHasHydratedWorkspaces?: (v: boolean) => void;
   readonly setPlatformAdmin: (v: ConfiguredPlatformAdmin | null) => void;
   readonly setAccostageCounts: (v: AccostagePg18CountsView | null) => void;
   readonly setLastSyncError: (v: string | null) => void;
@@ -65,6 +66,7 @@ export function usePlatformSetupHydrationEffect(params: {
     applySnapshotToState,
     resetAllSetupState,
     setIsInitialLoading,
+    setHasHydratedWorkspaces,
     setPlatformAdmin,
     setAccostageCounts,
     setLastSyncError,
@@ -96,6 +98,7 @@ export function usePlatformSetupHydrationEffect(params: {
       latestAdminRef.current = null;
       writeStorageItem(PLATFORM_SETUP_STATE_STORAGE_KEY, null);
       applySnapshotToState(EMPTY_CACHED_PLATFORM_SETUP_STATE);
+      setHasHydratedWorkspaces?.(false);
     }
 
     if (isAuthHydrating) {
@@ -170,6 +173,9 @@ export function usePlatformSetupHydrationEffect(params: {
             safetyTimer = undefined;
           }
           setIsInitialLoading(false);
+          if (isAuthenticated) {
+            setHasHydratedWorkspaces?.(true);
+          }
         }
       });
 

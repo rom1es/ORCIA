@@ -5,6 +5,72 @@ import {
   type OrciaIconName,
 } from "../components/icons";
 
+export type ShellContextMode = "platform" | "space";
+
+export type PlatformSectionKey =
+  | "cockpit"
+  | "organization"
+  | "finops"
+  | "admin"
+  | "help";
+
+export type SpaceSectionKey =
+  | "assistant"
+  | "processes"
+  | "reviews"
+  | "deliverables"
+  | "sources"
+  | "agents"
+  | "glossary"
+  | "packs"
+  | "settings";
+
+export interface ShellSpaceSummaryItem {
+  readonly workspaceId: string;
+  readonly slug?: string;
+  readonly name: string;
+  readonly isPersonal: boolean;
+  readonly billingTeamName?: string;
+  readonly pendingReviewsCount?: number;
+  readonly connectedSourcesCount?: number;
+  readonly activePacksCount?: number;
+}
+
+export interface ContextualShellLabels {
+  readonly platformGroupLabel: string;
+  readonly mySpacesGroupLabel: string;
+  readonly personalSpaceLabel: string;
+  readonly backToPlatformLabel: string;
+  readonly newSpaceLabel: string;
+  readonly filterSpacesPlaceholder: string;
+  readonly noSpacesMatchLabel: string;
+  readonly spaceWorkGroupLabel: string;
+  readonly spaceConfigGroupLabel: string;
+  readonly switchSpaceAriaLabel: string;
+  readonly platformSections: Record<PlatformSectionKey, string>;
+  readonly spaceSections: Record<SpaceSectionKey, string>;
+}
+
+export const ORCIA_PLATFORM_MENU_ICON_NAMES: Record<PlatformSectionKey, OrciaIconName> = {
+  cockpit: "cockpit",
+  organization: "organizationBu",
+  finops: "finops",
+  admin: "configuration",
+  help: "help",
+};
+
+export const ORCIA_SPACE_MENU_ICON_NAMES: Record<SpaceSectionKey, OrciaIconName> = {
+  assistant: "assistant",
+  processes: "processes",
+  reviews: "shield",
+  deliverables: "document",
+  sources: "plug",
+  agents: "agents",
+  glossary: "bookOpen",
+  packs: "pack",
+  settings: "configuration",
+};
+
 export type EightFixedMenuKey =
   | "cockpit"
   | "assistant"
@@ -118,6 +184,7 @@ export interface FourZoneDirectionCShellLabels {
   readonly doubleSelector?: DoubleScopeSelectorLabels;
   readonly mobileTabs?: MobileCompanionTabLabels;
   readonly mobileDesktopRecommendedText?: string;
+  readonly contextual?: ContextualShellLabels;
 }
 
 export interface WorkspaceSwitcherOption {
@@ -176,5 +243,15 @@ export interface FourZoneDirectionCShellProps {
   readonly helpColumnToggleDisabled?: boolean;
   readonly onHelpColumnOpenChange?: (open: boolean) => void;
   readonly mobileDrawerCloseSignal?: string | boolean | number;
+  readonly shellMode?: ShellContextMode;
+  readonly activePlatformSection?: PlatformSectionKey | null;
+  readonly activeSpaceSection?: SpaceSectionKey | null;
+  readonly activeSpace?: ShellSpaceSummaryItem | null;
+  readonly spaces?: readonly ShellSpaceSummaryItem[];
+  readonly showAdminNav?: boolean;
+  readonly onNavigatePlatform?: (section: PlatformSectionKey) => void;
+  readonly onEnterSpace?: (workspaceId: string, section?: SpaceSectionKey) => void;
+  readonly onSelectSpaceSection?: (section: SpaceSectionKey) => void;
+  readonly onOpenNewSpaceModal?: () => void;
   readonly children: React.ReactNode;
 }

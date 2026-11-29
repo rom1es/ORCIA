@@ -1,4 +1,5 @@
 import type { ShellAndSearchDictionarySection } from "./shell_and_search_labels";
+import { CONTEXTUAL_SHELL_FR_LABELS } from "./shell_space_mode_labels_fr";
 import { USER_ACCOUNT_SETTINGS_FR_LABELS } from "./user_account_settings_labels_fr";
 
 export const SHELL_AND_SEARCH_FR_LABELS: ShellAndSearchDictionarySection = {
@@ -56,6 +57,7 @@ export const SHELL_AND_SEARCH_FR_LABELS: ShellAndSearchDictionarySection = {
     },
     mobileDesktopRecommendedText:
       "Affichage optimisé pour ordinateur : tous les réglages restent accessibles ci-dessous.",
+    contextual: CONTEXTUAL_SHELL_FR_LABELS,
   },
   sidebarFooter: {
     myAccountLabel: "Mon Compte",

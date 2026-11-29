@@ -5,6 +5,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { I18nProvider } from "../i18n";
+import { PlatformSetupProvider } from "../components/platformSetupStore";
+import { PacksRegistryPage } from "../features/settings/packs/PacksRegistryPage";
 import { createOrciaQueryClient, createOrciaRouter } from "../router";
 import { useAuthSessionStore } from "../stores/authSessionStore";
 import { resetVitestApiBackend, seedVitestPlatformSetupState } from "./vitest.setup";
@@ -118,9 +120,24 @@ describe("Story 31.6 — Unified Pack Registry, Import, Slot Drawer & Workspace 
       expect(screen.getByTestId("declarative-pack-card-billing-pack")).toBeDefined();
     });
 
-    // Observer mode disables import, compose, and uninstall mutations
+    // Observer mode blocks /admin?tab=packs and disables import, compose, and uninstall mutations on PacksRegistryPage
     useAuthSessionStore.setState({ readOnlyObserver: true, roles: ["OBSERVER"] });
     await waitFor(() => {
+      expect(screen.getByTestId("settings-readonly-access-banner")).toBeDefined();
+    });
+    cleanup();
+    const standaloneQc = createOrciaQueryClient();
+    render(
+      <I18nProvider initialLocale="en">
+        <QueryClientProvider client={standaloneQc}>
+          <PlatformSetupProvider>
+            <PacksRegistryPage />
+          </PlatformSetupProvider>
+        </QueryClientProvider>
+      </I18nProvider>,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("declarative-pack-card-billing-pack")).toBeDefined();
       expect((screen.getByTestId("open-pack-import-modal-btn") as HTMLButtonElement).disabled).toBe(true);
       expect((screen.getByTestId("uninstall-pack-billing-pack-btn") as HTMLButtonElement).disabled).toBe(true);
     });

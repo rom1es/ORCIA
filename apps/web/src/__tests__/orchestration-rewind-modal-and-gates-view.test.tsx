@@ -304,7 +304,7 @@ describe("Upstream challenge rewind modal, dedicated Gates review view, and RFC 
       </I18nProvider>,
     );
 
-    expect(screen.getByTestId("gates-dedicated-review-page")).toBeDefined();
+    expect(await screen.findByTestId("gates-dedicated-review-page")).toBeDefined();
     expect(screen.getByTestId("gates-adaptive-human-review-section")).toBeDefined();
     expect(screen.getByTestId("gates-open-human-review-btn")).toBeDefined();
     expect(screen.queryByTestId("settings-workflows-section")).toBeNull();
@@ -314,7 +314,7 @@ describe("Upstream challenge rewind modal, dedicated Gates review view, and RFC 
     await act(async () => {
       await router.navigate({ to: "/processes" });
     });
-    expect(screen.getByTestId("processes-hub-v2-page")).toBeDefined();
+    expect(await screen.findByTestId("processes-hub-v2-page")).toBeDefined();
     expect(screen.queryByTestId("gates-dedicated-review-page")).toBeNull();
   });
 

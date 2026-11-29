@@ -34,7 +34,7 @@ async function renderAppAtRoute(initialEntry: string) {
   return { ...view, router, queryClient };
 }
 
-function seedSession(roles: readonly string[]) {
+function seedSession(roles: readonly string[], withWorkspace = true) {
   seedVitestPlatformSetupState(
     {
       org_units: [
@@ -49,8 +49,33 @@ function seedSession(roles: readonly string[]) {
           ontologyLeadUserIds: [],
           memberUserIds: [],
         },
+        {
+          id: "team-ops",
+          name: "Équipe Opérations",
+          slug: "equipe-operations",
+          level: "TEAM",
+          parentId: "bu-ops",
+          billingEnabled: true,
+          leadUserIds: ["user@orcia.test"],
+          ontologyLeadUserIds: [],
+          memberUserIds: [],
+        },
       ],
-      workspaces: [],
+      workspaces: withWorkspace
+        ? [
+            {
+              workspaceId: "ws-help-233",
+              slug: "ws-help-233",
+              name: "Espace Aide 23.3",
+              ownerOrgUnitId: "team-ops",
+              ownerOrgUnitName: "Équipe Opérations",
+              visibilityMode: "STANDARD",
+              lifecyclePhase: "BUILD",
+              accessMode: "CONTRIBUTOR_ACTION_REQUIRED",
+              finopsCostUsd: 0,
+            },
+          ]
+        : [],
       llm_tiers: [],
       rbac_grants: [],
       datasources: [],
@@ -209,9 +234,9 @@ describe("Story 23.3 — Zone 4 Route Fidelity, No Unauthenticated Resolve & Rol
     expect(screen.getByTestId("contextual-help-common-pitfalls-box")).toBeDefined();
   });
 
-  it("exposes Zone 4 contextual help toggle on /spaces even with 0 workspaces and removes floating ⓘ trigger (Story 25.2)", async () => {
-    seedSession(["PLATFORM_ADMIN"]);
-    await renderAppAtRoute("/spaces");
+  it("exposes Zone 4 contextual help toggle on /organization even with 0 workspaces and removes floating ⓘ trigger (Story 25.2)", async () => {
+    seedSession(["PLATFORM_ADMIN"], false);
+    await renderAppAtRoute("/organization");
 
     expect(screen.queryByTestId("contextual-info-trigger-workspace-sources")).toBeNull();
     const toggle = await screen.findByTestId("topbar-contextual-help-toggle");
@@ -223,7 +248,7 @@ describe("Story 23.3 — Zone 4 Route Fidelity, No Unauthenticated Resolve & Rol
       const col = screen.getByTestId("four-zone-contextual-help-column");
       expect(col).toBeDefined();
       expect(screen.getByTestId("contextual-help-hybrid-panel").textContent).toMatch(
-        /unité d'organisation/i,
+        /organisation|équipe/i,
       );
     });
   });

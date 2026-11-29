@@ -130,9 +130,9 @@ describe("Story 20.1 — Menu Mon Organisation, Délégation BU/Team, Invitation
         activeHat: visibleRole,
       });
       const { unmount } = await renderAppAtRoute("/organization");
-      await screen.findByTestId("eight-menu-item-spaces");
-      expect(screen.getByTestId("eight-menu-item-organization")).toBeDefined();
-      expect(screen.getByTestId("eight-menu-item-help")).toBeDefined();
+      await screen.findByTestId("sidebar-spaces-list");
+      expect(screen.getByTestId("platform-nav-item-organization")).toBeDefined();
+      expect(screen.getByTestId("platform-nav-item-help")).toBeDefined();
       expect(await screen.findByTestId("settings-organization-section")).toBeDefined();
       expect(screen.queryByTestId("organization-readonly-access-banner")).toBeNull();
       unmount();
@@ -147,8 +147,8 @@ describe("Story 20.1 — Menu Mon Organisation, Délégation BU/Team, Invitation
         activeHat: readonlyRole,
       });
       const { unmount } = await renderAppAtRoute("/organization");
-      await screen.findByTestId("eight-menu-item-spaces");
-      expect(screen.getByTestId("eight-menu-item-organization")).toBeDefined();
+      await screen.findByTestId("sidebar-spaces-list");
+      expect(screen.getByTestId("platform-nav-item-organization")).toBeDefined();
       expect(await screen.findByTestId("organization-readonly-access-banner")).toBeDefined();
       unmount();
     }
@@ -168,7 +168,7 @@ describe("Story 20.1 — Menu Mon Organisation, Délégation BU/Team, Invitation
       expect(router.state.location.pathname).toBe("/organization");
     });
 
-    fireEvent.click(screen.getByTestId("eight-menu-item-configuration"));
+    fireEvent.click(screen.getByTestId("platform-nav-item-admin"));
     const settingsTabs = await screen.findByTestId("settings-domain-tabs");
     expect(within(settingsTabs).queryByTestId("settings-tab-organization")).toBeNull();
     expect(within(settingsTabs).getByTestId("settings-tab-iam")).toBeTruthy();

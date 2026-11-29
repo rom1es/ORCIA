@@ -5,6 +5,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testi
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { clearPlatformSetupStorage } from "../components/platformSetupStorageHelpers";
+import { LAST_VISITED_WORKSPACE_SESSION_KEY } from "../components/sessionLastVisitedSpace";
 import { ORCIA_ACTIVE_SCOPE_STORAGE_KEY } from "../components/useShellContainerState";
 import { InviteOrganizationUserModal } from "../features/admin/organization/InviteOrganizationUserModal";
 import { frDictionary } from "../i18n/locales/fr";
@@ -151,7 +152,7 @@ describe("Story 25.2 — 9-Item Shell, Mon Organisation, Administration 5 Tabs, 
     resetAuthSessionStore();
   });
 
-  it("renders exactly 9 fixed sidebar entries, [O] ORCIA top-left home link, zero sidebar logo, zero ⓘ triggers, zero Configuration/Plateforme Globale ORCIA, and 5 Administration tabs", async () => {
+  it("renders Platform & Space contextual sidebar entries, [O] ORCIA top-left home link, zero sidebar logo, zero ⓘ triggers, zero Configuration/Plateforme Globale ORCIA, and 5 Administration tabs", async () => {
     useAuthSessionStore.getState().setAuthSession({
       isAuthenticated: true,
       email: "admin@orcia.test",
@@ -163,23 +164,19 @@ describe("Story 25.2 — 9-Item Shell, Mon Organisation, Administration 5 Tabs, 
     const { router } = await renderAppAtRoute("/cockpit");
     const sidebar = await screen.findByTestId("four-zone-sidebar");
 
-    const expectedKeysAndLabels: Array<[string, string]> = [
+    const expectedPlatformEntries: Array<[string, string]> = [
       ["cockpit", "Cockpit"],
-      ["assistant", "Mon Assistant"],
-      ["processes", "Mes Processus"],
-      ["agents", "Mes Agents"],
-      ["spaces", "Mes Espaces"],
       ["organization", "Mon Organisation"],
       ["finops", "FinOps"],
-      ["configuration", "Administration"],
+      ["admin", "Administration"],
       ["help", "Aide"],
     ];
 
-    const items = sidebar.querySelectorAll('[data-testid^="eight-menu-item-"]');
-    expect(items).toHaveLength(9);
-    for (const [idx, [key, label]] of expectedKeysAndLabels.entries()) {
-      expect(items[idx]?.getAttribute("data-testid")).toBe(`eight-menu-item-${key}`);
-      expect(items[idx]?.textContent).toContain(label);
+    const platformItems = sidebar.querySelectorAll('[data-testid^="platform-nav-item-"]');
+    expect(platformItems).toHaveLength(5);
+    for (const [idx, [key, label]] of expectedPlatformEntries.entries()) {
+      expect(platformItems[idx]?.getAttribute("data-testid")).toBe(`platform-nav-item-${key}`);
+      expect(platformItems[idx]?.textContent).toContain(label);
     }
 
     // No sidebar logo, no cockpit-active-scope-badge, no floating ⓘ buttons, no "Configuration" or "Plateforme Globale ORCIA"
@@ -189,14 +186,14 @@ describe("Story 25.2 — 9-Item Shell, Mon Organisation, Administration 5 Tabs, 
     expect(sidebar.textContent).not.toContain("Configuration");
     expect(sidebar.textContent).not.toContain("Plateforme Globale ORCIA");
 
-    // TopBar [O] ORCIA link is present top-left and navigates to /cockpit from /settings
+    // TopBar [O] ORCIA link is present top-left and navigates to /cockpit from /admin
     const topbar = screen.getByTestId("four-zone-top-header-bar");
     const homeLink = screen.getByTestId("topbar-orcia-home-link");
     expect(topbar.contains(homeLink)).toBe(true);
     expect(homeLink.textContent).toContain("ORCIA");
 
-    // Navigate to Administration (/settings) -> strictly 5 tabs and no settings-open-organization-link
-    fireEvent.click(screen.getByTestId("eight-menu-item-configuration"));
+    // Navigate to Administration (/admin) -> strictly 5 tabs and no settings-open-organization-link
+    fireEvent.click(screen.getByTestId("platform-nav-item-admin"));
     const tablist = await screen.findByTestId("settings-domain-tabs");
     expect(tablist.querySelectorAll('[role="tab"]')).toHaveLength(5);
     expect(screen.queryByTestId("settings-open-organization-link")).toBeNull();
@@ -222,9 +219,9 @@ describe("Story 25.2 — 9-Item Shell, Mon Organisation, Administration 5 Tabs, 
       });
 
       const { unmount, router } = await renderAppAtRoute("/cockpit");
-      const orgMenuItem = await screen.findByTestId("eight-menu-item-organization");
+      const orgMenuItem = await screen.findByTestId("platform-nav-item-organization");
       expect(orgMenuItem).toBeDefined();
-      expect(screen.queryByTestId("eight-menu-item-configuration")).toBeNull();
+      expect(screen.queryByTestId("platform-nav-item-admin")).toBeNull();
 
       fireEvent.click(orgMenuItem);
       await waitFor(() => {
@@ -253,12 +250,12 @@ describe("Story 25.2 — 9-Item Shell, Mon Organisation, Administration 5 Tabs, 
       readOnlyObserver: false,
     });
     const secView = await renderAppAtRoute("/cockpit");
-    expect(await screen.findByTestId("eight-menu-item-organization")).toBeDefined();
-    expect(screen.getByTestId("eight-menu-item-configuration")).toBeDefined();
+    expect(await screen.findByTestId("platform-nav-item-organization")).toBeDefined();
+    expect(screen.getByTestId("platform-nav-item-admin")).toBeDefined();
     secView.unmount();
   });
 
-  it("provides a single grouped sidebar-workspace-selector that persists across F5 and propagates to Assistant, Processes, Agents, FinOps, Cockpit & Spaces", async () => {
+  it("uses /spaces/$workspaceId/* URL truth & searchable Space Switcher across F5, Assistant, Processes, Agents, FinOps & Spaces", async () => {
     useAuthSessionStore.getState().setAuthSession({
       isAuthenticated: true,
       email: "admin@orcia.test",
@@ -269,76 +266,67 @@ describe("Story 25.2 — 9-Item Shell, Mon Organisation, Administration 5 Tabs, 
 
     const firstView = await renderAppAtRoute("/cockpit");
     expect(screen.queryByTestId("sidebar-team-bu-selector")).toBeNull();
+    expect(screen.queryByTestId("sidebar-workspace-selector")).toBeNull();
 
-    const selector = (await screen.findByTestId("sidebar-workspace-selector")) as HTMLSelectElement;
-    const optgroups = Array.from(selector.querySelectorAll("optgroup")).map((g) => g.label);
-    expect(optgroups).toContain("Personnel");
-    expect(optgroups).toContain("Équipe Plateforme");
-    expect(selector.textContent).not.toContain("Plateforme Globale ORCIA");
+    const mySpacesList = await screen.findByTestId("sidebar-spaces-list");
+    const spaceButtons = mySpacesList.querySelectorAll('[data-testid^="sidebar-space-item-"]');
+    expect(spaceButtons).toHaveLength(3);
+    expect(spaceButtons[0]?.getAttribute("data-testid")).toBe("sidebar-space-item-ws-personal-1");
+    expect(mySpacesList.textContent).not.toContain("Tous mes espaces");
 
-    // Select Espace Analytics Data (ws-team-data)
-    await act(async () => {
-      fireEvent.change(selector, { target: { value: "ws-team-data" } });
-    });
-    expect(window.localStorage.getItem(ORCIA_ACTIVE_SCOPE_STORAGE_KEY)).toBe("ws-team-data");
-
-    // Simulate F5 reload (unmount + remount) -> persisted selection survives
-    firstView.unmount();
-    const reloaded = await renderAppAtRoute("/cockpit");
-    const reloadedSelector = (await screen.findByTestId(
-      "sidebar-workspace-selector",
-    )) as HTMLSelectElement;
+    // Enter Espace Analytics Data (ws-team-data) -> URL becomes /spaces/ws-team-data/assistant
+    fireEvent.click(screen.getByTestId("sidebar-space-item-ws-team-data"));
     await waitFor(() => {
-      expect(reloadedSelector.value).toBe("ws-team-data");
+      expect(firstView.router.state.location.pathname).toBe("/spaces/ws-team-data/assistant");
     });
-    expect(screen.queryByTestId("cockpit-active-scope-badge")).toBeNull();
+    expect(window.localStorage.getItem(ORCIA_ACTIVE_SCOPE_STORAGE_KEY)).toBeNull();
+    expect(window.sessionStorage.getItem(LAST_VISITED_WORKSPACE_SESSION_KEY)).toBe("ws-team-data");
 
-    // Propagates to /spaces (synchronized to ws-team-data via single Left Rail selector)
-    fireEvent.click(screen.getByTestId("eight-menu-item-spaces"));
+    // Simulate F5 reload on canonical /spaces/ws-team-data/settings -> URL truth & Space Mode survive
+    firstView.unmount();
+    const reloaded = await renderAppAtRoute("/spaces/ws-team-data/settings");
     await waitFor(() => {
       expect(screen.getByTestId("workspaces-active-title").textContent).toBe(
         "Espace Analytics Data",
       );
-      expect(
-        (screen.getByTestId("sidebar-workspace-selector") as HTMLSelectElement).value,
-      ).toBe("ws-team-data");
+      expect(screen.getByTestId("sidebar-space-switcher-trigger").textContent).toContain(
+        "Espace Analytics Data",
+      );
       expect(screen.queryByTestId("workspaces-active-switcher-select")).toBeNull();
     });
 
-    // Propagates to /assistant, /processes, /agents, /finops
-    for (const [menuKey, routePath] of [
-      ["assistant", "/assistant"],
-      ["processes", "/processes"],
-      ["agents", "/agents"],
-      ["finops", "/finops"],
+    // Navigate inside Space Mode across Assistant, Processes, Agents (preserving ws-team-data)
+    for (const [sectionKey, expectedPath] of [
+      ["assistant", "/spaces/ws-team-data/assistant"],
+      ["processes", "/spaces/ws-team-data/processes"],
+      ["agents", "/spaces/ws-team-data/agents"],
     ] as const) {
-      fireEvent.click(screen.getByTestId(`eight-menu-item-${menuKey}`));
+      fireEvent.click(screen.getByTestId(`space-nav-item-${sectionKey}`));
       await waitFor(() => {
-        expect(reloaded.router.state.location.pathname).toBe(routePath);
+        expect(reloaded.router.state.location.pathname).toBe(expectedPath);
       });
-      const currentSelector = screen.getByTestId("sidebar-workspace-selector") as HTMLSelectElement;
-      expect(currentSelector.value).toBe("ws-team-data");
+      expect(screen.getByTestId("sidebar-space-switcher-trigger").textContent).toContain(
+        "Espace Analytics Data",
+      );
       expect(document.querySelectorAll(".orcia-info-trigger-btn")).toHaveLength(0);
     }
 
-    // FinOps scope filter synchronizes with active workspace
-    const finopsScopeSelect = screen.queryByTestId(
-      "finops-scope-filter-select",
-    ) as HTMLSelectElement | null;
-    if (finopsScopeSelect) {
-      expect(finopsScopeSelect.value).toContain("ws-team-data");
-    }
-
-    // Switching selector to ws-personal-1 updates localStorage & active scope immediately
-    await act(async () => {
-      fireEvent.change(screen.getByTestId("sidebar-workspace-selector"), {
-        target: { value: "ws-personal-1" },
-      });
+    // Space Switcher switches cleanly to ws-personal-1 with zero "Tous mes espaces" option
+    fireEvent.click(screen.getByTestId("sidebar-space-switcher-trigger"));
+    const popover = await screen.findByTestId("sidebar-space-switcher-popover");
+    expect(popover.textContent).not.toContain("Tous mes espaces");
+    fireEvent.click(screen.getByTestId("space-switcher-option-ws-personal-1"));
+    await waitFor(() => {
+      expect(reloaded.router.state.location.pathname).toBe("/spaces/ws-personal-1/agents");
+      expect(window.sessionStorage.getItem(LAST_VISITED_WORKSPACE_SESSION_KEY)).toBe("ws-personal-1");
     });
-    expect(window.localStorage.getItem(ORCIA_ACTIVE_SCOPE_STORAGE_KEY)).toBe("ws-personal-1");
-    expect((screen.getByTestId("sidebar-workspace-selector") as HTMLSelectElement).value).toBe(
-      "ws-personal-1",
-    );
+
+    // Back to Platform -> /finops still accessible
+    fireEvent.click(screen.getByTestId("sidebar-back-to-platform-btn"));
+    fireEvent.click(await screen.findByTestId("platform-nav-item-finops"));
+    await waitFor(() => {
+      expect(reloaded.router.state.location.pathname).toBe("/finops");
+    });
     within(screen.getByTestId("four-zone-sidebar"));
   });
 

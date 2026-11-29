@@ -69,6 +69,9 @@ export function CatalogFeaturePanel({
     setCatalogActionFeedbackRaw(normalizeAlertFeedback(next));
   }, []);
 
+  const assistantRoute = activeScopeId
+    ? `/spaces/${encodeURIComponent(activeScopeId)}/assistant`
+    : "/assistant";
   const activeWorkspaceSlug =
     activeWorkspaceObj?.slug || activeWorkspaceObj?.workspaceId || "global";
   const remoteBench = useCatalogRemoteTestBench({
@@ -209,7 +212,7 @@ export function CatalogFeaturePanel({
           }
           onUseAgentInAssistant={(agent) => {
             writeAssistantPrefillPrompt(`${agent.handle} `);
-            navigateToRoute("/assistant");
+            navigateToRoute(assistantRoute);
           }}
           onCreateSkill={managed.handleCreateSkill}
           onUpdateSkillVisibility={managed.handleUpdateSkillVisibility}
@@ -217,7 +220,7 @@ export function CatalogFeaturePanel({
           onExecuteSkill={managed.handleExecuteSkill}
           onUseSkillInAssistant={(skill) => {
             writeAssistantPrefillPrompt(`${skill.commandHandle} `);
-            navigateToRoute("/assistant");
+            navigateToRoute(assistantRoute);
           }}
           onLoadPackTemplates={managed.handleLoadPackTemplates}
           onOpenMcpTestBench={remoteBench.handleRunRemoteTestBench}
@@ -228,8 +231,8 @@ export function CatalogFeaturePanel({
               next ? catCopy.pinnedMcpEnabledBanner : catCopy.pinnedMcpDisabledBanner,
             );
           }}
-          onOpenAssistantSettings={() => navigateToRoute("/assistant")}
-          onOpenAssistant={() => navigateToRoute("/assistant")}
+          onOpenAssistantSettings={() => navigateToRoute(assistantRoute)}
+          onOpenAssistant={() => navigateToRoute(assistantRoute)}
           connectionsContent={
             <RemoteServiceTestBenchAndMcpExposureView
               endpointUrl={datasources[0]?.uri ?? ""}

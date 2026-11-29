@@ -8,7 +8,10 @@ import {
   writeCachedPlatformAdmin,
   writeCachedPlatformSetupState,
 } from "../components/platformSetupStorageHelpers";
+import { InboxFeaturePanel } from "../features/inbox";
+import { ShellContainer } from "../components/ShellContainer";
 import { writeSavedAssistantFolders } from "../features/inbox/assistantFoldersAndPrefsStore";
+import { I18nProvider } from "../i18n";
 import { createOrciaQueryClient, createOrciaRouter } from "../router";
 import { useAuthSessionStore } from "../stores/authSessionStore";
 import {
@@ -179,7 +182,7 @@ describe("Story 22.3 (Couche 1b) — Assistant Folders (REM-08), Inbox Claims (R
     expect(postCalls.length).toBeGreaterThanOrEqual(2);
   });
 
-  it("/inbox affiche InboxNotificationsCenterView sans redirection /assistant et persiste claim après F5", async () => {
+  it("InboxNotificationsCenterView persiste le claim de tâche après unmount/remount F5 (REM-10)", async () => {
     seedAdminSessionAndWorkspace();
     seedVitestInboxNotifications([
       {
@@ -206,7 +209,16 @@ describe("Story 22.3 (Couche 1b) — Assistant Folders (REM-08), Inbox Claims (R
       },
     ]);
 
-    const first = await mountAppAt("/inbox");
+    const mountNotificationsView = () =>
+      render(
+        <I18nProvider initialLocale="fr">
+          <ShellContainer>
+            <InboxFeaturePanel mode="notifications" />
+          </ShellContainer>
+        </I18nProvider>,
+      );
+
+    const first = mountNotificationsView();
     expect(await screen.findByTestId("inbox-notifications-center")).toBeTruthy();
     expect(screen.queryByTestId("assistant-welcome-hero")).toBeNull();
     expect(screen.getByText("⚖️ Arbitrage IA requis — Topologie PCI")).toBeTruthy();
@@ -230,7 +242,7 @@ describe("Story 22.3 (Couche 1b) — Assistant Folders (REM-08), Inbox Claims (R
     cleanup();
     clearBrowserCache();
 
-    await mountAppAt("/inbox");
+    mountNotificationsView();
     expect(await screen.findByTestId("inbox-notifications-center")).toBeTruthy();
     await waitFor(
       () => {

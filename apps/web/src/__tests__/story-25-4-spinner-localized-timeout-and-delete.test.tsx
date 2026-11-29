@@ -170,7 +170,7 @@ describe("Story 25.4 — Unified OrciaSpinner, Localized Test Errors/Timeout, Re
 
     await waitFor(() => {
       expect(screen.getByTestId("ai-models-empty-state")).toBeDefined();
-      expect((screen.getByTestId("eight-menu-item-assistant") as HTMLButtonElement).disabled).toBe(
+      expect((screen.getByTestId("platform-nav-item-finops") as HTMLButtonElement).disabled).toBe(
         true,
       );
     });
@@ -182,7 +182,7 @@ describe("Story 25.4 — Unified OrciaSpinner, Localized Test Errors/Timeout, Re
     expect(screen.getByTestId("ai-models-empty-state")).toBeDefined();
     expect(screen.queryByTestId(`llm-tier-row-${model1.id}`)).toBeNull();
     expect(screen.queryByTestId(`llm-tier-row-${model2.id}`)).toBeNull();
-    expect((screen.getByTestId("eight-menu-item-assistant") as HTMLButtonElement).disabled).toBe(
+    expect((screen.getByTestId("platform-nav-item-finops") as HTMLButtonElement).disabled).toBe(
       true,
     );
   });

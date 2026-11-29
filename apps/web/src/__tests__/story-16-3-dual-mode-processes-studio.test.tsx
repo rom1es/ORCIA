@@ -67,7 +67,7 @@ describe("Story 16.3 — Dual-Mode Processes Hub & Studio (Goal-Driven vs Milest
         </I18nProvider>,
       );
 
-      expect(screen.getByTestId("processes-hub-v2-page")).toBeDefined();
+      expect(await screen.findByTestId("processes-hub-v2-page")).toBeDefined();
       const goalBadge = await screen.findByTestId(
         "workflow-card-mode-badge-wf-generate-orcia-documentation",
       );
@@ -108,7 +108,7 @@ describe("Story 16.3 — Dual-Mode Processes Hub & Studio (Goal-Driven vs Milest
       </I18nProvider>,
     );
 
-    expect(screen.getByTestId("workflow-orchestration-mode-selector")).toBeDefined();
+    expect(await screen.findByTestId("workflow-orchestration-mode-selector")).toBeDefined();
     expect(
       screen.getByTestId("mode-option-milestone-driven").getAttribute("aria-checked"),
     ).toBe("true");

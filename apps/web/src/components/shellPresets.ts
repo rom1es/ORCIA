@@ -1,14 +1,14 @@
 import type {
   EightFixedMenuKey,
+  PlatformSectionKey,
+  ShellContextMode,
+  SpaceSectionKey,
   UiModuleKey,
   UiScopeLevel,
   UiScopeNode,
   UiShellModuleItem,
 } from "@orcia/ui";
-import {
-  SHELL_AND_SEARCH_EN_LABELS,
-  SHELL_AND_SEARCH_FR_LABELS,
-} from "../i18n/locales/shell_and_search_labels";
+import { parseSpaceRouteFromPathname } from "./sessionLastVisitedSpace";
 export { buildShellBreadcrumbItems } from "./shellBreadcrumbBuilders";
 
 export const DEFAULT_SHELL_MODULES: UiShellModuleItem[] = [
@@ -19,20 +19,39 @@ export const DEFAULT_SHELL_MODULES: UiShellModuleItem[] = [
   { key: "gates", order: 5, route: "/gates", icon: "shield", contributorBadgeCount: 0, hasStaleWarning: false, enabled: true },
   { key: "finops", order: 6, route: "/finops", icon: "bar-chart", contributorBadgeCount: 0, hasStaleWarning: false, enabled: true },
   { key: "admin", order: 7, route: "/workspaces", icon: "settings", contributorBadgeCount: 0, hasStaleWarning: false, enabled: true },
-  { key: "bootstrap", order: 8, route: "/settings", icon: "rocket", contributorBadgeCount: 0, hasStaleWarning: false, enabled: true },
+  { key: "bootstrap", order: 8, route: "/admin", icon: "rocket", contributorBadgeCount: 0, hasStaleWarning: false, enabled: true },
 ];
 
-export const EMPTY_DEFAULT_SCOPES: UiScopeNode[] = [
-  {
-    id: "scope-global",
-    level: "GLOBAL",
-    name:
-      SHELL_AND_SEARCH_FR_LABELS.fourZoneShell.doubleSelector?.globalPlatformLabel ??
-      SHELL_AND_SEARCH_EN_LABELS.fourZoneShell.doubleSelector?.globalPlatformLabel ??
-      "ORCIA",
-    accessMode: "CONTRIBUTOR_ACTION_REQUIRED",
-  },
-];
+export const EMPTY_DEFAULT_SCOPES: UiScopeNode[] = [];
+
+export function resolveShellContextMode(pathname: string | null | undefined): ShellContextMode {
+  return parseSpaceRouteFromPathname(pathname) ? "space" : "platform";
+}
+
+export function resolvePlatformSectionFromPathname(
+  pathname: string | null | undefined,
+): PlatformSectionKey | null {
+  if (!pathname || pathname === "/" || pathname.startsWith("/cockpit")) return "cockpit";
+  if (pathname.startsWith("/organization")) return "organization";
+  if (pathname.startsWith("/finops") || pathname.startsWith("/activity")) return "finops";
+  if (
+    pathname.startsWith("/admin") ||
+    pathname.startsWith("/settings") ||
+    pathname.startsWith("/configuration") ||
+    pathname.startsWith("/bootstrap") ||
+    pathname.startsWith("/wizards")
+  ) {
+    return "admin";
+  }
+  if (pathname.startsWith("/help") || pathname.startsWith("/showcase")) return "help";
+  return null;
+}
+
+export function resolveSpaceSectionFromPathname(
+  pathname: string | null | undefined,
+): SpaceSectionKey | null {
+  return parseSpaceRouteFromPathname(pathname)?.section ?? null;
+}
 
 export function evaluateScopeModuleVisibility(
   role: string,
@@ -59,9 +78,25 @@ export function evaluateScopeModuleVisibility(
 }
 
 export function resolveModuleFromPathname(pathname: string | null): UiModuleKey {
-  if (!pathname || pathname === "/" || pathname.startsWith("/cockpit")) {
-    return "cockpit";
+  const spaceRoute = parseSpaceRouteFromPathname(pathname);
+  if (spaceRoute) {
+    switch (spaceRoute.section) {
+      case "assistant":
+        return "inbox";
+      case "processes":
+      case "reviews":
+        return "gates";
+      case "agents":
+        return "catalog";
+      case "deliverables":
+      case "sources":
+      case "glossary":
+      case "packs":
+      case "settings":
+        return "admin";
+    }
   }
+  if (!pathname || pathname === "/" || pathname.startsWith("/cockpit")) return "cockpit";
   if (pathname.startsWith("/inbox") || pathname.startsWith("/assistant")) return "inbox";
   if (pathname.startsWith("/catalog") || pathname.startsWith("/agents")) return "catalog";
   if (
@@ -97,6 +132,20 @@ export function resolveEightMenuKeyFromModule(
   pathname: string | null,
   _options?: { readonly canAccessConfiguration?: boolean },
 ): EightFixedMenuKey | null {
+  const spaceRoute = parseSpaceRouteFromPathname(pathname);
+  if (spaceRoute) {
+    switch (spaceRoute.section) {
+      case "assistant":
+        return "assistant";
+      case "processes":
+      case "reviews":
+        return "processes";
+      case "agents":
+        return "agents";
+      default:
+        return "spaces";
+    }
+  }
   if (pathname) {
     if (pathname === "/" || pathname.startsWith("/cockpit")) return "cockpit";
     if (pathname.startsWith("/assistant") || pathname.startsWith("/inbox")) return "assistant";
@@ -109,11 +158,10 @@ export function resolveEightMenuKeyFromModule(
     ) {
       return "spaces";
     }
-    if (pathname.startsWith("/organization")) {
-      return "organization";
-    }
+    if (pathname.startsWith("/organization")) return "organization";
     if (pathname.startsWith("/finops") || pathname.startsWith("/activity")) return "finops";
     if (
+      pathname.startsWith("/admin") ||
       pathname.startsWith("/configuration") ||
       pathname.startsWith("/settings") ||
       pathname.startsWith("/wizards") ||
@@ -166,7 +214,7 @@ export function mapEightMenuKeyToModule(key: EightFixedMenuKey): {
     case "finops":
       return { moduleKey: "finops", route: "/finops" };
     case "configuration":
-      return { moduleKey: "bootstrap", route: "/configuration" };
+      return { moduleKey: "bootstrap", route: "/admin" };
     case "help":
       return { moduleKey: "ontology", route: "/help" };
   }
@@ -175,21 +223,16 @@ export function mapEightMenuKeyToModule(key: EightFixedMenuKey): {
 export function resolveActiveMobileBottomTab(
   pathname: string | null | undefined,
 ): "cockpit" | "assistant" | "decisions" | null {
-  if (pathname?.startsWith("/inbox")) {
-    return "decisions";
-  }
-  if (pathname?.startsWith("/assistant")) {
-    return "assistant";
-  }
-  if (pathname === "/" || pathname?.startsWith("/cockpit")) {
-    return "cockpit";
-  }
+  if (pathname?.startsWith("/inbox") || pathname?.includes("/reviews")) return "decisions";
+  if (pathname?.startsWith("/assistant") || pathname?.includes("/assistant")) return "assistant";
+  if (pathname === "/" || pathname?.startsWith("/cockpit")) return "cockpit";
   return null;
 }
 
 export function isDesktopOnlyMobileRoute(pathname: string | null | undefined): boolean {
   if (!pathname) return false;
   return (
+    pathname.startsWith("/admin") ||
     pathname.startsWith("/settings") ||
     pathname.startsWith("/configuration") ||
     pathname.startsWith("/organization") ||

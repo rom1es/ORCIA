@@ -1,45 +1,35 @@
 import React, { useEffect, useState } from "react";
 import { useResponsiveBreakpoint } from "../hooks/useResponsiveBreakpoint";
+import { FourZoneMobileNavigationSlot } from "./FourZoneMobileNavigationSlot";
 import { FourZoneNotificationsDrawer } from "./FourZoneNotificationsDrawer";
 import {
   DEFAULT_EIGHT_FIXED_MENU_ENTRIES,
-  type DoubleScopeSelectorLabels,
-  type EightFixedMenuEntrySpec,
-  type EightFixedMenuKey,
-  type FourZoneDirectionCShellLabels,
-  type FourZoneDirectionCShellProps,
-  type MobileCompanionBottomTabKey,
-  type MobileCompanionTabLabels,
-  type ScopeOptionItem,
-  type ShellBreadcrumbItem,
-  type UiNotificationCenterItem,
-  type UiNotificationCenterItemKind,
-  type UnifiedScopeOptionGroup,
-  type WorkspaceSwitcherOption,
+  type ContextualShellLabels, type DoubleScopeSelectorLabels,
+  type EightFixedMenuEntrySpec, type EightFixedMenuKey,
+  type FourZoneDirectionCShellLabels, type FourZoneDirectionCShellProps,
+  type MobileCompanionBottomTabKey, type MobileCompanionTabLabels,
+  type PlatformSectionKey, type ScopeOptionItem,
+  type ShellBreadcrumbItem, type ShellContextMode,
+  type ShellSpaceSummaryItem, type SpaceSectionKey,
+  type UiNotificationCenterItem, type UiNotificationCenterItemKind,
+  type UnifiedScopeOptionGroup, type WorkspaceSwitcherOption,
 } from "./FourZoneShellTypes";
 import { FourZoneShellWorkspaceBody } from "./FourZoneShellWorkspaceBody";
 import { FourZoneTopHeaderSection } from "./FourZoneTopHeaderSection";
-import {
-  MobileCompanionBottomBar,
-  MobileShellNavigationDrawer,
-} from "./MobileCompanionBottomBar";
+import { MobileCompanionBottomBar } from "./MobileCompanionBottomBar";
 import { useFourZoneShellHotkeys } from "./useFourZoneShellHotkeys";
 
 export {
   DEFAULT_EIGHT_FIXED_MENU_ENTRIES,
-  type DoubleScopeSelectorLabels,
-  type EightFixedMenuEntrySpec,
-  type EightFixedMenuKey,
-  type FourZoneDirectionCShellLabels,
-  type FourZoneDirectionCShellProps,
-  type MobileCompanionBottomTabKey,
-  type MobileCompanionTabLabels,
-  type ScopeOptionItem,
-  type ShellBreadcrumbItem,
-  type UiNotificationCenterItem,
-  type UiNotificationCenterItemKind,
-  type UnifiedScopeOptionGroup,
-  type WorkspaceSwitcherOption,
+  type ContextualShellLabels, type DoubleScopeSelectorLabels,
+  type EightFixedMenuEntrySpec, type EightFixedMenuKey,
+  type FourZoneDirectionCShellLabels, type FourZoneDirectionCShellProps,
+  type MobileCompanionBottomTabKey, type MobileCompanionTabLabels,
+  type PlatformSectionKey, type ScopeOptionItem,
+  type ShellBreadcrumbItem, type ShellContextMode,
+  type ShellSpaceSummaryItem, type SpaceSectionKey,
+  type UiNotificationCenterItem, type UiNotificationCenterItemKind,
+  type UnifiedScopeOptionGroup, type WorkspaceSwitcherOption,
 };
 
 export function computeDefaultHelpColumnOpen(
@@ -51,51 +41,63 @@ export function computeDefaultHelpColumnOpen(
   return true;
 }
 
-export function FourZoneDirectionCShell({
-  activeMenuKey,
-  breadcrumbItems,
-  onNavigateBreadcrumb,
-  activeWorkspaceName,
-  activeScopeId,
-  workspaceOptions,
-  workspaceSelectorOptions,
-  activeWorkspaceSelectorId,
-  onSelectWorkspaceFromSidebar,
-  unifiedScopeGroups,
-  unifiedAllSpacesOption,
-  unifiedScopeLabel,
-  activeUnifiedScopeId,
-  onSelectUnifiedScope,
-  onNavigateHome,
-  doubleSelectorLabels,
-  activePackKey,
-  availablePacks,
-  pendingDecisionsTotal,
-  notifications = [],
-  onSelectNotification,
-  viewportWidth,
-  isDesktopOnlyRoute = false,
-  mobileDesktopRecommendedText,
-  activeMobileBottomTab = null,
-  onSelectMobileBottomTab,
-  labels,
-  disabledMenuKeys,
-  hiddenMenuKeys,
-  onSelectMenu,
-  onSelectActivityMenu,
-  onOpenWorkspaceSwitcher,
-  onSelectWorkspace,
-  onOpenSearchCommand,
-  onSelectPack,
-  sidebarSecondarySlot,
-  renderSidebarFooter,
-  helpColumnContent,
-  helpColumnOpen: controlledHelpColumnOpen,
-  helpColumnToggleDisabled = false,
-  onHelpColumnOpenChange,
-  mobileDrawerCloseSignal,
-  children,
-}: FourZoneDirectionCShellProps): React.ReactElement {
+export function FourZoneDirectionCShell(props: FourZoneDirectionCShellProps): React.ReactElement {
+  const {
+    activeMenuKey,
+    breadcrumbItems,
+    onNavigateBreadcrumb,
+    activeWorkspaceName,
+    activeScopeId,
+    workspaceOptions,
+    workspaceSelectorOptions,
+    activeWorkspaceSelectorId,
+    onSelectWorkspaceFromSidebar,
+    unifiedScopeGroups,
+    unifiedAllSpacesOption,
+    unifiedScopeLabel,
+    activeUnifiedScopeId,
+    onSelectUnifiedScope,
+    onNavigateHome,
+    doubleSelectorLabels,
+    activePackKey,
+    availablePacks,
+    pendingDecisionsTotal,
+    notifications = [],
+    onSelectNotification,
+    viewportWidth,
+    isDesktopOnlyRoute = false,
+    mobileDesktopRecommendedText,
+    activeMobileBottomTab = null,
+    onSelectMobileBottomTab,
+    labels,
+    disabledMenuKeys,
+    hiddenMenuKeys,
+    onSelectMenu,
+    onSelectActivityMenu,
+    onOpenWorkspaceSwitcher,
+    onSelectWorkspace,
+    onOpenSearchCommand,
+    onSelectPack,
+    sidebarSecondarySlot,
+    renderSidebarFooter,
+    helpColumnContent,
+    helpColumnOpen: controlledHelpColumnOpen,
+    helpColumnToggleDisabled = false,
+    onHelpColumnOpenChange,
+    mobileDrawerCloseSignal,
+    shellMode,
+    activePlatformSection,
+    activeSpaceSection,
+    activeSpace,
+    spaces,
+    showAdminNav,
+    onNavigatePlatform,
+    onEnterSpace,
+    onSelectSpaceSection,
+    onOpenNewSpaceModal,
+    children,
+  } = props;
+
   const { viewportWidthPx, tier, isMobile } = useResponsiveBreakpoint(viewportWidth);
   const [railCollapsed, setRailCollapsed] = useState<boolean>(() => isMobile);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
@@ -153,13 +155,45 @@ export function FourZoneDirectionCShell({
         ? "assistant"
         : null);
 
+  const sharedNavProps = {
+    isMobile,
+    shellMode,
+    activeMenuKey,
+    activePackKey,
+    availablePacks,
+    labels,
+    disabledMenuKeys,
+    hiddenMenuKeys,
+    onSelectMenu,
+    workspaceSelectorOptions,
+    activeWorkspaceSelectorId,
+    onSelectWorkspaceFromSidebar,
+    unifiedScopeGroups,
+    unifiedAllSpacesOption,
+    unifiedScopeLabel,
+    activeUnifiedScopeId,
+    onSelectUnifiedScope,
+    doubleSelectorLabels,
+    renderSidebarFooter,
+    activePlatformSection,
+    activeSpaceSection,
+    activeSpace,
+    spaces,
+    showAdminNav,
+    onNavigatePlatform,
+    onEnterSpace,
+    onSelectSpaceSection,
+    onOpenNewSpaceModal,
+  };
+
   return (
     <div
       data-testid="four-zone-direction-c-shell"
       data-breakpoint-tier={tier}
+      data-shell-mode={shellMode ?? "legacy"}
       className={
         isMobile
-          ? "flex min-h-screen flex-col"
+          ? "flex min-h-screen flex-col overflow-x-hidden"
           : "relative flex h-dvh max-h-dvh flex-col overflow-hidden"
       }
       style={{
@@ -204,6 +238,7 @@ export function FourZoneDirectionCShell({
         onToggleNotifications={() => setNotificationsOpen((prev) => !prev)}
         effectiveNotificationCount={effectiveNotificationCount}
         labels={labels}
+        hideLegacyWorkspaceSelector={Boolean(shellMode)}
       />
 
       {notificationsOpen && (
@@ -217,51 +252,18 @@ export function FourZoneDirectionCShell({
         />
       )}
 
-      {isMobile && (
-        <MobileShellNavigationDrawer
-          open={mobileMenuOpen}
-          activeMenuKey={activeMenuKey}
-          labels={labels}
-          disabledMenuKeys={disabledMenuKeys}
-          hiddenMenuKeys={hiddenMenuKeys}
-          workspaceSelectorOptions={workspaceSelectorOptions}
-          activeWorkspaceSelectorId={activeWorkspaceSelectorId}
-          onSelectWorkspaceFromSidebar={onSelectWorkspaceFromSidebar}
-          unifiedScopeGroups={unifiedScopeGroups}
-          unifiedAllSpacesOption={unifiedAllSpacesOption}
-          unifiedScopeLabel={unifiedScopeLabel}
-          activeUnifiedScopeId={activeUnifiedScopeId}
-          onSelectUnifiedScope={onSelectUnifiedScope}
-          doubleSelectorLabels={doubleSelectorLabels}
-          renderSidebarFooter={renderSidebarFooter}
-          onSelectMenu={onSelectMenu}
-          onClose={() => setMobileMenuOpen(false)}
-        />
-      )}
+      <FourZoneMobileNavigationSlot
+        {...sharedNavProps}
+        mobileMenuOpen={mobileMenuOpen}
+        onMobileMenuOpenChange={setMobileMenuOpen}
+      />
 
       <FourZoneShellWorkspaceBody
-        isMobile={isMobile}
+        {...sharedNavProps}
         railCollapsed={railCollapsed}
         onToggleRailCollapsed={() => setRailCollapsed((prev) => !prev)}
-        activeMenuKey={activeMenuKey}
-        activePackKey={activePackKey}
-        availablePacks={availablePacks}
-        labels={labels}
-        disabledMenuKeys={disabledMenuKeys}
-        hiddenMenuKeys={hiddenMenuKeys}
-        onSelectMenu={onSelectMenu}
         onSelectPack={onSelectPack}
-        workspaceSelectorOptions={workspaceSelectorOptions}
-        activeWorkspaceSelectorId={activeWorkspaceSelectorId}
-        onSelectWorkspaceFromSidebar={onSelectWorkspaceFromSidebar}
-        unifiedScopeGroups={unifiedScopeGroups}
-        unifiedAllSpacesOption={unifiedAllSpacesOption}
-        unifiedScopeLabel={unifiedScopeLabel}
-        activeUnifiedScopeId={activeUnifiedScopeId}
-        onSelectUnifiedScope={onSelectUnifiedScope}
-        doubleSelectorLabels={doubleSelectorLabels}
         sidebarSecondarySlot={sidebarSecondarySlot}
-        renderSidebarFooter={renderSidebarFooter}
         isDesktopOnlyRoute={isDesktopOnlyRoute}
         mobileDesktopRecommendedText={mobileDesktopRecommendedText}
         helpColumnOpen={helpColumnOpen}
@@ -271,7 +273,7 @@ export function FourZoneDirectionCShell({
         {children}
       </FourZoneShellWorkspaceBody>
 
-      {isMobile && (
+      {isMobile && !shellMode && (
         <MobileCompanionBottomBar
           activeTab={resolvedMobileTab}
           labels={mobileTabsLabels}
@@ -280,13 +282,9 @@ export function FourZoneDirectionCShell({
               onSelectMobileBottomTab(tab);
               return;
             }
-            if (tab === "cockpit") {
-              onSelectMenu("cockpit", "/cockpit");
-            } else if (tab === "assistant") {
-              onSelectMenu("assistant", "/assistant");
-            } else {
-              onSelectMenu("assistant", "/inbox");
-            }
+            if (tab === "cockpit") onSelectMenu("cockpit", "/cockpit");
+            else if (tab === "assistant") onSelectMenu("assistant", "/assistant");
+            else onSelectMenu("assistant", "/inbox");
           }}
         />
       )}

@@ -158,6 +158,7 @@ export function mapRemoteApiWorkspaces(params: {
       slug: wsDto.slug,
       name: wsDto.name,
       visibilityMode: wsDto.visibility_mode,
+      isPersonal: Boolean(wsDto.is_personal || wsDto.visibility_mode === "PRIVATE_USER"),
       ownerOrgUnitId: wsDto.owner_org_unit_id,
       ...(matchedOrg
         ? { ownerOrgUnitName: matchedOrg.name }

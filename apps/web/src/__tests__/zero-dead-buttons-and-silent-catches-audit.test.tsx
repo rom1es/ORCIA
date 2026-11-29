@@ -165,7 +165,7 @@ describe("Anti-False-Positive Lock 4 — RouterProvider Real Mount Audit, AST Si
         actionButtonTestId: "toggle-create-workspace-form-btn",
         postClickTestId: "create-workspace-modal",
       },
-      { path: "/catalog", primaryTestId: "catalog-explorer-panel" },
+      { path: "/catalog", primaryTestId: "space-packs-route-view" },
       {
         path: "/agents",
         primaryTestId: "agents-subview-tab-connections",
@@ -248,22 +248,18 @@ describe("Anti-False-Positive Lock 4 — RouterProvider Real Mount Audit, AST Si
     }) as typeof fetch;
 
     try {
-      fireEvent.change(screen.getByTestId("workspace-name-input"), {
+      fireEvent.change(screen.getByTestId("create-space-name-input"), {
         target: { value: "Espace En Erreur" },
       });
-      fireEvent.change(screen.getByTestId("workspace-slug-input"), {
-        target: { value: "espace-erreur" },
-      });
-      fireEvent.click(screen.getByTestId("create-workspace-submit-btn"));
+      fireEvent.click(screen.getByTestId("create-space-submit-btn"));
 
       await waitFor(() => {
-        const banner = screen.getByTestId("workspaces-action-feedback-banner");
+        const banner = screen.getByTestId("create-space-error-banner");
         expect(banner.getAttribute("role")).toBe("alert");
         expect((banner.textContent ?? "").trim().length).toBeGreaterThan(0);
       });
-      // Close modal so Radix aria-hidden releases the page and getByRole("alert") resolves directly
-      fireEvent.click(screen.getByTestId("create-workspace-modal-close-btn"));
       expect(screen.getByRole("alert").textContent?.trim().length).toBeGreaterThan(0);
+      fireEvent.click(screen.getByTestId("create-workspace-modal-close-btn"));
     } finally {
       globalThis.fetch = originalFetch;
       view.unmount();

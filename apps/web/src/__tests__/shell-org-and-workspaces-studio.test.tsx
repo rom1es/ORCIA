@@ -14,30 +14,52 @@ describe("@orcia/web Organization hierarchy, Workspaces studio, and F5 survival"
     resetShellTestState();
   });
 
-  it("guides workspace creation from /workspaces and dynamically unlocks workspace-scoped modules and runs", async () => {
-    seedVitestPlatformSetupState({}, { email: "admin@orcia.fr", displayName: "Admin", roles: ["PLATFORM_ADMIN"] });
+  it("guides workspace creation from Cockpit New Space modal and dynamically unlocks workspace-scoped modules and runs", async () => {
+    seedVitestPlatformSetupState(
+      {
+        org_units: [
+          {
+            id: "0192c4e0-0000-7000-8000-000000000101",
+            name: "Équipe Socle",
+            slug: "equipe-socle",
+            level: "TEAM",
+            parentId: null,
+            billingEnabled: true,
+          },
+        ],
+        ai_model_mappings: [],
+      },
+      { email: "admin@orcia.fr", displayName: "Admin", roles: ["PLATFORM_ADMIN"] },
+    );
     const { router } = await renderOrciaRoute("/workspaces");
 
-    expect(screen.getByTestId("workspaces-cards-empty-state")).toBeDefined();
-    expect((screen.getByTestId("eight-menu-item-finops") as HTMLButtonElement).disabled).toBe(true);
+    expect(await screen.findByTestId("cockpit-no-workspace-empty-state")).toBeDefined();
+    expect((screen.getByTestId("platform-nav-item-finops") as HTMLButtonElement).disabled).toBe(true);
 
     await createWorkspaceViaModal({ name: "Mon Premier Espace" });
     await waitFor(() => {
-      expect((screen.getByTestId("eight-menu-item-finops") as HTMLButtonElement).disabled).toBe(false);
+      expect(screen.getByTestId("space-nav-item-assistant")).toBeDefined();
     });
+    expect(screen.getByTestId("space-nav-item-processes")).toBeDefined();
+    expect(screen.getByTestId("space-nav-item-reviews")).toBeDefined();
+    expect(screen.getByTestId("space-nav-item-packs")).toBeDefined();
+    expect(screen.getByTestId("topbar-breadcrumb").textContent).toContain("Mon Premier Espace");
 
-    await act(async () => {
-      await router.navigate({ to: "/cockpit" });
+    fireEvent.click(screen.getByTestId("sidebar-back-to-platform-btn"));
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe("/cockpit");
+      expect((screen.getByTestId("platform-nav-item-finops") as HTMLButtonElement).disabled).toBe(false);
     });
+    expect(screen.getByTestId("topbar-breadcrumb").textContent).not.toContain("Mon Premier Espace");
     expect(screen.getByTestId("accostage-progress-pill").textContent).toBe("3 / 6 complétées");
     expect(screen.getByTestId("cockpit-launch-run-form")).toBeDefined();
   });
 
-  it("supports Day-0 1st Admin 2-step onboarding (Option 1), multi-team membership, Private Workspaces billed to a Team (Option 2 FinOps), orphan-safe Team deletion, and 3-group TopHeader context switcher", async () => {
-    await renderOrciaRoute("/settings");
+  it("supports Day-0 1st Admin 2-step onboarding, multi-team membership, Space Switcher navigation, and orphan-safe Team deletion", async () => {
+    const { router } = await renderOrciaRoute("/settings");
     await completeFirstBootAdminModal();
 
-    fireEvent.click(screen.getByTestId("eight-menu-item-organization"));
+    fireEvent.click(screen.getByTestId("platform-nav-item-organization"));
     expect(await screen.findByTestId("iam-org-units-empty-state")).toBeDefined();
     expect(screen.queryByTestId("admin-team-membership-summary-badge")).toBeNull();
 
@@ -70,54 +92,44 @@ describe("@orcia/web Organization hierarchy, Workspaces studio, and F5 survival"
     expect(screen.getByTestId("org-unit-row-org-1").textContent).toContain("Direction Produit");
     expect(screen.getByTestId("manage-members-org-unit-btn-org-2")).toBeDefined();
 
-    fireEvent.click(screen.getByTestId("eight-menu-item-spaces"));
-    await act(async () => { await Promise.resolve(); });
+    fireEvent.click(screen.getByTestId("sidebar-new-space-btn"));
+    const submitWsBtn = (await screen.findByTestId("create-space-submit-btn")) as HTMLButtonElement;
+    expect(submitWsBtn.disabled).toBe(false);
+    expect(screen.queryByTestId("workspace-visibility-select")).toBeNull();
 
-    fireEvent.click(screen.getByTestId("toggle-create-workspace-form-btn"));
-    const createWsBtn = screen.getByTestId("create-workspace-submit-btn") as HTMLButtonElement;
-    expect(createWsBtn.disabled).toBe(true);
-    expect(screen.getByTestId("disabled-button-alert-icon-create-workspace-submit-btn")).toBeDefined();
-
-    const ownerTeamSelect = screen.getByTestId("workspace-owner-team-select") as HTMLSelectElement;
+    const ownerTeamSelect = screen.getByTestId("create-space-billing-team-select") as HTMLSelectElement;
     expect(ownerTeamSelect.textContent).toContain("Équipe Core IA");
     expect(ownerTeamSelect.textContent).toContain("Équipe Data");
     fireEvent.change(ownerTeamSelect, { target: { value: "org-2" } });
-    const visibilitySelect = screen.getByTestId("workspace-visibility-select") as HTMLSelectElement;
-    expect(visibilitySelect.textContent).toContain("Privé personnel (Facturé à l'équipe)");
-    fireEvent.change(visibilitySelect, { target: { value: "PRIVATE_USER" } });
-    fireEvent.change(screen.getByTestId("workspace-name-input"), { target: { value: "Mon Bac à Sable R&D" } });
-    expect(createWsBtn.disabled).toBe(false);
-    fireEvent.click(createWsBtn);
+    fireEvent.change(screen.getByTestId("create-space-name-input"), { target: { value: "Mon Bac à Sable R&D" } });
+    fireEvent.click(submitWsBtn);
     await waitFor(() => {
-      expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Mon Bac à Sable R&D");
+      expect(router.state.location.pathname).toMatch(/^\/spaces\/.+\/assistant$/);
+    });
+    fireEvent.click(await screen.findByTestId("space-nav-item-settings"));
+    expect((await screen.findByTestId("workspaces-active-title")).textContent).toBe("Mon Bac à Sable R&D");
+
+    await createWorkspaceViaModal({ name: "Projet Socle IA", ownerTeamId: "org-2" });
+    await waitFor(() => {
+      expect(screen.getByTestId("sidebar-space-switcher-trigger").textContent).toContain("Projet Socle IA");
+    });
+    fireEvent.click(screen.getByTestId("sidebar-space-switcher-trigger"));
+    const switcherMenu = await screen.findByTestId("sidebar-space-switcher-popover");
+    expect(switcherMenu.textContent).toContain("Projet Socle IA");
+    expect(switcherMenu.textContent).toContain("Mon Bac à Sable R&D");
+    expect(switcherMenu.textContent).not.toContain("Tous mes espaces");
+
+    const sandboxOption = Array.from(switcherMenu.querySelectorAll('[data-testid^="space-switcher-option-"]'))
+      .find((el) => el.textContent?.includes("Mon Bac à Sable R&D"));
+    expect(sandboxOption).toBeDefined();
+    expect(sandboxOption?.getAttribute("data-testid")).not.toBe("space-switcher-option-ws-1");
+    fireEvent.click(sandboxOption!);
+    await waitFor(() => {
+      expect(screen.getByTestId("sidebar-space-switcher-trigger").textContent).toContain("Mon Bac à Sable R&D");
     });
 
-    await createWorkspaceViaModal({ name: "Projet Socle IA", visibility: "STANDARD", ownerTeamId: "org-2" });
-    await waitFor(() => {
-      expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Projet Socle IA");
-    });
-    expect(screen.getByTestId("sidebar-workspace-selector").textContent).toContain("Projet Socle IA");
-    expect(screen.getByTestId("sidebar-workspace-selector").textContent).toContain("Mon Bac à Sable R&D");
-
-    fireEvent.click(screen.getByTestId("sidebar-rail-toggle-btn"));
-    fireEvent.click(screen.getByTestId("topbar-fixed-workspace-selector"));
-    const dropdownMenu = screen.getByTestId("topbar-workspace-dropdown-menu");
-    expect(dropdownMenu.textContent).toContain("Mes Espaces Privés");
-    expect(dropdownMenu.textContent).toContain("Mes Équipes & Espaces");
-    expect(dropdownMenu.textContent).toContain("Supervision Organisation");
-    expect(dropdownMenu.textContent).toContain("Équipe · Équipe Core IA");
-    expect(dropdownMenu.textContent).toContain("Espace privé · Mon Bac à Sable R&D · Équipe Core IA");
-    expect(dropdownMenu.textContent).toContain("Espace · Projet Socle IA · Équipe Core IA");
-
-    const privateOption = screen.getAllByTestId(/^topbar-workspace-option-/).find((el) => el.textContent?.includes("Mon Bac à Sable R&D"));
-    expect(privateOption).toBeDefined();
-    expect(privateOption?.getAttribute("data-testid")).not.toBe("topbar-workspace-option-ws-1");
-    fireEvent.click(privateOption!);
-    expect(screen.getByTestId("topbar-fixed-workspace-selector").textContent).toContain("Mon Bac à Sable R&D");
-    fireEvent.click(screen.getByTestId("sidebar-rail-toggle-btn"));
-    expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Mon Bac à Sable R&D");
-
-    fireEvent.click(screen.getByTestId("eight-menu-item-organization"));
+    fireEvent.click(screen.getByTestId("sidebar-back-to-platform-btn"));
+    fireEvent.click(await screen.findByTestId("platform-nav-item-organization"));
     await screen.findByTestId("delete-org-unit-btn-org-2");
     fireEvent.click(screen.getByTestId("delete-org-unit-btn-org-2"));
     expect((screen.getByTestId("confirm-delete-org-unit-btn-org-2") as HTMLButtonElement).disabled).toBe(true);
@@ -127,49 +139,53 @@ describe("@orcia/web Organization hierarchy, Workspaces studio, and F5 survival"
     expect(screen.queryByTestId("org-unit-delete-blocked-banner")).toBeNull();
   });
 
-  it("delivers the redesigned Workspaces studio view with quick filters, 1-click private-to-team sharing, inline datasource connection, integrated multi-level Glossary & Business Rules with 1-click promotion, F5 reload survival, and Option A (no visible 📖 Vocabulaire in sidebar)", async () => {
-    const { unmount } = await renderOrciaRoute("/settings");
+  it("delivers the redesigned Workspaces studio view under /spaces/$workspaceId/settings with UUIDv7 switcher, datasource attach, integrated Glossary promotion & F5 survival", async () => {
+    const { unmount, router } = await renderOrciaRoute("/settings");
     expect(screen.queryByTestId("eight-menu-item-vocabulary")).toBeNull();
     await completeFirstBootAdminModal();
 
-    fireEvent.click(screen.getByTestId("eight-menu-item-organization"));
+    fireEvent.click(screen.getByTestId("platform-nav-item-organization"));
     await createOrgUnitViaModal({ name: "Équipe Produit IA", level: "TEAM", expectedRowTestId: "org-unit-row-org-1" });
     expect(screen.queryByTestId("settings-tab-glossary")).toBeNull();
-
-    fireEvent.click(screen.getByTestId("eight-menu-item-spaces"));
-    await act(async () => { await Promise.resolve(); });
     expect(screen.queryByTestId("workspaces-legacy-technical-panels")).toBeNull();
 
-    await createWorkspaceViaModal({ name: "Mon Labo Perso", visibility: "PRIVATE_USER" });
-    await waitFor(() => { expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Mon Labo Perso"); });
-    const toggleCreateBtn = screen.getByTestId("toggle-create-workspace-form-btn");
-    expect(toggleCreateBtn.getAttribute("aria-expanded")).toBe("false");
-    expect(screen.queryByTestId("workspace-name-input")).toBeNull();
+    await createWorkspaceViaModal({ name: "Mon Labo Perso" });
+    await waitFor(() => {
+      expect(screen.getByTestId("sidebar-space-switcher-trigger").textContent).toContain("Mon Labo Perso");
+    });
+    expect(screen.queryByTestId("create-space-name-input")).toBeNull();
 
-    await createWorkspaceViaModal({ name: "Espace Produit", visibility: "STANDARD" });
-    await waitFor(() => { expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Espace Produit"); });
+    await createWorkspaceViaModal({ name: "Espace Produit" });
+    await waitFor(() => {
+      expect(screen.getByTestId("sidebar-space-switcher-trigger").textContent).toContain("Espace Produit");
+    });
 
-    const sidebarSwitcher = screen.getByTestId("sidebar-workspace-selector") as HTMLSelectElement;
-    const switcherOptions = Array.from(sidebarSwitcher.options);
-    const ws1Opt = switcherOptions.find((o) => o.textContent?.includes("Mon Labo Perso"));
-    const ws2Opt = switcherOptions.find((o) => o.textContent?.includes("Espace Produit"));
-    expect(ws1Opt).toBeDefined();
-    expect(ws2Opt).toBeDefined();
-    const ws1Id = ws1Opt!.value;
-    const ws2Id = ws2Opt!.value;
+    fireEvent.click(screen.getByTestId("sidebar-space-switcher-trigger"));
+    const popover = await screen.findByTestId("sidebar-space-switcher-popover");
+    const switcherBtns = Array.from(popover.querySelectorAll('[data-testid^="space-switcher-option-"]'));
+    const ws1Btn = switcherBtns.find((o) => o.textContent?.includes("Mon Labo Perso"));
+    const ws2Btn = switcherBtns.find((o) => o.textContent?.includes("Espace Produit"));
+    expect(ws1Btn).toBeDefined();
+    expect(ws2Btn).toBeDefined();
+    const ws1Id = ws1Btn!.getAttribute("data-testid")!.replace("space-switcher-option-", "");
+    const ws2Id = ws2Btn!.getAttribute("data-testid")!.replace("space-switcher-option-", "");
     expect(ws1Id).not.toBe("ws-1");
     expect(ws2Id).not.toBe("ws-2");
     expect(ws1Id).toMatch(/^[0-9a-f-]{36}$/);
     expect(ws2Id).toMatch(/^[0-9a-f-]{36}$/);
     expect(screen.queryByTestId("workspaces-active-switcher-select")).toBeNull();
-    fireEvent.change(sidebarSwitcher, { target: { value: ws1Id } });
-    await waitFor(() => { expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Mon Labo Perso"); });
+    fireEvent.click(ws1Btn!);
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe(`/spaces/${ws1Id}/assistant`);
+    });
+    fireEvent.click(await screen.findByTestId("space-nav-item-settings"));
+    expect((await screen.findByTestId("workspaces-active-title")).textContent).toBe("Mon Labo Perso");
 
     expect(screen.queryByTestId(`workspace-card-phase-select-${ws1Id}`)).toBeNull();
     expect(screen.queryByTestId(`share-private-workspace-btn-${ws1Id}`)).toBeNull();
     fireEvent.click(screen.getByTestId("workspace-tab-MEMBERS_TEAM"));
-    expect(((await screen.findByTestId(`workspace-card-visibility-select-${ws1Id}`)) as HTMLSelectElement).disabled).toBe(true);
-    expect(screen.getByTestId(`workspace-visibility-badge-${ws1Id}`).textContent).toContain("Personnel");
+    expect(((await screen.findByTestId(`workspace-card-visibility-select-${ws1Id}`)) as HTMLSelectElement).disabled).toBe(false);
+    expect(screen.getByTestId(`workspace-visibility-badge-${ws1Id}`).textContent).toContain("Équipe");
 
     expect(screen.queryByTestId("workspace-detail-tabs-panel")).toBeNull();
     fireEvent.click(screen.getByTestId("workspace-tab-DOCUMENTS_SOURCES"));
@@ -213,8 +229,8 @@ describe("@orcia/web Organization hierarchy, Workspaces studio, and F5 survival"
     await waitFor(() => { expect(screen.getByTestId("workspace-instructions-saved-badge").textContent).toContain("Enregistré"); });
 
     unmount();
-    await renderOrciaRoute("/workspaces");
-    expect(screen.getByTestId(`workspace-visibility-badge-${ws1Id}`).textContent).toContain("Personnel");
+    await renderOrciaRoute(`/spaces/${ws1Id}/settings`);
+    expect((await screen.findByTestId(`workspace-visibility-badge-${ws1Id}`)).textContent).toContain("Équipe");
     fireEvent.click(screen.getByTestId("workspace-tab-DOCUMENTS_SOURCES"));
     await waitFor(() => { expect(screen.getByTestId("workspace-detail-source-row-ds-1").textContent).toContain("Wiki Produit Interne"); });
     fireEvent.click(screen.getByTestId("workspace-tab-GLOSSARY_RULES"));

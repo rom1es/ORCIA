@@ -14,39 +14,38 @@ function isValidWorkspaceUuid(id: string): boolean {
 
 export function useShellAutonomousSupervision({
   isAuthenticated,
+  isHydrated = true,
   selectedScope,
   workspaces,
   currentUserEmail,
 }: {
   isAuthenticated: boolean;
+  isHydrated?: boolean;
   selectedScope: { id: string; level: string };
-  workspaces: readonly { workspaceId: string; ownerUserId?: string }[];
+  workspaces: readonly { workspaceId: string; slug?: string; ownerUserId?: string }[];
   currentUserEmail?: string | null;
 }) {
+  const scopeWs = selectedScope.id.trim();
   const activeWsUuid = useMemo(() => {
+    if (!isAuthenticated || !isHydrated || !scopeWs) return null;
     const callerEmail = currentUserEmail?.trim().toLowerCase() ?? "";
-    const eligibleWorkspaces = workspaces.filter(
+    const matched = workspaces.find(
       (w) =>
-        isValidWorkspaceUuid(w.workspaceId) &&
+        (w.workspaceId === scopeWs || w.slug === scopeWs) &&
         (!w.ownerUserId || !callerEmail || w.ownerUserId.toLowerCase() === callerEmail),
     );
-    const scopeWs = selectedScope.id.startsWith("scope-ws-")
-      ? selectedScope.id.slice("scope-ws-".length)
-      : selectedScope.id;
-    const effectiveWsId = eligibleWorkspaces.find((w) => w.workspaceId === scopeWs)?.workspaceId;
-    if (effectiveWsId) return effectiveWsId;
-    return eligibleWorkspaces[0]?.workspaceId ?? null;
-  }, [selectedScope, workspaces, currentUserEmail]);
+    return matched && isValidWorkspaceUuid(matched.workspaceId) ? matched.workspaceId : null;
+  }, [isAuthenticated, isHydrated, scopeWs, workspaces, currentUserEmail]);
 
   const { lastClaimEvent } = useWorkspaceEventsSse(
-    isAuthenticated ? (activeWsUuid ?? undefined) : undefined,
+    isAuthenticated && isHydrated ? (activeWsUuid ?? undefined) : undefined,
   );
   const [autonomousRuns, setAutonomousRuns] = useState<AutonomousRunSupervisionItemSchema[]>([]);
   const [inboxNotifications, setInboxNotifications] = useState<TaskNotificationItemResponse[]>([]);
   const shellApiClient = useMemo(() => createOrciaApiClient({ baseUrl: "" }), []);
 
   useEffect(() => {
-    if (!isAuthenticated) {
+    if (!isAuthenticated || !isHydrated || (scopeWs.length > 0 && !activeWsUuid)) {
       setAutonomousRuns([]);
       setInboxNotifications([]);
       return;
@@ -79,7 +78,7 @@ export function useShellAutonomousSupervision({
     return () => {
       cancelled = true;
     };
-  }, [activeWsUuid, isAuthenticated, lastClaimEvent?.eventId, shellApiClient]);
+  }, [activeWsUuid, isAuthenticated, isHydrated, lastClaimEvent?.eventId, scopeWs, shellApiClient]);
 
   return { lastClaimEvent, autonomousRuns, inboxNotifications };
 }

@@ -1,19 +1,25 @@
-import React from "react";
 import type {
   ControlCenterWorkspaceGovItem,
+  ProductLifecyclePhaseType,
   UiCatalogExplorerItemView,
   UiOntologyConceptView,
+  WorkspaceVisibilityMode,
 } from "@orcia/ui";
-import { FirstBootAdminSetupModal } from "./FirstBootAdminSetupModal";
-import { ShellFederatedSearchModal } from "./ShellFederatedSearchModal";
+import React from "react";
+import { CreateWorkspaceModal } from "../features/workspaces/CreateWorkspaceModal";
 import type { TranslationDictionary } from "../i18n/types";
+import { FirstBootAdminSetupModal } from "./FirstBootAdminSetupModal";
+import type { ConfiguredOrgUnit } from "./platformSetupStore";
+import { ShellFederatedSearchModal } from "./ShellFederatedSearchModal";
 
 export interface ShellContainerModalsProps {
   readonly isFr: boolean;
   readonly isAdminModalOpen: boolean;
   readonly searchModalOpen: boolean;
+  readonly newSpaceModalOpen: boolean;
   readonly pathname?: string;
   readonly activeScopeId: string;
+  readonly orgUnits: readonly ConfiguredOrgUnit[];
   readonly workspaces: readonly ControlCenterWorkspaceGovItem[];
   readonly catalogItems: readonly UiCatalogExplorerItemView[];
   readonly ontologyConcepts: readonly UiOntologyConceptView[];
@@ -25,6 +31,14 @@ export interface ShellContainerModalsProps {
     email: string;
     password?: string;
   }) => void;
+  readonly onCreateWorkspace: (input: {
+    name: string;
+    slug: string;
+    visibilityMode: WorkspaceVisibilityMode;
+    lifecyclePhase: ProductLifecyclePhaseType;
+    ownerOrgUnitId: string;
+  }) => Promise<{ readonly workspaceId: string }>;
+  readonly onCloseNewSpaceModal: () => void;
   readonly onCloseSearchModal: () => void;
   readonly onDispatchNavigation: (href: string) => void;
   readonly onOpenAssistantFromSearch: (query: string) => void;
@@ -34,8 +48,10 @@ export function ShellContainerModals({
   isFr,
   isAdminModalOpen,
   searchModalOpen,
+  newSpaceModalOpen,
   pathname,
   activeScopeId,
+  orgUnits,
   workspaces,
   catalogItems,
   ontologyConcepts,
@@ -43,6 +59,8 @@ export function ShellContainerModals({
   disabledMenuKeys,
   onDismissAdminModal,
   onCreatePlatformAdmin,
+  onCreateWorkspace,
+  onCloseNewSpaceModal,
   onCloseSearchModal,
   onDispatchNavigation,
   onOpenAssistantFromSearch,
@@ -54,6 +72,19 @@ export function ShellContainerModals({
         isFr={isFr}
         onClose={onDismissAdminModal}
         onCreatePlatformAdmin={onCreatePlatformAdmin}
+      />
+
+      <CreateWorkspaceModal
+        open={newSpaceModalOpen}
+        onOpenChange={(open) => {
+          if (!open) onCloseNewSpaceModal();
+        }}
+        orgUnits={orgUnits}
+        onCreateWorkspace={onCreateWorkspace}
+        onNavigateToSpace={(workspaceId) =>
+          onDispatchNavigation(`/spaces/${encodeURIComponent(workspaceId)}/assistant`)
+        }
+        onNavigateToOrganization={() => onDispatchNavigation("/organization")}
       />
 
       <ShellFederatedSearchModal

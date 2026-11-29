@@ -201,17 +201,24 @@ describe("Story 24.5 — Accostage Identity, Route Targets (USER24-BUG-2), Zone 
       "Mon Organisation",
     ]);
 
-    const scopedInboxBreadcrumb = buildShellBreadcrumbItems({
-      pathname: "/inbox",
+    const scopedReviewsBreadcrumb = buildShellBreadcrumbItems({
+      pathname: "/spaces/ws-pay/reviews",
       isFr: true,
+      labels: frDictionary.fourZoneShell,
       menuEntries: frDictionary.fourZoneShell.menuEntries,
+      activeSpace: {
+        workspaceId: "ws-pay",
+        name: "Espace Paiement Core",
+        billingTeamName: "Équipe Paiement",
+        isPersonal: false,
+      },
       activeTeamLabel: "Équipe Paiement",
       activeWorkspaceLabel: "Espace Paiement Core",
     });
-    expect(scopedInboxBreadcrumb.map((b) => b.label)).toEqual([
+    expect(scopedReviewsBreadcrumb.map((b) => b.label)).toEqual([
       "Équipe Paiement",
       "Espace Paiement Core",
-      "Boîte de Réception",
+      "Revues",
     ]);
 
     const enShowcaseBreadcrumb = buildShellBreadcrumbItems({
@@ -224,18 +231,42 @@ describe("Story 24.5 — Accostage Identity, Route Targets (USER24-BUG-2), Zone 
       "ORCIA Showcase",
     ]);
 
-    // Render /showcase -> eight-menu-item-help is active
+    // Render /showcase -> platform-nav-item-help is active
     seedVitestPlatformSetupState(
-      {},
+      {
+        org_units: [
+          {
+            id: "0192c4e0-0000-7000-8000-000000000101",
+            name: "Équipe Paiement",
+            slug: "equipe-paiement",
+            kind: "TEAM",
+            parent_id: null,
+            billing_enabled: true,
+          },
+        ],
+        workspaces: [
+          {
+            workspaceId: "0195f000-0000-7000-8000-000000000245",
+            slug: "ws-paiement-core",
+            name: "Espace Paiement Core",
+            ownerOrgUnitId: "0192c4e0-0000-7000-8000-000000000101",
+            ownerOrgUnitName: "Équipe Paiement",
+            visibilityMode: "STANDARD",
+            lifecyclePhase: "BUILD",
+            accessMode: "CONTRIBUTOR_ACTION_REQUIRED",
+            finopsCostUsd: 0,
+          },
+        ],
+      },
       { email: "admin@orcia.fr", displayName: "Alice Admin", roles: ["PLATFORM_ADMIN", "SECOPS"] },
     );
     const showcaseView = await renderAppAtRoute("/showcase");
     await waitFor(() => {
-      expect(screen.getByTestId("eight-menu-item-help").getAttribute("data-active")).toBe("true");
+      expect(screen.getByTestId("platform-nav-item-help").getAttribute("data-active")).toBe("true");
     });
     showcaseView.unmount();
 
-    // Render /inbox -> dedicated Zone 4 inbox help (not assistant)
+    // Render /inbox (shims to /spaces/$wsId/reviews) -> dedicated Zone 4 inbox help (not assistant)
     const inboxView = await renderAppAtRoute("/inbox");
     await waitFor(() => {
       const helpCol = screen.getByTestId("four-zone-contextual-help-column");
@@ -277,9 +308,11 @@ describe("Story 24.5 — Accostage Identity, Route Targets (USER24-BUG-2), Zone 
       );
     });
     expect(screen.queryByTestId("first-boot-admin-setup-modal-close-btn")).toBeNull();
-    const spacesNavBtn = screen.getByTestId("eight-menu-item-spaces") as HTMLButtonElement;
-    expect(spacesNavBtn.disabled).toBe(true);
-    expect(spacesNavBtn.getAttribute("data-active")).toBe("false");
+    const newSpaceBtn = screen.getByTestId("sidebar-new-space-btn") as HTMLButtonElement;
+    expect(newSpaceBtn.disabled).toBe(true);
+    const orgNavBtn = screen.getByTestId("platform-nav-item-organization") as HTMLButtonElement;
+    expect(orgNavBtn.disabled).toBe(true);
+    expect(orgNavBtn.getAttribute("data-active")).toBe("false");
     day0View.unmount();
 
     // Standalone modal check

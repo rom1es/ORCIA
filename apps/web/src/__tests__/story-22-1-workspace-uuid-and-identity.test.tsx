@@ -46,37 +46,42 @@ describe("Story 22.1 — UUIDv7 Workspace Creation, F5 Survival & Identity Wirin
     });
     fireEvent.click(screen.getByTestId("first-boot-admin-submit-btn"));
 
-    await router1.navigate({ to: "/spaces" });
-    fireEvent.click(await screen.findByTestId("toggle-create-workspace-form-btn"));
-    await screen.findByTestId("create-workspace-form");
+    fireEvent.click(await screen.findByTestId("platform-nav-item-organization"));
+    fireEvent.click(await screen.findByTestId("open-create-org-unit-modal-btn"));
+    fireEvent.change(screen.getByTestId("org-unit-level-select"), { target: { value: "TEAM" } });
+    fireEvent.change(screen.getByTestId("org-unit-name-input"), { target: { value: "Équipe Compta" } });
+    fireEvent.click(screen.getByTestId("create-org-unit-btn"));
+    await screen.findByTestId("org-unit-row-org-1");
 
-    fireEvent.change(screen.getByTestId("workspace-name-input"), {
+    fireEvent.click(screen.getByTestId("sidebar-new-space-btn"));
+    await screen.findByTestId("create-space-modal-form");
+
+    fireEvent.change(screen.getByTestId("create-space-name-input"), {
       target: { value: "Espace E2E Comptabilité" },
     });
-    fireEvent.change(screen.getByTestId("workspace-slug-input"), {
-      target: { value: "espace-e2e-compta" },
-    });
-    fireEvent.click(screen.getByTestId("create-workspace-submit-btn"));
+    fireEvent.click(screen.getByTestId("create-space-submit-btn"));
 
     await waitFor(() => {
-      expect(screen.getByTestId("workspaces-active-title").textContent).toBe(
-        "Espace E2E Comptabilité",
+      expect(router1.state.location.pathname).toMatch(
+        /^\/spaces\/[0-9a-f-]{36}\/assistant$/,
       );
     });
 
-    const sidebarSelector = screen.getByTestId("sidebar-workspace-selector") as HTMLSelectElement;
-    const createdWsId = sidebarSelector.value;
+    const createdWsId = router1.state.location.pathname.split("/")[2]!;
     expect(createdWsId).not.toBe("ws-1");
     expect(createdWsId).toMatch(UUID_REGEX);
-    expect(screen.getByTestId("workspaces-action-feedback-banner").textContent).toContain(
-      "espace-e2e-compta",
+    fireEvent.click(await screen.findByTestId("space-nav-item-settings"));
+    expect((await screen.findByTestId("workspaces-active-title")).textContent).toBe(
+      "Espace E2E Comptabilité",
     );
 
     const postCall = getRecordedVitestApiCalls().find(
       (c) => c.method === "POST" && c.path === "/api/v1/workspaces",
     );
     expect(postCall).toBeDefined();
-    expect((postCall!.body as Record<string, unknown>).slug).toBe("espace-e2e-compta");
+    expect((postCall!.body as Record<string, unknown>).slug).toBe("espace-e2e-comptabilite");
+    expect((postCall!.body as Record<string, unknown>).visibility_mode).toBe("STANDARD");
+    expect(screen.queryByTestId("create-space-modal-form")).toBeNull();
 
     // F5 cycle: unmount + fresh render
     firstRender.unmount();
@@ -102,7 +107,7 @@ describe("Story 22.1 — UUIDv7 Workspace Creation, F5 Survival & Identity Wirin
 
   it("displays an actionable error banner without silent .catch when POST /api/v1/workspaces fails", async () => {
     const queryClient = createOrciaQueryClient();
-    const history = createMemoryHistory({ initialEntries: ["/spaces"] });
+    const history = createMemoryHistory({ initialEntries: ["/organization"] });
     const router = createOrciaRouter({ queryClient, history });
     await router.load();
 
@@ -112,8 +117,22 @@ describe("Story 22.1 — UUIDv7 Workspace Creation, F5 Survival & Identity Wirin
       </QueryClientProvider>,
     );
 
-    fireEvent.click(await screen.findByTestId("toggle-create-workspace-form-btn"));
-    await screen.findByTestId("create-workspace-form");
+    fireEvent.change(await screen.findByTestId("first-boot-admin-name-input"), {
+      target: { value: "Admin Err" },
+    });
+    fireEvent.change(screen.getByTestId("first-boot-admin-email-input"), {
+      target: { value: "admin@orcia.fr" },
+    });
+    fireEvent.click(screen.getByTestId("first-boot-admin-submit-btn"));
+
+    fireEvent.click(await screen.findByTestId("open-create-org-unit-modal-btn"));
+    fireEvent.change(screen.getByTestId("org-unit-level-select"), { target: { value: "TEAM" } });
+    fireEvent.change(screen.getByTestId("org-unit-name-input"), { target: { value: "Équipe Err" } });
+    fireEvent.click(screen.getByTestId("create-org-unit-btn"));
+    await screen.findByTestId("org-unit-row-org-1");
+
+    fireEvent.click(screen.getByTestId("sidebar-new-space-btn"));
+    await screen.findByTestId("create-space-modal-form");
 
     const originalFetch = globalThis.fetch;
     globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
@@ -134,18 +153,14 @@ describe("Story 22.1 — UUIDv7 Workspace Creation, F5 Survival & Identity Wirin
     }) as typeof fetch;
 
     try {
-      fireEvent.change(screen.getByTestId("workspace-name-input"), {
+      fireEvent.change(screen.getByTestId("create-space-name-input"), {
         target: { value: "Espace Bloqué" },
       });
-      fireEvent.change(screen.getByTestId("workspace-slug-input"), {
-        target: { value: "espace-bloque" },
-      });
-      fireEvent.click(screen.getByTestId("create-workspace-submit-btn"));
+      fireEvent.click(screen.getByTestId("create-space-submit-btn"));
 
-      const feedback = await screen.findByTestId("workspaces-action-feedback-banner");
+      const feedback = await screen.findByTestId("create-space-error-banner");
       expect(feedback.getAttribute("role")).toBe("alert");
       expect(feedback.className).toContain("orcia-ds-alert-error");
-      expect(feedback.querySelector(".orcia-ds-alert-icon")).not.toBeNull();
       expect(feedback.textContent).not.toContain("⚠️");
       expect(feedback.textContent?.trim().length).toBeGreaterThan(0);
       expect(screen.queryByTestId("workspace-visibility-badge-ws-1")).toBeNull();

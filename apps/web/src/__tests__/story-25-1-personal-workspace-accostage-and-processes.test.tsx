@@ -200,8 +200,8 @@ describe("Story 25.1 — Personal Workspace, Unified 6-Step Accostage & Mes Proc
     expect(adminBtn.querySelector('[data-orcia-icon="check"]')).not.toBeNull();
     expect(wsBtn.querySelector('[data-orcia-icon="arrowRight"]')).not.toBeNull();
 
-    // 0 AI models -> Mes Processus is disabled BOTH in sidebar and in CockpitOrientationCards
-    expect((screen.getByTestId("eight-menu-item-processes") as HTMLButtonElement).disabled).toBe(true);
+    // 0 AI models -> Mes Processus is disabled in CockpitOrientationCards & New Space disabled/locked until config
+    expect((screen.getByTestId("platform-nav-item-cockpit") as HTMLButtonElement).disabled).toBe(false);
     expect(
       (screen.getByTestId("cockpit-orientation-card-processes") as HTMLButtonElement).disabled,
     ).toBe(true);
@@ -278,10 +278,10 @@ describe("Story 25.1 — Personal Workspace, Unified 6-Step Accostage & Mes Proc
     expect(wsBtn2.getAttribute("data-completed")).toBe("false");
     expect(screen.queryByTestId("accostage-compact-toggle-btn")).toBeNull();
 
-    // BOTH sidebar Mes Processus AND Cockpit orientation card Mes Processus are unlocked!
+    // BOTH Cockpit orientation cards AND Space sidebar Processus unlock with Personal Workspace + 1 model!
     await waitFor(() => {
       expect(
-        (screen.getByTestId("eight-menu-item-processes") as HTMLButtonElement).disabled,
+        (screen.getByTestId("sidebar-space-item-0195f000-0000-7000-8000-000000000777") as HTMLButtonElement).disabled,
       ).toBe(false);
       expect(
         (screen.getByTestId("cockpit-orientation-card-processes") as HTMLButtonElement).disabled,
@@ -291,10 +291,15 @@ describe("Story 25.1 — Personal Workspace, Unified 6-Step Accostage & Mes Proc
       ).toBe(false);
     });
 
-    // Clicking the unlocked Cockpit Processes card navigates to /processes
+    // Clicking the unlocked Cockpit Processes card shims to /spaces/$personalId/processes
     fireEvent.click(screen.getByTestId("cockpit-orientation-card-processes"));
     await waitFor(() => {
-      expect(secondRender.router.state.location.pathname).toBe("/processes");
+      expect(secondRender.router.state.location.pathname).toBe(
+        "/spaces/0195f000-0000-7000-8000-000000000777/processes",
+      );
+      expect(
+        (screen.getByTestId("space-nav-item-processes") as HTMLButtonElement).disabled,
+      ).toBe(false);
     });
   });
 });

@@ -1,18 +1,24 @@
 import React from "react";
-import { DisabledButtonAlertIndicator } from "../components/DisabledButtonAlertIndicator";
 import { OrciaIcon } from "../components/icons";
-import {
-  DEFAULT_EIGHT_FIXED_MENU_ENTRIES,
-  type DoubleScopeSelectorLabels,
-  type EightFixedMenuKey,
-  type FourZoneDirectionCShellLabels,
-  type ScopeOptionItem,
-  type UnifiedScopeOptionGroup,
+import { ContextualSidebarPlatformMode } from "./ContextualSidebarPlatformMode";
+import { ContextualSidebarSpaceMode } from "./ContextualSidebarSpaceMode";
+import { FourZoneLegacySidebarNav } from "./FourZoneLegacySidebarNav";
+import type {
+  ContextualShellLabels,
+  DoubleScopeSelectorLabels,
+  EightFixedMenuKey,
+  FourZoneDirectionCShellLabels,
+  PlatformSectionKey,
+  ScopeOptionItem,
+  ShellContextMode,
+  ShellSpaceSummaryItem,
+  SpaceSectionKey,
+  UnifiedScopeOptionGroup,
 } from "./FourZoneShellTypes";
 
 export interface FourZoneSidebarRailProps {
   readonly railCollapsed: boolean;
-  readonly onToggleRailCollapsed: () => void;
+  readonly onToggleRailCollapsed?: () => void;
   readonly activeMenuKey: EightFixedMenuKey | null;
   readonly activePackKey: string;
   readonly availablePacks: readonly string[];
@@ -35,6 +41,17 @@ export interface FourZoneSidebarRailProps {
   readonly doubleSelectorLabels?: DoubleScopeSelectorLabels;
   readonly sidebarSecondarySlot?: React.ReactNode;
   readonly renderSidebarFooter?: (railCollapsed: boolean) => React.ReactNode;
+  readonly shellMode?: ShellContextMode;
+  readonly activePlatformSection?: PlatformSectionKey | null;
+  readonly activeSpaceSection?: SpaceSectionKey | null;
+  readonly activeSpace?: ShellSpaceSummaryItem | null;
+  readonly spaces?: readonly ShellSpaceSummaryItem[];
+  readonly showAdminNav?: boolean;
+  readonly onNavigatePlatform?: (section: PlatformSectionKey) => void;
+  readonly onEnterSpace?: (workspaceId: string, section?: SpaceSectionKey) => void;
+  readonly onSelectSpaceSection?: (section: SpaceSectionKey) => void;
+  readonly onOpenNewSpaceModal?: () => void;
+  readonly isDrawerVariant?: boolean;
 }
 
 function sanitizeRailToggleLabel(rawLabel: string): string {
@@ -43,6 +60,43 @@ function sanitizeRailToggleLabel(rawLabel: string): string {
     .replace(/\s*\[\s*$/u, "")
     .replace(/^\]\s*/u, "")
     .trim();
+}
+
+function buildFallbackContextualLabels(
+  labels: FourZoneDirectionCShellLabels,
+): ContextualShellLabels {
+  if (labels.contextual) return labels.contextual;
+  const orgLabel = labels.menuEntries.organization ?? labels.organizationMenuLabel ?? "";
+  return {
+    platformGroupLabel: labels.doubleSelector?.globalPlatformLabel ?? labels.brandName ?? "",
+    mySpacesGroupLabel: labels.menuEntries.spaces,
+    personalSpaceLabel: labels.doubleSelector?.personalGroupLabel ?? labels.workspacePrefix,
+    backToPlatformLabel: labels.menuEntries.cockpit,
+    newSpaceLabel: labels.workspacePrefix,
+    filterSpacesPlaceholder: labels.searchTriggerPlaceholder,
+    noSpacesMatchLabel: labels.notificationsEmptyText,
+    spaceWorkGroupLabel: labels.menuEntries.processes,
+    spaceConfigGroupLabel: labels.menuEntries.configuration,
+    switchSpaceAriaLabel: labels.workspacePrefix,
+    platformSections: {
+      cockpit: labels.menuEntries.cockpit,
+      organization: orgLabel,
+      finops: labels.menuEntries.finops,
+      admin: labels.menuEntries.configuration,
+      help: labels.menuEntries.help,
+    },
+    spaceSections: {
+      assistant: labels.menuEntries.assistant,
+      processes: labels.menuEntries.processes,
+      reviews: labels.notificationsButtonLabel,
+      deliverables: labels.menuEntries.spaces,
+      sources: labels.workspacePrefix,
+      agents: labels.menuEntries.agents,
+      glossary: labels.helpColumnTitle,
+      packs: labels.packSelectorLabel,
+      settings: labels.menuEntries.configuration,
+    },
+  };
 }
 
 export function FourZoneSidebarRail({
@@ -67,176 +121,127 @@ export function FourZoneSidebarRail({
   doubleSelectorLabels,
   sidebarSecondarySlot,
   renderSidebarFooter,
+  shellMode,
+  activePlatformSection = null,
+  activeSpaceSection = null,
+  activeSpace = null,
+  spaces = [],
+  showAdminNav = false,
+  onNavigatePlatform,
+  onEnterSpace,
+  onSelectSpaceSection,
+  onOpenNewSpaceModal,
+  isDrawerVariant = false,
 }: FourZoneSidebarRailProps): React.ReactElement {
-  const sidebarWidth = railCollapsed ? "68px" : "240px";
+  const effectiveCollapsed = isDrawerVariant ? false : railCollapsed;
+  const sidebarWidth = isDrawerVariant
+    ? "100%"
+    : effectiveCollapsed
+      ? "var(--sidebar-collapsed-width, 64px)"
+      : "var(--sidebar-expanded-width, 240px)";
   const cleanCollapseLabel = sanitizeRailToggleLabel(labels.railCollapseLabel);
   const cleanExpandLabel = sanitizeRailToggleLabel(labels.railExpandLabel);
   const collapsedTooltip = `${cleanExpandLabel} ([)`;
-  const selectorLabels = doubleSelectorLabels ?? labels.doubleSelector;
-  const usesUnifiedGroups = Boolean(unifiedScopeGroups || unifiedAllSpacesOption);
-  const hasScopeSelector =
-    usesUnifiedGroups || Boolean(workspaceSelectorOptions && workspaceSelectorOptions.length > 0);
-  const unifiedFlatOptions = (unifiedScopeGroups ?? []).flatMap((g) => g.options);
-  const effectiveUnifiedValue = activeUnifiedScopeId ?? unifiedAllSpacesOption?.id ?? "";
-  const effectiveUnifiedTitle =
-    unifiedFlatOptions.find((o) => o.id === effectiveUnifiedValue)?.label ??
-    (unifiedAllSpacesOption?.id === effectiveUnifiedValue ? unifiedAllSpacesOption.label : undefined);
+  const contextualLabels = buildFallbackContextualLabels(labels);
 
   return (
     <aside
-      data-testid="four-zone-sidebar"
-      data-rail-collapsed={railCollapsed ? "true" : "false"}
+      data-testid={isDrawerVariant ? "mobile-contextual-sidebar" : "four-zone-sidebar"}
+      data-shell-mode={shellMode ?? "legacy"}
+      data-rail-collapsed={effectiveCollapsed ? "true" : "false"}
       aria-label={labels.sidebarAriaLabel}
-      className="relative flex h-full min-h-0 shrink-0 flex-col justify-between overflow-y-auto border-r p-2 transition-all"
+      className={`relative flex h-full min-h-0 shrink-0 flex-col justify-between overflow-y-auto p-2 transition-all ${
+        isDrawerVariant ? "" : "border-r"
+      }`}
       style={{
         width: sidebarWidth,
         overflowY: "auto",
-        backgroundColor: "var(--color-bg-surface)",
-        borderColor: "var(--color-border-subtle)",
+        backgroundColor: "var(--color-sidebar-bg, var(--color-bg-surface))",
+        borderColor: "var(--color-sidebar-border, var(--color-border-subtle))",
       }}
     >
       <nav className="flex flex-col gap-1">
-        <div
-          className="mb-1 flex flex-col gap-1 border-b pb-1.5"
-          style={{ borderColor: "var(--color-border-subtle)" }}
-        >
-          <button
-            type="button"
-            data-testid="sidebar-rail-toggle-btn"
-            aria-label={railCollapsed ? collapsedTooltip : `${cleanCollapseLabel} ([)`}
-            title={railCollapsed ? collapsedTooltip : undefined}
-            onClick={onToggleRailCollapsed}
-            className={`orcia-sidebar-rail-header ${railCollapsed ? "justify-center px-0 py-1.5" : "justify-between px-2.5 py-1.5"}`}
-          >
-            {railCollapsed ? (
-              <OrciaIcon name="nav.expand" />
-            ) : (
-              <>
-                <span className="inline-flex items-center gap-2">
-                  <OrciaIcon name="nav.collapse" />
-                  <span>{cleanCollapseLabel}</span>
-                </span>
-                <kbd data-testid="sidebar-rail-shortcut-kbd" className="orcia-kbd-badge">
-                  [
-                </kbd>
-              </>
-            )}
-          </button>
-        </div>
-
-        {!railCollapsed && hasScopeSelector && (
+        {!isDrawerVariant && onToggleRailCollapsed && (
           <div
-            data-testid="sidebar-unified-scope-selector"
-            className="mb-1.5 flex flex-col gap-1 border-b pb-2"
+            className="mb-1 flex flex-col gap-1 border-b pb-1.5"
             style={{ borderColor: "var(--color-border-subtle)" }}
           >
-            <label className="flex flex-col gap-0.5 text-[11px] font-medium">
-              <span style={{ color: "var(--color-text-secondary)" }}>
-                {unifiedScopeLabel ?? selectorLabels?.workspaceLabel ?? labels.workspacePrefix}
-              </span>
-              {usesUnifiedGroups ? (
-                <select
-                  data-testid="sidebar-workspace-selector"
-                  value={effectiveUnifiedValue}
-                  title={effectiveUnifiedTitle}
-                  onChange={(e) => onSelectUnifiedScope?.(e.target.value)}
-                  className="w-full min-w-0 rounded border px-2 py-1 text-xs"
-                  style={{
-                    backgroundColor: "var(--color-bg-elevated)",
-                    borderColor: "var(--color-border-subtle)",
-                    color: "var(--color-text-primary)",
-                  }}
-                >
-                  {(unifiedScopeGroups ?? []).map((group) => (
-                    <optgroup key={group.label} label={group.label}>
-                      {group.options.map((opt) => (
-                        <option key={opt.id} value={opt.id}>
-                          {opt.label}
-                        </option>
-                      ))}
-                    </optgroup>
-                  ))}
-                  {unifiedAllSpacesOption && (
-                    <option value={unifiedAllSpacesOption.id}>
-                      {unifiedAllSpacesOption.label}
-                    </option>
-                  )}
-                </select>
+            <button
+              type="button"
+              data-testid="sidebar-rail-toggle-btn"
+              aria-label={effectiveCollapsed ? collapsedTooltip : `${cleanCollapseLabel} ([)`}
+              title={effectiveCollapsed ? collapsedTooltip : undefined}
+              onClick={onToggleRailCollapsed}
+              className={`orcia-sidebar-rail-header ${
+                effectiveCollapsed ? "justify-center px-0 py-1.5" : "justify-between px-2.5 py-1.5"
+              }`}
+            >
+              {effectiveCollapsed ? (
+                <OrciaIcon name="nav.expand" />
               ) : (
-                <select
-                  data-testid="sidebar-workspace-selector"
-                  value={activeWorkspaceSelectorId ?? ""}
-                  title={
-                    (workspaceSelectorOptions ?? []).find(
-                      (o) => o.id === activeWorkspaceSelectorId,
-                    )?.label ??
-                    selectorLabels?.allWorkspacesOption ??
-                    ""
-                  }
-                  onChange={(e) => onSelectWorkspaceFromSidebar?.(e.target.value)}
-                  className="w-full min-w-0 rounded border px-2 py-1 text-xs"
-                  style={{
-                    backgroundColor: "var(--color-bg-elevated)",
-                    borderColor: "var(--color-border-subtle)",
-                    color: "var(--color-text-primary)",
-                  }}
-                >
-                  <option value="">
-                    {selectorLabels?.allWorkspacesOption ?? ""}
-                  </option>
-                  {(workspaceSelectorOptions ?? []).map((opt) => (
-                    <option key={opt.id} value={opt.id}>
-                      {opt.label}
-                    </option>
-                  ))}
-                </select>
+                <>
+                  <span className="inline-flex items-center gap-2">
+                    <OrciaIcon name="nav.collapse" />
+                    <span>{cleanCollapseLabel}</span>
+                  </span>
+                  <kbd data-testid="sidebar-rail-shortcut-kbd" className="orcia-kbd-badge">
+                    [
+                  </kbd>
+                </>
               )}
-            </label>
+            </button>
           </div>
         )}
 
-        {DEFAULT_EIGHT_FIXED_MENU_ENTRIES.filter(
-          (entry) => !hiddenMenuKeys?.includes(entry.key),
-        ).map((entry) => {
-          const disabledReason =
-            entry.key === "cockpit" ? undefined : disabledMenuKeys?.[entry.key];
-          const isDisabled = Boolean(disabledReason);
-          const isActive = !isDisabled && activeMenuKey !== null && entry.key === activeMenuKey;
-          const entryLabel =
-            labels.menuEntries[entry.key] ?? labels.organizationMenuLabel ?? entry.key;
-          return (
-            <button
-              key={entry.key}
-              type="button"
-              data-testid={`eight-menu-item-${entry.key}`}
-              data-active={isActive ? "true" : "false"}
-              disabled={isDisabled}
-              aria-disabled={isDisabled ? "true" : undefined}
-              aria-label={railCollapsed ? entryLabel : undefined}
-              title={disabledReason ?? (railCollapsed ? entryLabel : undefined)}
-              data-disabled-reason={disabledReason}
-              aria-current={isActive ? "page" : undefined}
-              onClick={() => {
-                if (!isDisabled) {
-                  onSelectMenu(entry.key, entry.route);
-                }
-              }}
-              className={`orcia-sidebar-nav-btn ${railCollapsed ? "justify-center px-0 py-1.5" : "gap-2.5 px-2.5 py-1.5"}`}
-            >
-              <OrciaIcon name={entry.iconName} />
-              {!railCollapsed && <span className="flex-1">{entryLabel}</span>}
-              {!isActive && (
-                <DisabledButtonAlertIndicator
-                  disabled={isDisabled}
-                  reason={disabledReason}
-                  testIdSuffix={`eight-menu-item-${entry.key}`}
-                />
-              )}
-            </button>
-          );
-        })}
+        {shellMode === "platform" && (
+          <ContextualSidebarPlatformMode
+            railCollapsed={effectiveCollapsed}
+            activePlatformSection={activePlatformSection}
+            spaces={spaces}
+            showAdminNav={showAdminNav}
+            disabledSections={disabledMenuKeys ? { organization: disabledMenuKeys.organization, finops: disabledMenuKeys.finops, admin: disabledMenuKeys.configuration, help: disabledMenuKeys.help, new_space: disabledMenuKeys.spaces } : undefined}
+            labels={contextualLabels}
+            onNavigatePlatform={(sec) => onNavigatePlatform?.(sec)}
+            onEnterSpace={(wsId) => onEnterSpace?.(wsId, "assistant")}
+            onOpenNewSpaceModal={onOpenNewSpaceModal}
+          />
+        )}
 
-        {!railCollapsed && sidebarSecondarySlot}
+        {shellMode === "space" && (
+          <ContextualSidebarSpaceMode
+            railCollapsed={effectiveCollapsed}
+            activeSpace={activeSpace}
+            activeSpaceSection={activeSpaceSection}
+            spaces={spaces}
+            labels={contextualLabels}
+            onBackToPlatform={() => onNavigatePlatform?.("cockpit")}
+            onEnterSpace={(wsId, sec) => onEnterSpace?.(wsId, sec)}
+            onSelectSpaceSection={(sec) => onSelectSpaceSection?.(sec)}
+            onOpenNewSpaceModal={onOpenNewSpaceModal}
+          />
+        )}
+
+        {!shellMode && (
+          <FourZoneLegacySidebarNav
+            railCollapsed={effectiveCollapsed}
+            activeMenuKey={activeMenuKey}
+            labels={labels}
+            disabledMenuKeys={disabledMenuKeys}
+            hiddenMenuKeys={hiddenMenuKeys}
+            onSelectMenu={onSelectMenu}
+            workspaceSelectorOptions={workspaceSelectorOptions}
+            activeWorkspaceSelectorId={activeWorkspaceSelectorId}
+            onSelectWorkspaceFromSidebar={onSelectWorkspaceFromSidebar}
+            unifiedScopeGroups={unifiedScopeGroups}
+            unifiedAllSpacesOption={unifiedAllSpacesOption}
+            unifiedScopeLabel={unifiedScopeLabel}
+            activeUnifiedScopeId={activeUnifiedScopeId}
+            onSelectUnifiedScope={onSelectUnifiedScope}
+            doubleSelectorLabels={doubleSelectorLabels}
+          />
+        )}
+
+        {!effectiveCollapsed && sidebarSecondarySlot}
       </nav>
 
       <div className="mt-3 flex flex-col gap-1">
@@ -246,16 +251,13 @@ export function FourZoneSidebarRail({
             className="flex flex-col gap-1 border-t pt-2"
             style={{ borderColor: "var(--color-border-subtle)" }}
           >
-            {renderSidebarFooter(railCollapsed)}
+            {renderSidebarFooter(effectiveCollapsed)}
           </div>
         )}
 
-        {Boolean(onSelectPack) && availablePacks.length > 0 && (
-          <div
-            className="border-t pt-2"
-            style={{ borderColor: "var(--color-border-subtle)" }}
-          >
-            {!railCollapsed && (
+        {!shellMode && Boolean(onSelectPack) && availablePacks.length > 0 && (
+          <div className="border-t pt-2" style={{ borderColor: "var(--color-border-subtle)" }}>
+            {!effectiveCollapsed && (
               <label
                 htmlFor="sidebar-pack-selector-input"
                 className="mb-1 block text-[11px] font-medium"

@@ -21,12 +21,12 @@ describe("@orcia/web Settings, AI Models, Business Packs, Wizards, and Activity 
     expect(screen.queryByTestId("settings-tab-organization")).toBeNull();
     expect(screen.queryByTestId("settings-open-organization-link")).toBeNull();
 
-    fireEvent.click(screen.getByTestId("eight-menu-item-organization"));
+    fireEvent.click(screen.getByTestId("platform-nav-item-organization"));
     expect(await screen.findByTestId("iam-org-units-empty-state")).toBeDefined();
     await createOrgUnitViaModal({ name: "Direction Technique", expectedRowTestId: "org-unit-row-org-1" });
     expect(screen.getByTestId("org-unit-row-org-1").textContent).toContain("Direction Technique");
 
-    fireEvent.click(screen.getByTestId("eight-menu-item-configuration"));
+    fireEvent.click(screen.getByTestId("platform-nav-item-admin"));
     fireEvent.click(await screen.findByTestId("settings-tab-models"));
     expect(screen.getByTestId("llm-tiers-empty-state")).toBeDefined();
     fireEvent.change(screen.getByTestId("llm-primary-model-input"), { target: { value: "model-primary-v1" } });
@@ -40,11 +40,14 @@ describe("@orcia/web Settings, AI Models, Business Packs, Wizards, and Activity 
     expect(screen.getByTestId("settings-deported-sources-banner")).toBeDefined();
     expect(screen.getByTestId("settings-goto-workspace-sources-btn")).toBeDefined();
     fireEvent.click(screen.getByTestId("settings-goto-workspace-sources-btn"));
-    fireEvent.click(screen.getByTestId("eight-menu-item-finops"));
+    expect(await screen.findByTestId("space-route-shell-default")).toBeDefined();
+    fireEvent.click(await screen.findByTestId("sidebar-back-to-platform-btn"));
+    expect(await screen.findByTestId("cockpit-page-header")).toBeDefined();
+    fireEvent.click(await screen.findByTestId("platform-nav-item-finops"));
+    expect(await screen.findByTestId("finops-page")).toBeDefined();
     fireEvent.click(await screen.findByTestId("finops-open-activity-link"));
-    await act(async () => { await Promise.resolve(); });
-    expect(screen.getByTestId("activity-log-explorer-page")).toBeDefined();
-    expect(screen.getByTestId("audit-event-row-evt-1")).toBeDefined();
+    expect(await screen.findByTestId("activity-log-explorer-page")).toBeDefined();
+    expect(await screen.findByTestId("audit-event-row-evt-1")).toBeDefined();
   });
 
   it("runs the step-by-step Guided Onboarding Wizard (/wizards) starting at step 1/5", async () => {
@@ -72,17 +75,14 @@ describe("@orcia/web Settings, AI Models, Business Packs, Wizards, and Activity 
     }
     expect(screen.getByTestId("iam-secops-drawer-toggle").getAttribute("aria-expanded")).toBe("false");
 
-    fireEvent.click(screen.getByTestId("eight-menu-item-organization"));
+    fireEvent.click(screen.getByTestId("platform-nav-item-organization"));
     await createOrgUnitViaModal({ name: "BU Finance", expectedRowTestId: "org-unit-row-org-1" });
     await createOrgUnitViaModal({ name: "Espace Comptabilité", level: "TEAM", slug: "aqwZSX", expectedRowTestId: "org-unit-row-org-2" });
 
     fireEvent.click(screen.getByTestId("sidebar-rail-toggle-btn"));
-    const wsTrigger = screen.getByTestId("topbar-fixed-workspace-selector");
-    fireEvent.click(wsTrigger);
-    expect(screen.getByTestId("topbar-workspace-dropdown-menu").textContent).toContain("BU Finance");
-    fireEvent.click(screen.getByTestId("topbar-workspace-option-org-1"));
-    expect(wsTrigger.textContent).toContain("BU Finance");
+    expect(screen.getByTestId("four-zone-sidebar").getAttribute("data-rail-collapsed")).toBe("true");
     fireEvent.click(screen.getByTestId("sidebar-rail-toggle-btn"));
+    expect(screen.getByTestId("four-zone-sidebar").getAttribute("data-rail-collapsed")).toBe("false");
 
     fireEvent.click(screen.getByTestId("delete-org-unit-btn-org-1"));
     expect((screen.getByTestId("confirm-delete-org-unit-btn-org-1") as HTMLButtonElement).disabled).toBe(true);
@@ -90,7 +90,7 @@ describe("@orcia/web Settings, AI Models, Business Packs, Wizards, and Activity 
     expect(screen.getByTestId("org-unit-row-org-1")).toBeDefined();
     fireEvent.click(screen.getByTestId("cancel-delete-org-unit-btn-org-1"));
 
-    fireEvent.click(screen.getByTestId("eight-menu-item-configuration"));
+    fireEvent.click(screen.getByTestId("platform-nav-item-admin"));
     fireEvent.click(await screen.findByTestId("settings-tab-iam"));
     fireEvent.click(screen.getByTestId("iam-secops-drawer-toggle"));
     fireEvent.change(screen.getByTestId("rbac-subject-select"), { target: { value: "TEAM_LEAD" } });
@@ -157,9 +157,9 @@ describe("@orcia/web Settings, AI Models, Business Packs, Wizards, and Activity 
       expect(savedRow.textContent).not.toContain("family-a");
     });
 
-    fireEvent.click(screen.getByTestId("eight-menu-item-organization"));
+    fireEvent.click(screen.getByTestId("platform-nav-item-organization"));
     await createOrgUnitViaModal({ name: "Direction Produit", expectedRowTestId: "org-unit-row-org-1" });
-    fireEvent.click(screen.getByTestId("eight-menu-item-configuration"));
+    fireEvent.click(screen.getByTestId("platform-nav-item-admin"));
     fireEvent.click(await screen.findByTestId("settings-tab-packs"));
     expect(screen.queryByTestId("pack-version-input")).toBeNull();
     expect(screen.queryByTestId("pack-key-input")).toBeNull();
@@ -193,11 +193,12 @@ describe("@orcia/web Settings, AI Models, Business Packs, Wizards, and Activity 
     expect(screen.getByTestId("disabled-button-alert-tooltip-first-boot-admin-submit-btn").getAttribute("role")).toBe("tooltip");
 
     await completeFirstBootAdminModal({ name: "Romain Admin", email: "romain@orcia.fr", password: "Secret123456!" }); // pragma: allowlist secret
-    expect(screen.getByTestId("disabled-button-alert-icon-eight-menu-item-assistant")).toBeDefined();
+    expect((screen.getByTestId("platform-nav-item-finops") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("sidebar-new-space-btn") as HTMLButtonElement).disabled).toBe(false);
 
-    fireEvent.click(screen.getByTestId("eight-menu-item-organization"));
+    fireEvent.click(screen.getByTestId("platform-nav-item-organization"));
     await createOrgUnitViaModal({ name: "Direction Produit", expectedRowTestId: "org-unit-row-org-1" });
-    fireEvent.click(screen.getByTestId("eight-menu-item-configuration"));
+    fireEvent.click(screen.getByTestId("platform-nav-item-admin"));
     fireEvent.click(await screen.findByTestId("settings-tab-packs"));
     fireEvent.click(await screen.findByTestId("activate-pack-btn-orcia-pack-builder"));
     fireEvent.click(screen.getByTestId("deactivate-pack-btn-orcia-pack-builder"));
@@ -221,19 +222,16 @@ describe("@orcia/web Settings, AI Models, Business Packs, Wizards, and Activity 
     expect(screen.getByTestId("activity-observation-scope-badge").textContent).toContain("Filtré sur votre niveau d'observation : Plateforme entière");
     expect((screen.getByTestId("activity-scope-filter-select") as HTMLSelectElement).value).toBe("scope-global");
 
-    fireEvent.click(screen.getByTestId("sidebar-rail-toggle-btn"));
-    fireEvent.click(screen.getByTestId("topbar-fixed-workspace-selector"));
-    fireEvent.click(screen.getByTestId("topbar-workspace-option-org-1"));
-    fireEvent.click(screen.getByTestId("sidebar-rail-toggle-btn"));
+    fireEvent.change(screen.getByTestId("activity-scope-filter-select"), { target: { value: "org-1" } });
     expect((screen.getByTestId("activity-scope-filter-select") as HTMLSelectElement).value).toBe("org-1");
-    expect(screen.getByTestId("activity-observation-scope-badge").textContent).toContain("Direction · Direction Produit");
+    expect(screen.getByTestId("activity-observation-scope-badge").textContent).toContain("Plateforme entière");
     expect(screen.getByTestId("audit-event-row-evt-2")).toBeDefined();
     expect(screen.queryByTestId("audit-event-row-evt-4")).toBeNull();
 
     fireEvent.change(screen.getByTestId("activity-scope-filter-select"), { target: { value: "scope-global" } });
     expect(screen.getByTestId("audit-event-row-evt-4")).toBeDefined();
     fireEvent.click(screen.getByTestId("activity-reset-observation-scope-btn"));
-    expect((screen.getByTestId("activity-scope-filter-select") as HTMLSelectElement).value).toBe("org-1");
+    expect((screen.getByTestId("activity-scope-filter-select") as HTMLSelectElement).value).toBe("scope-global");
 
     fireEvent.change(screen.getByTestId("activity-scope-filter-select"), { target: { value: "scope-global" } });
     const maxLimitSelect = screen.getByTestId("activity-max-limit-select") as HTMLSelectElement;

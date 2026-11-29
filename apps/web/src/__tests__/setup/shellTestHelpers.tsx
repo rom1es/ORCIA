@@ -7,6 +7,7 @@ import path from "node:path";
 import React from "react";
 import { expect, vi } from "vitest";
 import { clearPlatformSetupStorage } from "../../components/platformSetupStore";
+import { clearLastVisitedWorkspaceId, clearTransientSpaceState } from "../../components/sessionLastVisitedSpace";
 import { ShellContainer } from "../../components/ShellContainer";
 import { ModuleWorkspaceView } from "../../components/ModuleWorkspaceView";
 import { resetBackgroundAssistantStreamForTests } from "../../features/inbox/useAssistantStreamingTurn";
@@ -17,6 +18,8 @@ export const mockShellPush = vi.fn();
 
 export function resetShellTestState(): void {
   clearPlatformSetupStorage();
+  clearLastVisitedWorkspaceId();
+  clearTransientSpaceState();
   resetBackgroundAssistantStreamForTests();
   delete (globalThis as Record<string, unknown>).__ORCIA_TEST_KEEP_STREAM_PENDING__;
 }
@@ -105,21 +108,26 @@ export async function createWorkspaceViaModal(params: {
   readonly visibility?: "STANDARD" | "PRIVATE_USER";
   readonly ownerTeamId?: string;
 }): Promise<void> {
-  fireEvent.click(screen.getByTestId("toggle-create-workspace-form-btn"));
+  const directTrigger =
+    screen.queryByTestId("toggle-create-workspace-form-btn") ??
+    screen.queryByTestId("sidebar-new-space-btn");
+  if (directTrigger) {
+    fireEvent.click(directTrigger);
+  } else {
+    const switcher = await screen.findByTestId("sidebar-space-switcher-trigger");
+    fireEvent.click(switcher);
+    fireEvent.click(await screen.findByTestId("sidebar-space-switcher-new-space-btn"));
+  }
+  await screen.findByTestId("create-space-name-input");
   if (params.ownerTeamId) {
-    fireEvent.change(screen.getByTestId("workspace-owner-team-select"), {
+    fireEvent.change(screen.getByTestId("create-space-billing-team-select"), {
       target: { value: params.ownerTeamId },
     });
   }
-  if (params.visibility) {
-    fireEvent.change(screen.getByTestId("workspace-visibility-select"), {
-      target: { value: params.visibility },
-    });
-  }
-  fireEvent.change(screen.getByTestId("workspace-name-input"), {
+  fireEvent.change(screen.getByTestId("create-space-name-input"), {
     target: { value: params.name },
   });
-  fireEvent.click(screen.getByTestId("create-workspace-submit-btn"));
+  fireEvent.click(screen.getByTestId("create-space-submit-btn"));
 }
 
 export function ensureZone4HelpOpen(): void {

@@ -50,6 +50,7 @@ export interface ControlCenterWorkspaceGovItem {
   readonly slug?: string;
   readonly name: string;
   readonly visibilityMode: "STANDARD" | "CONFIDENTIAL_RESTRICTED" | "PRIVATE_USER";
+  readonly isPersonal?: boolean;
   readonly ownerOrgUnitId?: string;
   readonly ownerOrgUnitName?: string;
   readonly ownerUserId?: string;

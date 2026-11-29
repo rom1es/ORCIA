@@ -128,15 +128,26 @@ export function ShellFederatedSearchModal({
       });
   };
 
+  const activeWsId = activeScopeId.trim()
+    ? resolveEffectiveWorkspaceId(activeScopeId, workspaces) || activeScopeId.trim()
+    : null;
+  const catalogDeepLink = activeWsId
+    ? `/spaces/${encodeURIComponent(activeWsId)}/agents`
+    : "/cockpit";
+  const glossaryDeepLink = activeWsId
+    ? `/spaces/${encodeURIComponent(activeWsId)}/glossary`
+    : "/organization";
+
   return (
     <div
       data-testid="cmdk-modal-backdrop"
       className="fixed inset-0 z-40 flex items-center justify-center p-4"
-      style={{ backgroundColor: "rgba(15, 23, 42, 0.35)" }}
+      style={{ backgroundColor: "var(--color-modal-backdrop)" }}
     >
       <TopHeaderSearchCommand
         labels={labels}
         rgaaLabels={dictionary.rgaaModal}
+        initialScope={activeWsId ? "WORKSPACE" : "ALL_WORKSPACES"}
         speed1Hits={[
           ...workspaces.map(
             (ws): TopSearchHitItem => ({
@@ -145,8 +156,8 @@ export function ShellFederatedSearchModal({
               title: ws.name,
               snippet: ws.lifecyclePhase,
               workspaceId: ws.workspaceId,
-              screenRoute: "/workspaces",
-              deepLinkUri: "/workspaces",
+              screenRoute: `/spaces/${encodeURIComponent(ws.workspaceId)}/assistant`,
+              deepLinkUri: `/spaces/${encodeURIComponent(ws.workspaceId)}/assistant`,
               speedTier: 1,
               lockedTop: true,
               score: 0.99,
@@ -161,9 +172,9 @@ export function ShellFederatedSearchModal({
               family: "PROCESSES_EXECUTIONS",
               title: cat.title,
               snippet: cat.uri,
-              workspaceId: activeScopeId,
-              screenRoute: "/catalog",
-              deepLinkUri: "/catalog",
+              workspaceId: activeWsId ?? "",
+              screenRoute: catalogDeepLink,
+              deepLinkUri: catalogDeepLink,
               speedTier: 1,
               lockedTop: true,
               score: 0.95,
@@ -178,9 +189,9 @@ export function ShellFederatedSearchModal({
               family: "ONTOLOGY_GLOSSARY",
               title: c.canonicalTerm,
               snippet: c.definitionText,
-              workspaceId: activeScopeId,
-              screenRoute: "/workspaces",
-              deepLinkUri: "/workspaces",
+              workspaceId: activeWsId ?? "",
+              screenRoute: glossaryDeepLink,
+              deepLinkUri: glossaryDeepLink,
               speedTier: 1,
               lockedTop: true,
               score: 0.92,

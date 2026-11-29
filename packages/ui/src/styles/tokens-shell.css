@@ -239,6 +239,21 @@ form[data-lpignore="true"] com-1password-button {
   pointer-events: none !important;
 }
 
+.tabular-nums { font-variant-numeric: tabular-nums; }
+.orcia-drawer-overlay { background-color: var(--color-modal-backdrop); z-index: var(--z-overlay); }
+.orcia-drawer-panel {
+  background-color: var(--color-bg-surface);
+  border-color: var(--color-border-subtle);
+  z-index: var(--z-dialog);
+}
+.orcia-space-switcher-popover {
+  background-color: var(--color-bg-surface);
+  border: 1px solid var(--color-border-subtle);
+  border-radius: var(--radius-md);
+  box-shadow: var(--shadow-dropdown);
+  z-index: var(--z-popover);
+}
+
 @media (min-width: 769px) {
   .orcia-mobile-tabbar {
     display: none;

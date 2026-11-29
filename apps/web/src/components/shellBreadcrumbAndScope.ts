@@ -1,6 +1,10 @@
 import type {
   EightFixedMenuKey,
+  PlatformSectionKey,
   ShellBreadcrumbItem,
+  ShellContextMode,
+  ShellSpaceSummaryItem,
+  SpaceSectionKey,
   UiLocalePreference,
   UiModuleKey,
   UiScopeNode,
@@ -9,29 +13,30 @@ import { resolveLocaleForFlag } from "../i18n";
 import type { TranslationDictionary } from "../i18n/types";
 import {
   canAccessConfigurationSettings,
-  canObserveGlobalAuditScope,
   resolveSessionHatLabel,
   type AuthSessionStoreState,
 } from "../stores/authSessionStore";
 import type { PlatformSetupContextValue } from "./platformSetupStore";
+import { isPersonalSpace } from "./sessionLastVisitedSpace";
 import {
   buildShellBreadcrumbItems,
-  EMPTY_DEFAULT_SCOPES,
   resolveEightMenuKeyFromModule,
   resolveModuleFromPathname,
+  resolvePlatformSectionFromPathname,
+  resolveShellContextMode,
+  resolveSpaceSectionFromPathname,
 } from "./shellPresets";
 import {
-  buildDoubleScopeSelectorState,
   buildShellDisabledMenuKeys,
   buildShellNotificationItems,
-  buildUnifiedScopeSelectorState,
-  buildWorkspaceSwitcherOptions,
-  type DoubleScopeSelectorState,
-  type UnifiedScopeSelectorState,
-  type WorkspaceSwitcherOptionItem,
 } from "./shellScopeOptions";
 
 export interface DerivedShellScopeAndBreadcrumbs {
+  readonly shellMode: ShellContextMode;
+  readonly activePlatformSection: PlatformSectionKey | null;
+  readonly activeSpaceSection: SpaceSectionKey | null;
+  readonly shellSpaces: readonly ShellSpaceSummaryItem[];
+  readonly activeSpace: ShellSpaceSummaryItem | null;
   readonly showConfigurationMenu: boolean;
   readonly safeModuleKey: UiModuleKey;
   readonly activeMenuKey: EightFixedMenuKey | null;
@@ -40,27 +45,10 @@ export interface DerivedShellScopeAndBreadcrumbs {
   readonly effectiveDisplayName: string;
   readonly effectiveEmail: string;
   readonly userHatLabel: string;
-  readonly workspaceOptions: readonly WorkspaceSwitcherOptionItem[];
-  readonly doubleScopeState: DoubleScopeSelectorState;
-  readonly unifiedScopeState: UnifiedScopeSelectorState;
   readonly activeWorkspaceName: string;
   readonly breadcrumbItems: readonly ShellBreadcrumbItem[];
   readonly disabledMenuKeys: Partial<Record<EightFixedMenuKey, string>>;
   readonly notificationItems: ReturnType<typeof buildShellNotificationItems>;
-}
-
-function resolveRouteWorkspaceName(
-  pathname: string | undefined,
-  workspaces: PlatformSetupContextValue["workspaces"],
-): string | null {
-  if (!pathname) return null;
-  const match = pathname.match(/^\/workspaces\/([^/]+)/);
-  if (!match || !match[1]) return null;
-  const wsIdOrSlug = decodeURIComponent(match[1]);
-  const found = workspaces.find(
-    (w) => w.workspaceId === wsIdOrSlug || w.slug === wsIdOrSlug,
-  );
-  return found?.name ?? null;
 }
 
 export function deriveShellScopeAndBreadcrumbs(params: {
@@ -72,9 +60,17 @@ export function deriveShellScopeAndBreadcrumbs(params: {
   >;
   readonly setup: Pick<
     PlatformSetupContextValue,
-    "scopes" | "orgUnits" | "workspaces" | "llmTiers" | "runs" | "platformAdmin" | "accostageSummary"
+    | "scopes"
+    | "orgUnits"
+    | "workspaces"
+    | "datasources"
+    | "llmTiers"
+    | "runs"
+    | "platformAdmin"
+    | "accostageSummary"
   >;
   readonly activeScopeId: string;
+  readonly spacePacksCountByWs: Readonly<Record<string, number | undefined>>;
   readonly selectedModuleOverride: UiModuleKey | null;
   readonly selectedMenuKeyOverride: EightFixedMenuKey | null;
   readonly dictionary: TranslationDictionary;
@@ -88,6 +84,7 @@ export function deriveShellScopeAndBreadcrumbs(params: {
     auth,
     setup,
     activeScopeId,
+    spacePacksCountByWs,
     selectedModuleOverride,
     selectedMenuKeyOverride,
     dictionary,
@@ -95,21 +92,84 @@ export function deriveShellScopeAndBreadcrumbs(params: {
     inboxNotifications,
     lastClaimEvent,
   } = params;
-  const { isAuthenticated, roles, readOnlyObserver, email: sessionEmail, displayName: sessionDisplayName, mustChangePassword } = auth;
-  const { scopes, orgUnits, workspaces, llmTiers, runs, platformAdmin, accostageSummary } = setup;
+  const {
+    isAuthenticated,
+    roles,
+    readOnlyObserver,
+    email: sessionEmail,
+    displayName: sessionDisplayName,
+    mustChangePassword,
+  } = auth;
+  const {
+    scopes,
+    orgUnits,
+    workspaces,
+    datasources,
+    llmTiers,
+    runs,
+    platformAdmin,
+    accostageSummary,
+  } = setup;
   const { adminCreated, hasModels, hasOrgUnits, hasWorkspaces } = accostageSummary;
 
   const isFr = resolveLocaleForFlag(undefined, locale) === "fr";
-  const canObserveGlobal = canObserveGlobalAuditScope({ roles, readOnlyObserver });
+  const shellMode = resolveShellContextMode(pathname);
+  const activePlatformSection =
+    shellMode === "platform" ? resolvePlatformSectionFromPathname(pathname) : null;
+  const activeSpaceSection =
+    shellMode === "space" ? resolveSpaceSectionFromPathname(pathname) : null;
   const showConfigurationMenu = canAccessConfigurationSettings({ roles, readOnlyObserver });
-  const safeModuleKey: UiModuleKey = selectedModuleOverride ?? resolveModuleFromPathname(pathname ?? null);
+  const safeModuleKey: UiModuleKey =
+    selectedModuleOverride ?? resolveModuleFromPathname(pathname ?? null);
   const activeMenuKey: EightFixedMenuKey | null =
     selectedMenuKeyOverride ??
     resolveEightMenuKeyFromModule(safeModuleKey, pathname ?? null, {
       canAccessConfiguration: showConfigurationMenu,
     });
-  const selectedScope =
-    scopes.find((s) => s.id === activeScopeId) ?? scopes[0] ?? EMPTY_DEFAULT_SCOPES[0]!;
+
+  const shellSpaces: ShellSpaceSummaryItem[] = workspaces.map((ws) => {
+    const matchedTeam = ws.ownerOrgUnitId
+      ? orgUnits.find((u) => u.id === ws.ownerOrgUnitId)?.name
+      : undefined;
+    const pendingReviewsCount = runs.filter(
+      (r) => r.workspaceId === ws.workspaceId && r.status === "AWAITING_HUMAN_GATE",
+    ).length;
+    const connectedSourcesCount = datasources.filter(
+      (d) => d.workspaceName === ws.name,
+    ).length;
+    return {
+      workspaceId: ws.workspaceId,
+      slug: ws.slug,
+      name: ws.name,
+      isPersonal: isPersonalSpace(ws),
+      billingTeamName: ws.ownerOrgUnitName ?? matchedTeam,
+      pendingReviewsCount,
+      connectedSourcesCount,
+      activePacksCount: spacePacksCountByWs[ws.workspaceId],
+    };
+  });
+
+  const activeSpace =
+    activeScopeId.trim().length > 0
+      ? shellSpaces.find(
+          (sp) => sp.workspaceId === activeScopeId || sp.slug === activeScopeId,
+        ) ?? null
+      : null;
+
+  const selectedScope: UiScopeNode = activeSpace
+    ? {
+        id: activeSpace.workspaceId,
+        level: "WORKSPACE",
+        name: activeSpace.name,
+        accessMode: "CONTRIBUTOR_ACTION_REQUIRED",
+      }
+    : scopes.find((s) => s.id === activeScopeId) ?? {
+        id: "",
+        level: "GLOBAL",
+        name: dictionary.shellChrome.brandName,
+        accessMode: "CONTRIBUTOR_ACTION_REQUIRED",
+      };
+
   const hasAuthenticatedIdentity =
     isAuthenticated &&
     (platformAdmin !== null || Boolean(sessionDisplayName?.trim() || sessionEmail?.trim()));
@@ -123,51 +183,18 @@ export function deriveShellScopeAndBreadcrumbs(params: {
     ? resolveSessionHatLabel({ roles, readOnlyObserver }, locale)
     : "";
 
-  const visibleScopes = canObserveGlobal ? scopes : scopes.filter((s) => s.id !== "scope-global");
-  const effectiveScopes = visibleScopes.length > 0 ? visibleScopes : scopes;
-  const workspaceOptions = buildWorkspaceSwitcherOptions({
-    isFr,
-    orgUnits,
-    workspaces,
-    scopes: effectiveScopes,
-  });
-  const doubleScopeState = buildDoubleScopeSelectorState({
-    isFr,
-    orgUnits,
-    workspaces,
-    scopes: effectiveScopes,
-    activeScopeId: selectedScope.id,
-  });
-  const unifiedScopeState = buildUnifiedScopeSelectorState({
-    isFr,
-    orgUnits,
-    workspaces,
-    activeScopeId: selectedScope.id,
-    labels: dictionary.fourZoneShell.doubleSelector,
-  });
-
-  const activeOrgUnitLabel =
-    orgUnits.find((u) => u.id === doubleScopeState.activeTeamBuId)?.name ?? null;
-  const activeWorkspaceLabel =
-    workspaces.find((w) => w.workspaceId === doubleScopeState.activeWorkspaceSelectorId)?.name ??
-    resolveRouteWorkspaceName(pathname, workspaces) ??
-    (selectedScope.level === "WORKSPACE" ? selectedScope.name : null);
-
   const breadcrumbItems = buildShellBreadcrumbItems({
     pathname,
     isFr,
     locale,
+    labels: dictionary.fourZoneShell,
     menuEntries: dictionary.fourZoneShell.menuEntries,
-    activeTeamLabel: activeOrgUnitLabel,
-    activeWorkspaceLabel,
+    activeSpace,
     canAccessConfiguration: showConfigurationMenu,
   });
 
   const activeWorkspaceName =
-    selectedScope.name ??
-    workspaces[0]?.name ??
-    dictionary.fourZoneShell.doubleSelector?.globalPlatformLabel ??
-    dictionary.shellChrome.brandName;
+    activeSpace?.name ?? dictionary.shellChrome.brandName;
 
   const disabledMenuKeys = buildShellDisabledMenuKeys({
     isFr,
@@ -197,6 +224,11 @@ export function deriveShellScopeAndBreadcrumbs(params: {
   });
 
   return {
+    shellMode,
+    activePlatformSection,
+    activeSpaceSection,
+    shellSpaces,
+    activeSpace,
     showConfigurationMenu,
     safeModuleKey,
     activeMenuKey,
@@ -205,9 +237,6 @@ export function deriveShellScopeAndBreadcrumbs(params: {
     effectiveDisplayName,
     effectiveEmail,
     userHatLabel,
-    workspaceOptions,
-    doubleScopeState,
-    unifiedScopeState,
     activeWorkspaceName,
     breadcrumbItems,
     disabledMenuKeys,

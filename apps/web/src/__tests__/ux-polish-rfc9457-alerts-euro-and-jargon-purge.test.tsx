@@ -157,7 +157,22 @@ describe("UX Polish — Actionable RFC 9457 Banners, Euro & FR Dates, Modals & J
   });
 
   it("renders a visible OrciaAlertBanner with role='alert' on API failure during workspace creation", async () => {
-    seedVitestPlatformSetupState({}, { email: "admin@orcia.fr", displayName: "Admin" });
+    seedVitestPlatformSetupState(
+      {
+        org_units: [
+          {
+            id: "0195f000-0000-7000-8000-000000000090",
+            name: "Équipe Polish",
+            slug: "equipe-polish",
+            kind: "TEAM",
+            level: "TEAM",
+            parentId: null,
+            billingEnabled: true,
+          },
+        ],
+      },
+      { email: "admin@orcia.fr", displayName: "Admin" },
+    );
     useAuthSessionStore.getState().setAuthSession({
       isAuthenticated: true,
       email: "admin@orcia.fr",
@@ -167,7 +182,7 @@ describe("UX Polish — Actionable RFC 9457 Banners, Euro & FR Dates, Modals & J
     });
 
     const queryClient = createOrciaQueryClient();
-    const history = createMemoryHistory({ initialEntries: ["/spaces"] });
+    const history = createMemoryHistory({ initialEntries: ["/cockpit"] });
     const router = createOrciaRouter({ queryClient, history });
     await router.load();
 
@@ -177,7 +192,7 @@ describe("UX Polish — Actionable RFC 9457 Banners, Euro & FR Dates, Modals & J
       </QueryClientProvider>,
     );
 
-    fireEvent.click(await screen.findByTestId("toggle-create-workspace-form-btn"));
+    fireEvent.click(await screen.findByTestId("sidebar-new-space-btn"));
     expect(await screen.findByTestId("create-workspace-modal")).toBeDefined();
 
     const originalFetch = globalThis.fetch;
@@ -199,15 +214,12 @@ describe("UX Polish — Actionable RFC 9457 Banners, Euro & FR Dates, Modals & J
     }) as typeof fetch;
 
     try {
-      fireEvent.change(screen.getByTestId("workspace-name-input"), {
+      fireEvent.change(screen.getByTestId("create-space-name-input"), {
         target: { value: "Espace Invalide" },
       });
-      fireEvent.change(screen.getByTestId("workspace-slug-input"), {
-        target: { value: "espace-invalide" },
-      });
-      fireEvent.click(screen.getByTestId("create-workspace-submit-btn"));
+      fireEvent.click(screen.getByTestId("create-space-submit-btn"));
 
-      const banner = await screen.findByTestId("workspaces-action-feedback-banner");
+      const banner = await screen.findByTestId("create-space-error-banner");
       expect(banner.getAttribute("role")).toBe("alert");
       expect(banner.textContent).toContain("Données saisies incomplètes ou invalides");
       expect(banner.textContent).not.toContain("ERR_VALIDATION_FAILED");
@@ -232,7 +244,22 @@ describe("UX Polish — Actionable RFC 9457 Banners, Euro & FR Dates, Modals & J
   });
 
   it("hides zero counters, opens '+ Nouveau processus' and '+ Nouvel espace' in OrciaDialog modals, and hides zero KPIs on Profile", async () => {
-    seedVitestPlatformSetupState({}, { email: "admin@orcia.fr", displayName: "Admin" });
+    seedVitestPlatformSetupState(
+      {
+        workspaces: [
+          {
+            workspaceId: "0195f000-0000-7000-8000-000000000091",
+            slug: "ws-polish",
+            name: "Espace Polish",
+            visibilityMode: "STANDARD",
+            lifecyclePhase: "BUILD",
+            accessMode: "CONTRIBUTOR_ACTION_REQUIRED",
+            finopsCostUsd: 0,
+          },
+        ],
+      },
+      { email: "admin@orcia.fr", displayName: "Admin" },
+    );
     useAuthSessionStore.getState().setAuthSession({
       isAuthenticated: true,
       email: "admin@orcia.fr",

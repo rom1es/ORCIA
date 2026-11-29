@@ -485,15 +485,15 @@ capabilities:
     title: Shell 4 zones Direction C (9 entrées dont Mon Organisation & Administration, logo [O] ORCIA top-left, sélecteur unifié d'espace groupé, popup Mon Compte bas-gauche) et cockpit épuré
     fr: [FR-32]
     origin: epic
-    origin_ref: 9-1, 12-1, 17-1, 20-2, 20-3, 25-2, 29-4, 29-6, 29-7 + 2026-11-15-politique-authentification-exclusive-2fa-et-isolation-locale + 2026-11-15-modale-jour0-jeton-admin-alertes-unifiees-et-espacement-2fa
+    origin_ref: 9-1, 12-1, 17-1, 20-2, 20-3, 25-2, 29-4, 29-6, 29-7, 33-1 + 2026-11-15-politique-authentification-exclusive-2fa-et-isolation-locale + 2026-11-15-modale-jour0-jeton-admin-alertes-unifiees-et-espacement-2fa
     status: live
     kind: feature
     uj: [UJ-20]
     db_tables: [org_units, workspaces, user_preferences]
-    tests: [apps/web/e2e/shell.spec.ts, apps/web/e2e/11-screens-smoke-without-server-errors.spec.ts, apps/web/e2e/29-epic-29-canonical-headers-bilingual.spec.ts, apps/web/src/__tests__/day0-modal-and-settings-auth-token-wiring.test.tsx, packages/ui/src/__tests__/story-17-1-wireframe-icons-and-shell-rail.test.tsx, packages/ui/src/__tests__/alert-banner-and-auth-spacing.test.tsx, packages/ui/src/__tests__/orcia-page-header-tab-strip-card.test.tsx, apps/web/src/__tests__/story-20-3-sidebar-account-popover-and-settings-f5.test.tsx, apps/web/src/__tests__/story-25-2-shell-9-items-org-admin-and-unified-scope.test.tsx, apps/web/src/__tests__/story-29-4-canonical-header-and-visual-grammar.test.tsx, apps/web/src/__tests__/story-29-6-spaces-org-help-and-secondary-convergence.test.tsx, apps/web/src/__tests__/page-header-structure-and-visual-grammar-audit.test.tsx]
+    tests: [apps/web/e2e/shell.spec.ts, apps/web/e2e/11-screens-smoke-without-server-errors.spec.ts, apps/web/e2e/29-epic-29-canonical-headers-bilingual.spec.ts, apps/web/src/__tests__/day0-modal-and-settings-auth-token-wiring.test.tsx, packages/ui/src/__tests__/story-17-1-wireframe-icons-and-shell-rail.test.tsx, packages/ui/src/__tests__/alert-banner-and-auth-spacing.test.tsx, packages/ui/src/__tests__/orcia-page-header-tab-strip-card.test.tsx, packages/ui/src/__tests__/story-33-1-contextual-shell-and-drawer.test.tsx, apps/web/src/__tests__/story-20-3-sidebar-account-popover-and-settings-f5.test.tsx, apps/web/src/__tests__/story-25-2-shell-9-items-org-admin-and-unified-scope.test.tsx, apps/web/src/__tests__/story-29-4-canonical-header-and-visual-grammar.test.tsx, apps/web/src/__tests__/story-29-6-spaces-org-help-and-secondary-convergence.test.tsx, apps/web/src/__tests__/story-33-1-space-route-guard-and-shims.test.tsx, apps/web/src/__tests__/page-header-structure-and-visual-grammar-audit.test.tsx]
     verification: runtime
-    verified_at: "2026-11-25"
-    surfaces: { ui: "FourZoneDirectionCShell + FourZoneSidebarRail + OrciaIcon SVG + SidebarAccountPopover + OrciaPageHeader + OrciaTabStrip + OrciaDataCard + ModuleWorkspaceView", api: "/api/v1/navigation (shell.py)" }
+    verified_at: "2026-11-29"
+    surfaces: { route: "/admin, /spaces/$workspaceId, /spaces/$workspaceId/assistant, /spaces/$workspaceId/processes, /spaces/$workspaceId/reviews, /spaces/$workspaceId/deliverables, /spaces/$workspaceId/sources, /spaces/$workspaceId/agents, /spaces/$workspaceId/glossary, /spaces/$workspaceId/packs, /spaces/$workspaceId/settings", ui: "FourZoneDirectionCShell + FourZoneSidebarRail + OrciaDrawer + OrciaIcon SVG + SidebarAccountPopover + OrciaPageHeader + OrciaTabStrip + OrciaDataCard + ModuleWorkspaceView", api: "/api/v1/navigation (shell.py)" }
   - id: CAP-061
     title: Accostage progressif Jour 0 (1/6) et protections
     fr: [FR-32]

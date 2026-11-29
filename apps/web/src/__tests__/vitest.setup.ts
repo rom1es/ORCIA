@@ -1,4 +1,5 @@
 import { beforeEach } from "vitest";
+import { clearLastVisitedWorkspaceId, clearTransientSpaceState } from "../components/sessionLastVisitedSpace";
 import {
   getRecordedVitestApiCalls,
   resetVitestApiBackend,
@@ -30,6 +31,15 @@ if (typeof window !== "undefined") {
 
 beforeEach(() => {
   resetVitestApiBackend();
+  clearLastVisitedWorkspaceId();
+  clearTransientSpaceState();
+  if (typeof window !== "undefined") {
+    try {
+      window.sessionStorage?.clear();
+    } catch {
+      // Ignore storage access errors in non-DOM tests
+    }
+  }
 });
 
 globalThis.fetch = vitestFetchTransport as typeof fetch;

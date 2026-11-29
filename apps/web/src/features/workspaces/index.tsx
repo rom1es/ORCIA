@@ -1,15 +1,12 @@
-import { CommandPaletteModal, OrciaAlertBanner, OrciaDialog } from "@orcia/ui";
+import { CommandPaletteModal, OrciaAlertBanner } from "@orcia/ui";
 import React, { useEffect, useState } from "react";
 import { usePlatformSetup } from "../../components/platformSetupStore";
-import { resolveGlobalScopeLabel } from "../../components/platformSetupWorkspaces";
 import { useShellNavigation } from "../../components/ShellContainer";
 import { resolveEffectiveWorkspaceId } from "../../components/shellScopeOptions";
-import { formatI18nTemplate, useI18n } from "../../i18n";
-import { formatRfc9457ErrorToBanner } from "../../lib/formatRfc9457ErrorToBanner";
+import { useI18n } from "../../i18n";
 import { useAuthSessionStore } from "../../stores/authSessionStore";
-import { CreateWorkspaceCard } from "./CreateWorkspaceCard";
+import { CreateWorkspaceModal } from "./CreateWorkspaceModal";
 import { WorkspaceDnaAndWaiversSection } from "./WorkspaceDnaAndWaiversSection";
-import { formatWorkspaceCreatedBannerId } from "./workspaceDisplayHelpers";
 import {
   normalizeWorkspaceFeedback,
   type WorkspaceAlertFeedback,
@@ -26,16 +23,15 @@ export function WorkspacesFeaturePanel({
   initialWorkspaceId,
   initialTab,
 }: WorkspacesFeaturePanelProps = {}) {
-  const { dictionary, isFr, locale } = useI18n();
+  const { dictionary, isFr } = useI18n();
   const wsPanelCopy = dictionary.featureWorkspaces.panel;
-  const { activeScopeId, setActiveScopeId, navigateToRoute, openHelpSection } =
+  const { activeScopeId, navigateToRoute, openHelpSection } =
     useShellNavigation();
   const {
     orgUnits,
     workspaces,
     runs,
     ontologyConcepts,
-    scopes,
     createWorkspace,
     updateWorkspaceVisibility,
     addOntologyConcept,
@@ -57,17 +53,6 @@ export function WorkspacesFeaturePanel({
   }, [activeScopeId]);
 
   const authEmail = useAuthSessionStore((s) => s.email);
-  const activeScopeNode = scopes.find((s) => s.id === activeScopeId);
-  const activeScopeName = activeScopeNode?.name ?? resolveGlobalScopeLabel(isFr);
-
-  const selectedPrivateOrTeamWs = workspaces.find((w) => w.workspaceId === activeScopeId);
-  const activeScopeCategoryLabel = selectedPrivateOrTeamWs
-    ? selectedPrivateOrTeamWs.visibilityMode === "PRIVATE_USER"
-      ? wsPanelCopy.privateSpaceLabel
-      : wsPanelCopy.teamSpaceLabel
-    : activeScopeNode?.level === "TEAM"
-      ? wsPanelCopy.activeTeamLabel
-      : wsPanelCopy.orgSupervisionLabel;
 
   const explicitTargetWs = initialWorkspaceId
     ? workspaces.find((w) => w.workspaceId === initialWorkspaceId)
@@ -81,11 +66,6 @@ export function WorkspacesFeaturePanel({
       : resolvedActiveWsId);
   const targetWorkspace =
     workspaces.find((w) => w.workspaceId === effectiveWsId) ?? workspaces[0] ?? null;
-
-  const handleSelectWorkspace = (nextWsId: string) => {
-    setFallbackSelectedWsId(nextWsId);
-    setActiveScopeId?.(nextWsId);
-  };
 
   const effectiveCreateFormVisible = isCreateFormOpen;
   const markAutosaved = (workspaceId: string) => {
@@ -103,52 +83,16 @@ export function WorkspacesFeaturePanel({
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
-      <OrciaDialog
+      <CreateWorkspaceModal
         open={effectiveCreateFormVisible}
         onOpenChange={setIsCreateFormOpen}
-        title={wsPanelCopy.createModalTitle}
-        testId="create-workspace-modal"
-        closeLabel={wsPanelCopy.createModalCloseLabel}
-      >
-        <div className="orcia-ds-dialog-body" data-testid="create-workspace-collapsible-wrapper">
-          <CreateWorkspaceCard
-            isFr={isFr}
-            orgUnits={orgUnits}
-            activeScopeName={activeScopeName}
-            activeScopeCategoryLabel={activeScopeCategoryLabel}
-            openHelpSection={openHelpSection}
-            onNavigateToSettings={() => {
-              setIsCreateFormOpen(false);
-              navigateToRoute("/settings");
-            }}
-            onCreateWorkspace={async (input) => {
-              try {
-                const created = await createWorkspace(input);
-                if (!initialWorkspaceId) {
-                  handleSelectWorkspace(created.workspaceId);
-                }
-                setActionFeedback({
-                  tone: "emerald",
-                  message: formatI18nTemplate(wsPanelCopy.workspaceCreatedTemplate, {
-                    name: created.name,
-                    id: formatWorkspaceCreatedBannerId(created),
-                  }),
-                });
-                setIsCreateFormOpen(false);
-              } catch (err: unknown) {
-                setActionFeedback({
-                  tone: "crimson",
-                  message: formatRfc9457ErrorToBanner(
-                    err,
-                    locale,
-                    wsPanelCopy.workspaceErrorContext,
-                  ).fullText,
-                });
-              }
-            }}
-          />
-        </div>
-      </OrciaDialog>
+        orgUnits={orgUnits}
+        onCreateWorkspace={createWorkspace}
+        onNavigateToSpace={(workspaceId) =>
+          navigateToRoute(`/spaces/${encodeURIComponent(workspaceId)}/assistant`)
+        }
+        onNavigateToOrganization={() => navigateToRoute("/organization")}
+      />
 
       <WorkspaceStudioCardsAndDetailView
         isFr={isFr}

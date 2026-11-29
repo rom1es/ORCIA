@@ -184,7 +184,8 @@ describe("Story 28.4 — Anti-Stacking & Sobriety Audit (WX-01..WX-06) + Tab 4 P
       expect(screen.queryByTestId("workspaces-header-and-filters-bar")).toBeNull();
 
       // WX-05: Tab 1 hides KPI cards and external-rebase notice when empty
-      expect(screen.getByTestId("workspace-overview-panel")).toBeDefined();
+      fireEvent.click(screen.getByTestId("workspace-tab-OVERVIEW"));
+      expect(await screen.findByTestId("workspace-overview-panel")).toBeDefined();
       expect(screen.queryByTestId("workspace-overview-kpi-grid")).toBeNull();
       expect(screen.queryByTestId("workspace-overview-rebase-section")).toBeNull();
       expect(screen.getByTestId("workspace-overview-empty-hint")).toBeDefined();

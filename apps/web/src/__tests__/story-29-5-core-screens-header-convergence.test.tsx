@@ -146,8 +146,12 @@ describe("Story 29.5 — Header & Layout Convergence Across Assistant, Processes
     expect(screen.getByTestId("workflows-hub-filter-all").className).toContain("orcia-ds-filter-pill");
     expect(screen.getByTestId("processes-catalog-card").className).toContain("orcia-ds-data-card");
 
-    const launchBtn = hub.querySelector("[data-testid^='execute-workflow-btn-']");
-    expect(launchBtn?.className).toContain("orcia-ds-btn-cobalt-outline");
+    const launchBtn = await waitFor(() => {
+      const btn = hub.querySelector("[data-testid^='execute-workflow-btn-']");
+      expect(btn).toBeTruthy();
+      return btn!;
+    });
+    expect(launchBtn.className).toContain("orcia-ds-btn-cobalt-outline");
 
     fireEvent.click(screen.getByTestId("processes-tab-validations"));
     const activeDossiers = screen.getByTestId("processes-active-dossiers-card");

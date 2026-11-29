@@ -215,8 +215,9 @@ describe("Story 29.6 — Spaces, Organization, Help & Secondary Routes Convergen
     expect(screen.getByTestId("workspace-tab-GLOSSARY_RULES").textContent).toBe("Glossaire & Règles Métiers");
     expect(screen.getByTestId("workspace-tab-MEMBERS_TEAM").textContent).toBe("Membres & Équipe");
 
-    // Switch to Team Space via Left Rail selector and change visibility in Tab 5
-    fireEvent.change(screen.getByTestId("sidebar-workspace-selector"), { target: { value: WS_TEAM_ID } });
+    // Switch to Team Space via Space Switcher popover and change visibility in Tab 5
+    fireEvent.click(screen.getByTestId("sidebar-space-switcher-trigger"));
+    fireEvent.click(await screen.findByTestId(`space-switcher-option-${WS_TEAM_ID}`));
     await waitFor(() => {
       expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Team Space 29.6");
     });
@@ -281,7 +282,7 @@ describe("Story 29.6 — Spaces, Organization, Help & Secondary Routes Convergen
     const cases: ReadonlyArray<{ readonly route: string; readonly headerId: string; readonly titleId?: string }> = [
       { route: "/cockpit", headerId: "cockpit-page-header" },
       { route: "/settings", headerId: "settings-page-header" },
-      { route: "/settings/packs", headerId: "packs-registry-page-header" },
+      { route: "/settings/packs", headerId: "settings-page-header" },
       { route: "/profile", headerId: "profile-page-header", titleId: "profile-display-name" },
       { route: "/activity", headerId: "activity-page-header" },
     ];
@@ -290,6 +291,9 @@ describe("Story 29.6 — Spaces, Organization, Help & Secondary Routes Convergen
       const header = await screen.findByTestId(c.headerId);
       expect(header.className).toContain("orcia-ds-page-header");
       expect(screen.getByTestId(c.titleId ?? `${c.headerId}-title`).tagName.toLowerCase()).toBe("h1");
+      if (c.route === "/settings/packs") {
+        expect(screen.getByTestId("packs-registry-v2-page")).toBeDefined();
+      }
       cleanup();
       vi.restoreAllMocks();
     }

@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
-import { OrciaIcon } from "../components/icons";
 import type { FourZoneDirectionCShellLabels } from "./FourZoneShellTypes";
+import { OrciaDrawer } from "./OrciaDrawer";
 
 export interface FourZoneHelpAsideColumnProps {
   readonly isMobile: boolean;
@@ -20,7 +20,7 @@ export function FourZoneHelpAsideColumn({
   labels,
   helpColumnContent,
   onClose,
-}: FourZoneHelpAsideColumnProps) {
+}: FourZoneHelpAsideColumnProps): React.ReactElement {
   const asideRef = useRef<HTMLElement | null>(null);
   const [hasMoreBelow, setHasMoreBelow] = useState(false);
 
@@ -55,80 +55,67 @@ export function FourZoneHelpAsideColumn({
   }, [checkScrollOverflow, helpColumnContent]);
 
   return (
-    <aside
-      ref={asideRef}
-      data-testid="four-zone-contextual-help-column"
+    <OrciaDrawer
+      open
+      onOpenChange={(nextOpen) => {
+        if (!nextOpen) onClose();
+      }}
+      side="right"
+      mode={isMobile ? "overlay" : "docked"}
+      title={labels.helpColumnTitle}
+      closeLabel={labels.helpColumnTitle}
+      testId="four-zone-contextual-help-column"
+      closeButtonTestId="contextual-help-close-btn"
+      scrollContainerRef={asideRef}
       onScroll={checkScrollOverflow}
-      className={
-        isMobile
-          ? "fixed inset-x-0 top-[52px] bottom-[58px] z-40 overflow-y-auto border-t p-4"
-          : "relative h-full min-h-0 shrink-0 overflow-y-auto border-l p-4"
-      }
+      widthClassName={isMobile ? "w-[260px] max-w-[85vw]" : "w-[300px]"}
       style={{
-        width: isMobile ? "100%" : "340px",
         overflowY: "auto",
-        position: isMobile ? "fixed" : undefined,
-        top: isMobile ? "52px" : undefined,
-        backgroundColor: "var(--color-bg-surface)",
-        borderColor: "var(--color-border-subtle)",
       }}
     >
-      <div className="flex items-center justify-between">
-        <h2 className="text-xs font-semibold">{labels.helpColumnTitle}</h2>
-        <button
-          type="button"
-          data-testid="contextual-help-close-btn"
-          aria-label={labels.helpColumnTitle}
-          onClick={onClose}
-          className="text-xs"
-        >
-          <OrciaIcon name="close" />
-        </button>
-      </div>
-      {helpColumnContent ? (
-        <div
-          className="mt-3"
-          style={{ paddingBottom: hasMoreBelow ? "44px" : undefined }}
-        >
-          {helpColumnContent}
-        </div>
-      ) : (
-        <p className="mt-3 text-xs" style={{ color: "var(--color-text-secondary)" }}>
-          {labels.helpColumnExpectedBody}
-        </p>
-      )}
-      {hasMoreBelow && (
-        <div
-          data-testid="contextual-help-scroll-indicator"
-          aria-hidden="true"
-          style={{
-            position: "sticky",
-            bottom: "-16px",
-            marginLeft: "-16px",
-            marginRight: "-16px",
-            marginBottom: "-16px",
-            zIndex: 10,
-            pointerEvents: "none",
-          }}
-        >
+      <div className="p-4">
+        {helpColumnContent ? (
+          <div style={{ paddingBottom: hasMoreBelow ? "44px" : undefined }}>
+            {helpColumnContent}
+          </div>
+        ) : (
+          <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
+            {labels.helpColumnExpectedBody}
+          </p>
+        )}
+        {hasMoreBelow && (
           <div
+            data-testid="contextual-help-scroll-indicator"
+            aria-hidden="true"
             style={{
-              height: "14px",
-              background: "linear-gradient(to bottom, transparent, var(--color-bg-surface))",
-            }}
-          />
-          <div
-            className="px-4 py-2 text-center text-[11px] font-medium"
-            style={{
-              backgroundColor: "var(--color-bg-surface)",
-              color: "var(--color-text-secondary)",
-              borderTop: "1px solid var(--color-border-subtle)",
+              position: "sticky",
+              bottom: "-16px",
+              marginLeft: "-16px",
+              marginRight: "-16px",
+              marginBottom: "-16px",
+              zIndex: 10,
+              pointerEvents: "none",
             }}
           >
-            {labels.helpColumnScrollMoreLabel ?? "↓"}
+            <div
+              style={{
+                height: "14px",
+                background: "linear-gradient(to bottom, transparent, var(--color-bg-surface))",
+              }}
+            />
+            <div
+              className="px-4 py-2 text-center text-[11px] font-medium"
+              style={{
+                backgroundColor: "var(--color-bg-surface)",
+                color: "var(--color-text-secondary)",
+                borderTop: "1px solid var(--color-border-subtle)",
+              }}
+            >
+              {labels.helpColumnScrollMoreLabel ?? "↓"}
+            </div>
           </div>
-        </div>
-      )}
-    </aside>
+        )}
+      </div>
+    </OrciaDrawer>
   );
 }

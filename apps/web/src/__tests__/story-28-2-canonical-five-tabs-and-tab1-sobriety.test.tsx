@@ -137,7 +137,8 @@ describe("Story 28.2 — Canonical 5-Tab Workspace Container & Tab 1 Sobriety", 
     expect(screen.queryByTestId("workspace-detail-tab-members")).toBeNull();
 
     // Tab 1 sobriety: total == 0 hides KPI grid and displays 1-sentence empty-state hint
-    expect(screen.getByTestId("workspace-overview-panel")).toBeDefined();
+    fireEvent.click(screen.getByTestId("workspace-tab-OVERVIEW"));
+    expect(await screen.findByTestId("workspace-overview-panel")).toBeDefined();
     expect(screen.queryByTestId("workspace-overview-kpi-grid")).toBeNull();
     expect(screen.getByTestId("workspace-overview-empty-hint").textContent).toContain(
       "Cet espace est prêt",
@@ -182,6 +183,7 @@ describe("Story 28.2 — Canonical 5-Tab Workspace Container & Tab 1 Sobriety", 
     await createOrciaApiClient({ baseUrl: "" }).updateUserPreferences({ locale: "en" });
     const enView = await mountRoute("/workspaces", "en");
 
+    fireEvent.click(await screen.findByTestId("workspace-tab-OVERVIEW"));
     await screen.findByTestId("workspace-overview-panel");
     expect(screen.queryByTestId("workspace-overview-kpi-grid")).toBeNull();
     expect(screen.getByTestId("workspace-overview-empty-hint").textContent).toContain(

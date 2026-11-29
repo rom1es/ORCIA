@@ -14,7 +14,7 @@
   --color-sidebar-active-fg: #1D4ED8;
   --color-sidebar-search-bg: #F8FAFC;
 
-  --color-surface-bg: #EAF2FB;
+  --color-surface-bg: #F8FAFC;
   --color-surface-hero: #FFFFFF;
   --color-surface-card: #FFFFFF;
   --color-surface-hover: #F8FAFC;
@@ -155,7 +155,7 @@
   --z-tooltip: 1030;
 
   /* Typography (Strict max 2 font families: Primary Sans + Secondary Mono) */
-  --font-sans: "Inter", "Geist Sans", system-ui, -apple-system, sans-serif;
+  --font-sans: "Plus Jakarta Sans", "Inter", "Geist Sans", system-ui, -apple-system, sans-serif;
   --font-display: var(--font-sans);
   --font-serif: var(--font-sans);
   --font-mono: "JetBrains Mono", "Geist Mono", monospace;
@@ -167,10 +167,13 @@
   --font-size-hero: 26px;
   --font-size-mono: 12px;
 
-  /* Spatial Architecture Dimensions (UX-DR1) */
+  /* Spatial Architecture Dimensions (UX-DR1 / AD-14 A3 Alternative A) */
   --sidebar-expanded-width: 240px;
-  --sidebar-collapsed-width: 68px;
-  --dock-width: 340px;
+  --sidebar-collapsed-width: 64px;
+  --topbar-height: 56px;
+  --help-drawer-width: 300px;
+  --mobile-drawer-width: 260px;
+  --dock-width: 300px;
   --canvas-min-width: 640px;
 
   /* Radii & Control Geometry (Centralized Look & Feel Dials) */

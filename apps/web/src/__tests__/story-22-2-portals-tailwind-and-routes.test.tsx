@@ -60,6 +60,19 @@ async function renderRouteAsAdmin(initialPath: string) {
           billing_enabled: true,
         },
       ],
+      workspaces: [
+        {
+          workspaceId: "0195f000-0000-7000-8000-000000000222",
+          slug: "ws-plateforme-22-2",
+          name: "Espace Plateforme 22.2",
+          ownerOrgUnitId: "0192c4e0-0000-7000-8000-000000000102",
+          ownerOrgUnitName: "Équipe Plateforme",
+          visibilityMode: "STANDARD",
+          lifecyclePhase: "BUILD",
+          accessMode: "CONTRIBUTOR_ACTION_REQUIRED",
+          finopsCostUsd: 0,
+        },
+      ],
     },
     {
       email: "admin@orcia.test",
@@ -243,15 +256,15 @@ describe("Story 22.2 — Portals OrciaDialog, Tailwind v4 Compilation, Display:N
   });
 
   it("decouples /catalog, /agents (single remote-service-test-bench), /help (single contextual-help-hybrid-panel & accordion), /organization (invite btn) and studio whatif testid", async () => {
-    // 1. /catalog renders visible catalog-explorer-panel
+    // 1. /catalog shims to /spaces/$wsId/packs (single space-packs-route-view, zero remote-service-test-bench)
     const catalogRender = await renderRouteAsAdmin("/catalog");
-    expect(screen.getByTestId("catalog-explorer-panel")).toBeDefined();
+    expect(await screen.findByTestId("space-packs-route-view")).toBeDefined();
     expect(screen.queryByTestId("remote-service-test-bench")).toBeNull();
     catalogRender.unmount();
 
-    // 2. /agents renders 1 single remote-service-test-bench in connections tab
+    // 2. /agents shims to /spaces/$wsId/agents -> single remote-service-test-bench in connections tab
     const agentsRender = await renderRouteAsAdmin("/agents");
-    fireEvent.click(screen.getByTestId("agents-subview-tab-connections"));
+    fireEvent.click(await screen.findByTestId("agents-subview-tab-connections"));
     expect(screen.getAllByTestId("remote-service-test-bench").length).toBe(1);
     agentsRender.unmount();
 
@@ -295,20 +308,28 @@ describe("Story 22.2 — Portals OrciaDialog, Tailwind v4 Compilation, Display:N
     });
     fireEvent.click(screen.getByTestId("first-boot-admin-submit-btn"));
 
-    await router1.navigate({ to: "/spaces" });
-    fireEvent.click(await screen.findByTestId("toggle-create-workspace-form-btn"));
-    await screen.findByTestId("workspace-name-input");
+    await router1.navigate({ to: "/organization" });
+    fireEvent.click(await screen.findByTestId("open-create-org-unit-modal-btn"));
+    fireEvent.change(screen.getByTestId("org-unit-level-select"), { target: { value: "TEAM" } });
+    fireEvent.change(screen.getByTestId("org-unit-name-input"), { target: { value: "Équipe Waivers" } });
+    fireEvent.click(screen.getByTestId("create-org-unit-btn"));
+    await screen.findByTestId("org-unit-row-org-1");
 
-    fireEvent.change(screen.getByTestId("workspace-name-input"), {
+    fireEvent.click(screen.getByTestId("sidebar-new-space-btn"));
+    await screen.findByTestId("create-space-name-input");
+
+    fireEvent.change(screen.getByTestId("create-space-name-input"), {
       target: { value: "Espace Waivers 22.2" },
     });
-    fireEvent.click(screen.getByTestId("create-workspace-submit-btn"));
+    fireEvent.click(screen.getByTestId("create-space-submit-btn"));
 
+    fireEvent.click(await screen.findByTestId("space-nav-item-settings"));
     await waitFor(() => {
       expect(screen.getByTestId("workspaces-active-title").textContent).toBe(
         "Espace Waivers 22.2",
       );
     });
+    fireEvent.click(screen.getByTestId("workspace-tab-OVERVIEW"));
 
     const registerWaiverBtn = await screen.findByTestId("register-waiver-btn-workspace-default");
     fireEvent.click(registerWaiverBtn);
@@ -331,6 +352,8 @@ describe("Story 22.2 — Portals OrciaDialog, Tailwind v4 Compilation, Display:N
         <RouterProvider router={secondRouter} />
       </QueryClientProvider>,
     );
+
+    fireEvent.click(await screen.findByTestId("workspace-tab-OVERVIEW"));
 
     await waitFor(() => {
       const persistedWaivers = screen.getAllByTestId(/^waiver-item-/);

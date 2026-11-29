@@ -5,6 +5,8 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { I18nProvider } from "../i18n";
+import { PlatformSetupProvider } from "../components/platformSetupStore";
+import { PacksRegistryPage } from "../features/settings/packs/PacksRegistryPage";
 import { createOrciaQueryClient, createOrciaRouter } from "../router";
 import { useAuthSessionStore } from "../stores/authSessionStore";
 import { seedVitestPlatformSetupState } from "./vitest.setup";
@@ -71,15 +73,33 @@ describe("Declarative Packs Registry & Durable Onboarding Wizards F5 Persistence
       );
     });
 
-    // Error >= 400 during ZIP export -> visible [role="alert"]
+    // Error >= 400 during ZIP export in observer mode -> admin blocks OBSERVER, standalone registry renders [role="alert"]
     useAuthSessionStore.setState({ readOnlyObserver: true, roles: ["OBSERVER"] });
+    await waitFor(() => {
+      expect(screen.getByTestId("settings-readonly-access-banner")).toBeDefined();
+    });
+    unmount();
+
+    const observerView = render(
+      <I18nProvider initialLocale="fr">
+        <QueryClientProvider client={queryClient}>
+          <PlatformSetupProvider>
+            <PacksRegistryPage />
+          </PlatformSetupProvider>
+        </QueryClientProvider>
+      </I18nProvider>,
+    );
+    await waitFor(() => {
+      const sel = screen.getByTestId("pack-export-workspace-select") as HTMLSelectElement;
+      expect(sel.disabled).toBe(false);
+    });
     fireEvent.click(screen.getByTestId("export-pack-sdlc-zip-btn"));
     await waitFor(() => {
       const alert = screen.getByTestId("packs-registry-error-banner");
       expect(alert.getAttribute("role")).toBe("alert");
       expect(alert.textContent).toContain("ERR_OBSERVER_MODE_READ_ONLY");
     });
-    unmount();
+    observerView.unmount();
 
     // Error >= 400 on initial GET /api/v1/packs -> visible [role="alert"]
     useAuthSessionStore.setState({ readOnlyObserver: false, roles: ["PLATFORM_ADMIN"] });

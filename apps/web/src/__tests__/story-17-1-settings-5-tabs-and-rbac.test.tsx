@@ -140,7 +140,7 @@ describe("Settings Tabs (5 Tabs), Exclusive PLATFORM_ADMIN Visibility & Mon Comp
 
     // Navigate to Mon Organisation (/organization) via dedicated Sidebar entry (5 tabs only in Administration)
     expect(screen.queryByTestId("settings-open-organization-link")).toBeNull();
-    fireEvent.click(screen.getByTestId("eight-menu-item-organization"));
+    fireEvent.click(screen.getByTestId("platform-nav-item-organization"));
     expect(await screen.findByTestId("settings-organization-section")).toBeDefined();
 
     fireEvent.click(screen.getByTestId("open-create-org-unit-modal-btn"));
@@ -170,7 +170,7 @@ describe("Settings Tabs (5 Tabs), Exclusive PLATFORM_ADMIN Visibility & Mon Comp
       </QueryClientProvider>,
     );
 
-    expect(screen.getByTestId("eight-menu-item-configuration")).toBeDefined();
+    expect(screen.getByTestId("platform-nav-item-admin")).toBeDefined();
     expect(screen.getByTestId("settings-tab-iam")).toBeDefined();
     expect(screen.queryByTestId("settings-tab-authentication")).toBeNull();
     expect(screen.queryByTestId("settings-tab-models")).toBeNull();
@@ -187,7 +187,7 @@ describe("Settings Tabs (5 Tabs), Exclusive PLATFORM_ADMIN Visibility & Mon Comp
     });
 
     expect(screen.queryByTestId("settings-domain-tabs")).toBeNull();
-    expect(screen.queryByTestId("eight-menu-item-configuration")).toBeNull();
+    expect(screen.queryByTestId("platform-nav-item-admin")).toBeNull();
     const banner = screen.getByTestId("settings-readonly-access-banner");
     expect(banner.textContent).toContain("lecture seule");
 
@@ -217,7 +217,7 @@ describe("Settings Tabs (5 Tabs), Exclusive PLATFORM_ADMIN Visibility & Mon Comp
       </I18nProvider>,
     );
 
-    expect(screen.getByTestId("eight-menu-item-configuration")).toBeDefined();
+    expect(screen.getByTestId("platform-nav-item-admin")).toBeDefined();
     expect(screen.queryByTestId("user-account-dropdown-trigger")).toBeNull();
 
     const sidebarAccountBtn = screen.getByTestId("sidebar-open-my-account-btn");
