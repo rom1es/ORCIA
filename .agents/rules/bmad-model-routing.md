@@ -4,9 +4,13 @@ trigger: always_on
 
 # BMAD Model Routing & Token Discipline
 
-- **[R-ROUTE-01]** **Zero Read-Ahead by Parent**: Orchestrator reads only `docs/` indexes/stories (`sprint-status.yaml`, `epics.md`, `capabilities.yaml`); delegate `> 2`-file exploration or repo-wide search to `bmad-scout` (`flash`).
-- **[R-ROUTE-02]** **Model Routing Matrix**: `bmad-scout` (`flash`, read-only search/logs); `bmad-dev-worker` (`flash`, 1 story per coding/testing/fixer worker); `bmad-architect-worker` (`pro`, ADR/contracts/final `VALIDATE` review, docs-only).
-- **[R-ROUTE-03]** **Strict 2-Failure `pro` Escalation**: After 2 consecutive failures on the same root cause, stop immediately and escalate a concise 3-point diagnostic (exact command/error, probable root cause, attempts/blocker) to `pro` on the failing scope. This takes strict priority over any remaining fixer budget.
-- **[R-ROUTE-04]** **Disk Handoff & Zero Filler**: Pass plans, `.agent_check/story_intent.md`, Tech Lead reports, and failure logs by path; zero conversational preamble or restating requests.
-- **[R-ROUTE-05]** **Role Playbooks & Runner Discipline**: Each worker loads only its on-demand playbook (`docs/agent-playbooks/{coder,fixer,verifier,architect}.md`) and follows `R-CORE-12` for runner execution, `timeout -k 10s`, and no `manage_task` polling.
-- **[R-ROUTE-06]** **Sequential Small-Context Fixer on Bounces**: On verifier bounces, dispatch `bmad-fixer-worker` (`flash`) sequentially (1 at a time, `<= 3` calls/story) with `.agent_check/story_intent.md` + verifier's `<= 20`-line digest + target line ranges.
+- **[R-ROUTE-01]** **Thin Orchestrator (Zero Direct Coding/Test-Chasing)**: Parent reads only `docs/` indexes/stories (`sprint-status.yaml`, `docs/product/capabilities-index.md`, target `docs/planning-artifacts/epics/epic-NN.md`, target TLR). **NEVER** full-read `epics.md` or `capabilities.yaml`, **NEVER** edit `apps/`/`packages/`/`tests/` directly (except `<= 2`-file trivial doc/config fixes), and **NEVER** run iterative test/fix loops in the parent thread. Delegate `> 2`-file exploration to `bmad-scout` (`flash`).
+- **[R-ROUTE-02]** **Mandatory Lot-Bounded Delegation**:
+  - `bmad-scout` (`flash`, read-only): codebase/log exploration (`<= 25` turns).
+  - `bmad-dev-worker` (`flash`): ALL implementation & test writing, split by bounded layer/lot (`<= 12` files or `<= 50` turns per worker — e.g. 1 backend worker, 1 UI/web worker — never one giant multi-layer worker).
+  - `bmad-fixer-worker` (`flash`): ALL test/lint/typecheck failures (from either dev or verifier runs), sequential 1 at a time, `<= 3` calls/story.
+  - `bmad-architect-worker` (`pro`, docs-only): pre-impl plan gate & post-impl `git diff` `VALIDATE` review (`<= 20` turns).
+- **[R-ROUTE-03]** **Strict 2-Failure `pro` Escalation**: After 2 consecutive failures on the same root cause, stop immediately and escalate a concise 3-point diagnostic (command/error, root cause, attempts/blocker) to `pro`. Takes strict priority over remaining fixer budget.
+- **[R-ROUTE-04]** **Disk Handoff & Compact Output**: Pass plans, `.agent_check/story_intent.md`, TLRs, and failure logs by path; zero conversational filler. Always run pytest/vitest with compact flags (`-q --tb=short` / `--reporter=dot`) or inspect only failing summaries—never dump full passing logs into context.
+- **[R-ROUTE-05]** **Role Playbooks & Scoped GitNexus**: Workers load only their playbook (`docs/agent-playbooks/{coder,fixer,verifier,architect}.md`) and follow `R-CORE-12`. Run GitNexus `impact` only on modified **exported/shared** symbols (skip new files & private local helpers).
+- **[R-ROUTE-06]** **Context Cap**: Keep every individual thread (parent and each subagent) under `~60` turns. On heavy `CHANGES_REQUIRED` reviews after `> 80` parent turns, commit WIP and remediate in a fresh session/worker from the review findings only.
