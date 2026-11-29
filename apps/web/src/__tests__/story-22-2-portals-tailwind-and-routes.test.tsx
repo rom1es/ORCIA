@@ -262,10 +262,11 @@ describe("Story 22.2 — Portals OrciaDialog, Tailwind v4 Compilation, Display:N
     expect(screen.queryByTestId("remote-service-test-bench")).toBeNull();
     catalogRender.unmount();
 
-    // 2. /agents shims to /spaces/$wsId/agents -> single remote-service-test-bench in connections tab
+    // 2. /agents shims to /spaces/$wsId/agents -> single governed-mcp-exposure-panel in connections tab (Admin test bench moved out of Space Agents)
     const agentsRender = await renderRouteAsAdmin("/agents");
     fireEvent.click(await screen.findByTestId("agents-subview-tab-connections"));
-    expect(screen.getAllByTestId("remote-service-test-bench").length).toBe(1);
+    expect(screen.getAllByTestId("governed-mcp-exposure-panel").length).toBe(1);
+    expect(screen.queryByTestId("remote-service-test-bench")).toBeNull();
     agentsRender.unmount();
 
     // 3. /help suppresses ShellContextualHelpColumn (only 1 contextual-help-hybrid-panel) and accordion toggles steps

@@ -67,7 +67,8 @@ describe("@orcia/web Mon Assistant, Mes Agents, Mes Processus, and Help", () => 
 
     await act(async () => { await router.navigate({ to: "/spaces/$workspaceId/agents", params: { workspaceId: WS_ALPHA_ID } }); });
     fireEvent.click(await screen.findByTestId("agents-subview-tab-connections"));
-    expect(await screen.findByTestId("remote-service-test-bench")).toBeDefined();
+    expect(await screen.findByTestId("governed-mcp-exposure-panel")).toBeDefined();
+    expect(screen.queryByTestId("remote-service-test-bench")).toBeNull();
 
     await act(async () => { await router.navigate({ to: "/spaces/$workspaceId/processes", params: { workspaceId: WS_ALPHA_ID } }); });
     expect(await screen.findByTestId("processes-hub-v2-page")).toBeDefined();
@@ -189,7 +190,7 @@ describe("@orcia/web Mon Assistant, Mes Agents, Mes Processus, and Help", () => 
     const firstRender = await renderOrciaRoute("/agents");
     expect(await screen.findByTestId("agents-and-skills-manager-view")).toBeDefined();
     expect(screen.getByTestId("workspace-assistant-pinned-card")).toBeDefined();
-    expect(screen.getByTestId("agents-empty-state")).toBeDefined();
+    expect(await screen.findByTestId("agents-empty-state")).toBeDefined();
     expect(screen.queryByTestId("create-agent-modal")).toBeNull();
 
     fireEvent.click(screen.getByTestId("agents-subview-tab-skills"));
@@ -247,7 +248,8 @@ describe("@orcia/web Mon Assistant, Mes Agents, Mes Processus, and Help", () => 
     expect(screen.queryByTestId("remote-service-test-bench-wrapper")).toBeNull();
     fireEvent.click(screen.getByTestId("agents-subview-tab-connections"));
     expect(screen.getByTestId("connections-subview-panel")).toBeDefined();
-    expect(screen.getByTestId("remote-service-test-bench")).toBeDefined();
+    expect(screen.getByTestId("governed-mcp-exposure-panel")).toBeDefined();
+    expect(screen.queryByTestId("remote-service-test-bench")).toBeNull();
 
     const { seedVitestActivePacks } = await import("./setup/installedPacksMockHandler");
     seedVitestActivePacks(["orcia-pack-sdlc"]);

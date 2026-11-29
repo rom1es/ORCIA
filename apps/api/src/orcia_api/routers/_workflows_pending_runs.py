@@ -120,6 +120,8 @@ async def execute_get_workflow_v2_run_handler(
         raise HTTPException(status_code=404, detail=f"Run '{run_id}' not found")
     if stored_ws_id:
         await resolve_finops_read_scope(request, user, "WORKSPACE", stored_ws_id)
+        if not run_state.workspace_id:
+            run_state.workspace_id = stored_ws_id
     return WorkflowV2RunResponse(run=run_state)
 
 
@@ -183,6 +185,7 @@ async def execute_start_workflow_v2_run_handler(
         initial_resources=merged_resources,
     )
     run_state = BoundedWorkflowRunState.from_unified_result(unified)
+    run_state.workspace_id = resolved_ws_id
     runs_store[run_id] = run_state
     remember_run_workspace(runs_store, run_id, resolved_ws_id)
     v2_run_payload = {
@@ -245,13 +248,16 @@ async def execute_hitl_signal_handler(
         raise HTTPException(status_code=404, detail=f"Workflow '{run_state.workflow_id}' not found")
 
     updated = apply_hitl_signal_to_run(wf, run_state, payload)
+    eff_ws_id = stored_ws_id or updated.workspace_id
+    if eff_ws_id and not updated.workspace_id:
+        updated.workspace_id = eff_ws_id
     runs_store[run_id] = updated
-    remember_run_workspace(runs_store, run_id, stored_ws_id)
+    remember_run_workspace(runs_store, run_id, eff_ws_id)
     await persist_workflow_v2_run_state(
         sql_runs_store,
         run_state=updated,
         workflow=wf,
-        workspace_id=stored_ws_id,
+        workspace_id=eff_ws_id,
     )
     await sync_v2_run_status_if_pg(request, run_id=run_id, status=updated.status)
     return WorkflowV2RunResponse(run=updated)

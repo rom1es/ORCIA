@@ -19,6 +19,7 @@ import {
   isPlatformAdministratorSession,
   isSecopsSession,
   READ_ONLY_PERMISSION_VERBS,
+  resolveRequestedSettingsTabAccess,
   resolveSessionHatLabel,
   resolveSettingsAccess,
   SCOPED_LEAD_SETTINGS_TABS,
@@ -26,6 +27,7 @@ import {
   type AuthSessionSnapshot,
   type OrciaSystemRole,
   type ResolvedSettingsAccess,
+  type SettingsTabAccessResult,
   type SettingsTabKey,
 } from "./settingsRbacResolver";
 
@@ -40,6 +42,7 @@ export {
   isPlatformAdministratorSession,
   isSecopsSession,
   READ_ONLY_PERMISSION_VERBS,
+  resolveRequestedSettingsTabAccess,
   resolveSessionHatLabel,
   resolveSettingsAccess,
   resolveWebApiBaseUrl,
@@ -48,6 +51,7 @@ export {
   type AuthSessionSnapshot,
   type OrciaSystemRole,
   type ResolvedSettingsAccess,
+  type SettingsTabAccessResult,
   type SettingsTabKey,
 };
 

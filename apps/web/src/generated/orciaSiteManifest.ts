@@ -9,12 +9,12 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
   "lastSyncedDate": "2026-11-29",
   "stats": {
     "activeRoutesCount": 36,
-    "uiPrimitivesCount": 138,
+    "uiPrimitivesCount": 141,
     "installedPacksCount": 2,
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 45,
-    "techLeadReportsCount": 270,
+    "techLeadReportsCount": 271,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 65,
@@ -66,6 +66,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "ActivityLogFiltersBar",
     "ActivityLogProvenanceExportBar",
     "ActivityProvenanceModal",
+    "AdminMcpTestBenchCard",
     "AgentDetailAndSandboxModal",
     "AgentExecutionTrace",
     "AgentStudioCardItem",
@@ -126,6 +127,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "LayersInspectorPopover",
     "LoginTwoFactorStepPanel",
     "MobileCompanionView",
+    "NotificationDrawerItemCard",
     "ORCIA_EIGHT_MENU_ICON_NAMES",
     "ORCIA_ICONS",
     "ORCIA_ICON_SVG_PATHS",
@@ -177,6 +179,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "SkillDetailAndSandboxModal",
     "SkillStudioCardItem",
     "SourceLineInspectorDrawer",
+    "SpaceGovernedMcpExposureCard",
     "SprintContextWidget",
     "StatusBadge",
     "StreamlinedCockpitView",
@@ -563,6 +566,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-11-29",
+      "phaseOrStory": "33-2b-scoped-agents-processes-admin-rbac-mcp-and-org-glossary",
+      "reportFile": "2026-11-29-story-33-2b-scoped-agents-processes-admin-rbac-and-relocations-tech-lead-report.md",
+      "domain": "scoped-agents-processes-admin-rbac-and-relocations (fullstack)",
+      "summary": "Story 33.2b: Backend workspace_id on BoundedWorkflowRunState, strict pack-scoped Space Agents & Processus with role-aware empty states, Space vs Admin MCP split, /processes deep-link hydration & 403/…"
+    },
     {
       "date": "2026-11-29",
       "phaseOrStory": "33-2a-soft-pack-activation-space-core-views-and-waiver-cleanup",

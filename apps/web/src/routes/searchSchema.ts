@@ -10,6 +10,7 @@ export interface OrciaRouteSearch {
   q?: string;
   auth?: "unauthenticated";
   tab?: string;
+  workspaceId?: string;
 }
 
 export function validateOrciaRouteSearch(
@@ -27,6 +28,9 @@ export function validateOrciaRouteSearch(
   }
   if (typeof search.tab === "string" && search.tab.trim().length > 0) {
     result.tab = search.tab.trim();
+  }
+  if (typeof search.workspaceId === "string" && search.workspaceId.trim().length > 0) {
+    result.workspaceId = search.workspaceId.trim();
   }
   return result;
 }

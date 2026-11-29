@@ -17,6 +17,7 @@ import { handleOrchestrationRunsRoute } from "./orchestrationRunsMockHandlers";
 import { handleOrgUnitsMutationsRoute } from "./orgUnitsMutationsHandlers";
 import { handleOrgUnitsReadAndInviteRoute } from "./orgUnitsReadAndInviteHandlers";
 import { syncSetupOrgUnitsFromMock } from "./orgUnitsScopeHelpers";
+import { handleVsmDetailMockRoute } from "./vsmDetailMockHandler";
 import { handleWorkspacesAndCatalogRoute } from "./workspacesAndCatalogMockHandlers";
 
 export async function vitestFetchTransport(
@@ -125,6 +126,9 @@ export async function vitestFetchTransport(
 
   const autoResp = handleAutonomyTriggersAndWorkflowsV2Route({ path, method, body });
   if (autoResp) return autoResp;
+
+  const vsmDetailResp = handleVsmDetailMockRoute({ path, method });
+  if (vsmDetailResp) return vsmDetailResp;
 
   const finopsGatesResp = handleFinopsAndGatesRoute({ path, method, body });
   if (finopsGatesResp) return finopsGatesResp;

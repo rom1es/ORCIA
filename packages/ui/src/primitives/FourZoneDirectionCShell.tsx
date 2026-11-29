@@ -63,7 +63,7 @@ export function FourZoneDirectionCShell(props: FourZoneDirectionCShellProps): Re
     availablePacks,
     pendingDecisionsTotal,
     notifications = [],
-    onSelectNotification,
+    onSelectNotification, onClaimNotification, onReleaseNotification,
     viewportWidth,
     isDesktopOnlyRoute = false,
     mobileDesktopRecommendedText,
@@ -247,6 +247,8 @@ export function FourZoneDirectionCShell(props: FourZoneDirectionCShellProps): Re
           labels={labels}
           onClose={() => setNotificationsOpen(false)}
           onSelectNotification={onSelectNotification}
+          onClaimNotification={onClaimNotification}
+          onReleaseNotification={onReleaseNotification}
           onSelectActivityMenu={onSelectActivityMenu}
           onSelectMenu={onSelectMenu}
         />

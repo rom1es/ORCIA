@@ -1,8 +1,12 @@
 import { OrciaAlertBanner } from "@orcia/ui";
 import React, { useEffect, useMemo, useState } from "react";
 import { useShellNavigation } from "../../../components/ShellContainer";
+import { resolveEffectiveWorkspaceId } from "../../../components/shellScopeOptions";
+import { useOptionalPlatformSetup } from "../../../components/platformSetupStore";
 import { useI18n } from "../../../i18n";
 import { formatRfc9457ErrorToBanner } from "../../../lib/formatRfc9457ErrorToBanner";
+import { useAuthSessionStore } from "../../../stores/authSessionStore";
+import { buildProcessRouteWithWorkspace } from "../../spaces/spacePackScopeHelpers";
 import { getInitialVsmSpec } from "../processStudioV2Data";
 import { createProcessesApiClient } from "../studio/studioLabelsAndMappers";
 import { mapApiVsmToUiSpec, type UiVsmSpec } from "./mapApiVsmToUiSpec";
@@ -16,37 +20,52 @@ import { ValueStreamMapPhaseGrid } from "./ValueStreamMapPhaseGrid";
 
 export type { VsmComparisonMode };
 
-export function ValueStreamMapView({ vsmId }: { vsmId?: string }) {
+export function ValueStreamMapView({
+  vsmId,
+  resolvedWorkspaceId,
+}: {
+  readonly vsmId?: string;
+  readonly resolvedWorkspaceId?: string;
+}) {
   const { locale, isFr, dictionary } = useI18n();
-  const { navigateToRoute } = useShellNavigation();
+  const { activeScopeId, navigateToRoute } = useShellNavigation();
+  const setupCtx = useOptionalPlatformSetup();
+  const authEmail = useAuthSessionStore((s) => s.email);
   const copy = dictionary.processVsmExecutionUi.vsm;
   const localizedBaseVsm = useMemo(() => getInitialVsmSpec(locale), [locale]);
+  const effectiveWsId =
+    (resolvedWorkspaceId ?? "").trim() ||
+    resolveEffectiveWorkspaceId(activeScopeId, setupCtx?.workspaces ?? [], authEmail);
 
   const targetVsmId = vsmId ?? localizedBaseVsm.id;
-  const [vsm, setVsm] = useState<UiVsmSpec>(localizedBaseVsm);
+  const [vsm, setVsm] = useState<UiVsmSpec | null>(null);
+  const [isLoadingVsm, setIsLoadingVsm] = useState<boolean>(true);
   const [vsmErrorBanner, setVsmErrorBanner] = useState<string | null>(null);
 
   useEffect(() => {
-    setVsm(localizedBaseVsm);
-  }, [localizedBaseVsm]);
-
-  useEffect(() => {
     let cancelled = false;
+    setIsLoadingVsm(true);
     setVsmErrorBanner(null);
     createProcessesApiClient(locale)
       .getValueStreamMap(targetVsmId)
       .then((apiVsm) => {
-        if (cancelled || !apiVsm?.id) {
-          return;
+        if (cancelled) return;
+        if (apiVsm?.id) {
+          setVsm(mapApiVsmToUiSpec(apiVsm, localizedBaseVsm));
+        } else {
+          setVsm(null);
         }
-        setVsm(mapApiVsmToUiSpec(apiVsm, localizedBaseVsm));
       })
       .catch((err: unknown) => {
         if (cancelled) {
           return;
         }
+        setVsm(null);
         const formatted = formatRfc9457ErrorToBanner(err, locale, copy.resourceLabel);
         setVsmErrorBanner(formatted.fullText);
+      })
+      .finally(() => {
+        if (!cancelled) setIsLoadingVsm(false);
       });
     return () => {
       cancelled = true;
@@ -54,10 +73,10 @@ export function ValueStreamMapView({ vsmId }: { vsmId?: string }) {
   }, [targetVsmId, locale, copy.resourceLabel, localizedBaseVsm]);
 
   const allSteps = useMemo(
-    () => vsm.phases.flatMap((phase) => phase.steps.map((step) => ({ ...step, phase }))),
+    () => (vsm ? vsm.phases.flatMap((phase) => phase.steps.map((step) => ({ ...step, phase }))) : []),
     [vsm],
   );
-  const allLoops = (vsm.return_loops ?? []) as unknown as VsmReturnLoopItem[];
+  const allLoops = ((vsm?.return_loops ?? []) as unknown as VsmReturnLoopItem[]);
 
   const [mode, setMode] = useState<VsmComparisonMode>("compare");
   const [selectedStepNum, setSelectedStepNum] = useState<string | null>("01");
@@ -94,6 +113,34 @@ export function ValueStreamMapView({ vsmId }: { vsmId?: string }) {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [allSteps, presentationMode, selectedStepNum]);
 
+  const processesHubRoute = effectiveWsId
+    ? `/spaces/${encodeURIComponent(effectiveWsId)}/processes`
+    : "/processes";
+
+  if (isLoadingVsm) {
+    return (
+      <div
+        data-testid="vsm-loading"
+        className="flex items-center justify-center p-8 text-sm"
+        style={{ color: "var(--color-text-secondary)" }}
+      >
+        {dictionary.spaceScopedCapabilities.processDeepLinkGuard.hydratingLabel}
+      </div>
+    );
+  }
+
+  if (!vsm) {
+    return (
+      <section data-testid="vsm-interactive-view" data-vsm-id={targetVsmId}>
+        {vsmErrorBanner ? (
+          <OrciaAlertBanner tone="crimson" role="alert" testId="vsm-error-banner">
+            {vsmErrorBanner}
+          </OrciaAlertBanner>
+        ) : null}
+      </section>
+    );
+  }
+
   return (
     <section
       data-testid="vsm-interactive-view"
@@ -112,7 +159,7 @@ export function ValueStreamMapView({ vsmId }: { vsmId?: string }) {
         presentationMode={presentationMode}
         showOpportunitiesDrawer={showOpportunitiesDrawer}
         copy={copy}
-        onNavigateHub={() => navigateToRoute("/processes")}
+        onNavigateHub={() => navigateToRoute(processesHubRoute)}
         onChangeMode={setMode}
         onToggleOpportunities={() => setShowOpportunitiesDrawer((prev) => !prev)}
         onTogglePresentation={() => setPresentationMode((prev) => !prev)}
@@ -135,7 +182,11 @@ export function ValueStreamMapView({ vsmId }: { vsmId?: string }) {
         copy={copy}
         onSelectStep={setSelectedStepNum}
         onHighlightStep={setHighlightedStepNum}
-        onNavigateStudio={(wfId) => navigateToRoute(`/processes/studio/${wfId}`)}
+        onNavigateStudio={(wfId) =>
+          navigateToRoute(
+            buildProcessRouteWithWorkspace(`/processes/studio/${wfId}`, effectiveWsId),
+          )
+        }
       />
 
       {selectedStep ? (
@@ -143,8 +194,16 @@ export function ValueStreamMapView({ vsmId }: { vsmId?: string }) {
           step={selectedStep}
           allLoops={allLoops}
           onClose={() => setSelectedStepNum(null)}
-          onOpenStudio={(wfId) => navigateToRoute(`/processes/studio/${wfId}`)}
-          onExecuteWorkflow={(wfId) => navigateToRoute(`/processes/studio/${wfId}`)}
+          onOpenStudio={(wfId) =>
+            navigateToRoute(
+              buildProcessRouteWithWorkspace(`/processes/studio/${wfId}`, effectiveWsId),
+            )
+          }
+          onExecuteWorkflow={(wfId) =>
+            navigateToRoute(
+              buildProcessRouteWithWorkspace(`/processes/studio/${wfId}`, effectiveWsId),
+            )
+          }
           isFr={isFr}
         />
       ) : null}

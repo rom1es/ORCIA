@@ -27,10 +27,12 @@ import { useInteractiveProcessRunController } from "./useInteractiveProcessRunCo
 
 export interface ProcessRunFocusReviewPageProps {
   readonly runId: string;
+  readonly resolvedWorkspaceId?: string;
 }
 
 export function ProcessRunFocusReviewPage({
   runId,
+  resolvedWorkspaceId,
 }: ProcessRunFocusReviewPageProps): React.JSX.Element {
   const { locale, isFr, dictionary } = useI18n();
   const { activeScopeId, navigateToRoute } = useShellNavigation();
@@ -41,11 +43,9 @@ export function ProcessRunFocusReviewPage({
   const [compactTab, setCompactTab] = useState<"artifact" | "reasoning">("artifact");
   const [humanAnchorValue, setHumanAnchorValue] = useState<string>("");
 
-  const activeWorkspaceId = resolveEffectiveWorkspaceId(
-    activeScopeId,
-    setupCtx?.workspaces ?? [],
-    authEmail,
-  );
+  const activeWorkspaceId =
+    (resolvedWorkspaceId ?? "").trim() ||
+    resolveEffectiveWorkspaceId(activeScopeId, setupCtx?.workspaces ?? [], authEmail);
   const execCopy = dictionary.processVsmExecutionUi.execution;
 
   const knownWorkflows = useMemo(() => loadPersistedWorkflowsV2(locale), [locale]);
@@ -123,19 +123,17 @@ export function ProcessRunFocusReviewPage({
       pendingWritePreview={ctrl.reflexive.pendingWritePreview}
       traceLabels={ctrl.dictionary.executionTrace}
       onInspectLines={ctrl.inspector.openInspectTarget}
-      onSynthesizeNow={() => {
-        void ctrl.reflexive.synthesizeNow();
-      }}
-      onApproveWrite={(previewId) => {
-        void ctrl.reflexive.approveWrite(previewId);
-      }}
-      onRejectWrite={(previewId) => {
-        void ctrl.reflexive.rejectWrite(previewId);
-      }}
+            onSynthesizeNow={() => void ctrl.reflexive.synthesizeNow()}
+      onApproveWrite={(previewId) => void ctrl.reflexive.approveWrite(previewId)}
+      onRejectWrite={(previewId) => void ctrl.reflexive.rejectWrite(previewId)}
       onLaunchLiveInvestigation={ctrl.handleLaunchLiveInvestigation}
       onStageExternalWritePreview={ctrl.handleStageExternalWritePreview}
     />
   );
+
+  const processesHubRoute = activeWorkspaceId
+    ? `/spaces/${encodeURIComponent(activeWorkspaceId)}/processes`
+    : "/processes";
 
   return (
     <section
@@ -178,7 +176,7 @@ export function ProcessRunFocusReviewPage({
             <button
               type="button"
               data-testid="focus-review-back-to-processes-btn"
-              onClick={() => navigateToRoute("/processes")}
+              onClick={() => navigateToRoute(processesHubRoute)}
               className="orcia-ds-btn orcia-ds-btn-secondary orcia-ds-btn-sm orcia-ds-nowrap"
             >
               {execCopy.backToProcessesBtn}

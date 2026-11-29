@@ -52,6 +52,9 @@ import {
   SPACE_SECONDARY_VIEWS_FR_LABELS,
 } from "./shell_space_mode_labels";
 import { SHOWCASE_LABELS_FR } from "./showcase_labels_fr";
+import {
+  SPACE_SCOPED_CAPABILITIES_FR,
+} from "./space_scoped_capabilities_labels_fr";
 import { WORKFLOW_TRIGGERS_FR_LABELS } from "./workflow_triggers_labels";
 
 export const frDictionary: TranslationDictionary = {
@@ -104,4 +107,5 @@ export const frDictionary: TranslationDictionary = {
   spacePacksHeader: SPACE_PACKS_HEADER_FR_LABELS,
   spaceSecondaryViews: SPACE_SECONDARY_VIEWS_FR_LABELS,
   packSlotUnboundAlert: PACK_SLOT_UNBOUND_ALERT_FR_LABELS,
+  spaceScopedCapabilities: SPACE_SCOPED_CAPABILITIES_FR,
 };

@@ -1,6 +1,7 @@
 import {
   EntityUnlinkConfirmDialog,
   OrciaAlertBanner,
+  OrciaDataCard,
   OrciaPageHeader,
   OrciaTabStrip,
   type OrciaTabStripItem,
@@ -17,6 +18,8 @@ import { resolveEffectiveWorkspaceId } from "../../components/shellScopeOptions"
 import { useI18n } from "../../i18n";
 import { useAuthSessionStore } from "../../stores/authSessionStore";
 import { useGuardedEntityDelete } from "../shared/useGuardedEntityDelete";
+import { SpaceNoActivePacksEmptyState } from "../spaces/SpaceNoActivePacksEmptyState";
+import { buildProcessRouteWithWorkspace } from "../spaces/spacePackScopeHelpers";
 import { AutonomousRunsSupervisionPanel } from "./AutonomousRunsSupervisionPanel";
 import {
   ProcessCatalogCardGrid,
@@ -55,6 +58,7 @@ export function ProcessesHubPage() {
 
   const modesCopy = dictionary.processOrchestrationModes;
   const hubCopy = dictionary.processStudioUi.hub;
+  const spaceCopy = dictionary.spaceScopedCapabilities.emptyPacks;
   const [isCreateProcessOpen, setIsCreateProcessOpen] = useState(false);
   const [filter, setFilter] = useState<WorkflowHubFilter>("all");
   const [userSelectedTab, setUserSelectedTab] = useState<ProcessesHubTabKey | null>(() =>
@@ -64,22 +68,24 @@ export function ProcessesHubPage() {
   const readOnlyObserver = useAuthSessionStore((s) => s.readOnlyObserver);
   const guardedDelete = useGuardedEntityDelete();
   const {
-    workflows,
-    setWorkflows,
-    pendingRuns,
-    autonomousCount,
-    isLoadingPendingRuns,
-    launchingWorkflowId,
-    hubErrorBanner,
-    hubProblem,
-    vsmSummary,
-    handleLaunchWorkflow,
-    handleDeleteWorkflow,
-  } = useProcessesHubData({
-    activeScopeId,
-    activeWorkspaceId,
-    navigateToRoute,
-  });
+    workflows, setWorkflows, pendingRuns, autonomousCount, isLoadingPendingRuns,
+    launchingWorkflowId, hubErrorBanner, hubProblem, vsmSummary, spacePacks,
+    handleLaunchWorkflow, handleDeleteWorkflow,
+  } = useProcessesHubData({ activeScopeId, activeWorkspaceId, navigateToRoute });
+
+  const isSpaceHydrating = Boolean(activeWorkspaceId) && (spacePacks.isLoading || isLoadingPendingRuns);
+  const showNoActivePacksEmptyState =
+    Boolean(activeWorkspaceId) && !isSpaceHydrating && spacePacks.activeCount === 0 && workflows.length === 0;
+  const spaceHydratingCard = (
+    <OrciaDataCard
+      testId="processes-space-hydrating"
+      icon="processes"
+      title={spaceCopy.spaceHydratingTitle}
+      subtitle={spaceCopy.spaceHydratingSubtitle}
+    >
+      <div className="h-16 animate-pulse rounded" style={{ backgroundColor: "var(--color-bg-elevated)" }} />
+    </OrciaDataCard>
+  );
 
   const attentionCount = pendingRuns.length + autonomousCount;
   const activeTabId: ProcessesHubTabKey =
@@ -160,7 +166,9 @@ export function ProcessesHubPage() {
             pendingRuns={pendingRuns}
             workflows={workflows}
             isLoadingPendingRuns={isLoadingPendingRuns}
-            onOpenPendingRun={(run) => navigateToRoute(`/processes/runs/${run.run_id}`)}
+            onOpenPendingRun={(run) =>
+              navigateToRoute(buildProcessRouteWithWorkspace(`/processes/runs/${run.run_id}`, activeWorkspaceId))
+            }
           />
           <AutonomousRunsSupervisionPanel hideWhenEmptyOrUnauthorized={true} />
         </div>
@@ -168,34 +176,71 @@ export function ProcessesHubPage() {
 
       {activeTabId === "catalog" ? (
         <div data-testid="processes-tab-panel-catalog">
-          <ProcessCatalogCardGrid
-            workflows={workflows}
-            filter={filter}
-            modesCopy={modesCopy}
-            isFr={isFr}
-            launchingWorkflowId={launchingWorkflowId}
-            readOnlyObserver={readOnlyObserver}
-            onChangeFilter={setFilter}
-            onExecuteWorkflow={(wfId) => {
-              void handleLaunchWorkflow(wfId);
-            }}
-            onOpenStudio={(wfId) => navigateToRoute(`/processes/studio/${wfId}`)}
-            onDeleteWorkflow={(wfId) => {
-              void handleDeleteWorkflow(wfId, false, guardedDelete.interceptDeleteError);
-            }}
-          />
+          {isSpaceHydrating ? (
+            spaceHydratingCard
+          ) : showNoActivePacksEmptyState ? (
+            <SpaceNoActivePacksEmptyState
+              domain="processes"
+              workspaceId={activeWorkspaceId}
+              workspaceName={spacePacks.activeWorkspaceName}
+              canManagePacks={spacePacks.canManagePacks}
+              onNavigateToPacks={navigateToRoute}
+              testId="processes-no-active-packs-empty-state"
+            />
+          ) : (
+            <ProcessCatalogCardGrid
+              workflows={workflows}
+              filter={filter}
+              modesCopy={modesCopy}
+              isFr={isFr}
+              launchingWorkflowId={launchingWorkflowId}
+              readOnlyObserver={readOnlyObserver}
+              onChangeFilter={setFilter}
+              onExecuteWorkflow={(wfId) => void handleLaunchWorkflow(wfId)}
+              onOpenStudio={(wfId) =>
+                navigateToRoute(buildProcessRouteWithWorkspace(`/processes/studio/${wfId}`, activeWorkspaceId))
+              }
+              onDeleteWorkflow={(wfId) =>
+                void handleDeleteWorkflow(wfId, false, guardedDelete.interceptDeleteError)
+              }
+            />
+          )}
         </div>
       ) : null}
 
       {activeTabId === "value-stream" ? (
         <div data-testid="processes-tab-panel-value-stream">
-          <ProcessesValueStreamOverviewCard
-            isFr={isFr}
-            vsmId={vsmSummary?.id}
-            vsmTitle={vsmSummary?.title}
-            vsmSubtitle={vsmSummary?.subtitle}
-            onOpenInteractiveVsm={(vsmId) => navigateToRoute(`/processes/vsm/${vsmId}`)}
-          />
+          {isSpaceHydrating ? (
+            spaceHydratingCard
+          ) : activeWorkspaceId && spacePacks.activeCount === 0 ? (
+            <SpaceNoActivePacksEmptyState
+              domain="processes"
+              workspaceId={activeWorkspaceId}
+              workspaceName={spacePacks.activeWorkspaceName}
+              canManagePacks={spacePacks.canManagePacks}
+              onNavigateToPacks={navigateToRoute}
+              testId="processes-vsm-no-active-packs-empty-state"
+            />
+          ) : activeWorkspaceId && !vsmSummary ? (
+            <OrciaDataCard
+              testId="processes-space-empty-vsm"
+              icon="compass"
+              title={spaceCopy.spaceEmptyVsmTitle}
+            >
+              <p className="text-sm" style={{ color: "var(--color-text-secondary)" }}>
+                {spaceCopy.spaceEmptyVsmDescription}
+              </p>
+            </OrciaDataCard>
+          ) : (
+            <ProcessesValueStreamOverviewCard
+              isFr={isFr}
+              workspaceId={activeWorkspaceId || undefined}
+              vsmSummary={vsmSummary}
+              onOpenInteractiveVsm={(vsmId) =>
+                navigateToRoute(buildProcessRouteWithWorkspace(`/processes/vsm/${vsmId}`, activeWorkspaceId))
+              }
+            />
+          )}
         </div>
       ) : null}
 

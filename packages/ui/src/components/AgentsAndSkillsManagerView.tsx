@@ -75,6 +75,7 @@ export const AgentsAndSkillsManagerView: React.FC<
   onOpenAssistantSettings,
   onOpenAssistant,
   connectionsContent,
+  emptyAgentsSlot,
   renderAgentSandboxSlot,
 }) => {
   const [activeTab, setActiveTab] = useState<AgentsAndSkillsSubTab>(initialTab);
@@ -206,15 +207,17 @@ export const AgentsAndSkillsManagerView: React.FC<
             onClose={() => setIsCreateAgentOpen(false)}
           />
           {filteredAgents.length === 0 ? (
-            <div
-              data-testid="agents-empty-state"
-              className="orcia-bento-card orcia-ds-data-card border-dashed p-4 text-center text-xs text-[var(--orcia-text-secondary)]"
-            >
-              <strong className="block text-[var(--orcia-text-primary)]">
-                {labels.emptyAgentsTitle}
-              </strong>
-              <span>{labels.emptyAgentsDescription}</span>
-            </div>
+            emptyAgentsSlot ?? (
+              <div
+                data-testid="agents-empty-state"
+                className="orcia-bento-card orcia-ds-data-card border-dashed p-4 text-center text-xs text-[var(--orcia-text-secondary)]"
+              >
+                <strong className="block text-[var(--orcia-text-primary)]">
+                  {labels.emptyAgentsTitle}
+                </strong>
+                <span>{labels.emptyAgentsDescription}</span>
+              </div>
+            )
           ) : (
             <div className="space-y-3">
               {filteredAgents.map((ag) => (

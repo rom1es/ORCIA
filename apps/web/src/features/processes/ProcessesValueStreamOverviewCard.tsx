@@ -10,6 +10,12 @@ import { getInitialVsmSpec } from "./processStudioV2Data";
 export interface ProcessesValueStreamOverviewCardProps {
   readonly isFr: boolean;
   readonly onOpenInteractiveVsm: (vsmId: string) => void;
+  readonly workspaceId?: string;
+  readonly vsmSummary?: {
+    readonly id: string;
+    readonly title: string;
+    readonly subtitle: string;
+  } | null;
   readonly vsmId?: string;
   readonly vsmTitle?: string;
   readonly vsmSubtitle?: string;
@@ -26,15 +32,24 @@ function sanitizeVsmDisplayLabel(raw: string | undefined, fallback: string): str
 export function ProcessesValueStreamOverviewCard({
   isFr,
   onOpenInteractiveVsm,
+  workspaceId,
+  vsmSummary,
   vsmId,
   vsmTitle,
   vsmSubtitle,
-}: ProcessesValueStreamOverviewCardProps): React.ReactElement {
+}: ProcessesValueStreamOverviewCardProps): React.ReactElement | null {
+  if (workspaceId && vsmSummary === null) {
+    return null;
+  }
   const locale = resolveLocaleForFlag(isFr);
   const copy = resolveDictionaryForFlag(isFr).processStudioUi.hub;
   const vsmSpec = getInitialVsmSpec(locale);
-  const resolvedTitle = sanitizeVsmDisplayLabel(vsmTitle, vsmSpec.title);
-  const resolvedSubtitle = sanitizeVsmDisplayLabel(vsmSubtitle, vsmSpec.subtitle);
+  const effectiveVsmId = vsmSummary?.id ?? vsmId;
+  const resolvedTitle = sanitizeVsmDisplayLabel(vsmSummary?.title ?? vsmTitle, vsmSpec.title);
+  const resolvedSubtitle = sanitizeVsmDisplayLabel(
+    vsmSummary?.subtitle ?? vsmSubtitle,
+    vsmSpec.subtitle,
+  );
 
   return (
     <OrciaDataCard
@@ -56,7 +71,7 @@ export function ProcessesValueStreamOverviewCard({
         <button
           type="button"
           data-testid="open-interactive-vsm-btn"
-          onClick={() => onOpenInteractiveVsm(vsmId ?? vsmSpec.id)}
+          onClick={() => onOpenInteractiveVsm(effectiveVsmId ?? vsmSpec.id)}
           className="orcia-ds-btn orcia-ds-btn-secondary orcia-ds-btn-sm orcia-ds-nowrap"
         >
           <OrciaIcon name="compass" size={14} />

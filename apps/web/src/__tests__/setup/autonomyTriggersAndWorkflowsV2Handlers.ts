@@ -191,6 +191,7 @@ export function handleAutonomyTriggersAndWorkflowsV2Route(params: {
       items: [
         {
           id: "vsm-portal-core-idea-to-prod",
+          pack_id: "orcia-pack-sdlc",
           title: "Chaîne de Valeur SDLC",
           subtitle: "Parcours complet en 11 étapes",
         },

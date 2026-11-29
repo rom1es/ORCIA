@@ -5,13 +5,20 @@ import {
   type UiOntologyLevel,
 } from "@orcia/ui";
 import React from "react";
-import { useI18n } from "../../i18n";
+import { formatI18nTemplate, useI18n } from "../../i18n";
 import { OntologyPromotionProposalsTab } from "./OntologyPromotionProposalsTab";
 import { useOntologyFeatureController } from "./useOntologyFeatureController";
 
-export function OntologyFeaturePanel() {
+export interface OntologyFeaturePanelProps {
+  readonly embeddedInOrganization?: boolean;
+}
+
+export function OntologyFeaturePanel({
+  embeddedInOrganization = false,
+}: OntologyFeaturePanelProps = {}) {
   const { dictionary, locale } = useI18n();
   const copy = dictionary.ontologyGlossary;
+  const lot2Copy = dictionary.spaceScopedCapabilities.lot2;
   const {
     activeTab, setActiveTab, concepts, writableScopes, proposals, pendingCount,
     tripartiteEdges, staleAlerts, conceptName, setConceptName, conceptDef, setConceptDef,
@@ -22,6 +29,17 @@ export function OntologyFeaturePanel() {
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+      {embeddedInOrganization ? (
+        <OrciaAlertBanner
+          tone="cobalt"
+          role="status"
+          testId="organization-glossary-role-banner"
+        >
+          {formatI18nTemplate(lot2Copy.orgGlossaryRoleSummaryTemplate, {
+            role: dictionary.roleDisplayLabels.ontologyLead,
+          })}
+        </OrciaAlertBanner>
+      ) : null}
       <nav role="tablist" className="orcia-ds-tabs">
         <button
           type="button"

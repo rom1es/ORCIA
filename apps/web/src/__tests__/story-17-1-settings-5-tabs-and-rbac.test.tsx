@@ -47,7 +47,7 @@ describe("Settings Tabs (5 Tabs), Exclusive PLATFORM_ADMIN Visibility & Mon Comp
       roles: ["SECOPS"],
       activeHat: "SECOPS",
     });
-    expect(secopsAccess.visibleTabs).toEqual(["iam"]);
+    expect(secopsAccess.visibleTabs).toEqual(["iam", "connectors"]);
     expect(secopsAccess.canMutate).toBe(true);
     expect(secopsAccess.isReadOnlyRestricted).toBe(false);
 
@@ -174,7 +174,7 @@ describe("Settings Tabs (5 Tabs), Exclusive PLATFORM_ADMIN Visibility & Mon Comp
     expect(screen.getByTestId("settings-tab-iam")).toBeDefined();
     expect(screen.queryByTestId("settings-tab-authentication")).toBeNull();
     expect(screen.queryByTestId("settings-tab-models")).toBeNull();
-    expect(screen.queryByTestId("settings-tab-connectors")).toBeNull();
+    expect(screen.getByTestId("settings-tab-connectors")).toBeDefined();
     expect(screen.queryByTestId("settings-tab-packs")).toBeNull();
     expect(screen.getByTestId("settings-iam-section")).toBeDefined();
 

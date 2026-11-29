@@ -11,6 +11,7 @@ import {
 import { usePlatformSetup } from "../../components/platformSetupStore";
 import { useShellNavigation } from "../../components/ShellContainer";
 import { formatI18nTemplate, useI18n } from "../../i18n";
+import { EmbeddedCatalogExplorerSection } from "../shared/EmbeddedCatalogExplorerSection";
 import { mergeWorkspaceAndFallbackSlotCandidates } from "../settings/packs/packMappers";
 import { useWorkspacePacksController } from "../settings/packs/useWorkspacePacksController";
 
@@ -110,6 +111,21 @@ export function WorkspacePacksTabSection({
         }}
         onSaveBindings={wsPacks.handleSaveSlotBindings}
       />
+
+      <details
+        data-testid="space-packs-catalog-explorer-disclosure"
+        className="orcia-bento-card"
+      >
+        <summary
+          data-testid="space-packs-catalog-explorer-summary"
+          style={{ cursor: "pointer", fontSize: "13px", fontWeight: 600 }}
+        >
+          {dictionary.spaceScopedCapabilities.lot2.catalogDisclosureTitle}
+        </summary>
+        <div className="mt-3">
+          <EmbeddedCatalogExplorerSection mode="space" workspaceId={workspaceId} />
+        </div>
+      </details>
     </div>
   );
 }

@@ -1,11 +1,13 @@
 // @vitest-environment jsdom
+import { createOrciaApiClient } from "@orcia/api-client";
+import { AdminMcpTestBenchCard, OrciaAlertBanner, type UiTestBenchStepItem } from "@orcia/ui";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import React from "react";
+import React, { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearPlatformSetupStorage } from "../components/platformSetupStore";
-import { I18nProvider } from "../i18n";
+import { DICTIONARIES, I18nProvider } from "../i18n";
 import { createOrciaQueryClient, createOrciaRouter } from "../router";
 import { resetAuthSessionStore, useAuthSessionStore } from "../stores/authSessionStore";
 import { seedVitestPlatformSetupState } from "./vitest.setup";
@@ -208,31 +210,9 @@ describe("Story 24.3 (Couche 1b) — No Optimistic PASS, MCP Exposure F5, Packs 
 
     const connTab = await screen.findByTestId("agents-subview-tab-connections");
     fireEvent.click(connTab);
-    expect(await screen.findByTestId("remote-service-test-bench")).toBeDefined();
-
-    // Trigger test bench while HTTP promise is still pending
-    const runBtn = screen.getByTestId("run-test-bench-btn") as HTMLButtonElement;
-    fireEvent.click(runBtn);
-
-    await waitFor(() => {
-      expect(runBtn.disabled).toBe(true);
-      expect(screen.getByTestId("test-bench-loading-banner")).toBeDefined();
-    });
-    // Proof: NEVER optimistic synchronous PASS while HTTP is pending
-    expect(screen.queryByTestId("test-bench-status-1")).toBeNull();
-    expect(screen.queryByText("Validé")).toBeNull();
-
-    // Resolve HTTP 200
-    releaseBench();
-
-    await waitFor(() => {
-      expect(screen.getByTestId("catalog-action-feedback-banner").textContent).toContain(
-        "Banc de test vérifié",
-      );
-      expect(screen.getByTestId("test-bench-status-1").getAttribute("data-status")).toBe("PASS");
-      expect(screen.getByTestId("test-bench-status-4").getAttribute("data-status")).toBe("PASS");
-      expect(screen.getByText("Réseau, chiffrement et protection d'adresse", { exact: false })).toBeDefined();
-    });
+    expect(await screen.findByTestId("governed-mcp-exposure-panel")).toBeDefined();
+    expect(screen.queryByTestId("remote-service-test-bench")).toBeNull();
+    expect(screen.queryByTestId("outbound-mcp-server-card")).toBeNull();
 
     // Toggle MCP exposure -> persists via PUT /api/v1/mcp/exposure
     const mcpToggle = screen.getByTestId("toggle-mcp-exposure-checkbox") as HTMLInputElement;
@@ -253,7 +233,7 @@ describe("Story 24.3 (Couche 1b) — No Optimistic PASS, MCP Exposure F5, Packs 
     const r2 = createOrciaRouter({ queryClient: qc2, history: h2 });
     await r2.load();
 
-    render(
+    const secondMount = render(
       <I18nProvider initialLocale="en">
         <QueryClientProvider client={qc2}>
           <RouterProvider router={r2} />
@@ -265,28 +245,76 @@ describe("Story 24.3 (Couche 1b) — No Optimistic PASS, MCP Exposure F5, Packs 
     await waitFor(() => {
       const reloadedToggle = screen.getByTestId("toggle-mcp-exposure-checkbox") as HTMLInputElement;
       expect(reloadedToggle.checked).toBe(true);
-      expect(
-        screen.getByText(/External Tool Connection Testing & Code Editor Access/),
-      ).toBeDefined();
+      expect(screen.getByText(/External Code Editor Access/)).toBeDefined();
     });
 
-    // Verify HTTP 502 on test-and-discover renders [role="alert"] and NO PASS
-    failBenchWith502 = true;
+    // Verify HTTP 422 on PUT /api/v1/mcp/exposure surfaces [role="alert"] (no silent catch)
     failMcpPutWith422 = true;
+    fireEvent.click(screen.getByTestId("toggle-mcp-exposure-checkbox"));
+    await waitFor(() => {
+      const alertBanner = screen.getByRole("alert");
+      expect(alertBanner.textContent).toContain("Persistence PG18 requise");
+    });
+    secondMount.unmount();
 
+    // Verify AdminMcpTestBenchCard wired to POST /api/v1/settings/connectors/test-and-discover (no optimistic PASS, 200 PASS, 502 [role="alert"])
+    function AdminBenchTestHarness() {
+      const [steps, setSteps] = useState<readonly UiTestBenchStepItem[]>([]);
+      const [isTesting, setIsTesting] = useState(false);
+      const [alertMsg, setAlertMsg] = useState<string | null>(null);
+      const onRun = () => {
+        setIsTesting(true);
+        setAlertMsg(null);
+        void createOrciaApiClient({ baseUrl: "", locale: "fr" })
+          .runRemoteServiceTestBench({
+            protocol: "MCP_STREAMABLE_HTTP_SSE",
+            endpoint_url: "https://mcp.internal.example/v1",
+            identity_mode: "SECRET_REF",
+            raw_tool_names: ["list_issues"],
+          })
+          .then((res) => {
+            setSteps(res.steps.map((s) => ({ stepNumber: s.step_number as 1 | 2 | 3 | 4, stepCode: s.step_code as UiTestBenchStepItem["stepCode"], status: s.status as UiTestBenchStepItem["status"], detailFr: s.detail_fr })));
+          })
+          .catch((err: unknown) => {
+            setSteps([]);
+            setAlertMsg(err instanceof Error ? err.message : String(err));
+          })
+          .finally(() => setIsTesting(false));
+      };
+      return (
+        <div>
+          {alertMsg ? <OrciaAlertBanner tone="crimson" role="alert">{alertMsg}</OrciaAlertBanner> : null}
+          <AdminMcpTestBenchCard endpointUrl="https://mcp.internal.example/v1" steps={steps} discoveredCapabilities={[]} canActivate={steps.length === 4} labels={DICTIONARIES.fr.remoteServiceTestBench} isTesting={isTesting} onRunTestBench={onRun} />
+        </div>
+      );
+    }
+
+    render(<AdminBenchTestHarness />);
+    const runBtn = screen.getByTestId("run-test-bench-btn") as HTMLButtonElement;
+    fireEvent.click(runBtn);
+
+    await waitFor(() => {
+      expect(runBtn.disabled).toBe(true);
+      expect(screen.getByTestId("test-bench-loading-banner")).toBeDefined();
+    });
+    expect(screen.queryByTestId("test-bench-status-1")).toBeNull();
+    expect(screen.queryByText("Validé")).toBeNull();
+
+    releaseBench();
+
+    await waitFor(() => {
+      expect(screen.getByTestId("test-bench-status-1").getAttribute("data-status")).toBe("PASS");
+      expect(screen.getByTestId("test-bench-status-4").getAttribute("data-status")).toBe("PASS");
+      expect(screen.getByText("Réseau, chiffrement et protection d'adresse", { exact: false })).toBeDefined();
+    });
+
+    failBenchWith502 = true;
     fireEvent.click(screen.getByTestId("run-test-bench-btn"));
     await waitFor(() => {
       const alertBanner = screen.getByRole("alert");
       expect(alertBanner.textContent).toContain("502");
     });
     expect(screen.queryByTestId("test-bench-status-1")).toBeNull();
-
-    // Verify HTTP 422 on PUT /api/v1/mcp/exposure surfaces [role="alert"] (no silent catch)
-    fireEvent.click(screen.getByTestId("toggle-mcp-exposure-checkbox"));
-    await waitFor(() => {
-      const alertBanner = screen.getByRole("alert");
-      expect(alertBanner.textContent).toContain("Persistence PG18 requise");
-    });
   });
 
   it("renders PacksRegistryPage real healthchecks (healthy, degraded 1/2, and API 500 alert) + manual refresh", async () => {

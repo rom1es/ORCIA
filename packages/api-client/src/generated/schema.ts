@@ -760,6 +760,7 @@ export interface components {
       workflow_id: string;
       workflow_slug: string;
       workflow_version: string;
+      workspace_id?: string | null;
     };
     BudgetOverrideRequest: {
       override_amount_usd: number;

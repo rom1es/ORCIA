@@ -88,6 +88,9 @@ async def test_api_run_state_lock_and_guard_helpers(monkeypatch: pytest.MonkeyPa
     assert (await load_or_rehydrate_run_state(store, sql_runs, RUN_ID))[1] == WS_UUID  # type: ignore[arg-type]
     store.workspaces.clear()
     sql_runs.get_run = AsyncMock(return_value=None)
+    assert (await load_or_rehydrate_run_state(store, sql_runs, RUN_ID))[1] == WS_UUID  # type: ignore[arg-type]
+    store[RUN_ID] = rs.model_copy(update={"workspace_id": None})
+    store.workspaces.clear()
     assert (await load_or_rehydrate_run_state(store, sql_runs, RUN_ID))[1] is None  # type: ignore[arg-type]
     store.clear()
     sql_runs.get_run = AsyncMock(

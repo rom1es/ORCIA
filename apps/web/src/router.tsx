@@ -2,6 +2,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { createRoute, createRouter, redirect, type RouterHistory } from "@tanstack/react-router";
 import React from "react";
 import { ProcessRunFocusReviewPage } from "./features/processes/execution/ProcessRunFocusReviewPage";
+import { renderGuardedProcessDeepLink } from "./features/processes/ProcessDeepLinkGuardView";
 import { WorkflowFiveBlocksCanvas } from "./features/processes/studio/WorkflowFiveBlocksCanvas";
 import { ValueStreamMapView } from "./features/processes/vsm/ValueStreamMapView";
 import { Route as rootRoute } from "./routes/__root";
@@ -40,7 +41,7 @@ const adminRoute = createRoute({
       search.tab && VALID_SETTINGS_TABS.includes(search.tab)
         ? (search.tab as SettingsSectionTab)
         : undefined;
-    return <SettingsHubView initialTab={initialTab} />;
+    return <SettingsHubView initialTab={initialTab} requestedTab={search.tab} />;
   },
 });
 
@@ -50,7 +51,13 @@ const processesVsmRoute = createRoute({
   validateSearch: validateOrciaRouteSearch,
   component: function ProcessesVsmRouteComponent() {
     const { vsmId } = processesVsmRoute.useParams();
-    return <ValueStreamMapView vsmId={vsmId} />;
+    const { workspaceId } = processesVsmRoute.useSearch();
+    return renderGuardedProcessDeepLink({
+      kind: "vsm",
+      resourceId: vsmId,
+      searchWorkspaceId: workspaceId,
+      renderGranted: (wsId) => <ValueStreamMapView vsmId={vsmId} resolvedWorkspaceId={wsId} />,
+    });
   },
 });
 
@@ -60,7 +67,13 @@ const processesStudioRoute = createRoute({
   validateSearch: validateOrciaRouteSearch,
   component: function ProcessesStudioRouteComponent() {
     const { workflowId } = processesStudioRoute.useParams();
-    return <WorkflowFiveBlocksCanvas workflowId={workflowId} />;
+    const { workspaceId } = processesStudioRoute.useSearch();
+    return renderGuardedProcessDeepLink({
+      kind: "studio",
+      resourceId: workflowId,
+      searchWorkspaceId: workspaceId,
+      renderGranted: (wsId) => <WorkflowFiveBlocksCanvas workflowId={workflowId} resolvedWorkspaceId={wsId} />,
+    });
   },
 });
 
@@ -70,7 +83,13 @@ const processesRunFocusRoute = createRoute({
   validateSearch: validateOrciaRouteSearch,
   component: function ProcessesRunFocusRouteComponent() {
     const { runId } = processesRunFocusRoute.useParams();
-    return <ProcessRunFocusReviewPage runId={runId} />;
+    const { workspaceId } = processesRunFocusRoute.useSearch();
+    return renderGuardedProcessDeepLink({
+      kind: "run",
+      resourceId: runId,
+      searchWorkspaceId: workspaceId,
+      renderGranted: (wsId) => <ProcessRunFocusReviewPage runId={runId} resolvedWorkspaceId={wsId} />,
+    });
   },
 });
 

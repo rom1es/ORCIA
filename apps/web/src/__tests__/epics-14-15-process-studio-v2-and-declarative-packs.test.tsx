@@ -22,6 +22,7 @@ describe("Epics 14 & 15 — ORCIA Process Studio v2, Interactive VSM & Declarati
   it("TASK-06: renders PacksRegistryPage (/settings/packs) with connector healthchecks and .zip workspace export", async () => {
     const seededWorkspaceId = "0195f000-0000-7000-8000-000000000311";
     seedVitestPlatformSetupState({
+      packs: [{ packKey: "orcia-pack-sdlc", status: "PUBLISHED" }],
       workspaces: [
         {
           workspaceId: seededWorkspaceId,
@@ -78,19 +79,12 @@ describe("Epics 14 & 15 — ORCIA Process Studio v2, Interactive VSM & Declarati
 
   it("TASK-06 & TASK-07: navigates from ProcessesHubPage (/processes) to Interactive 11-Step VSM (/processes/vsm/$vsmId) and inspects the 6-tab StepDetailSheet", async () => {
     seedVitestPlatformSetupState({
-      workspaces: [
-        {
-          workspaceId: "0195f000-0000-7000-8000-000000000311",
-          slug: "ws-equipe-alpha",
-          name: "Espace Équipe Alpha",
-          ownerOrgUnitId: "0192c4e0-0000-7000-8000-000000000101",
-          ownerOrgUnitName: "Direction Technique",
-          visibilityMode: "STANDARD",
-          lifecyclePhase: "BUILD",
-          accessMode: "CONTRIBUTOR_ACTION_REQUIRED",
-          finopsCostUsd: 0,
-        },
-      ],
+      packs: [{ packKey: "orcia-pack-sdlc", status: "PUBLISHED" }],
+      workspaces: [{
+        workspaceId: "0195f000-0000-7000-8000-000000000311", slug: "ws-equipe-alpha", name: "Espace Équipe Alpha",
+        ownerOrgUnitId: "0192c4e0-0000-7000-8000-000000000101", ownerOrgUnitName: "Direction Technique",
+        visibilityMode: "STANDARD", lifecyclePhase: "BUILD", accessMode: "CONTRIBUTOR_ACTION_REQUIRED", finopsCostUsd: 0,
+      }],
     });
     const queryClient = createOrciaQueryClient();
     const history = createMemoryHistory({ initialEntries: ["/processes"] });
@@ -138,8 +132,8 @@ describe("Epics 14 & 15 — ORCIA Process Studio v2, Interactive VSM & Declarati
       fireEvent.click(screen.getByTestId("open-interactive-vsm-btn"));
     });
 
-    expect(screen.getByTestId("vsm-interactive-view")).toBeDefined();
-    expect(screen.getByTestId("vsm-knowledge-base-banner")).toBeDefined();
+    expect(await screen.findByTestId("vsm-interactive-view")).toBeDefined();
+    expect(await screen.findByTestId("vsm-knowledge-base-banner")).toBeDefined();
     expect(screen.getByTestId("vsm-return-loops-svg-overlay")).toBeDefined();
 
     // Verify all 11 steps are rendered
@@ -181,6 +175,14 @@ describe("Epics 14 & 15 — ORCIA Process Studio v2, Interactive VSM & Declarati
   });
 
   it("TASK-08: renders 5-Block Workflow Studio (/processes/studio/$workflowId), auto-forks as -draft on edit, survives F5 reload, and executes 4-action HITL Anchor Card with S3 Claim-Check & cyclic return loop (:iter-2)", async () => {
+    seedVitestPlatformSetupState({
+      packs: [{ packKey: "orcia-pack-sdlc", status: "PUBLISHED" }],
+      workspaces: [{
+        workspaceId: "0195f000-0000-7000-8000-000000000311", slug: "ws-equipe-alpha", name: "Espace Équipe Alpha",
+        ownerOrgUnitId: "0192c4e0-0000-7000-8000-000000000101", ownerOrgUnitName: "Direction Technique",
+        visibilityMode: "STANDARD", lifecyclePhase: "BUILD", accessMode: "CONTRIBUTOR_ACTION_REQUIRED", finopsCostUsd: 0,
+      }],
+    });
     const queryClient = createOrciaQueryClient();
     const history = createMemoryHistory({
       initialEntries: ["/processes/studio/wf-01-qualification-prd"],
@@ -197,7 +199,7 @@ describe("Epics 14 & 15 — ORCIA Process Studio v2, Interactive VSM & Declarati
     );
 
     // Verify all 5 Control-M blocks and Copilot sidebar
-    expect(screen.getByTestId("workflow-five-blocks-studio-page")).toBeDefined();
+    expect(await screen.findByTestId("workflow-five-blocks-studio-page")).toBeDefined();
     expect(screen.getByTestId("studio-copilot-sidebar")).toBeDefined();
     expect(screen.getByTestId("studio-block-1-triggers-contract")).toBeDefined();
     expect(screen.getByTestId("studio-block-2-deterministic-substeps")).toBeDefined();
@@ -212,7 +214,7 @@ describe("Epics 14 & 15 — ORCIA Process Studio v2, Interactive VSM & Declarati
 
     // Toggle sub-step 'jira' -> auto-forks into En préparation · v1.0.0-draft
     fireEvent.click(screen.getByTestId("toggle-substep-enabled-jira"));
-    expect(screen.getByTestId("studio-workflow-version-badge").textContent).toContain(
+    expect((await screen.findByTestId("studio-workflow-version-badge")).textContent).toContain(
       "En préparation · v1.0.0-draft",
     );
 
@@ -237,7 +239,7 @@ describe("Epics 14 & 15 — ORCIA Process Studio v2, Interactive VSM & Declarati
       </I18nProvider>,
     );
 
-    expect(screen.getByTestId("studio-workflow-version-badge").textContent).toContain(
+    expect((await screen.findByTestId("studio-workflow-version-badge")).textContent).toContain(
       "En préparation · v1.0.0-draft",
     );
 

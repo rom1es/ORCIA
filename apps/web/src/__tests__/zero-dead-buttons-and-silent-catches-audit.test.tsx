@@ -170,7 +170,7 @@ describe("Anti-False-Positive Lock 4 — RouterProvider Real Mount Audit, AST Si
         path: "/agents",
         primaryTestId: "agents-subview-tab-connections",
         actionButtonTestId: "agents-subview-tab-connections",
-        postClickTestId: "remote-service-test-bench",
+        postClickTestId: "governed-mcp-exposure-panel",
       },
       {
         path: "/processes",

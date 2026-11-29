@@ -213,5 +213,6 @@ export interface AgentsAndSkillsManagerViewProps {
   readonly onOpenAssistantSettings?: () => void;
   readonly onOpenAssistant?: () => void;
   readonly connectionsContent?: React.ReactNode;
+  readonly emptyAgentsSlot?: React.ReactNode;
   readonly renderAgentSandboxSlot?: (agent: UiManagedAgentItem) => React.ReactNode;
 }

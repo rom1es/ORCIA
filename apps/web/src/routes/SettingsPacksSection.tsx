@@ -12,6 +12,7 @@ import type {
   ConfiguredPackItem,
 } from "../components/platformSetupStore";
 import { DICTIONARIES, resolveLocaleForFlag } from "../i18n";
+import { EmbeddedCatalogExplorerSection } from "../features/catalog/EmbeddedCatalogExplorerSection";
 import { PacksRegistryPage } from "../features/settings/packs/PacksRegistryPage";
 import { formatRfc9457ErrorToBanner } from "../lib/formatRfc9457ErrorToBanner";
 import { SettingsPacksCatalogCard } from "./SettingsPacksCatalogCard";
@@ -177,6 +178,8 @@ export function SettingsPacksSection({
       )}
 
       <PacksRegistryPage embedded />
+
+      <EmbeddedCatalogExplorerSection mode="admin" />
     </section>
   );
 }

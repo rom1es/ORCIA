@@ -11,6 +11,7 @@ import {
   buildSkillLocalOutput,
   mapAgentDtoToUi,
   mapSkillDtoToUi,
+  mergeFetchedAgentsAndSkills,
   readCachedAgentsAndSkills,
   slugifyIdentifier,
   writeCachedAgentsAndSkills,
@@ -27,9 +28,12 @@ export function useManagedAgentsAndSkills(
   catalogLabels: CatalogManagedLabels,
   onModalError?: (msg: string) => void,
   onInterceptDraftDeleteError?: InterceptPackDraftDeleteFn,
+  workspaceId?: string,
+  onProblemError?: (err: unknown) => void,
 ) {
+  const normalizedWorkspaceId = workspaceId?.trim() || "";
   const [managedState, setManagedState] = useState<CachedAgentsAndSkillsState>(() =>
-    readCachedAgentsAndSkills(),
+    readCachedAgentsAndSkills(normalizedWorkspaceId || undefined),
   );
   const mutationEpochRef = useRef(0);
 
@@ -39,7 +43,7 @@ export function useManagedAgentsAndSkills(
     mutationEpochRef.current += 1;
     setManagedState((prev) => {
       const next = updater(prev);
-      writeCachedAgentsAndSkills(next);
+      writeCachedAgentsAndSkills(next, normalizedWorkspaceId || undefined);
       return next;
     });
   };
@@ -47,50 +51,65 @@ export function useManagedAgentsAndSkills(
   useEffect(() => {
     let cancelled = false;
     const fetchEpoch = mutationEpochRef.current;
-    createOrciaApiClient({ baseUrl: "" })
-      .listAgentsAndSkills()
+    setManagedState(readCachedAgentsAndSkills(normalizedWorkspaceId || undefined));
+    createOrciaApiClient({ baseUrl: "", locale })
+      .listAgentsAndSkills(undefined, normalizedWorkspaceId || undefined)
       .then((res) => {
         if (cancelled || mutationEpochRef.current !== fetchEpoch) return;
         const mappedSkills = (res.skills ?? []).map((s) =>
           mapSkillDtoToUi(s, catalogLabels.defaultSkillOutputFormat),
         );
         const mappedAgents = (res.agents ?? []).map(mapAgentDtoToUi);
-        const nextState = { agents: mappedAgents, skills: mappedSkills };
-        writeCachedAgentsAndSkills(nextState);
-        setManagedState(nextState);
+        setManagedState((prev) => {
+          const nextState = mergeFetchedAgentsAndSkills(prev, mappedAgents, mappedSkills);
+          writeCachedAgentsAndSkills(nextState, normalizedWorkspaceId || undefined);
+          return nextState;
+        });
       })
-      .catch((err: unknown) =>
+      .catch((err: unknown) => {
+        if (cancelled) return;
+        onProblemError?.(err);
         onFeedback({
           tone: "crimson",
           message: formatRfc9457ErrorToBanner(err, locale, catalogLabels.catalogErrorContext).fullText,
-        }),
-      );
+        });
+      });
     return () => {
       cancelled = true;
     };
-  }, [onFeedback, locale, catalogLabels.catalogErrorContext, catalogLabels.defaultSkillOutputFormat]);
+  }, [
+    normalizedWorkspaceId,
+    onFeedback,
+    onProblemError,
+    locale,
+    catalogLabels.catalogErrorContext,
+    catalogLabels.defaultSkillOutputFormat,
+  ]);
 
   const combinedState = managedState;
 
   const handleLoadPackTemplates = () => {
     void createOrciaApiClient({ baseUrl: "", locale })
-      .listAgentsAndSkills()
+      .listAgentsAndSkills(undefined, normalizedWorkspaceId || undefined)
       .then((res) => {
         const mappedSkills = (res.skills ?? []).map((s) =>
           mapSkillDtoToUi(s, catalogLabels.defaultSkillOutputFormat),
         );
         const mappedAgents = (res.agents ?? []).map(mapAgentDtoToUi);
-        const nextState = { agents: mappedAgents, skills: mappedSkills };
-        writeCachedAgentsAndSkills(nextState);
-        setManagedState(nextState);
+        setManagedState((prev) => {
+          const nextState = mergeFetchedAgentsAndSkills(prev, mappedAgents, mappedSkills);
+          writeCachedAgentsAndSkills(nextState, normalizedWorkspaceId || undefined);
+          return nextState;
+        });
         onFeedback(catalogLabels.packTemplatesLoadedBanner);
       })
-      .catch((err: unknown) =>
+      .catch((err: unknown) => {
+        onProblemError?.(err);
         onFeedback({
           tone: "crimson",
           message: formatRfc9457ErrorToBanner(err, locale, catalogLabels.catalogErrorContext).fullText,
-        }),
-      );
+        });
+      });
   };
 
   const handleCreateSkill = (draft: {

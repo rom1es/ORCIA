@@ -63,7 +63,7 @@ function seedAdminAndWorkspace() {
         workspaceId: WS_ID,
       },
     ],
-    packs: [],
+    packs: [{ packKey: "orcia-pack-sdlc", status: "PUBLISHED" }],
     workflows: [],
     runs: [],
     catalog_items: [],
@@ -143,7 +143,8 @@ describe("Story 29.5 — Header & Layout Convergence Across Assistant, Processes
     expect(solidPrimaryBtns.length).toBe(1);
     expect(screen.getByTestId("open-create-process-modal-btn").className).toContain("orcia-ds-btn-primary");
     expect(screen.getByTestId("processes-hub-tabs").className).toContain("orcia-ds-tab-strip");
-    expect(screen.getByTestId("workflows-hub-filter-all").className).toContain("orcia-ds-filter-pill");
+    const filterAllBtn = await screen.findByTestId("workflows-hub-filter-all");
+    expect(filterAllBtn.className).toContain("orcia-ds-filter-pill");
     expect(screen.getByTestId("processes-catalog-card").className).toContain("orcia-ds-data-card");
 
     const launchBtn = await waitFor(() => {
@@ -195,11 +196,10 @@ describe("Story 29.5 — Header & Layout Convergence Across Assistant, Processes
       expect(screen.queryByTestId("agents-skills-search-input")).toBeNull();
     });
 
-    const outboundCard = screen.getByTestId("outbound-mcp-server-card");
+    expect(screen.queryByTestId("outbound-mcp-server-card")).toBeNull();
+    expect(screen.queryByTestId("remote-service-test-bench")).toBeNull();
     const inboundCard = screen.getByTestId("governed-mcp-exposure-panel");
-    expect(outboundCard.className).toContain("orcia-ds-data-card");
     expect(inboundCard.className).toContain("orcia-ds-data-card");
-    expect(outboundCard.contains(inboundCard)).toBe(false);
     expect(inboundCard.textContent ?? "").not.toContain("assistant.ask");
     expect(inboundCard.textContent ?? "").not.toContain("agent.invoke");
     expect(inboundCard.textContent ?? "").not.toContain("agent.list_exposed");

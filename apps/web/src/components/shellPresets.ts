@@ -15,7 +15,7 @@ export const DEFAULT_SHELL_MODULES: UiShellModuleItem[] = [
   { key: "cockpit", order: 1, route: "/cockpit", icon: "message-square", contributorBadgeCount: 0, hasStaleWarning: false, enabled: true },
   { key: "inbox", order: 2, route: "/inbox", icon: "bell", contributorBadgeCount: 0, hasStaleWarning: false, enabled: true },
   { key: "catalog", order: 3, route: "/catalog", icon: "package", contributorBadgeCount: 0, hasStaleWarning: false, enabled: true },
-  { key: "ontology", order: 4, route: "/ontology", icon: "dna", contributorBadgeCount: 0, hasStaleWarning: false, enabled: true },
+  { key: "ontology", order: 4, route: "/organization?tab=glossary", icon: "dna", contributorBadgeCount: 0, hasStaleWarning: false, enabled: true },
   { key: "gates", order: 5, route: "/gates", icon: "shield", contributorBadgeCount: 0, hasStaleWarning: false, enabled: true },
   { key: "finops", order: 6, route: "/finops", icon: "bar-chart", contributorBadgeCount: 0, hasStaleWarning: false, enabled: true },
   { key: "admin", order: 7, route: "/workspaces", icon: "settings", contributorBadgeCount: 0, hasStaleWarning: false, enabled: true },

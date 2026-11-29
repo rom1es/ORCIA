@@ -35,12 +35,15 @@ async def persist_workflow_v2_run_state(
     workspace_id: str | None,
 ) -> None:
     """Upsert `BoundedWorkflowRunState` into PostgreSQL 18 `workflow_v2_runs`."""
+    eff_ws_id = workspace_id or run_state.workspace_id
+    if eff_ws_id and not run_state.workspace_id:
+        run_state.workspace_id = eff_ws_id
     state_payload = run_state.model_dump(mode="json")
-    if workspace_id:
-        state_payload["workspace_id"] = workspace_id
+    if eff_ws_id:
+        state_payload["workspace_id"] = eff_ws_id
     await sql_runs_store.upsert_run(
         run_id=run_state.run_id,
-        workspace_id=workspace_id,
+        workspace_id=eff_ws_id,
         workflow_id=run_state.workflow_id,
         workflow_slug=run_state.workflow_slug,
         workflow_title=workflow.title,
@@ -61,21 +64,32 @@ async def load_or_rehydrate_run_state(
     if cached is not None:
         ws_map = getattr(runs_store, "workspaces", None)
         if isinstance(ws_map, dict) and run_id in ws_map:
-            return cached, ws_map[run_id]
+            ws_id = ws_map[run_id] or cached.workspace_id
+            if ws_id and not cached.workspace_id:
+                cached.workspace_id = ws_id
+            return cached, ws_id
+        if cached.workspace_id:
+            remember_run_workspace(runs_store, run_id, cached.workspace_id)
+            return cached, cached.workspace_id
         raw_fallback = await sql_runs_store.get_run(run_id)
         if raw_fallback is not None:
             ws_raw = raw_fallback.get("workspace_id")
             ws_id = str(ws_raw).strip() if isinstance(ws_raw, str) and ws_raw.strip() else None
+            if ws_id and not cached.workspace_id:
+                cached.workspace_id = ws_id
             remember_run_workspace(runs_store, run_id, ws_id)
             return cached, ws_id
         return cached, None
     raw = await sql_runs_store.get_run(run_id)
     if raw is None:
         return None, None
+    restored = BoundedWorkflowRunState.model_validate(raw)
     ws_raw = raw.get("workspace_id")
-    ws_id = str(ws_raw).strip() if isinstance(ws_raw, str) and ws_raw.strip() else None
-    clean_payload = {k: v for k, v in raw.items() if k != "workspace_id"}
-    restored = BoundedWorkflowRunState.model_validate(clean_payload)
+    ws_id = (
+        str(ws_raw).strip() if isinstance(ws_raw, str) and ws_raw.strip() else restored.workspace_id
+    )
+    if ws_id and not restored.workspace_id:
+        restored.workspace_id = ws_id
     runs_store[run_id] = restored
     remember_run_workspace(runs_store, run_id, ws_id)
     return restored, ws_id

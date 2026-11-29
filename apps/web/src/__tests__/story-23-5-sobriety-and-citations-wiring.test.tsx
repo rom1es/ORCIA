@@ -135,15 +135,16 @@ describe("Story 23.5 — Cockpit sobriety, ModuleWorkspaceView inbox headerless,
     expect(screen.queryByTestId("cockpit-arbitration-tiebreak-card")).toBeNull();
   });
 
-  it("hides module header card on ModuleWorkspaceView('inbox') and renders it on ('ontology')", async () => {
+  it("hides module header card on ModuleWorkspaceView('inbox') and redirects /ontology to /organization?tab=glossary", async () => {
     seedAdminSession(false);
     const { router } = await mountAppAt("/assistant");
     expect(await screen.findByTestId("module-view-inbox")).toBeTruthy();
     expect(screen.queryByTestId("module-uri-badge-inbox")).toBeNull();
 
     await router.navigate({ to: "/ontology" });
-    expect(await screen.findByTestId("module-view-ontology")).toBeTruthy();
-    expect(screen.getByTestId("module-uri-badge-ontology")).toBeTruthy();
+    expect(await screen.findByTestId("organization-page")).toBeTruthy();
+    expect(screen.getByTestId("organization-glossary-tab-panel")).toBeTruthy();
+    expect(router.state.location.pathname).toBe("/organization");
 
     await router.navigate({ to: "/inbox" });
     expect(await screen.findByTestId("space-reviews-route-view")).toBeTruthy();

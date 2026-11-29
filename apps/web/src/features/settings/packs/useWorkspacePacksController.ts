@@ -8,6 +8,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useOptionalPlatformSetup } from "../../../components/platformSetupStore";
 import { formatI18nTemplate, useI18n } from "../../../i18n";
 import { useAuthSessionStore } from "../../../stores/authSessionStore";
+import { setSpacePacksProbeCache } from "../../spaces/spacePacksProbeCache";
 import {
   applyActivatePackResponseToUi,
   formatDetailedPackError,
@@ -85,11 +86,11 @@ export function useWorkspacePacksController(params: {
           s,
         ]),
       );
-      setPacks(
-        (packsResult.value.packs ?? []).map((dto) =>
-          mapWorkspacePackDtoToUi(dto, summaryBySlug.get(dto.slug)),
-        ),
+      const mappedPacks = (packsResult.value.packs ?? []).map((dto) =>
+        mapWorkspacePackDtoToUi(dto, summaryBySlug.get(dto.slug)),
       );
+      setSpacePacksProbeCache(workspaceId, mappedPacks);
+      setPacks(mappedPacks);
       setWorkspaceDatasources(dsResult.status === "fulfilled" ? (dsResult.value.items ?? []) : []);
     } catch (err: unknown) {
       setProblemError(err);

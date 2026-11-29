@@ -1,5 +1,6 @@
 import { buildOpenApiMockResponse } from "./generatedOpenApiMocks";
 import { backendState } from "./mockBackendState";
+import { epic31MockStore } from "./vitestEpic31MockState";
 
 const MOCK_INSTALLED_BUSINESS_PACKS = [
   {
@@ -40,6 +41,15 @@ export function seedVitestActivePacks(packKeys: readonly string[]): void {
     ...prev,
     packs: packKeys.map((packKey) => ({ packKey, status: "PUBLISHED" })),
   };
+  const hasSdlc = packKeys.includes("orcia-pack-sdlc") || packKeys.includes("sdlc");
+  if (hasSdlc) {
+    for (const wsState of Object.values(epic31MockStore.wsStateMap)) {
+      wsState.sdlc = {
+        ...(wsState.sdlc ?? { priority_order: 2, slot_bindings: [] }),
+        is_active: true,
+      };
+    }
+  }
 }
 
 export function handleInstalledPacksRoute(params: {

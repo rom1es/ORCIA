@@ -8,6 +8,8 @@ import {
   setLastVisitedWorkspaceId,
 } from "../components/sessionLastVisitedSpace";
 import { useShellNavigation } from "../components/shellNavigationContext";
+import { mapWorkspacePackDtoToUi } from "../features/settings/packs/packMappers";
+import { setSpacePacksProbeCache } from "../features/spaces/spacePacksProbeCache";
 import { useI18n } from "../i18n";
 import { formatRfc9457ErrorToBanner } from "../lib/formatRfc9457ErrorToBanner";
 import { resolveWebApiBaseUrl, useAuthSessionStore } from "../stores/authSessionStore";
@@ -62,9 +64,10 @@ export function SpaceLayoutGuardView(): React.ReactElement {
       .listWorkspacePacks(resolvedWsId)
       .then((res) => {
         if (cancelled) return;
-        const activeCount = Array.isArray(res?.packs)
-          ? res.packs.filter((p) => Boolean(p.is_active)).length
-          : 0;
+        const uiPacks = Array.isArray(res?.packs)
+          ? res.packs.map((dto) => mapWorkspacePackDtoToUi(dto))
+          : [];
+        const activeCount = uiPacks.filter((p) => p.isActive).length;
         if (lastGrantedWsRef.current && lastGrantedWsRef.current !== resolvedWsId) {
           clearTransientSpaceState();
         }
@@ -72,6 +75,10 @@ export function SpaceLayoutGuardView(): React.ReactElement {
         setLastVisitedWorkspaceId(resolvedWsId);
         const canonicalWsId =
           (res as { readonly workspace_id?: string })?.workspace_id || resolvedWsId;
+        setSpacePacksProbeCache(resolvedWsId, uiPacks);
+        if (canonicalWsId !== resolvedWsId) {
+          setSpacePacksProbeCache(canonicalWsId, uiPacks);
+        }
         packsCountCbRef.current?.(canonicalWsId, activeCount);
         setProbeState({ status: "granted", workspaceId: resolvedWsId });
       })

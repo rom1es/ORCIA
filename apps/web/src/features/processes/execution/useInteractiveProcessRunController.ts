@@ -2,40 +2,17 @@ import type { ProcessPendingRunItemResponse } from "@orcia/api-client";
 import type { UiAgentTraceEventItem } from "@orcia/ui";
 import { useEffect, useRef, useState } from "react";
 import { useI18n } from "../../../i18n";
-import {
-  extractLocalizedApiError,
-  resolveLocalizedClientError,
-} from "../../../lib/formatRfc9457ErrorToBanner";
+import { extractLocalizedApiError, resolveLocalizedClientError } from "../../../lib/formatRfc9457ErrorToBanner";
 import type { WorkflowDefinitionV2Item } from "../processStudioV2Data";
 import { useReflexiveExecutionController } from "../../shared/useReflexiveExecutionController";
 import { useSourceLineInspector } from "../../shared/useSourceLineInspector";
+import { getProcessDeepLinkRunCache } from "../processDeepLinkRunCache";
 import { buildGoalDrivenExecutionPayload } from "./interactiveRunGoalPayload";
-import {
-  executeAcceptAndSignHitl,
-  executeApproveSubStep,
-  executeRejectAndLoopHitl,
-  executeSuspendSlaHitl,
-} from "./interactiveRunHitlActions";
-import {
-  applySnapshotContentUpdate,
-  hydrateExistingRunById,
-  hydrateOrStartWorkflowRun,
-} from "./interactiveRunSyncHelpers";
-import {
-  buildInitialArtifactMarkdown,
-  buildWritePreviewExecutionPayload,
-  extractAgentSlugFromRef,
-  formatAgentHumanLabel,
-  mapBackendRunStatusToDrawerStatus,
-  simpleHashHex,
-  type InteractiveProcessDrawerStatus,
-} from "./interactiveRunFormatters";
+import { executeAcceptAndSignHitl, executeApproveSubStep, executeRejectAndLoopHitl, executeSuspendSlaHitl } from "./interactiveRunHitlActions";
+import { applySnapshotContentUpdate, hydrateExistingRunById, hydrateOrStartWorkflowRun } from "./interactiveRunSyncHelpers";
+import { buildInitialArtifactMarkdown, buildWritePreviewExecutionPayload, extractAgentSlugFromRef, formatAgentHumanLabel, mapBackendRunStatusToDrawerStatus, simpleHashHex, type InteractiveProcessDrawerStatus } from "./interactiveRunFormatters";
 
-export {
-  extractAgentSlugFromRef,
-  formatAgentHumanLabel,
-  type InteractiveProcessDrawerStatus,
-};
+export { extractAgentSlugFromRef, formatAgentHumanLabel, type InteractiveProcessDrawerStatus };
 
 export function useInteractiveProcessRunController(
   workflow: WorkflowDefinitionV2Item,
@@ -58,17 +35,24 @@ export function useInteractiveProcessRunController(
   const storageKey = `orcia.reflexive_exec.process.${hydrateOnlyRunId ?? workflow.id}.v1`;
   const actorSlug = extractAgentSlugFromRef(workflow.agent_ref);
 
+  const cachedDeepLinkRun = hydrateOnlyRunId ? getProcessDeepLinkRunCache(hydrateOnlyRunId) : undefined;
   const [runId, setRunId] = useState<string>(
     () => hydrateOnlyRunId ?? initialPendingRun?.run_id ?? `run-${workflow.id}-01`,
   );
   const [runNotFound, setRunNotFound] = useState<boolean>(false);
-  const [iteration, setIteration] = useState<number>(1);
-  const [reentryMode, setReentryMode] = useState<"initial" | "corrections">("initial");
-  const [currentSubIndex, setCurrentSubIndex] = useState<number>(0);
+  const [iteration, setIteration] = useState<number>(() => cachedDeepLinkRun?.iteration ?? 1);
+  const [reentryMode, setReentryMode] = useState<"initial" | "corrections">(() =>
+    cachedDeepLinkRun?.reentry_mode === "corrections" ? "corrections" : "initial",
+  );
+  const [currentSubIndex, setCurrentSubIndex] = useState<number>(
+    () => cachedDeepLinkRun?.current_sub_step_index ?? 0,
+  );
   const [status, setStatus] = useState<InteractiveProcessDrawerStatus>(() =>
-    initialPendingRun
-      ? mapBackendRunStatusToDrawerStatus(initialPendingRun.status, fallbackStatus)
-      : fallbackStatus,
+    cachedDeepLinkRun
+      ? mapBackendRunStatusToDrawerStatus(cachedDeepLinkRun.status, fallbackStatus)
+      : initialPendingRun
+        ? mapBackendRunStatusToDrawerStatus(initialPendingRun.status, fallbackStatus)
+        : fallbackStatus,
   );
 
   const currentSubStep = enabledSubSteps[currentSubIndex] ?? enabledSubSteps[0];

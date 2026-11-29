@@ -341,9 +341,12 @@ describe("Story 24.1 — GatesAdaptiveHumanReviewSection & ValueStreamMapView PG
     );
 
     await waitFor(() => {
-      const errBanner = screen.getByTestId("vsm-error-banner");
+      const guard404 = screen.getByTestId("process-deep-link-404");
+      expect(guard404.getAttribute("data-http-status")).toBe("404");
+      const errBanner = screen.getByTestId("process-deep-link-404-banner");
       expect(errBanner.getAttribute("role")).toBe("alert");
-      expect(errBanner.textContent).toContain("Ressource introuvable");
+      expect(errBanner.textContent).toContain("Ressource introuvable (404)");
+      expect(screen.queryByTestId("vsm-interactive-view")).toBeNull();
     });
   });
 });

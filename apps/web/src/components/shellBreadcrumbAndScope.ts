@@ -221,6 +221,9 @@ export function deriveShellScopeAndBreadcrumbs(params: {
     inboxNotifications,
     lastClaimEvent,
     mustChangePassword,
+    activeScopeId,
+    readOnlyObserver,
+    sseLatencyMs: lastClaimEvent?.dispatchLatencyMs,
   });
 
   return {

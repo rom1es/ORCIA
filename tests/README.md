@@ -67,4 +67,5 @@ Regenerate with `.venv/bin/python scripts/generate_test_fixture_index.py`.
 | `apps/web/src/__tests__/setup/vitestEpic31MockState.ts` | Vitest setup/mock helper module. | `DEFAULT_SDLC_SLOTS`, `EPIC31_TRACE_ID`, `MockEpic31DraftPack`, `MockWsPackState`, `checkAndUnlinkDraftMembership`, `epic31MockStore`, `getEpic31WsState`, `isEpic31Observer`, `resetVitestEpic31PackState`, `seedMockDraftPackForEntity` |
 | `apps/web/src/__tests__/setup/vitestEpic31PackHandlers.ts` | Vitest setup/mock helper module. | `handleVitestEpic31PackRoute`, `listMockImportedPacks` |
 | `apps/web/src/__tests__/setup/vitestEpic31WorkspacePacksMock.ts` | Vitest setup/mock helper module. | `handleVitestEpic31WorkspacePackRoute` |
+| `apps/web/src/__tests__/setup/vsmDetailMockHandler.ts` | Vitest setup/mock helper module. | `handleVsmDetailMockRoute` |
 | `apps/web/src/__tests__/setup/workspacesAndCatalogMockHandlers.ts` | Vitest setup/mock helper module. | `handleWorkspacesAndCatalogRoute` |

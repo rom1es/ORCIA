@@ -10,18 +10,29 @@ export interface CachedAgentsAndSkillsState {
   readonly skills: readonly UiManagedSkillItem[];
 }
 
-let fallbackMemoryState: CachedAgentsAndSkillsState = {
-  agents: [],
-  skills: [],
-};
+let fallbackMemoryMap = new Map<string, CachedAgentsAndSkillsState>();
 let fallbackPrefillPrompt: string | null = null;
 
+function resolveAgentsStorageKey(workspaceId?: string): string {
+  const cleaned = (workspaceId ?? "").trim();
+  return cleaned ? `${AGENTS_AND_SKILLS_STORAGE_KEY}:${cleaned}` : AGENTS_AND_SKILLS_STORAGE_KEY;
+}
+
 export function resetCachedAgentsAndSkillsForTest(): void {
-  fallbackMemoryState = { agents: [], skills: [] };
+  fallbackMemoryMap = new Map();
   fallbackPrefillPrompt = null;
   if (typeof window !== "undefined") {
     try {
-      window.localStorage?.removeItem?.(AGENTS_AND_SKILLS_STORAGE_KEY);
+      const toRemove: string[] = [];
+      for (let i = 0; i < (window.localStorage?.length ?? 0); i += 1) {
+        const key = window.localStorage.key(i);
+        if (key && key.startsWith(AGENTS_AND_SKILLS_STORAGE_KEY)) {
+          toRemove.push(key);
+        }
+      }
+      for (const key of toRemove) {
+        window.localStorage?.removeItem?.(key);
+      }
       window.localStorage?.removeItem?.(ASSISTANT_PREFILL_PROMPT_STORAGE_KEY);
       window.sessionStorage?.removeItem?.(ASSISTANT_PREFILL_PROMPT_STORAGE_KEY);
     } catch (err: unknown) {
@@ -30,34 +41,40 @@ export function resetCachedAgentsAndSkillsForTest(): void {
   }
 }
 
-export function readCachedAgentsAndSkills(): CachedAgentsAndSkillsState {
+export function readCachedAgentsAndSkills(
+  workspaceId?: string,
+): CachedAgentsAndSkillsState {
+  const storageKey = resolveAgentsStorageKey(workspaceId);
+  const empty: CachedAgentsAndSkillsState = { agents: [], skills: [] };
   if (
     typeof window === "undefined" ||
     !window.localStorage ||
     typeof window.localStorage.getItem !== "function"
   ) {
-    return fallbackMemoryState;
+    return fallbackMemoryMap.get(storageKey) ?? empty;
   }
   try {
-    const raw = window.localStorage.getItem(AGENTS_AND_SKILLS_STORAGE_KEY);
-    if (!raw) return fallbackMemoryState;
+    const raw = window.localStorage.getItem(storageKey);
+    if (!raw) return fallbackMemoryMap.get(storageKey) ?? empty;
     const parsed = JSON.parse(raw) as Partial<CachedAgentsAndSkillsState>;
     const hydrated: CachedAgentsAndSkillsState = {
       agents: Array.isArray(parsed.agents) ? parsed.agents : [],
       skills: Array.isArray(parsed.skills) ? parsed.skills : [],
     };
-    fallbackMemoryState = hydrated;
+    fallbackMemoryMap.set(storageKey, hydrated);
     return hydrated;
   } catch (err: unknown) {
     ignoreBenignStorageError("agentsStore.parse", err);
-    return fallbackMemoryState;
+    return fallbackMemoryMap.get(storageKey) ?? empty;
   }
 }
 
 export function writeCachedAgentsAndSkills(
   state: CachedAgentsAndSkillsState,
+  workspaceId?: string,
 ): void {
-  fallbackMemoryState = state;
+  const storageKey = resolveAgentsStorageKey(workspaceId);
+  fallbackMemoryMap.set(storageKey, state);
   if (
     typeof window === "undefined" ||
     !window.localStorage ||
@@ -66,10 +83,7 @@ export function writeCachedAgentsAndSkills(
     return;
   }
   try {
-    window.localStorage.setItem(
-      AGENTS_AND_SKILLS_STORAGE_KEY,
-      JSON.stringify(state),
-    );
+    window.localStorage.setItem(storageKey, JSON.stringify(state));
   } catch (err: unknown) {
     ignoreBenignStorageError("agentsStore.write", err);
   }

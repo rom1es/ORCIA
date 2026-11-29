@@ -28,7 +28,7 @@ function extractVisibleDomText(container: HTMLElement): string {
 describe("Story 16.3 — Dual-Mode Processes Hub & Studio (Goal-Driven vs Milestone-Driven)", () => {
   beforeEach(() => {
     resetPersistedWorkflowsV2();
-    seedVitestPlatformSetupState({});
+    seedVitestPlatformSetupState({ packs: [{ packKey: "orcia-pack-sdlc", status: "PUBLISHED" }] });
     backendState.workspaces = [
       {
         id: "0195f000-0000-7000-8000-000000000201",

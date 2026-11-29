@@ -1,8 +1,14 @@
 import type { ProcessPendingRunItemResponse } from "@orcia/api-client";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useOptionalPlatformSetup } from "../../components/platformSetupStore";
 import { useI18n } from "../../i18n";
 import { formatRfc9457ErrorToBanner } from "../../lib/formatRfc9457ErrorToBanner";
-import { useOptionalPlatformSetup } from "../../components/platformSetupStore";
+import {
+  buildProcessRouteWithWorkspace,
+  filterVsmsByActiveSpacePacks,
+  filterWorkflowsByActiveSpacePacks,
+} from "../spaces/spacePackScopeHelpers";
+import { useSpaceActivePacks } from "../spaces/useSpaceActivePacks";
 import {
   isHttp403Error,
   resolveAutonomousScopeTarget,
@@ -16,6 +22,13 @@ import {
   mapApiWorkflowV2ToUiItem,
 } from "./studio/studioLabelsAndMappers";
 
+export interface VsmSummaryItem {
+  readonly id: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly pack_id?: string;
+}
+
 export function useProcessesHubData(params: {
   readonly activeScopeId: string;
   readonly activeWorkspaceId: string;
@@ -25,6 +38,7 @@ export function useProcessesHubData(params: {
   const { locale, dictionary } = useI18n();
   const setupCtx = useOptionalPlatformSetup();
   const hubCopy = dictionary.processStudioUi.hub;
+  const spacePacks = useSpaceActivePacks(activeWorkspaceId);
 
   const effectivePendingScopeParam =
     activeScopeId === "scope-global" || !activeWorkspaceId
@@ -40,23 +54,21 @@ export function useProcessesHubData(params: {
     [activeScopeId, setupCtx?.scopes, setupCtx?.workspaces],
   );
 
-  const [workflows, setWorkflows] = useState<WorkflowDefinitionV2Item[]>([]);
+  const [allWorkflows, setAllWorkflows] = useState<WorkflowDefinitionV2Item[]>([]);
+  const [allVsms, setAllVsms] = useState<readonly VsmSummaryItem[]>([]);
   const [pendingRuns, setPendingRuns] = useState<ProcessPendingRunItemResponse[]>([]);
   const [autonomousCount, setAutonomousCount] = useState<number>(0);
   const [isLoadingPendingRuns, setIsLoadingPendingRuns] = useState<boolean>(true);
   const [launchingWorkflowId, setLaunchingWorkflowId] = useState<string | null>(null);
   const [hubErrorBanner, setHubErrorBanner] = useState<string | null>(null);
   const [hubProblem, setHubProblem] = useState<unknown | null>(null);
-  const [vsmSummary, setVsmSummary] = useState<{
-    id: string;
-    title: string;
-    subtitle: string;
-  } | null>(null);
 
   useEffect(() => {
     let cancelled = false;
     const apiClient = createProcessesApiClient(locale);
     setIsLoadingPendingRuns(true);
+    setHubErrorBanner(null);
+    setHubProblem(null);
 
     const fetchAutonomousCount = async (): Promise<number> => {
       try {
@@ -82,18 +94,24 @@ export function useProcessesHubData(params: {
     ])
       .then(([wfRes, vsmRes, pendingRes, autoCount]) => {
         if (cancelled) return;
-        const firstVsm = Array.isArray(vsmRes?.items) ? vsmRes.items[0] : undefined;
-        if (firstVsm?.id) {
-          setVsmSummary({
-            id: firstVsm.id,
-            title: firstVsm.title,
-            subtitle: firstVsm.subtitle,
-          });
-        }
+        const vsmItems: VsmSummaryItem[] = Array.isArray(vsmRes?.items)
+          ? vsmRes.items
+              .filter((item) => Boolean(item?.id))
+              .map((item) => ({
+                id: item.id,
+                title: item.title,
+                subtitle: item.subtitle,
+                pack_id: item.pack_id,
+              }))
+          : [];
+        setAllVsms(vsmItems);
         setPendingRuns(Array.isArray(pendingRes?.items) ? pendingRes.items : []);
         setAutonomousCount(autoCount);
-        if (!Array.isArray(wfRes?.items) || wfRes.items.length === 0) return;
-        setWorkflows((prev) =>
+        if (!Array.isArray(wfRes?.items)) {
+          setAllWorkflows([]);
+          return;
+        }
+        setAllWorkflows((prev) =>
           wfRes.items.map((apiWf) => {
             const existing = prev.find((p) => p.id === apiWf.id || p.slug === apiWf.slug);
             const uiItem = mapApiWorkflowV2ToUiItem(apiWf, existing, locale);
@@ -127,9 +145,21 @@ export function useProcessesHubData(params: {
     hubCopy.catalogResourceLabel,
   ]);
 
+  const workflows = useMemo(() => {
+    if (!activeWorkspaceId) return allWorkflows;
+    if (spacePacks.isLoading) return [];
+    return filterWorkflowsByActiveSpacePacks(allWorkflows, spacePacks.activePacks);
+  }, [activeWorkspaceId, allWorkflows, spacePacks.activePacks, spacePacks.isLoading]);
+
+  const vsmSummary = useMemo<VsmSummaryItem | null>(() => {
+    if (!activeWorkspaceId) return allVsms[0] ?? null;
+    if (spacePacks.isLoading) return null;
+    return filterVsmsByActiveSpacePacks(allVsms, spacePacks.activePacks)[0] ?? null;
+  }, [activeWorkspaceId, allVsms, spacePacks.activePacks, spacePacks.isLoading]);
+
   const handleLaunchWorkflow = useCallback(
     async (wfId: string) => {
-      const matched = workflows.find((w) => w.id === wfId);
+      const matched = allWorkflows.find((w) => w.id === wfId);
       setLaunchingWorkflowId(wfId);
       setHubProblem(null);
       setHubErrorBanner(null);
@@ -141,7 +171,12 @@ export function useProcessesHubData(params: {
           ...(activeWorkspaceId ? { workspace_id: activeWorkspaceId } : {}),
         });
         if (res?.run?.run_id) {
-          navigateToRoute(`/processes/runs/${res.run.run_id}`);
+          navigateToRoute(
+            buildProcessRouteWithWorkspace(
+              `/processes/runs/${res.run.run_id}`,
+              activeWorkspaceId,
+            ),
+          );
         }
       } catch (err: unknown) {
         const formatted = formatRfc9457ErrorToBanner(
@@ -155,7 +190,7 @@ export function useProcessesHubData(params: {
         setLaunchingWorkflowId(null);
       }
     },
-    [workflows, locale, activeWorkspaceId, navigateToRoute, hubCopy.catalogResourceLabel],
+    [allWorkflows, locale, activeWorkspaceId, navigateToRoute, hubCopy.catalogResourceLabel],
   );
 
   const handleDeleteWorkflow = useCallback(
@@ -170,13 +205,13 @@ export function useProcessesHubData(params: {
         readonly executeUnlinkedDelete: () => Promise<boolean>;
       }) => boolean,
     ): Promise<boolean> => {
-      const matched = workflows.find((w) => w.id === wfId);
+      const matched = allWorkflows.find((w) => w.id === wfId);
       setHubErrorBanner(null);
       try {
         await createProcessesApiClient(locale).deleteWorkflowV2(wfId, {
           unlinkFromDraftPacks,
         });
-        setWorkflows((prev) => prev.filter((w) => w.id !== wfId));
+        setAllWorkflows((prev) => prev.filter((w) => w.id !== wfId));
         return true;
       } catch (err: unknown) {
         const intercepted =
@@ -202,12 +237,12 @@ export function useProcessesHubData(params: {
         return false;
       }
     },
-    [workflows, locale, hubCopy.catalogResourceLabel],
+    [allWorkflows, locale, hubCopy.catalogResourceLabel],
   );
 
   return {
     workflows,
-    setWorkflows,
+    setWorkflows: setAllWorkflows,
     pendingRuns,
     autonomousCount,
     isLoadingPendingRuns,
@@ -215,6 +250,7 @@ export function useProcessesHubData(params: {
     hubErrorBanner,
     hubProblem,
     vsmSummary,
+    spacePacks,
     handleLaunchWorkflow,
     handleDeleteWorkflow,
   };

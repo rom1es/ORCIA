@@ -38,10 +38,10 @@ describe("@orcia/web Settings, AI Models, Business Packs, Wizards, and Activity 
 
     fireEvent.click(screen.getByTestId("settings-tab-connectors"));
     expect(screen.getByTestId("settings-deported-sources-banner")).toBeDefined();
-    expect(screen.getByTestId("settings-goto-workspace-sources-btn")).toBeDefined();
-    fireEvent.click(screen.getByTestId("settings-goto-workspace-sources-btn"));
-    expect(await screen.findByTestId("space-route-shell-default")).toBeDefined();
-    fireEvent.click(await screen.findByTestId("sidebar-back-to-platform-btn"));
+    const sourcesBtn = screen.getByTestId("settings-goto-workspace-sources-btn") as HTMLButtonElement;
+    expect(sourcesBtn).toBeDefined();
+    expect(sourcesBtn.disabled).toBe(true);
+    fireEvent.click(screen.getByTestId("platform-nav-item-cockpit"));
     expect(await screen.findByTestId("cockpit-page-header")).toBeDefined();
     fireEvent.click(await screen.findByTestId("platform-nav-item-finops"));
     expect(await screen.findByTestId("finops-page")).toBeDefined();

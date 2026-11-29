@@ -23,6 +23,7 @@ import { resetVitestApiBackend, seedVitestPlatformSetupState } from "./vitest.se
 function seedAdmin(): void {
   seedVitestPlatformSetupState(
     {
+      packs: [{ packKey: "orcia-pack-sdlc", status: "PUBLISHED" }],
       workspaces: [
         {
           workspaceId: "0192c4e0-0000-7000-8000-000000000201",

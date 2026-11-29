@@ -527,11 +527,21 @@ export {
   type UiGlossaryCandidateItem,
 } from "./primitives/DnaStarlarkCompilerAndGlossaryLifecycleView";
 export {
+  AdminMcpTestBenchCard,
+  type AdminMcpTestBenchCardProps,
+  type AdminMcpTestBenchLabels,
+  type UiDiscoveredCapabilityItem,
+  type UiTestBenchStepItem,
+} from "./primitives/AdminMcpTestBenchCard";
+export {
+  SpaceGovernedMcpExposureCard,
+  type SpaceGovernedMcpExposureCardProps,
+  type SpaceGovernedMcpExposureLabels,
+} from "./primitives/SpaceGovernedMcpExposureCard";
+export {
   RemoteServiceTestBenchAndMcpExposureView,
   type RemoteServiceTestBenchAndMcpExposureViewProps,
   type RemoteServiceTestBenchLabels,
-  type UiDiscoveredCapabilityItem,
-  type UiTestBenchStepItem,
 } from "./primitives/RemoteServiceTestBenchAndMcpExposureView";
 export {
   PackBuilderProcessesStudioView,
@@ -771,7 +781,14 @@ export {
   FourZoneAutonomousNotificationsGroup,
   type FourZoneAutonomousNotificationsGroupProps,
 } from "./primitives/FourZoneAutonomousNotificationsGroup";
-export { FourZoneNotificationsDrawer } from "./primitives/FourZoneNotificationsDrawer";
+export {
+  FourZoneNotificationsDrawer,
+  type FourZoneNotificationsDrawerProps,
+} from "./primitives/FourZoneNotificationsDrawer";
+export {
+  NotificationDrawerItemCard,
+  type NotificationDrawerItemCardProps,
+} from "./primitives/NotificationDrawerItemCard";
 export * from "./primitives/packsExports";
 export {
   WorkspaceTopologyPanel,

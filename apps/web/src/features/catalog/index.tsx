@@ -1,26 +1,10 @@
 import {
-  AgentExecutionTrace,
   AgentsAndSkillsManagerView,
-  CatalogExplorerPanel,
   EntityUnlinkConfirmDialog,
-  OrciaAlertBanner,
-  RemoteServiceTestBenchAndMcpExposureView,
   SourceLineInspectorDrawer,
+  SpaceGovernedMcpExposureCard,
 } from "@orcia/ui";
-import React, { useCallback, useState } from "react";
-import { usePlatformSetup } from "../../components/platformSetupStore";
-import { useShellNavigation } from "../../components/ShellContainer";
-import { resolveEffectiveWorkspaceId } from "../../components/shellScopeOptions";
-import { useI18n } from "../../i18n";
-import { useAuthSessionStore } from "../../stores/authSessionStore";
-import {
-  type AlertFeedback,
-  type AlertFeedbackInput,
-  normalizeAlertFeedback,
-} from "../shared/alertFeedback";
-import { useReflexiveExecutionController } from "../shared/useReflexiveExecutionController";
-import { useGuardedEntityDelete } from "../shared/useGuardedEntityDelete";
-import { useSourceLineInspector } from "../shared/useSourceLineInspector";
+import React, { useCallback, useEffect, useMemo, useState } from "react";
 import {
   AGENTS_AND_SKILLS_STORAGE_KEY,
   ASSISTANT_PREFILL_PROMPT_STORAGE_KEY,
@@ -29,55 +13,67 @@ import {
   resetCachedAgentsAndSkillsForTest,
   writeAssistantPrefillPrompt,
 } from "../../components/agentsAndSkillsBridgeStore";
-import { useCatalogRemoteTestBench } from "./useCatalogRemoteTestBench";
+import { usePlatformSetup } from "../../components/platformSetupStore";
+import { useShellNavigation } from "../../components/ShellContainer";
+import { resolveEffectiveWorkspaceId } from "../../components/shellScopeOptions";
+import { useI18n } from "../../i18n";
+import { useAuthSessionStore } from "../../stores/authSessionStore";
+import { type AlertFeedback, type AlertFeedbackInput, normalizeAlertFeedback } from "../shared/alertFeedback";
+import { useGuardedEntityDelete } from "../shared/useGuardedEntityDelete";
+import { useReflexiveExecutionController } from "../shared/useReflexiveExecutionController";
+import { useSourceLineInspector } from "../shared/useSourceLineInspector";
+import { SpaceNoActivePacksEmptyState } from "../spaces/SpaceNoActivePacksEmptyState";
+import { filterAgentsByActiveSpacePacks, filterSkillsByActiveSpacePacks } from "../spaces/spacePackScopeHelpers";
+import { useSpaceActivePacks } from "../spaces/useSpaceActivePacks";
+import { CatalogExplorerModeSection, CatalogFeedbackBanner, CatalogSandboxTraceSlot } from "./CatalogSubcomponents";
 import { useManagedAgentsAndSkills } from "./useManagedAgentsAndSkills";
+import { useSpaceMcpExposure } from "./useSpaceMcpExposure";
 
-export {
-  AGENTS_AND_SKILLS_STORAGE_KEY,
-  ASSISTANT_PREFILL_PROMPT_STORAGE_KEY,
-  consumeAssistantPrefillPrompt,
-  readCachedAgentsAndSkills,
-  resetCachedAgentsAndSkillsForTest,
-  writeAssistantPrefillPrompt,
-};
+export { AGENTS_AND_SKILLS_STORAGE_KEY, ASSISTANT_PREFILL_PROMPT_STORAGE_KEY, consumeAssistantPrefillPrompt, readCachedAgentsAndSkills, resetCachedAgentsAndSkillsForTest, writeAssistantPrefillPrompt };
 
-export const CATALOG_SANDBOX_REFLEXIVE_STORAGE_KEY =
-  "orcia.reflexive_exec.catalog_sandbox.v1";
+export const CATALOG_SANDBOX_REFLEXIVE_STORAGE_KEY = "orcia.reflexive_exec.catalog_sandbox.v1";
 
-export interface CatalogFeaturePanelProps {
-  readonly catalogMode?: "catalog" | "agents";
-}
+export interface CatalogFeaturePanelProps { readonly catalogMode?: "catalog" | "agents"; }
 
-export function CatalogFeaturePanel({
-  catalogMode = "agents",
-}: CatalogFeaturePanelProps = {}) {
+export function CatalogFeaturePanel({ catalogMode = "agents" }: CatalogFeaturePanelProps = {}) {
   const { dictionary, isFr, locale } = useI18n();
   const catCopy = dictionary.featureAdminCatalogSettings.catalog;
-  const { catalogItems, datasources, packs, workspaces } = usePlatformSetup();
+  const { catalogItems, datasources, packs, workspaces, hasHydratedWorkspaces } = usePlatformSetup();
   const { activeScopeId, navigateToRoute } = useShellNavigation();
   const authEmail = useAuthSessionStore((s) => s.email);
+  const isAuthenticated = useAuthSessionStore((s) => s.isAuthenticated);
   const activeWorkspaceId = resolveEffectiveWorkspaceId(activeScopeId, workspaces, authEmail);
   const activeWorkspaceObj =
     workspaces.find((w) => w.workspaceId === activeWorkspaceId) ?? workspaces[0];
-  const [pinnedAssistantMcpExposed, setPinnedAssistantMcpExposed] =
-    useState<boolean>(false);
-  const [catalogActionFeedback, setCatalogActionFeedbackRaw] = useState<
-    AlertFeedback | null
-  >(null);
+  const [pinnedAssistantMcpExposed, setPinnedAssistantMcpExposed] = useState(false);
+  const [catalogActionFeedback, setCatalogActionFeedbackRaw] = useState<AlertFeedback | null>(null);
+  const [catalogProblemError, setCatalogProblemError] = useState<unknown | null>(null);
   const [agentModalError, setAgentModalError] = useState<string | null>(null);
   const setCatalogActionFeedback = useCallback((next: AlertFeedbackInput) => {
     setCatalogActionFeedbackRaw(normalizeAlertFeedback(next));
   }, []);
 
-  const assistantRoute = activeScopeId
-    ? `/spaces/${encodeURIComponent(activeScopeId)}/assistant`
+  useEffect(() => {
+    setCatalogProblemError(null);
+    setCatalogActionFeedbackRaw(null);
+  }, [activeWorkspaceId]);
+
+  const targetSpaceId =
+    activeWorkspaceId ||
+    (activeScopeId && activeScopeId !== "scope-global" ? activeScopeId : "");
+  const assistantRoute = targetSpaceId
+    ? `/spaces/${encodeURIComponent(targetSpaceId)}/assistant`
     : "/assistant";
   const activeWorkspaceSlug =
-    activeWorkspaceObj?.slug || activeWorkspaceObj?.workspaceId || "global";
-  const remoteBench = useCatalogRemoteTestBench({
-    datasources,
+    activeWorkspaceObj?.slug || activeWorkspaceId || "global";
+
+  const spacePacks = useSpaceActivePacks(activeWorkspaceId);
+  const spaceMcp = useSpaceMcpExposure({
+    workspaceId: activeWorkspaceId,
     workspaceSlug: activeWorkspaceSlug,
+    datasources,
     isFr,
+    canManagePacks: spacePacks.canManagePacks,
     setFeedback: setCatalogActionFeedback,
   });
 
@@ -102,10 +98,31 @@ export function CatalogFeaturePanel({
     catCopy,
     setAgentModalError,
     guardedDelete.interceptDeleteError,
+    activeWorkspaceId,
+    setCatalogProblemError,
   );
 
+  const waitingSpaceHydration = isAuthenticated && !hasHydratedWorkspaces && !activeWorkspaceId;
+  const scopedAgents = useMemo(() => {
+    if (waitingSpaceHydration || (activeWorkspaceId && spacePacks.isLoading)) return [];
+    if (!activeWorkspaceId) return managed.agents;
+    return filterAgentsByActiveSpacePacks(managed.agents, spacePacks.activePacks);
+  }, [waitingSpaceHydration, activeWorkspaceId, managed.agents, spacePacks.activePacks, spacePacks.isLoading]);
+
+  const scopedSkills = useMemo(() => {
+    if (waitingSpaceHydration || (activeWorkspaceId && spacePacks.isLoading)) return [];
+    if (!activeWorkspaceId) return managed.skills;
+    return filterSkillsByActiveSpacePacks(managed.skills, spacePacks.activePacks);
+  }, [waitingSpaceHydration, activeWorkspaceId, managed.skills, spacePacks.activePacks, spacePacks.isLoading]);
+
+  const showNoActivePacksEmptyState =
+    Boolean(activeWorkspaceId) &&
+    !spacePacks.isLoading &&
+    spacePacks.activeCount === 0 &&
+    scopedAgents.length === 0;
+
   const handleExecuteAgentWithTrace = async (agentId: string, prompt: string): Promise<boolean> => {
-    const targetAgent = managed.agents.find((a) => a.agentId === agentId);
+    const targetAgent = scopedAgents.find((a) => a.agentId === agentId);
     if (targetAgent?.visibilityScope === "PACK") return false;
     const ok = await managed.handleExecuteAgent(agentId, prompt);
     if (!ok) return false;
@@ -121,57 +138,38 @@ export function CatalogFeaturePanel({
         ...(activeWorkspaceId ? { workspace_id: activeWorkspaceId } : {}),
       });
     } catch (err: unknown) {
+      setCatalogProblemError(err);
       setAgentModalError(err instanceof Error ? err.message : String(err));
       return false;
     }
     return true;
   };
 
-  const feedbackBanner = catalogActionFeedback ? (
-    <OrciaAlertBanner
-      testId="catalog-action-feedback-banner"
-      tone={catalogActionFeedback.tone}
-      role={catalogActionFeedback.tone === "crimson" ? "alert" : "status"}
-    >
-      {catalogActionFeedback.message}
-    </OrciaAlertBanner>
-  ) : null;
+  const feedbackBanner = (
+    <CatalogFeedbackBanner
+      problemError={catalogProblemError}
+      feedback={catalogActionFeedback}
+      workspaceId={activeWorkspaceId}
+      onNavigateToSources={navigateToRoute}
+    />
+  );
 
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
       {catalogMode === "catalog" ? feedbackBanner : null}
 
       {catalogMode === "catalog" ? (
-        <>
-          <CatalogExplorerPanel
-            activePersona="marc"
-            items={[...catalogItems]}
-            runLockTriplets={[]}
-            labels={dictionary.catalogExplorer}
-          />
-          {catalogItems.length === 0 && (
-            <div
-              data-testid="catalog-setup-guidance-card"
-              className="orcia-bento-card flex flex-wrap items-center justify-between gap-3"
-            >
-              <div>
-                <strong>{catCopy.emptySetupTitle}</strong>
-              </div>
-              <button
-                type="button"
-                data-testid="catalog-go-settings-btn"
-                onClick={() => navigateToRoute("/settings")}
-                className="orcia-ds-btn orcia-ds-btn-secondary"
-              >
-                {catCopy.openAdminBtn}
-              </button>
-            </div>
-          )}
-        </>
+        <CatalogExplorerModeSection
+          catalogItems={catalogItems}
+          labels={dictionary.catalogExplorer}
+          emptySetupTitle={catCopy.emptySetupTitle}
+          openAdminBtn={catCopy.openAdminBtn}
+          onOpenSettings={() => navigateToRoute("/settings")}
+        />
       ) : (
         <AgentsAndSkillsManagerView
-          agents={managed.agents}
-          skills={managed.skills}
+          agents={scopedAgents}
+          skills={scopedSkills}
           labels={dictionary.agentsAndSkillsManager}
           alertSlot={feedbackBanner}
           agentModalError={agentModalError}
@@ -187,29 +185,13 @@ export function CatalogFeaturePanel({
           onUpdateAgentVisibility={managed.handleUpdateAgentVisibility}
           onDeleteAgent={managed.handleDeleteAgent}
           onExecuteAgent={handleExecuteAgentWithTrace}
-          renderAgentSandboxSlot={() =>
-            sandboxReflexive.status &&
-            (sandboxReflexive.events.length > 0 ||
-              sandboxReflexive.pendingWritePreview) ? (
-              <AgentExecutionTrace
-                status={sandboxReflexive.status}
-                events={sandboxReflexive.events}
-                pendingWritePreview={sandboxReflexive.pendingWritePreview}
-                labels={dictionary.executionTrace}
-                defaultCollapsedWhenCompleted={false}
-                onInspectLines={inspector.openInspectTarget}
-                onSynthesizeNow={() => {
-                  void sandboxReflexive.synthesizeNow();
-                }}
-                onApproveWrite={(previewId) => {
-                  void sandboxReflexive.approveWrite(previewId);
-                }}
-                onRejectWrite={(previewId) => {
-                  void sandboxReflexive.rejectWrite(previewId);
-                }}
-              />
-            ) : null
-          }
+          renderAgentSandboxSlot={() => (
+            <CatalogSandboxTraceSlot
+              reflexive={sandboxReflexive}
+              labels={dictionary.executionTrace}
+              onInspectLines={inspector.openInspectTarget}
+            />
+          )}
           onUseAgentInAssistant={(agent) => {
             writeAssistantPrefillPrompt(`${agent.handle} `);
             navigateToRoute(assistantRoute);
@@ -222,8 +204,10 @@ export function CatalogFeaturePanel({
             writeAssistantPrefillPrompt(`${skill.commandHandle} `);
             navigateToRoute(assistantRoute);
           }}
-          onLoadPackTemplates={managed.handleLoadPackTemplates}
-          onOpenMcpTestBench={remoteBench.handleRunRemoteTestBench}
+          onLoadPackTemplates={() => {
+            spacePacks.refresh();
+            managed.handleLoadPackTemplates();
+          }}
           pinnedAssistantMcpExposed={pinnedAssistantMcpExposed}
           onTogglePinnedAssistantMcp={(next) => {
             setPinnedAssistantMcpExposed(next);
@@ -233,28 +217,28 @@ export function CatalogFeaturePanel({
           }}
           onOpenAssistantSettings={() => navigateToRoute(assistantRoute)}
           onOpenAssistant={() => navigateToRoute(assistantRoute)}
+          emptyAgentsSlot={
+            showNoActivePacksEmptyState ? (
+              <SpaceNoActivePacksEmptyState
+                domain="agents"
+                workspaceId={activeWorkspaceId}
+                workspaceName={spacePacks.activeWorkspaceName}
+                canManagePacks={spacePacks.canManagePacks}
+                onNavigateToPacks={navigateToRoute}
+                testId="agents-no-active-packs-empty-state"
+              />
+            ) : undefined
+          }
           connectionsContent={
-            <RemoteServiceTestBenchAndMcpExposureView
-              endpointUrl={datasources[0]?.uri ?? ""}
-              steps={remoteBench.testBenchSteps}
-              discoveredCapabilities={remoteBench.discoveredCapabilities}
-              canActivate={
-                remoteBench.canActivateConnector || datasources.length > 0
-              }
-              mcpExposed={remoteBench.mcpExposed}
-              isTesting={remoteBench.isTesting}
-              isSavingMcp={remoteBench.isSavingMcp}
-              exposedToolNames={Array.from(
-                new Set([
-                  ...remoteBench.exposedToolNames,
-                  ...catalogItems.map((item) => item.resourceId),
-                ]),
-              )}
-              labels={dictionary.remoteServiceTestBench}
-              onRunTestBench={remoteBench.handleRunRemoteTestBench}
-              onActivateService={remoteBench.handleActivateRemoteService}
-              onToggleMcpExposure={remoteBench.handleToggleMcp}
-            />
+            spacePacks.canManagePacks ? (
+              <SpaceGovernedMcpExposureCard
+                mcpExposed={spaceMcp.mcpExposed}
+                isSavingMcp={spaceMcp.isSavingMcp}
+                exposedToolNames={spaceMcp.exposedToolNames}
+                labels={dictionary.remoteServiceTestBench}
+                onToggleMcpExposure={spaceMcp.handleToggleMcp}
+              />
+            ) : null
           }
         />
       )}

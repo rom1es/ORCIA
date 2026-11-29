@@ -208,6 +208,11 @@ describe("Story 33.2a — Soft Pack Activation, Role Gating & ERR_PACK_SLOT_UNBO
 
     // Wire in ProcessesHubPage on 422 ERR_PACK_SLOT_UNBOUND workflow run launch
     seedSpacePacksFixture({ roles: ["TEAM_LEAD"] });
+    const { epic31MockStore } = await import("./setup/vitestEpic31MockState");
+    epic31MockStore.wsStateMap[TEAM_WS_ID] = {
+      sdlc: { is_active: true, priority_order: 1, slot_bindings: [] },
+      "orcia-docs": { is_active: true, priority_order: 2, slot_bindings: [] },
+    };
     const origFetch = globalThis.fetch;
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = typeof input === "string" ? input : (input as Request).url;

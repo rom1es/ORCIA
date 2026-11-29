@@ -6,6 +6,7 @@ import { usePlatformSetup } from "../../../components/platformSetupStore";
 import { formatI18nTemplate, useI18n } from "../../../i18n";
 import { useAuthSessionStore } from "../../../stores/authSessionStore";
 import { useSyncManagedAgentsCache } from "../../../components/useSyncManagedAgentsCache";
+import { buildProcessRouteWithWorkspace } from "../../spaces/spacePackScopeHelpers";
 import { InteractiveRunDrawer } from "../execution/InteractiveRunDrawer";
 import { StudioCopilotSidebar } from "./StudioCopilotSidebar";
 import {
@@ -34,7 +35,13 @@ import {
 
 export type { StudioViewMode };
 
-export function WorkflowFiveBlocksCanvas({ workflowId }: { workflowId?: string }) {
+export function WorkflowFiveBlocksCanvas({
+  workflowId,
+  resolvedWorkspaceId: resolvedWorkspaceIdProp,
+}: {
+  readonly workflowId?: string;
+  readonly resolvedWorkspaceId?: string;
+}) {
   const { locale, isFr, dictionary } = useI18n();
   const { activeScopeId, navigateToRoute, openHelpSection } = useShellNavigation();
   const { workspaces, isInitialLoading } = usePlatformSetup();
@@ -53,8 +60,10 @@ export function WorkflowFiveBlocksCanvas({ workflowId }: { workflowId?: string }
   const [showRunDrawer, setShowRunDrawer] = useState<boolean>(false);
 
   const resolvedWorkspaceId = useMemo(
-    () => resolveEffectiveWorkspaceId(activeScopeId, workspaces, authEmail),
-    [activeScopeId, workspaces, authEmail],
+    () =>
+      (resolvedWorkspaceIdProp ?? "").trim() ||
+      resolveEffectiveWorkspaceId(activeScopeId, workspaces, authEmail),
+    [resolvedWorkspaceIdProp, activeScopeId, workspaces, authEmail],
   );
   const canFetchAuthenticated = !isAuthHydrating && isAuthenticated;
   const canOperateWorkspace =
@@ -134,6 +143,14 @@ export function WorkflowFiveBlocksCanvas({ workflowId }: { workflowId?: string }
       ? modesCopy.goalDrivenBadge
       : modesCopy.milestoneDrivenBadge;
 
+  const processesHubRoute = effectiveWorkspaceId
+    ? `/spaces/${encodeURIComponent(effectiveWorkspaceId)}/processes`
+    : "/processes";
+  const parentVsmRoute = buildProcessRouteWithWorkspace(
+    "/processes/vsm/vsm-sdlc-idea-to-prod",
+    effectiveWorkspaceId,
+  );
+
   return (
     <section
       data-testid="workflow-five-blocks-studio-page"
@@ -150,8 +167,8 @@ export function WorkflowFiveBlocksCanvas({ workflowId }: { workflowId?: string }
         autonomyActiveBadgeLabel={contractLabels.activeBadgeLabel}
         triggersButtonLabel={triggersLabels.openModalButton}
         activeTriggersCount={activeTriggersCount}
-        onBackToHub={() => navigateToRoute("/processes")}
-        onOpenParentVsm={() => navigateToRoute("/processes/vsm/vsm-sdlc-idea-to-prod")}
+        onBackToHub={() => navigateToRoute(processesHubRoute)}
+        onOpenParentVsm={() => navigateToRoute(parentVsmRoute)}
         onSelectViewMode={(mode) => {
           if (mode === "what_if" && !whatIfResult) {
             handleRunWhatIfSimulation();
@@ -170,6 +187,7 @@ export function WorkflowFiveBlocksCanvas({ workflowId }: { workflowId?: string }
       {showRunDrawer ? (
         <InteractiveRunDrawer
           workflow={workflow}
+          workspaceId={effectiveWorkspaceId || undefined}
           onClose={() => setShowRunDrawer(false)}
           isFr={isFr}
         />
@@ -207,34 +225,19 @@ export function WorkflowFiveBlocksCanvas({ workflowId }: { workflowId?: string }
         onResetCircuit={handleResetCircuit}
         onOpenHelpSection={openHelpSection}
       />
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "minmax(270px, 320px) 1fr",
-          gap: "16px",
-          alignItems: "start",
-        }}
-      >
+      <div style={{ display: "grid", gridTemplateColumns: "minmax(270px, 320px) 1fr", gap: "16px", alignItems: "start" }}>
         <StudioCopilotSidebar
           isFr={isFr}
           onAttachSkill={(skillUri) => {
             const nextWf = attachSkillToWorkflow(workflow, skillUri);
-            if (!nextWf) return;
-            persistUpdate(nextWf, studioCopy.skillAttachedBanner);
+            if (nextWf) persistUpdate(nextWf, studioCopy.skillAttachedBanner);
           }}
           onAttachMcpTool={(toolPerm) => {
-            persistUpdate(
-              attachMcpToolToWorkflow(workflow, toolPerm),
-              studioCopy.toolAttachedBanner,
-            );
+            persistUpdate(attachMcpToolToWorkflow(workflow, toolPerm), studioCopy.toolAttachedBanner);
           }}
           onAttachDeterministicGate={(gate) => {
             const nextWf = attachDeterministicGateToWorkflow(workflow, gate);
-            if (!nextWf) return;
-            persistUpdate(
-              nextWf,
-              formatI18nTemplate(studioCopy.gateAttachedTemplate, { name: gate.name }),
-            );
+            if (nextWf) persistUpdate(nextWf, formatI18nTemplate(studioCopy.gateAttachedTemplate, { name: gate.name }));
           }}
         />
 

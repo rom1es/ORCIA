@@ -1,6 +1,4 @@
 import {
-  OrciaDataCard,
-  OrciaIcon,
   OrciaPageHeader,
   OrciaTabStrip,
   PermissionGuard,
@@ -9,19 +7,21 @@ import {
 import { createRoute, useNavigate } from "@tanstack/react-router";
 import React, { useEffect, useState } from "react";
 import { usePlatformSetup } from "../components/platformSetupStore";
-import { ignoreBenignStorageError } from "../utils/benignBrowserError";
 import { useShellNavigation } from "../components/ShellContainer";
+import { SettingsAuthenticationSection } from "../features/admin/auth/SettingsAuthenticationSection";
+import { SettingsForbiddenAccessView } from "../features/admin/SettingsForbiddenAccessView";
 import { useI18n } from "../i18n";
 import {
   SETTINGS_TAB_ICON_NAMES,
+  resolveRequestedSettingsTabAccess,
   resolveSettingsAccess,
   useAuthSessionStore,
   type SettingsTabKey,
 } from "../stores/authSessionStore";
+import { ignoreBenignStorageError } from "../utils/benignBrowserError";
 import { Route as rootRoute } from "./__root";
 import { validateOrciaRouteSearch } from "./searchSchema";
 import { SettingsAiModelsSection } from "./SettingsAiModelsSection";
-import { SettingsAuthenticationSection } from "../features/admin/auth/SettingsAuthenticationSection";
 import { SettingsIamOrganizationSection } from "./SettingsIamOrganizationSection";
 import { SettingsPacksSection } from "./SettingsPacksSection";
 import { SettingsSecondaryTabsSection } from "./SettingsSecondaryTabsSection";
@@ -36,23 +36,28 @@ export const VALID_SETTINGS_TABS: readonly string[] = [
   "connectors",
 ];
 
-function resolveInitialSettingsTab(initialTab?: SettingsSectionTab): SettingsSectionTab {
-  if (initialTab) return initialTab;
+function resolveExplicitRequestedTab(
+  requestedTab?: string,
+  initialTab?: SettingsSectionTab,
+): string | undefined {
+  const fromProp = requestedTab?.trim() || initialTab;
+  if (fromProp) return fromProp;
   try {
     const sp = new URLSearchParams(typeof window !== "undefined" ? window.location.search : "");
-    const tabParam = sp.get("tab") as SettingsSectionTab | null;
-    if (tabParam && VALID_SETTINGS_TABS.includes(tabParam)) return tabParam;
+    const tabParam = sp.get("tab")?.trim();
+    if (tabParam && tabParam !== "organization") return tabParam;
   } catch (err: unknown) {
     ignoreBenignStorageError("settings.url_redirect", err);
   }
-  return "iam";
+  return undefined;
 }
 
 export interface SettingsHubViewProps {
   readonly initialTab?: SettingsSectionTab;
+  readonly requestedTab?: string;
 }
 
-export function SettingsHubView({ initialTab }: SettingsHubViewProps = {}) {
+export function SettingsHubView({ initialTab, requestedTab }: SettingsHubViewProps = {}) {
   const { dictionary, isFr } = useI18n();
   const { openHelpSection, navigateToRoute } = useShellNavigation();
   const copy = dictionary.settingsHub;
@@ -77,18 +82,15 @@ export function SettingsHubView({ initialTab }: SettingsHubViewProps = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
-  const [activeTab, setActiveTab] = useState<SettingsSectionTab>(() =>
-    resolveInitialSettingsTab(initialTab),
-  );
+  const [userSelectedTab, setUserSelectedTab] = useState<SettingsSectionTab | null>(null);
   useEffect(() => {
-    setActiveTab(resolveInitialSettingsTab(initialTab));
-  }, [initialTab]);
-  const effectiveTab: SettingsSectionTab | null =
-    access.visibleTabs.length === 0
-      ? null
-      : access.visibleTabs.includes(activeTab)
-        ? activeTab
-        : access.visibleTabs[0]!;
+    setUserSelectedTab(null);
+  }, [initialTab, requestedTab]);
+
+  const explicitTab = resolveExplicitRequestedTab(requestedTab, initialTab);
+  const currentTabRequest = userSelectedTab ?? explicitTab;
+  const tabAccess = resolveRequestedSettingsTabAccess(access, currentTabRequest);
+  const effectiveTab: SettingsSectionTab | null = tabAccess.allowed ? tabAccess.resolvedTab : null;
 
   const tierAndEffortLabels: InferenceTierAndEffortLabels = {
     tierLabel: copy.tabs.models,
@@ -112,13 +114,15 @@ export function SettingsHubView({ initialTab }: SettingsHubViewProps = {}) {
         subtitle={copy.hubSubtitle}
         tabs={
           access.visibleTabs.length > 0 ? (
-            <OrciaTabStrip
+            <OrciaTabStrip<SettingsSectionTab | "">
               testId="settings-domain-tabs"
               testIdPrefix="settings-tab"
               ariaLabel={dictionary.routesAndWizards.settingsHubExtra.tabsAriaLabel}
               variant="underline"
-              activeTabId={effectiveTab ?? "iam"}
-              onSelectTab={(tabKey) => setActiveTab(tabKey)}
+              activeTabId={effectiveTab ?? ""}
+              onSelectTab={(tabKey) => {
+                if (tabKey) setUserSelectedTab(tabKey);
+              }}
               tabs={access.visibleTabs.map((tabKey) => ({
                 key: tabKey,
                 label: copy.tabs[tabKey],
@@ -130,33 +134,18 @@ export function SettingsHubView({ initialTab }: SettingsHubViewProps = {}) {
         }
       />
 
-      {access.isReadOnlyRestricted || effectiveTab === null ? (
-        <OrciaDataCard
-          testId="settings-readonly-access-banner"
-          icon="lock"
-          title={copy.readOnlyRestrictedTitle}
-        >
-          <p
-            style={{
-              margin: 0,
-              fontSize: "13px",
-              color: "var(--color-muted-foreground)",
-            }}
-          >
-            {copy.readOnlyRestrictedBody}
-          </p>
-          <div>
-            <button
-              type="button"
-              data-testid="open-my-account-from-settings-btn"
-              onClick={() => setUserSettingsModalOpen(true)}
-              className="orcia-ds-btn orcia-ds-btn-primary"
-            >
-              <OrciaIcon name="nav.account" size={15} />
-              <span>{copy.openMyAccountCta}</span>
-            </button>
-          </div>
-        </OrciaDataCard>
+      {access.isReadOnlyRestricted || !tabAccess.allowed || effectiveTab === null ? (
+        <SettingsForbiddenAccessView
+          access={access}
+          tabAccess={tabAccess}
+          currentTabRequest={currentTabRequest ?? null}
+          onOpenMyAccount={() => setUserSettingsModalOpen(true)}
+          onBackToCockpit={() => navigateToRoute("/cockpit")}
+          onOpenAllowedTab={(allowed) => {
+            setUserSelectedTab(allowed);
+            navigateToRoute(`/admin?tab=${encodeURIComponent(allowed)}`);
+          }}
+        />
       ) : (
         <PermissionGuard
           scopePath="GLOBAL"
@@ -188,7 +177,7 @@ export function SettingsHubView({ initialTab }: SettingsHubViewProps = {}) {
             ) : effectiveTab === "authentication" ? (
               <SettingsAuthenticationSection
                 canMutate={access.canMutate}
-                onNavigateToConnectors={() => setActiveTab("connectors")}
+                onNavigateToConnectors={() => setUserSelectedTab("connectors")}
               />
             ) : effectiveTab === "models" ? (
               <SettingsAiModelsSection
@@ -215,6 +204,7 @@ export function SettingsHubView({ initialTab }: SettingsHubViewProps = {}) {
                 datasources={datasources}
                 openHelpSection={openHelpSection}
                 registerDatasource={registerDatasource}
+                canMutate={access.visibleTabs.includes("connectors") && access.canMutate}
               />
             )}
           </div>
@@ -241,7 +231,7 @@ function SettingsRouteComponent(): React.ReactElement {
     search.tab && VALID_SETTINGS_TABS.includes(search.tab)
       ? (search.tab as SettingsSectionTab)
       : undefined;
-  return <SettingsHubView initialTab={initialTab} />;
+  return <SettingsHubView initialTab={initialTab} requestedTab={search.tab} />;
 }
 
 export const Route = createRoute({

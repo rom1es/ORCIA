@@ -3,7 +3,7 @@ import {
   type AutonomousRunSupervisionItemSchema,
   type TaskNotificationItemResponse,
 } from "@orcia/api-client";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useWorkspaceEventsSse } from "./useWorkspaceEventsSse";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -42,7 +42,12 @@ export function useShellAutonomousSupervision({
   );
   const [autonomousRuns, setAutonomousRuns] = useState<AutonomousRunSupervisionItemSchema[]>([]);
   const [inboxNotifications, setInboxNotifications] = useState<TaskNotificationItemResponse[]>([]);
+  const [refreshRevision, setRefreshRevision] = useState(0);
   const shellApiClient = useMemo(() => createOrciaApiClient({ baseUrl: "" }), []);
+
+  const refreshNotifications = useCallback(() => {
+    setRefreshRevision((rev) => rev + 1);
+  }, []);
 
   useEffect(() => {
     if (!isAuthenticated || !isHydrated || (scopeWs.length > 0 && !activeWsUuid)) {
@@ -78,7 +83,15 @@ export function useShellAutonomousSupervision({
     return () => {
       cancelled = true;
     };
-  }, [activeWsUuid, isAuthenticated, isHydrated, lastClaimEvent?.eventId, scopeWs, shellApiClient]);
+  }, [
+    activeWsUuid,
+    isAuthenticated,
+    isHydrated,
+    lastClaimEvent?.eventId,
+    refreshRevision,
+    scopeWs,
+    shellApiClient,
+  ]);
 
-  return { lastClaimEvent, autonomousRuns, inboxNotifications };
+  return { lastClaimEvent, autonomousRuns, inboxNotifications, refreshNotifications };
 }

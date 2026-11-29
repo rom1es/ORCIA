@@ -30,6 +30,9 @@ export function buildShellNotificationItems(params: {
   readonly inboxNotifications?: readonly TaskNotificationItemResponse[];
   readonly lastClaimEvent: WorkspaceSseClaimEvent | null;
   readonly mustChangePassword?: boolean;
+  readonly activeScopeId?: string;
+  readonly readOnlyObserver?: boolean;
+  readonly sseLatencyMs?: number;
 }): readonly UiNotificationCenterItem[] {
   const {
     isFr,
@@ -46,6 +49,9 @@ export function buildShellNotificationItems(params: {
     inboxNotifications = [],
     lastClaimEvent,
     mustChangePassword,
+    activeScopeId,
+    readOnlyObserver = false,
+    sseLatencyMs,
   } = params;
 
   if (platformAdmin === null) {
@@ -60,6 +66,10 @@ export function buildShellNotificationItems(params: {
   const memberTeamIds = platformAdmin.memberTeamIds ?? [];
   const hasBillingTeam =
     memberTeamIds.length > 0 || teamUnits.length > 0 || effectiveHasWorkspaces;
+  const defaultWsId =
+    (activeScopeId && activeScopeId !== "scope-global" ? activeScopeId : "") ||
+    workspaces[0]?.workspaceId ||
+    "";
 
   return [
     ...(mustChangePassword
@@ -83,7 +93,7 @@ export function buildShellNotificationItems(params: {
             badgeLabel: copy.llmMissing.badge,
             title: copy.llmMissing.title,
             description: copy.llmMissing.description,
-            targetRoute: "/settings",
+            targetRoute: "/admin?tab=models",
             ctaLabel: copy.llmMissing.cta,
           },
         ]
@@ -96,7 +106,7 @@ export function buildShellNotificationItems(params: {
             badgeLabel: copy.billingTeamMissing.badge,
             title: copy.billingTeamMissing.title,
             description: copy.billingTeamMissing.description,
-            targetRoute: "/settings",
+            targetRoute: "/organization",
             ctaLabel: copy.billingTeamMissing.cta,
           },
         ]
@@ -109,7 +119,7 @@ export function buildShellNotificationItems(params: {
             badgeLabel: copy.orgMissing.badge,
             title: copy.orgMissing.title,
             description: copy.orgMissing.description,
-            targetRoute: "/settings",
+            targetRoute: "/organization",
             ctaLabel: copy.orgMissing.cta,
           },
         ]
@@ -122,7 +132,9 @@ export function buildShellNotificationItems(params: {
             badgeLabel: copy.workspaceMissing.badge,
             title: copy.workspaceMissing.title,
             description: copy.workspaceMissing.description,
-            targetRoute: "/workspaces",
+            targetRoute: defaultWsId
+              ? `/spaces/${encodeURIComponent(defaultWsId)}/settings`
+              : "/cockpit",
             ctaLabel: copy.workspaceMissing.cta,
           },
         ]
@@ -133,26 +145,42 @@ export function buildShellNotificationItems(params: {
       badgeLabel: copy.decisionWaiting.badge,
       title: run.title,
       description: `${run.workspaceName} • ${run.currentStepKey} — ${run.blackboardSummary}`,
-      targetRoute: "/cockpit",
+      targetRoute: run.workspaceId
+        ? `/spaces/${encodeURIComponent(run.workspaceId)}/reviews`
+        : "/cockpit",
       ctaLabel: copy.decisionWaiting.cta,
     })),
     ...inboxNotifications
       .filter((n) => n.status !== "RESOLVED")
-      .map((n) => ({
-        id: `task-notif-${n.id}`,
-        kind: (n.status === "OPEN" ? "ACTION_REQUIRED" : "DECISION_WAITING") as
-          | "ACTION_REQUIRED"
-          | "DECISION_WAITING",
-        badgeLabel: n.status === "OPEN" ? copy.inboxTask.openBadge : copy.inboxTask.claimedBadge,
-        title: n.title,
-        description: n.summary,
-        targetRoute: "/inbox",
-        ctaLabel: copy.inboxTask.cta,
-      })),
+      .map((n): UiNotificationCenterItem => {
+        const wsId = n.workspace_id || defaultWsId;
+        return {
+          id: `task-notif-${n.id}`,
+          kind: n.status === "OPEN" ? "ACTION_REQUIRED" : "DECISION_WAITING",
+          badgeLabel: n.status === "OPEN" ? copy.inboxTask.openBadge : copy.inboxTask.claimedBadge,
+          title: n.title,
+          description: n.summary,
+          targetRoute: wsId ? `/spaces/${encodeURIComponent(wsId)}/reviews` : "/cockpit",
+          ctaLabel: copy.inboxTask.cta,
+          claimable: true,
+          notificationId: n.id,
+          stepExecutionId: n.step_execution_id,
+          claimedBy: n.claimed_by_display_name ?? null,
+          claimState:
+            n.presence_state === "CLAIMED_BY_PEER" ? "CLAIMED_BY_OTHER" : n.presence_state,
+          canForceUnclaim: Boolean(n.can_force_unclaim),
+          readOnlyObserver,
+          sseLatencyMs,
+        };
+      }),
     ...autonomousRuns.map((autoRun): UiNotificationCenterItem => {
       const isEsc = autoRun.run_status === "PAUSED_AUTONOMOUS_ESCALATION";
       const isOpen = autoRun.trigger_status === "CIRCUIT_OPEN";
       const isSample = autoRun.post_hoc_status === "PENDING_SAMPLE";
+      const autoWsId = autoRun.workspace_id || defaultWsId;
+      const autoRoute = autoWsId
+        ? `/spaces/${encodeURIComponent(autoWsId)}/processes`
+        : "/cockpit";
       if (isEsc || isOpen || isSample) {
         const badgeLabel = isEsc
           ? copy.autonomous.escalationBadge
@@ -172,7 +200,7 @@ export function buildShellNotificationItems(params: {
               : copy.autonomous.attentionDescriptionTemplate,
             { triggerLabel: autoRun.trigger_label },
           ),
-          targetRoute: isSample ? "/finops" : "/processes",
+          targetRoute: isSample ? "/finops" : autoRoute,
           ctaLabel: copy.autonomous.reviewCta,
         };
       }
@@ -184,7 +212,7 @@ export function buildShellNotificationItems(params: {
         badgeLabel: copy.autonomous.nominalBadge,
         title: autoRun.workflow_title,
         description: `${autoRun.trigger_label}`,
-        targetRoute: "/processes",
+        targetRoute: autoRoute,
         ctaLabel: copy.autonomous.inspectCta,
       };
     }),
@@ -201,7 +229,9 @@ export function buildShellNotificationItems(params: {
               { stepExecutionId: lastClaimEvent.stepExecutionId },
             ),
             description: `${lastClaimEvent.workspaceId} • ${lastClaimEvent.dispatchLatencyMs} ms`,
-            targetRoute: "/cockpit",
+            targetRoute: lastClaimEvent.workspaceId
+              ? `/spaces/${encodeURIComponent(lastClaimEvent.workspaceId)}/reviews`
+              : "/cockpit",
             ctaLabel: copy.livePresence.cta,
           },
         ]

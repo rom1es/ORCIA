@@ -41,6 +41,7 @@ import { renderShellSidebarFooter } from "./ShellSidebarFooter";
 import { ShellUserSettingsModal } from "./ShellUserSettingsModal";
 import { renderShellZone4HelpColumn } from "./shellZone4HelpWiring";
 import { useShellAutonomousSupervision } from "./useShellAutonomousSupervision";
+import { useShellNotificationClaimActions } from "./useShellNotificationClaimActions";
 import {
   clearSavedActiveScopeId,
   useShellAuthRedirects,
@@ -88,11 +89,19 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
   });
 
   const isSupervisionHydrated = !auth.isHydrating && auth.isAuthenticated && !isInitialLoading;
-  const { lastClaimEvent, autonomousRuns, inboxNotifications } = useShellAutonomousSupervision({
-    isAuthenticated: auth.isAuthenticated,
-    isHydrated: isSupervisionHydrated,
-    selectedScope: { id: state.activeScopeId, level: state.activeScopeId ? "WORKSPACE" : "GLOBAL" },
-    workspaces, currentUserEmail: auth.email,
+  const { lastClaimEvent, autonomousRuns, inboxNotifications, refreshNotifications } =
+    useShellAutonomousSupervision({
+      isAuthenticated: auth.isAuthenticated,
+      isHydrated: isSupervisionHydrated,
+      selectedScope: { id: state.activeScopeId, level: state.activeScopeId ? "WORKSPACE" : "GLOBAL" },
+      workspaces, currentUserEmail: auth.email,
+    });
+  const notificationClaimActions = useShellNotificationClaimActions({
+    locale,
+    activeScopeId: state.activeScopeId,
+    inboxNotifications,
+    fallbackWorkspaceId: workspaces[0]?.workspaceId,
+    onRefresh: refreshNotifications,
   });
   const derived = deriveShellScopeAndBreadcrumbs({
     pathname, locale, auth, setup,
@@ -160,8 +169,18 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
         activeMobileBottomTab={resolveActiveMobileBottomTab(pathname)}
         onSelectMobileBottomTab={(tab) => {
           if (tab === "cockpit") selectModuleAndNavigate("cockpit", "cockpit", "/cockpit");
-          else if (tab === "assistant" && !derived.disabledMenuKeys.assistant) selectModuleAndNavigate("assistant", "inbox", "/assistant");
-          else if (tab === "decisions") selectModuleAndNavigate("cockpit", "inbox", "/inbox");
+          else if (tab === "assistant" && !derived.disabledMenuKeys.assistant) {
+            const assistantTarget = state.activeScopeId
+              ? `/spaces/${encodeURIComponent(state.activeScopeId)}/assistant`
+              : "/assistant";
+            selectModuleAndNavigate("assistant", "inbox", assistantTarget);
+          } else if (tab === "decisions") {
+            const targetWsId = state.activeScopeId || workspaces[0]?.workspaceId;
+            const reviewsTarget = targetWsId
+              ? `/spaces/${encodeURIComponent(targetWsId)}/reviews`
+              : "/cockpit";
+            selectModuleAndNavigate("cockpit", "inbox", reviewsTarget);
+          }
         }}
         activePackKey="" availablePacks={[]}
         userDisplayName={derived.effectiveDisplayName} userHatLabel={derived.userHatLabel}
@@ -171,7 +190,12 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
           if (item.targetRoute === "#change-password") auth.openUserSettingsModalAtTab("ACCOUNT_SECURITY");
           else if (item.targetRoute) dispatchNavigation(item.targetRoute);
         }}
-        labels={dictionary.fourZoneShell} viewportWidth={state.viewportWidth}
+        onClaimNotification={notificationClaimActions.claimNotification}
+        onReleaseNotification={notificationClaimActions.releaseNotification}
+        labels={{
+          ...dictionary.fourZoneShell,
+          presenceClaimLabels: dictionary.inboxAndClaims.presencePill,
+        }} viewportWidth={state.viewportWidth}
         disabledMenuKeys={derived.disabledMenuKeys}
         hiddenMenuKeys={derived.showConfigurationMenu ? [] : ["configuration"]}
         helpColumnOpen={isHelpCenterRoute ? false : state.helpColumnOpen}

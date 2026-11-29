@@ -42,7 +42,7 @@ function seedAdminWorkspace() {
       },
     ],
     datasources: [],
-    packs: [],
+    packs: [{ packKey: "orcia-pack-sdlc", status: "PUBLISHED" }],
     workflows: [],
     runs: [],
     catalog_items: [],

@@ -64,6 +64,7 @@ import type {
   SpaceSecondaryViewsLabels,
 } from "./locales/shell_space_mode_labels";
 import type { ShowcasePublicDictionary } from "./locales/showcase_labels";
+import type { SpaceScopedCapabilitiesLabels } from "./locales/space_scoped_capabilities_labels";
 import type { WorkflowTriggersStudioCopy } from "./locales/workflow_triggers_labels";
 
 export type SupportedWebLocale = "fr" | "en";
@@ -153,5 +154,6 @@ export interface TranslationDictionary
   spacePacksHeader: SpacePacksPageHeaderLabels;
   spaceSecondaryViews: SpaceSecondaryViewsLabels;
   packSlotUnboundAlert: PackSlotUnboundAlertLabels;
+  spaceScopedCapabilities: SpaceScopedCapabilitiesLabels;
   modulePages: Record<UiModuleKey, ModulePageCopy>;
 }

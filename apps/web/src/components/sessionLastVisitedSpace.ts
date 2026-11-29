@@ -1,4 +1,6 @@
 import type { ControlCenterWorkspaceGovItem, SpaceSectionKey } from "@orcia/ui";
+import { clearProcessDeepLinkRunCache } from "../features/processes/processDeepLinkRunCache";
+import { clearSpacePacksProbeCache } from "../features/spaces/spacePacksProbeCache";
 import { ignoreBenignStorageError } from "../utils/benignBrowserError";
 
 export const LAST_VISITED_WORKSPACE_SESSION_KEY = "orcia.shell.last_visited_workspace_id.v1";
@@ -54,6 +56,8 @@ export function clearLastVisitedWorkspaceId(): void {
 }
 
 export function clearTransientSpaceState(): void {
+  clearSpacePacksProbeCache();
+  clearProcessDeepLinkRunCache();
   try {
     if (typeof window === "undefined") return;
     for (const key of TRANSIENT_SPACE_KEYS) {

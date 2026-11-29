@@ -135,7 +135,7 @@ export function resolveSettingsAccess(session: AuthSessionSnapshot): ResolvedSet
 
   if (isSecopsSession(session)) {
     return {
-      visibleTabs: ["iam"],
+      visibleTabs: ["iam", "connectors"],
       allowedVerbs: FULL_ADMIN_PERMISSION_VERBS,
       canMutate: true,
       isReadOnlyRestricted: false,
@@ -149,6 +149,45 @@ export function resolveSettingsAccess(session: AuthSessionSnapshot): ResolvedSet
     canMutate: false,
     isReadOnlyRestricted: true,
     effectiveRoleKey: session.readOnlyObserver ? "OBSERVER" : primaryRole,
+  };
+}
+
+export type SettingsTabAccessResult =
+  | { readonly allowed: true; readonly resolvedTab: SettingsTabKey }
+  | {
+      readonly allowed: false;
+      readonly statusCode: 403;
+      readonly requestedTab: string | null;
+    };
+
+export function resolveRequestedSettingsTabAccess(
+  access: ResolvedSettingsAccess,
+  requestedTab: string | null | undefined,
+): SettingsTabAccessResult {
+  const normalized = requestedTab?.trim() ?? "";
+  if (access.visibleTabs.length === 0) {
+    return {
+      allowed: false,
+      statusCode: 403,
+      requestedTab: normalized.length > 0 ? normalized : null,
+    };
+  }
+  if (!normalized) {
+    return {
+      allowed: true,
+      resolvedTab: access.visibleTabs[0]!,
+    };
+  }
+  if ((access.visibleTabs as readonly string[]).includes(normalized)) {
+    return {
+      allowed: true,
+      resolvedTab: normalized as SettingsTabKey,
+    };
+  }
+  return {
+    allowed: false,
+    statusCode: 403,
+    requestedTab: normalized,
   };
 }
 

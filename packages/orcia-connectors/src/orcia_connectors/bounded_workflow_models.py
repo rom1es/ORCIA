@@ -85,6 +85,10 @@ class BoundedWorkflowRunState(BaseModel):
     """Unified run state exposed by `/api/v1/workflows/v2/{id}/runs` and `/api/v1/runs/{id}`."""
 
     run_id: str
+    workspace_id: str | None = Field(
+        default=None,
+        description="Owning workspace UUID for Space-scoped deep-link hydration.",
+    )
     workflow_id: str
     workflow_slug: str
     workflow_version: str

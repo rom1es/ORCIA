@@ -24,6 +24,7 @@ export interface SettingsOrganizationUnitsBlockProps {
   readonly isFr: boolean;
   readonly canMutate?: boolean;
   readonly showPageHeader?: boolean;
+  readonly headerTabs?: React.ReactNode;
   readonly readOnlyAccessNotice?: React.ReactNode;
   readonly orgUnits: readonly ConfiguredOrgUnit[];
   readonly workspaces?: readonly ControlCenterWorkspaceGovItem[];
@@ -38,6 +39,7 @@ export function SettingsOrganizationUnitsBlock({
   isFr,
   canMutate = true,
   showPageHeader = false,
+  headerTabs,
   readOnlyAccessNotice,
   orgUnits,
   workspaces = [],
@@ -147,6 +149,7 @@ export function SettingsOrganizationUnitsBlock({
           icon="organizationBu"
           title={labels.pageTitle}
           subtitle={labels.pageSubtitle}
+          tabs={headerTabs}
           secondaryActions={secondaryHeaderActions}
           primaryAction={primaryHeaderAction}
           alertSlot={alertsBlock}

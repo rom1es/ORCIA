@@ -4,6 +4,7 @@ import {
   ORCIA_EIGHT_MENU_ICON_NAMES,
   type OrciaIconName,
 } from "../components/icons";
+import type { PresenceClaimPillLabels } from "./PresenceClaimPill";
 
 export type ShellContextMode = "platform" | "space";
 
@@ -118,6 +119,14 @@ export interface UiNotificationCenterItem {
   readonly triggerLabel?: string;
   readonly isAutonomousNominal?: boolean;
   readonly isAutonomousPriority?: boolean;
+  readonly claimable?: boolean;
+  readonly notificationId?: string;
+  readonly stepExecutionId?: string;
+  readonly claimedBy?: string | null;
+  readonly claimState?: "UNCLAIMED" | "CLAIMED_BY_ME" | "CLAIMED_BY_OTHER";
+  readonly canForceUnclaim?: boolean;
+  readonly readOnlyObserver?: boolean;
+  readonly sseLatencyMs?: number;
 }
 
 export interface ShellBreadcrumbItem {
@@ -185,6 +194,7 @@ export interface FourZoneDirectionCShellLabels {
   readonly mobileTabs?: MobileCompanionTabLabels;
   readonly mobileDesktopRecommendedText?: string;
   readonly contextual?: ContextualShellLabels;
+  readonly presenceClaimLabels?: PresenceClaimPillLabels;
 }
 
 export interface WorkspaceSwitcherOption {
@@ -220,6 +230,8 @@ export interface FourZoneDirectionCShellProps {
   readonly pendingDecisionsTotal: number;
   readonly notifications?: readonly UiNotificationCenterItem[];
   readonly onSelectNotification?: (item: UiNotificationCenterItem) => void;
+  readonly onClaimNotification?: (notificationId: string) => void;
+  readonly onReleaseNotification?: (notificationId: string, force: boolean) => void;
   readonly viewportWidth?: number;
   readonly isDesktopOnlyRoute?: boolean;
   readonly mobileDesktopRecommendedText?: string;

@@ -168,3 +168,30 @@ export function buildAgentUpsertPayload(
     lifecycle_status: src.lifecycleStatus,
   };
 }
+
+export function mergeFetchedAgentsAndSkills(
+  prev: CachedAgentsAndSkillsState,
+  mappedAgents: readonly UiManagedAgentItem[],
+  mappedSkills: readonly UiManagedSkillItem[],
+): CachedAgentsAndSkillsState {
+  const prevAgentsById = new Map(prev.agents.map((a) => [a.agentId, a]));
+  const prevSkillsById = new Map(prev.skills.map((s) => [s.skillId, s]));
+  return {
+    agents: mappedAgents.map((a) => {
+      const existing = prevAgentsById.get(a.agentId);
+      return existing?.lastExecutionOutput && !a.lastExecutionOutput
+        ? {
+            ...a,
+            lastExecutionOutput: existing.lastExecutionOutput,
+            lastInvokedSkills: existing.lastInvokedSkills ?? a.lastInvokedSkills,
+          }
+        : a;
+    }),
+    skills: mappedSkills.map((s) => {
+      const existing = prevSkillsById.get(s.skillId);
+      return existing?.lastExecutionOutput && !s.lastExecutionOutput
+        ? { ...s, lastExecutionOutput: existing.lastExecutionOutput }
+        : s;
+    }),
+  };
+}

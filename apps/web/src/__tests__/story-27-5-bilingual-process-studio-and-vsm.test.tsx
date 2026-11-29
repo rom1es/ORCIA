@@ -3,7 +3,7 @@ import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   getInitialVsmSpec,
   getInitialWorkflowsV2,
@@ -22,6 +22,7 @@ describe("Story 27.5 — Bilingual FR/EN Process Studio v2, VSM & Catalog Data",
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     cleanup();
   });
 
@@ -50,6 +51,23 @@ describe("Story 27.5 — Bilingual FR/EN Process Studio v2, VSM & Catalog Data",
   });
 
   it("renders Interactive VSM, 6-Tab StepDetailSheet, and Process Studio in English without French leakage", async () => {
+    const origFetch = globalThis.fetch;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : (input as Request).url;
+      if (url.includes("/api/v1/users/me/preferences") && (!init?.method || init.method === "GET")) {
+        return new Response(
+          JSON.stringify({
+            theme: "light",
+            locale: "en",
+            default_assistant_hat: "ARCHITECT",
+            auto_open_contextual_help: false,
+            notifications_enabled: true,
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return origFetch(input, init);
+    });
     const queryClient = createOrciaQueryClient();
     const history = createMemoryHistory({
       initialEntries: ["/processes/vsm/vsm-portal-core-idea-to-prod"],
@@ -65,7 +83,7 @@ describe("Story 27.5 — Bilingual FR/EN Process Studio v2, VSM & Catalog Data",
       </I18nProvider>,
     );
 
-    expect(screen.getByTestId("vsm-back-to-hub-btn").textContent).toContain(
+    expect((await screen.findByTestId("vsm-back-to-hub-btn")).textContent).toContain(
       "Back to Processes Hub",
     );
     expect(screen.getByTestId("vsm-step-card-02").textContent).toContain("In Review");
@@ -96,7 +114,7 @@ describe("Story 27.5 — Bilingual FR/EN Process Studio v2, VSM & Catalog Data",
       </I18nProvider>,
     );
 
-    expect(screen.getByTestId("studio-back-to-hub-btn").textContent).toContain(
+    expect((await screen.findByTestId("studio-back-to-hub-btn")).textContent).toContain(
       "Back to My Processes",
     );
     expect(screen.getByTestId("studio-workflow-version-badge").textContent).toContain(

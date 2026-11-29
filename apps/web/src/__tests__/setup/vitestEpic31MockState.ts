@@ -1,4 +1,5 @@
 import { useAuthSessionStore } from "../../stores/authSessionStore";
+import { backendState } from "./mockBackendState";
 
 export const EPIC31_TRACE_ID = "0195f000000070008000000000000931";
 
@@ -174,8 +175,14 @@ export function checkAndUnlinkDraftMembership(params: {
 
 export function getEpic31WsState(wsId: string): Record<string, MockWsPackState> {
   if (!epic31MockStore.wsStateMap[wsId]) {
+    const setupPacks = Array.isArray(backendState.platformSetupState?.packs)
+      ? (backendState.platformSetupState?.packs as Array<{ packKey?: string }>)
+      : [];
+    const hasSdlcSeeded = setupPacks.some(
+      (p) => p.packKey === "orcia-pack-sdlc" || p.packKey === "sdlc",
+    );
     epic31MockStore.wsStateMap[wsId] = {
-      sdlc: { is_active: false, priority_order: null, slot_bindings: [] },
+      sdlc: { is_active: hasSdlcSeeded, priority_order: hasSdlcSeeded ? 2 : null, slot_bindings: [] },
       "orcia-docs": { is_active: true, priority_order: 1, slot_bindings: [] },
     };
   }

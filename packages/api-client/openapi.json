@@ -5353,6 +5353,18 @@
           "workflow_version": {
             "title": "Workflow Version",
             "type": "string"
+          },
+          "workspace_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Owning workspace UUID for Space-scoped deep-link hydration.",
+            "title": "Workspace Id"
           }
         },
         "required": [
