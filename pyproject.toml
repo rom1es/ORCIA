@@ -275,3 +275,60 @@ exclude_lines = [
     "@abstractmethod",
     "\\.\\.\\.",
 ]
+
+[tool.mutmut]
+source_paths = ["apps/api/src"]
+only_mutate = [
+    "apps/api/src/orcia_api/routers/_assistant_turn_locale_messages.py",
+    "apps/api/src/orcia_api/routers/_workflows_helpers.py",
+    "apps/api/src/orcia_api/routers/_assistant_prompt_sanitization.py",
+    "apps/api/src/orcia_api/routers/_workspace_packs_guards.py",
+]
+also_copy = ["packages", "tests", "scripts", "packs"]
+pytest_add_cli_args_test_selection = [
+    "tests/evals/test_story_26_10_assistant_golden_evals.py",
+    "tests/evals/test_story_30_6_assistant_clean_prompt_golden.py",
+    "tests/security/test_story_26_10_assistant_security_redteam.py",
+    "tests/security/test_story_26_1_assistant_security_hardening.py",
+    "tests/security/test_story_26_1_review_hardening.py",
+    "tests/security/test_story_31_7_packs_isolation_and_guards.py",
+    "tests/security/test_story_31_7_packs_red_team_security.py",
+    "tests/unit/packs/test_pack_guard_matrix.py",
+    "tests/unit/packs/test_soft_pack_activation_and_preflight.py",
+    "tests/unit/packs/test_story_31_2_packs_router.py",
+    "tests/unit/packs/test_story_31_4_api_helpers_cov.py",
+    "tests/unit/packs/test_story_31_4_p0_guards.py",
+    "tests/unit/packs/test_story_31_4_workspace_packs_router.py",
+    "tests/unit/packs/test_story_31_5_composer_routers.py",
+    "tests/unit/packs/test_story_31_5_delete_rbac_and_legacy_export.py",
+    "tests/unit/packs/test_story_31_5_rbac_and_helpers_coverage.py",
+    "tests/unit/test_agents_and_skills_router_and_service.py",
+    "tests/unit/test_assistant_agnostic_async_llm_bridge.py",
+    "tests/unit/test_assistant_locale_and_tool_loop_i18n.py",
+    "tests/unit/test_epic_10_story_10_1_assistant_governance.py",
+    "tests/unit/test_epic_10_story_10_2_three_speed_router.py",
+    "tests/unit/test_epic_10_story_10_2_three_speed_tier_routing.py",
+    "tests/unit/test_epic_10_story_10_3_citations_and_v5_guard.py",
+    "tests/unit/test_epic_10_story_10_4_folders_and_sharing.py",
+    "tests/unit/test_prompt_assembly_cache_and_perf.py",
+    "tests/unit/test_story_19_6_rag_blocking_and_embedding_model.py",
+    "tests/unit/test_story_19_7_rag_reindexing_and_blocking.py",
+    "tests/unit/test_story_24_1_jira_mcp_vsm_persistence.py",
+    "tests/unit/test_story_25_5_assistant_without_embedding_and_datasource_guard.py",
+    "tests/unit/test_story_26_3_turn_reliability_and_async_loop.py",
+    "tests/unit/test_story_26_4b_governance_feedback_folders_and_audit.py",
+    "tests/unit/test_story_26_5_routes_and_adapters.py",
+    "tests/unit/test_story_26_7_unified_turn_engine_and_mcp.py",
+    "tests/unit/test_story_26_8_continue_in_process_and_human_anchors.py",
+    "tests/unit/test_story_26_9_duplicate_thread_turn_removal.py",
+    "tests/unit/test_story_27_7_bilingual_backend_errors_and_prompts.py",
+    "tests/unit/test_story_27_7_locale_bundles_coverage.py",
+    "tests/unit/test_story_30_2_assistant_conversational_prompt.py",
+    "tests/unit/test_story_30_3_processes_live_llm_and_pending_runs.py",
+    "tests/unit/test_story_30_4_workflows_helpers_coverage.py",
+    "tests/unit/test_story_30_5_agents_lifecycle_and_mcp.py",
+    "tests/unit/test_story_3_3_assistant_agent_5_nodes_and_context_ports.py",
+]
+pytest_add_cli_args = ["-q", "--no-cov"]
+max_stack_depth = 8
+mutate_only_covered_lines = true

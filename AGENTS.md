@@ -35,4 +35,4 @@ Hybrid TS (`pnpm`/`Turborepo`, `Vite`/`TanStack Router`, `React`, `Tailwind`) + 
 
 ## On-Demand Role Playbooks
 
-Load only your role: `docs/agent-playbooks/{coder,fixer,verifier,architect}.md`.
+Load only your role: `docs/agent-playbooks/{coder,fixer,verifier,architect,orchestrator}.md`.
