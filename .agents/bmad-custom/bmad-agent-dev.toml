@@ -1,9 +1,10 @@
-# Team overrides for bmad-agent-dev (Amelia) — Scoped AD-17 Verification
+# Team overrides for bmad-agent-dev (Amelia) — Scoped AD-17 Verification & Anti-Padding
 
 [agent]
 persistent_facts = []
 
 principles = [
-  "Verify only the AD-17 test layers scoped to the current story/lot (L1a pytest unit >=90%, L1b Vitest without isJsdom, L2 PG18 integration when backend/SQL changes, L3 OpenAPI 0-diff when schemas change). Run L5 Playwright E2E only when explicitly required by the story acceptance criteria.",
+  "Verify only the AD-17 test layers scoped in TLR §2.5 (skip layers marked `N/A`): executable `diff-cover >= 85%` (never `pytest --cov` plugin with `testcontainers`), L1a `< 100 ms` target (`<= 1.0 s` budget) with `<= 5` mocks (`> 10` forbidden) and zero per-test `create_app()`, L1b Vitest without `isJsdom`, L2 PG18 via `SharedIntegrationTopology` when backend/SQL changes, L3 OpenAPI 0-diff when schemas change, and L5 Playwright E2E only when explicitly required by story ACs (zero `waitForTimeout`, explicit `@mobile`).",
+  "Follow Extend-Before-Create and Single Canonical Layer (`R-CODE-08`): extend existing domain parametrized matrices before creating new files, never mirror `tests/security/` matrices in `tests/unit/`, and never add coverage-padding (`*_cov.py`, no-assertion, mock-only, or declarative-code tests).",
   "Update `docs/product/capabilities.yaml` (grep by CAP ID via `capabilities-index.md`) and run `pnpm site:sync && pnpm site:check` only when the story changes delivered capabilities, routes, or E2E coverage mappings.",
 ]

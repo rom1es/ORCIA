@@ -5,23 +5,24 @@ Load this playbook **once** in the parent thread when executing any Epic story o
 ## Core Operating Rules
 - **Thin Parent (`<= 45` turns)**: Parent reads ONLY `docs/implementation-artifacts/sprint-status.yaml`, `docs/product/capabilities-index.md`, the target `docs/planning-artifacts/epics/epic-NN.md` section, relevant `AD-*` files, and the story's Tech Lead Report (TLR).
 - **Zero Direct Coding or Debug Loops**: Parent MUST NEVER edit `apps/`, `packages/`, or `tests/` directly and MUST NEVER run iterative test/fix cycles.
-- **Strict Scope Fence**: Implement ONLY the current story's acceptance criteria. Do NOT bleed into later stories, and do NOT modify Playwright E2E specs or `docs/product/capabilities.yaml` unless explicitly required by the current story.
-- **Read/Edit Prohibitions**: NEVER read or manually edit `docs/implementation-artifacts/tech-lead-reports/README.md` or `docs/implementation-artifacts/archive/sprint-status-epics-01-32-archive.yaml`. NEVER manually edit `docs/product/capabilities-index.md` (`pnpm site:sync` regenerates it).
-- **Hygiene Standards**: English only for code/tests/docs/TLR; bilingual `fr`/`en` parity for UI labels; every created/modified file `<= 300` lines; zero legacy confidential terms; `added_assert_lines >= removed_assert_lines` per modified test file (`scripts/lint_tests.py`). If the epic cites a read-only prototype reference, never copy mock data, timers, raw `#hex` literals, or `@radix-ui/*` into `apps/web` (`AD-22`).
+- **Strict Scope Fence**: Implement ONLY the current story's acceptance criteria and the scoped `AD-17` layers declared in TLR `§2.5`. Do NOT bleed into later stories, do NOT add unrequested test layers or coverage-padding tests, and do NOT modify Playwright E2E specs or `docs/product/capabilities.yaml` unless explicitly required by the current story.
+- **Read/Edit Prohibitions**: NEVER full-read `docs/testing-strategy.md`, `architecture.md`, `epics.md`, `docs/implementation-artifacts/tech-lead-reports/README.md`, or `docs/implementation-artifacts/archive/sprint-status-epics-01-32-archive.yaml`. NEVER manually edit `tech-lead-reports/README.md` or `docs/product/capabilities-index.md` (`pnpm site:sync` regenerates them).
+- **Hygiene & Controlled Test Consolidation**: English only for code/tests/docs/TLR; bilingual `fr`/`en` parity for UI labels; every created/modified file `<= 300–400` lines (split test suites by coherent subdomain, never by story; split monolithic UI test files `> 1,000` L when touched); zero legacy confidential terms. Assertion removal or merging is permitted ONLY when explicitly planned as `Consolidate/Delete` in TLR `§2.5` (Architect-approved) and verified with `0` new surviving mutants via `mutmut` (never delete OpenAPI/AST gates, security/decision matrices, or clean fast `< 100 ms` / `<= 3`-mock unit tests on coverage subsumption alone). If the epic cites a read-only prototype reference, never copy mock data, timers, raw `#hex` literals, or `@radix-ui/*` into `apps/web` (`AD-22`).
 
 ---
 
 ## 4-Phase Execution Pipeline
 
 ### Phase 0 — Bounded Scout, Frozen TLR & Pre-Impl Architect Gate
-1. Dispatch **`bmad-scout` (`flash`, `<= 20` turns)** on the exact target files, symbols, and impacted tests (plus read-only prototype files if referenced by the story).
-2. Author the unified TLR (`docs/implementation-artifacts/tech-lead-reports/<YYYY-MM-DD>-story-<id>-<slug>-tech-lead-report.md` with YAML frontmatter, `status: ready-for-dev`) and `.agent_check/story_intent.md` (`< 500` tokens):
-   - Place `<!-- frozen-after-approval:end -->` strictly **above** `## 2.` so §2 checkboxes can be ticked cleanly without modifying frozen §1.
+1. Dispatch **`bmad-scout` (`flash`, `<= 20` turns)** on the exact target files, symbols, impacted tests, **canonical domain test files/matrices to extend**, and **overlapping/redundant tests** (plus read-only prototype files if referenced by the story).
+2. Author the unified TLR (`docs/implementation-artifacts/tech-lead-reports/<YYYY-MM-DD>-story-<id>-<slug>-tech-lead-report.md` for sprint stories, or `<YYYY-MM-DD>-<short-slug>-tech-lead-report.md` ad-hoc; YAML frontmatter `status: ready-for-dev`) and `.agent_check/story_intent.md` (`< 500` tokens):
+   - Place `<!-- frozen-after-approval:end -->` strictly **above** `## 2.` so `§2` checkboxes can be ticked cleanly without modifying frozen `§1`.
+   - Populate `§1.2` (*Existing Test Estate & Reuse Inventory*, defaulting standalone containers to `None`), `§1.4` (*Single Canonical Layer* per invariant), and `§2.5` (*Test Delta & Reuse Plan* with explicit `Extend | Create | Consolidate/Delete | N/A` statuses).
    - Define exact bounded implementation lots (`<= 12` files / `<= 50` turns per worker; split backend and frontend into separate lots on fullstack stories) and explicit negative scope fences.
-3. Dispatch **`bmad-architect-worker` (`pro`, `<= 15` turns)** to review TLR `§1–§2` against `ARCHITECTURE-SPINE.md` and impacted `AD-*` files until **`APPROVED`**.
+3. Dispatch **`bmad-architect-worker` (`pro`, `<= 15` turns)** to review TLR `§1–§2` against `ARCHITECTURE-SPINE.md`, impacted `AD-*` files, and the Anti-Bloat & Test Reuse checklist (`R-ARCH-04`) until **`APPROVED`**.
 
 ### Phase 1 — Bounded Lot Implementation (`bmad-dev-worker`, `flash`)
-- Dispatch **one fresh `bmad-dev-worker` (`flash`, `<= 50` turns)** per lot sequentially, passing only TLR `§1–§2` path, `.agent_check/story_intent.md`, the assigned lot scope, and the relevant layer playbook (`docs/agent-playbooks/layers/{backend,frontend}.md`).
+- Dispatch **one fresh `bmad-dev-worker` (`flash`, `<= 50` turns)** per lot sequentially, passing only TLR `§1–§2` path, `.agent_check/story_intent.md`, the assigned lot scope (including `§2.5` Test Delta constraints), and the relevant layer playbook (`docs/agent-playbooks/layers/{backend,frontend}.md`).
 - Require compact test output (`-q --tb=short` / `--reporter=dot`) and a concise file/verification summary on return.
 
 ### Phase 2 — Localized Remediation (`bmad-fixer-worker`, `flash`)
@@ -29,16 +30,19 @@ Load this playbook **once** in the parent thread when executing any Epic story o
 - Enforce `R-ROUTE-03`: after **2 consecutive failures on the same root cause**, stop immediately and escalate a 3-point diagnostic to `pro`.
 
 ### Phase 3 — Architect Diff Review, Sequential Gates & Closure
-1. Dispatch **`bmad-architect-worker` (`pro`, `<= 20` turns)** for post-implementation diff review against `main` until **`APPROVED`** (route any findings to `bmad-fixer-worker`, or open a fresh session if parent exceeds `80` turns).
+1. Dispatch **`bmad-architect-worker` (`pro`, `<= 20` turns)** for post-implementation diff review against `main` (architecture + Anti-Bloat & Anti-Padding audit) until **`APPROVED`** (route any findings to `bmad-fixer-worker`, or open a fresh session if parent exceeds `80` turns).
 2. Run final verification gates **sequentially** (never in parallel, to avoid CPU/DB contention):
    - If API schemas changed: `.venv/bin/python scripts/export_openapi.py --check` and `.venv/bin/python scripts/generate_vitest_openapi_mocks.py --check` (`0`-diff)
    - `pnpm site:sync && pnpm site:check`
    - `timeout -k 10s 120s .venv/bin/python scripts/check_implementation_docs.py`
    - `timeout -k 10s 120s .venv/bin/python scripts/check_agent_rules.py`
+   - `timeout -k 10s 120s .venv/bin/python scripts/generate_test_fixture_index.py --check`
    - `timeout -k 10s 120s .venv/bin/python scripts/lint_tests.py` (`0` violations)
    - `.venv/bin/pytest -q --tb=short --no-cov tests/unit/tooling/test_generate_capabilities_index.py tests/unit/tooling/test_confidentiality_scrub_hygiene.py`
    - `timeout -k 10s 120s .venv/bin/python scripts/agent_check.py static`
    - `timeout -k 10s 300s .venv/bin/python scripts/agent_check.py impact`
+   - `timeout -k 10s 180s .venv/bin/python scripts/agent_check.py budget`
+   - *(If Tier-1 modules were modified or `Consolidate/Delete` was performed)* Confirm `mutmut` score (`>= 75%` Tier-1 / `0` new surviving mutants on consolidation) before cleanup.
 3. Update the story key to `done` in `docs/implementation-artifacts/sprint-status.yaml`.
-4. Complete TLR `§3` (`status: done`, tick all `§2` checkboxes, record pre/post Architect verdicts in `§3.5`, and record empirical telemetry in `§3.4` via `ORCIA_TRANSCRIPTS_DIR=/home/romain/.gemini/antigravity/brain .venv/bin/python scripts/agent_token_report.py --conv <current_conv_id> --format markdown`).
-5. Re-run `pnpm site:sync && pnpm site:check`, verify clean `git status` (`0` `.coverage*` / `coverage.xml` residue), and commit cleanly (**no push**).
+4. Complete TLR `§3` (`status: done`, tick all `§2` checkboxes, record honest `diff-cover` / Tier-1 / `mutmut` / `budget` in `§3.2`, `Test Delta` + runtime/containers in `§3.3`, empirical telemetry + test-efficiency KPIs in `§3.4` via `ORCIA_TRANSCRIPTS_DIR=/home/romain/.gemini/antigravity/brain .venv/bin/python scripts/agent_token_report.py --conv <current_conv_id> --format markdown`, and pre/post Architect verdicts in `§3.5`).
+5. Re-run `pnpm site:sync && pnpm site:check`, verify clean `git status` (`0` `.coverage*`, `coverage.xml`, `mutants/`, or `apps/api/mutants/` residue), and commit cleanly (**no push**).

@@ -2,5 +2,5 @@
 
 [workflow]
 persistent_facts = [
-  "SM/Sprint delegation: never read application source code directly when preparing or slicing a story. Delegate technical inspection to `bmad-scout` (`flash`), architecture/ADR validation to `bmad-architect-worker` (`pro`), and ready-story implementation to `bmad-dev-worker` (`flash`).",
+  "SM/Sprint delegation: never read application source code directly when preparing or slicing a story. Delegate technical inspection and canonical test-reuse inventory to `bmad-scout` (`flash`), architecture/ADR and pre-impl Anti-Bloat Test Delta validation to `bmad-architect-worker` (`pro`), and ready-story implementation to `bmad-dev-worker` (`flash`).",
 ]

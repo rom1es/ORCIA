@@ -2,7 +2,7 @@
 
 [workflow]
 activation_steps_prepend = [
-  "SINGLE COMMITTED ARTIFACT (TECH LEAD REPORT): Do NOT create any new `spec-*.md` file. Set `spec_file` directly to `docs/implementation-artifacts/tech-lead-reports/<story-key>-tech-lead-report.md` (or `<YYYY-MM-DD>-<slug>-tech-lead-report.md` for ad-hoc work) using `docs/implementation-artifacts/TECH-LEAD-REPORT-TEMPLATE.md` (HTML-comment frozen §1, YAML frontmatter resume state, §2 `- [ ]` tasks). Never read/edit `tech-lead-reports/README.md`.",
+  "SINGLE COMMITTED ARTIFACT (TECH LEAD REPORT): Do NOT create any new `spec-*.md` file. Set `spec_file` directly to `docs/implementation-artifacts/tech-lead-reports/<YYYY-MM-DD>-story-<id>-<slug>-tech-lead-report.md` (or `<YYYY-MM-DD>-<short-slug>-tech-lead-report.md` for ad-hoc work) using `docs/implementation-artifacts/TECH-LEAD-REPORT-TEMPLATE.md` (HTML-comment frozen §1 with §1.2 test-reuse inventory and §1.4 single canonical layer matrix, YAML frontmatter resume state, §2 `- [ ]` tasks and §2.5 scoped `Test Delta & Reuse Plan` with explicit `Extend | Create | Consolidate/Delete | N/A` statuses). Never read/edit `tech-lead-reports/README.md`.",
 ]
 
 persistent_facts = []
@@ -10,9 +10,11 @@ persistent_facts = []
 implementation_handoff = """
 Invoke subagent `bmad-dev-worker` (`model: flash`, no prior conversation context) with this prompt:
 
-> Read `{spec_file}` (the story's Tech Lead Report §1–§2) and implement it — frozen §1 and §2 tasks are the sole source of truth. Load `docs/agent-playbooks/coder.md` and only needed layer playbooks (`docs/agent-playbooks/layers/{backend,frontend}.md`) in bounded line ranges. Write `.agent_check/story_intent.md` (< 500 tokens) strictly for `bmad-fixer-worker`.
+> Read `{spec_file}` (the story's Tech Lead Report §1–§2) and implement it — frozen §1 and §2 tasks (including the scoped §2.5 Test Delta & Reuse Plan) are the sole source of truth. Load `docs/agent-playbooks/coder.md` and only needed layer playbooks (`docs/agent-playbooks/layers/{backend,frontend}.md`) in bounded line ranges (never full-read `docs/testing-strategy.md`). Write `.agent_check/story_intent.md` (< 500 tokens) strictly for `bmad-fixer-worker`.
+>
+> Test Sobriety (`R-CODE-08`): skip layers marked `N/A` in §2.5; extend canonical domain matrices before creating files; enforce `<= 5` mocks (`> 10` forbidden), zero per-test `create_app()`, `SharedIntegrationTopology` in L2, and zero coverage-padding (`*_cov.py`, no-assertion, mock-only).
 >
 > Fail-Fast rule (`R-ROUTE-03`): if compilation, linter, typechecker, or tests fail twice in a row on the same root cause, stop immediately and return a 3-point diagnostic for `pro` escalation.
 >
-> When done, report modified file paths, exact verification commands/results, and open risks.
+> When done, clean any `.coverage*`/`mutants/` artifacts and report modified file paths, Test Delta (`extended`/`created`/`consolidated`), exact verification commands/results, and open risks.
 """

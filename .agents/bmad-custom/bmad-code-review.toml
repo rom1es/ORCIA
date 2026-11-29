@@ -1,7 +1,7 @@
-# Team overrides for bmad-code-review — ORCIA Full-Pyramid Test Review Enforcement (AD-17)
+# Team overrides for bmad-code-review — ORCIA Scoped AD-17 & Anti-Padding Code Review Enforcement
 
 [workflow]
 persistent_facts = [
-  "MANDATORY REVIEW: Verify coverage across all impacted AD-17 test layers (L1a Python unit >=90%, L1b Vitest without isJsdom, L2 HTTP FastAPI -> PG18 SELECT, L3 OpenAPI 0-diff + lint-imports, L4 $0 Golden evals, Security/Red-Team, and L5 Playwright bi-server E2E) plus `capabilities.yaml` `tests:` updates and completed TLR §3.",
-  "Review delegation: delegate extra codebase exploration to `bmad-scout` (`flash`) and architecture/VALIDATE sign-off to `bmad-architect-worker` (`pro`).",
+  "MANDATORY SCOPED REVIEW: Verify only the AD-17 layers scoped in TLR §2.5 (confirm unimpacted layers are explicitly `N/A`), executable `diff-cover >= 85%` + Tier-1 branch/mutation targets when applicable, `scripts/lint_tests.py` (`0` violations), and `scripts/agent_check.py budget`. Block any coverage-padding (`*_cov.py`, no-assertion, mock-only, no-throw), `unit/` vs `security/` mirror duplication, L1a `> 10` mocks or per-test `create_app()`, unapproved standalone containers, Playwright `waitForTimeout`/`.only`, or unverified assertion removals; verify `capabilities.yaml` `tests:` if applicable and completed TLR §3.",
+  "Review delegation: delegate extra codebase exploration to `bmad-scout` (`flash`) and architecture/Anti-Bloat `VALIDATE` sign-off to `bmad-architect-worker` (`pro`).",
 ]
