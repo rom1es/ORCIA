@@ -29,7 +29,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 async def test_story_10_4_folders_shares_and_redis_turn_lock_pg18_redis() -> None:
     """Verify `0025_story_10_4` PG18 tables and real Redis `SET lock:thread:<id> NX EX 60`."""
     with (
-        RedisContainer("redis:7.4-alpine") as redis_container,
+        RedisContainer("redis:7.4.2-alpine") as redis_container,
         PostgresContainer("pgvector/pgvector:pg18") as pg_container,
     ):
         r_client = redis.Redis(

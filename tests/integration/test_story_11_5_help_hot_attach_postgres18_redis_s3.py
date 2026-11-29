@@ -61,7 +61,7 @@ async def test_story_11_5_help_hot_attach_pg18_redis_and_s3_cas(tmp_path: Path) 
 
     try:
         with (
-            RedisContainer("redis:7.4-alpine") as redis_container,
+            RedisContainer("redis:7.4.2-alpine") as redis_container,
             PostgresContainer("pgvector/pgvector:pg18") as pg_container,
             DockerContainer("minio/minio:RELEASE.2025-02-28T09-55-16Z")
             .with_env("MINIO_ROOT_USER", "orcia_minio")

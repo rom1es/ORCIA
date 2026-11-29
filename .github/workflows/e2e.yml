@@ -1,13 +1,9 @@
 name: e2e
 
-# TEST-01b — E2E Playwright bi-serveur shardé (FastAPI + Vite + PostgreSQL 18 / Redis 7.4 éphémères).
-# La pile est démarrée par `apps/web/playwright.config.ts` (infra/scripts/e2e/e2e_stack.py) via
-# testcontainers : le runner doit disposer de Docker (présent sur ubuntu-latest).
-
+# Reusable sharded Playwright E2E workflow (invoked by ci.yml on PR/push, or manually via workflow_dispatch).
 on:
-  pull_request:
-  push:
-    branches: [main]
+  workflow_call:
+  workflow_dispatch:
 
 concurrency:
   group: e2e-${{ github.ref }}
@@ -47,7 +43,7 @@ jobs:
       - name: Pré-chargement des images de la pile éphémère
         run: |
           docker pull pgvector/pgvector:pg18
-          docker pull redis:7.4-alpine
+          docker pull redis:7.4.2-alpine
 
       - name: Tests E2E Playwright (shard ${{ matrix.shard }}, --retries=0)
         env:

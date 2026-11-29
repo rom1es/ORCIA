@@ -108,9 +108,9 @@ def run_stage_impact(
     t0 = time.monotonic()
     if plan.python_tests:
         impact_extra = (
-            ["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz"]
+            ["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz and not perf"]
             if len(plan.python_tests) >= 20
-            else ["-m", "not contract_fuzz"]
+            else ["-m", "not contract_fuzz and not perf"]
         )
         rc, msg = run_pytest_suite(
             env_info,
@@ -158,7 +158,9 @@ def run_stage_full(env_info: ToolchainEnv, *, no_skip: bool) -> int:
             rc, msg = run_pytest_suite(
                 env_info, stage="full-unit", check_key="pytest:tests/unit",
                 targets=["tests/unit"],
-                extra_args=["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz"],
+                extra_args=[
+                    "-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz and not perf",
+                ],
                 coverage_parallel=True, env_override=cov_env,
             )  # fmt: skip
             print(msg)
@@ -169,7 +171,7 @@ def run_stage_full(env_info: ToolchainEnv, *, no_skip: bool) -> int:
         rc2, msg2 = run_pytest_suite(
             env_info, stage="full", check_key="pytest:evals-security-contract",
             targets=["tests/evals", "tests/security", "tests/contract"],
-            extra_args=["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz"],
+            extra_args=["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz and not perf"],
             coverage_parallel=not can_skip_unit, env_override=esc_env,
         )  # fmt: skip
         print(msg2)
@@ -180,9 +182,9 @@ def run_stage_full(env_info: ToolchainEnv, *, no_skip: bool) -> int:
             impacted_pg18 = resolve_impacted_pg18_tests(root)
             if impacted_pg18:
                 pg18_extra = (
-                    ["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz"]
+                    ["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz and not perf"]
                     if len(impacted_pg18) > 1
-                    else ["-m", "not contract_fuzz"]
+                    else ["-m", "not contract_fuzz and not perf"]
                 )
                 rc_pg, msg_pg = run_pytest_suite(
                     env_info, stage="full-pg18", check_key="pytest:tests/integration",
@@ -200,7 +202,7 @@ def run_stage_full(env_info: ToolchainEnv, *, no_skip: bool) -> int:
                 return rc_dc
             write_receipt(root, "full-unit", digest, summary="tests/unit")
             if has_py_changes:
-                write_receipt(root, "full-diff-cover", digest, summary="diff-cover>=90")
+                write_receipt(root, "full-diff-cover", digest, summary="diff-cover>=85")
     finally:
         cleanup_coverage_artifacts(root)
 

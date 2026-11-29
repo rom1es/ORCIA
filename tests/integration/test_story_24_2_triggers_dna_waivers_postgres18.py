@@ -56,7 +56,7 @@ def infra_urls() -> Iterator[tuple[str, str]]:
         PostgresContainer(
             "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
         ) as pg,
-        RedisContainer("redis:7.4-alpine") as redis_box,
+        RedisContainer("redis:7.4.2-alpine") as redis_box,
     ):
         pg_url = (
             f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"

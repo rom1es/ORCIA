@@ -112,6 +112,7 @@ def run_vitest_suite(
     """Execute Vitest (`related` when `files` given, else full `run`) with JSON failure digest."""
     root = env_info.repo_root
     sub_env = env_info.subprocess_env()
+    sub_env.setdefault("DEBUG_PRINT_LIMIT", "1000")
     with tempfile.NamedTemporaryFile(suffix=".json", delete=False) as tmp_json:
         json_path = Path(tmp_json.name)
     try:

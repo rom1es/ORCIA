@@ -52,7 +52,7 @@ def e2e_infra_urls() -> Iterator[tuple[str, str]]:
             password=DB_PASSWORD,
             dbname=DB_NAME,
         ) as pg,
-        RedisContainer("redis:7.4-alpine") as redis_box,
+        RedisContainer("redis:7.4.2-alpine") as redis_box,
     ):
         pg_port = int(pg.get_exposed_port(5432))
         assert pg_port not in (5432, 5433)

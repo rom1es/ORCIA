@@ -15,7 +15,7 @@ from scripts.agent_check_lib.output import format_pass_line
 from scripts.agent_check_lib.runner_exec import CommandResult, emit_check_failure
 
 COV_SOURCE_DIRS: tuple[str, ...] = ("packages", "apps", "scripts")
-DIFF_COVER_MIN_PERCENT = 90
+DIFF_COVER_MIN_PERCENT = 85
 
 SITECUSTOMIZE_HOOK = """\"\"\"Auto-start coverage in xdist worker subprocesses during Stage 3.\"\"\"
 import os

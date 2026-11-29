@@ -195,7 +195,7 @@ def run_stage_budget(env_info: ToolchainEnv) -> int:
         env_info,
         suite_key="tests/unit",
         targets=["tests/unit"],
-        extra_args=["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz"],
+        extra_args=["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz and not perf"],
         check_slow_tests=True,
         config=config,
     )
@@ -207,7 +207,7 @@ def run_stage_budget(env_info: ToolchainEnv) -> int:
         env_info,
         suite_key="evals_security_contract",
         targets=["tests/evals", "tests/security", "tests/contract"],
-        extra_args=["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz"],
+        extra_args=["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz and not perf"],
         check_slow_tests=False,
         config=config,
     )

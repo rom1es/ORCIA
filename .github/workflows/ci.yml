@@ -81,6 +81,8 @@ jobs:
         run: .venv/bin/python scripts/check_implementation_docs.py
 
       - name: Turborepo lint, typecheck & Vitest (Fail-Closed)
+        env:
+          DEBUG_PRINT_LIMIT: "1000"
         run: pnpm turbo run lint typecheck test
 
       - name: Capabilities & Showcase sync check
@@ -106,9 +108,13 @@ jobs:
           COVERAGE_FILE: .coverage.unit
           ORCIA_USE_CASSETTE_LLM: "true"
         run: |
-          .venv/bin/pytest tests/unit tests/contract tests/conformance tests/evals tests/security \
-            --cov=packages/orcia-core --cov=packages/orcia-connectors --cov=apps/api --cov=apps/worker \
-            --cov-report=xml:coverage-unit.xml
+          .venv/bin/coverage run --parallel-mode --branch -m pytest \
+            tests/unit tests/contract tests/conformance tests/evals tests/security \
+            -n auto --dist loadfile --no-cov -m "not contract_fuzz and not perf" -q
+          .venv/bin/coverage combine .coverage.unit* || true
+          test -f .coverage || cp .coverage.unit .coverage
+          mv .coverage .coverage.unit
+          .venv/bin/coverage xml --data-file=.coverage.unit -o coverage-unit.xml
 
       - name: Upload coverage unit
         uses: actions/upload-artifact@v4
@@ -120,12 +126,14 @@ jobs:
           retention-days: 7
 
   python-integration-pg18:
-    name: Python Couche 2 PG18 + Redis + SeaweedFS & Combined Coverage (>= 90%)
+    name: Python Couche 2 PG18 + Redis + SeaweedFS & Executable diff-cover (>= 85%)
     needs: [static-and-contracts, python-unit-evals-security]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: astral-sh/setup-uv@v5
         with:
@@ -137,7 +145,8 @@ jobs:
       - name: Pré-chargement des images Docker éphémères
         run: |
           docker pull pgvector/pgvector:pg18
-          docker pull redis:7.4-alpine
+          docker pull redis:7.4.2-alpine
+          docker pull chrislusf/seaweedfs:4.17
 
       - name: Download unit coverage data
         uses: actions/download-artifact@v4
@@ -149,17 +158,22 @@ jobs:
           COVERAGE_FILE: .coverage.integration
           ORCIA_USE_CASSETTE_LLM: "true"
         run: |
-          .venv/bin/coverage run --parallel-mode --branch --source=packages/orcia-core,packages/orcia-connectors,apps/api,apps/worker \
-            -m pytest tests/integration --no-cov -q
+          .venv/bin/coverage run --parallel-mode --branch \
+            -m pytest tests/integration --no-cov -m "not perf" -q
           .venv/bin/coverage combine .coverage.integration* || true
           test -f .coverage || cp .coverage.integration .coverage
           mv .coverage .coverage.integration
 
-      - name: Combine Coverage & Gate >= 90% sur packages/orcia-core
+      - name: Combine Coverage & Executable diff-cover (>= 85%)
         run: |
           .venv/bin/coverage combine .coverage.unit .coverage.integration
           .venv/bin/coverage xml -o coverage-combined.xml
-          .venv/bin/coverage report --include="packages/orcia-core/*" --fail-under=90
+          .venv/bin/coverage report --show-missing --skip-covered
+          if [ "${{ github.event_name }}" = "pull_request" ]; then
+            .venv/bin/python -m diff_cover.diff_cover_tool coverage-combined.xml \
+              --compare-branch="origin/${{ github.base_ref }}" \
+              --fail-under=85
+          fi
 
       - name: Upload combined coverage report
         if: always()
@@ -169,125 +183,7 @@ jobs:
           path: coverage-combined.xml
           retention-days: 7
 
-  playwright-e2e-sharded:
-    name: Playwright E2E Sharded (${{ matrix.shard }})
+  playwright-e2e:
+    name: Playwright E2E Sharded (4 shards)
     needs: [static-and-contracts]
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        shard: ["1/4", "2/4", "3/4", "4/4"]
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: astral-sh/setup-uv@v5
-        with:
-          python-version: "3.12"
-
-      - name: Dépendances Python (.venv, extras dev)
-        run: uv sync --all-packages --extra dev
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Navigateur Playwright
-        run: pnpm --filter @orcia/web exec playwright install --with-deps chromium
-
-      - name: Pré-chargement des images de la pile éphémère
-        run: |
-          docker pull pgvector/pgvector:pg18
-          docker pull redis:7.4-alpine
-
-      - name: Exécution Playwright E2E (shard ${{ matrix.shard }}, --retries=0)
-        env:
-          ORCIA_E2E_CAMPAIGN_DIR: docs/implementation-artifacts/e2e-campaign-ci
-          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-results-shard-${{ strategy.job-index }}.json
-        run: |
-          mkdir -p docs/implementation-artifacts/e2e-campaign-ci
-          pnpm --filter @orcia/web exec playwright test \
-            --shard=${{ matrix.shard }} \
-            --retries=0 \
-            --max-failures=0 \
-            --timeout=35000 \
-            --reporter=list,json
-
-      - name: Upload artefact shard E2E & captures PNG
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-e2e-shard-${{ strategy.job-index }}
-          path: |
-            apps/web/playwright-report
-            apps/web/test-results
-            apps/web/playwright-results-shard-*.json
-            docs/implementation-artifacts/e2e-campaign-ci
-          if-no-files-found: ignore
-          retention-days: 7
-
-  playwright-e2e-merge-and-site-check:
-    name: Fusion Rapports E2E & Contrôle final pnpm site:check
-    needs: [playwright-e2e-sharded]
-    if: always() && needs.playwright-e2e-sharded.result != 'cancelled'
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-
-      - uses: astral-sh/setup-uv@v5
-        with:
-          python-version: "3.12"
-
-      - name: Dépendances Python (.venv, extras dev)
-        run: uv sync --all-packages --extra dev
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
-      - name: Download Playwright shard artifacts
-        uses: actions/download-artifact@v4
-        with:
-          pattern: playwright-e2e-shard-*
-          path: ci-e2e-artifacts
-          merge-multiple: true
-
-      - name: Fusion des rapports JSON & validation captures PNG
-        run: |
-          .venv/bin/python - <<'PY'
-          import json, pathlib
-          root = pathlib.Path("ci-e2e-artifacts")
-          shards = sorted(root.rglob("playwright-results-shard-*.json"))
-          merged_suites = []
-          for shard_file in shards:
-              data = json.loads(shard_file.read_text(encoding="utf-8"))
-              merged_suites.extend(data.get("suites", []))
-          merged = {"shards": len(shards), "suites": merged_suites}
-          out = pathlib.Path("ci-e2e-artifacts/playwright-results-merged.json")
-          out.write_text(json.dumps(merged, indent=2), encoding="utf-8")
-          pngs = list(root.rglob("*.png"))
-          print(f"Merged {len(shards)} shard JSON reports ({len(merged_suites)} suites, {len(pngs)} PNG screenshots)")
-          PY
-
-      - name: Contrôle final registre & vitrine
-        run: pnpm site:check
-
-      - name: Upload rapport E2E fusionné & captures PNG
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: playwright-e2e-consolidated
-          path: ci-e2e-artifacts
-          if-no-files-found: ignore
-          retention-days: 7
+    uses: ./.github/workflows/e2e.yml

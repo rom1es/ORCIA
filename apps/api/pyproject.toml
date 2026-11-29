@@ -24,3 +24,16 @@ dependencies = [
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.mutmut]
+source_paths = ["src"]
+only_mutate = [
+    "src/orcia_api/routers/_assistant_turn_locale_messages.py",
+    "src/orcia_api/routers/_workflows_helpers.py",
+    "src/orcia_api/routers/_assistant_prompt_sanitization.py",
+    "src/orcia_api/routers/_workspace_packs_guards.py",
+]
+also_copy = ["../../packages", "../../tests", "../../scripts", "../../packs"]
+pytest_add_cli_args = ["-q", "--no-cov", "-c", "../../pyproject.toml"]
+max_stack_depth = 8
+mutate_only_covered_lines = true

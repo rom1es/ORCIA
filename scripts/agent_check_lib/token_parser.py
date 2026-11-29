@@ -11,9 +11,17 @@ from pathlib import Path
 from typing import Any
 
 TEST_CMD_RE = re.compile(
-    r"\b(agent_check\.py|pytest|vitest|ruff|mypy|lint-imports|playwright|turbo|site:check|coverage|lint_spine\.py)\b"
+    r"\b(agent_check\.py|pytest|vitest|ruff|mypy|lint-imports|playwright|turbo|"
+    r"site:check|coverage|lint_spine\.py|lint_tests\.py|mutmut)\b"
 )
 GEN_PATH_RE = re.compile(r"(?:^|/)(?:generated/|openapi\.json$|pnpm-lock\.yaml$|uv\.lock$)")
+R_READ_02_PATH_RE = re.compile(
+    r"(?:^|/)(?:generated/|openapi\.json$|pnpm-lock\.yaml$|uv\.lock$|"
+    r"epics\.md$|architecture\.md$|docs/testing-strategy\.md$|"
+    r"tech-lead-reports/README\.md$|sprint-status-epics-01-32-archive\.yaml$|"
+    r"capabilities\.yaml$)"
+)
+PARENT_SENDER_RE = re.compile(r"\bsender=([0-9a-fA-F-]{8,})(?=\s|$)")
 WRITE_TOOLS = frozenset(
     (
         "write_file",
@@ -38,13 +46,15 @@ ACT_ORDER = (
     "manage_task",
     "other_tool",
 )
+TEST_ACTIVITIES = frozenset({"run_test_or_check", "write_test", "read_test"})
 
 
 @dataclass(slots=True)
 class ConversationStats:
-    """Aggregated token and activity metrics for one conversation transcript."""
+    """Aggregated token, model, and activity metrics for one conversation transcript."""
 
     conv_id: str
+    parent_conv_id: str | None = None
     turns: int = 0
     fresh_input_tokens: int = 0
     cached_input_tokens: int = 0
@@ -52,18 +62,76 @@ class ConversationStats:
     total_read_file_calls: int = 0
     duplicate_read_file_calls: int = 0
     generated_full_read_count: int = 0
+    r_read_02_full_read_count: int = 0
     activity_turns: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     activity_input_tokens: dict[str, int] = field(default_factory=lambda: defaultdict(int))
+    model_turns: dict[str, int] = field(default_factory=lambda: defaultdict(int))
+    model_fresh_input_tokens: dict[str, int] = field(default_factory=lambda: defaultdict(int))
+    model_cached_input_tokens: dict[str, int] = field(default_factory=lambda: defaultdict(int))
+    model_output_tokens: dict[str, int] = field(default_factory=lambda: defaultdict(int))
 
 
 def _first_val(mapping: dict[str, Any], *keys: str) -> Any:
     return next((mapping[k] for k in keys if mapping.get(k) is not None), None)
 
 
+def _conv_id_from_path(jsonl_path: Path) -> str:
+    return jsonl_path.parent.name if jsonl_path.stem.startswith("transcript") else jsonl_path.stem
+
+
+def _read_head_lines(path: Path, max_lines: int = 5) -> list[str]:
+    lines: list[str] = []
+    with path.open("r", encoding="utf-8", errors="replace") as fh:
+        for _ in range(max_lines):
+            line = fh.readline()
+            if not line:
+                break
+            lines.append(line.rstrip("\r\n"))
+    return lines
+
+
+def _extract_parent_from_text(text: str, own_conv_id: str) -> str | None:
+    match = PARENT_SENDER_RE.search(text)
+    if not match:
+        return None
+    sender_id = match.group(1)
+    return sender_id if sender_id != own_conv_id else None
+
+
+def _extract_parent_from_head(path: Path) -> str | None:
+    own_id = _conv_id_from_path(path)
+    for line_idx, raw in enumerate(_read_head_lines(path, max_lines=3)):
+        if not raw.strip():
+            continue
+        try:
+            rec = json.loads(raw)
+        except json.JSONDecodeError:
+            continue
+        if (
+            isinstance(rec, dict)
+            and rec.get("type") == "SYSTEM_MESSAGE"
+            and rec.get("step_index", line_idx) == 0
+        ):
+            parent = _extract_parent_from_text(str(rec.get("content") or ""), own_id)
+            if parent:
+                return parent
+    return None
+
+
 def _is_test_path(path_str: str) -> bool:
     norm = path_str.replace("\\", "/")
     return any(x in f"/{norm}" for x in ("/tests/", "/__tests__/", ".test.", ".spec.")) or (
         Path(norm).name.startswith("test_")
+    )
+
+
+def _is_docs_path(path_str: str) -> bool:
+    norm = path_str.replace("\\", "/")
+    return (
+        norm.startswith("docs/")
+        or "/docs/" in norm
+        or "/.agents/" in f"/{norm}"
+        or Path(norm).name in {"AGENTS.md", "CLAUDE.md"}
     )
 
 
@@ -160,7 +228,7 @@ def _classify_call(name: str, args: dict[str, Any]) -> str:
         prefix = "read" if low in READ_TOOLS else "write"
         if _is_test_path(path_val):
             return f"{prefix}_test"
-        return f"{prefix}_docs" if path_val.startswith("docs/") else f"{prefix}_src"
+        return f"{prefix}_docs" if _is_docs_path(path_val) else f"{prefix}_src"
     if low in {"run_command", "bash", "shell"}:
         cmd = str(_first_val(args, "CommandLine", "command") or "")
         return "run_test_or_check" if TEST_CMD_RE.search(cmd) else "shell_explore"
@@ -179,41 +247,75 @@ def _is_llm_turn_record(rec: dict[str, Any]) -> bool:
 
 
 def analyze_transcript(jsonl_path: Path) -> ConversationStats:
-    """Parse one JSONL transcript into token, activity, and read-discipline counters."""
-    cid = jsonl_path.parent.name if jsonl_path.stem.startswith("transcript") else jsonl_path.stem
+    """Parse one JSONL transcript into token, model, activity, and read-discipline counters."""
+    cid = _conv_id_from_path(jsonl_path)
     stats = ConversationStats(conv_id=cid)
     seen: dict[str, list[tuple[int | None, int | None]]] = defaultdict(list)
 
-    for raw in jsonl_path.read_text(encoding="utf-8", errors="replace").splitlines():
+    for line_idx, raw in enumerate(
+        jsonl_path.read_text(encoding="utf-8", errors="replace").splitlines()
+    ):
         if not raw.strip():
             continue
         try:
             rec = json.loads(raw)
         except json.JSONDecodeError:
             continue
-        if not isinstance(rec, dict) or not _is_llm_turn_record(rec):
+        if not isinstance(rec, dict):
+            continue
+        if (
+            stats.parent_conv_id is None
+            and rec.get("type") == "SYSTEM_MESSAGE"
+            and rec.get("step_index", line_idx) == 0
+        ):
+            stats.parent_conv_id = _extract_parent_from_text(str(rec.get("content") or ""), cid)
+        if not _is_llm_turn_record(rec):
             continue
         stats.turns += 1
         fresh, cached, output = extract_tokens(rec)
         stats.fresh_input_tokens += fresh
         stats.cached_input_tokens += cached
         stats.output_tokens += output
+        model = str(_first_val(rec, "model", "model_name", "modelVersion") or "unknown").strip()
+        stats.model_turns[model] += 1
+        stats.model_fresh_input_tokens[model] += fresh
+        stats.model_cached_input_tokens[model] += cached
+        stats.model_output_tokens[model] += output
         turn_acts: set[str] = set()
         for name, args in extract_tool_calls(rec):
             turn_acts.add(_classify_call(name, args))
             if name.lower() in READ_TOOLS:
                 p, s, e = _read_path_and_range(args)
                 if p:
+                    norm_p = p.replace("\\", "/")
                     stats.total_read_file_calls += 1
-                    stats.duplicate_read_file_calls += int(_is_dup_read(seen, p, s, e))
-                    seen[p].append((s, e))
+                    stats.duplicate_read_file_calls += int(_is_dup_read(seen, norm_p, s, e))
+                    seen[norm_p].append((s, e))
+                    is_full = s is None and e is None
                     stats.generated_full_read_count += int(
-                        bool(GEN_PATH_RE.search(p)) and s is None and e is None
+                        is_full and bool(GEN_PATH_RE.search(norm_p))
+                    )
+                    stats.r_read_02_full_read_count += int(
+                        is_full and bool(R_READ_02_PATH_RE.search(norm_p))
                     )
         primary = next((a for a in ACT_ORDER if a in turn_acts), "no_tool_turn")
         stats.activity_turns[primary] += 1
         stats.activity_input_tokens[primary] += fresh + cached
     return stats
+
+
+def _canonical_transcripts(tdir: Path) -> list[Path]:
+    by_parent: dict[Path, dict[str, Path]] = defaultdict(dict)
+    for cand in sorted(tdir.rglob("*.jsonl")):
+        if "chunks" in cand.parts:
+            continue
+        by_parent[cand.parent][cand.name] = cand
+    selected: list[Path] = []
+    for parent in sorted(by_parent):
+        names = by_parent[parent]
+        pick = names.get("transcript_full.jsonl") or names.get("transcript.jsonl")
+        selected.extend([pick] if pick else names.values())
+    return selected
 
 
 def _matches(path: Path, *, story: str | None, convs: list[str]) -> bool:
@@ -225,26 +327,38 @@ def _matches(path: Path, *, story: str | None, convs: list[str]) -> bool:
     low = story.lower()
     if low in posix.lower():
         return True
-    head = "\n".join(path.read_text(encoding="utf-8", errors="replace").splitlines()[:5])
+    head = "\n".join(_read_head_lines(path, max_lines=5))
     return low in head.lower()
 
 
 def discover_transcript_files(
-    tdir: Path, *, story: str | None = None, convs: list[str] | None = None
+    tdir: Path,
+    *,
+    story: str | None = None,
+    convs: list[str] | None = None,
+    include_subagents: bool = True,
 ) -> list[Path]:
-    """Locate one canonical transcript JSONL per conversation (skipping `chunks/` shards)."""
+    """Locate canonical transcript JSONLs, optionally expanding spawned subagent transcripts."""
     if not tdir.is_dir():
         return []
     conv_filters = [c for c in (convs or []) if c]
-    by_parent: dict[Path, dict[str, Path]] = defaultdict(dict)
-    for cand in sorted(tdir.rglob("*.jsonl")):
-        if "chunks" in cand.parts:
-            continue
-        if _matches(cand, story=story, convs=conv_filters):
-            by_parent[cand.parent][cand.name] = cand
-    selected: list[Path] = []
-    for parent in sorted(by_parent):
-        names = by_parent[parent]
-        pick = names.get("transcript_full.jsonl") or names.get("transcript.jsonl")
-        selected.extend([pick] if pick else names.values())
-    return selected
+    canonical = _canonical_transcripts(tdir)
+    matched = [p for p in canonical if _matches(p, story=story, convs=conv_filters)]
+    if not include_subagents or (not conv_filters and not story):
+        return matched
+
+    parent_map = {p: _extract_parent_from_head(p) for p in canonical}
+    known_ids = set(conv_filters) | {_conv_id_from_path(p) for p in matched}
+    matched_set = set(matched)
+    changed = True
+    while changed:
+        changed = False
+        for cand in canonical:
+            if cand in matched_set:
+                continue
+            parent_id = parent_map.get(cand)
+            if parent_id and any(k == parent_id or k in parent_id for k in known_ids):
+                matched_set.add(cand)
+                known_ids.add(_conv_id_from_path(cand))
+                changed = True
+    return [p for p in canonical if p in matched_set]

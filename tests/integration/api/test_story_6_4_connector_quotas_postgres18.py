@@ -1,6 +1,6 @@
 """Story 6.4 — Integration Tests for Remote Connector Quotas & Isolation on PostgreSQL 18.
 
-Verifies against real `pgvector/pgvector:pg18` + `redis:7.4-alpine` (`AD-17 Layer 2`):
+Verifies against real `pgvector/pgvector:pg18` + `redis:7.4.2-alpine` (`AD-17 Layer 2`):
 1. Alembic migration 20261116_0604 creates `finops_connector_quotas` cleanly on PostgreSQL 18.
 2. PUT `/api/v1/finops/connectors/{connector_key}/quota` persists configuration in PG18 (`SELECT`).
 3. `ConnectorInvoker.invoke_async` with `SqlConnectorQuotaGuardService` + `RemoteUsageSanitizer`:
@@ -85,7 +85,7 @@ class _DummyMcpConnector(ConnectorPort):
 @pytest.fixture(scope="module")
 def infra_urls() -> Iterator[tuple[str, int]]:
     with (
-        RedisContainer("redis:7.4-alpine") as redis_c,
+        RedisContainer("redis:7.4.2-alpine") as redis_c,
         PostgresContainer(
             "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
         ) as pg,

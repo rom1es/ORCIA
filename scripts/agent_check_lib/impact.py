@@ -20,9 +20,13 @@ DEFAULT_ALWAYS_RUN_AUDITS: tuple[str, ...] = (
 
 BARREL_HUB_MODULES: frozenset[str] = frozenset(
     {
+        "orcia_kernel",
+        "orcia_core",
+        "orcia_connectors",
         "orcia_api",
         "orcia_api.main",
         "orcia_api._router_registry",
+        "orcia_api.routers",
         "orcia_api.dependencies",
         "orcia_api.dependencies._lazy_exports",
         "orcia_core.bootstrap",
@@ -169,6 +173,10 @@ def _is_integration_test_rel(rel: str) -> bool:
     )
 
 
+def _is_public_router_rel(rel: str) -> bool:
+    return _is_router_rel(rel) and not Path(rel).name.startswith("_")
+
+
 def _is_router_rel(rel: str) -> bool:
     return "/routers/" in rel or rel.endswith("_router.py")
 
@@ -254,6 +262,12 @@ def select_impacted_targets(
                 and importer not in seed_set
                 and not allow_main_hub
             ):
+                continue
+            if rel and _is_public_router_rel(rel) and importer not in seed_set:
+                for test_imp in sorted(reverse_graph.get(importer, ())):
+                    trel = module_to_rel.get(test_imp, "")
+                    if trel and (_is_unit_or_fast_test_rel(trel) or _is_integration_test_rel(trel)):
+                        reasons[trel].append(f"reverse_import:{importer}")
                 continue
             if importer not in visited:
                 visited.add(importer)

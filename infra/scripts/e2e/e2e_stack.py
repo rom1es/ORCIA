@@ -30,7 +30,7 @@ from testcontainers.postgres import PostgresContainer  # noqa: E402
 from testcontainers.redis import RedisContainer  # noqa: E402
 
 PG_IMAGE = "pgvector/pgvector:pg18"
-REDIS_IMAGE = "redis:7.4-alpine"
+REDIS_IMAGE = "redis:7.4.2-alpine"
 E2E_DB_USER = "orcia"
 E2E_DB_PASSWORD = "orcia_e2e_pw"  # pragma: allowlist secret
 

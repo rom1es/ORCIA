@@ -29,7 +29,7 @@ REPO_ROOT = Path(__file__).resolve().parents[2]
 async def test_story_11_3_mcp_and_test_bench_pg18_redis() -> None:
     """Verify Story 11.3 PG18 Outbox audit events and sub-10ms Redis `pat_mcp_*` revocation."""
     with (
-        RedisContainer("redis:7.4-alpine") as redis_container,
+        RedisContainer("redis:7.4.2-alpine") as redis_container,
         PostgresContainer("pgvector/pgvector:pg18") as pg_container,
     ):
         r_client = redis.Redis(
