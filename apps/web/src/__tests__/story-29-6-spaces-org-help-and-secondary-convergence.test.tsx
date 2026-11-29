@@ -5,6 +5,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clearPlatformSetupStorage } from "../components/platformSetupStorageHelpers";
+import { clearLastVisitedWorkspaceId, setLastVisitedWorkspaceId } from "../components/sessionLastVisitedSpace";
 import { clearSavedActiveScopeId } from "../components/useShellContainerState";
 import { I18nProvider } from "../i18n";
 import { createOrciaQueryClient, createOrciaRouter } from "../router";
@@ -21,19 +22,10 @@ function seedAdminOrLeadState(options: { readonly role: "PLATFORM_ADMIN" | "TEAM
   const isAdmin = options.role === "PLATFORM_ADMIN";
   const email = isAdmin ? "admin296@orcia.test" : "lead296@orcia.test";
   const displayName = isAdmin ? "Admin 296" : "Lead 296";
-
   seedVitestPlatformSetupState(
     {
       org_units: [
-        {
-          id: BU_OPS_ID,
-          name: "Division Operations",
-          slug: "div-ops",
-          kind: "BU",
-          level: "BU",
-          parentId: null,
-          billingEnabled: true,
-        },
+        { id: BU_OPS_ID, name: "Division Operations", slug: "div-ops", kind: "BU", level: "BU", parentId: null, billingEnabled: true },
         {
           id: TEAM_CORE_ID,
           name: "Core Platform Team",
@@ -188,6 +180,7 @@ beforeEach(() => {
   resetVitestApiBackend();
   clearPlatformSetupStorage();
   clearSavedActiveScopeId();
+  clearLastVisitedWorkspaceId();
 });
 
 afterEach(() => {
@@ -197,44 +190,41 @@ afterEach(() => {
 });
 
 describe("Story 29.6 — Spaces, Organization, Help & Secondary Routes Convergence", () => {
-  it("converges Mes Espaces (/spaces) with unnumbered OrciaTabStrip, no Phase/switcher, and Tab 5 visibility in FR & EN", async () => {
+  it("converges Space Settings (/spaces) without 5-tab bar, gates Personal Space, and keeps Team visibility in FR & EN", async () => {
+    setLastVisitedWorkspaceId(WS_PERSONAL_ID);
     await mountAt("/spaces", "fr");
-    const header = await screen.findByTestId("workspaces-compact-header");
+    const header = await screen.findByTestId("space-settings-header");
     expect(header.className).toContain("orcia-ds-page-header");
-    expect(screen.getByTestId("workspaces-active-title").tagName.toLowerCase()).toBe("h1");
+    expect(screen.getByTestId("space-settings-header-title").tagName.toLowerCase()).toBe("h1");
+    expect(screen.getByTestId("space-settings-header-title").textContent).toBe("Paramètres");
     expect(screen.queryByTestId("workspaces-active-switcher-select")).toBeNull();
     expect(screen.queryByTestId(`workspace-card-phase-select-${WS_PERSONAL_ID}`)).toBeNull();
     expect(screen.queryByTestId(`workspace-phase-badge-${WS_PERSONAL_ID}`)).toBeNull();
     expect(screen.queryByTestId(`share-private-workspace-btn-${WS_PERSONAL_ID}`)).toBeNull();
+    expect(screen.queryByTestId("workspace-five-tabs-strip")).toBeNull();
+    expect(screen.getByTestId("workspace-personal-finops-notice")).toBeDefined();
 
-    const tabStrip = screen.getByTestId("workspace-five-tabs-strip");
-    expect(tabStrip.className).toContain("orcia-ds-tab-strip");
-    expect(screen.getByTestId("workspace-tab-OVERVIEW").textContent).toBe("Vue d'ensemble");
-    expect(screen.getByTestId("workspace-tab-DOCUMENTS_SOURCES").textContent).toContain("Documents & Sources");
-    expect(screen.getByTestId("workspace-tab-DELIVERABLES_ARTIFACTS").textContent).toBe("Livrables & Artefacts"); // pragma: allowlist secret
-    expect(screen.getByTestId("workspace-tab-GLOSSARY_RULES").textContent).toBe("Glossaire & Règles Métiers");
-    expect(screen.getByTestId("workspace-tab-MEMBERS_TEAM").textContent).toBe("Membres & Équipe");
-
-    // Switch to Team Space via Space Switcher popover and change visibility in Tab 5
+    // Switch to Team Space via Space Switcher popover and check Settings visibility selector
     fireEvent.click(screen.getByTestId("sidebar-space-switcher-trigger"));
     fireEvent.click(await screen.findByTestId(`space-switcher-option-${WS_TEAM_ID}`));
     await waitFor(() => {
-      expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Team Space 29.6");
+      expect(screen.getByTestId("topbar-breadcrumb-link-1").textContent).toBe("Team Space 29.6");
     });
-    fireEvent.click(screen.getByTestId("workspace-tab-MEMBERS_TEAM"));
     const visSelect = (await screen.findByTestId(`workspace-card-visibility-select-${WS_TEAM_ID}`)) as HTMLSelectElement;
     expect(visSelect.disabled).toBe(false);
-    fireEvent.change(visSelect, { target: { value: "CONFIDENTIAL_RESTRICTED" } });
-    await waitFor(() => {
-      expect(screen.getByTestId(`workspace-visibility-badge-${WS_TEAM_ID}`).textContent).toContain("Confidentiel");
-    });
+    expect(visSelect.value).toBe("STANDARD");
+    expect(Array.from(visSelect.options).map((o) => o.value)).not.toContain("CONFIDENTIAL_RESTRICTED");
 
     cleanup();
     vi.restoreAllMocks();
+    setLastVisitedWorkspaceId(WS_PERSONAL_ID);
     await mountAt("/spaces", "en");
-    await screen.findByTestId("workspace-five-tabs-strip");
-    expect(screen.getByTestId("workspace-tab-OVERVIEW").textContent).toBe("Overview");
-    expect(screen.getByTestId("workspace-tab-MEMBERS_TEAM").textContent).toBe("Members & Team");
+    await screen.findByTestId("space-settings-header");
+    expect(screen.getByTestId("space-settings-header-title").textContent).toBe("Settings");
+    expect(screen.getByTestId("workspace-personal-finops-notice")).toBeDefined();
+    expect(screen.queryByTestId("workspace-five-tabs-strip")).toBeNull();
+    expect(screen.queryByTestId("workspace-members-roster-card")).toBeNull();
+    expect(screen.queryByTestId("workspace-packs-tab-section")).toBeNull();
   });
 
   it("converges Mon Organisation (/organization) with header actions, no inline callout, distinct ancestor vs sibling badges, and hidden read-only buttons", async () => {

@@ -55,6 +55,15 @@ class BindWorkspacePackSlotsResponse(BaseModel):
     trace_id: str
 
 
+class MissingDatasourceSlotItem(BaseModel):
+    """Structured metadata for an unbound required datasource slot."""
+
+    slot_id: str
+    connector_scheme: str = ""
+    required: bool = True
+    label: str = ""
+
+
 class WorkspacePackItemResponse(BaseModel):
     """Workspace-visible pack summary with activation state, slots & missing required slots."""
 
@@ -78,6 +87,7 @@ class WorkspacePackItemResponse(BaseModel):
     declared_slots: list[PackSlotSpec] = Field(default_factory=list)
     slot_bindings: list[WorkspacePackSlotBindingItemResponse] = Field(default_factory=list)
     missing_slots: list[str] = Field(default_factory=list)
+    missing_datasource_slots: list[MissingDatasourceSlotItem] = Field(default_factory=list)
     readiness_ok: bool = True
 
 
@@ -96,6 +106,7 @@ class ActivateWorkspacePackRequest(BaseModel):
     version: str | None = Field(default=None, max_length=64)
     priority_order: int | None = Field(default=None, ge=1)
     slot_bindings: list[WorkspacePackSlotBindingInputSchema] = Field(default_factory=list)
+    allow_unbound: bool = True
 
 
 class ActivateWorkspacePackResponse(BaseModel):
@@ -109,6 +120,9 @@ class ActivateWorkspacePackResponse(BaseModel):
     priority_order: int
     is_active: bool = True
     activated_at_iso: str
+    readiness_ok: bool = True
+    missing_slots: list[str] = Field(default_factory=list)
+    missing_datasource_slots: list[MissingDatasourceSlotItem] = Field(default_factory=list)
     trace_id: str
 
 
@@ -190,6 +204,7 @@ __all__ = [
     "BindWorkspacePackSlotsRequest",
     "BindWorkspacePackSlotsResponse",
     "DeactivateWorkspacePackResponse",
+    "MissingDatasourceSlotItem",
     "PinnedPackManifestSchema",
     "ReorderWorkspacePacksRequest",
     "ReorderWorkspacePacksResponse",

@@ -160,7 +160,6 @@ export const WorkspaceFiveTabsAndExternalRebaseView: React.FC<
   const overviewStats: readonly { key: string; title: string; value: string | number }[] = [
     { key: "sources", title: labels.tabDocumentsSources, value: sources.length },
     { key: "glossary", title: labels.tabGlossaryRules, value: pendingGlossaryCandidatesCount },
-    { key: "waivers", title: labels.waiverSectionTitle, value: activeWaivers.length },
   ];
 
   const sharedWaiverProps = {

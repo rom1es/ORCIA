@@ -1,12 +1,7 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { InboxFeaturePanel } from "../features/inbox";
-import {
-  ensureZone4HelpOpen,
-  renderOrciaRoute,
-  renderShellModule,
-  resetShellTestState,
-} from "./setup/shellTestHelpers";
+import { ensureZone4HelpOpen, renderOrciaRoute, renderShellModule, resetShellTestState } from "./setup/shellTestHelpers";
 import { seedVitestPlatformSetupState } from "./vitest.setup";
 
 describe("@orcia/web Mon Assistant, Mes Agents, Mes Processus, and Help", () => {
@@ -64,12 +59,11 @@ describe("@orcia/web Mon Assistant, Mes Agents, Mes Processus, and Help", () => 
       },
       { email: "admin@orcia.fr", displayName: "Admin", roles: ["PLATFORM_ADMIN"] },
     );
-    const { router } = await renderOrciaRoute(`/spaces/${WS_ALPHA_ID}/settings`);
+    const { router } = await renderOrciaRoute(`/spaces/${WS_ALPHA_ID}/glossary`);
 
-    expect(await screen.findByTestId("workspace-five-tabs-view")).toBeDefined();
-    expect(screen.queryByTestId("dna-starlark-glossary-view")).toBeNull();
-    fireEvent.click(screen.getByTestId("workspace-tab-GLOSSARY_RULES"));
+    expect(screen.queryByTestId("workspace-five-tabs-view")).toBeNull();
     expect(await screen.findByTestId("dna-starlark-glossary-view")).toBeDefined();
+    expect(screen.getByTestId("space-glossary-route-view")).toBeDefined();
 
     await act(async () => { await router.navigate({ to: "/spaces/$workspaceId/agents", params: { workspaceId: WS_ALPHA_ID } }); });
     fireEvent.click(await screen.findByTestId("agents-subview-tab-connections"));

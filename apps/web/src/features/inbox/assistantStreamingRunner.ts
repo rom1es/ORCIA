@@ -114,7 +114,7 @@ export function startAssistantStreamingTurnExecution(params: StartAssistantStrea
       updateBgSnapshot({
         isGenerating: false, thinkingStartedAtMs: null,
         activeTraceStatus: bgSnapshot.activeTraceStatus ? "FAILED" : null,
-        errorKind: classified.errorKind, errorMessage: classified.errorMessage,
+        errorKind: classified.errorKind, errorMessage: classified.errorMessage, problemError: classified.problemError ?? null,
       });
     });
 }
@@ -153,6 +153,6 @@ export function reattachAssistantTurnStream(params: ReattachAssistantStreamParam
       });
       if (proc.isCompletedHandled() || controller.signal.aborted) return;
       const classified = classifyAssistantStreamError(err, isFr, streamErrorLabels);
-      updateBgSnapshot({ isGenerating: false, thinkingStartedAtMs: null, errorKind: classified.errorKind, errorMessage: classified.errorMessage });
+      updateBgSnapshot({ isGenerating: false, thinkingStartedAtMs: null, errorKind: classified.errorKind, errorMessage: classified.errorMessage, problemError: classified.problemError ?? null });
     });
 }

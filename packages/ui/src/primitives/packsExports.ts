@@ -28,6 +28,7 @@ export type {
   PackImportModalLabels,
   PackSlotBindingDrawerLabels,
   UiDraftPackReference,
+  UiMissingDatasourceSlot,
   UiPackClosureIssue,
   UiPackComposerEntityType,
   UiPackDraftItem,
@@ -41,6 +42,10 @@ export type {
   UiWorkspacePackItem,
   WorkspacePacksPanelLabels,
 } from "./PackUiTypes";
+export {
+  WorkspacePackCard,
+  type WorkspacePackCardProps,
+} from "./WorkspacePackCard";
 export {
   WorkspacePacksPanel,
   type WorkspacePacksPanelProps,

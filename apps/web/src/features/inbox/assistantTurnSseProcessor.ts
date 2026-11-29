@@ -77,6 +77,9 @@ export function createTurnSseProcessor(cfg: {
       isGenerating: false,
       thinkingStartedAtMs: null,
       activeTraceStatus: nextTraceStatus,
+      errorMessage: null,
+      errorKind: null,
+      problemError: null,
       ...(done.lowEvidence !== undefined ? { lowEvidence: done.lowEvidence } : {}),
       ...(done.supportsTools !== undefined ? { supportsTools: done.supportsTools } : {}),
       ...(done.citationMap !== undefined ? { citationMap: done.citationMap } : {}),
@@ -172,11 +175,13 @@ export function createTurnSseProcessor(cfg: {
     } else if (eventName === "stream_error") {
       hasStreamError = true;
       clearBgTimers();
+      const isPackUnbound = data.error_code === "ERR_PACK_SLOT_UNBOUND";
       updateBgSnapshot({
         isGenerating: false, thinkingStartedAtMs: null,
         activeTraceStatus: bgSnapshot.activeTraceStatus ? "FAILED" : null,
         stepProgress: bgSnapshot.stepProgress.map((st) => (st.status === "RUNNING" ? { ...st, status: "COMPLETED" } : st)),
-        errorKind: "ai_unavailable",
+        errorKind: isPackUnbound ? "stream_error" : "ai_unavailable",
+        problemError: data,
         errorMessage: `${String(data.detail ?? data.message ?? resolveLocalizedClientError("ERR_CLIENT_AI_UNAVAILABLE", resolveLocaleForFlag(cfg.isFr), { detail: flowCopy.turnErrorContext }))}`,
       });
     } else if (eventName === "turn_completed") {

@@ -161,9 +161,9 @@ describe("Anti-False-Positive Lock 4 — RouterProvider Real Mount Audit, AST Si
       { path: "/cockpit", primaryTestId: "cockpit-block-accostage" },
       {
         path: "/spaces",
-        primaryTestId: "spaces-open-glossary-link",
-        actionButtonTestId: "toggle-create-workspace-form-btn",
-        postClickTestId: "create-workspace-modal",
+        primaryTestId: "space-settings-route-view",
+        actionButtonTestId: "sidebar-space-switcher-trigger",
+        postClickTestId: "sidebar-space-switcher-new-space-btn",
       },
       { path: "/catalog", primaryTestId: "space-packs-route-view" },
       {
@@ -226,7 +226,8 @@ describe("Anti-False-Positive Lock 4 — RouterProvider Real Mount Audit, AST Si
     seedAuthenticatedAdminState();
     const view = await mountRouteWithRealRouter("/spaces");
 
-    fireEvent.click(await screen.findByTestId("toggle-create-workspace-form-btn"));
+    fireEvent.click(await screen.findByTestId("sidebar-space-switcher-trigger"));
+    fireEvent.click(await screen.findByTestId("sidebar-space-switcher-new-space-btn"));
     await screen.findByTestId("create-workspace-modal");
 
     const originalFetch = globalThis.fetch;

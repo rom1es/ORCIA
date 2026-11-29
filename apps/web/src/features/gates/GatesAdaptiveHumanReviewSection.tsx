@@ -12,6 +12,7 @@ import { useGatesAdaptiveHumanReview } from "./useGatesAdaptiveHumanReview";
 
 export interface GatesAdaptiveHumanReviewSectionProps {
   activeWorkspaceId?: string;
+  accessMode?: string;
   isWorkspaceHydrating?: boolean;
   isFr: boolean;
   onFeedback: (message: AlertFeedbackInput) => void;
@@ -19,6 +20,7 @@ export interface GatesAdaptiveHumanReviewSectionProps {
 
 export function GatesAdaptiveHumanReviewSection({
   activeWorkspaceId,
+  accessMode,
   isWorkspaceHydrating = false,
   isFr,
   onFeedback,
@@ -29,6 +31,7 @@ export function GatesAdaptiveHumanReviewSection({
     evaluation,
     stagedJira,
     loading,
+    isReadOnlyObserver,
     canOpenReview,
     challengeModalOpen,
     challengedSectionKey,
@@ -39,6 +42,7 @@ export function GatesAdaptiveHumanReviewSection({
     handleFinalizeGate,
   } = useGatesAdaptiveHumanReview({
     activeWorkspaceId,
+    accessMode,
     isWorkspaceHydrating,
     isFr,
     onFeedback,
@@ -78,6 +82,7 @@ export function GatesAdaptiveHumanReviewSection({
         isFr={isFr}
         loading={loading}
         canOpenReview={canOpenReview}
+        readOnly={isReadOnlyObserver}
         evaluation={evaluation}
         stagedJira={stagedJira}
         onOpenHumanReview={() => void handleOpenHumanReview()}
@@ -101,6 +106,7 @@ export function GatesAdaptiveHumanReviewSection({
             decisionsTaken={decisionsTaken}
             retainedHypotheses={retainedHypotheses}
             hypothesesInspected={evaluation.hypotheses_block_inspected}
+            readOnly={isReadOnlyObserver}
             onInspectHypotheses={() => void handleInspectHypotheses()}
             labels={dictionary.humanGates.briefing}
           />
@@ -110,6 +116,7 @@ export function GatesAdaptiveHumanReviewSection({
             reviewDurationMs={evaluation.review_duration_ms || 2500}
             hypothesesInspected={evaluation.hypotheses_block_inspected}
             retainedHypotheses={retainedHypotheses}
+            readOnly={isReadOnlyObserver}
             onDecideChunk={(chunkKey, action, coEditedContent) =>
               void handleDecideChunk(chunkKey, action, coEditedContent)
             }

@@ -9,12 +9,18 @@ import {
 import { useAuthSessionStore } from "../../stores/authSessionStore";
 import type { AlertFeedbackInput } from "../shared/alertFeedback";
 import { buildOpenHumanReviewPayloads } from "./gatesHumanReviewSeedPayloads";
+import {
+  commitStagedJiraIfNeeded,
+  resolveGatesCanOperate,
+  resolveGatesReadOnlyObserver,
+} from "./gatesObserverHelper";
 
 export type HumanGateEvaluationItem = components["schemas"]["HumanGateEvaluationSchemaItem"];
 export type StagedJiraActionItem = components["schemas"]["StagedJiraActionItemSchema"];
 
 interface UseGatesAdaptiveHumanReviewArgs {
   readonly activeWorkspaceId?: string;
+  readonly accessMode?: string;
   readonly isWorkspaceHydrating?: boolean;
   readonly isFr: boolean;
   readonly onFeedback: (message: AlertFeedbackInput) => void;
@@ -22,6 +28,7 @@ interface UseGatesAdaptiveHumanReviewArgs {
 
 export function useGatesAdaptiveHumanReview({
   activeWorkspaceId,
+  accessMode,
   isWorkspaceHydrating = false,
   isFr,
   onFeedback,
@@ -29,8 +36,11 @@ export function useGatesAdaptiveHumanReview({
   const workspaceId = activeWorkspaceId?.trim() ?? "";
   const isHydrating = useAuthSessionStore((s) => s.isHydrating);
   const isAuthenticated = useAuthSessionStore((s) => s.isAuthenticated);
-  const canOperate =
-    !isHydrating && isAuthenticated && !isWorkspaceHydrating && workspaceId.length > 0;
+  const readOnlyObserver = useAuthSessionStore((s) => s.readOnlyObserver);
+  const roles = useAuthSessionStore((s) => s.roles);
+  const activeHat = useAuthSessionStore((s) => s.activeHat);
+  const isReadOnlyObserver = resolveGatesReadOnlyObserver({ readOnlyObserver, roles, activeHat, accessMode });
+  const canOperate = resolveGatesCanOperate({ isHydrating, isAuthenticated, isWorkspaceHydrating, workspaceId });
 
   const locale = resolveLocaleForFlag(isFr);
   const reviewCopy = resolveDictionaryForFlag(isFr, locale).featureCockpitGates.gates.humanReview;
@@ -111,7 +121,7 @@ export function useGatesAdaptiveHumanReview({
   }, [loadPersistedState, canOperate]);
 
   const handleOpenHumanReview = async () => {
-    if (!canOperate || busyRef.current) {
+    if (!canOperate || isReadOnlyObserver || busyRef.current) {
       return;
     }
     const epoch = contextEpochRef.current;
@@ -145,7 +155,7 @@ export function useGatesAdaptiveHumanReview({
   };
 
   const handleInspectHypotheses = async () => {
-    if (!canOperate || !evaluation || busyRef.current) {
+    if (!canOperate || isReadOnlyObserver || !evaluation || busyRef.current) {
       return;
     }
     const epoch = contextEpochRef.current;
@@ -178,7 +188,7 @@ export function useGatesAdaptiveHumanReview({
     action: UiChunkDecisionAction,
     coEditedContent?: string,
   ) => {
-    if (!canOperate || !evaluation || busyRef.current) {
+    if (!canOperate || isReadOnlyObserver || !evaluation || busyRef.current) {
       return;
     }
     const epoch = contextEpochRef.current;
@@ -222,7 +232,7 @@ export function useGatesAdaptiveHumanReview({
     explicitHypothesesConfirmation: boolean;
     fastApprovalWarning: boolean;
   }) => {
-    if (!canOperate || !evaluation || busyRef.current) {
+    if (!canOperate || isReadOnlyObserver || !evaluation || busyRef.current) {
       return;
     }
     const epoch = contextEpochRef.current;
@@ -238,32 +248,17 @@ export function useGatesAdaptiveHumanReview({
         return;
       }
       setEvaluation(finalized.evaluation);
-      if (stagedJira && stagedJira.status === "STAGED") {
-        try {
-          const committed = await client.commitStagedJiraAction({
-            staged_action_id: stagedJira.staged_action_id,
-            gate_status: "PASS",
-            run_lock_sha256: "sha256:runlock-gate-pass-verified",
-          });
-          if (!isActiveEpoch(epoch)) {
-            return;
-          }
-          setStagedJira(committed.executed_action);
-        } catch (jiraErr: unknown) {
-          if (!isActiveEpoch(epoch)) {
-            return;
-          }
-          const jiraMsg =
-            jiraErr instanceof Error ? jiraErr.message : reviewCopy.finalizeErrorFallback;
-          onFeedbackRef.current({
-            tone: "crimson",
-            message: formatI18nTemplate(reviewCopy.finalizeJiraCommitErrorTemplate, {
-              msg: jiraMsg,
-            }),
-          });
-          return;
-        }
-      }
+      const jiraOk = await commitStagedJiraIfNeeded({
+        client,
+        stagedJira,
+        epoch,
+        isActiveEpoch,
+        onSetStagedJira: setStagedJira,
+        onFeedback: onFeedbackRef.current,
+        finalizeErrorFallback: reviewCopy.finalizeErrorFallback,
+        finalizeJiraCommitErrorTemplate: reviewCopy.finalizeJiraCommitErrorTemplate,
+      });
+      if (!jiraOk) return;
       onFeedbackRef.current(reviewCopy.finalizeSuccess);
     } catch (err: unknown) {
       if (!isActiveEpoch(epoch)) {
@@ -283,7 +278,8 @@ export function useGatesAdaptiveHumanReview({
     evaluation,
     stagedJira,
     loading,
-    canOpenReview: canOperate,
+    isReadOnlyObserver,
+    canOpenReview: canOperate && !isReadOnlyObserver,
     challengeModalOpen,
     challengedSectionKey,
     setChallengeModalOpen,

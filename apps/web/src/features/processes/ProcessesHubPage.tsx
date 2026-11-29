@@ -7,6 +7,10 @@ import {
 } from "@orcia/ui";
 import React, { useState } from "react";
 import { CreateProcessFormDialog } from "../../components/CreateProcessFormDialog";
+import {
+  isPackSlotUnboundError,
+  PackSlotUnboundInlineAlert,
+} from "../../components/PackSlotUnboundInlineAlert";
 import { useOptionalPlatformSetup } from "../../components/platformSetupStore";
 import { useShellNavigation } from "../../components/ShellContainer";
 import { resolveEffectiveWorkspaceId } from "../../components/shellScopeOptions";
@@ -67,6 +71,7 @@ export function ProcessesHubPage() {
     isLoadingPendingRuns,
     launchingWorkflowId,
     hubErrorBanner,
+    hubProblem,
     vsmSummary,
     handleLaunchWorkflow,
     handleDeleteWorkflow,
@@ -134,7 +139,14 @@ export function ProcessesHubPage() {
           />
         }
         alertSlot={
-          hubErrorBanner ? (
+          isPackSlotUnboundError(hubProblem) ? (
+            <PackSlotUnboundInlineAlert
+              error={hubProblem}
+              workspaceId={activeWorkspaceId}
+              onNavigateToSources={navigateToRoute}
+              testId="processes-hub-pack-slot-unbound-alert"
+            />
+          ) : hubErrorBanner ? (
             <OrciaAlertBanner tone="crimson" role="alert" testId="processes-hub-error-banner">
               {hubErrorBanner}
             </OrciaAlertBanner>

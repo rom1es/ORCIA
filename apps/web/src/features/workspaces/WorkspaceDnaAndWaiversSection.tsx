@@ -111,7 +111,6 @@ export function WorkspaceDnaAndWaiversSection({
     glossaryCandidates,
     submitting,
     reloadGovernanceState,
-    handleRegisterWaiver,
     handleCompileFromNorm,
     handleSignAndActivate,
     handlePromoteInFlow,
@@ -179,9 +178,6 @@ export function WorkspaceDnaAndWaiversSection({
         labels={dictionary.workspaceFiveTabs}
         submitting={submitting}
         onSelectTab={setActiveSubTab}
-        onRegisterWaiver={(sourceUri, conflictRuleId) =>
-          void handleRegisterWaiver(sourceUri, conflictRuleId)
-        }
         sourcesTabSlot={
           <WorkspaceSourcesRagTab
             isFr={isFr}

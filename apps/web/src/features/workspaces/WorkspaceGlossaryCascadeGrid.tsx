@@ -47,6 +47,8 @@ export interface GlossaryCascadeTierView {
 export interface WorkspaceGlossaryCascadeGridProps {
   readonly cascadeTiers: readonly GlossaryCascadeTierView[];
   readonly pendingConceptKeys: readonly string[];
+  readonly hasTeamTier?: boolean;
+  readonly isPersonal?: boolean;
   readonly copy: OntologyGlossaryCopy;
   readonly getLevelBadgeLabel: (level: UiOntologyLevel) => string;
   readonly onPromote: (concept: UiOntologyConceptView) => void;
@@ -55,6 +57,8 @@ export interface WorkspaceGlossaryCascadeGridProps {
 export function WorkspaceGlossaryCascadeGrid({
   cascadeTiers,
   pendingConceptKeys,
+  hasTeamTier = true,
+  isPersonal = false,
   copy,
   getLevelBadgeLabel,
   onPromote,
@@ -101,8 +105,12 @@ export function WorkspaceGlossaryCascadeGrid({
             <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
               {tier.items.map((concept) => {
                 const isPending = pendingConceptKeys.includes(concept.conceptKey);
+                const isWorkspaceTier =
+                  concept.level === "4_WORKSPACE" || concept.level === "3_WORKSPACE";
                 const canPromote =
-                  concept.level !== "1_ENTERPRISE" && (concept.canProposePromotion ?? true);
+                  concept.level !== "1_ENTERPRISE" &&
+                  !(isPersonal && isWorkspaceTier) &&
+                  (concept.canProposePromotion ?? true);
                 return (
                   <div
                     key={concept.conceptKey}
@@ -163,7 +171,9 @@ export function WorkspaceGlossaryCascadeGrid({
                           <OrciaIcon name="promoteUp" />{" "}
                           {concept.level === "2_DOMAIN"
                             ? copy.workspaceGlossaryProposeOrg
-                            : copy.workspaceGlossaryProposeTeamOrBu}
+                            : isWorkspaceTier && hasTeamTier
+                              ? copy.workspaceGlossaryProposeL4ToL3
+                              : copy.workspaceGlossaryProposeTeamOrBu}
                         </button>
                       )}
                     </div>

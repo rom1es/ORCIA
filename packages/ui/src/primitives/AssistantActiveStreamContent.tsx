@@ -37,6 +37,7 @@ export interface AssistantActiveStreamContentProps {
   readonly initialElapsedSeconds: number;
   readonly errorMessage: string | null;
   readonly errorKind?: UiAssistantErrorKind | null;
+  readonly errorSlot?: React.ReactNode;
   readonly reconnectCtaLabel?: string;
   readonly onReconnect?: () => void;
   readonly isStoppedVisible: boolean;
@@ -69,6 +70,7 @@ export function AssistantActiveStreamContent({
   initialElapsedSeconds,
   errorMessage,
   errorKind = null,
+  errorSlot = null,
   reconnectCtaLabel,
   onReconnect,
   isStoppedVisible,
@@ -127,7 +129,9 @@ export function AssistantActiveStreamContent({
           />
         </div>
       ) : null}
-      {errorMessage && (
+      {errorSlot ? (
+        errorSlot
+      ) : errorMessage ? (
         <div
           role="alert"
           data-testid="assistant-error-banner"
@@ -152,7 +156,7 @@ export function AssistantActiveStreamContent({
             </button>
           ) : null}
         </div>
-      )}
+      ) : null}
       {(cleanStreamedText || isStoppedVisible) && (
         <div
           data-testid="assistant-streamed-response-box"

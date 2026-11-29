@@ -14,6 +14,10 @@ from pydantic import BaseModel, Field
 
 from orcia_core.packs.errors import PackSlotUnboundError
 from orcia_core.packs.models import PackSlotSpec, PackSlotTargetKind
+from orcia_core.packs.slot_readiness import (
+    MissingDatasourceSlot,
+    build_missing_datasource_slots,
+)
 
 
 class SlotBindingInput(BaseModel):
@@ -94,6 +98,7 @@ class WorkspacePackView(BaseModel):
     declared_slots: list[PackSlotSpec] = Field(default_factory=list)
     slot_bindings: list[EffectiveSlotBindingView] = Field(default_factory=list)
     missing_slots: list[str] = Field(default_factory=list)
+    missing_datasource_slots: list[MissingDatasourceSlot] = Field(default_factory=list)
     readiness_ok: bool = True
 
 
@@ -257,10 +262,12 @@ def sanitize_workflow_inputs_for_slots(
 
 __all__ = [
     "EffectiveSlotBindingView",
+    "MissingDatasourceSlot",
     "PinnedPackManifestEntry",
     "ResolvedPackSlotEntry",
     "SlotBindingInput",
     "WorkspacePackView",
+    "build_missing_datasource_slots",
     "build_pinned_run_lock_payload",
     "evaluate_pack_slot_readiness",
     "is_binding_compatible_with_slot",

@@ -51,9 +51,11 @@ function seedContributorAuditWorkspace() {
   seedVitestConnectorsInitialData({ datasources: [] });
 }
 
-async function mountWorkspaces(locale: "fr" | "en") {
+async function mountWorkspaces(locale: "fr" | "en", section: "glossary" | "sources" = "glossary") {
   const queryClient = createOrciaQueryClient();
-  const history = createMemoryHistory({ initialEntries: ["/workspaces"] });
+  const history = createMemoryHistory({
+    initialEntries: [`/spaces/${PERSONAL_WS_ID}/${section}`],
+  });
   const router = createOrciaRouter({ queryClient, history });
   await router.load();
   return render(
@@ -80,11 +82,7 @@ describe("Workspaces EN Localization, Contributor Non-Escalation & Single Alert 
     seedContributorAuditWorkspace();
     await createOrciaApiClient({ baseUrl: "" }).updateUserPreferences({ locale: "en" });
 
-    const enView = await mountWorkspaces("en");
-    await screen.findByTestId("workspace-five-tabs-view");
-
-    // Compile rule mechanism in English -> localized badge & explanation without French leakage
-    fireEvent.click(screen.getByTestId("workspace-tab-GLOSSARY_RULES"));
+    const enView = await mountWorkspaces("en", "glossary");
     await screen.findByTestId("dna-starlark-glossary-view");
     fireEvent.click(screen.getByTestId("compile-starlark-btn"));
     await screen.findByTestId("starlark-compiler-panel");
@@ -133,8 +131,7 @@ describe("Workspaces EN Localization, Contributor Non-Escalation & Single Alert 
       readOnlyObserver: false,
     });
 
-    const contribView = await mountWorkspaces("fr");
-    fireEvent.click(await screen.findByTestId("workspace-tab-DOCUMENTS_SOURCES"));
+    const contribView = await mountWorkspaces("fr", "sources");
     const gitnexusSwitch = (await screen.findByTestId(
       "gitnexus-toggle-ds-contrib-1",
     )) as HTMLButtonElement;
@@ -161,9 +158,8 @@ describe("Workspaces EN Localization, Contributor Non-Escalation & Single Alert 
     }) as typeof fetch;
 
     try {
-      const errView = await mountWorkspaces("fr");
-      fireEvent.click(await screen.findByTestId("workspace-tab-DOCUMENTS_SOURCES"));
-      const alertBox = await screen.findByTestId("workspaces-action-feedback-banner");
+      const errView = await mountWorkspaces("fr", "sources");
+      const alertBox = await screen.findByTestId("space-secondary-feedback-banner");
       expect(alertBox.getAttribute("role")).toBe("alert");
       expect((alertBox.textContent ?? "").trim().length).toBeGreaterThan(0);
       expect(screen.queryByTestId("sources-error-alert")).toBeNull();

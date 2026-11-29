@@ -26,7 +26,7 @@ const WS_PERSONAL_ID = "0195f292-0000-7000-8000-000000000101";
 const WS_TEAM_ID = "0195f292-0000-7000-8000-000000000102";
 const TEAM_ID = "0195f292-0000-7000-8000-000000000011";
 
-function seedTeamLeadWorkspaces() {
+function seedTeamLeadWorkspaces(teamVisibility: "STANDARD" | "CONFIDENTIAL_RESTRICTED" = "CONFIDENTIAL_RESTRICTED") {
   seedVitestPlatformSetupState(
     {
       org_units: [
@@ -62,7 +62,7 @@ function seedTeamLeadWorkspaces() {
           name: "Projet Rouge Gorge",
           ownerOrgUnitId: TEAM_ID,
           ownerOrgUnitName: "Équipe Rouge Gorge",
-          visibilityMode: "STANDARD",
+          visibilityMode: teamVisibility,
           lifecyclePhase: "BUILD",
           accessMode: "CONTRIBUTOR_ACTION_REQUIRED",
           finopsCostUsd: 0,
@@ -107,23 +107,23 @@ afterEach(() => {
   cleanup();
 });
 
-describe("Story 29.2 — Scoped PATCH /api/v1/workspaces/{id}, Rollback & Single Banner (Tab 5 Visibility)", () => {
-  it("routes team workspace visibility updates via PATCH /api/v1/workspaces/{id} from Tab 5 (never PUT platform-setup-state)", async () => {
-    seedTeamLeadWorkspaces();
+describe("Story 29.2 — Scoped PATCH /api/v1/workspaces/{id}, Rollback & Single Banner (Space Settings Visibility)", () => {
+  it("routes team workspace visibility updates via PATCH /api/v1/workspaces/{id} from Settings (never PUT platform-setup-state)", async () => {
+    seedTeamLeadWorkspaces("CONFIDENTIAL_RESTRICTED");
     const view = await mountWorkspaces("fr");
 
     await waitFor(() => {
-      expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Projet Rouge Gorge");
+      expect(screen.getByTestId("space-settings-header-title").textContent).toBe("Paramètres");
+      expect(screen.getByTestId("topbar-breadcrumb-link-1").textContent).toBe("Projet Rouge Gorge");
     });
 
-    fireEvent.click(screen.getByTestId("workspace-tab-MEMBERS_TEAM"));
     fireEvent.change(await screen.findByTestId(`workspace-card-visibility-select-${WS_TEAM_ID}`), {
-      target: { value: "CONFIDENTIAL_RESTRICTED" },
+      target: { value: "STANDARD" },
     });
 
     await waitFor(() => {
-      expect(screen.getByTestId(`workspace-visibility-badge-${WS_TEAM_ID}`).textContent).toContain(
-        "Confidentiel",
+      expect(screen.getByTestId(`workspace-settings-visibility-badge-${WS_TEAM_ID}`).textContent).toContain(
+        "Collectif",
       );
     });
 
@@ -139,8 +139,8 @@ describe("Story 29.2 — Scoped PATCH /api/v1/workspaces/{id}, Rollback & Single
     view.unmount();
   });
 
-  it("locks PRIVATE_USER in Tab 5 and rolls back React state & localStorage on 403 team PATCH with strictly 1 banner without ⚠️", async () => {
-    seedTeamLeadWorkspaces();
+  it("hides team visibility controls on PRIVATE_USER and rolls back React state & localStorage on 403 team PATCH with strictly 1 banner without ⚠️", async () => {
+    seedTeamLeadWorkspaces("CONFIDENTIAL_RESTRICTED");
     const origFetch = globalThis.fetch;
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
       const url = typeof input === "string" ? input : (input as Request).url;
@@ -159,42 +159,37 @@ describe("Story 29.2 — Scoped PATCH /api/v1/workspaces/{id}, Rollback & Single
 
     const view = await mountWorkspaces("fr");
     await waitFor(() => {
-      expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Projet Rouge Gorge");
+      expect(screen.getByTestId("topbar-breadcrumb-link-1").textContent).toBe("Projet Rouge Gorge");
     });
     fireEvent.click(screen.getByTestId("sidebar-space-switcher-trigger"));
     fireEvent.click(await screen.findByTestId(`space-switcher-option-${WS_PERSONAL_ID}`));
-    await waitFor(() => {
-      expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Espace personnel — Rouge Gorge");
-    });
-    fireEvent.click(screen.getByTestId("workspace-tab-MEMBERS_TEAM"));
-    const personalSelect = (await screen.findByTestId(`workspace-card-visibility-select-${WS_PERSONAL_ID}`)) as HTMLSelectElement;
-    expect(personalSelect.disabled).toBe(true);
-    expect(personalSelect.value).toBe("PRIVATE_USER");
+    expect(await screen.findByTestId("workspace-personal-finops-notice")).toBeDefined();
+    expect(screen.queryByTestId(`workspace-card-visibility-select-${WS_PERSONAL_ID}`)).toBeNull();
 
     fireEvent.click(screen.getByTestId("sidebar-space-switcher-trigger"));
     fireEvent.click(await screen.findByTestId(`space-switcher-option-${WS_TEAM_ID}`));
     await waitFor(() => {
-      expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Projet Rouge Gorge");
+      expect(screen.getByTestId("topbar-breadcrumb-link-1").textContent).toBe("Projet Rouge Gorge");
     });
 
     const cachedBefore = readStorageItem(PLATFORM_SETUP_STATE_STORAGE_KEY);
     fireEvent.change(await screen.findByTestId(`workspace-card-visibility-select-${WS_TEAM_ID}`), {
-      target: { value: "CONFIDENTIAL_RESTRICTED" },
+      target: { value: "STANDARD" },
     });
 
-    const alertBanner = await screen.findByTestId("workspaces-action-feedback-banner");
+    const alertBanner = await screen.findByTestId("space-secondary-feedback-banner");
     expect(alertBanner.getAttribute("role")).toBe("alert");
     expect(alertBanner.textContent).not.toContain("⚠️");
     expect(screen.queryByTestId("platform-sync-error-banner")).toBeNull();
     expect(screen.getAllByRole("alert")).toHaveLength(1);
-    expect(screen.getByTestId(`workspace-visibility-badge-${WS_TEAM_ID}`).textContent).toContain("Équipe");
-    expect((screen.getByTestId(`workspace-card-visibility-select-${WS_TEAM_ID}`) as HTMLSelectElement).value).toBe("STANDARD");
+    expect(screen.getByTestId(`workspace-settings-visibility-badge-${WS_TEAM_ID}`).textContent).toContain("Confidentiel");
+    expect((screen.getByTestId(`workspace-card-visibility-select-${WS_TEAM_ID}`) as HTMLSelectElement).value).toBe("CONFIDENTIAL_RESTRICTED");
     expect(readStorageItem(PLATFORM_SETUP_STATE_STORAGE_KEY)).toBe(cachedBefore);
     view.unmount();
   });
 
   it("renders localized EN error banner without ⚠️ when PATCH fails in English locale", async () => {
-    seedTeamLeadWorkspaces();
+    seedTeamLeadWorkspaces("CONFIDENTIAL_RESTRICTED");
     await createOrciaApiClient({ baseUrl: "" }).updateUserPreferences({ locale: "en" });
     const origFetch = globalThis.fetch;
     vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
@@ -213,14 +208,13 @@ describe("Story 29.2 — Scoped PATCH /api/v1/workspaces/{id}, Rollback & Single
 
     const view = await mountWorkspaces("en");
     await waitFor(() => {
-      expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Projet Rouge Gorge");
+      expect(screen.getByTestId("topbar-breadcrumb-link-1").textContent).toBe("Projet Rouge Gorge");
     });
-    fireEvent.click(screen.getByTestId("workspace-tab-MEMBERS_TEAM"));
     fireEvent.change(await screen.findByTestId(`workspace-card-visibility-select-${WS_TEAM_ID}`), {
-      target: { value: "CONFIDENTIAL_RESTRICTED" },
+      target: { value: "STANDARD" },
     });
 
-    const alertBanner = await screen.findByTestId("workspaces-action-feedback-banner");
+    const alertBanner = await screen.findByTestId("space-secondary-feedback-banner");
     expect(alertBanner.getAttribute("role")).toBe("alert");
     expect(alertBanner.textContent).toContain("Personal workspace visibility locked");
     expect(alertBanner.textContent).toContain("Workspace visibility");
@@ -229,7 +223,7 @@ describe("Story 29.2 — Scoped PATCH /api/v1/workspaces/{id}, Rollback & Single
     view.unmount();
   });
 
-  it("persists POST create + PATCH visibility in Tab 5 across cold storage clear and remount (F5)", async () => {
+  it("persists POST create + instructions across cold storage clear and remount (F5)", async () => {
     seedVitestPlatformSetupState(
       {
         org_units: [
@@ -265,19 +259,21 @@ describe("Story 29.2 — Scoped PATCH /api/v1/workspaces/{id}, Rollback & Single
 
     fireEvent.click(await screen.findByTestId("space-nav-item-settings"));
     await waitFor(() => {
-      expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Espace Persistant");
+      expect(screen.getByTestId("topbar-breadcrumb-link-1").textContent).toBe("Espace Persistant");
     });
 
-    const createdBadge = document.querySelector('[data-testid^="workspace-visibility-badge-"]');
-    const wsId = createdBadge!.getAttribute("data-testid")!.replace("workspace-visibility-badge-", "");
-    fireEvent.click(screen.getByTestId("workspace-tab-MEMBERS_TEAM"));
-    fireEvent.change(await screen.findByTestId(`workspace-card-visibility-select-${wsId}`), {
-      target: { value: "CONFIDENTIAL_RESTRICTED" },
+    const createdBadge = document.querySelector('[data-testid^="workspace-settings-visibility-badge-"]');
+    const wsId = createdBadge!.getAttribute("data-testid")!.replace("workspace-settings-visibility-badge-", "");
+    const visSelect = (await screen.findByTestId(`workspace-card-visibility-select-${wsId}`)) as HTMLSelectElement;
+    expect(visSelect.value).toBe("STANDARD");
+    expect(Array.from(visSelect.options).map((o) => o.value)).not.toContain("CONFIDENTIAL_RESTRICTED");
+
+    fireEvent.change(screen.getByTestId("workspace-instructions-textarea"), {
+      target: { value: "Consigne persistante F5." },
     });
+    fireEvent.click(screen.getByTestId("workspace-instructions-save-btn"));
     await waitFor(() => {
-      expect(screen.getByTestId(`workspace-visibility-badge-${wsId}`).textContent).toContain(
-        "Confidentiel",
-      );
+      expect(screen.getByTestId("workspace-instructions-saved-badge")).toBeDefined();
     });
 
     await waitFor(() => {
@@ -289,18 +285,13 @@ describe("Story 29.2 — Scoped PATCH /api/v1/workspaces/{id}, Rollback & Single
 
     const remountView = await mountWorkspaces("fr");
     await waitFor(() => {
-      expect(screen.getByTestId(`workspace-visibility-badge-${wsId}`).textContent).toContain(
-        "Confidentiel",
+      expect(screen.getByTestId(`workspace-settings-visibility-badge-${wsId}`).textContent).toContain(
+        "Collectif",
+      );
+      expect((screen.getByTestId("workspace-instructions-textarea") as HTMLTextAreaElement).value).toBe(
+        "Consigne persistante F5.",
       );
     });
-    fireEvent.click(screen.getByTestId("workspace-tab-MEMBERS_TEAM"));
-    expect(
-      (
-        (await screen.findByTestId(
-          `workspace-card-visibility-select-${wsId}`,
-        )) as HTMLSelectElement
-      ).value,
-    ).toBe("CONFIDENTIAL_RESTRICTED");
 
     remountView.unmount();
   });

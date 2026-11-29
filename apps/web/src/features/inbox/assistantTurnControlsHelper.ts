@@ -63,7 +63,7 @@ export async function decideAssistantTurnProposal(params: {
   if (!turnId || !activeWorkspaceId) return;
   const resolvedLocale = resolveLocaleForFlag(isFr);
   const flowCopy = resolveDictionaryForFlag(isFr, resolvedLocale).featureInboxAssistant.assistantFlow;
-  updateBgSnapshot({ approvalBusy: true, errorMessage: null, errorKind: null });
+  updateBgSnapshot({ approvalBusy: true, errorMessage: null, errorKind: null, problemError: null });
   const client = createOrciaApiClient({ baseUrl: "", locale: resolvedLocale });
   try {
     const resp = await client.approveAssistantTurnProposal(turnId, {

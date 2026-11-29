@@ -135,18 +135,14 @@ afterEach(() => {
 });
 
 describe("Story 28.3 — Scoped PG18 Tab 2 Sources, Tab 3 Deliverables & Tab 5 Members/Settings", () => {
-  it("scopes datasources strictly by activeWorkspaceId, hides Tab 2 filter pills at 0 sources, and reveals them at >= 1 source", async () => {
+  it("scopes datasources strictly by activeWorkspaceId across dedicated Space Sources route, hides filter pills at 0 sources, and reveals them at >= 1 source", async () => {
     seedWorkspacesFor283({ withRuns: false });
-    const view = await mountRoute(`/spaces/${WS_ALPHA_ID}/settings`, "fr");
+    const view = await mountRoute(`/spaces/${WS_ALPHA_ID}/sources`, "fr");
 
-    // Alpha has 1 scoped source -> Tab 1 KPI grid & Tab 2 badge "1"
-    fireEvent.click(await screen.findByTestId("workspace-tab-OVERVIEW"));
-    expect(await screen.findByTestId("workspace-overview-kpi-grid")).toBeDefined();
-    expect(screen.getByTestId("workspace-tab-badge-DOCUMENTS_SOURCES").textContent).toBe("1");
-
-    // Tab 2 on Alpha shows the 5 filter pills & Alpha's source
-    fireEvent.click(screen.getByTestId("workspace-tab-DOCUMENTS_SOURCES"));
+    // Alpha has 1 scoped source -> shows 5 filter pills & Alpha's source (no 5-tab bar)
     await screen.findByTestId("workspace-sources-table");
+    expect(screen.queryByTestId("workspace-five-tabs-strip")).toBeNull();
+    expect(screen.getByTestId("space-sources-header-title").textContent).toBe("Sources");
     expect(screen.getByText("Confluence Alpha")).toBeDefined();
     expect(screen.getByTestId("sources-filter-pill-all")).toBeDefined();
     expect(screen.getByTestId("sources-filter-pill-document_kb")).toBeDefined();
@@ -155,7 +151,6 @@ describe("Story 28.3 — Scoped PG18 Tab 2 Sources, Tab 3 Deliverables & Tab 5 M
     fireEvent.click(screen.getByTestId("sidebar-space-switcher-trigger"));
     fireEvent.click(await screen.findByTestId(`space-switcher-option-${WS_BETA_ID}`));
     await screen.findByTestId(`space-route-shell-${WS_BETA_ID}`);
-    fireEvent.click(await screen.findByTestId("workspace-tab-DOCUMENTS_SOURCES"));
 
     await waitFor(() => {
       expect(screen.getByTestId("workspace-sources-empty-state")).toBeDefined();
@@ -164,9 +159,8 @@ describe("Story 28.3 — Scoped PG18 Tab 2 Sources, Tab 3 Deliverables & Tab 5 M
     });
     expect(screen.getByTestId("open-attach-source-modal-btn")).toBeDefined();
     expect(screen.getByTestId("workspace-sources-reconcile-btn")).toBeDefined();
-    expect(screen.getByTestId("workspace-tab-badge-DOCUMENTS_SOURCES").textContent).toBe("0");
 
-    // Attach a source to Beta -> badge updates to 1 and 5 filter pills appear
+    // Attach a source to Beta -> 5 filter pills appear
     fireEvent.click(screen.getByTestId("open-attach-source-modal-btn"));
     await screen.findByTestId("workspace-source-attach-modal");
     fireEvent.change(screen.getByTestId("modal-source-alias-input"), {
@@ -181,19 +175,15 @@ describe("Story 28.3 — Scoped PG18 Tab 2 Sources, Tab 3 Deliverables & Tab 5 M
       expect(screen.getAllByText("Repo Beta Core").length).toBeGreaterThanOrEqual(1);
       expect(screen.getByTestId("sources-filter-pill-all")).toBeDefined();
       expect(screen.getByTestId("sources-filter-pill-source_code")).toBeDefined();
-      expect(screen.getByTestId("workspace-tab-badge-DOCUMENTS_SOURCES").textContent).toBe("1");
     });
 
     view.unmount();
   }, 15_000);
 
-  it("renders Tab 3 sanitized deliverables catalog & empty state, persists Tab 5 PG18 instructions/members/settings across F5, and works in EN", async () => {
+  it("renders Deliverables catalog & empty state, persists Personal Space instructions across F5, and works in EN", async () => {
     seedWorkspacesFor283({ withRuns: true });
-    const first = await mountRoute(`/spaces/${WS_ALPHA_ID}/settings`, "fr");
+    const first = await mountRoute(`/spaces/${WS_ALPHA_ID}/deliverables`, "fr");
 
-    await screen.findByTestId("workspace-five-tabs-view");
-    // Tab 3 on Alpha: displays scoped deliverable with sanitized orcia:// CAS URI (zero personal-<uuid>)
-    fireEvent.click(screen.getByTestId("workspace-tab-DELIVERABLES_ARTIFACTS")); // pragma: allowlist secret
     const delivPanel = await screen.findByTestId("workspace-deliverables-panel");
     expect(delivPanel.textContent).toContain("Dossier Architecture Core");
     expect(delivPanel.textContent).toContain(
@@ -201,11 +191,16 @@ describe("Story 28.3 — Scoped PG18 Tab 2 Sources, Tab 3 Deliverables & Tab 5 M
     );
     expect(delivPanel.textContent).not.toContain(`personal-${WS_ALPHA_ID}`);
 
-    // Tab 5 on Alpha: team roster, PG18 persisted instructions, and lifecycle/sharing settings
-    fireEvent.click(screen.getByTestId("workspace-tab-MEMBERS_TEAM"));
-    await screen.findByTestId("workspace-members-panel");
-    expect(screen.getByTestId("workspace-member-lead-alice.lead@orcia.fr")).toBeDefined();
-    expect(screen.getByTestId("workspace-member-item-bob.dev@orcia.fr")).toBeDefined();
+    // Space Settings on Personal Space Alpha: hides team roster/visibility, shows personal FinOps notice & PG18 instructions
+    fireEvent.click(screen.getByTestId("space-nav-item-settings"));
+    await screen.findByTestId("space-settings-route-view");
+    expect(screen.queryByTestId("workspace-five-tabs-strip")).toBeNull();
+    expect(screen.getByTestId("space-settings-header-title").textContent).toBe("Paramètres");
+    expect(screen.getByTestId("workspace-personal-finops-notice")).toBeDefined();
+    expect(screen.getByTestId("workspace-personal-finops-notice").textContent).toContain("Espace personnel");
+    expect(screen.queryByTestId("workspace-members-roster-card")).toBeNull();
+    expect(screen.queryByTestId(`workspace-card-visibility-select-${WS_ALPHA_ID}`)).toBeNull();
+    expect(screen.queryByTestId("workspace-packs-tab-section")).toBeNull();
 
     const textarea = screen.getByTestId("workspace-instructions-textarea") as HTMLTextAreaElement;
     await waitFor(() => {
@@ -222,37 +217,20 @@ describe("Story 28.3 — Scoped PG18 Tab 2 Sources, Tab 3 Deliverables & Tab 5 M
       );
     });
 
-    // Dead Phase control and share button are eliminated; PRIVATE_USER visibility selector is locked in Tab 5
     expect(screen.queryByTestId(`workspace-card-phase-select-${WS_ALPHA_ID}`)).toBeNull();
     expect(screen.queryByTestId(`workspace-phase-badge-${WS_ALPHA_ID}`)).toBeNull();
     expect(screen.queryByTestId(`share-private-workspace-btn-${WS_ALPHA_ID}`)).toBeNull();
-    expect(
-      (screen.getByTestId(`workspace-card-visibility-select-${WS_ALPHA_ID}`) as HTMLSelectElement)
-        .disabled,
-    ).toBe(true);
-    expect(screen.getByTestId(`workspace-visibility-badge-${WS_ALPHA_ID}`).textContent).toContain(
-      "Personnel",
-    );
-    expect(
-      screen.getByTestId(`workspace-settings-visibility-badge-${WS_ALPHA_ID}`).textContent,
-    ).toContain("Privé personnel");
 
     // F5 cold remount survival
     first.unmount();
     cleanup();
 
-    const reloaded = await mountRoute("/workspaces", "fr");
-    fireEvent.click(await screen.findByTestId("workspace-tab-MEMBERS_TEAM"));
+    const reloaded = await mountRoute(`/spaces/${WS_ALPHA_ID}/settings`, "fr");
     await waitFor(() => {
       expect(
         (screen.getByTestId("workspace-instructions-textarea") as HTMLTextAreaElement).value,
       ).toBe("Respecter le modèle d'architecture Alpha et citer les ADR.");
-      expect(screen.getByTestId(`workspace-visibility-badge-${WS_ALPHA_ID}`).textContent).toContain(
-        "Personnel",
-      );
-      expect(
-        screen.getByTestId(`workspace-settings-visibility-badge-${WS_ALPHA_ID}`).textContent,
-      ).toContain("Privé personnel");
+      expect(screen.getByTestId("workspace-personal-finops-notice")).toBeDefined();
     });
     reloaded.unmount();
     cleanup();
@@ -267,16 +245,18 @@ describe("Story 28.3 — Scoped PG18 Tab 2 Sources, Tab 3 Deliverables & Tab 5 M
       "No sources connected yet",
     );
 
-    fireEvent.click(screen.getByTestId("workspace-tab-DELIVERABLES_ARTIFACTS")); // pragma: allowlist secret
+    fireEvent.click(screen.getByTestId("space-nav-item-deliverables"));
     expect(await screen.findByTestId("workspace-deliverables-empty-state")).toBeDefined();
     expect(screen.getByTestId("workspace-deliverables-empty-state").textContent).toContain(
       "No deliverable edited directly yet",
     );
 
-    fireEvent.click(screen.getByTestId("workspace-tab-MEMBERS_TEAM"));
+    fireEvent.click(screen.getByTestId("space-nav-item-settings"));
     expect((await screen.findByTestId("workspace-instructions-save-btn")).textContent).toContain(
       "Save instructions",
     );
+    expect(screen.getByTestId("workspace-member-lead-alice.lead@orcia.fr")).toBeDefined();
+    expect(screen.getByTestId("workspace-member-item-bob.dev@orcia.fr")).toBeDefined();
     enView.unmount();
   }, 15_000);
 });

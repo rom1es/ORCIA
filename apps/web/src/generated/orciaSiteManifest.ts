@@ -9,12 +9,12 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
   "lastSyncedDate": "2026-11-29",
   "stats": {
     "activeRoutesCount": 36,
-    "uiPrimitivesCount": 137,
+    "uiPrimitivesCount": 138,
     "installedPacksCount": 2,
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 45,
-    "techLeadReportsCount": 269,
+    "techLeadReportsCount": 270,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 65,
@@ -98,6 +98,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "ContextualHelpColumnAndCenter",
     "ContextualHelpColumnView",
     "ContextualInfoTriggerButton",
+    "DeliverablesTabPanel",
     "DisabledButtonAlertIndicator",
     "DnaStarlarkCompilerAndGlossaryLifecycleView",
     "DurableWizardRunnerView",
@@ -562,6 +563,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-11-29",
+      "phaseOrStory": "33-2a-soft-pack-activation-space-core-views-and-waiver-cleanup",
+      "reportFile": "2026-11-29-story-33-2a-soft-pack-activation-and-space-views-tech-lead-report.md",
+      "domain": "soft-pack-activation-space-views (fullstack)",
+      "summary": "Story 33.2a: Backend D4 soft pack activation with structured missing_datasource_slots, targeted run-start guard & run_lock_manifests exclusion, dedicated Space core views without 5-tab chrome, person…"
+    },
     {
       "date": "2026-11-29",
       "phaseOrStory": "33-1-contextual-sidebar-space-routes-shims-and-new-space-modal",

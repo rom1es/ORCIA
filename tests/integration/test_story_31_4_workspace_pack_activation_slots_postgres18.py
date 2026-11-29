@@ -109,36 +109,33 @@ async def test_story_31_4_activation_slots_422_guard_and_run_lock_pg18(
             assert obs.status_code == 403
             assert obs.json()["error_code"] == "ERR_OBSERVER_MODE_READ_ONLY"
 
-            act_fail = await client.post(f"/api/v1/workspaces/{ws_a}/packs/alpha-pack/activate")
+            act_soft = await client.post(f"/api/v1/workspaces/{ws_a}/packs/alpha-pack/activate")
+            assert act_soft.status_code == 200, act_soft.text
+            assert act_soft.json()["is_active"] is True
+            assert act_soft.json()["readiness_ok"] is False
+            assert act_soft.json()["missing_slots"] == ["code-repo"]
+            assert act_soft.json()["missing_datasource_slots"][0]["slot_id"] == "code-repo"
+
+            act_fail = await client.post(
+                f"/api/v1/workspaces/{ws_a}/packs/alpha-pack/activate",
+                json={"allow_unbound": False},
+            )
             assert act_fail.status_code == 422
             assert act_fail.json()["error_code"] == "ERR_PACK_SLOT_UNBOUND"
             assert "code-repo" in act_fail.json()["detail"]
 
+            def _bind(skey: str, tkind: str, tid: str) -> dict[str, object]:
+                return {"bindings": [{"slot_key": skey, "target_kind": tkind, "target_id": tid}]}
+
             bad_bind = await client.put(
                 f"/api/v1/workspaces/{ws_a}/packs/alpha-pack/slots",
-                json={
-                    "bindings": [
-                        {
-                            "slot_key": "code-repo",
-                            "target_kind": "WORKSPACE_DATASOURCE",
-                            "target_id": ds_b_id,
-                        }
-                    ]
-                },
+                json=_bind("code-repo", "WORKSPACE_DATASOURCE", ds_b_id),
             )
             assert bad_bind.status_code == 422
 
             bad_scheme = await client.put(
                 f"/api/v1/workspaces/{ws_a}/packs/alpha-pack/slots",
-                json={
-                    "bindings": [
-                        {
-                            "slot_key": "opt-kb",
-                            "target_kind": "WORKSPACE_DATASOURCE",
-                            "target_id": ds_a_id,
-                        }
-                    ]
-                },
+                json=_bind("opt-kb", "WORKSPACE_DATASOURCE", ds_a_id),
             )
             assert bad_scheme.status_code == 422
 
@@ -158,31 +155,14 @@ async def test_story_31_4_activation_slots_422_guard_and_run_lock_pg18(
 
             good_bind = await client.put(
                 f"/api/v1/workspaces/{ws_a}/packs/alpha-pack/slots",
-                json={
-                    "bindings": [
-                        {
-                            "slot_key": "code-repo",
-                            "target_kind": "WORKSPACE_DATASOURCE",
-                            "target_id": ds_a_id,
-                        }
-                    ]
-                },
+                json=_bind("code-repo", "WORKSPACE_DATASOURCE", ds_a_id),
             )
             assert good_bind.status_code == 200, good_bind.text
-            assert (
-                await client.put(
-                    f"/api/v1/workspaces/{ws_a}/packs/beta-pack/slots",
-                    json={
-                        "bindings": [
-                            {
-                                "slot_key": "ec-bridge",
-                                "target_kind": "ENTERPRISE_CONNECTOR",
-                                "target_id": ec_id,
-                            }
-                        ]
-                    },
-                )
-            ).status_code == 200
+            beta_bind = await client.put(
+                f"/api/v1/workspaces/{ws_a}/packs/beta-pack/slots",
+                json=_bind("ec-bridge", "ENTERPRISE_CONNECTOR", ec_id),
+            )
+            assert beta_bind.status_code == 200
 
             assert (
                 await client.post(f"/api/v1/workspaces/{ws_a}/packs/alpha-pack/activate")

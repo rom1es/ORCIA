@@ -516,6 +516,10 @@ export {
   type WorkspaceSubTabKey,
 } from "./primitives/WorkspaceFiveTabsAndExternalRebaseView";
 export {
+  DeliverablesTabPanel,
+  type DeliverablesTabPanelProps,
+} from "./primitives/WorkspaceFiveTabsDeliverablesAndMembersPanels";
+export {
   DnaStarlarkCompilerAndGlossaryLifecycleView,
   type DnaStarlarkAndGlossaryLabels,
   type DnaStarlarkCompilerAndGlossaryLifecycleViewProps,

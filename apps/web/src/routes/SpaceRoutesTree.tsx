@@ -6,6 +6,13 @@ import { validateOrciaRouteSearch } from "./searchSchema";
 import { Route as rootRoute } from "./__root";
 import { SpaceLayoutGuardView } from "./SpaceLayoutGuardView";
 import { SpacePacksRouteView } from "./SpacePacksRouteView";
+import { SpaceReviewsRouteView } from "./SpaceReviewsRouteView";
+import {
+  SpaceDeliverablesRouteView,
+  SpaceGlossaryRouteView,
+  SpaceSettingsRouteView,
+  SpaceSourcesRouteView,
+} from "./SpaceSecondaryRouteViews";
 
 export const spacesWorkspaceLayoutRoute = createRoute({
   getParentRoute: () => rootRoute,
@@ -53,7 +60,8 @@ const spaceReviewsRoute = createRoute({
   path: "/reviews",
   validateSearch: validateOrciaRouteSearch,
   component: function SpaceReviewsRouteComponent() {
-    return <ModuleWorkspaceView moduleKey="gates" />;
+    const { workspaceId } = spacesWorkspaceLayoutRoute.useParams();
+    return <SpaceReviewsRouteView workspaceId={workspaceId} />;
   },
 });
 
@@ -63,13 +71,7 @@ const spaceDeliverablesRoute = createRoute({
   validateSearch: validateOrciaRouteSearch,
   component: function SpaceDeliverablesRouteComponent() {
     const { workspaceId } = spacesWorkspaceLayoutRoute.useParams();
-    return (
-      <ModuleWorkspaceView
-        moduleKey="admin"
-        initialWorkspaceId={workspaceId}
-        initialTab="DELIVERABLES"
-      />
-    );
+    return <SpaceDeliverablesRouteView workspaceId={workspaceId} />;
   },
 });
 
@@ -79,13 +81,7 @@ const spaceSourcesRoute = createRoute({
   validateSearch: validateOrciaRouteSearch,
   component: function SpaceSourcesRouteComponent() {
     const { workspaceId } = spacesWorkspaceLayoutRoute.useParams();
-    return (
-      <ModuleWorkspaceView
-        moduleKey="admin"
-        initialWorkspaceId={workspaceId}
-        initialTab="SOURCES"
-      />
-    );
+    return <SpaceSourcesRouteView workspaceId={workspaceId} />;
   },
 });
 
@@ -104,13 +100,7 @@ const spaceGlossaryRoute = createRoute({
   validateSearch: validateOrciaRouteSearch,
   component: function SpaceGlossaryRouteComponent() {
     const { workspaceId } = spacesWorkspaceLayoutRoute.useParams();
-    return (
-      <ModuleWorkspaceView
-        moduleKey="admin"
-        initialWorkspaceId={workspaceId}
-        initialTab="GLOSSARY"
-      />
-    );
+    return <SpaceGlossaryRouteView workspaceId={workspaceId} />;
   },
 });
 
@@ -130,13 +120,7 @@ const spaceSettingsRoute = createRoute({
   validateSearch: validateOrciaRouteSearch,
   component: function SpaceSettingsRouteComponent() {
     const { workspaceId } = spacesWorkspaceLayoutRoute.useParams();
-    return (
-      <ModuleWorkspaceView
-        moduleKey="admin"
-        initialWorkspaceId={workspaceId}
-        initialTab="MEMBERS"
-      />
-    );
+    return <SpaceSettingsRouteView workspaceId={workspaceId} />;
   },
 });
 

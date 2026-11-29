@@ -90,9 +90,9 @@ export const RFC9457_BANNER_FR_LABELS: Rfc9457BannerDictionary = {
       remediation: "Créez un nouvel espace collectif si vous souhaitez partager avec l'équipe.",
     },
     ERR_PACK_SLOT_UNBOUND: {
-      title: "Connecteur obligatoire non raccordé",
-      message: "Un ou plusieurs connecteurs requis par ce pack doivent être associés avant activation ou exécution.",
-      remediation: "Ouvrez le panneau des connecteurs du pack et sélectionnez les sources attendues.",
+      title: "Source de données requise non reliée",
+      message: "Un ou plusieurs connecteurs requis par ce pack doivent être reliés avant exécution.",
+      remediation: "Relier la source dans Sources →",
     },
     ERR_PACK_CLOSURE_INCOMPLETE: {
       title: "Dépendances du pack incomplètes",

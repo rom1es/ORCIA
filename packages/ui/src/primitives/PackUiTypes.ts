@@ -32,6 +32,13 @@ export interface UiPackSlotTargetCandidate {
   readonly uri: string;
 }
 
+export interface UiMissingDatasourceSlot {
+  readonly slotId: string;
+  readonly connectorScheme: string;
+  readonly required: boolean;
+  readonly label: string;
+}
+
 export interface UiWorkspacePackItem {
   readonly bundleId: string;
   readonly packId: string;
@@ -49,7 +56,11 @@ export interface UiWorkspacePackItem {
   readonly declaredSlots: readonly UiPackSlotSpec[];
   readonly slotBindings: readonly UiPackSlotBindingItem[];
   readonly missingSlots: readonly string[];
+  readonly missingDatasourceSlots?: readonly UiMissingDatasourceSlot[];
   readonly readinessOk: boolean;
+  readonly agentsCount?: number;
+  readonly workflowsCount?: number;
+  readonly agentsSlugs?: readonly string[];
 }
 
 export type UiPackComposerEntityType =
@@ -209,4 +220,16 @@ export interface WorkspacePacksPanelLabels {
   readonly deactivateBtn: string;
   readonly configureSlotsBtn: string;
   readonly observerReadOnlyNotice: string;
+  readonly activeCounterTemplate: string;
+  readonly contributorReadOnlyNotice: string;
+  readonly copyRequestBtn: string;
+  readonly copiedRequestFeedback: string;
+  readonly connectSourcesCta: string;
+  readonly connectSpecificSourcesPrefix: string;
+  readonly unlockedCapabilitiesLabel: string;
+  readonly agentsCountTemplate: string;
+  readonly processesCountTemplate: string;
+  readonly requiredSourcesLabel: string;
+  readonly noRequiredSourcesLabel: string;
+  readonly toConnectTag: string;
 }

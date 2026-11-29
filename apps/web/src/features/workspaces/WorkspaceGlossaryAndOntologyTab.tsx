@@ -16,13 +16,17 @@ import {
   type WritableScopeOptionItem,
 } from "../../components/ontologyApiBridge";
 import type { ConfiguredOrgUnit } from "../../components/platformSetupStore";
-import { formatI18nTemplate, normalizeWebLocale, useI18n } from "../../i18n";
+import { normalizeWebLocale, useI18n } from "../../i18n";
 import {
   type GlossaryScopeTier,
   resolveGlossaryScopeId,
   WorkspaceGlossaryCascadeGrid,
 } from "./WorkspaceGlossaryCascadeGrid";
 import type { WorkspaceFeedbackInput } from "./workspaceFeedbackTypes";
+import {
+  buildWorkspaceGlossaryCascadeModel,
+  resolveGlossaryPromotionLevel,
+} from "./workspaceGlossaryHelpers";
 
 export interface WorkspaceGlossaryAndOntologyTabProps {
   readonly isFr: boolean;
@@ -106,18 +110,15 @@ export function WorkspaceGlossaryAndOntologyTab({
     void loadFromServer();
   }, [loadFromServer, refreshNonce]);
 
-  const wsName = selectedWorkspace?.name ?? copy.workspaceGlossaryDefaultPlatformName;
-  const wsId = selectedWorkspace?.workspaceId ?? "scope-global";
-  const ownerTeamUnit = orgUnits.find(
-    (u) => u.id === selectedWorkspace?.ownerOrgUnitId || u.name === selectedWorkspace?.ownerOrgUnitName,
-  );
-  const parentBuUnit = ownerTeamUnit
-    ? orgUnits.find((u) => u.id === ownerTeamUnit.parentId && u.level === "BU")
-    : orgUnits.find((u) => u.level === "BU");
-  const teamLabel = selectedWorkspace?.ownerOrgUnitName ?? ownerTeamUnit?.name ?? "";
-  const buLabel = parentBuUnit?.name ?? "BU";
-
   const displayedConcepts = serverConcepts.length > 0 ? serverConcepts : ontologyConcepts;
+  const model = buildWorkspaceGlossaryCascadeModel({
+    selectedWorkspace,
+    orgUnits,
+    displayedConcepts,
+    copy,
+    glossaryTabCopy,
+  });
+
   const canTier = (lvl: UiOntologyLevel) =>
     writableLevels === null ||
     writableLevels.includes(lvl) ||
@@ -132,16 +133,16 @@ export function WorkspaceGlossaryAndOntologyTab({
         ? "1_ENTERPRISE"
         : selectedScopeTier === "BU"
           ? "2_DOMAIN"
-          : selectedScopeTier === "TEAM"
+          : selectedScopeTier === "TEAM" && model.hasTeamTier
             ? "3_TEAM"
             : "4_WORKSPACE";
     const resolvedScopeId = resolveGlossaryScopeId({
       selectedScopeTier,
       writableScopes,
-      parentBuUnit,
-      preferredTeamId: selectedWorkspace?.ownerOrgUnitId ?? ownerTeamUnit?.id,
+      parentBuUnit: model.parentBuUnit,
+      preferredTeamId: selectedWorkspace?.ownerOrgUnitId ?? model.ownerTeamUnit?.id,
       hasSelectedWorkspace: Boolean(selectedWorkspace),
-      wsId,
+      wsId: model.wsId,
     });
     if (!resolvedScopeId) {
       reportError(copy.errorFallback);
@@ -182,15 +183,11 @@ export function WorkspaceGlossaryAndOntologyTab({
 
   const handlePromote = async (concept: UiOntologyConceptView) => {
     setErrorBanner(null);
-    const fallbackTargetLevel: UiOntologyLevel =
-      concept.level === "4_WORKSPACE" || concept.level === "3_WORKSPACE"
-        ? selectedWorkspace?.ownerOrgUnitId || ownerTeamUnit?.id
-          ? "3_TEAM"
-          : "2_DOMAIN"
-        : concept.level === "3_TEAM"
-          ? "2_DOMAIN"
-          : "1_ENTERPRISE";
-    const targetLevel = concept.nextPromotionLevel ?? fallbackTargetLevel;
+    const targetLevel = resolveGlossaryPromotionLevel({
+      concept,
+      hasTeamTier: model.hasTeamTier,
+      hasTeamScopeId: Boolean(selectedWorkspace?.ownerOrgUnitId || model.ownerTeamUnit?.id),
+    });
     try {
       await proposeOntologyPromotionToApi(typedLocale, {
         concept_key: concept.conceptKey,
@@ -205,29 +202,11 @@ export function WorkspaceGlossaryAndOntologyTab({
   };
 
   const isSubmitDisabled = !termName.trim();
-
-  const domainText = formatI18nTemplate(glossaryTabCopy.domainBadgeTemplate, { name: buLabel });
-  const teamText = formatI18nTemplate(glossaryTabCopy.teamBadgeTemplate, { name: teamLabel });
-  const wsText = formatI18nTemplate(glossaryTabCopy.workspaceBadgeTemplate, { name: wsName });
-
-  const cascadeTiers = [
-    { tierId: "enterprise", iconName: "organizationBu" as const, badge: copy.workspaceGlossaryEnterpriseTitle, subtitle: copy.workspaceGlossaryEnterpriseSub, items: displayedConcepts.filter((c) => c.level === "1_ENTERPRISE") },
-    { tierId: "domain", iconName: "divisionLandmark" as const, badge: domainText, subtitle: copy.workspaceGlossaryDomainSub, items: displayedConcepts.filter((c) => c.level === "2_DOMAIN") },
-    { tierId: "team", iconName: "team" as const, badge: teamText, subtitle: copy.workspaceGlossaryTeamSub, items: displayedConcepts.filter((c) => c.level === "3_TEAM") },
-    {
-      tierId: "workspace",
-      iconName: "workspaceFolder" as const,
-      badge: wsText,
-      subtitle: copy.workspaceGlossaryWorkspaceSub,
-      items: displayedConcepts.filter((c) => c.level === "4_WORKSPACE" || c.level === "3_WORKSPACE" || c.level === "4_RUN_EPHEMERAL"),
-    },
-  ];
-
   const getLevelBadgeLabel = (level: UiOntologyLevel): string => {
     if (level === "1_ENTERPRISE") return copy.workspaceGlossaryEnterpriseTitle;
-    if (level === "2_DOMAIN") return domainText;
-    if (level === "3_TEAM") return teamText;
-    return wsText;
+    if (level === "2_DOMAIN") return model.domainText;
+    if (level === "3_TEAM" && model.hasTeamTier) return model.teamText;
+    return model.wsText;
   };
 
   return (
@@ -240,13 +219,17 @@ export function WorkspaceGlossaryAndOntologyTab({
       <div data-testid="glossary-inheritance-cascade-bar" style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
         <strong style={{ fontSize: "14px", display: "inline-flex", alignItems: "center", gap: "6px" }}>
           <OrciaIcon name="bookOpen" />
-          <span>{`${copy.workspaceGlossaryTitlePrefix} « ${wsName} »`}</span>
+          <span>{`${copy.workspaceGlossaryTitlePrefix} « ${model.wsName} »`}</span>
         </strong>
         <span data-testid="workspace-glossary-cascade-summary" style={{ display: "inline-flex", alignItems: "center", gap: "6px", flexWrap: "wrap", fontSize: "11px", padding: "3px 8px", borderRadius: "var(--radius-sm)", backgroundColor: "var(--color-bg-elevated)", border: "1px solid var(--color-border-subtle)", color: "var(--color-text-secondary)" }}>
           <OrciaIcon name="organizationBu" size={12} /><span>{copy.workspaceGlossaryEnterpriseTitle}</span><span>{"->"}</span>
-          <OrciaIcon name="divisionLandmark" size={12} /><span>{domainText}</span><span>{"->"}</span>
-          <OrciaIcon name="team" size={12} /><span>{teamText}</span><span>{"->"}</span>
-          <OrciaIcon name="workspaceFolder" size={12} /><span>{wsText}</span>
+          <OrciaIcon name="divisionLandmark" size={12} /><span>{model.domainText}</span><span>{"->"}</span>
+          {model.hasTeamTier ? (
+            <>
+              <OrciaIcon name="team" size={12} /><span>{model.teamText}</span><span>{"->"}</span>
+            </>
+          ) : null}
+          <OrciaIcon name="workspaceFolder" size={12} /><span>{model.wsText}</span>
         </span>
       </div>
 
@@ -264,12 +247,12 @@ export function WorkspaceGlossaryAndOntologyTab({
           data-testid="workspace-glossary-scope-select"
           aria-label={copy.workspaceGlossaryScopeLabel}
           value={selectedScopeTier}
-          onChange={(e) => setSelectedScopeTier(e.target.value as "WORKSPACE" | "TEAM" | "BU" | "ENTERPRISE")}
+          onChange={(e) => setSelectedScopeTier(e.target.value as GlossaryScopeTier)}
           style={inputStyle}
         >
-          {canTier("4_WORKSPACE") && <option value="WORKSPACE">{wsText}</option>}
-          {canTier("3_TEAM") && <option value="TEAM">{teamText}</option>}
-          {canTier("2_DOMAIN") && <option value="BU">{domainText}</option>}
+          {canTier("4_WORKSPACE") && <option value="WORKSPACE">{model.wsText}</option>}
+          {model.hasTeamTier && canTier("3_TEAM") && <option value="TEAM">{model.teamText}</option>}
+          {canTier("2_DOMAIN") && <option value="BU">{model.domainText}</option>}
           {canTier("1_ENTERPRISE") && <option value="ENTERPRISE">{copy.workspaceGlossaryEnterpriseTitle}</option>}
         </select>
         <button
@@ -285,8 +268,10 @@ export function WorkspaceGlossaryAndOntologyTab({
       </form>
 
       <WorkspaceGlossaryCascadeGrid
-        cascadeTiers={cascadeTiers}
+        cascadeTiers={model.cascadeTiers}
         pendingConceptKeys={pendingConceptKeys}
+        hasTeamTier={model.hasTeamTier}
+        isPersonal={model.isPersonal}
         copy={copy}
         getLevelBadgeLabel={getLevelBadgeLabel}
         onPromote={(concept) => void handlePromote(concept)}

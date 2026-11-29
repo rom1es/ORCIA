@@ -58,8 +58,10 @@ import type {
 import type { ShellAndSearchDictionarySection } from "./locales/shell_and_search_labels";
 import type {
   CreateSpaceModalLabels,
+  PackSlotUnboundAlertLabels,
   SpacePacksPageHeaderLabels,
   SpaceRouteGuardLabels,
+  SpaceSecondaryViewsLabels,
 } from "./locales/shell_space_mode_labels";
 import type { ShowcasePublicDictionary } from "./locales/showcase_labels";
 import type { WorkflowTriggersStudioCopy } from "./locales/workflow_triggers_labels";
@@ -149,5 +151,7 @@ export interface TranslationDictionary
   spaceRouteGuard: SpaceRouteGuardLabels;
   createSpaceModal: CreateSpaceModalLabels;
   spacePacksHeader: SpacePacksPageHeaderLabels;
+  spaceSecondaryViews: SpaceSecondaryViewsLabels;
+  packSlotUnboundAlert: PackSlotUnboundAlertLabels;
   modulePages: Record<UiModuleKey, ModulePageCopy>;
 }

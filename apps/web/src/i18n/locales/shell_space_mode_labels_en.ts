@@ -1,8 +1,10 @@
 import type {
   ContextualShellLabels,
   CreateSpaceModalLabels,
+  PackSlotUnboundAlertLabels,
   SpacePacksPageHeaderLabels,
   SpaceRouteGuardLabels,
+  SpaceSecondaryViewsLabels,
 } from "./shell_space_mode_labels";
 
 export const CONTEXTUAL_SHELL_EN_LABELS: ContextualShellLabels = {
@@ -69,6 +71,31 @@ export const CREATE_SPACE_MODAL_EN_LABELS: CreateSpaceModalLabels = {
 
 export const SPACE_PACKS_HEADER_EN_LABELS: SpacePacksPageHeaderLabels = {
   title: "Space Packs",
-  subtitle: "Activate business packs and bind their datasources.",
+  subtitle: "Activate business packs to immediately unlock their agents and processes in this space.",
   badgeLabel: "Packs",
+  copyRequestTemplate:
+    'Hello, could you activate an additional pack on the "{spaceName}" space in ORCIA? Thank you.',
+};
+
+export const SPACE_SECONDARY_VIEWS_EN_LABELS: SpaceSecondaryViewsLabels = {
+  sourcesTitle: "Sources",
+  sourcesSubtitle: "Connect repositories and document spaces accessible to agents in this space.",
+  sourcesMissingPackPrereqPrefix: "Active pack prerequisites: connect",
+  sourcesMissingPackPrereqSuffix: 'to clear the "Connect sources" indicator on the Packs screen.',
+  sourcesViewPacksCta: "View Packs →",
+  deliverablesTitle: "Deliverables",
+  deliverablesSubtitle: "Structured documents produced by processes in this space.",
+  reviewsTitle: "Reviews",
+  reviewsSubtitle: "Human review checkpoints triggered by high-impact processes in this space.",
+  glossaryTitle: "Glossary",
+  glossarySubtitle: "Inherited definitions and business vocabulary specific to this space.",
+  settingsTitle: "Settings",
+  settingsSubtitle: "Identity, visibility, instructions, and governance for this space.",
+};
+
+export const PACK_SLOT_UNBOUND_ALERT_EN_LABELS: PackSlotUnboundAlertLabels = {
+  title: "Required datasource not connected",
+  bodyTemplate: "This pack requires connecting: {slots}.",
+  genericBody: "A datasource required by this pack must be connected before execution.",
+  connectSourcesCta: "Connect source in Sources →",
 };

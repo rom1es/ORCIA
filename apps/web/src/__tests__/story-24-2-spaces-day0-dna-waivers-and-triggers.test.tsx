@@ -89,71 +89,43 @@ describe("Story 24.2 (Couche 1b) — /spaces Day-0, 5 Tabs (USER24-BUG-6), DNA/W
       </I18nProvider>,
     );
 
-    // 1. Wait for WorkspaceDnaAndWaiversSection & verify real 5-tab switching (USER24-BUG-6)
-    fireEvent.click(await screen.findByTestId("workspace-tab-OVERVIEW"));
-    expect(await screen.findByTestId("workspace-dna-and-waivers-section")).toBeDefined();
-    expect(screen.getByTestId("workspace-overview-panel")).toBeDefined();
-    expect(screen.queryByTestId("dna-starlark-glossary-view")).toBeNull();
+    // 1. Dedicated Space views without legacy 5-tab bar or dummy waivers
+    expect(await screen.findByTestId("space-settings-route-view")).toBeDefined();
+    expect(screen.getByTestId("space-settings-header-title").textContent).toBe("Paramètres");
+    expect(screen.queryByTestId("workspace-five-tabs-strip")).toBeNull();
+    expect(screen.queryByTestId("workspace-five-tabs-view")).toBeNull();
+    expect(screen.queryByTestId("register-waiver-btn-workspace-default")).toBeNull();
+    expect(screen.queryByTestId("workspace-overview-kpi-waivers")).toBeNull();
+    expect(screen.getByTestId("workspace-members-roster-card")).toBeDefined();
+    expect(screen.getByTestId("workspace-members-roster-card").textContent).toContain("Direction Produit");
+    expect(screen.getByTestId("workspace-settings-summary-card")).toBeDefined();
 
-    fireEvent.click(screen.getByTestId("workspace-tab-MEMBERS_TEAM"));
-    const membersPanel = await screen.findByTestId("workspace-members-panel");
-    expect(membersPanel.textContent).toContain("Direction Produit");
-    expect(screen.queryByTestId("workspace-sources-panel")).toBeNull();
-    expect(screen.queryByTestId("dna-starlark-glossary-view")).toBeNull();
-
-    fireEvent.click(screen.getByTestId("workspace-tab-DELIVERABLES_ARTIFACTS")); // pragma: allowlist secret
+    fireEvent.click(screen.getByTestId("space-nav-item-deliverables"));
     expect(await screen.findByTestId("workspace-deliverables-panel")).toBeDefined();
+    expect(screen.getByTestId("space-deliverables-header-title").textContent).toBe("Livrables");
+    expect(screen.queryByTestId("workspace-five-tabs-strip")).toBeNull();
     expect(screen.queryByTestId("dna-starlark-glossary-view")).toBeNull();
 
-    fireEvent.click(screen.getByTestId("workspace-tab-DOCUMENTS_SOURCES"));
-    expect(await screen.findByTestId("workspace-sources-panel")).toBeDefined();
+    fireEvent.click(screen.getByTestId("space-nav-item-sources"));
+    expect(await screen.findByTestId("space-sources-route-view")).toBeDefined();
+    expect(screen.getByTestId("space-sources-header-title").textContent).toBe("Sources");
+    expect(screen.queryByTestId("workspace-five-tabs-strip")).toBeNull();
     expect(screen.queryByTestId("dna-starlark-glossary-view")).toBeNull();
 
-    fireEvent.click(screen.getByTestId("workspace-tab-OVERVIEW"));
-    expect(await screen.findByTestId("workspace-overview-panel")).toBeDefined();
-
-    // 2. Wrap fetch briefly to observe `submitting` (disabled + aria-busy) during waiver POST
-    let releaseWaiver!: () => void;
-    const waiverGate = new Promise<void>((resolve) => {
-      releaseWaiver = resolve;
-    });
-    const fetchSpy = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
-      const urlStr = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-      if (urlStr.includes("/exception-waivers") && (init?.method ?? "GET").toUpperCase() === "POST") {
-        await waiverGate;
-      }
-      return originalFetch(input, init);
-    });
-    globalThis.fetch = fetchSpy as typeof fetch;
-
-    const registerBtn = screen.getByTestId("register-waiver-btn-workspace-default") as HTMLButtonElement;
-    fireEvent.click(registerBtn);
-    await waitFor(() => {
-      expect(registerBtn.disabled).toBe(true);
-      expect(registerBtn.getAttribute("aria-busy")).toBe("true");
-    });
-    releaseWaiver();
-
-    await waitFor(() => {
-      expect(registerBtn.disabled).toBe(false);
-      expect(screen.getAllByTestId(/^waiver-item-/).length).toBe(1);
-    });
-    globalThis.fetch = originalFetch;
-
-    // 3. Switch to Tab 4 (GLOSSARY_RULES) to compile & activate Starlark mechanism
-    fireEvent.click(screen.getByTestId("workspace-tab-GLOSSARY_RULES"));
+    // 2. Navigate to Glossary to compile & activate Starlark mechanism
+    fireEvent.click(screen.getByTestId("space-nav-item-glossary"));
     expect(await screen.findByTestId("dna-starlark-glossary-view")).toBeDefined();
     fireEvent.click(screen.getByTestId("compile-starlark-btn"));
     expect(await screen.findByTestId("starlark-compiler-panel")).toBeDefined();
 
     fireEvent.click(screen.getByTestId("sign-activate-starlark-btn"));
     await waitFor(() => {
-      expect(screen.getByTestId("workspaces-action-feedback-banner").textContent).toContain(
+      expect(screen.getByTestId("space-secondary-feedback-banner").textContent).toContain(
         "signé et activé",
       );
     });
 
-    // 4. Simulate F5 reload -> waivers on Tab 1 & Starlark mechanism inside Tab 4 rehydrate from backend
+    // 3. Simulate F5 reload -> Starlark mechanism inside Glossary rehydrates from backend
     firstRender.unmount();
 
     const queryClient2 = createOrciaQueryClient();
@@ -169,23 +141,19 @@ describe("Story 24.2 (Couche 1b) — /spaces Day-0, 5 Tabs (USER24-BUG-6), DNA/W
       </I18nProvider>,
     );
 
-    fireEvent.click(await screen.findByTestId("workspace-tab-OVERVIEW"));
+    expect(await screen.findByTestId("space-settings-route-view")).toBeDefined();
+    expect(screen.queryByTestId("dna-starlark-glossary-view")).toBeNull();
 
-    await waitFor(() => {
-      expect(screen.getAllByTestId(/^waiver-item-/).length).toBe(1);
-      expect(screen.queryByTestId("dna-starlark-glossary-view")).toBeNull();
-    });
-
-    fireEvent.click(screen.getByTestId("workspace-tab-GLOSSARY_RULES"));
+    fireEvent.click(screen.getByTestId("space-nav-item-glossary"));
     await waitFor(() => {
       expect(screen.getByTestId("starlark-compiler-panel")).toBeDefined();
     });
 
-    // 5. Error >= 400 (Observer read-only) on Starlark compile -> visible [role="alert"] banner
+    // 4. Error >= 400 (Observer read-only) on Starlark compile -> visible [role="alert"] banner
     useAuthSessionStore.setState({ readOnlyObserver: true, roles: ["OBSERVER"] });
     fireEvent.click(screen.getByTestId("compile-starlark-btn"));
     await waitFor(() => {
-      const alertBanner = screen.getByTestId("workspaces-action-feedback-banner");
+      const alertBanner = screen.getByTestId("space-secondary-feedback-banner");
       expect(alertBanner.getAttribute("role")).toBe("alert");
       expect(alertBanner.className).toContain("orcia-ds-alert-error");
       expect(alertBanner.querySelector(".orcia-ds-alert-icon")).not.toBeNull();

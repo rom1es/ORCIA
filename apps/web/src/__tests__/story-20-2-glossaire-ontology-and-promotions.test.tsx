@@ -83,12 +83,12 @@ describe("Story 20.2 — Menu Glossaire (/ontology), Séparation /help, ONTOLOGY
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/spaces/ws-compta/assistant");
     });
-    fireEvent.click(await screen.findByTestId("space-nav-item-settings"));
+    fireEvent.click(await screen.findByTestId("space-nav-item-glossary"));
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/spaces/ws-compta/settings");
+      expect(router.state.location.pathname).toBe("/spaces/ws-compta/glossary");
+      expect(screen.getByTestId("space-glossary-route-view")).toBeDefined();
     });
-    const glossaryLink = await screen.findByTestId("spaces-open-glossary-link");
-    fireEvent.click(glossaryLink);
+    await router.navigate({ to: "/ontology" });
 
     await waitFor(() => {
       expect(screen.getByTestId("ontology-create-concept-card")).toBeDefined();

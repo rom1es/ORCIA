@@ -65,6 +65,7 @@ export interface BackgroundAssistantStreamSnapshot {
   generationStopped: boolean;
   errorMessage: string | null;
   errorKind: UiAssistantErrorKind | null;
+  problemError: unknown | null;
 }
 
 const bgListeners = new Set<() => void>();
@@ -98,6 +99,7 @@ export let bgSnapshot: BackgroundAssistantStreamSnapshot = {
   generationStopped: false,
   errorMessage: null,
   errorKind: null,
+  problemError: null,
 };
 
 export function subscribeBgStream(listener: () => void): () => void {
@@ -169,6 +171,7 @@ export function resetBackgroundAssistantStreamForTests(): void {
     generationStopped: false,
     errorMessage: null,
     errorKind: null,
+    problemError: null,
   };
 }
 
@@ -242,15 +245,18 @@ export function classifyAssistantStreamError(
   err: unknown,
   useFrench: boolean,
   labels?: AssistantStreamErrorLabels,
-): { readonly errorKind: UiAssistantErrorKind; readonly errorMessage: string } {
+): { readonly errorKind: UiAssistantErrorKind; readonly errorMessage: string; readonly problemError?: unknown } {
   const activeLocale: "fr" | "en" = useFrench ? "fr" : "en";
   const status = extractHttpErrorStatus(err);
+  const problemError =
+    err instanceof OrciaProblemError ? err.problem : err && typeof err === "object" && ("error_code" in err || "problem" in err) ? err : undefined;
   if (status === 401 || status === 403) {
     return {
       errorKind: "auth_expired",
       errorMessage:
         labels?.sessionExpiredMessage ??
         resolveLocalizedClientError("ERR_CLIENT_SESSION_EXPIRED", activeLocale),
+      ...(problemError ? { problemError } : {}),
     };
   }
   const detail =
@@ -265,10 +271,12 @@ export function classifyAssistantStreamError(
       errorMessage: labels
         ? labels.aiUnavailableMessage(detail)
         : resolveLocalizedClientError("ERR_CLIENT_AI_UNAVAILABLE", activeLocale, { detail }),
+      ...(problemError ? { problemError } : {}),
     };
   }
   return {
     errorKind: "stream_error",
     errorMessage: `${detail}`,
+    ...(problemError ? { problemError } : {}),
   };
 }

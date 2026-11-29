@@ -1,8 +1,10 @@
 import type {
   ContextualShellLabels,
   CreateSpaceModalLabels,
+  PackSlotUnboundAlertLabels,
   SpacePacksPageHeaderLabels,
   SpaceRouteGuardLabels,
+  SpaceSecondaryViewsLabels,
 } from "./shell_space_mode_labels";
 
 export const CONTEXTUAL_SHELL_FR_LABELS: ContextualShellLabels = {
@@ -69,6 +71,31 @@ export const CREATE_SPACE_MODAL_FR_LABELS: CreateSpaceModalLabels = {
 
 export const SPACE_PACKS_HEADER_FR_LABELS: SpacePacksPageHeaderLabels = {
   title: "Packs de l'espace",
-  subtitle: "Activez les packs métier et reliez leurs sources de données.",
+  subtitle: "Activez des packs métiers pour débloquer instantanément leurs agents et processus dans cet espace.",
   badgeLabel: "Packs",
+  copyRequestTemplate:
+    "Bonjour, pourriez-vous activer un pack supplémentaire sur l'espace « {spaceName} » dans ORCIA ? Merci.",
+};
+
+export const SPACE_SECONDARY_VIEWS_FR_LABELS: SpaceSecondaryViewsLabels = {
+  sourcesTitle: "Sources",
+  sourcesSubtitle: "Connectez les dépôts et espaces documentaires accessibles aux agents de cet espace.",
+  sourcesMissingPackPrereqPrefix: "Prérequis de packs actifs : reliez",
+  sourcesMissingPackPrereqSuffix: "pour lever l’indicateur « Sources à relier » sur l’écran Packs.",
+  sourcesViewPacksCta: "Voir les Packs →",
+  deliverablesTitle: "Livrables",
+  deliverablesSubtitle: "Documents structurés produits par les processus de cet espace.",
+  reviewsTitle: "Revues",
+  reviewsSubtitle: "Jalons de validation humaine déclenchés par les processus à impact de cet espace.",
+  glossaryTitle: "Glossaire",
+  glossarySubtitle: "Définitions héritées et vocabulaire métier propre à cet espace.",
+  settingsTitle: "Paramètres",
+  settingsSubtitle: "Identité, visibilité, consignes et gouvernance de cet espace.",
+};
+
+export const PACK_SLOT_UNBOUND_ALERT_FR_LABELS: PackSlotUnboundAlertLabels = {
+  title: "Source de données requise non reliée",
+  bodyTemplate: "Ce pack nécessite de relier : {slots}.",
+  genericBody: "Une source de données requise par ce pack doit être reliée avant l'exécution.",
+  connectSourcesCta: "Relier la source dans Sources →",
 };

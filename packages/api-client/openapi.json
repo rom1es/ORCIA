@@ -342,6 +342,11 @@
       "ActivateWorkspacePackRequest": {
         "description": "Optional JSON body for `POST /api/v1/workspaces/{workspace_id}/packs/{slug}/activate`.",
         "properties": {
+          "allow_unbound": {
+            "default": true,
+            "title": "Allow Unbound",
+            "type": "boolean"
+          },
           "bundle_id": {
             "anyOf": [
               {
@@ -405,6 +410,20 @@
             "title": "Is Active",
             "type": "boolean"
           },
+          "missing_datasource_slots": {
+            "items": {
+              "$ref": "#/components/schemas/MissingDatasourceSlotItem"
+            },
+            "title": "Missing Datasource Slots",
+            "type": "array"
+          },
+          "missing_slots": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Missing Slots",
+            "type": "array"
+          },
           "pack_bundle_id": {
             "title": "Pack Bundle Id",
             "type": "string"
@@ -416,6 +435,11 @@
           "priority_order": {
             "title": "Priority Order",
             "type": "integer"
+          },
+          "readiness_ok": {
+            "default": true,
+            "title": "Readiness Ok",
+            "type": "boolean"
           },
           "trace_id": {
             "title": "Trace Id",
@@ -17023,6 +17047,35 @@
           "human_profile_archetype"
         ],
         "title": "MemberInvitationInputItem",
+        "type": "object"
+      },
+      "MissingDatasourceSlotItem": {
+        "description": "Structured metadata for an unbound required datasource slot.",
+        "properties": {
+          "connector_scheme": {
+            "default": "",
+            "title": "Connector Scheme",
+            "type": "string"
+          },
+          "label": {
+            "default": "",
+            "title": "Label",
+            "type": "string"
+          },
+          "required": {
+            "default": true,
+            "title": "Required",
+            "type": "boolean"
+          },
+          "slot_id": {
+            "title": "Slot Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "slot_id"
+        ],
+        "title": "MissingDatasourceSlotItem",
         "type": "object"
       },
       "NonDeterministicControlSpec": {
@@ -35114,6 +35167,13 @@
             "default": false,
             "title": "Is Active",
             "type": "boolean"
+          },
+          "missing_datasource_slots": {
+            "items": {
+              "$ref": "#/components/schemas/MissingDatasourceSlotItem"
+            },
+            "title": "Missing Datasource Slots",
+            "type": "array"
           },
           "missing_slots": {
             "items": {
@@ -75832,7 +75892,7 @@
     },
     "/api/v1/workspaces/{workspace_id}/packs/{slug}/activate": {
       "post": {
-        "description": "Activate a pack in `workspace_id` (fails with `422 ERR_PACK_SLOT_UNBOUND` if unbound).",
+        "description": "Activate a pack in `workspace_id` (soft by default; `allow_unbound=False` raises 422).",
         "operationId": "activate_workspace_pack_api_v1_workspaces__workspace_id__packs__slug__activate_post",
         "parameters": [
           {

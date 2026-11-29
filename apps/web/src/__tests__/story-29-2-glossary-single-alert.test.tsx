@@ -134,7 +134,7 @@ describe("Story 29.2 (P2-3) — WorkspaceGlossaryAndOntologyTab Single Alert Ban
       cleanup();
 
       const queryClient = createOrciaQueryClient();
-      const history = createMemoryHistory({ initialEntries: ["/workspaces"] });
+      const history = createMemoryHistory({ initialEntries: [`/spaces/${WS_ID}/glossary`] });
       const router = createOrciaRouter({ queryClient, history });
       await router.load();
       const liveView = render(
@@ -144,8 +144,7 @@ describe("Story 29.2 (P2-3) — WorkspaceGlossaryAndOntologyTab Single Alert Ban
           </QueryClientProvider>
         </I18nProvider>,
       );
-      fireEvent.click(await screen.findByTestId("workspace-tab-GLOSSARY_RULES"));
-      const banner = await screen.findByTestId("workspaces-action-feedback-banner");
+      const banner = await screen.findByTestId("space-secondary-feedback-banner");
       expect(banner.getAttribute("role")).toBe("alert");
       expect(screen.queryByTestId("workspace-glossary-error-banner")).toBeNull();
       expect(screen.getAllByRole("alert")).toHaveLength(1);

@@ -82,9 +82,9 @@ export const RFC9457_BANNER_EN_LABELS: Rfc9457BannerDictionary = {
       remediation: "Create a new team workspace if you wish to share with teammates.",
     },
     ERR_PACK_SLOT_UNBOUND: {
-      title: "Required connector slot unbound",
-      message: "One or more required pack connector slots must be bound before activation or execution.",
-      remediation: "Open the pack connector drawer and map each required slot to an authorized target.",
+      title: "Required datasource not connected",
+      message: "One or more connector slots required by this pack must be bound before execution.",
+      remediation: "Connect source in Sources →",
     },
     ERR_PACK_CLOSURE_INCOMPLETE: {
       title: "Incomplete pack dependencies",

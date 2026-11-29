@@ -54,6 +54,7 @@ export interface components {
       trace_id: string;
     };
     ActivateWorkspacePackRequest: {
+      allow_unbound?: boolean;
       bundle_id?: string | null;
       priority_order?: number | null;
       slot_bindings?: (components["schemas"]["WorkspacePackSlotBindingInputSchema"])[];
@@ -63,9 +64,12 @@ export interface components {
       activated_at_iso: string;
       activation_id: string;
       is_active?: boolean;
+      missing_datasource_slots?: (components["schemas"]["MissingDatasourceSlotItem"])[];
+      missing_slots?: (string)[];
       pack_bundle_id: string;
       pack_slug: string;
       priority_order: number;
+      readiness_ok?: boolean;
       trace_id: string;
       version: string;
       workspace_id: string;
@@ -2578,6 +2582,12 @@ export interface components {
       email: string;
       human_profile_archetype: string;
       role?: "PLATFORM_ADMIN" | "SECOPS" | "BU_LEAD" | "BU_DIRECTOR" | "TEAM_LEAD" | "ONTOLOGY_LEAD" | "CONTRIBUTOR" | "GATE_REVIEWER" | "ONTOLOGY_STEWARD_L3" | "OBSERVER";
+    };
+    MissingDatasourceSlotItem: {
+      connector_scheme?: string;
+      label?: string;
+      required?: boolean;
+      slot_id: string;
     };
     NonDeterministicControlSpec: {
       agent_ref: string;
@@ -5195,6 +5205,7 @@ export interface components {
       declared_slots?: (components["schemas"]["PackSlotSpec"])[];
       description?: string;
       is_active?: boolean;
+      missing_datasource_slots?: (components["schemas"]["MissingDatasourceSlotItem"])[];
       missing_slots?: (string)[];
       name: string;
       pack_id: string;
@@ -7642,6 +7653,7 @@ export type McpToolCallResponse = components["schemas"]["McpToolCallResponse"];
 export type McpToolDescriptorSchema = components["schemas"]["McpToolDescriptorSchema"];
 export type McpToolsListResponse = components["schemas"]["McpToolsListResponse"];
 export type MemberInvitationInputItem = components["schemas"]["MemberInvitationInputItem"];
+export type MissingDatasourceSlotItem = components["schemas"]["MissingDatasourceSlotItem"];
 export type NonDeterministicControlSpec = components["schemas"]["NonDeterministicControlSpec"];
 export type OidcAuthorizeUrlResponse = components["schemas"]["OidcAuthorizeUrlResponse"];
 export type OidcCallbackExchangeRequest = components["schemas"]["OidcCallbackExchangeRequest"];

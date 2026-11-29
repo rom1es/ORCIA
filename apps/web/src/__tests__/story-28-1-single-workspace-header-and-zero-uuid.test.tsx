@@ -133,38 +133,37 @@ afterEach(() => {
 });
 
 describe("Story 28.1 — Single Compact Workspace Header, Sidebar Scope Sync & Zero UUID Leak", () => {
-  it("renders a single compact header synced bidirectionally with the Sidebar selector, survives F5, and leaks zero personal-<uuid> strings", async () => {
+  it("renders dedicated Space Settings header synced bidirectionally with the Sidebar selector, survives F5, and leaks zero personal-<uuid> strings", async () => {
     seedWorkspacesState();
     const first = await mountAtWorkspaces("fr");
 
-    const header = await screen.findByTestId("workspaces-compact-header");
+    const header = await screen.findByTestId("space-settings-header");
     expect(header).toBeDefined();
     expect(screen.queryByTestId("workspaces-header-and-filters-bar")).toBeNull();
     expect(screen.queryByTestId("workspaces-summary-cards-grid")).toBeNull();
     expect(screen.queryByTestId("module-uri-badge-admin")).toBeNull();
     expect(screen.queryByTestId("workspace-default-destination")).toBeNull();
+    expect(screen.queryByTestId("spaces-open-glossary-link")).toBeNull();
 
-    expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Espace Socle IA");
-    expect(screen.getByTestId(`workspace-visibility-badge-${TEAM_WS_ID}`).textContent).toContain(
-      "Équipe",
+    expect(screen.getByTestId("space-settings-header-title").textContent).toBe("Paramètres");
+    expect(screen.getByTestId("topbar-breadcrumb-link-1").textContent).toBe("Espace Socle IA");
+    expect(screen.getByTestId(`workspace-settings-visibility-badge-${TEAM_WS_ID}`).textContent).toContain(
+      "Collectif",
     );
     expect(screen.queryByTestId(`workspace-phase-badge-${TEAM_WS_ID}`)).toBeNull();
     expect(screen.queryByTestId("workspaces-active-switcher-select")).toBeNull();
-    expect(screen.getByTestId("toggle-create-workspace-form-btn")).toBeDefined();
-    expect(screen.getByTestId("spaces-open-glossary-link")).toBeDefined();
     expect(window.sessionStorage.getItem(LAST_VISITED_WORKSPACE_SESSION_KEY)).toBe(TEAM_WS_ID);
 
     // Switch via contextual sidebar Space Switcher -> Personal Space, zero personal-<uuid> or UUIDv7 leak
     fireEvent.click(screen.getByTestId("sidebar-space-switcher-trigger"));
+    expect(await screen.findByTestId("sidebar-space-switcher-new-space-btn")).toBeDefined();
     fireEvent.click(await screen.findByTestId(`space-switcher-option-${PERSONAL_WS_ID}`));
 
     await waitFor(() => {
-      expect(screen.getByTestId("workspaces-active-title").textContent).toBe(
-        "Mon Espace Personnel",
+      expect(screen.getByTestId("topbar-breadcrumb-link-0").textContent).toBe(
+        "Mon espace personnel",
       );
-      expect(
-        screen.getByTestId(`workspace-visibility-badge-${PERSONAL_WS_ID}`).textContent,
-      ).toContain("Personnel");
+      expect(screen.getByTestId("workspace-personal-finops-notice")).toBeDefined();
       expect(window.sessionStorage.getItem(LAST_VISITED_WORKSPACE_SESSION_KEY)).toBe(
         PERSONAL_WS_ID,
       );
@@ -173,7 +172,7 @@ describe("Story 28.1 — Single Compact Workspace Header, Sidebar Scope Sync & Z
     expect(first.container.textContent ?? "").not.toContain(PERSONAL_WS_SLUG);
     expect(first.container.textContent ?? "").not.toContain(PERSONAL_WS_ID);
 
-    fireEvent.click(screen.getByTestId("workspace-tab-DELIVERABLES_ARTIFACTS")); // pragma: allowlist secret
+    fireEvent.click(screen.getByTestId("space-nav-item-deliverables"));
     const deliverablesPanel = await screen.findByTestId("workspace-deliverables-panel");
     expect(deliverablesPanel.textContent).toContain(
       "orcia://workspaces/mon-espace-personnel/deliverables",
@@ -186,52 +185,47 @@ describe("Story 28.1 — Single Compact Workspace Header, Sidebar Scope Sync & Z
 
     const reloaded = await mountAtWorkspaces("fr");
     await waitFor(() => {
-      expect(screen.getByTestId("workspaces-active-title").textContent).toBe(
-        "Mon Espace Personnel",
+      expect(screen.getByTestId("topbar-breadcrumb-link-0").textContent).toBe(
+        "Mon espace personnel",
       );
       expect(screen.getByTestId("sidebar-space-switcher-trigger").textContent).toContain(
         "Mon espace personnel",
       );
     });
 
-    // Reverse switch back to Team Space via Space Switcher -> compact header updates immediately
+    // Reverse switch back to Team Space via Space Switcher -> header & breadcrumb update immediately
     fireEvent.click(screen.getByTestId("sidebar-space-switcher-trigger"));
     fireEvent.click(await screen.findByTestId(`space-switcher-option-${TEAM_WS_ID}`));
     await waitFor(() => {
-      expect(screen.getByTestId("workspaces-active-title").textContent).toBe("Espace Socle IA");
-      expect(screen.getByTestId(`workspace-visibility-badge-${TEAM_WS_ID}`).textContent).toContain(
-        "Équipe",
+      expect(screen.getByTestId("topbar-breadcrumb-link-1").textContent).toBe("Espace Socle IA");
+      expect(screen.getByTestId(`workspace-settings-visibility-badge-${TEAM_WS_ID}`).textContent).toContain(
+        "Collectif",
       );
     });
     reloaded.unmount();
   });
 
-  it("renders the single compact workspace header cleanly in English (en) without French leakage or raw UUIDs", async () => {
+  it("renders the Space Settings header cleanly in English (en) without French leakage or raw UUIDs", async () => {
     seedWorkspacesState();
     await createOrciaApiClient({ baseUrl: "" }).updateUserPreferences({ locale: "en" });
     const view = await mountAtWorkspaces("en");
 
-    await screen.findByTestId("workspaces-compact-header");
+    await screen.findByTestId("space-settings-header");
     await waitFor(() => {
-      expect(screen.getByTestId(`workspace-visibility-badge-${TEAM_WS_ID}`).textContent).toContain(
+      expect(screen.getByTestId(`workspace-settings-visibility-badge-${TEAM_WS_ID}`).textContent).toContain(
         "Team",
       );
     });
     expect(screen.queryByTestId(`workspace-phase-badge-${TEAM_WS_ID}`)).toBeNull();
     expect(screen.queryByTestId("workspaces-active-switcher-select")).toBeNull();
-    expect(screen.getByTestId("toggle-create-workspace-form-btn").textContent).toContain(
-      "+ New space",
-    );
-    expect(screen.getByTestId("spaces-open-glossary-link").textContent).toContain(
-      "Business Glossary",
-    );
+    expect(screen.queryByTestId("spaces-open-glossary-link")).toBeNull();
+    expect(screen.getByTestId("space-settings-header-title").textContent).toBe("Settings");
 
     fireEvent.click(screen.getByTestId("sidebar-space-switcher-trigger"));
+    expect((await screen.findByTestId("sidebar-space-switcher-new-space-btn")).textContent).toContain("New space");
     fireEvent.click(await screen.findByTestId(`space-switcher-option-${PERSONAL_WS_ID}`));
     await waitFor(() => {
-      expect(
-        screen.getByTestId(`workspace-visibility-badge-${PERSONAL_WS_ID}`).textContent,
-      ).toContain("Personal");
+      expect(screen.getByTestId("workspace-personal-finops-notice")).toBeDefined();
       expect(screen.queryByTestId(`workspace-phase-badge-${PERSONAL_WS_ID}`)).toBeNull();
     });
     expect(view.container.textContent ?? "").not.toContain(PERSONAL_WS_SLUG);

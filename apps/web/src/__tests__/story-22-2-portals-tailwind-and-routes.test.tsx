@@ -325,18 +325,15 @@ describe("Story 22.2 — Portals OrciaDialog, Tailwind v4 Compilation, Display:N
 
     fireEvent.click(await screen.findByTestId("space-nav-item-settings"));
     await waitFor(() => {
-      expect(screen.getByTestId("workspaces-active-title").textContent).toBe(
+      expect(screen.getByTestId("space-settings-header-title").textContent).toBe("Paramètres");
+      expect(screen.getByTestId("topbar-breadcrumb-link-1").textContent).toBe(
         "Espace Waivers 22.2",
       );
     });
-    fireEvent.click(screen.getByTestId("workspace-tab-OVERVIEW"));
-
-    const registerWaiverBtn = await screen.findByTestId("register-waiver-btn-workspace-default");
-    fireEvent.click(registerWaiverBtn);
-
-    await waitFor(() => {
-      expect(screen.getAllByTestId(/^waiver-item-/).length).toBe(1);
-    });
+    expect(screen.queryByTestId("register-waiver-btn-workspace-default")).toBeNull();
+    fireEvent.click(screen.getByTestId("space-nav-item-glossary"));
+    fireEvent.click(await screen.findByTestId("compile-starlark-btn"));
+    expect(await screen.findByTestId("starlark-compiler-panel")).toBeDefined();
 
     firstRender.unmount();
 
@@ -353,12 +350,10 @@ describe("Story 22.2 — Portals OrciaDialog, Tailwind v4 Compilation, Display:N
       </QueryClientProvider>,
     );
 
-    fireEvent.click(await screen.findByTestId("workspace-tab-OVERVIEW"));
-
+    fireEvent.click(await screen.findByTestId("space-nav-item-glossary"));
     await waitFor(() => {
-      const persistedWaivers = screen.getAllByTestId(/^waiver-item-/);
-      expect(persistedWaivers.length).toBe(1);
-      expect(persistedWaivers[0]?.textContent).toContain("RULE_FRESHNESS_DRIFT");
+      expect(screen.getByTestId("starlark-compiler-panel")).toBeDefined();
+      expect(screen.queryByTestId("register-waiver-btn-workspace-default")).toBeNull();
     });
   });
 });

@@ -1,0 +1,289 @@
+import {
+  DeliverablesTabPanel,
+  DnaStarlarkCompilerAndGlossaryLifecycleView,
+  OrciaAlertBanner,
+  OrciaDataCard,
+  OrciaPageHeader,
+  StatusBadge,
+  type ControlCenterWorkspaceGovItem,
+  type WorkspaceDeliverableItem,
+} from "@orcia/ui";
+import React, { useMemo, useState } from "react";
+import { usePlatformSetup } from "../components/platformSetupStore";
+import { useShellNavigation } from "../components/ShellContainer";
+import { useWorkspacePacksController } from "../features/settings/packs/useWorkspacePacksController";
+import { WorkspaceGlossaryAndOntologyTab } from "../features/workspaces/WorkspaceGlossaryAndOntologyTab";
+import { WorkspaceMembersAndSettingsTab } from "../features/workspaces/WorkspaceMembersAndSettingsTab";
+import { WorkspaceSourcesRagTab } from "../features/workspaces/WorkspaceSourcesRagTab";
+import { useWorkspaceDnaAndWaivers } from "../features/workspaces/useWorkspaceDnaAndWaivers";
+import {
+  formatWorkspaceDisplaySlug,
+  toKebabWorkspaceSlug,
+} from "../features/workspaces/workspaceDisplayHelpers";
+import {
+  normalizeWorkspaceFeedback,
+  type WorkspaceAlertFeedback,
+  type WorkspaceFeedbackInput,
+} from "../features/workspaces/workspaceFeedbackTypes";
+import { formatI18nTemplate, useI18n } from "../i18n";
+
+function useResolvedSpace(workspaceId: string): ControlCenterWorkspaceGovItem | null {
+  const { workspaces } = usePlatformSetup();
+  return useMemo(
+    () =>
+      workspaces.find((w) => w.workspaceId === workspaceId || w.slug === workspaceId) ?? null,
+    [workspaces, workspaceId],
+  );
+}
+
+function SpaceRouteAlertSlot({
+  feedback,
+}: {
+  readonly feedback: WorkspaceAlertFeedback | null;
+}): React.ReactNode {
+  if (!feedback) return null;
+  return (
+    <OrciaAlertBanner
+      tone={feedback.tone}
+      role={feedback.tone === "crimson" ? "alert" : "status"}
+      testId="space-secondary-feedback-banner"
+    >
+      {feedback.message}
+    </OrciaAlertBanner>
+  );
+}
+
+export function SpaceSourcesRouteView({ workspaceId }: { readonly workspaceId: string }) {
+  const { dictionary, isFr } = useI18n();
+  const copy = dictionary.spaceSecondaryViews;
+  const { navigateToRoute, openHelpSection } = useShellNavigation();
+  const activeWorkspace = useResolvedSpace(workspaceId);
+  const [feedback, setFeedback] = useState<WorkspaceAlertFeedback | null>(null);
+  const wsPacks = useWorkspacePacksController({ workspaceId, activeWorkspace });
+
+  const missingPrereqLabels = useMemo(() => {
+    const labels = new Set<string>();
+    for (const pack of wsPacks.packs) {
+      if (!pack.isActive) continue;
+      if ((pack.missingDatasourceSlots ?? []).length > 0) {
+        for (const slot of pack.missingDatasourceSlots ?? []) {
+          labels.add(slot.label || slot.slotId);
+        }
+      } else {
+        for (const key of pack.missingSlots) {
+          labels.add(key);
+        }
+      }
+    }
+    return Array.from(labels);
+  }, [wsPacks.packs]);
+
+  return (
+    <div data-testid="space-sources-route-view" className="flex flex-col gap-5">
+      <OrciaPageHeader
+        testId="space-sources-header"
+        icon="document"
+        title={copy.sourcesTitle}
+        subtitle={copy.sourcesSubtitle}
+        contextBadge={<StatusBadge testId="space-sources-badge" label={copy.sourcesTitle} tone="cobalt" />}
+        alertSlot={<SpaceRouteAlertSlot feedback={feedback} />}
+      />
+
+      {activeWorkspace && missingPrereqLabels.length > 0 ? (
+        <OrciaAlertBanner
+          tone="amber"
+          role="status"
+          testId="space-sources-missing-pack-slots-banner"
+          action={
+            <button
+              type="button"
+              data-testid="space-sources-open-packs-btn"
+              onClick={() => navigateToRoute(`/spaces/${encodeURIComponent(workspaceId)}/packs`)}
+              className="orcia-ds-btn orcia-ds-btn-secondary orcia-ds-btn-sm whitespace-nowrap"
+            >
+              {copy.sourcesViewPacksCta}
+            </button>
+          }
+        >
+          <span className="text-xs">
+            <strong>{copy.sourcesMissingPackPrereqPrefix}</strong>{" "}
+            <span className="font-semibold">{missingPrereqLabels.join(", ")}</span>{" "}
+            {copy.sourcesMissingPackPrereqSuffix}
+          </span>
+        </OrciaAlertBanner>
+      ) : null}
+
+      {activeWorkspace ? (
+        <OrciaDataCard>
+          <WorkspaceSourcesRagTab
+            isFr={isFr}
+            activeWorkspace={activeWorkspace}
+            openHelpSection={openHelpSection}
+            onFeedback={(next: WorkspaceFeedbackInput) =>
+              setFeedback(normalizeWorkspaceFeedback(next))
+            }
+          />
+        </OrciaDataCard>
+      ) : null}
+    </div>
+  );
+}
+
+export function SpaceDeliverablesRouteView({ workspaceId }: { readonly workspaceId: string }) {
+  const { dictionary } = useI18n();
+  const copy = dictionary.spaceSecondaryViews;
+  const { runs } = usePlatformSetup();
+  const activeWorkspace = useResolvedSpace(workspaceId);
+  const resolvedId = activeWorkspace?.workspaceId ?? workspaceId;
+  const displaySlug = activeWorkspace
+    ? formatWorkspaceDisplaySlug(activeWorkspace)
+    : toKebabWorkspaceSlug(workspaceId);
+
+  const scopedDeliverables: readonly WorkspaceDeliverableItem[] = useMemo(
+    () =>
+      runs
+        .filter((r) => r.workspaceId === resolvedId)
+        .map((r) => ({
+          deliverableId: r.runId,
+          title: r.title,
+          casUri: `orcia://workspaces/${displaySlug}/artifacts/${toKebabWorkspaceSlug(r.title)}@v1`,
+          versionLabel: "@v1",
+          status: r.status,
+        })),
+    [displaySlug, resolvedId, runs],
+  );
+
+  return (
+    <div data-testid="space-deliverables-route-view" className="flex flex-col gap-5">
+      <OrciaPageHeader
+        testId="space-deliverables-header"
+        icon="pack"
+        title={copy.deliverablesTitle}
+        subtitle={copy.deliverablesSubtitle}
+        contextBadge={
+          <StatusBadge testId="space-deliverables-badge" label={copy.deliverablesTitle} tone="cobalt" />
+        }
+      />
+      {activeWorkspace ? (
+        <OrciaDataCard>
+          <DeliverablesTabPanel
+            workspaceSlug={displaySlug}
+            defaultArtifactDestinationUri={`orcia://workspaces/${displaySlug}/deliverables`}
+            deliverables={scopedDeliverables}
+            rebasedChunks={[]}
+            labels={dictionary.workspaceFiveTabs}
+          />
+        </OrciaDataCard>
+      ) : null}
+    </div>
+  );
+}
+
+export function SpaceGlossaryRouteView({ workspaceId }: { readonly workspaceId: string }) {
+  const { dictionary, isFr } = useI18n();
+  const copy = dictionary.spaceSecondaryViews;
+  const tabsCopy = dictionary.featureWorkspaces.detailTabs;
+  const { openHelpSection } = useShellNavigation();
+  const { orgUnits, ontologyConcepts, addOntologyConcept, promoteOntologyConcept } =
+    usePlatformSetup();
+  const activeWorkspace = useResolvedSpace(workspaceId);
+  const [feedback, setFeedback] = useState<WorkspaceAlertFeedback | null>(null);
+  const [glossaryRefreshNonce, setGlossaryRefreshNonce] = useState(0);
+
+  const onFeedback = (next: WorkspaceFeedbackInput) =>
+    setFeedback(normalizeWorkspaceFeedback(next));
+
+  const dna = useWorkspaceDnaAndWaivers({
+    isFr,
+    targetWorkspace: activeWorkspace,
+    onFeedback,
+    onGlossaryMutated: () => setGlossaryRefreshNonce((n) => n + 1),
+  });
+
+  return (
+    <div data-testid="space-glossary-route-view" className="flex flex-col gap-5">
+      <OrciaPageHeader
+        testId="space-glossary-header"
+        icon="vocabulary"
+        title={copy.glossaryTitle}
+        subtitle={copy.glossarySubtitle}
+        contextBadge={
+          <StatusBadge testId="space-glossary-badge" label={copy.glossaryTitle} tone="cobalt" />
+        }
+        alertSlot={<SpaceRouteAlertSlot feedback={feedback} />}
+      />
+      {activeWorkspace ? (
+        <>
+          <OrciaDataCard>
+            <WorkspaceGlossaryAndOntologyTab
+              isFr={isFr}
+              selectedWorkspace={activeWorkspace}
+              orgUnits={orgUnits}
+              ontologyConcepts={ontologyConcepts}
+              refreshNonce={glossaryRefreshNonce}
+              openHelpSection={openHelpSection}
+              onAddConcept={(concept) => {
+                addOntologyConcept(concept);
+                onFeedback(
+                  formatI18nTemplate(tabsCopy.termAddedTemplate, { term: concept.canonicalTerm }),
+                );
+              }}
+              onPromoteConcept={(conceptKey, targetLevel, targetScopeId) => {
+                promoteOntologyConcept(conceptKey, targetLevel, targetScopeId);
+                onFeedback(tabsCopy.termPromoted);
+              }}
+              onPromotionsChanged={() => void dna.reloadGovernanceState()}
+              onFeedback={onFeedback}
+            />
+          </OrciaDataCard>
+          <DnaStarlarkCompilerAndGlossaryLifecycleView
+            mechanism={dna.compiledMechanism}
+            pendingQueueCandidates={dna.glossaryCandidates}
+            top3PrecheckedCandidates={dna.glossaryCandidates.slice(0, 3)}
+            labels={dictionary.dnaStarlarkGlossary}
+            submitting={dna.submitting}
+            onCompileFromNorm={(ruleId) => void dna.handleCompileFromNorm(ruleId)}
+            onSignAndActivate={(mechanismId) => void dna.handleSignAndActivate(mechanismId)}
+            onPromoteInFlow={(candidateIds) => void dna.handlePromoteInFlow(candidateIds)}
+            onRejectCandidate={(candidateId) => void dna.handleRejectCandidate(candidateId)}
+          />
+        </>
+      ) : null}
+    </div>
+  );
+}
+
+export function SpaceSettingsRouteView({ workspaceId }: { readonly workspaceId: string }) {
+  const { dictionary, isFr } = useI18n();
+  const copy = dictionary.spaceSecondaryViews;
+  const { orgUnits, updateWorkspaceVisibility } = usePlatformSetup();
+  const activeWorkspace = useResolvedSpace(workspaceId);
+  const [feedback, setFeedback] = useState<WorkspaceAlertFeedback | null>(null);
+
+  return (
+    <div data-testid="space-settings-route-view" className="flex flex-col gap-5">
+      <OrciaPageHeader
+        testId="space-settings-header"
+        icon="configuration"
+        title={copy.settingsTitle}
+        subtitle={copy.settingsSubtitle}
+        contextBadge={
+          <StatusBadge testId="space-settings-badge" label={copy.settingsTitle} tone="cobalt" />
+        }
+        alertSlot={<SpaceRouteAlertSlot feedback={feedback} />}
+      />
+      {activeWorkspace ? (
+        <WorkspaceMembersAndSettingsTab
+          isFr={isFr}
+          activeWorkspace={activeWorkspace}
+          orgUnits={orgUnits}
+          hidePacksSection={true}
+          onUpdateWorkspaceVisibility={updateWorkspaceVisibility}
+          onFeedback={(next: WorkspaceFeedbackInput) =>
+            setFeedback(normalizeWorkspaceFeedback(next))
+          }
+        />
+      ) : null}
+    </div>
+  );
+}

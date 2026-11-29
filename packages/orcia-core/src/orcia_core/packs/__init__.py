@@ -106,10 +106,12 @@ from orcia_core.packs.ports import (
 )
 from orcia_core.packs.slot_guard import (
     EffectiveSlotBindingView,
+    MissingDatasourceSlot,
     PinnedPackManifestEntry,
     ResolvedPackSlotEntry,
     SlotBindingInput,
     WorkspacePackView,
+    build_missing_datasource_slots,
     build_pinned_run_lock_payload,
     evaluate_pack_slot_readiness,
     is_binding_effectively_bound,
@@ -126,6 +128,7 @@ __all__ = [
     "EntityReferencedByPackDraftError",
     "LoadedPackBundle",
     "LoadedPackBundleV2",
+    "MissingDatasourceSlot",
     "PackActivationInvalidError",
     "PackAgentSpec",
     "PackBundleKind",
@@ -188,6 +191,7 @@ __all__ = [
     "WorkspacePackView",
     "WorkspacePacksService",
     "build_lockfile_dict",
+    "build_missing_datasource_slots",
     "build_pack_cas_key",
     "build_pinned_run_lock_payload",
     "clear_pack_readiness_caches",

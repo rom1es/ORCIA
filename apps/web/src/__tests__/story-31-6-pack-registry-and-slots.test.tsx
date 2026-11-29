@@ -8,7 +8,7 @@ import { I18nProvider } from "../i18n";
 import { PlatformSetupProvider } from "../components/platformSetupStore";
 import { PacksRegistryPage } from "../features/settings/packs/PacksRegistryPage";
 import { createOrciaQueryClient, createOrciaRouter } from "../router";
-import { useAuthSessionStore } from "../stores/authSessionStore";
+import { resetAuthSessionStore, useAuthSessionStore } from "../stores/authSessionStore";
 import { resetVitestApiBackend, seedVitestPlatformSetupState } from "./vitest.setup";
 
 const WS_ID = "0195f000-0000-7000-8000-000000000311";
@@ -89,6 +89,7 @@ describe("Story 31.6 — Unified Pack Registry, Import, Slot Drawer & Workspace 
 
   afterEach(() => {
     cleanup();
+    resetAuthSessionStore();
   });
 
   it("handles executable hook 422 alert on import, imports valid zip, uninstalls custom bundle, and enforces observer disabled state", async () => {
@@ -160,16 +161,20 @@ describe("Story 31.6 — Unified Pack Registry, Import, Slot Drawer & Workspace 
       expect(screen.getByTestId("workspace-pack-row-sdlc")).toBeDefined();
     });
 
-    // Attempt activation of sdlc with unbound required git_repo slot -> 422 opens slot drawer with [role="alert"]
+    // Soft activation of sdlc with unbound required git_repo slot -> HTTP 200 + amber connect-sources badge
     fireEvent.click(screen.getByTestId("workspace-pack-toggle-sdlc"));
     await waitFor(() => {
-      const drawerAlert = screen.getByTestId("pack-slot-drawer-error-alert");
-      expect(drawerAlert.getAttribute("role")).toBe("alert");
-      expect(drawerAlert.textContent).toContain("ERR_PACK_SLOT_UNBOUND");
+      const connectBadge = screen.getByTestId("workspace-pack-connect-sources-sdlc");
+      expect(connectBadge.textContent).toContain("Sources à relier");
+      expect(screen.queryByTestId("workspace-packs-error-alert")).toBeNull();
+    });
+
+    // Open slot drawer via Connectors button, bind git_repo slot & save
+    fireEvent.click(screen.getByTestId("workspace-pack-slots-btn-sdlc"));
+    await waitFor(() => {
       expect(screen.getByTestId("pack-slot-row-git_repo").getAttribute("data-slot-missing")).toBe("true");
     });
 
-    // Bind git_repo slot to workspace datasource & save
     fireEvent.change(screen.getByTestId("pack-slot-select-git_repo"), {
       target: { value: "WORKSPACE_DATASOURCE::0195f000-0000-7000-8000-000000009001" },
     });
@@ -177,11 +182,7 @@ describe("Story 31.6 — Unified Pack Registry, Import, Slot Drawer & Workspace 
 
     await waitFor(() => {
       expect(screen.queryByTestId("pack-slot-binding-drawer")).toBeNull();
-    });
-
-    // Activate sdlc now that git_repo is bound
-    fireEvent.click(screen.getByTestId("workspace-pack-toggle-sdlc"));
-    await waitFor(() => {
+      expect(screen.queryByTestId("workspace-pack-connect-sources-sdlc")).toBeNull();
       expect(screen.getByTestId("workspace-pack-move-up-sdlc")).toBeDefined();
     });
 

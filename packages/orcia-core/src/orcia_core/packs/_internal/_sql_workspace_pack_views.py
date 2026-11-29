@@ -12,10 +12,14 @@ from orcia_core.packs._internal._sql_workspace_pack_queries import (
     load_effective_slot_bindings_conn,
     resolve_workspace_identity_conn,
 )
+from orcia_core.packs._internal._sql_workspace_pack_slot_eval import (
+    evaluate_active_packs_for_run,
+)
 from orcia_core.packs.errors import PackActivationInvalidError
 from orcia_core.packs.slot_guard import (
     PinnedPackManifestEntry,
     WorkspacePackView,
+    build_missing_datasource_slots,
     evaluate_pack_slot_readiness,
 )
 
@@ -108,6 +112,7 @@ async def list_workspace_packs_sql(
                     declared_slots=declared,
                     slot_bindings=list(pack_bindings.values()),
                     missing_slots=missing,
+                    missing_datasource_slots=build_missing_datasource_slots(declared, missing),
                     readiness_ok=(len(missing) == 0),
                 )
             )
@@ -135,7 +140,8 @@ async def _resolve_target_pack_bundle_conn(
                 sa.text(
                     "SELECT id::text, pack_id, slug, declared_slots_jsonb "
                     "FROM declarative_pack_bundles "
-                    "WHERE status = 'PUBLISHED' AND (pack_id = :pid OR LOWER(slug) = LOWER(:pid)) "
+                    "WHERE status = 'PUBLISHED' AND "
+                    "(id::text = :pid OR pack_id = :pid OR LOWER(slug) = LOWER(:pid)) "
                     "ORDER BY version DESC, updated_at DESC LIMIT 1"
                 ),
                 {"pid": clean_pid},
@@ -209,10 +215,13 @@ async def load_active_workspace_packs_for_run_conn(
     )
     bindings_by_pack = await load_effective_slot_bindings_conn(conn, ws_uuid)
     if target_bundle is not None:
-        t_pid = str(target_bundle["pack_id"]).lower()
+        t_bid = str(target_bundle["id"]).strip().lower()
+        t_pid = str(target_bundle["pack_id"]).strip().lower()
         t_slug = str(target_bundle["slug"]).strip().lower()
         is_active_target = any(
-            str(r["pack_id"]).lower() == t_pid or str(r["slug"]).strip().lower() == t_slug
+            str(r["pack_bundle_id"]).strip().lower() == t_bid
+            or str(r["pack_id"]).strip().lower() == t_pid
+            or str(r["slug"]).strip().lower() == t_slug
             for r in rows
         )
         if not is_active_target:
@@ -232,39 +241,13 @@ async def load_active_workspace_packs_for_run_conn(
             )
     if not rows:
         return []
-    norm_target = (workflow_pack_id or "").strip().lower()
-    ordered_rows = sorted(
+    return evaluate_active_packs_for_run(
         rows,
-        key=lambda r: (
-            0
-            if norm_target and norm_target in (str(r["pack_id"]).lower(), str(r["slug"]).lower())
-            else 1,
-            int(r["priority_order"] or 9999),
-        ),
+        bindings_by_pack,
+        workflow_pack_id=workflow_pack_id,
+        target_bundle=target_bundle,
+        instance=instance,
     )
-    pinned: list[PinnedPackManifestEntry] = []
-    for r in ordered_rows:
-        pslug = str(r["slug"]).strip().lower()
-        declared = decode_declared_slots(r["declared_slots_jsonb"])
-        resolved_slots, _ = evaluate_pack_slot_readiness(
-            declared,
-            bindings_by_pack.get(pslug, {}),
-            pack_slug=pslug,
-            raise_on_missing=True,
-            instance=instance,
-        )
-        pinned.append(
-            PinnedPackManifestEntry(
-                pack_bundle_id=str(r["pack_bundle_id"]),
-                pack_slug=pslug,
-                version=str(r["version"]),
-                archive_sha256=str(r["archive_sha256"]).strip(),
-                priority_order=int(r["priority_order"]),
-                resolved_pack_slots=resolved_slots,
-            )
-        )
-    pinned.sort(key=lambda entry: (entry.priority_order, entry.pack_slug))
-    return pinned
 
 
 __all__ = ["list_workspace_packs_sql", "load_active_workspace_packs_for_run_conn"]

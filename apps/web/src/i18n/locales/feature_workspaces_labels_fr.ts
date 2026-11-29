@@ -123,6 +123,11 @@ export const FEATURE_WORKSPACES_FR: FeatureWorkspacesDictionary = {
       "Les espaces personnels restent strictement privés et ne peuvent pas être convertis en espace d'équipe.",
     visibilityObserverLockedHint:
       "Mode consultation seule : la visibilité ne peut pas être modifiée.",
+    personalFinopsNotice:
+      "Espace personnel (exclu des budgets d'équipe). Vos consommations et instructions restent strictement privées.",
+    personalInstructionsTitle: "Consignes de votre espace personnel",
+    confidentialPreservedHint:
+      "Confidentialité restreinte conservée sur cet espace existant lors de l'enregistrement.",
   },
   dnaAndWaivers: {
     accessReadOnly: "Consultation seule",

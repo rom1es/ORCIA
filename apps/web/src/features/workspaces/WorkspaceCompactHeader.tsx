@@ -15,7 +15,6 @@ export interface WorkspaceCompactHeaderProps {
   readonly isCreateFormExpanded: boolean;
   readonly alertSlot?: React.ReactNode;
   readonly onToggleCreateForm: () => void;
-  readonly onNavigateToGlossary: () => void;
 }
 
 export function WorkspaceCompactHeader({
@@ -25,13 +24,11 @@ export function WorkspaceCompactHeader({
   isCreateFormExpanded,
   alertSlot,
   onToggleCreateForm,
-  onNavigateToGlossary,
 }: WorkspaceCompactHeaderProps): React.ReactElement {
   const resolvedLocale = resolveLocaleForFlag(isFr);
   const dict = resolveDictionaryForFlag(isFr, resolvedLocale);
   const studioCopy = dict.featureWorkspaces.studioCards;
   const cardCopy = dict.featureWorkspaces.summaryCard;
-  const panelCopy = dict.featureWorkspaces.panel;
 
   const visibilityMeta = activeWorkspace
     ? resolveWorkspaceVisibilityMeta(activeWorkspace.visibilityMode, isFr)
@@ -92,17 +89,6 @@ export function WorkspaceCompactHeader({
           : undefined
       }
       contextBadge={contextBadge}
-      secondaryActions={
-        <button
-          type="button"
-          data-testid="spaces-open-glossary-link"
-          onClick={onNavigateToGlossary}
-          className="orcia-ds-btn orcia-ds-btn-secondary orcia-ds-btn-sm"
-        >
-          <OrciaIcon name="vocabulary" size={14} />
-          <span>{panelCopy.glossaryLinkBtn}</span>
-        </button>
-      }
       primaryAction={
         <button
           type="button"

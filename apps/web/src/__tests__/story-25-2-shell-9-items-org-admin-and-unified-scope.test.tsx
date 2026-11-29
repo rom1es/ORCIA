@@ -286,7 +286,8 @@ describe("Story 25.2 — 9-Item Shell, Mon Organisation, Administration 5 Tabs, 
     firstView.unmount();
     const reloaded = await renderAppAtRoute("/spaces/ws-team-data/settings");
     await waitFor(() => {
-      expect(screen.getByTestId("workspaces-active-title").textContent).toBe(
+      expect(screen.getByTestId("space-settings-header-title").textContent).toBe("Paramètres");
+      expect(screen.getByTestId("topbar-breadcrumb-link-1").textContent).toBe(
         "Espace Analytics Data",
       );
       expect(screen.getByTestId("sidebar-space-switcher-trigger").textContent).toContain(

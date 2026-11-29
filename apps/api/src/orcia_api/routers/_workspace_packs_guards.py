@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Literal
+from collections.abc import Mapping, Sequence
+from typing import Any, Literal
 
 from fastapi import Request
 
@@ -16,11 +17,16 @@ from orcia_api.routers._finops_auth_guards import enforce_observer_headers_guard
 from orcia_api.routers._finops_scope_guards import sync_evaluator_topology_from_pg
 from orcia_api.routers.auth import resolve_request_user
 from orcia_api.schemas._workspace_packs import (
+    MissingDatasourceSlotItem,
     WorkspacePackItemResponse,
     WorkspacePackSlotBindingItemResponse,
 )
 from orcia_core.observability.logging import get_current_trace_id
-from orcia_core.packs.slot_guard import EffectiveSlotBindingView, WorkspacePackView
+from orcia_core.packs.slot_guard import (
+    EffectiveSlotBindingView,
+    MissingDatasourceSlot,
+    WorkspacePackView,
+)
 from orcia_core.permissions.errors import (
     ObserverModeReadOnlyError,
     ResourceNotFoundError,
@@ -113,6 +119,33 @@ def serialize_slot_binding(
     )
 
 
+def serialize_missing_datasource_slots(
+    slots: Sequence[MissingDatasourceSlot | Mapping[str, Any]],
+) -> list[MissingDatasourceSlotItem]:
+    """Serialize domain `MissingDatasourceSlot` entries into OpenAPI response items."""
+    items: list[MissingDatasourceSlotItem] = []
+    for slot in slots:
+        if isinstance(slot, Mapping):
+            items.append(
+                MissingDatasourceSlotItem(
+                    slot_id=str(slot.get("slot_id") or ""),
+                    connector_scheme=str(slot.get("connector_scheme") or ""),
+                    required=bool(slot.get("required", True)),
+                    label=str(slot.get("label") or ""),
+                )
+            )
+        else:
+            items.append(
+                MissingDatasourceSlotItem(
+                    slot_id=slot.slot_id,
+                    connector_scheme=slot.connector_scheme,
+                    required=slot.required,
+                    label=slot.label,
+                )
+            )
+    return items
+
+
 def serialize_workspace_pack(view: WorkspacePackView) -> WorkspacePackItemResponse:
     """Serialize `WorkspacePackView` into OpenAPI response model."""
     return WorkspacePackItemResponse(
@@ -136,6 +169,7 @@ def serialize_workspace_pack(view: WorkspacePackView) -> WorkspacePackItemRespon
         declared_slots=list(view.declared_slots),
         slot_bindings=[serialize_slot_binding(b) for b in view.slot_bindings],
         missing_slots=list(view.missing_slots),
+        missing_datasource_slots=serialize_missing_datasource_slots(view.missing_datasource_slots),
         readiness_ok=view.readiness_ok,
     )
 
@@ -143,6 +177,7 @@ def serialize_workspace_pack(view: WorkspacePackView) -> WorkspacePackItemRespon
 __all__ = [
     "enforce_workspace_packs_access",
     "refresh_workspace_catalog_consistency",
+    "serialize_missing_datasource_slots",
     "serialize_slot_binding",
     "serialize_workspace_pack",
     "trace_id_for",

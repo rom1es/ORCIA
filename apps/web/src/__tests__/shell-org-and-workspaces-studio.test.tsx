@@ -179,17 +179,18 @@ describe("@orcia/web Organization hierarchy, Workspaces studio, and F5 survival"
       expect(router.state.location.pathname).toBe(`/spaces/${ws1Id}/assistant`);
     });
     fireEvent.click(await screen.findByTestId("space-nav-item-settings"));
-    expect((await screen.findByTestId("workspaces-active-title")).textContent).toBe("Mon Labo Perso");
+    expect((await screen.findByTestId("space-settings-header-title")).textContent).toBe("Paramètres");
+    expect(screen.getByTestId("topbar-breadcrumb-link-1").textContent).toBe("Mon Labo Perso");
 
     expect(screen.queryByTestId(`workspace-card-phase-select-${ws1Id}`)).toBeNull();
     expect(screen.queryByTestId(`share-private-workspace-btn-${ws1Id}`)).toBeNull();
-    fireEvent.click(screen.getByTestId("workspace-tab-MEMBERS_TEAM"));
     expect(((await screen.findByTestId(`workspace-card-visibility-select-${ws1Id}`)) as HTMLSelectElement).disabled).toBe(false);
-    expect(screen.getByTestId(`workspace-visibility-badge-${ws1Id}`).textContent).toContain("Équipe");
+    expect(screen.getByTestId(`workspace-settings-visibility-badge-${ws1Id}`).textContent).toContain("Collectif");
 
     expect(screen.queryByTestId("workspace-detail-tabs-panel")).toBeNull();
-    fireEvent.click(screen.getByTestId("workspace-tab-DOCUMENTS_SOURCES"));
-    expect(screen.getByTestId("workspace-sources-empty-state")).toBeDefined();
+    expect(screen.queryByTestId("workspace-five-tabs-strip")).toBeNull();
+    fireEvent.click(screen.getByTestId("space-nav-item-sources"));
+    expect(await screen.findByTestId("workspace-sources-empty-state")).toBeDefined();
     expect(screen.queryByTestId("sources-filter-pill-all")).toBeNull();
     fireEvent.click(screen.getByTestId("open-attach-source-modal-btn"));
     expect(screen.getByTestId("workspace-source-attach-modal")).toBeDefined();
@@ -202,8 +203,8 @@ describe("@orcia/web Organization hierarchy, Workspaces studio, and F5 survival"
       expect(screen.getByTestId("sources-filter-pill-all")).toBeDefined();
     });
 
-    fireEvent.click(screen.getByTestId("workspace-tab-GLOSSARY_RULES"));
-    const cascadeBar = screen.getByTestId("glossary-inheritance-cascade-bar");
+    fireEvent.click(screen.getByTestId("space-nav-item-glossary"));
+    const cascadeBar = await screen.findByTestId("glossary-inheritance-cascade-bar");
     expect(cascadeBar.querySelectorAll("svg").length).toBeGreaterThanOrEqual(1);
     expect(cascadeBar.textContent).toContain("Entreprise (Global)");
     expect(cascadeBar.textContent).toContain("Direction (BU)");
@@ -224,16 +225,16 @@ describe("@orcia/web Organization hierarchy, Workspaces studio, and F5 survival"
       expect(screen.getByTestId(`promoted-glossary-badge-${conceptSlug}`).textContent).toContain("En attente de validation");
     });
 
-    fireEvent.click(screen.getByTestId("workspace-tab-MEMBERS_TEAM"));
-    fireEvent.change(screen.getByTestId("workspace-instructions-textarea"), { target: { value: "Toujours citer la source Wiki Produit Interne." } });
+    fireEvent.click(screen.getByTestId("space-nav-item-settings"));
+    fireEvent.change(await screen.findByTestId("workspace-instructions-textarea"), { target: { value: "Toujours citer la source Wiki Produit Interne." } });
     await waitFor(() => { expect(screen.getByTestId("workspace-instructions-saved-badge").textContent).toContain("Enregistré"); });
 
     unmount();
     await renderOrciaRoute(`/spaces/${ws1Id}/settings`);
-    expect((await screen.findByTestId(`workspace-visibility-badge-${ws1Id}`)).textContent).toContain("Équipe");
-    fireEvent.click(screen.getByTestId("workspace-tab-DOCUMENTS_SOURCES"));
+    expect((await screen.findByTestId(`workspace-settings-visibility-badge-${ws1Id}`)).textContent).toContain("Collectif");
+    fireEvent.click(screen.getByTestId("space-nav-item-sources"));
     await waitFor(() => { expect(screen.getByTestId("workspace-detail-source-row-ds-1").textContent).toContain("Wiki Produit Interne"); });
-    fireEvent.click(screen.getByTestId("workspace-tab-GLOSSARY_RULES"));
+    fireEvent.click(screen.getByTestId("space-nav-item-glossary"));
     await waitFor(() => {
       expect(screen.getByTestId(`glossary-concept-level-badge-${conceptSlug}`).textContent).toContain("Mon Labo Perso");
       expect(screen.getByTestId(`promoted-glossary-badge-${conceptSlug}`).textContent).toContain("En attente de validation");

@@ -93,7 +93,6 @@ export interface GlossaryRulesTabPanelProps {
 
 export const GlossaryRulesTabPanel: React.FC<GlossaryRulesTabPanelProps> = ({
   pendingGlossaryCandidatesCount,
-  activeWaiversCount,
   labels,
   glossaryTabSlot,
   sharedWaiverProps,
@@ -117,13 +116,8 @@ export const GlossaryRulesTabPanel: React.FC<GlossaryRulesTabPanelProps> = ({
           </span>
         </div>
         <p className="text-xs text-[var(--orcia-text-secondary)]">
-          {labels.inviolableEnterpriseLockNotice}
+          {labels.emptyGlossaryRulesText ?? labels.tabGlossaryRules}
         </p>
-        {activeWaiversCount === 0 && (
-          <p className="text-xs text-[var(--orcia-text-secondary)]">
-            {labels.emptyGlossaryRulesText ?? labels.waiverSectionTitle}
-          </p>
-        )}
         <WaiversAndRebasePanel {...sharedWaiverProps} />
       </>
     )}

@@ -13,15 +13,28 @@ import {
 } from "../shared/alertFeedback";
 import { GatesAdaptiveHumanReviewSection } from "./GatesAdaptiveHumanReviewSection";
 
-export function GatesFeaturePanel() {
+export interface GatesFeaturePanelProps {
+  readonly workspaceId?: string;
+}
+
+export function GatesFeaturePanel({ workspaceId }: GatesFeaturePanelProps = {}) {
   const { dictionary, isFr } = useI18n();
   const gatesPanel = dictionary.featureCockpitGates.gates.panel;
   const { workspaces, scopes, isInitialLoading } = usePlatformSetup();
   const { activeScopeId, navigateToRoute } = useShellNavigation();
   const authEmail = useAuthSessionStore((s) => s.email);
   const activeScopeNode = scopes.find((s) => s.id === activeScopeId);
-  const resolvedWsId = resolveEffectiveWorkspaceId(activeScopeId, workspaces, authEmail);
-  const activeWorkspace = workspaces.find((w) => w.workspaceId === resolvedWsId);
+  const resolvedWsId =
+    workspaceId?.trim() || resolveEffectiveWorkspaceId(activeScopeId, workspaces, authEmail);
+  const activeWorkspace = workspaces.find(
+    (w) => w.workspaceId === resolvedWsId || w.slug === resolvedWsId,
+  );
+  const scopeDisplayName = workspaceId
+    ? activeWorkspace?.name ?? resolvedWsId
+    : activeScopeNode?.name ?? resolveGlobalScopeLabel(isFr);
+  const processesTargetRoute = workspaceId
+    ? `/spaces/${encodeURIComponent(workspaceId)}/processes`
+    : "/processes";
 
   const [actionFeedback, setActionFeedbackRaw] = useState<AlertFeedback | null>(null);
   const setActionFeedback = useCallback((next: AlertFeedbackInput) => {
@@ -55,14 +68,15 @@ export function GatesFeaturePanel() {
         <span>
           {gatesPanel.activeScopeLabel}{" "}
           <strong style={{ color: "var(--color-text-primary)" }}>
-            {activeScopeNode?.name ?? resolveGlobalScopeLabel(isFr)}
+            {scopeDisplayName}
           </strong>
         </span>
       </div>
 
       {/* Dedicated Focus View: 4-block briefing, chunk validation, <15s guard & staged Jira */}
       <GatesAdaptiveHumanReviewSection
-        activeWorkspaceId={activeWorkspace?.workspaceId}
+        activeWorkspaceId={activeWorkspace?.workspaceId ?? (workspaceId?.trim() || undefined)}
+        accessMode={activeWorkspace?.accessMode}
         isWorkspaceHydrating={isInitialLoading}
         isFr={isFr}
         onFeedback={setActionFeedback}
@@ -94,7 +108,7 @@ export function GatesFeaturePanel() {
         <button
           type="button"
           data-testid="gates-open-settings-btn"
-          onClick={() => navigateToRoute("/processes")}
+          onClick={() => navigateToRoute(processesTargetRoute)}
           style={{
             padding: "7px 14px",
             borderRadius: "var(--radius-sm)",

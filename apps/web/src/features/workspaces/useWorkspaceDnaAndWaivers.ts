@@ -1,6 +1,5 @@
 import {
   createOrciaApiClient,
-  type ExceptionWaiverResponseItem,
   type GeneratedStarlarkMechanismResponse,
   type OntologyPromotionProposalDetailItem,
   type WorkspaceDatasourceItemResponse,
@@ -20,20 +19,6 @@ import {
 import type { FeatureWorkspacesDictionary } from "../../i18n/locales/feature_workspaces_labels";
 import { formatRfc9457ErrorToBanner } from "../../lib/formatRfc9457ErrorToBanner";
 import type { WorkspaceFeedbackInput } from "./workspaceFeedbackTypes";
-
-function mapWaiverItem(w: ExceptionWaiverResponseItem): ExceptionWaiverItem {
-  return {
-    waiverId: String(w.waiver_id),
-    sourceUri: w.source_uri,
-    conflictRuleId: w.conflict_rule_id,
-    normLevel: w.norm_level,
-    hasInviolableEnterpriseDirective:
-      w.norm_level === "1_ENTERPRISE" ||
-      w.dna_chain.some((n) => n.level === "1_ENTERPRISE" && n.inviolable),
-    status: w.status,
-    reason: w.reason,
-  };
-}
 
 function mapMechanismItem(
   res: GeneratedStarlarkMechanismResponse,
@@ -73,6 +58,8 @@ function mapProposalToGlossaryCandidate(
   };
 }
 
+const EMPTY_WAIVERS: ExceptionWaiverItem[] = [];
+
 export function useWorkspaceDnaAndWaivers(params: {
   readonly isFr: boolean;
   readonly targetWorkspace: ControlCenterWorkspaceGovItem | null;
@@ -88,7 +75,6 @@ export function useWorkspaceDnaAndWaivers(params: {
   const onGlossaryMutatedRef = useRef(onGlossaryMutated);
   onGlossaryMutatedRef.current = onGlossaryMutated;
 
-  const [activeWaivers, setActiveWaivers] = useState<ExceptionWaiverItem[]>([]);
   const [compiledMechanism, setCompiledMechanism] =
     useState<UiCompiledStarlarkMechanism | null>(null);
   const [scopedDatasources, setScopedDatasources] = useState<
@@ -101,20 +87,17 @@ export function useWorkspaceDnaAndWaivers(params: {
 
   const reloadWaiversAndMechanisms = useCallback(async () => {
     if (!targetWsId) {
-      setActiveWaivers([]);
       setCompiledMechanism(null);
       setScopedDatasources([]);
       setGlossaryCandidates([]);
       return;
     }
     const client = createOrciaApiClient({ baseUrl: "", locale });
-    const [waiversRows, mechanismRows, dsRes, promoRes] = await Promise.all([
-      client.listWorkspaceExceptionWaivers(targetWsId, true),
+    const [mechanismRows, dsRes, promoRes] = await Promise.all([
       client.listDnaMechanisms(targetWsId),
       client.listWorkspaceDatasources(targetWsId),
       client.listOntologyPromotions("PENDING_REVIEW", false),
     ]);
-    setActiveWaivers(waiversRows.map(mapWaiverItem));
     setCompiledMechanism(mechanismRows[0] ? mapMechanismItem(mechanismRows[0], dnaCopy) : null);
     setScopedDatasources(dsRes.items ?? []);
     const scopedPending = (promoRes.proposals ?? []).filter(
@@ -127,7 +110,6 @@ export function useWorkspaceDnaAndWaivers(params: {
 
   useEffect(() => {
     if (!targetWsId) {
-      setActiveWaivers([]);
       setCompiledMechanism(null);
       setScopedDatasources([]);
       setGlossaryCandidates([]);
@@ -147,37 +129,6 @@ export function useWorkspaceDnaAndWaivers(params: {
       cancelled = true;
     };
   }, [targetWsId, locale, dnaCopy.governanceErrorContext, reloadWaiversAndMechanisms]);
-
-  const handleRegisterWaiver = async (sourceUri: string, conflictRuleId: string) => {
-    if (!targetWsId || submitting) return;
-    setSubmitting(true);
-    const client = createOrciaApiClient({ baseUrl: "", locale });
-    try {
-      const saved = await client.registerWorkspaceExceptionWaiver(targetWsId, {
-        source_uri: sourceUri,
-        source_sha256: "sha256:workspace-source-baseline-0001",
-        conflict_rule_id: conflictRuleId,
-        norm_level: "3_WORKSPACE",
-        dna_chain: [],
-        reason: dnaCopy.defaultWaiverReason,
-        ttl_days: 30,
-      });
-      const reloaded = await client.listWorkspaceExceptionWaivers(targetWsId, true);
-      setActiveWaivers(
-        reloaded.length > 0 ? reloaded.map(mapWaiverItem) : [mapWaiverItem(saved)],
-      );
-      onFeedbackRef.current(
-        formatI18nTemplate(dnaCopy.waiverRegisteredTemplate, { ruleId: conflictRuleId }),
-      );
-    } catch (err: unknown) {
-      onFeedbackRef.current({
-        tone: "crimson",
-        message: formatRfc9457ErrorToBanner(err, locale, dnaCopy.waiverErrorContext).fullText,
-      });
-    } finally {
-      setSubmitting(false);
-    }
-  };
 
   const handleCompileFromNorm = async (ruleId: string) => {
     if (!targetWsId || submitting) return;
@@ -280,14 +231,13 @@ export function useWorkspaceDnaAndWaivers(params: {
   };
 
   return {
-    activeWaivers,
+    activeWaivers: EMPTY_WAIVERS,
     compiledMechanism,
     scopedDatasources,
     setScopedDatasources,
     glossaryCandidates,
     submitting,
     reloadGovernanceState: reloadWaiversAndMechanisms,
-    handleRegisterWaiver,
     handleCompileFromNorm,
     handleSignAndActivate,
     handlePromoteInFlow,

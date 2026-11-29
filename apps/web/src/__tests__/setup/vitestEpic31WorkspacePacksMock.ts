@@ -82,12 +82,21 @@ export function handleVitestEpic31WorkspacePackRoute(params: {
               !entry.slot_bindings.some((b) => b.slot_key === s.slot_key && b.is_effective_bound),
           )
           .map((s) => s.slot_key);
+        const missingDatasourceSlots = p.declared_slots
+          .filter((s) => missingSlots.includes(s.slot_key))
+          .map((s) => ({
+            slot_id: s.slot_key,
+            connector_scheme: s.scheme,
+            required: s.required,
+            label: s.description_fr || s.description_en || s.slot_key,
+          }));
         return {
           ...p,
           is_active: entry.is_active,
           priority_order: entry.priority_order,
           slot_bindings: entry.slot_bindings,
           missing_slots: missingSlots,
+          missing_datasource_slots: missingDatasourceSlots,
           readiness_ok: missingSlots.length === 0,
         };
       }),
@@ -104,17 +113,35 @@ export function handleVitestEpic31WorkspacePackRoute(params: {
     const slug = decodeURIComponent(wsActivateMatch[2] ?? "");
     const st = getEpic31WsState(wsId);
     const cur = st[slug] ?? { is_active: false, priority_order: null, slot_bindings: [] };
-    if (slug === "sdlc" && !cur.slot_bindings.some((b) => b.slot_key === "git_repo" && b.is_effective_bound)) {
+    const allowUnbound = body.allow_unbound !== false;
+    const declaredSlots = slug === "sdlc" ? DEFAULT_SDLC_SLOTS : [];
+    const missingSlots = declaredSlots
+      .filter(
+        (s) =>
+          s.required &&
+          !cur.slot_bindings.some((b) => b.slot_key === s.slot_key && b.is_effective_bound),
+      )
+      .map((s) => s.slot_key);
+    const missingDatasourceSlots = declaredSlots
+      .filter((s) => missingSlots.includes(s.slot_key))
+      .map((s) => ({
+        slot_id: s.slot_key,
+        connector_scheme: s.scheme,
+        required: s.required,
+        label: s.description_fr || s.description_en || s.slot_key,
+      }));
+    if (!allowUnbound && missingSlots.length > 0) {
       return new Response(
         JSON.stringify({
           type: "https://orcia.io/problems/pack-slot-unbound",
           title: "Required slot unbound",
           status: 422,
-          detail: "Required pack slot(s) unbound for sdlc: git_repo",
+          detail: `Required pack slot(s) unbound for ${slug}: ${missingSlots.join(", ")}`,
           instance: path,
           error_code: "ERR_PACK_SLOT_UNBOUND",
           trace_id: EPIC31_TRACE_ID,
-          missing_slots: ["git_repo"],
+          missing_slots: missingSlots,
+          missing_datasource_slots: missingDatasourceSlots,
         }),
         { status: 422, headers: { "Content-Type": "application/problem+json" } },
       );
@@ -131,6 +158,9 @@ export function handleVitestEpic31WorkspacePackRoute(params: {
       version: "1.0.0",
       priority_order: cur.priority_order,
       is_active: true,
+      readiness_ok: missingSlots.length === 0,
+      missing_slots: missingSlots,
+      missing_datasource_slots: missingDatasourceSlots,
       activated_at_iso: "2026-11-26T12:00:00Z",
       trace_id: EPIC31_TRACE_ID,
     });

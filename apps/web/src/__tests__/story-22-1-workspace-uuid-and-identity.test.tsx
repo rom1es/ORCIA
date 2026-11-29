@@ -98,10 +98,11 @@ describe("Story 22.1 — UUIDv7 Workspace Creation, F5 Survival & Identity Wirin
     );
 
     await waitFor(() => {
-      expect(screen.getByTestId("workspaces-active-title").textContent).toBe(
+      expect(screen.getByTestId("space-settings-header-title").textContent).toBe("Paramètres");
+      expect(screen.getByTestId("topbar-breadcrumb-link-1").textContent).toBe(
         "Espace E2E Comptabilité",
       );
-      expect(screen.getByTestId(`workspace-visibility-badge-${createdWsId}`)).toBeDefined();
+      expect(screen.getByTestId(`workspace-settings-visibility-badge-${createdWsId}`)).toBeDefined();
     });
   });
 

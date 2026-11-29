@@ -95,12 +95,13 @@ class WorkspacePacksService:
         version: str | None = None,
         priority_order: int | None = None,
         slot_bindings: Sequence[SlotBindingInput] = (),
+        allow_unbound: bool = True,
         actor_id: str,
         actor_email: str | None = None,
         trace_id: str | None = None,
         instance: str | None = None,
     ) -> dict[str, Any]:
-        """Activate a pack in `workspace_id` after verifying all required slots are bound."""
+        """Activate a pack in `workspace_id` (soft by default; `allow_unbound=False` raises 422)."""
         return await activate_workspace_pack_sql(
             self._require_engine(),
             workspace_id=workspace_id,
@@ -109,6 +110,7 @@ class WorkspacePacksService:
             version=version,
             priority_order=priority_order,
             slot_bindings=slot_bindings,
+            allow_unbound=allow_unbound,
             actor_id=actor_id,
             actor_email=actor_email,
             trace_id=trace_id,

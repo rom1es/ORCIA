@@ -46,6 +46,7 @@ export function useProcessesHubData(params: {
   const [isLoadingPendingRuns, setIsLoadingPendingRuns] = useState<boolean>(true);
   const [launchingWorkflowId, setLaunchingWorkflowId] = useState<string | null>(null);
   const [hubErrorBanner, setHubErrorBanner] = useState<string | null>(null);
+  const [hubProblem, setHubProblem] = useState<unknown | null>(null);
   const [vsmSummary, setVsmSummary] = useState<{
     id: string;
     title: string;
@@ -108,6 +109,7 @@ export function useProcessesHubData(params: {
           locale,
           hubCopy.catalogResourceLabel,
         );
+        setHubProblem(err);
         setHubErrorBanner(formatted.fullText);
       })
       .finally(() => {
@@ -129,6 +131,7 @@ export function useProcessesHubData(params: {
     async (wfId: string) => {
       const matched = workflows.find((w) => w.id === wfId);
       setLaunchingWorkflowId(wfId);
+      setHubProblem(null);
       setHubErrorBanner(null);
       try {
         const res = await createProcessesApiClient(locale).startWorkflowV2Run(wfId, {
@@ -146,6 +149,7 @@ export function useProcessesHubData(params: {
           locale,
           matched?.title ?? hubCopy.catalogResourceLabel,
         );
+        setHubProblem(err);
         setHubErrorBanner(formatted.fullText);
       } finally {
         setLaunchingWorkflowId(null);
@@ -209,6 +213,7 @@ export function useProcessesHubData(params: {
     isLoadingPendingRuns,
     launchingWorkflowId,
     hubErrorBanner,
+    hubProblem,
     vsmSummary,
     handleLaunchWorkflow,
     handleDeleteWorkflow,

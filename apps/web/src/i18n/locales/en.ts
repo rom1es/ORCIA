@@ -46,8 +46,10 @@ import {
 import { SHELL_AND_SEARCH_EN_LABELS } from "./shell_and_search_labels";
 import {
   CREATE_SPACE_MODAL_EN_LABELS,
+  PACK_SLOT_UNBOUND_ALERT_EN_LABELS,
   SPACE_PACKS_HEADER_EN_LABELS,
   SPACE_ROUTE_GUARD_EN_LABELS,
+  SPACE_SECONDARY_VIEWS_EN_LABELS,
 } from "./shell_space_mode_labels";
 import { SHOWCASE_LABELS_EN } from "./showcase_labels_en";
 import { WORKFLOW_TRIGGERS_EN_LABELS } from "./workflow_triggers_labels";
@@ -100,4 +102,6 @@ export const enDictionary: TranslationDictionary = {
   spaceRouteGuard: SPACE_ROUTE_GUARD_EN_LABELS,
   createSpaceModal: CREATE_SPACE_MODAL_EN_LABELS,
   spacePacksHeader: SPACE_PACKS_HEADER_EN_LABELS,
+  spaceSecondaryViews: SPACE_SECONDARY_VIEWS_EN_LABELS,
+  packSlotUnboundAlert: PACK_SLOT_UNBOUND_ALERT_EN_LABELS,
 };

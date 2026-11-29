@@ -4,6 +4,7 @@ import {
 } from "@orcia/api-client";
 import type { ControlCenterWorkspaceGovItem } from "@orcia/ui";
 import React, { useCallback, useEffect, useRef, useState } from "react";
+import { isPersonalSpace } from "../../components/sessionLastVisitedSpace";
 import {
   formatI18nTemplate,
   resolveDictionaryForFlag,
@@ -34,6 +35,7 @@ export function WorkspaceMembersInstructionsCard({
   const locale = resolveLocaleForFlag(isFr);
   const tabsCopy = resolveDictionaryForFlag(isFr, locale).featureWorkspaces.detailTabs;
   const wsId = activeWorkspace.workspaceId;
+  const isPersonal = isPersonalSpace(activeWorkspace);
   const isObserver = activeWorkspace.accessMode === "READ_ONLY_OBSERVER";
 
   const [instructionsByWs, setInstructionsByWs] = useState<Record<string, string>>({});
@@ -159,9 +161,11 @@ export function WorkspaceMembersInstructionsCard({
       >
         <div>
           <strong style={{ fontSize: "13px" }}>
-            {formatI18nTemplate(tabsCopy.ownerTeamTemplate, {
-              owner: activeWorkspace.ownerOrgUnitName ?? tabsCopy.defaultPlatformOwnerName,
-            })}
+            {isPersonal
+              ? tabsCopy.personalInstructionsTitle
+              : formatI18nTemplate(tabsCopy.ownerTeamTemplate, {
+                  owner: activeWorkspace.ownerOrgUnitName ?? tabsCopy.defaultPlatformOwnerName,
+                })}
           </strong>
           <p style={{ margin: "2px 0 0 0", fontSize: "12px", color: "var(--color-muted-foreground)" }}>
             {tabsCopy.instructionsHint}

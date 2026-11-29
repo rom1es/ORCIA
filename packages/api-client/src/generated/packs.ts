@@ -13,6 +13,7 @@ export type ClosureMissingDependencyResponse = components["schemas"]["ClosureMis
 export type CreatePackDraftRequest = components["schemas"]["CreatePackDraftRequest"];
 export type DeactivateWorkspacePackResponse = components["schemas"]["DeactivateWorkspacePackResponse"];
 export type GuardedEntityDeleteResponse = components["schemas"]["GuardedEntityDeleteResponse"];
+export type MissingDatasourceSlotItem = components["schemas"]["MissingDatasourceSlotItem"];
 export type PackClosureReportResponse = components["schemas"]["PackClosureReportResponse"];
 export type PackComposerQuickActionSchema = components["schemas"]["PackComposerQuickActionSchema"];
 export type PackComposerSlotSchema = components["schemas"]["PackComposerSlotSchema"];

@@ -57,6 +57,7 @@ export interface OntologyGlossaryCopy {
   readonly workspaceGlossaryProposedBadge: string;
   readonly workspaceGlossaryPromotedBadge: string;
   readonly workspaceGlossaryProposeTeamOrBu: string;
+  readonly workspaceGlossaryProposeL4ToL3: string;
   readonly workspaceGlossaryProposeOrg: string;
   readonly workspaceGlossaryEnterpriseTitle: string;
   readonly workspaceGlossaryEnterpriseSub: string;
@@ -144,6 +145,7 @@ export const ONTOLOGY_GLOSSARY_FR: OntologyGlossaryCopy = {
   workspaceGlossaryProposedBadge: "En attente de validation",
   workspaceGlossaryPromotedBadge: "Promu",
   workspaceGlossaryProposeTeamOrBu: "Proposer au niveau supérieur",
+  workspaceGlossaryProposeL4ToL3: "Proposer L4 → L3",
   workspaceGlossaryProposeOrg: "Proposer à l'Organisation",
   workspaceGlossaryEnterpriseTitle: "Entreprise (Global)",
   workspaceGlossaryEnterpriseSub: "Socle commun de l'organisation",
@@ -230,6 +232,7 @@ export const ONTOLOGY_GLOSSARY_EN: OntologyGlossaryCopy = {
   workspaceGlossaryProposedBadge: "Pending review",
   workspaceGlossaryPromotedBadge: "Promoted",
   workspaceGlossaryProposeTeamOrBu: "Propose to upper tier",
+  workspaceGlossaryProposeL4ToL3: "Propose L4 → L3",
   workspaceGlossaryProposeOrg: "Propose to Organization",
   workspaceGlossaryEnterpriseTitle: "Enterprise (Global)",
   workspaceGlossaryEnterpriseSub: "Organization shared foundation",

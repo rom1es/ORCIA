@@ -6,7 +6,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { clearPlatformSetupStorage } from "../components/platformSetupStorageHelpers";
+import { PlatformSetupProvider } from "../components/platformSetupStore";
 import { clearSavedActiveScopeId } from "../components/useShellContainerState";
+import { WorkspacesFeaturePanel } from "../features/workspaces";
 import { I18nProvider } from "../i18n";
 import { createOrciaQueryClient, createOrciaRouter } from "../router";
 import { useAuthSessionStore } from "../stores/authSessionStore";
@@ -91,6 +93,19 @@ function seedWorkspace(options: { readonly withActivity?: boolean } = {}) {
   });
 }
 
+async function mountWorkspacesPanel(locale: "fr" | "en", initialTab?: string) {
+  const queryClient = createOrciaQueryClient();
+  return render(
+    <I18nProvider initialLocale={locale}>
+      <QueryClientProvider client={queryClient}>
+        <PlatformSetupProvider>
+          <WorkspacesFeaturePanel initialWorkspaceId={WS_ID} initialTab={initialTab} />
+        </PlatformSetupProvider>
+      </QueryClientProvider>
+    </I18nProvider>,
+  );
+}
+
 async function mountRoute(initialEntry: string, locale: "fr" | "en") {
   const queryClient = createOrciaQueryClient();
   const history = createMemoryHistory({ initialEntries: [initialEntry] });
@@ -118,7 +133,7 @@ afterEach(() => {
 describe("Story 28.2 — Canonical 5-Tab Workspace Container & Tab 1 Sobriety", () => {
   it("renders strictly one [role=tablist] with 5 canonical tabs, zero 3-tab duplicate, and hides 0/0/0 KPI cards on Tab 1 when total == 0", async () => {
     seedWorkspace({ withActivity: false });
-    const view = await mountRoute("/workspaces", "fr");
+    const view = await mountWorkspacesPanel("fr");
 
     const fiveTabsSection = await screen.findByTestId("workspace-five-tabs-view");
     expect(fiveTabsSection.querySelectorAll('[role="tablist"]').length).toBe(1);
@@ -163,25 +178,27 @@ describe("Story 28.2 — Canonical 5-Tab Workspace Container & Tab 1 Sobriety", 
     view.unmount();
   });
 
-  it("opens DOCUMENTS_SOURCES directly on /workspaces/$wsId/sources and shows KPI cards on Tab 1 when total >= 1 in both FR and EN", async () => {
+  it("opens dedicated Sources on /workspaces/$wsId/sources and shows KPI cards on Tab 1 when total >= 1 in both FR and EN", async () => {
     seedWorkspace({ withActivity: true });
     const sourcesRouteView = await mountRoute(`/workspaces/${WS_ID}/sources`, "fr");
 
-    expect(await screen.findByTestId("workspace-sources-panel")).toBeDefined();
+    expect(await screen.findByTestId("space-sources-route-view")).toBeDefined();
     expect(await screen.findByTestId("workspace-sources-master-table-root")).toBeDefined();
     expect(screen.queryByTestId("workspace-overview-panel")).toBeNull();
+    expect(screen.queryByTestId("workspace-five-tabs-strip")).toBeNull();
+    sourcesRouteView.unmount();
+    cleanup();
 
-    // Switching back to OVERVIEW shows KPI cards when >= 1 source exists
-    fireEvent.click(screen.getByTestId("workspace-tab-OVERVIEW"));
+    const panelWithActivity = await mountWorkspacesPanel("fr", "OVERVIEW");
     expect(await screen.findByTestId("workspace-overview-kpi-grid")).toBeDefined();
     expect(screen.queryByTestId("workspace-overview-empty-hint")).toBeNull();
-    sourcesRouteView.unmount();
+    panelWithActivity.unmount();
     cleanup();
 
     // Bilingual English (en) verification for total == 0 sobriety
     seedWorkspace({ withActivity: false });
     await createOrciaApiClient({ baseUrl: "" }).updateUserPreferences({ locale: "en" });
-    const enView = await mountRoute("/workspaces", "en");
+    const enView = await mountWorkspacesPanel("en");
 
     fireEvent.click(await screen.findByTestId("workspace-tab-OVERVIEW"));
     await screen.findByTestId("workspace-overview-panel");

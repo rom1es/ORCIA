@@ -1,5 +1,6 @@
 import { AssistantSpeedSelectorAndStreamView, OrciaDataCard } from "@orcia/ui";
 import React, { useCallback } from "react";
+import { isPackSlotUnboundError, PackSlotUnboundInlineAlert } from "../../components/PackSlotUnboundInlineAlert";
 import { useShellNavigation } from "../../components/ShellContainer";
 import { formatI18nTemplate } from "../../i18n";
 import { useAuthSessionStore } from "../../stores/authSessionStore";
@@ -217,6 +218,7 @@ function AssistantInboxFeatureContent() {
           generationStopped={streaming.generationStopped}
           errorMessage={streaming.errorMessage}
           errorKind={streaming.errorKind}
+          errorSlot={isPackSlotUnboundError(streaming.problemError) ? <PackSlotUnboundInlineAlert error={streaming.problemError} workspaceId={activeWorkspaceId} onNavigateToSources={navigateToRoute} testId="assistant-pack-slot-unbound-alert" /> : null}
           reconnectCtaLabel={dictionary.assistantStreamErrors.reconnectCta}
           onReconnect={() => {
             useAuthSessionStore.getState().setAuthSession({

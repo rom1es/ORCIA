@@ -36,103 +36,73 @@ export interface WaiversAndRebasePanelProps {
 }
 
 export const WaiversAndRebasePanel: React.FC<WaiversAndRebasePanelProps> = ({
-  workspaceSlug,
-  defaultArtifactDestinationUri,
-  sources,
   activeWaivers,
   rebasedChunks,
   labels,
-  submitting = false,
-  onRegisterWaiver,
-}) => (
-  <div
-    data-testid="workspace-waivers-and-rebase-panel"
-    className="space-y-3 rounded border border-[var(--orcia-border-subtle)] bg-[var(--orcia-surface-secondary)] p-3"
-  >
-    <div>
-      <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-[var(--orcia-text-secondary)]">
-        {labels.waiverSectionTitle}
-      </h3>
-      <p
-        data-testid="inviolable-enterprise-lock-notice"
-        className="mb-2 text-xs text-[var(--orcia-status-warning)]"
-      >
-        {labels.inviolableEnterpriseLockNotice}
-      </p>
-      {onRegisterWaiver &&
-        !sources.some((s) => s.freshnessStatus === "STALE_WARNING") && (
-          <div className="mb-2">
-            <button
-              type="button"
-              data-testid="register-waiver-btn-workspace-default"
-              disabled={submitting}
-              aria-busy={submitting}
-              onClick={() =>
-                onRegisterWaiver(
-                  defaultArtifactDestinationUri ||
-                    `orcia://workspaces/${workspaceSlug}/sources/default`,
-                  "RULE_FRESHNESS_DRIFT",
-                )
-              }
-              className="rounded bg-[var(--orcia-action-primary)] px-2.5 py-1 text-[11px] font-medium text-[var(--orcia-text-on-action)] disabled:opacity-60"
-            >
-              {labels.registerWaiverCta}
-            </button>
-          </div>
-        )}
-      <ul className="space-y-1.5">
-        {activeWaivers.map((w) => (
-          <li
-            key={w.waiverId}
-            data-testid={`waiver-item-${w.waiverId}`}
-            className="rounded border border-[var(--orcia-border-subtle)] bg-[var(--orcia-surface-primary)] p-2 text-xs"
-          >
-            <div className="flex items-center justify-between">
-              <code className="font-mono">{w.conflictRuleId}</code>
-              <span className="font-mono text-[11px]">{w.normLevel}</span>
-            </div>
-            <div className="text-[11px] text-[var(--orcia-text-secondary)]">
-              {w.reason}
-            </div>
-          </li>
-        ))}
-      </ul>
-    </div>
-
-    {rebasedChunks.length > 0 && (
-      <div
-        data-testid="workspace-overview-rebase-section"
-        className="border-t border-[var(--orcia-border-subtle)] pt-2"
-      >
-        <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-[var(--orcia-text-secondary)]">
-          {labels.externalRebaseTitle}
-        </h3>
-        <p className="mb-2 font-mono text-[11px] text-[var(--orcia-text-secondary)]">
-          {labels.supersededMemlogNotice}
-        </p>
+}) => {
+  if (activeWaivers.length === 0 && rebasedChunks.length === 0) {
+    return null;
+  }
+  return (
+    <div
+      data-testid="workspace-waivers-and-rebase-panel"
+      className="space-y-3 rounded border border-[var(--orcia-border-subtle)] bg-[var(--orcia-surface-secondary)] p-3"
+    >
+      {activeWaivers.length > 0 && (
         <ul className="space-y-1.5">
-          {rebasedChunks.map((chunk) => (
+          {activeWaivers.map((w) => (
             <li
-              key={chunk.chunkKey}
-              data-testid={`rebased-chunk-${chunk.chunkKey}`}
-              className="flex items-center justify-between rounded border border-[var(--orcia-border-subtle)] bg-[var(--orcia-surface-primary)] p-2 text-xs"
+              key={w.waiverId}
+              data-testid={`waiver-item-${w.waiverId}`}
+              className="rounded border border-[var(--orcia-border-subtle)] bg-[var(--orcia-surface-primary)] p-2 text-xs"
             >
-              <span className="font-medium">{chunk.sectionTitle}</span>
-              {chunk.status === "HUMAN_AMENDED_EXTERNAL" && (
-                <span
-                  data-testid={`human-amended-badge-${chunk.chunkKey}`}
-                  className="rounded bg-[var(--orcia-surface-secondary)] px-2 py-0.5 font-mono text-[11px]"
-                >
-                  {labels.humanAmendedBadge}
-                </span>
-              )}
+              <div className="flex items-center justify-between">
+                <code className="font-mono">{w.conflictRuleId}</code>
+                <span className="font-mono text-[11px]">{w.normLevel}</span>
+              </div>
+              <div className="text-[11px] text-[var(--orcia-text-secondary)]">
+                {w.reason}
+              </div>
             </li>
           ))}
         </ul>
-      </div>
-    )}
-  </div>
-);
+      )}
+
+      {rebasedChunks.length > 0 && (
+        <div
+          data-testid="workspace-overview-rebase-section"
+          className={activeWaivers.length > 0 ? "border-t border-[var(--orcia-border-subtle)] pt-2" : undefined}
+        >
+          <h3 className="mb-1 text-xs font-semibold uppercase tracking-wide text-[var(--orcia-text-secondary)]">
+            {labels.externalRebaseTitle}
+          </h3>
+          <p className="mb-2 font-mono text-[11px] text-[var(--orcia-text-secondary)]">
+            {labels.supersededMemlogNotice}
+          </p>
+          <ul className="space-y-1.5">
+            {rebasedChunks.map((chunk) => (
+              <li
+                key={chunk.chunkKey}
+                data-testid={`rebased-chunk-${chunk.chunkKey}`}
+                className="flex items-center justify-between rounded border border-[var(--orcia-border-subtle)] bg-[var(--orcia-surface-primary)] p-2 text-xs"
+              >
+                <span className="font-medium">{chunk.sectionTitle}</span>
+                {chunk.status === "HUMAN_AMENDED_EXTERNAL" && (
+                  <span
+                    data-testid={`human-amended-badge-${chunk.chunkKey}`}
+                    className="rounded bg-[var(--orcia-surface-secondary)] px-2 py-0.5 font-mono text-[11px]"
+                  >
+                    {labels.humanAmendedBadge}
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+};
 
 export interface SourcesTabListPanelProps {
   readonly sources: readonly WorkspaceSourceItem[];
@@ -144,8 +114,6 @@ export interface SourcesTabListPanelProps {
 export const SourcesTabListPanel: React.FC<SourcesTabListPanelProps> = ({
   sources,
   labels,
-  submitting = false,
-  onRegisterWaiver,
 }) => (
   <div
     data-testid="workspace-sources-panel"
@@ -178,18 +146,6 @@ export const SourcesTabListPanel: React.FC<SourcesTabListPanelProps> = ({
                 ? labels.modeReadOnlyBadge
                 : labels.modeReadWriteBadge}
             </span>
-            {src.freshnessStatus === "STALE_WARNING" && onRegisterWaiver && (
-              <button
-                type="button"
-                data-testid={`register-waiver-btn-${src.sourceId}`}
-                disabled={submitting}
-                aria-busy={submitting}
-                onClick={() => onRegisterWaiver(src.uri, "RULE_FRESHNESS_DRIFT")}
-                className="rounded bg-[var(--orcia-action-primary)] px-2 py-0.5 text-[11px] text-[var(--orcia-text-on-action)] disabled:opacity-60"
-              >
-                {labels.registerWaiverCta}
-              </button>
-            )}
           </div>
         </li>
       ))}

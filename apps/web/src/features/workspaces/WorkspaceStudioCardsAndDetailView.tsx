@@ -43,7 +43,6 @@ export function WorkspaceStudioCardsAndDetailView({
         isCreateFormExpanded={isCreateFormExpanded}
         alertSlot={alertSlot}
         onToggleCreateForm={onToggleCreateForm}
-        onNavigateToGlossary={() => onNavigateToRoute("/ontology")}
       />
 
       {!activeWorkspace ? (

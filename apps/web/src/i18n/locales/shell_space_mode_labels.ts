@@ -31,18 +31,46 @@ export interface SpacePacksPageHeaderLabels {
   readonly title: string;
   readonly subtitle: string;
   readonly badgeLabel: string;
+  readonly copyRequestTemplate: string;
+}
+
+export interface SpaceSecondaryViewsLabels {
+  readonly sourcesTitle: string;
+  readonly sourcesSubtitle: string;
+  readonly sourcesMissingPackPrereqPrefix: string;
+  readonly sourcesMissingPackPrereqSuffix: string;
+  readonly sourcesViewPacksCta: string;
+  readonly deliverablesTitle: string;
+  readonly deliverablesSubtitle: string;
+  readonly reviewsTitle: string;
+  readonly reviewsSubtitle: string;
+  readonly glossaryTitle: string;
+  readonly glossarySubtitle: string;
+  readonly settingsTitle: string;
+  readonly settingsSubtitle: string;
+}
+
+export interface PackSlotUnboundAlertLabels {
+  readonly title: string;
+  readonly bodyTemplate: string;
+  readonly genericBody: string;
+  readonly connectSourcesCta: string;
 }
 
 export {
   CONTEXTUAL_SHELL_FR_LABELS,
   CREATE_SPACE_MODAL_FR_LABELS,
+  PACK_SLOT_UNBOUND_ALERT_FR_LABELS,
   SPACE_PACKS_HEADER_FR_LABELS,
   SPACE_ROUTE_GUARD_FR_LABELS,
+  SPACE_SECONDARY_VIEWS_FR_LABELS,
 } from "./shell_space_mode_labels_fr";
 export {
   CONTEXTUAL_SHELL_EN_LABELS,
   CREATE_SPACE_MODAL_EN_LABELS,
+  PACK_SLOT_UNBOUND_ALERT_EN_LABELS,
   SPACE_PACKS_HEADER_EN_LABELS,
   SPACE_ROUTE_GUARD_EN_LABELS,
+  SPACE_SECONDARY_VIEWS_EN_LABELS,
 } from "./shell_space_mode_labels_en";
 export type { ContextualShellLabels };

@@ -123,6 +123,11 @@ export const FEATURE_WORKSPACES_EN: FeatureWorkspacesDictionary = {
       "Personal spaces remain strictly private and cannot be converted into team spaces.",
     visibilityObserverLockedHint:
       "Read-only mode: visibility cannot be changed.",
+    personalFinopsNotice:
+      "Personal space (excluded from team budgets). Your usage and instructions remain strictly private.",
+    personalInstructionsTitle: "Personal space instructions",
+    confidentialPreservedHint:
+      "Restricted confidentiality is preserved on this existing space when saving.",
   },
   dnaAndWaivers: {
     accessReadOnly: "Read-only observer",

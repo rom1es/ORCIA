@@ -6,7 +6,9 @@ import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/re
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { clearPlatformSetupStorage } from "../components/platformSetupStorageHelpers";
+import { PlatformSetupProvider } from "../components/platformSetupStore";
 import { clearSavedActiveScopeId } from "../components/useShellContainerState";
+import { WorkspacesFeaturePanel } from "../features/workspaces";
 import { I18nProvider } from "../i18n";
 import { createOrciaQueryClient, createOrciaRouter } from "../router";
 import { useAuthSessionStore } from "../stores/authSessionStore";
@@ -137,13 +139,12 @@ function seedAuditWorkspace(options: { readonly withPendingCandidates?: boolean 
 
 async function mountWorkspaces(locale: "fr" | "en") {
   const queryClient = createOrciaQueryClient();
-  const history = createMemoryHistory({ initialEntries: ["/workspaces"] });
-  const router = createOrciaRouter({ queryClient, history });
-  await router.load();
   return render(
     <I18nProvider initialLocale={locale}>
       <QueryClientProvider client={queryClient}>
-        <RouterProvider router={router} />
+        <PlatformSetupProvider>
+          <WorkspacesFeaturePanel initialWorkspaceId={PERSONAL_WS_ID} />
+        </PlatformSetupProvider>
       </QueryClientProvider>
     </I18nProvider>,
   );

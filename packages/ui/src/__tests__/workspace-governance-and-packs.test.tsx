@@ -140,12 +140,9 @@ describe("Story 11.1 — WorkspaceFiveTabsAndExternalRebaseView", () => {
 
     fireEvent.click(screen.getByTestId("workspace-tab-GLOSSARY_RULES"));
     expect(onSelectTab).toHaveBeenCalledWith("GLOSSARY_RULES");
-
-    fireEvent.click(screen.getByTestId("register-waiver-btn-src-1"));
-    expect(onRegisterWaiver).toHaveBeenCalledWith(
-      "confluence://SPACE/RGPD-2026",
-      "RULE_FRESHNESS_DRIFT"
-    );
+    expect(screen.queryByTestId("register-waiver-btn-src-1")).toBeNull();
+    expect(screen.queryByTestId("register-waiver-btn-workspace-default")).toBeNull();
+    expect(onRegisterWaiver).not.toHaveBeenCalled();
   });
 });
 

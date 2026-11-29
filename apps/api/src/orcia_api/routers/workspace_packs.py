@@ -15,6 +15,7 @@ from orcia_api.routers._workflows_pack_lock_helpers import execute_get_run_lock_
 from orcia_api.routers._workspace_packs_guards import (
     enforce_workspace_packs_access,
     refresh_workspace_catalog_consistency,
+    serialize_missing_datasource_slots,
     serialize_slot_binding,
     serialize_workspace_pack,
     trace_id_for,
@@ -105,7 +106,7 @@ async def activate_workspace_pack(
     payload: Annotated[ActivateWorkspacePackRequest | None, Body()] = None,
     persona_key: PersonaQuery = None,
 ) -> ActivateWorkspacePackResponse:
-    """Activate a pack in `workspace_id` (fails with `422 ERR_PACK_SLOT_UNBOUND` if unbound)."""
+    """Activate a pack in `workspace_id` (soft by default; `allow_unbound=False` raises 422)."""
     user, resolved_ws_id = await enforce_workspace_packs_access(
         request, workspace_id, require_write=True, persona_key=persona_key
     )
@@ -127,6 +128,7 @@ async def activate_workspace_pack(
         version=body.version,
         priority_order=body.priority_order,
         slot_bindings=bindings,
+        allow_unbound=body.allow_unbound,
         actor_id=user.id,
         actor_email=user.email,
         trace_id=trace_id,
@@ -140,8 +142,13 @@ async def activate_workspace_pack(
         pack_slug=str(res["pack_slug"]),
         version=str(res["version"]),
         priority_order=int(res["priority_order"]),
-        is_active=True,
+        is_active=bool(res.get("is_active", True)),
         activated_at_iso=str(res["activated_at_iso"]),
+        readiness_ok=bool(res.get("readiness_ok", True)),
+        missing_slots=[str(s) for s in (res.get("missing_slots") or ())],
+        missing_datasource_slots=serialize_missing_datasource_slots(
+            res.get("missing_datasource_slots") or ()
+        ),
         trace_id=trace_id,
     )
 

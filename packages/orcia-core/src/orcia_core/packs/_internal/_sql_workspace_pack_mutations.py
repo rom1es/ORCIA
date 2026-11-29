@@ -20,14 +20,18 @@ from orcia_core.packs._internal._sql_workspace_pack_queries import (
     resolve_workspace_identity_conn,
 )
 from orcia_core.packs._internal._sql_workspace_pack_reorder import map_pack_activation_db_error
+from orcia_core.packs._internal._sql_workspace_pack_slot_eval import (
+    migrate_and_prune_slot_bindings_conn,
+    resolve_activation_priority_conn,
+)
 from orcia_core.packs._internal._sql_workspace_slot_bindings import (
     bind_workspace_pack_slots_conn,
 )
 from orcia_core.packs.errors import PackActivationInvalidError, PackBundleNotFoundError
 from orcia_core.packs.slot_guard import (
     SlotBindingInput,
+    build_missing_datasource_slots,
     evaluate_pack_slot_readiness,
-    is_binding_compatible_with_slot,
 )
 
 
@@ -40,12 +44,13 @@ async def activate_workspace_pack_sql(
     version: str | None = None,
     priority_order: int | None = None,
     slot_bindings: Sequence[SlotBindingInput] = (),
+    allow_unbound: bool = True,
     actor_id: str,
     actor_email: str | None = None,
     trace_id: str | None = None,
     instance: str | None = None,
 ) -> dict[str, Any]:
-    """Activate a pack in a workspace after checking required slots (`422` if unbound)."""
+    """Activate a pack in a workspace (soft by default; `allow_unbound=False` raises 422)."""
     if priority_order is not None and priority_order < 1:
         raise PackActivationInvalidError(
             detail_override="priority_order must be >= 1.",
@@ -84,82 +89,28 @@ async def activate_workspace_pack_sql(
                 )
             bindings = await load_effective_slot_bindings_conn(conn, ws_uuid)
             declared = decode_declared_slots(bundle_row["declared_slots_jsonb"])
-            evaluate_pack_slot_readiness(
+            _, missing = evaluate_pack_slot_readiness(
                 declared,
                 bindings.get(pslug, {}),
                 pack_slug=pslug,
-                raise_on_missing=True,
+                raise_on_missing=not allow_unbound,
                 instance=instance,
             )
-            # P1-3 + P2-2: migrate compatible slot bindings to new bundle & prune obsolete ones
-            declared_by_key = {s.slot_key: s for s in declared}
-            await conn.execute(
-                sa.text(
-                    "UPDATE workspace_pack_slot_bindings "
-                    "SET pack_bundle_id = CAST(:bid AS uuid) "
-                    "WHERE workspace_id = CAST(:ws AS uuid) AND LOWER(pack_slug) = LOWER(:slug)"
-                ),
-                {"bid": bid, "ws": ws_uuid, "slug": pslug},
+            await migrate_and_prune_slot_bindings_conn(
+                conn,
+                ws_uuid=ws_uuid,
+                bid=bid,
+                pslug=pslug,
+                declared=declared,
+                existing_bindings=bindings.get(pslug, {}),
             )
-            for bound_key, existing_b in list(bindings.get(pslug, {}).items()):
-                target_slot = declared_by_key.get(bound_key)
-                if target_slot is None or not is_binding_compatible_with_slot(
-                    existing_b, target_slot
-                ):
-                    await conn.execute(
-                        sa.text(
-                            "DELETE FROM workspace_pack_slot_bindings "
-                            "WHERE workspace_id = CAST(:ws AS uuid) "
-                            "AND LOWER(pack_slug) = LOWER(:slug) AND slot_key = :skey"
-                        ),
-                        {"ws": ws_uuid, "slug": pslug, "skey": bound_key},
-                    )
-
-            await conn.execute(sa.text("SET CONSTRAINTS uq_workspace_pack_priority DEFERRED"))
-            existing = (
-                await conn.execute(
-                    sa.text(
-                        "SELECT priority_order, is_active FROM workspace_pack_activations "
-                        "WHERE workspace_id = CAST(:ws AS uuid) "
-                        "AND LOWER(pack_slug) = LOWER(:slug) LIMIT 1 FOR UPDATE"
-                    ),
-                    {"ws": ws_uuid, "slug": pslug},
-                )
-            ).first()
-            eff_prio = priority_order
-            if eff_prio is None:
-                if existing is not None and bool(existing[1]) and existing[0] is not None:
-                    eff_prio = int(existing[0])
-                else:
-                    max_p = (
-                        await conn.execute(
-                            sa.text(
-                                "SELECT COALESCE(MAX(priority_order), 0) "
-                                "FROM workspace_pack_activations "
-                                "WHERE workspace_id = CAST(:ws AS uuid) AND is_active = TRUE"
-                            ),
-                            {"ws": ws_uuid},
-                        )
-                    ).scalar_one()
-                    eff_prio = int(max_p) + 1
-            conflict_slug = (
-                await conn.execute(
-                    sa.text(
-                        "SELECT pack_slug FROM workspace_pack_activations "
-                        "WHERE workspace_id = CAST(:ws AS uuid) AND is_active = TRUE "
-                        "AND priority_order = :prio AND LOWER(pack_slug) <> LOWER(:slug) LIMIT 1"
-                    ),
-                    {"ws": ws_uuid, "prio": eff_prio, "slug": pslug},
-                )
-            ).scalar()
-            if conflict_slug is not None:
-                raise PackActivationInvalidError(
-                    detail_override=(
-                        f"priority_order={eff_prio} already assigned to active pack "
-                        f"{conflict_slug!r}."
-                    ),
-                    instance=instance,
-                )
+            eff_prio = await resolve_activation_priority_conn(
+                conn,
+                ws_uuid=ws_uuid,
+                pslug=pslug,
+                priority_order=priority_order,
+                instance=instance,
+            )
             row = (
                 await conn.execute(
                     sa.text(
@@ -213,6 +164,9 @@ async def activate_workspace_pack_sql(
                 "activated_at_iso": (
                     row[1].isoformat() if hasattr(row[1], "isoformat") else str(row[1])
                 ),
+                "readiness_ok": len(missing) == 0,
+                "missing_slots": missing,
+                "missing_datasource_slots": build_missing_datasource_slots(declared, missing),
             }
     except DBAPIError as exc:
         raise map_pack_activation_db_error(exc, instance=instance) from exc

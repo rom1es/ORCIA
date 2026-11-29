@@ -110,6 +110,9 @@ export interface FeatureWorkspacesDictionary {
     readonly visibilityModePrivateDesc: string;
     readonly visibilityPrivateLockedHint: string;
     readonly visibilityObserverLockedHint: string;
+    readonly personalFinopsNotice: string;
+    readonly personalInstructionsTitle: string;
+    readonly confidentialPreservedHint: string;
   };
   readonly dnaAndWaivers: {
     readonly accessReadOnly: string;

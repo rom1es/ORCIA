@@ -43,7 +43,7 @@ development_status:
   # Epic 33 — Space-Centric UX Redesign (Alternative A, AD-14 A3)
   epic-33: in-progress
   33-1-contextual-sidebar-space-routes-shims-and-new-space-modal: done
-  33-2a-soft-pack-activation-space-core-views-and-waiver-cleanup: backlog
+  33-2a-soft-pack-activation-space-core-views-and-waiver-cleanup: done
   33-2b-scoped-agents-processes-admin-rbac-mcp-and-org-glossary: backlog
   33-3-assistant-full-canvas-history-drawer-citations-and-capability-pill: backlog
   33-4-cockpit-decision-hub-cross-role-prereq-and-activity-feed: backlog

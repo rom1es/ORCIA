@@ -4,22 +4,66 @@ import {
   extractMissingSlotsFromProblem,
   extractPackLeakFindings,
   OrciaProblemError,
+  type ActivateWorkspacePackResponse,
+  type DeclarativePackSummaryResponse,
   type PackDraftDetailResponse,
   type WorkspaceDatasourceItemResponse,
   type WorkspacePackItemResponse,
 } from "@orcia/api-client";
 import type {
   ControlCenterDatasourceItem,
+  ControlCenterWorkspaceGovItem,
   UiDraftPackReference,
   UiPackComposerEntityType,
   UiPackDraftItem,
   UiPackSlotTargetCandidate,
   UiWorkspacePackItem,
 } from "@orcia/ui";
+import { isPersonalSpace } from "../../../components/sessionLastVisitedSpace";
 import type { SupportedWebLocale } from "../../../i18n";
 import { formatRfc9457ErrorToBanner } from "../../../lib/formatRfc9457ErrorToBanner";
 
-export function mapWorkspacePackDtoToUi(dto: WorkspacePackItemResponse): UiWorkspacePackItem {
+const PACK_MANAGER_ROLES = new Set([
+  "PLATFORM_ADMIN",
+  "TEAM_LEAD",
+  "WORKSPACE_OWNER",
+  "ADMIN",
+  "BU_LEAD",
+]);
+
+export function resolveCanManageWorkspacePacks(params: {
+  readonly readOnlyObserver: boolean;
+  readonly roles: readonly string[];
+  readonly activeHat: string;
+  readonly activeWorkspace?: Pick<
+    ControlCenterWorkspaceGovItem,
+    "visibilityMode" | "isPersonal" | "accessMode"
+  > & { readonly effectiveRole?: string } | null;
+}): boolean {
+  const { readOnlyObserver, roles, activeHat, activeWorkspace } = params;
+  const wsEffectiveRole = activeWorkspace?.effectiveRole?.toUpperCase() ?? "";
+  const normalizedRoles = roles.map((r) => String(r).toUpperCase());
+  const effectiveRole =
+    wsEffectiveRole || activeHat.toUpperCase() || normalizedRoles[0] || "CONTRIBUTOR";
+  const isObserver =
+    readOnlyObserver ||
+    activeWorkspace?.accessMode === "READ_ONLY_OBSERVER" ||
+    effectiveRole === "OBSERVER" ||
+    effectiveRole === "READ_ONLY_OBSERVER";
+  if (isObserver) return false;
+  if (activeWorkspace && isPersonalSpace(activeWorkspace)) {
+    return true;
+  }
+  return (
+    PACK_MANAGER_ROLES.has(effectiveRole) ||
+    (!wsEffectiveRole && normalizedRoles.some((r) => PACK_MANAGER_ROLES.has(r)))
+  );
+}
+
+export function mapWorkspacePackDtoToUi(
+  dto: WorkspacePackItemResponse,
+  summary?: DeclarativePackSummaryResponse,
+): UiWorkspacePackItem {
   return {
     bundleId: dto.bundle_id,
     packId: dto.pack_id,
@@ -52,7 +96,39 @@ export function mapWorkspacePackDtoToUi(dto: WorkspacePackItemResponse): UiWorks
       isEffectiveBound: Boolean(b.is_effective_bound),
     })),
     missingSlots: dto.missing_slots ?? [],
+    missingDatasourceSlots: (dto.missing_datasource_slots ?? []).map((m) => ({
+      slotId: m.slot_id,
+      connectorScheme: m.connector_scheme ?? "",
+      required: m.required !== false,
+      label: m.label || m.slot_id,
+    })),
     readinessOk: dto.readiness_ok !== false,
+    ...(summary
+      ? {
+          agentsCount: summary.agents_count,
+          workflowsCount: summary.workflows_count,
+          agentsSlugs: summary.agents_slugs ?? [],
+        }
+      : {}),
+  };
+}
+
+export function applyActivatePackResponseToUi(
+  pack: UiWorkspacePackItem,
+  res: ActivateWorkspacePackResponse,
+): UiWorkspacePackItem {
+  return {
+    ...pack,
+    isActive: res.is_active !== false,
+    priorityOrder: res.priority_order ?? pack.priorityOrder,
+    missingSlots: res.missing_slots ?? pack.missingSlots,
+    missingDatasourceSlots: (res.missing_datasource_slots ?? []).map((m) => ({
+      slotId: m.slot_id,
+      connectorScheme: m.connector_scheme ?? "",
+      required: m.required !== false,
+      label: m.label || m.slot_id,
+    })),
+    readinessOk: res.readiness_ok !== false,
   };
 }
 

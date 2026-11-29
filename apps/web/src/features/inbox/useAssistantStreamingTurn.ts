@@ -132,6 +132,7 @@ export function useAssistantStreamingTurn({
       nodes1To4Ms: 0,
       errorMessage: null,
       errorKind: null,
+      problemError: null,
     });
   };
 
@@ -171,6 +172,7 @@ export function useAssistantStreamingTurn({
       lastEventCursor: null,
       errorMessage: null,
       errorKind: null,
+      problemError: null,
       generationStopped: false,
       isGenerating: true,
       thinkingStartedAtMs: tStart,
@@ -242,6 +244,7 @@ export function useAssistantStreamingTurn({
             thinkingStartedAtMs: null,
             errorKind: classified.errorKind,
             errorMessage: classified.errorMessage,
+            problemError: classified.problemError ?? null,
           });
         });
     }
@@ -279,6 +282,7 @@ export function useAssistantStreamingTurn({
     generationStopped: bgSnapshot.generationStopped,
     errorMessage: bgSnapshot.errorMessage,
     errorKind: bgSnapshot.errorKind,
+    problemError: bgSnapshot.problemError,
     sendTurn,
     stopGeneration: () => stopActiveAssistantTurn(isFr),
     synthesizeNow: () => synthesizeActiveAssistantTurn(isFr),

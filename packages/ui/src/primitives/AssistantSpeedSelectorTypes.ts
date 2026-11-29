@@ -122,6 +122,7 @@ export interface AssistantSpeedSelectorAndStreamViewProps {
   readonly generationStopped?: boolean;
   readonly errorMessage?: string | null;
   readonly errorKind?: UiAssistantErrorKind | null;
+  readonly errorSlot?: React.ReactNode;
   readonly reconnectCtaLabel?: string;
   readonly onReconnect?: () => void;
   readonly disabled?: boolean;

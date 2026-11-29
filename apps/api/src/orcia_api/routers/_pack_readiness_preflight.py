@@ -70,12 +70,18 @@ async def enforce_pack_slot_readiness_preflight(
         request, prompt_text=prompt_text, entity_refs=entity_refs
     )
     pinned: list[PinnedPackManifestEntry] = []
+    seen_bundle_ids: set[str] = set()
     for pslug in pack_slugs:
-        pinned = await packs_svc.enforce_run_start_readiness(
+        entries = await packs_svc.enforce_run_start_readiness(
             workspace_id=workspace_id,
             workflow_pack_id=pslug,
             instance=inst,
         )
+        for entry in entries:
+            key = getattr(entry, "pack_bundle_id", None) or str(id(entry))
+            if key not in seen_bundle_ids:
+                seen_bundle_ids.add(key)
+                pinned.append(entry)
     if not pack_slugs and workspace_id and workspace_id.strip():
         pinned = await packs_svc.enforce_run_start_readiness(
             workspace_id=workspace_id,

@@ -151,10 +151,9 @@ describe("Story 29.2 — Single Alert Banner in Sub-Tabs, EN Locale Propagation 
       standaloneView.unmount();
       cleanup();
 
-      // Live WorkspacesFeaturePanel renders strictly 1 [role="alert"] for Tab 5 governance failure
+      // Live Space Settings route renders strictly 1 [role="alert"] for governance failure
       const fullView = await mountWorkspaces("en");
-      fireEvent.click(await screen.findByTestId("workspace-tab-MEMBERS_TEAM"));
-      const banner = await screen.findByTestId("workspaces-action-feedback-banner");
+      const banner = await screen.findByTestId("space-secondary-feedback-banner");
       expect(banner.getAttribute("role")).toBe("alert");
       expect(screen.queryByTestId("workspace-instructions-error-alert")).toBeNull();
       expect(screen.getAllByRole("alert")).toHaveLength(1);
