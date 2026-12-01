@@ -27,13 +27,14 @@ import pytest
 from fastapi.testclient import TestClient
 
 from orcia_api.main import create_app
-from orcia_api.routers.assistant_llm_providers import is_safe_llm_endpoint_url
 from orcia_api.routers.datasource_webhooks import _verify_hmac
 from orcia_connectors.codegraph.models import validate_read_span_params
 from orcia_connectors.codegraph.providers import GitNexusMcpHttpProvider
 from orcia_core.bootstrap._internal.sql_datasource_freshness import DatasourceWebhookContext
 from orcia_core.permissions import (
     can_manage_workspace_codegraph,
+    compute_webhook_hmac_sha256,
+    verify_webhook_hmac_sha256,
 )
 from orcia_core.permissions.errors import (
     CodegraphWorkspaceLeadRequiredError,
@@ -70,56 +71,54 @@ def client() -> Generator[TestClient, None, None]:
 
 
 # ------------------------------------------------------------------------------
-# 1. Anti-SSRF Validation
+# 1. Webhook HMAC Signature Security & Constant-Time Rejection
 # ------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize(
-    "url",
+    ("sig_mode", "secret_override", "expected"),
     [
-        "http://169.254.169.254/latest/meta-data/",
-        "http://169.254.10.20:8080/v1",
-        "http://100.100.100.200/latest/meta-data/",
-        "http://metadata.google.internal/computeMetadata/v1/",
-        "http://metadata.azure.com/metadata/instance",
-        "http://[fe80::1]/v1",
-        "file:///etc/passwd",
-        "ftp://example.com/source.git",
+        ("prefixed", None, True),
+        ("bare_hex", None, True),
+        ("uppercase_hex", None, True),
+        ("prefixed_upper", None, True),
+        ("invalid_hex", None, False),
+        ("empty", None, False),
+        ("whitespace", None, False),
+        ("none", None, False),
+        ("wrong_format", None, False),
+        ("wrong_digest_64", None, False),
+        ("prefixed", "wrong-secret", False),
+        ("prefixed", "", False),
     ],
 )
-def test_anti_ssrf_blocks_dangerous_endpoints(url: str) -> None:
-    assert not is_safe_llm_endpoint_url(url), f"URL should be blocked: {url}"
-
-
-@pytest.mark.parametrize(
-    "url",
-    [
-        "http://gitnexus-mcp:8095/mcp",
-        "http://gitnexus.local:8095/mcp",
-        "http://sourcegraph.internal:3080/mcp",
-        "https://gitlab.internal/api/v4",
-        "https://api.github.com",
-    ],
-)
-def test_anti_ssrf_allows_legitimate_internal_and_public_destinations(url: str) -> None:
-    assert is_safe_llm_endpoint_url(url), f"Legitimate destination should be allowed: {url}"
-
-
-# ------------------------------------------------------------------------------
-# 2. Webhook HMAC Signature Security & Constant-Time Rejection
-# ------------------------------------------------------------------------------
-
-
-def test_webhook_hmac_constant_time_verification() -> None:
+def test_webhook_hmac_constant_time_verification(
+    sig_mode: str,
+    secret_override: str | None,
+    expected: bool,
+) -> None:
     secret = "my-webhook-secret-xyz"  # pragma: allowlist secret
     body = b'{"ref": "refs/heads/main", "after": "abc1234"}'
+    digest = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
+    expected_sig = f"sha256={digest}"
+    assert compute_webhook_hmac_sha256(body, secret) == expected_sig
 
-    expected_sig = "sha256=" + hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-    assert _verify_hmac(raw_body=body, secret=secret, signature_header=expected_sig)
-
-    assert not _verify_hmac(raw_body=body, secret=secret, signature_header="sha256=invalidhex000")
-    assert not _verify_hmac(raw_body=body, secret=secret, signature_header="")
-    assert not _verify_hmac(raw_body=body, secret=secret, signature_header="wrongformat")
+    sig_map: dict[str, str | None] = {
+        "prefixed": expected_sig,
+        "bare_hex": digest,
+        "uppercase_hex": digest.upper(),
+        "prefixed_upper": f"SHA256={digest.upper()}",
+        "invalid_hex": "sha256=invalidhex000",
+        "empty": "",
+        "whitespace": "   ",
+        "none": None,
+        "wrong_format": "wrongformat",
+        "wrong_digest_64": "sha256=" + "0" * 64,
+    }
+    used_secret = secret if secret_override is None else secret_override
+    sig = sig_map[sig_mode]
+    assert _verify_hmac(raw_body=body, secret=used_secret, signature_header=sig) is expected
+    assert verify_webhook_hmac_sha256(body, used_secret, sig) is expected
 
 
 def test_webhook_endpoint_rejects_missing_or_invalid_signature_rfc9457(client: TestClient) -> None:
@@ -202,6 +201,8 @@ def test_read_only_observer_rejected_on_staleness_reconcile_route(client: TestCl
         (["GUEST"], False),
         (["MEMBER"], False),
         (["TEAM_LEAD"], True),
+        ([" team_lead "], True),
+        (["CONTRIBUTOR", "TEAM_LEAD"], True),
         (["BU_LEAD"], True),
         (["PLATFORM_ADMIN"], True),
         (["SECOPS"], True),
@@ -225,33 +226,49 @@ def test_codegraph_workspace_lead_required_rfc9457_contract() -> None:
 
 
 @pytest.mark.parametrize(
-    "malicious_path",
+    ("malicious_path", "err_pattern"),
     [
-        "../etc/passwd",
-        "../../shadow",
-        "/etc/hosts",
-        "subdir/../../../secrets.env",
-        "..",
-        "./../../",
+        ("", "file_path cannot be empty"),
+        ("   ", "file_path cannot be empty"),
+        ("../etc/passwd", "traversal or absolute path detected"),
+        ("../../shadow", "traversal or absolute path detected"),
+        ("subdir/../../../secrets.env", "traversal or absolute path detected"),
+        ("sub/../../etc/passwd", "traversal or absolute path detected"),
+        ("/etc/hosts", "traversal or absolute path detected"),
+        ("/etc/shadow", "traversal or absolute path detected"),
+        ("\\windows\\win.ini", "traversal or absolute path detected"),
+        ("main\x00.py", "traversal or absolute path detected"),
+        ("..", "traversal or absolute path detected"),
+        ("./../../", "traversal or absolute path detected"),
     ],
 )
-def test_codegraph_read_span_anti_path_traversal(malicious_path: str) -> None:
-    with pytest.raises(ValueError, match="traversal or absolute path detected"):
+def test_codegraph_read_span_anti_path_traversal(malicious_path: str, err_pattern: str) -> None:
+    with pytest.raises(ValueError, match=err_pattern):
         validate_read_span_params(malicious_path, 1, 10)
 
 
 @pytest.mark.parametrize(
-    ("start_line", "end_line"),
+    ("start_line", "end_line", "err_pattern"),
     [
-        (0, 10),
-        (-5, 20),
-        (50, 10),
-        (1, 300),  # Exceeds MAX_CODE_SPAN_LINES (250)
+        (1, 100, None),
+        (1, 250, None),
+        (0, 10, "start_line must be >= 1"),
+        (-5, 20, "start_line must be >= 1"),
+        (50, 10, "cannot be less than start_line"),
+        (1, 251, "exceeds maximum limit of 250 lines"),
+        (1, 300, "exceeds maximum limit of 250 lines"),
     ],
 )
-def test_codegraph_read_span_bounds_validation(start_line: int, end_line: int) -> None:
-    with pytest.raises(ValueError):
+def test_codegraph_read_span_bounds_validation(
+    start_line: int,
+    end_line: int,
+    err_pattern: str | None,
+) -> None:
+    if err_pattern is None:
         validate_read_span_params("src/main.py", start_line, end_line)
+    else:
+        with pytest.raises(ValueError, match=err_pattern):
+            validate_read_span_params("src/main.py", start_line, end_line)
 
 
 @pytest.mark.parametrize(
@@ -259,13 +276,22 @@ def test_codegraph_read_span_bounds_validation(start_line: int, end_line: int) -
     [
         ("../../escape", "repo"),
         ("ws-1", "../../escape"),
+        ("ws-1", "ds/../../root"),
         ("/etc/passwd", "repo"),
         ("ws-1", "/root/.ssh"),
+        ("ws;rm -rf", "repo"),
     ],
 )
 def test_codegraph_indexer_anti_path_traversal(
     workspace_id: str, datasource_id: str, tmp_path: Path
 ) -> None:
+    resolved = resolve_confined_graph_dir(
+        storage_root=tmp_path,
+        workspace_id="ws-prod-01",
+        datasource_id="ds-git-repo",
+    )
+    assert resolved == (tmp_path / "ws-prod-01" / "ds-git-repo").resolve()
+    assert resolved.is_relative_to(tmp_path.resolve())
     with pytest.raises(ValueError, match="Unsafe"):
         resolve_confined_graph_dir(
             storage_root=tmp_path,

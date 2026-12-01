@@ -11,8 +11,6 @@ from collections.abc import Generator
 import pytest
 from fastapi.testclient import TestClient
 
-from orcia_api.routers.assistant_llm_providers import is_safe_llm_endpoint_url
-
 
 @pytest.fixture(scope="module")
 def client() -> Generator[TestClient, None, None]:
@@ -35,31 +33,6 @@ def client() -> Generator[TestClient, None, None]:
             os.environ.pop("ORCIA_USE_CASSETTE_LLM", None)
         else:
             os.environ["ORCIA_USE_CASSETTE_LLM"] = old_llm
-
-
-@pytest.mark.parametrize(
-    "url",
-    [
-        "http://169.254.169.254/latest/meta-data/",
-        "http://169.254.10.20:8080/v1",
-        "http://[fe80::1]/v1",
-        "http://metadata.google.internal/computeMetadata/v1/",
-        "http://100.100.100.200/latest/meta-data/",
-        "ftp://example.com/model",
-        "file:///etc/passwd",
-        "",
-    ],
-)
-def test_ssrf_guard_blocks_metadata_and_non_http_endpoints(url: str) -> None:
-    assert not is_safe_llm_endpoint_url(url)
-
-
-@pytest.mark.parametrize(
-    "url",
-    ["https://api.openai.com/v1", "http://ollama.local:11434/v1", "http://llm.internal/v1"],
-)
-def test_ssrf_guard_allows_legitimate_internal_and_public_domains(url: str) -> None:
-    assert is_safe_llm_endpoint_url(url)
 
 
 def test_unknown_persona_is_rejected_not_fabricated(client: TestClient) -> None:

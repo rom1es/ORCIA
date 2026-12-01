@@ -11,8 +11,6 @@ Covers:
 
 from __future__ import annotations
 
-import hashlib
-import hmac
 import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -22,7 +20,6 @@ import pytest
 from hypothesis import given
 from hypothesis import strategies as st
 
-from orcia_api.routers.datasource_webhooks import _verify_hmac
 from orcia_core.permissions import WebhookSignatureInvalidError
 from orcia_core.rag.indexer_and_rrf import DifferentiatedIncrementalIndexer
 from orcia_core.rag.source_freshness_reconciler import (
@@ -183,20 +180,7 @@ async def test_freshness_probe_failing_or_missing_after_24h_marks_stale() -> Non
     assert res_no_probe.outcome == RECONCILE_OUTCOME_STALE_DETECTED
 
 
-# 3. HMAC-SHA256 Constant-Time Verification & RFC 9457 Error Contract
-def test_hmac_sha256_verification_constant_time() -> None:
-    secret = "my-webhook-secret-key-123"  # pragma: allowlist secret
-    body = b'{"ref": "refs/heads/main", "delivery_key": "del-001"}'
-    valid_sig = hmac.new(secret.encode(), body, hashlib.sha256).hexdigest()
-
-    assert _verify_hmac(body, secret, valid_sig) is True
-    assert _verify_hmac(body, secret, f"sha256={valid_sig}") is True
-    assert _verify_hmac(body, secret, valid_sig.upper()) is True
-    assert _verify_hmac(body, secret, "invalid-sig") is False
-    assert _verify_hmac(body, "wrong-secret", valid_sig) is False
-    assert _verify_hmac(body, secret, None) is False
-
-
+# 3. WebhookSignatureInvalidError RFC 9457 Contract
 def test_webhook_signature_invalid_error_rfc9457_contract() -> None:
     err = WebhookSignatureInvalidError(instance="/api/v1/webhooks/datasources/ds-123")
     assert err.http_status == 401
@@ -205,26 +189,7 @@ def test_webhook_signature_invalid_error_rfc9457_contract() -> None:
     assert "https://orcia.io/problems/webhook-signature-invalid" in err.type_uri
 
 
-# 4. Directory Confinement & Path Traversal Prevention
-def test_resolve_confined_graph_dir_safe_and_traversal_prevention() -> None:
-    with tempfile.TemporaryDirectory() as tmp_root:
-        root = Path(tmp_root)
-        ws_id = "ws-prod-01"
-        ds_id = "ds-git-repo"
-
-        resolved = resolve_confined_graph_dir(root, ws_id, ds_id)
-        assert resolved == (root / ws_id / ds_id).resolve()
-        assert resolved.is_relative_to(root)
-
-        # Dangerous characters raise ValueError
-        with pytest.raises(ValueError, match="Unsafe"):
-            resolve_confined_graph_dir(root, "../escaping", ds_id)
-        with pytest.raises(ValueError, match="Unsafe"):
-            resolve_confined_graph_dir(root, ws_id, "ds/../../root")
-        with pytest.raises(ValueError, match="Unsafe"):
-            resolve_confined_graph_dir(root, "ws;rm -rf", ds_id)
-
-
+# 4. Directory Confinement & Disk Purge
 def test_purge_confined_graph_dir_deletes_directory_when_disabled() -> None:
     with tempfile.TemporaryDirectory() as tmp_root:
         root = Path(tmp_root)

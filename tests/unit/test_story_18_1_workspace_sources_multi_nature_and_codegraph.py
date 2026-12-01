@@ -18,7 +18,6 @@ from orcia_core.permissions import (
     CodegraphWorkspaceLeadRequiredError,
     EnterpriseConnectorsGovernanceService,
     WorkspaceDatasourceRecord,
-    can_manage_workspace_codegraph,
     evaluate_codegraph_governance_health,
     infer_source_nature_from_scheme,
 )
@@ -47,24 +46,6 @@ from orcia_core.permissions.models import OrgUnitNode
 )
 def test_infer_source_nature_from_scheme(scheme: str, expected_nature: str) -> None:
     assert infer_source_nature_from_scheme(scheme) == expected_nature
-
-
-@pytest.mark.parametrize(
-    ("roles", "expected_allowed"),
-    [
-        (["TEAM_LEAD"], True),
-        (["BU_LEAD"], True),
-        (["PLATFORM_ADMIN"], True),
-        (["SECOPS"], True),
-        (["CONTRIBUTOR", "TEAM_LEAD"], True),
-        (["CONTRIBUTOR"], False),
-        (["OBSERVER"], False),
-        (["READ_ONLY_OBSERVER"], False),
-        ([], False),
-    ],
-)
-def test_can_manage_workspace_codegraph_rbac(roles: list[str], expected_allowed: bool) -> None:
-    assert can_manage_workspace_codegraph(roles) is expected_allowed
 
 
 def test_evaluate_codegraph_governance_health_disabled() -> None:

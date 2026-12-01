@@ -26,7 +26,6 @@ from orcia_connectors.adapters.codegraph_mcp import (
 from orcia_connectors.bounded_workflow_v2 import run_bounded_workflow_v2
 from orcia_connectors.codegraph.models import (
     compute_drift_warning,
-    validate_read_span_params,
 )
 from orcia_connectors.codegraph.providers import (
     GitNexusMcpHttpProvider,
@@ -75,32 +74,6 @@ def _make_dummy_sources() -> list[WorkspaceDatasourceRecord]:
             codegraph_status="READY",
         ),
     ]
-
-
-@pytest.mark.asyncio
-async def test_codegraph_read_span_boundary_and_anti_traversal() -> None:
-    """Verify max 250 lines ceiling and rejection of directory traversal / absolute paths."""
-    validate_read_span_params("src/main.py", 1, 100)
-    validate_read_span_params("src/main.py", 1, 250)
-
-    with pytest.raises(ValueError, match="exceeds maximum limit of 250 lines"):
-        validate_read_span_params("src/main.py", 1, 251)
-
-    with pytest.raises(ValueError, match="cannot be less than start_line"):
-        validate_read_span_params("src/main.py", 50, 40)
-
-    with pytest.raises(ValueError, match="start_line must be >= 1"):
-        validate_read_span_params("src/main.py", 0, 10)
-
-    for bad in [
-        "../secrets.py",
-        "sub/../../etc/passwd",
-        "/etc/shadow",
-        "\\windows\\win.ini",
-        "main\x00.py",
-    ]:
-        with pytest.raises(ValueError, match="traversal or absolute path detected"):
-            validate_read_span_params(bad, 1, 10)
 
 
 def test_compute_drift_warning_deterministic() -> None:

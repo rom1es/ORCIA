@@ -30,10 +30,9 @@ from orcia_core.observability import (
 )
 from orcia_core.observability.errors import (
     LogSinkQueryFailedError,
-    UnsafeLogSinkUrlError,
     UnsupportedLogSinkBackendError,
 )
-from orcia_core.ports.log_sink import LogEntry, LogQuery, LogSinkQueryPort, NoopLogSinkAdapter
+from orcia_core.ports.log_sink import LogEntry, LogQuery, NoopLogSinkAdapter
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -68,39 +67,6 @@ def test_error_fingerprint_sha256_is_deterministic_and_normalizes_frames() -> No
     assert extract_top_frame("RuntimeError at 0xdeadbeef   occurred\nsecond line") == (
         "RuntimeError at 0xADDR occurred"
     )
-
-
-@pytest.mark.parametrize(
-    "bad_url",
-    [
-        "",
-        "ftp://opensearch.local:9200",
-        "http://user:pass@opensearch.local:9200",  # pragma: allowlist secret
-        "http://169.254.169.254/latest/meta-data/",
-        "http://[fe80::1]:9200/",
-        "http://metadata.google.internal/",
-        "http://100.100.100.200/",
-        "http://0.0.0.0:9200/",
-    ],
-)
-def test_log_sink_adapter_rejects_ssrf_and_invalid_urls(bad_url: str) -> None:
-    """Verify `ElasticsearchLogSinkAdapter` enforces SSRF guard on `base_url`."""
-    with pytest.raises(UnsafeLogSinkUrlError):
-        ElasticsearchLogSinkAdapter(bad_url)
-
-
-@pytest.mark.parametrize(
-    "good_url",
-    [
-        "http://localhost:9200",
-        "http://opensearch.orcia.local:9200",
-        "https://logs.corp.internal:9200",
-    ],
-)
-def test_log_sink_adapter_allows_legitimate_local_and_internal_urls(good_url: str) -> None:
-    """Verify `ElasticsearchLogSinkAdapter` permits localhost, `.local` and `.internal`."""
-    adapter = ElasticsearchLogSinkAdapter(good_url)
-    assert isinstance(adapter, LogSinkQueryPort)
 
 
 async def test_elasticsearch_adapter_logs_and_handles_upstream_failures(

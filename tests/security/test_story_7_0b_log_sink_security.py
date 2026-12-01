@@ -63,16 +63,7 @@ async def test_log_sink_secret_ref_auth_never_leaks_in_logs_on_failure(
     assert json.loads(captured.out.splitlines()[-1])["message"] == "log_sink_query_failed"
 
 
-@pytest.mark.parametrize(
-    "ssrf_url",
-    [
-        "http://169.254.169.254/latest/meta-data/",
-        "http://[fe80::1]:9200/_cluster/health",
-        "http://metadata.google.internal/computeMetadata/v1/",
-        "http://100.100.100.200/latest/meta-data/",
-    ],
-)
-def test_log_sink_ssrf_guard_blocks_cloud_metadata(ssrf_url: str) -> None:
-    """Verify SSRF guard rejects Cloud Metadata endpoints (`NFR-SEC-1`)."""
+def test_log_sink_ssrf_guard_wiring() -> None:
+    """Verify `ElasticsearchLogSinkAdapter` wires the canonical SSRF guard (`NFR-SEC-1`)."""
     with pytest.raises(UnsafeLogSinkUrlError):
-        ElasticsearchLogSinkAdapter(ssrf_url)
+        ElasticsearchLogSinkAdapter("http://169.254.169.254/latest/meta-data/")

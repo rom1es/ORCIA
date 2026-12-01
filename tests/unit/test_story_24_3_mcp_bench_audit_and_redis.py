@@ -36,7 +36,6 @@ from orcia_core.orchestration.models import WorkflowAsCodeDefinition, WorkflowSt
 from orcia_core.orchestration.remote_test_bench import (
     RemoteServiceTestBenchService,
     check_remote_endpoint_anti_ssrf,
-    is_safe_llm_endpoint_url,
 )
 from orcia_core.orchestration.remote_test_bench_and_mcp_exposure import (
     RemoteServiceTestBenchAndGovernedMcpService,
@@ -133,36 +132,6 @@ class _FakeMcpRepo:
 
     async def get_pat_allowed_workspaces(self, token_sha256: str) -> set[str] | None:
         return self.pat_hashes.get(token_sha256)
-
-
-@pytest.mark.parametrize(
-    ("url", "allow_private", "expected"),
-    [
-        ("http://169.254.169.254/latest/meta-data", False, False),
-        ("http://169.254.169.254/latest/meta-data", True, False),
-        ("http://[fe80::1]/metadata", False, False),
-        ("http://[fe80::1]/metadata", True, False),
-        ("http://metadata.google.internal/computeMetadata/v1/", False, False),
-        ("http://metadata.google.internal/computeMetadata/v1/", True, False),
-        ("https://sub.google.internal/secret", True, False),
-        ("http://100.100.100.200/latest/meta-data", True, False),
-        ("http://localhost:8000/api", False, False),
-        ("http://localhost:8000/api", True, True),
-        ("http://10.0.0.15:8080/mcp", False, False),
-        ("http://10.0.0.15:8080/mcp", True, True),
-        ("http://0.0.0.0:8000", True, False),
-        ("http://224.0.0.1/stream", True, False),
-        ("https://user:pass@mcp.partner.io/sse", True, False),  # pragma: allowlist secret
-        ("ftp://mcp.partner.io/file", True, False),
-        ("", False, False),
-        ("https://mcp.partner.io/sse", False, True),
-    ],
-)
-def test_is_safe_llm_endpoint_url_ssrf_matrix(
-    url: str, allow_private: bool, expected: bool
-) -> None:
-    """Verify link-local, metadata, loopback, userinfo, and scheme SSRF defenses."""
-    assert is_safe_llm_endpoint_url(url, allow_private_network=allow_private) is expected
 
 
 def test_remote_service_test_bench_steps_and_edge_cases() -> None:

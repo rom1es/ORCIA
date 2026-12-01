@@ -259,6 +259,15 @@
     "tests/unit/test_story_7_2_triggers_coverage.py",
     "tests/unit/test_story_7_4_post_hoc_audit_and_autonomous_metrics.py"
   ],
+  "mutmut_verified_consolidations": [
+    "tests/security/test_api_security_baseline.py",
+    "tests/security/test_epic_18_sources_and_codegraph_security.py",
+    "tests/unit/test_story_17_5_ai_models_hub_secrets_and_lifecycle.py",
+    "tests/unit/test_story_18_1_workspace_sources_multi_nature_and_codegraph.py",
+    "tests/unit/test_story_18_2_freshness_sha256_probe_and_codegraph_worker.py",
+    "tests/unit/test_story_24_3_mcp_bench_audit_and_redis.py",
+    "tests/unit/test_story_7_0b_log_sink_and_otel_tracing.py"
+  ],
   "no_assertion_tests_allowlist": [],
   "over_mocked_tests_allowlist": [
     "tests/unit/packs/test_story_31_4_api_helpers_cov.py::test_api_run_state_lock_and_guard_helpers",

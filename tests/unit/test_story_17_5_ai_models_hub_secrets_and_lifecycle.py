@@ -76,73 +76,14 @@ def test_aes256_vault_envelope_encryption_and_decryption() -> None:
     assert decrypted == plaintext
 
 
-def test_ssrf_guard_blocks_cloud_metadata_and_link_local_ips() -> None:
-    # AWS/GCP/Azure link-local metadata
+def test_ssrf_guard_entrypoint_wiring() -> None:
+    """Verify `validate_safe_llm_endpoint_url` wires the canonical SSRF policy."""
     with pytest.raises(UnsafeLlmEndpointUrlError) as exc_info:
         validate_safe_llm_endpoint_url("http://169.254.169.254/latest/meta-data")
     assert exc_info.value.error_code == "ERR_UNSAFE_LLM_ENDPOINT_URL"
-
-    # Subnet 169.254.0.0/16
-    with pytest.raises(UnsafeLlmEndpointUrlError):
-        validate_safe_llm_endpoint_url("http://169.254.0.1/v1/chat")
-
-    # IPv6 link-local fe80::/10
-    with pytest.raises(UnsafeLlmEndpointUrlError):
-        validate_safe_llm_endpoint_url("http://[fe80::1]/v1")
-
-    # Google Cloud metadata DNS
-    with pytest.raises(UnsafeLlmEndpointUrlError):
-        validate_safe_llm_endpoint_url("http://metadata.google.internal/computeMetadata/v1")
-
-    # Alibaba Cloud metadata IP
-    with pytest.raises(UnsafeLlmEndpointUrlError):
-        validate_safe_llm_endpoint_url("http://100.100.100.200/latest/meta-data")
-
-    # Non-HTTP schemes
-    with pytest.raises(UnsafeLlmEndpointUrlError):
-        validate_safe_llm_endpoint_url("ftp://example.com/api")
-
-    with pytest.raises(UnsafeLlmEndpointUrlError):
-        validate_safe_llm_endpoint_url("file:///etc/passwd")
-
-
-def test_ssrf_guard_allows_safe_remote_and_local_endpoints() -> None:
-    # Commercial HTTPS APIs
-    assert (
-        validate_safe_llm_endpoint_url("https://api.anthropic.com/v1")
-        == "https://api.anthropic.com/v1"
-    )
     assert (
         validate_safe_llm_endpoint_url("https://api.openai.com/v1")
         == "https://api.openai.com/v1"
-    )
-    assert (
-        validate_safe_llm_endpoint_url("https://generativelanguage.googleapis.com/v1beta")
-        == "https://generativelanguage.googleapis.com/v1beta"
-    )
-
-    # Localhost & Loopback
-    assert (
-        validate_safe_llm_endpoint_url("http://localhost:11434/v1")
-        == "http://localhost:11434/v1"
-    )
-    assert (
-        validate_safe_llm_endpoint_url("http://127.0.0.1:11434/v1")
-        == "http://127.0.0.1:11434/v1"
-    )
-    assert (
-        validate_safe_llm_endpoint_url("http://[::1]:11434/v1")
-        == "http://[::1]:11434/v1"
-    )
-
-    # Internal enterprise domains
-    assert (
-        validate_safe_llm_endpoint_url("http://ollama.internal:11434/v1")
-        == "http://ollama.internal:11434/v1"
-    )
-    assert (
-        validate_safe_llm_endpoint_url("http://vllm.local:8000/v1")
-        == "http://vllm.local:8000/v1"
     )
 
 

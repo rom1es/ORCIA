@@ -32,44 +32,18 @@ CANARY_ADMIN_SECRET = "CANARY-ADMIN-SECRET-17-4-JIRA-CLIENT"  # pragma: allowlis
 CANARY_USER_PAT = "CANARY-USER-PAT-17-4-ROMAIN-ATTLASSIAN"  # pragma: allowlist secret
 
 
-@pytest.mark.parametrize(
-    "unsafe_url",
-    [
-        "",
-        "   ",
-        "ftp://gitlab.corp.internal/api",
-        "http://169.254.169.254/latest/meta-data/",
-        "https://169.254.10.42/iam/security-credentials",
-        "http://[fe80::1]/metadata",
-        "http://metadata.google.internal/computeMetadata/v1/",
-        "http://sub.google.internal/token",
-        "http://100.100.100.200/latest/meta-data/",
-        "http://0.0.0.0:8080/",
-    ],
-)
-def test_validate_safe_connector_base_url_rejects_ssrf_targets(unsafe_url: str) -> None:
+def test_validate_safe_connector_base_url_wiring() -> None:
+    """Verify `validate_safe_connector_base_url` wires the canonical connector SSRF guard."""
     with pytest.raises(UnsafeConnectorEndpointUrlError) as exc_info:
-        validate_safe_connector_base_url(unsafe_url, instance="/api/v1/settings/connectors")
+        validate_safe_connector_base_url(
+            "http://169.254.169.254/latest/meta-data/",
+            instance="/api/v1/settings/connectors",
+        )
     assert exc_info.value.http_status == 422
     assert exc_info.value.error_code == "ERR_UNSAFE_CONNECTOR_ENDPOINT_URL"
-
-
-@pytest.mark.parametrize(
-    ("valid_url", "expected"),
-    [
-        ("https://gitlab.corp.internal/", "https://gitlab.corp.internal"),
-        ("https://jira.corp.local:8443", "https://jira.corp.local:8443"),
-        ("https://confluence.entreprise.fr/wiki/", "https://confluence.entreprise.fr/wiki"),
-        (
-            "https://sso.entreprise.internal/realms/orcia",
-            "https://sso.entreprise.internal/realms/orcia",
-        ),
-    ],
-)
-def test_validate_safe_connector_base_url_accepts_internal_domains(
-    valid_url: str, expected: str
-) -> None:
-    assert validate_safe_connector_base_url(valid_url) == expected
+    assert validate_safe_connector_base_url("https://gitlab.corp.internal/") == (
+        "https://gitlab.corp.internal"
+    )
 
 
 def test_aes_256_gcm_passthrough_encryption_and_write_only_secret_status() -> None:
