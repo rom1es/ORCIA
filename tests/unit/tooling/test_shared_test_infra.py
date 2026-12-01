@@ -76,13 +76,15 @@ def test_pep562_lazy_exports_resolve_all_symbols() -> None:
 
 def test_orcia_api_main_lazy_app_and_entrypoint_compatibility() -> None:
     code = (
-        "import sys; "
         "import orcia_api.main as m; "
         "assert m._LAZY_APP is None; "
         "import orcia_api; "
         "assert callable(orcia_api.create_app); "
+        "sentinel = object(); "
+        "m.create_app = lambda: sentinel; "
+        "assert m.app is sentinel; "
         "assert m.app is orcia_api.app; "
-        "assert m._LAZY_APP is not None"
+        "assert m._LAZY_APP is sentinel"
     )
     py_paths = os.pathsep.join(
         str(REPO_ROOT / p)

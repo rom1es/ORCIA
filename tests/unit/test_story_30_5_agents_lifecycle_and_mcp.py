@@ -3,14 +3,34 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from tests.unit.fakes.workflows_seed import create_seeded_test_app as create_app
 
-from orcia_core.orchestration import AgentsAndSkillsManagementService
+from orcia_core.bootstrap import LiteLLMAdapter
+from orcia_core.orchestration import AgentsAndSkillsManagementService, CognitiveModelRouterService
 from orcia_core.orchestration.errors import (
     AgentDraftLifecycleBlockedError,
     TierModelNotConfiguredError,
 )
+from orcia_core.orchestration.redis_rate_limiter import RedisAssistantRateLimiter
+from orcia_core.orchestration.redis_turn_registry import RedisAssistantTurnRegistry
+from orcia_core.orchestration.remote_test_bench_and_mcp_exposure import (
+    RemoteServiceTestBenchAndGovernedMcpService,
+)
+from orcia_core.testing.cassette_llm import DeterministicCassetteLLM
+
+
+def _prepare_agents_seeded_app(seeded_test_app: FastAPI, *, use_cassette: bool) -> FastAPI:
+    llm: object = DeterministicCassetteLLM() if use_cassette else LiteLLMAdapter()
+    seeded_test_app.state.llm_gateway = llm
+    seeded_test_app.state.cognitive_router_service = CognitiveModelRouterService(llm_gateway=llm)
+    seeded_test_app.state.agents_and_skills_service = None
+    seeded_test_app.state.remote_test_bench_and_mcp_service = (
+        RemoteServiceTestBenchAndGovernedMcpService()
+    )
+    seeded_test_app.state.assistant_turn_registry = RedisAssistantTurnRegistry(None)
+    seeded_test_app.state.assistant_rate_limiter = RedisAssistantRateLimiter(None)
+    return seeded_test_app
 
 
 def test_agent_defaults_to_draft_untested_and_tracks_factual_bench_status() -> None:
@@ -63,12 +83,12 @@ def test_agent_defaults_to_draft_untested_and_tracks_factual_bench_status() -> N
 
 
 def test_draft_agent_blocked_across_mcp_assistant_and_processes(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """DRAFT agents return HTTP 422 across MCP, Mon Assistant, and Mes Processus; ACTIVE succeed."""
-    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "1")
-    app = create_app()
+    app = _prepare_agents_seeded_app(seeded_test_app, use_cassette=True)
     client = TestClient(app)
 
     # 1. Create a DRAFT agent
@@ -169,12 +189,12 @@ def test_draft_agent_blocked_across_mcp_assistant_and_processes(
 
 
 def test_execute_agent_endpoint_persists_failed_bench_status_on_error(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """When live LLM execution fails during Test Bench, agent records factual FAILED status."""
-    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "0")
-    app = create_app()
+    app = _prepare_agents_seeded_app(seeded_test_app, use_cassette=False)
     client = TestClient(app)
 
     client.post(
@@ -227,12 +247,12 @@ def test_execute_agent_endpoint_persists_failed_bench_status_on_error(
 
 
 def test_p0_3_and_p1_2_draft_agent_blocked_in_reflexive_mcp_substeps_and_validation_preserved(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify DRAFT block across reflexive, PUT /mcp/exposure, workflow sub-steps & validation."""
-    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "1")
-    app = create_app()
+    app = _prepare_agents_seeded_app(seeded_test_app, use_cassette=True)
     client = TestClient(app)
 
     client.post(

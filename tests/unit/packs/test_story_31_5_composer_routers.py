@@ -11,13 +11,16 @@ from httpx import ASGITransport, AsyncClient
 from sqlalchemy.exc import DBAPIError
 from uuid_utils import uuid7
 
-from orcia_api.main import create_app
+from orcia_api.middleware.trace_and_error import register_exception_handlers
+from orcia_api.routers.pack_composer import router as pack_composer_router
+from orcia_api.routers.packs import router as packs_router
 from orcia_core.packs import (
     PackDraftDetail,
     PackDraftEntityType,
     PackDraftMemberView,
     PackExportResult,
 )
+from orcia_core.permissions import build_default_auth_and_org_service
 from orcia_core.permissions.models import (
     OrgUnitNode,
     WorkspaceEntity,
@@ -33,10 +36,16 @@ async def test_pack_composer_router_and_dbapi_error_handlers(
     monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("ORCIA_ENABLE_PG_SESSION_MAKER", raising=False)
-    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_ENV", "local")
-    app: FastAPI = create_app()
+    app = FastAPI()
+    register_exception_handlers(app)
+    app.include_router(pack_composer_router)
+    app.include_router(packs_router)
+    app.state.auth_service = build_default_auth_and_org_service(
+        allow_persona_impersonation=True,
+        seed_reference_personas=True,
+    )
     ws_id = "0195f000-0000-7000-8000-000000000301"
     org_id = "0192c4e0-0000-7000-8000-000000000001"
     auth_svc = app.state.auth_service

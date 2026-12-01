@@ -14,18 +14,36 @@ Covers:
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
 
-from orcia_api.main import create_app
+from orcia_core.orchestration.seeds import build_default_orchestration_setup_service
+from orcia_core.testing.cassette_llm import DeterministicCassetteLLM
+
+
+def _prepare_seeded_app(
+    seeded_test_app: FastAPI,
+    monkeypatch: pytest.MonkeyPatch,
+) -> FastAPI:
+    from orcia_core.orchestration.step_executors import _DEFAULT_AGENT_EXECUTOR
+
+    cassette = DeterministicCassetteLLM()
+    monkeypatch.setattr(_DEFAULT_AGENT_EXECUTOR, "_llm", cassette)
+    seeded_test_app.state.llm_gateway = cassette
+    seeded_test_app.state.orchestration_service = build_default_orchestration_setup_service(
+        evaluator=seeded_test_app.state.auth_service.evaluator
+    )
+    return seeded_test_app
 
 
 def test_story_3_4_mandatory_human_anchor_and_agent_rejection(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify `human_authored_required: true` blocks execution until >= 30 chars human signature."""
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "1")
-    app = create_app()
+    app = _prepare_seeded_app(seeded_test_app, monkeypatch)
     app.state.embedding_port = FakeDeterministicEmbeddingAdapter()
     client = TestClient(app)
 
@@ -148,11 +166,12 @@ def test_story_3_4_mandatory_human_anchor_and_agent_rejection(
 
 
 def test_story_3_4_arbitration_pause_and_escalate_outbox_and_resolve(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify `PAUSE_AND_ESCALATE` pauses step, emits Outbox event, and resumes on human choice."""
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "1")
-    app = create_app()
+    app = _prepare_seeded_app(seeded_test_app, monkeypatch)
     client = TestClient(app)
 
     init_resp = client.post(
@@ -216,9 +235,13 @@ def test_story_3_4_arbitration_pause_and_escalate_outbox_and_resolve(
     assert res_body["committed_snapshot"] is not None
 
 
-def test_story_3_4_tie_break_policies_ontology_axiom_and_defer_assumption() -> None:
+def test_story_3_4_tie_break_policies_ontology_axiom_and_defer_assumption(
+    seeded_test_app: FastAPI,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Verify `ONTOLOGY_AXIOM_FIRST` and `DEFER_AND_CONTINUE_WITH_ASSUMPTION` policies."""
-    client = TestClient(create_app())
+    app = _prepare_seeded_app(seeded_test_app, monkeypatch)
+    client = TestClient(app)
 
     # 1. ONTOLOGY_AXIOM_FIRST with immutable ontology concept ('concept-l1-strategic-asset')
     init_resp = client.post(

@@ -7,11 +7,11 @@ import uuid
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
 from tests.unit.fakes.in_memory_audit_ledger import InMemoryAuditLedgerSink
 
-from orcia_api.main import create_app
 from orcia_core.orchestration._assistant_turn_engine_citations import build_citation_map_sse_payload
 from orcia_core.orchestration.assistant_citations_and_v5_guard import (
     AssistantCitationAndV5GuardService,
@@ -170,15 +170,35 @@ async def test_unified_engine_guards_evidence_table_and_citation_purge() -> None
     assert sink.entries[0].event_type == "ASSISTANT_PHANTOM_CITATION_PURGED"
 
 
+def _prepare_turn_seeded_app(seeded_test_app: FastAPI) -> FastAPI:
+    from orcia_core.orchestration.assistant_governance import AssistantFourLevelGovernanceService
+    from orcia_core.orchestration.redis_rate_limiter import RedisAssistantRateLimiter
+    from orcia_core.orchestration.redis_turn_registry import RedisAssistantTurnRegistry
+    from orcia_core.orchestration.remote_test_bench_and_mcp_exposure import (
+        RemoteServiceTestBenchAndGovernedMcpService,
+    )
+
+    seeded_test_app.state.assistant_turn_registry = RedisAssistantTurnRegistry(None)
+    seeded_test_app.state.assistant_rate_limiter = RedisAssistantRateLimiter(None)
+    seeded_test_app.state.assistant_turn_tasks = set()
+    seeded_test_app.state.assistant_governance_service = AssistantFourLevelGovernanceService()
+    seeded_test_app.state.remote_test_bench_and_mcp_service = (
+        RemoteServiceTestBenchAndGovernedMcpService()
+    )
+    seeded_test_app.state.llm_streaming_port = None
+    return seeded_test_app
+
+
 def test_canonical_sse_v2_sequence_synthesize_now_approve_and_legacy_404(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify SSE v2 seq/timestamp/trace_id, citation_map ordering, synthesize-now & approve."""
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = _prepare_turn_seeded_app(seeded_test_app)
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
-    with TestClient(app) as client:
+    client = TestClient(app)
+    if True:
         app.state.embedding_port = FakeDeterministicEmbeddingAdapter()
         app.state.llm_streaming_port = _PhantomAndToolCassettePort(use_tool_first=False)
 
@@ -266,14 +286,15 @@ def test_canonical_sse_v2_sequence_synthesize_now_approve_and_legacy_404(
 
 
 def test_mcp_assistant_ask_enforces_7_locks_and_runs_read_only_speed1(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify `assistant.ask` over MCP uses `AssistantTurnEngine` in governed Speed 1 mode."""
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = _prepare_turn_seeded_app(seeded_test_app)
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
-    with TestClient(app) as client:
+    client = TestClient(app)
+    if True:
         app.state.embedding_port = FakeDeterministicEmbeddingAdapter()
         app.state.llm_streaming_port = _PhantomAndToolCassettePort()
         from orcia_core.orchestration.remote_test_bench_and_mcp_exposure import (
@@ -498,12 +519,12 @@ async def test_turn_engine_reflexive_session_finalizer_fallback_and_read_only_as
 
 
 def test_turn_controls_404_non_owner_403_mismatched_ws_and_mcp_ask_guard_branches(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Cover 404/403 controls, reflexive synthesize-now, mismatched ws approve & MCP edge locks."""
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = _prepare_turn_seeded_app(seeded_test_app)
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
     other_ws_id = "0192c4e0-0000-7000-8000-000000000202"
 
@@ -530,7 +551,8 @@ def test_turn_controls_404_non_owner_403_mismatched_ws_and_mcp_ask_guard_branche
         async def is_synthesize_now_requested(self, execution_id: str) -> bool:
             return execution_id in self.synth_ids
 
-    with TestClient(app) as client:
+    client = TestClient(app)
+    if True:
         from tests.unit.fakes.in_memory_assistant_governance import (
             InMemoryAssistantGovernanceStore,
         )
@@ -803,6 +825,7 @@ async def test_p1_liveness_crash_yields_positive_seq_and_citations_keep_restrict
 
 @pytest.mark.asyncio
 async def test_p1_single_mode_a_assembly_and_mcp_fail_closed_empty_reply(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """P1 #3 + #4: pre-assembled Mode A avoids 2nd query & MCP fails closed on empty/no model."""
@@ -852,11 +875,18 @@ async def test_p1_single_mode_a_assembly_and_mcp_fail_closed_empty_reply(
         )
 
     # Live mode (no cassette, no active model) on /mcp/spaces/{ws}/invoke fails closed with 422
+    from orcia_core.bootstrap import LiteLLMAdapter
+    from orcia_core.orchestration import CognitiveModelRouterService
+
     monkeypatch.delenv("ORCIA_USE_CASSETTE_LLM", raising=False)
-    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = _prepare_turn_seeded_app(seeded_test_app)
+    app.state.llm_gateway = LiteLLMAdapter()
+    app.state.cognitive_router_service = CognitiveModelRouterService(
+        llm_gateway=app.state.llm_gateway
+    )
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
-    with TestClient(app) as client:
+    client = TestClient(app)
+    if True:
         from orcia_core.orchestration.remote_test_bench_and_mcp_exposure import (
             RemoteServiceTestBenchAndGovernedMcpService,
         )
@@ -887,18 +917,20 @@ async def test_p1_single_mode_a_assembly_and_mcp_fail_closed_empty_reply(
 
 @pytest.mark.asyncio
 async def test_p1_thread_turn_lock_409_conflict_and_release_on_turns(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """P1 #5: `POST /api/v1/assistant/turns` enforces `RedisThreadTurnLock` (409) & releases."""
     from httpx import ASGITransport, AsyncClient
 
+    from orcia_api.dependencies._lifespan_infra import drain_assistant_turn_tasks
+
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = _prepare_turn_seeded_app(seeded_test_app)
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
     thread_id = "0192c4e0-0000-7000-8000-000000009999"
 
-    async with app.router.lifespan_context(app):
+    try:
         app.state.embedding_port = FakeDeterministicEmbeddingAdapter()
         from orcia_api.routers._assistant_background_registry import (
             get_thread_turn_lock_from_request,
@@ -947,3 +979,5 @@ async def test_p1_thread_turn_lock_409_conflict_and_release_on_turns(
                 ttl_seconds=60,
             )
             assert tok2
+    finally:
+        await drain_assistant_turn_tasks(app)

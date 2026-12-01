@@ -16,7 +16,10 @@ Validates:
 
 from __future__ import annotations
 
+import asyncio
+
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from orcia_core.orchestration.assistant_folders_and_sharing import (
@@ -181,24 +184,24 @@ def test_story_10_4_sharing_workspace_confinement_turn_lock_and_passthrough_isol
 
 
 def test_story_10_4_fastapi_endpoints_and_rfc9457_errors(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """FastAPI endpoints for Story 10.4 return 200 OK and RFC 9457 409 on turn lock contention."""
     from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
 
     from orcia_api.dependencies import get_embedding_port, require_rag_available
-    from orcia_api.dependencies.core_and_lifespan import initialize_app_services
-    from orcia_api.main import create_app
+    from orcia_core.orchestration.redis_rate_limiter import RedisAssistantRateLimiter
+    from orcia_core.orchestration.redis_turn_registry import RedisAssistantTurnRegistry
 
-    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    monkeypatch.delenv("DATABASE_URL", raising=False)
-    monkeypatch.setattr(
-        "orcia_api.dependencies._core_providers.should_auto_init_infra", lambda *_a: False
-    )
-    isolated_app = create_app()
-    initialize_app_services(isolated_app)
+    isolated_app = seeded_test_app
     isolated_app.state.db_engine = None
+    isolated_app.state.llm_streaming_port = None
+    isolated_app.state.assistant_folders_and_sharing_service = AssistantFoldersAndSharingService()
+    isolated_app.state.assistant_turn_registry = RedisAssistantTurnRegistry(None)
+    isolated_app.state.assistant_rate_limiter = RedisAssistantRateLimiter(None)
+    isolated_app.state.assistant_turn_tasks = set()
     fake_emb = FakeDeterministicEmbeddingAdapter()
     isolated_app.dependency_overrides[get_embedding_port] = lambda: fake_emb
     isolated_app.dependency_overrides[require_rag_available] = lambda: fake_emb
@@ -210,7 +213,8 @@ def _run_story_10_4_fastapi_endpoints_assertions(isolated_app: object) -> None:
 
     assert isinstance(isolated_app, FastAPI)
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
-    with TestClient(isolated_app) as client:
+    client = TestClient(isolated_app)
+    if True:
         # 1. Create folder as karim
         folder_resp = client.post(
             "/api/v1/assistant/folders",
@@ -301,10 +305,10 @@ def _run_story_10_4_fastapi_endpoints_assertions(isolated_app: object) -> None:
                 self.app = app_obj
 
         lock = get_thread_turn_lock_from_request(_ReqStub(isolated_app))
-        assert client.portal is not None
-        _, token = client.portal.call(
-            lambda: lock.acquire_async(thread_id=thread_id, user_id="u-marc", ttl_seconds=60)
+        _, token = asyncio.run(
+            lock.acquire_async(thread_id=thread_id, user_id="u-marc", ttl_seconds=60)
         )
+        assert isinstance(token, str) and len(token) > 0
         try:
             turn2_conflict = client.post(
                 "/api/v1/assistant/turns",
@@ -319,9 +323,7 @@ def _run_story_10_4_fastapi_endpoints_assertions(isolated_app: object) -> None:
             assert turn2_conflict.status_code == 409
             assert turn2_conflict.json()["error_code"] == "ERR_THREAD_TURN_LOCK_HELD"
         finally:
-            client.portal.call(
-                lambda: lock.release_async(thread_id=thread_id, user_id="u-marc", token=token)
-            )
+            asyncio.run(lock.release_async(thread_id=thread_id, user_id="u-marc", token=token))
 
         # 6. Overview 3 tabs (`💬`, `📁`, `🕘`)
         overview_resp = client.get(

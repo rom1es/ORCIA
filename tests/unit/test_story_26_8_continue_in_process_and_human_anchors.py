@@ -5,12 +5,17 @@ from __future__ import annotations
 import asyncio
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
+from orcia_core.orchestration.assistant_folders_and_sharing import (
+    AssistantFoldersAndSharingService,
+)
 from orcia_core.orchestration.assistant_process_launcher import AssistantProcessLauncherService
 from orcia_core.orchestration.engine import DurableOrchestrationEngine
 from orcia_core.orchestration.errors import HumanAnchorRequiredError
+from orcia_core.orchestration.redis_rate_limiter import RedisAssistantRateLimiter
+from orcia_core.orchestration.redis_turn_registry import RedisAssistantTurnRegistry
 from orcia_core.orchestration.seeds import build_default_orchestration_setup_service
 from orcia_core.permissions import build_default_auth_and_org_service
 
@@ -115,12 +120,30 @@ steps:
 
 
 def test_api_continue_in_process_folder_launch_anchor_sign_and_legacy_removal(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify HTTP routes for `/turns/{id}/approve`, `/folders/{id}/launch-process`, and removal."""
+    from orcia_core.orchestration import CognitiveModelRouterService
+    from orcia_core.orchestration.step_executors import _DEFAULT_AGENT_EXECUTOR
+    from orcia_core.testing.cassette_llm import DeterministicCassetteLLM
+
+    cassette = DeterministicCassetteLLM()
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    app = create_app()
-    with TestClient(app) as client:
+    monkeypatch.setattr(_DEFAULT_AGENT_EXECUTOR, "_llm", cassette)
+    app = seeded_test_app
+    app.state.llm_gateway = cassette
+    app.state.cognitive_router_service = CognitiveModelRouterService(llm_gateway=cassette)
+    app.state.llm_streaming_port = None
+    app.state.assistant_turn_registry = RedisAssistantTurnRegistry(None)
+    app.state.assistant_rate_limiter = RedisAssistantRateLimiter(None)
+    app.state.assistant_turn_tasks = set()
+    app.state.assistant_folders_and_sharing_service = AssistantFoldersAndSharingService()
+    app.state.orchestration_service = build_default_orchestration_setup_service(
+        evaluator=app.state.auth_service.evaluator
+    )
+    client = TestClient(app)
+    if True:
         assert client.post(
             "/api/v1/assistant/workflows/save-and-launch?persona_key=marc",
             json={"workspace_id": _WS_PAY, "manifest_yaml": "uri: orcia://workflows/x\n"},
@@ -227,7 +250,7 @@ def test_api_continue_in_process_folder_launch_anchor_sign_and_legacy_removal(
                 "author_type": "HUMAN",
             },
         )
-        assert signed.status_code == 200
+        assert signed.status_code == 200, signed.text
         assert signed.json()["step_execution"]["status"] == "COMMITTED"
 
         blackboard = client.get(

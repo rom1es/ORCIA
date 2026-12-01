@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 46,
-    "techLeadReportsCount": 272,
+    "techLeadReportsCount": 277,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 65,
@@ -570,6 +570,41 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-01",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-01-story-34-4a-wave1-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 34.4a: PG18 Shared Topology (High-Leverage Fixture Helpers)"
+    },
+    {
+      "date": "2026-12-01",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-01-story-34-2d-wave1-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 34.2d: Fast-Suite Bottlenecks Batch 2 — Unit Full-App Booters & pytest -n auto Lock"
+    },
+    {
+      "date": "2026-12-01",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-01-story-34-2c-wave1-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 34.2c: Fast-Suite Bottlenecks Batch 1 — Security/Isolation Full-App Booters"
+    },
+    {
+      "date": "2026-12-01",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-01-story-34-2b-wave1-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 34.2b: Refactor Non-*_cov.py Hyper-Mocked Tests"
+    },
+    {
+      "date": "2026-12-01",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-01-story-34-2a-wave1-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 34.2a: Alembic SQL Assertions, Session create_app()/openapi(), Slow AST Scanners & pytest-xdist Validation"
+    },
     {
       "date": "2026-12-01",
       "phaseOrStory": "Ad-hoc",

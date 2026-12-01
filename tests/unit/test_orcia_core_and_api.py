@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from hypothesis import given
 from hypothesis import strategies as st
@@ -21,7 +22,12 @@ from orcia_api.errors.registry import (
     get_localized_error_text,
     resolve_locale,
 )
-from orcia_api.main import create_app
+from orcia_api.middleware.trace_and_error import (
+    TraceContextMiddleware,
+    register_exception_handlers,
+)
+from orcia_api.routers.health import router as health_router
+from orcia_api.routers.shell import router as shell_router
 from orcia_api.schemas.shell import build_default_shell_navigation
 from orcia_core import (
     BOUNDED_CONTEXTS,
@@ -238,7 +244,15 @@ def test_bootstrap_seeder_specs_and_upsert_sql() -> None:
 
 def test_fastapi_health_shell_and_rfc9457_localization() -> None:
     """Verify FastAPI /api/v1/health, /api/v1/navigation/shell, and RFC 9457 error envelopes."""
-    app = create_app()
+    app = FastAPI()
+    app.state.auth_service = permissions.build_default_auth_and_org_service(
+        allow_persona_impersonation=True,
+        seed_reference_personas=True,
+    )
+    app.add_middleware(TraceContextMiddleware)
+    register_exception_handlers(app)
+    app.include_router(health_router)
+    app.include_router(shell_router)
 
     @app.get("/api/v1/test-custom-instance")
     async def _raise_custom_instance() -> None:

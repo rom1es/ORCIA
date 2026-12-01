@@ -7,9 +7,9 @@ import importlib
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.orchestration.assistant_citations_and_v5_guard import (
     AssistantCitationAndV5GuardService,
     RawSourceCandidate,
@@ -178,16 +178,17 @@ async def test_phantom_citation_idempotent_audit_ledger_sink_and_v5_action_prese
 
 
 def test_mode_b_routes_removed_and_mode_a_governance_returns_mode_a_only(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify Mode B endpoints return 404/405 and GET /governance returns Mode A only."""
-    monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
-    monkeypatch.delenv("DATABASE_URL", raising=False)
-    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_ENV", "local")
-    app = create_app()
+    app = seeded_test_app
+    app.state.assistant_governance_service = AssistantFourLevelGovernanceService()
+    app.state.assistant_feedback_repository = None
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
-    with TestClient(app, raise_server_exceptions=False) as client:
+    client = TestClient(app, raise_server_exceptions=False)
+    if True:
         r_get = client.get(
             "/api/v1/assistant/governance",
             params={"workspace_id": ws_id, "persona_key": "marc"},
@@ -244,18 +245,18 @@ def test_folder_row_mapper_decodes_attachments_and_evidence_tags() -> None:
 
 @pytest.mark.asyncio
 async def test_persona_private_folder_isolation_in_seeded_app(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Persona PRIVATE folders remain visible to owner and hidden from peers."""
     karim = _make_user("0192c4e0-0000-7000-8000-000000000601", "PLATFORM_ADMIN")
 
-    monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
-    monkeypatch.delenv("DATABASE_URL", raising=False)
-    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_ENV", "local")
-    app = create_app()
+    app = seeded_test_app
+    app.state.assistant_folders_and_sharing_service = AssistantFoldersAndSharingService()
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
-    with TestClient(app) as client:
+    client = TestClient(app)
+    if True:
         r_create = client.post(
             "/api/v1/assistant/folders",
             params={"persona_key": "karim"},

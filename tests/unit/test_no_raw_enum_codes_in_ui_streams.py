@@ -5,9 +5,11 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
+from orcia_api.middleware.trace_and_error import register_exception_handlers
+from orcia_api.routers import e2e_test_hooks
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 SKIP_DIR_NAMES = frozenset(
@@ -80,9 +82,13 @@ def test_e2e_evict_memory_caches_returns_404_outside_e2e_and_200_in_e2e(
     monkeypatch: object,
 ) -> None:
     prev_env = os.environ.get("ORCIA_ENV")
+    monkeypatch.setattr(e2e_test_hooks, "initialize_app_services", lambda _app: None)  # type: ignore[attr-defined]
     try:
         os.environ["ORCIA_ENV"] = "dev"
-        app = create_app()
+        app = FastAPI()
+        register_exception_handlers(app)
+        app.include_router(e2e_test_hooks.router)
+        app.state.auth_service = object()
         client = TestClient(app, raise_server_exceptions=False)
         res_non_e2e = client.post("/api/v1/_e2e/evict-memory-caches")
         assert res_non_e2e.status_code == 404

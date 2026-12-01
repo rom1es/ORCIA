@@ -10,6 +10,7 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -148,19 +149,40 @@ async def test_async_hybrid_rag_and_async_agent_step_executor_without_threads() 
 
 @pytest.mark.asyncio
 async def test_multi_tab_isolation_liveness_and_task_drain_on_shutdown(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify `(workspace, user, turn_id)` multi-tab isolation, tracked tasks & bounded drain."""
-    from orcia_api.main import create_app
+    from contextlib import asynccontextmanager
+
+    from orcia_api.dependencies._lifespan_infra import drain_assistant_turn_tasks
+    from orcia_api.middleware.trace_and_error import (
+        TraceContextMiddleware,
+        register_exception_handlers,
+    )
+    from orcia_api.routers.assistant_turns import router as assistant_turns_router
+    from orcia_core.orchestration.redis_rate_limiter import RedisAssistantRateLimiter
+    from orcia_core.orchestration.redis_turn_registry import RedisAssistantTurnRegistry
     from orcia_core.ports.llm_streaming_port import LlmStreamDelta, LlmStreamRequest
 
-    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    monkeypatch.setenv("ORCIA_ENV_FILE", "/tmp/orcia-unit-none.env")
-    monkeypatch.delenv("DATABASE_URL", raising=False)
-    monkeypatch.delenv("REDIS_URL", raising=False)
     monkeypatch.setenv("ORCIA_ASSISTANT_DRAIN_TIMEOUT_S", "0.25")
-    app = create_app()
+
+    @asynccontextmanager
+    async def _drain_only_lifespan(lifespan_app: FastAPI):
+        try:
+            yield
+        finally:
+            await drain_assistant_turn_tasks(lifespan_app)
+
+    app = FastAPI(lifespan=_drain_only_lifespan)
+    app.add_middleware(TraceContextMiddleware)
+    register_exception_handlers(app)
+    app.include_router(assistant_turns_router)
+    app.state._state.update(seeded_test_app.state._state)
+    app.state.assistant_turn_tasks = set()
+    app.state.assistant_turn_registry = RedisAssistantTurnRegistry(None)
+    app.state.assistant_rate_limiter = RedisAssistantRateLimiter(None)
 
     started_events = [asyncio.Event(), asyncio.Event()]
     release_turn = asyncio.Event()
@@ -330,21 +352,24 @@ async def test_streaming_pre_first_byte_retry_idle_timeout_and_rfc9457_stream_er
 
 
 def test_rate_limit_and_per_user_concurrency_return_429_rfc9457(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify sliding-window rate limit and concurrency semaphore enforce HTTP 429 RFC 9457."""
-    from orcia_api.main import create_app
+    from orcia_core.orchestration.redis_rate_limiter import RedisAssistantRateLimiter
+    from orcia_core.orchestration.redis_turn_registry import RedisAssistantTurnRegistry
 
-    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    monkeypatch.setenv("ORCIA_ENV_FILE", "/tmp/orcia-unit-none.env")
-    monkeypatch.delenv("DATABASE_URL", raising=False)
-    monkeypatch.delenv("REDIS_URL", raising=False)
     monkeypatch.setenv("ORCIA_ASSISTANT_RATE_LIMIT_MAX", "2")
     monkeypatch.setenv("ORCIA_ASSISTANT_RATE_LIMIT_WINDOW_S", "60")
 
-    app = create_app()
-    with TestClient(app) as client:
+    app = seeded_test_app
+    app.state.llm_streaming_port = None
+    app.state.assistant_turn_tasks = set()
+    app.state.assistant_turn_registry = RedisAssistantTurnRegistry(None)
+    app.state.assistant_rate_limiter = RedisAssistantRateLimiter(None)
+    client = TestClient(app)
+    if True:
         ws = "0192c4e0-0000-7000-8000-000000000201"
         for idx in range(2):
             ok = client.post(
@@ -366,7 +391,9 @@ def test_rate_limit_and_per_user_concurrency_return_429_rfc9457(
 
     # Empty stream failure emits RFC 9457 `stream_error` + `trace_id`
     monkeypatch.setenv("ORCIA_ASSISTANT_RATE_LIMIT_MAX", "60")
-    app2 = create_app()
+    app.state.assistant_rate_limiter = RedisAssistantRateLimiter(None)
+    app.state.assistant_turn_registry = RedisAssistantTurnRegistry(None)
+    app.state.assistant_turn_tasks = set()
 
     class _EmptyPort:
         is_cassette_adapter = True
@@ -378,8 +405,9 @@ def test_rate_limit_and_per_user_concurrency_return_429_rfc9457(
             if False:
                 yield None
 
-    app2.state.llm_streaming_port = _EmptyPort()
-    with TestClient(app2) as client2:
+    app.state.llm_streaming_port = _EmptyPort()
+    client2 = TestClient(app)
+    if True:
         r_turn = client2.post(
             "/api/v1/assistant/turns",
             params={"persona_key": "marc"},

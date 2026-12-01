@@ -19,9 +19,9 @@ import asyncio
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.orchestration.assistant_agent import (
     ASSISTANT_WORKFLOW_URI,
     AssistantAgentService,
@@ -269,16 +269,32 @@ def test_core_without_sdlc_zero_vocabulary_and_generic_blueprint_fallback() -> N
 
 
 def test_fastapi_assistant_chat_stream_and_save_and_launch_endpoints(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify FastAPI `/api/v1/assistant/chat`, `/chat/stream`, and `/workflows/save-and-launch`."""
+    from orcia_core.orchestration import CognitiveModelRouterService
+    from orcia_core.orchestration.redis_rate_limiter import RedisAssistantRateLimiter
+    from orcia_core.orchestration.redis_turn_registry import RedisAssistantTurnRegistry
+    from orcia_core.orchestration.seeds import build_default_orchestration_setup_service
     from orcia_core.orchestration.step_executors import _DEFAULT_AGENT_EXECUTOR
     from orcia_core.testing.cassette_llm import DeterministicCassetteLLM
 
+    cassette = DeterministicCassetteLLM()
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    _DEFAULT_AGENT_EXECUTOR.set_llm_gateway(DeterministicCassetteLLM())
-    app = create_app()
-    with TestClient(app) as client:
+    monkeypatch.setattr(_DEFAULT_AGENT_EXECUTOR, "_llm", cassette)
+    app = seeded_test_app
+    app.state.llm_gateway = cassette
+    app.state.cognitive_router_service = CognitiveModelRouterService(llm_gateway=cassette)
+    app.state.llm_streaming_port = None
+    app.state.assistant_turn_registry = RedisAssistantTurnRegistry(None)
+    app.state.assistant_rate_limiter = RedisAssistantRateLimiter(None)
+    app.state.assistant_turn_tasks = set()
+    app.state.orchestration_service = build_default_orchestration_setup_service(
+        evaluator=app.state.auth_service.evaluator
+    )
+    client = TestClient(app)
+    if True:
         # 1. Deleted legacy /chat, /chat/stream, and /workflows/save-and-launch must return 404/405
         assert client.post(
             "/api/v1/assistant/chat?persona_key=marc",
