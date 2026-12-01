@@ -172,6 +172,13 @@ def test_repo_ratchet_passes_live() -> None:
 def test_lint_tests_cli_flags_on_mini_repo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     repo, ratchet = _init_mini_repo(tmp_path)
     monkeypatch.setattr("scripts.lint_tests.collect_git_test_diff", lambda _root: "")
+    orig_run_ratchet = run_ratchet
+    monkeypatch.setattr(
+        "scripts.lint_tests.run_ratchet",
+        lambda _root, r_path, *, strict=True: orig_run_ratchet(
+            repo, r_path, strict=strict, diff_text=""
+        ),
+    )
     rc_strict, _ = run_ratchet(repo, ratchet, strict=True, diff_text="")
     assert rc_strict == 1
     assert lint_tests_main(["--ratchet-file", str(ratchet)]) in (0, 1)

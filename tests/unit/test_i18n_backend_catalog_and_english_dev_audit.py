@@ -67,17 +67,17 @@ def _extract_docstring_node(node: ast.AST) -> ast.Constant | None:
     return None
 
 
-def _scan_python_literals(src: str, rel: str) -> tuple[int, int]:
-    tree = ast.parse(src, filename=rel)
+def _scan_python_literals(
+    src: str, rel: str, *, tree: ast.AST | None = None
+) -> tuple[int, int]:
+    parsed = tree if tree is not None else ast.parse(src, filename=rel)
     docstring_ids: set[int] = set()
-    for node in ast.walk(tree):
+    prompt_count, french_count = 0, 0
+    for node in ast.walk(parsed):
         doc_node = _extract_docstring_node(node)
         if doc_node is not None:
             docstring_ids.add(id(doc_node))
-
-    prompt_count, french_count = 0, 0
-    for node in ast.walk(tree):
-        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+        elif isinstance(node, ast.Constant) and isinstance(node.value, str):
             if id(node) in docstring_ids:
                 continue
             if PROMPT_DIRECTIVE_RE.search(node.value):
@@ -93,10 +93,12 @@ def _has_french_prose(text: str) -> bool:
     return len(FRENCH_STOPWORDS_RE.findall(text)) >= 2
 
 
-def _find_french_in_python_comments(src: str, target_lines: set[int] | None = None) -> list[str]:
+def _find_french_in_python_comments(
+    src: str, target_lines: set[int] | None = None, *, tree: ast.AST | None = None
+) -> list[str]:
     issues: list[str] = []
-    tree = ast.parse(src)
-    for node in ast.walk(tree):
+    parsed = tree if tree is not None else ast.parse(src)
+    for node in ast.walk(parsed):
         doc_node = _extract_docstring_node(node)
         if doc_node is None:
             continue
@@ -238,7 +240,9 @@ def test_backend_prompt_locale_neutrality_and_french_literal_ratchet() -> None:
             or "/testing/" in rel
         ):
             continue
-        p_cnt, f_cnt = _scan_python_literals(idx.read_text(py_path), rel)
+        p_cnt, f_cnt = _scan_python_literals(
+            idx.read_text(py_path), rel, tree=idx.parse_ast(py_path)
+        )
         if p_cnt > 0:
             regressions.append(f"{rel}: prompt directives = {p_cnt}")
         if f_cnt > 0:
@@ -272,6 +276,7 @@ def test_english_only_comments_and_docstrings_on_diff_against_main() -> None:
         "docs/",
         "scripts/",
     )
+    idx = get_repo_source_index(REPO_ROOT)
     violations: list[str] = []
     for rel, added in sorted(_collect_added_lines_vs_base(base_ref).items()):
         if rel.startswith(excluded_prefixes) or rel.endswith(EXCLUDED_BACKEND_SUFFIXES):
@@ -280,8 +285,13 @@ def test_english_only_comments_and_docstrings_on_diff_against_main() -> None:
             continue
         if rel.endswith(".py") and (REPO_ROOT / rel).is_file():
             target_lns = {ln for ln, _ in added}
-            src = (REPO_ROOT / rel).read_text(encoding="utf-8", errors="replace")
-            for issue in _find_french_in_python_comments(src, target_lns):
+            py_file = REPO_ROOT / rel
+            src = idx.read_text(py_file)
+            try:
+                parsed_tree = idx.parse_ast(py_file)
+            except SyntaxError:
+                parsed_tree = None
+            for issue in _find_french_in_python_comments(src, target_lns, tree=parsed_tree):
                 violations.append(f"{rel}:{issue}")
         elif rel.endswith((".ts", ".tsx")):
             for issue in _find_french_in_ts_comments(added):

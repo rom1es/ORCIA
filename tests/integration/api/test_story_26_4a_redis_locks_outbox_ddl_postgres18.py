@@ -64,6 +64,41 @@ def pg18_and_redis74() -> Iterator[tuple[str, str]]:
         yield pg_url, redis_url
 
 
+async def _inspect_26_4a_schema(pg_url: str) -> tuple[set[str], set[str], str]:
+    """Query PG18 `information_schema.tables`, `pg_indexes`, and outbox check constraint."""
+    engine = create_async_engine(pg_url)
+    try:
+        async with engine.connect() as conn:
+            tbl_rows = (
+                await conn.execute(
+                    sa.text(
+                        "SELECT table_name FROM information_schema.tables "
+                        "WHERE table_schema = 'public'"
+                    )
+                )
+            ).scalars().all()
+            idx_rows = (
+                await conn.execute(
+                    sa.text(
+                        "SELECT indexname FROM pg_indexes "
+                        "WHERE schemaname = 'public' "
+                        "AND tablename = 'workspace_llm_tier_mappings'"
+                    )
+                )
+            ).scalars().all()
+            check_def = (
+                await conn.execute(
+                    sa.text(
+                        "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                        "WHERE conname = 'domain_events_outbox_event_type_check'"
+                    )
+                )
+            ).scalar_one_or_none()
+        return set(tbl_rows), set(idx_rows), str(check_def or "")
+    finally:
+        await engine.dispose()
+
+
 def test_alembic_26_4a_upgrade_downgrade_upgrade_reversibility(
     pg18_and_redis74: tuple[str, str],
 ) -> None:
@@ -81,12 +116,30 @@ def test_alembic_26_4a_upgrade_downgrade_upgrade_reversibility(
         env=env,
         check=True,
     )
+    tables_down, indexes_down, outbox_check_down = asyncio.run(_inspect_26_4a_schema(pg_url))
+    assert {"workspace_llm_tier_mappings", "domain_events_outbox"} <= tables_down
+    assert "assistant_thread_messages" not in tables_down
+    assert "idx_llm_tier_mappings_active_chat_lookup" not in indexes_down
+    assert "AssistantTurnStarted" not in outbox_check_down
+
     subprocess.run(
         [alembic_bin, "-c", "infra/migrations/alembic.ini", "upgrade", "head"],
         cwd=REPO_ROOT,
         env=env,
         check=True,
     )
+    tables_up, indexes_up, outbox_check_up = asyncio.run(_inspect_26_4a_schema(pg_url))
+    assert {
+        "workspace_llm_tier_mappings",
+        "domain_events_outbox",
+        "assistant_thread_messages",
+    } <= tables_up
+    assert {
+        "idx_llm_tier_mappings_active_chat_lookup",
+        "idx_llm_tier_mappings_scope_tier_active",
+        "idx_llm_tier_mappings_single_active_global_embedding",
+    } <= indexes_up
+    assert "AssistantTurnStarted" in outbox_check_up
 
 
 @pytest.mark.asyncio

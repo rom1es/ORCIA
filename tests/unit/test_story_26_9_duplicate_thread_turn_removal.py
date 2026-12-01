@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from fastapi.testclient import TestClient
 
@@ -90,12 +92,14 @@ def test_duplicate_threads_turns_route_is_deleted_and_canonical_turns_messages_w
         assert msgs.json()["thread_id"] == thread_id
 
 
-def test_send_collaborative_thread_turn_schemas_and_openapi_path_removed() -> None:
+def test_send_collaborative_thread_turn_schemas_and_openapi_path_removed(
+    shared_openapi_schema: dict[str, Any],
+) -> None:
     """Removed route and schemas must not remain in `orcia_api.schemas` or FastAPI OpenAPI."""
     import orcia_api.schemas.assistant_citations_and_folders as folder_schemas
 
     assert not hasattr(folder_schemas, "SendCollaborativeThreadTurnRequest")
     assert not hasattr(folder_schemas, "SendCollaborativeThreadTurnResponse")
-    app = create_app()
-    schema = app.openapi()
-    assert "/api/v1/assistant/threads/{thread_id}/turns" not in schema.get("paths", {})
+    assert "/api/v1/assistant/threads/{thread_id}/turns" not in shared_openapi_schema.get(
+        "paths", {}
+    )

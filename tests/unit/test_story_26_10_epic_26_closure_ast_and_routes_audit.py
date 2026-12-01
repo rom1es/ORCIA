@@ -6,7 +6,7 @@ import ast
 import inspect
 import re
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING, Any
 
 from fastapi.routing import APIRoute
 from tests.unit._epic_26_closure_ast_helpers import (
@@ -16,8 +16,10 @@ from tests.unit._epic_26_closure_ast_helpers import (
 )
 from tests.unit.fakes.test_app_helpers import get_repo_source_index
 
-from orcia_api.main import create_app
 from orcia_api.routers.auth import resolve_request_user
+
+if TYPE_CHECKING:
+    from fastapi import FastAPI
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 API_SRC_DIR = REPO_ROOT / "apps" / "api" / "src"
@@ -61,8 +63,7 @@ def _collect_dependant_callables(dependant: Any) -> set[Any]:
     return out
 
 
-def _collect_assistant_routes() -> list[tuple[str, APIRoute]]:
-    app = create_app()
+def _collect_assistant_routes(app: FastAPI) -> list[tuple[str, APIRoute]]:
     found: list[tuple[str, APIRoute]] = []
 
     def _walk(item: Any, prefix: str = "") -> None:
@@ -91,9 +92,11 @@ def test_zero_module_level_mutable_harness_state_in_api_routers() -> None:
     assert violations == [], "Mutable harness globals found:\n" + "\n".join(violations)
 
 
-def test_every_assistant_route_has_auth_scope_and_observer_guards() -> None:
+def test_every_assistant_route_has_auth_scope_and_observer_guards(
+    shared_readonly_fastapi_app: FastAPI,
+) -> None:
     """Every `/api/v1/assistant/*` route MUST enforce user auth + workspace/turn guard."""
-    routes = _collect_assistant_routes()
+    routes = _collect_assistant_routes(shared_readonly_fastapi_app)
     assert len(routes) == len(_EXPECTED_ASSISTANT_CLIENT_CALLS)
     violations: list[str] = []
     for full_path, route in routes:
@@ -128,11 +131,12 @@ def test_zero_testclient_or_blocking_sync_io_in_src_and_assistant_core() -> None
     assert sync_violations == [], "Blocking sync I/O violations:\n" + "\n".join(sync_violations)
 
 
-def test_zero_legacy_routes_zero_require_rag_and_zero_story26_overrides() -> None:
+def test_zero_legacy_routes_zero_require_rag_and_zero_story26_overrides(
+    shared_openapi_schema: dict[str, Any],
+) -> None:
     """Confirm 0 legacy routes, 0 `require_rag_available`, and 0 `dependency_overrides`."""
     idx = get_repo_source_index(REPO_ROOT)
-    schema = create_app().openapi()
-    paths = set(schema.get("paths", {}).keys())
+    paths = set(shared_openapi_schema.get("paths", {}).keys())
     for legacy in _LEGACY_ROUTE_FRAGMENTS:
         assert not any(legacy in p for p in paths), f"Legacy route still in OpenAPI: {legacy}"
 
@@ -177,9 +181,11 @@ def test_zero_legacy_routes_zero_require_rag_and_zero_story26_overrides() -> Non
                         )
 
 
-def test_zero_uncalled_assistant_routes_and_mcp_ask_exposure() -> None:
+def test_zero_uncalled_assistant_routes_and_mcp_ask_exposure(
+    shared_openapi_schema: dict[str, Any],
+) -> None:
     """Every `/api/v1/assistant/*` route is typed in `@orcia/api-client` & called in `apps/web`."""
-    schema_paths = create_app().openapi().get("paths", {})
+    schema_paths = shared_openapi_schema.get("paths", {})
     assistant_ops = {
         (m.upper(), p)
         for p, methods in schema_paths.items()
@@ -213,16 +219,16 @@ def test_zero_uncalled_assistant_routes_and_mcp_ask_exposure() -> None:
 
 def test_epic_26_harness_files_under_300_lines_and_single_prompt_builder() -> None:
     """Confirm all Epic 26 harness modules <= 300 L and single canonical prompt builder."""
+    idx = get_repo_source_index(REPO_ROOT)
     harness_files = collect_epic_26_harness_files(REPO_ROOT)
     assert len(harness_files) >= 50
-    oversized = [
-        f"{p.relative_to(REPO_ROOT)} ({len(p.read_text(encoding='utf-8').splitlines())} L)"
-        for p in harness_files
-        if len(p.read_text(encoding="utf-8").splitlines()) > 300
-    ]
+    oversized: list[str] = []
+    for p in harness_files:
+        line_count = len(idx.read_text(p).splitlines())
+        if line_count > 300:
+            oversized.append(f"{p.relative_to(REPO_ROOT)} ({line_count} L)")
     assert oversized == [], f"Epic 26 harness files > 300 L: {oversized}"
 
-    idx = get_repo_source_index(REPO_ROOT)
     layer1_holders: list[str] = []
     raw_marker_holders: list[str] = []
     prompt_builders: list[str] = []

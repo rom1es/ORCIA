@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -146,14 +148,9 @@ def test_install_openapi_bearer_security_skips_non_dict_path_items_and_non_http_
 
 
 def test_real_create_app_openapi_enforces_bearer_auth_on_all_protected_operations(
-    monkeypatch: pytest.MonkeyPatch,
+    shared_openapi_schema: dict[str, Any],
 ) -> None:
-    monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
-    monkeypatch.delenv("DATABASE_URL", raising=False)
-    monkeypatch.delenv("ORCIA_ENABLE_PG_SESSION_MAKER", raising=False)
-
-    app = create_app()
-    spec = app.openapi()
+    spec = shared_openapi_schema
 
     assert spec["components"]["securitySchemes"]["BearerAuth"] == {
         "type": "http",

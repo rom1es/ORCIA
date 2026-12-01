@@ -2,16 +2,23 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING, Any
+
 import pytest
 import schemathesis
 from hypothesis import given, settings
 from scripts.export_openapi import export_or_check
 
-from orcia_api.main import create_app
+if TYPE_CHECKING:
+    from fastapi import FastAPI
 
 
-def test_openapi_client_zero_diff_gate() -> None:
+def test_openapi_client_zero_diff_gate(
+    monkeypatch: pytest.MonkeyPatch,
+    shared_readonly_fastapi_app: FastAPI,
+) -> None:
     """Verify `packages/api-client/openapi.json` and `src/generated/schema.ts` have 0 diff."""
+    monkeypatch.setattr("scripts.export_openapi.create_app", lambda: shared_readonly_fastapi_app)
     exit_code = export_or_check(check_only=True)
     assert exit_code == 0, (
         "OpenAPI 3.1 schema drift detected! Run `.venv/bin/python scripts/export_openapi.py`."
@@ -20,14 +27,12 @@ def test_openapi_client_zero_diff_gate() -> None:
 
 @pytest.mark.contract_fuzz
 def test_schemathesis_openapi_contract_compliance(
-    monkeypatch: pytest.MonkeyPatch,
+    shared_readonly_fastapi_app: FastAPI,
+    shared_openapi_schema: dict[str, Any],
 ) -> None:
     """Fuzz all registered OpenAPI 3.1 operations via Schemathesis ASGI runner."""
-    monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
-    monkeypatch.delenv("DATABASE_URL", raising=False)
-    monkeypatch.delenv("ORCIA_ENABLE_PG_SESSION_MAKER", raising=False)
-    app = create_app()
-    schema = schemathesis.openapi.from_dict(app.openapi())
+    app = shared_readonly_fastapi_app
+    schema = schemathesis.openapi.from_dict(shared_openapi_schema)
 
     for op_result in schema.get_all_operations():
         operation = op_result.ok()

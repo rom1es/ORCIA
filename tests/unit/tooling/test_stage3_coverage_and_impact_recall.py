@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import os
 import subprocess
 import sys
@@ -17,6 +18,7 @@ from scripts.agent_check_lib.coverage_gate import (
 from scripts.agent_check_lib.env import ToolchainEnv, load_pyproject_pythonpath
 from scripts.agent_check_lib.impact import _build_reverse_import_graph, select_impacted_targets
 from scripts.agent_check_lib.runner_exec import CommandResult
+from tests.unit.fakes.test_app_helpers import get_repo_source_index
 
 pytestmark = pytest.mark.story("32.3")
 REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -124,7 +126,32 @@ def test_run_combined_diff_cover_passes_zero_changes_and_fails_on_low_cov(tmp_pa
         assert rc_fail == 1
 
 
-def test_impact_selector_selects_pg18_integration_and_epic30_31_recall() -> None:
+def test_impact_selector_selects_pg18_integration_and_epic30_31_recall(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    idx = get_repo_source_index(REPO_ROOT)
+
+    def _cached_extract_imports(py_file: Path) -> set[str]:
+        try:
+            tree = idx.parse_ast(py_file)
+        except (OSError, SyntaxError, UnicodeDecodeError, ValueError):
+            return set()
+        imported: set[str] = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    imported.add(alias.name)
+            elif isinstance(node, ast.ImportFrom) and node.module:
+                imported.add(node.module)
+                for alias in node.names:
+                    if alias.name != "*":
+                        imported.add(f"{node.module}.{alias.name}")
+        return imported
+
+    monkeypatch.setattr(
+        "scripts.agent_check_lib.impact._extract_imported_modules",
+        _cached_extract_imports,
+    )
     graph = _build_reverse_import_graph(REPO_ROOT, load_pyproject_pythonpath(REPO_ROOT))
     hub_files = [
         "apps/api/src/orcia_api/__init__.py",

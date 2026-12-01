@@ -54,7 +54,8 @@ def test_core_domain_isolation_ast_and_regex() -> None:
         r"\b(git_branch|wsjf|rovo|copilot|prd)\b",
         re.IGNORECASE,
     )
-    for py_file in idx.files_under("packages/orcia-core/src/orcia_core", suffix=".py"):
+    core_files = idx.files_under("packages/orcia-core/src/orcia_core", suffix=".py")
+    for py_file in core_files:
         source = idx.read_text(py_file)
         tree = idx.parse_ast(py_file)
         for node in ast.walk(tree):
@@ -67,21 +68,27 @@ def test_core_domain_isolation_ast_and_regex() -> None:
 
     # 2. Across workflows, packs, storage, kernel, orchestration, and gates:
     # zero occurrences of jira, confluence, git_branch, wsjf, rovo, copilot, safe, prd
-    isolated_packages = (
-        "packages/orcia-core/src/orcia_core/workflows",
-        "packages/orcia-core/src/orcia_core/packs",
-        "packages/orcia-core/src/orcia_core/storage",
-        "packages/orcia-core/src/orcia_core/kernel",
-        "packages/orcia-core/src/orcia_core/orchestration",
-        "packages/orcia-core/src/orcia_core/gates",
-        "packages/orcia-core/src/orcia_core/ports",
-        "packages/orcia-core/src/orcia_core/agents",
+    isolated_subpackages = frozenset(
+        {
+            "workflows",
+            "packs",
+            "storage",
+            "kernel",
+            "orchestration",
+            "gates",
+            "ports",
+            "agents",
+        }
     )
     isolated_pattern = re.compile(
         r"\b(jira|confluence|git_branch|wsjf|rovo|copilot|safe|prd)\b",
         re.IGNORECASE,
     )
-    for py_file in idx.files_under_many(isolated_packages, suffix=".py"):
+    core_root_resolved = ORCIA_CORE_SRC.resolve()
+    for py_file in core_files:
+        rel_parts = py_file.relative_to(core_root_resolved).parts
+        if not rel_parts or rel_parts[0] not in isolated_subpackages:
+            continue
         source = idx.read_text(py_file)
         match = isolated_pattern.search(source)
         assert match is None, f"Forbidden domain keyword {match.group(0)!r} found in {py_file}"

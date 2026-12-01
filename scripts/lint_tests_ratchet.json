@@ -259,9 +259,7 @@
     "tests/unit/test_story_7_2_triggers_coverage.py",
     "tests/unit/test_story_7_4_post_hoc_audit_and_autonomous_metrics.py"
   ],
-  "no_assertion_tests_allowlist": [
-    "tests/integration/api/test_story_26_4a_redis_locks_outbox_ddl_postgres18.py::test_alembic_26_4a_upgrade_downgrade_upgrade_reversibility"
-  ],
+  "no_assertion_tests_allowlist": [],
   "over_mocked_tests_allowlist": [
     "tests/unit/packs/test_story_31_4_api_helpers_cov.py::test_api_run_state_lock_and_guard_helpers",
     "tests/unit/packs/test_story_31_7_scope_and_pack_queries_cov.py::test_packs_router_pg_connectors_none_engine_and_health_dedup",

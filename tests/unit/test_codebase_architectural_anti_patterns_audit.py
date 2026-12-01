@@ -45,10 +45,11 @@ def test_rule_1_zero_sync_http_threads_or_on_the_fly_db_engines_in_api_routers()
         "asyncio.run(",
         "create_async_engine(",
     )
+    idx = get_repo_source_index(REPO_ROOT)
     violations: list[str] = []
     for path in _iter_py_files((API_ROUTERS_DIR,)):
-        rel = path.relative_to(REPO_ROOT)
-        for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), 1):
+        rel = path.relative_to(idx.repo_root)
+        for lineno, line in enumerate(idx.read_text(path).splitlines(), 1):
             stripped = line.strip()
             if stripped.startswith("#"):
                 continue
@@ -142,28 +143,28 @@ def test_story_19_4_zero_hardcoded_model_names_in_production_seeds_and_router_de
     # Enforce absence of hardcoded fallback model strings across all backend production code
     import re
 
-    scan_dirs = (
-        REPO_ROOT / "packages" / "orcia-core" / "src",
-        REPO_ROOT / "packages" / "orcia-connectors" / "src",
-        REPO_ROOT / "apps" / "api" / "src" / "orcia_api" / "schemas",
-        REPO_ROOT / "apps" / "api" / "src" / "orcia_api" / "routers",
-        REPO_ROOT / "apps" / "worker" / "src",
+    scan_rel_dirs = (
+        "packages/orcia-core/src",
+        "packages/orcia-connectors/src",
+        "apps/api/src/orcia_api/schemas",
+        "apps/api/src/orcia_api/routers",
+        "apps/worker/src",
     )
     banned_regex = re.compile(
         r"gemini-|claude-|gpt-[0-9]|mistral-|(?<!o)llama|qwen|gemma",
         re.IGNORECASE,
     )
+    idx_cache = get_repo_source_index(REPO_ROOT)
     violations: list[str] = []
-    for base_dir in scan_dirs:
-        for py_path in base_dir.rglob("*.py"):
-            rel = py_path.relative_to(REPO_ROOT)
-            content = py_path.read_text(encoding="utf-8")
-            for idx, line in enumerate(content.splitlines(), start=1):
-                match = banned_regex.search(line)
-                if match:
-                    violations.append(
-                        f"{rel}:{idx} matched banned pattern `{match.group(0)}`: {line.strip()}"
-                    )
+    for py_path in idx_cache.files_under_many(scan_rel_dirs, suffix=".py"):
+        rel = py_path.relative_to(idx_cache.repo_root)
+        content = idx_cache.read_text(py_path)
+        for idx, line in enumerate(content.splitlines(), start=1):
+            match = banned_regex.search(line)
+            if match:
+                violations.append(
+                    f"{rel}:{idx} matched banned pattern `{match.group(0)}`: {line.strip()}"
+                )
     assert violations == [], "Hardcoded model violations:\n" + "\n".join(violations)
 
 
@@ -174,20 +175,25 @@ def test_story_19_3_zero_hardcoded_or_fake_latencies_in_connection_testers() -> 
     fake_latency_re = re.compile(
         r"\b18\s+if\b.*?\belse\s+42\b|\blatency_ms\s*=\s*(18|42)\b", re.IGNORECASE
     )
+    idx_cache = get_repo_source_index(REPO_ROOT)
     violations: list[str] = []
-    scan_paths: list[Path] = []
-    for base_dir in (
-        REPO_ROOT / "packages" / "orcia-core" / "src" / "orcia_core" / "orchestration",
-        REPO_ROOT / "apps" / "api" / "src" / "orcia_api" / "routers",
-    ):
-        for py_path in base_dir.rglob("*.py"):
-            name = py_path.name
-            if "ai_model" in name or "assistant_llm" in name or "bootstrap_accostage" in name:
-                scan_paths.append(py_path)
+    scan_paths = [
+        py_path
+        for py_path in idx_cache.files_under_many(
+            (
+                "packages/orcia-core/src/orcia_core/orchestration",
+                "apps/api/src/orcia_api/routers",
+            ),
+            suffix=".py",
+        )
+        if "ai_model" in py_path.name
+        or "assistant_llm" in py_path.name
+        or "bootstrap_accostage" in py_path.name
+    ]
 
     for py_path in scan_paths:
-        rel = py_path.relative_to(REPO_ROOT)
-        content = py_path.read_text(encoding="utf-8")
+        rel = py_path.relative_to(idx_cache.repo_root)
+        content = idx_cache.read_text(py_path)
         for lineno, line in enumerate(content.splitlines(), start=1):
             stripped = line.strip()
             if stripped.startswith("#"):
