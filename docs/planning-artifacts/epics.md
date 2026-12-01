@@ -65,3 +65,4 @@ Individual epics and stories live in `docs/planning-artifacts/epics/epic-NN.md`.
 | Epic 31 | Declarative APM-Compatible Business Packs, Unified Workspace Activation, Qualified Namespacing & Pack Composer (`Stories 31.1`..`31.7`) | [`epics/epic-31.md`](epics/epic-31.md) |
 | Epic 32 | Test Pyramid Pruning, Token Economy & Anti-Bloat Tech Debt (`Stories 32.1`..`32.5`) | [`epics/epic-32.md`](epics/epic-32.md) |
 | Epic 33 | Space-Centric UX Redesign — Alternative A (`Stories 33.1`, `33.2a`, `33.2b`, `33.3`..`33.5`, `AD-14` A3) | [`epics/epic-33.md`](epics/epic-33.md) |
+| Epic 34 | Test Estate Rationalization, Speed, True Coverage & Anti-Padding Governance (Wave 1 `34.1`–`34.4i`, `34.6a1`–`34.6b`; Wave 2 `34.6c`, `34.7`, `34.5a`–`34.5b`) | [`epics/epic-34.md`](epics/epic-34.md) |
