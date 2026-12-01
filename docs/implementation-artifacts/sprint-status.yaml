@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-25-2026 09:10
-last_updated: 12-01-2026 23:32
+last_updated: 12-02-2026 00:04
 project: ORCIA
 project_key: NOKEY
 tracking_system: file-system
@@ -54,7 +54,7 @@ development_status:
   epic-34: in-progress
   # --- Wave 1 (Run before Epic 33.3) ---
   34-1-ci-tooling-vitest-coverage-tier1-floors-mobile-m2-and-minio: review # links ACTION_ITEM-23.6 (Option M2)
-  34-2a-alembic-assertions-session-app-ast-scanners-and-xdist: backlog # hard prereq before 34.3* & 34.6*
+  34-2a-alembic-assertions-session-app-ast-scanners-and-xdist: review # hard prereq before 34.3* & 34.6*
   34-2b-refactor-non-cov-hyper-mocked-tests: backlog
   34-2c-fast-suite-bottlenecks-security-full-app-booters: backlog
   34-2d-fast-suite-bottlenecks-unit-booters-and-xdist-lock: backlog
@@ -63,7 +63,7 @@ development_status:
   34-3b2-mutmut-inter-story-prompts-discovery-and-cognitive: backlog
   34-3c-cov-padding-purge-batch-1-packs-and-epics-29-31: backlog
   34-3d-cov-padding-purge-batch-2-epics-7-27-and-26-6b: backlog
-  34-4a-pg18-shared-topology-fixture-helpers: backlog
+  34-4a-pg18-shared-topology-fixture-helpers: review
   34-4b-pg18-shared-topology-overlaps-and-action-item-23-5: backlog # links ACTION_ITEM-23.5
   34-4c-pg18-shared-topology-root-core-wiring-and-packs: backlog
   34-4d-pg18-shared-topology-root-epics-22-24: backlog
