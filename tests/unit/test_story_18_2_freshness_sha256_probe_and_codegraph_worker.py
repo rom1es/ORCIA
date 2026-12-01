@@ -16,6 +16,7 @@ import hmac
 import tempfile
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from typing import Any
 
 import pytest
 from hypothesis import given
@@ -303,20 +304,13 @@ async def test_freshness_probe_tz_naive_and_none_helpers() -> None:
     assert res.freshness_status == "SYNCED"
 
 
-@pytest.mark.asyncio
-async def test_execute_codegraph_index_job_async_with_mocked_db_branches() -> None:
-    from unittest.mock import AsyncMock, MagicMock, patch
-
+def _make_codegraph_ctx(*, codegraph_enabled: bool) -> Any:
     from orcia_core.bootstrap._internal.sql_datasource_freshness import DatasourceWebhookContext
 
-    mock_engine = MagicMock()
-    valid_trace = "0123456789abcdef0123456789abcdef"  # pragma: allowlist secret
-
-    # Branch A: ds_ctx is disabled
-    disabled_ctx = DatasourceWebhookContext(
-        datasource_id="ds-dis",
-        workspace_id="ws-dis",
-        alias="repo-disabled",
+    return DatasourceWebhookContext(
+        datasource_id="ds-en" if codegraph_enabled else "ds-dis",
+        workspace_id="ws-en" if codegraph_enabled else "ws-dis",
+        alias="repo-enabled" if codegraph_enabled else "repo-disabled",
         source_nature="SOURCE_CODE",
         target_ref=None,
         target_scope=None,
@@ -326,144 +320,122 @@ async def test_execute_codegraph_index_job_async_with_mocked_db_branches() -> No
         connector_base_url="https://git.internal",
         connector_scheme="git",
         webhook_secret_encrypted=None,
-        codegraph_enabled=False,
+        codegraph_enabled=codegraph_enabled,
         codegraph_auth_mode="SERVICE_ACCOUNT",
         codegraph_owner_user_id=None,
-        codegraph_status="DISABLED",
+        codegraph_status="READY" if codegraph_enabled else "DISABLED",
     )
 
-    with (
-        tempfile.TemporaryDirectory() as tmp_root,
-        patch(
-            "orcia_worker.codegraph_indexer.get_datasource_webhook_context_from_postgres18",
-            new=AsyncMock(return_value=disabled_ctx),
-        ),
-        patch(
-            "orcia_worker.codegraph_indexer.update_datasource_freshness_state",
-            new=AsyncMock(),
-        ),
-    ):
+
+async def _noop_update_freshness(*_args: Any, **_kwargs: Any) -> None:
+    return None
+
+
+@pytest.mark.asyncio
+async def test_execute_codegraph_index_job_disabled_branch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import orcia_worker.codegraph_indexer as idx_mod
+
+    disabled_ctx = _make_codegraph_ctx(codegraph_enabled=False)
+
+    async def _get_ctx(*_a: Any, **_kw: Any) -> Any:
+        return disabled_ctx
+
+    monkeypatch.setattr(idx_mod, "get_datasource_webhook_context_from_postgres18", _get_ctx)
+    monkeypatch.setattr(idx_mod, "update_datasource_freshness_state", _noop_update_freshness)
+
+    with tempfile.TemporaryDirectory() as tmp_root:
         res = await execute_codegraph_index_job_async(
             workspace_id="ws-dis",
             datasource_id="ds-dis",
-            trace_id=valid_trace,
+            trace_id="0123456789abcdef0123456789abcdef",  # pragma: allowlist secret
             storage_root=tmp_root,
-            engine=mock_engine,
+            engine=object(),  # type: ignore[arg-type]
         )
         assert res.status == "DISABLED"
 
-    # Branch B: enabled but missing token
-    enabled_ctx = DatasourceWebhookContext(
-        datasource_id="ds-en",
-        workspace_id="ws-en",
-        alias="repo-enabled",
-        source_nature="SOURCE_CODE",
-        target_ref=None,
-        target_scope=None,
-        fingerprint_hash=None,
-        freshness_status="SYNCED",
-        connector_id="conn-1",
-        connector_base_url="https://git.internal",
-        connector_scheme="git",
-        webhook_secret_encrypted=None,
-        codegraph_enabled=True,
-        codegraph_auth_mode="SERVICE_ACCOUNT",
-        codegraph_owner_user_id=None,
-        codegraph_status="READY",
-    )
 
-    with (
-        tempfile.TemporaryDirectory() as tmp_root,
-        patch(
-            "orcia_worker.codegraph_indexer.get_datasource_webhook_context_from_postgres18",
-            new=AsyncMock(return_value=enabled_ctx),
-        ),
-        patch(
-            "orcia_worker.codegraph_indexer.resolve_codegraph_indexer_token",
-            new=AsyncMock(return_value=(None, "PAUSED_REFERENT_RENEWAL_REQUIRED")),
-        ),
-        patch(
-            "orcia_worker.codegraph_indexer.update_datasource_freshness_state",
-            new=AsyncMock(),
-        ),
-    ):
+@pytest.mark.asyncio
+async def test_execute_codegraph_index_job_missing_token_branch(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import orcia_worker.codegraph_indexer as idx_mod
+
+    enabled_ctx = _make_codegraph_ctx(codegraph_enabled=True)
+
+    async def _get_ctx(*_a: Any, **_kw: Any) -> Any:
+        return enabled_ctx
+
+    async def _missing_tok(*_a: Any, **_kw: Any) -> tuple[None, str]:
+        return (None, "PAUSED_REFERENT_RENEWAL_REQUIRED")
+
+    monkeypatch.setattr(idx_mod, "get_datasource_webhook_context_from_postgres18", _get_ctx)
+    monkeypatch.setattr(idx_mod, "resolve_codegraph_indexer_token", _missing_tok)
+    monkeypatch.setattr(idx_mod, "update_datasource_freshness_state", _noop_update_freshness)
+
+    with tempfile.TemporaryDirectory() as tmp_root:
+        res = await execute_codegraph_index_job_async(
+            workspace_id="ws-en",
+            datasource_id="ds-en",
+            trace_id="0123456789abcdef0123456789abcdef",  # pragma: allowlist secret
+            storage_root=tmp_root,
+            engine=object(),  # type: ignore[arg-type]
+        )
+        assert res.status == "PAUSED_REFERENT_RENEWAL_REQUIRED"
+
+
+@pytest.mark.asyncio
+async def test_execute_codegraph_index_job_ready_and_error_branches(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import orcia_worker.codegraph_indexer as idx_mod
+
+    enabled_ctx = _make_codegraph_ctx(codegraph_enabled=True)
+    valid_trace = "0123456789abcdef0123456789abcdef"  # pragma: allowlist secret
+
+    async def _get_ctx(*_a: Any, **_kw: Any) -> Any:
+        return enabled_ctx
+
+    async def _valid_tok(*_a: Any, **_kw: Any) -> tuple[str, str]:
+        return ("valid-secret-token", "SERVICE_ACCOUNT")  # pragma: allowlist secret
+
+    monkeypatch.setattr(idx_mod, "get_datasource_webhook_context_from_postgres18", _get_ctx)
+    monkeypatch.setattr(idx_mod, "resolve_codegraph_indexer_token", _valid_tok)
+    monkeypatch.setattr(idx_mod, "update_datasource_freshness_state", _noop_update_freshness)
+
+    runner_called = False
+
+    def _ok_runner(dir_path: Path, url: str | None, token: str | None) -> tuple[str, int]:
+        nonlocal runner_called
+        runner_called = True
+        return ("head-commit-sha", 42)
+
+    def _failing_runner(dir_path: Path, url: str | None, token: str | None) -> tuple[str, int]:
+        raise RuntimeError("GitNexus CLI failed")
+
+    with tempfile.TemporaryDirectory() as tmp_root:
         res = await execute_codegraph_index_job_async(
             workspace_id="ws-en",
             datasource_id="ds-en",
             trace_id=valid_trace,
             storage_root=tmp_root,
-            engine=mock_engine,
+            engine=object(),  # type: ignore[arg-type]
+            index_runner=_ok_runner,
         )
-        assert res.status == "PAUSED_REFERENT_RENEWAL_REQUIRED"
+        assert res.status == "READY"
+        assert res.head_sha == "head-commit-sha"
+        assert runner_called is True
 
-    # Branch C: enabled with token and index runner
-    with tempfile.TemporaryDirectory() as tmp_root:
-        runner_called = False
-
-        def mock_runner(dir_path: Path, url: str | None, token: str | None) -> tuple[str, int]:
-            nonlocal runner_called
-            runner_called = True
-            return ("head-commit-sha", 42)
-
-        with (
-            patch(
-                "orcia_worker.codegraph_indexer.get_datasource_webhook_context_from_postgres18",
-                new=AsyncMock(return_value=enabled_ctx),
-            ),
-            patch(
-                "orcia_worker.codegraph_indexer.resolve_codegraph_indexer_token",
-                new=AsyncMock(
-                    return_value=(
-                        "valid-secret-token",  # pragma: allowlist secret
-                        "SERVICE_ACCOUNT",
-                    )
-                ),
-            ),
-            patch(
-                "orcia_worker.codegraph_indexer.update_datasource_freshness_state",
-                new=AsyncMock(),
-            ),
-        ):
-            res = await execute_codegraph_index_job_async(
-                workspace_id="ws-en",
-                datasource_id="ds-en",
-                trace_id=valid_trace,
-                storage_root=tmp_root,
-                engine=mock_engine,
-                index_runner=mock_runner,
-            )
-            assert res.status == "READY"
-            assert res.head_sha == "head-commit-sha"
-            assert runner_called is True
-
-    # Branch D: runner error triggers SYNC_ERROR and re-raise
-    with tempfile.TemporaryDirectory() as tmp_root:
-
-        def failing_runner(dir_path: Path, url: str | None, token: str | None) -> tuple[str, int]:
-            raise RuntimeError("GitNexus CLI failed")
-
-        with (
-            patch(
-                "orcia_worker.codegraph_indexer.get_datasource_webhook_context_from_postgres18",
-                new=AsyncMock(return_value=enabled_ctx),
-            ),
-            patch(
-                "orcia_worker.codegraph_indexer.resolve_codegraph_indexer_token",
-                new=AsyncMock(
-                    return_value=("valid-token", "SERVICE_ACCOUNT")  # pragma: allowlist secret
-                ),
-            ),
-            patch(
-                "orcia_worker.codegraph_indexer.update_datasource_freshness_state",
-                new=AsyncMock(),
-            ),
-            pytest.raises(RuntimeError, match="GitNexus CLI failed"),
-        ):
-            await execute_codegraph_index_job_async(
-                workspace_id="ws-en",
-                datasource_id="ds-en",
-                trace_id=valid_trace,
-                storage_root=tmp_root,
-                engine=mock_engine,
-                index_runner=failing_runner,
-            )
+    with (
+        tempfile.TemporaryDirectory() as tmp_root,
+        pytest.raises(RuntimeError, match="GitNexus CLI failed"),
+    ):
+        await execute_codegraph_index_job_async(
+            workspace_id="ws-en",
+            datasource_id="ds-en",
+            trace_id=valid_trace,
+            storage_root=tmp_root,
+            engine=object(),  # type: ignore[arg-type]
+            index_runner=_failing_runner,
+        )

@@ -144,19 +144,17 @@ def test_impact_ast_and_module_edge_cases(tmp_path: Path) -> None:
     assert "tests/unit/test_star.py" in plan.python_tests
 
 
-def test_stages_static_impact_full_fuzz_and_bounce_paths(
+def test_stage_static_failure_and_has_package_script(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    repo, env_info = _setup_repo(tmp_path)
+    _repo, env_info = _setup_repo(tmp_path)
 
-    # _has_package_script branches
     assert _has_package_script(tmp_path / "absent", "site:check") is False
     corrupt_repo = tmp_path / "corrupt"
     corrupt_repo.mkdir()
     (corrupt_repo / "package.json").write_text("{bad", encoding="utf-8")
     assert _has_package_script(corrupt_repo, "site:check") is False
 
-    # 1. Stage static failure
     with (
         patch("scripts.agent_check_lib.stages._run_cmd", return_value=CommandResult(1, "E501", "")),
         patch(
@@ -166,7 +164,12 @@ def test_stages_static_impact_full_fuzz_and_bounce_paths(
         assert run_stage_static(env_info, touched_files=[], no_skip=True) == 1
         assert "FAIL [static]: ruff-check failed" in capsys.readouterr().out
 
-    # 2. Stage impact explain + python failure + vitest failure + pass
+
+def test_stage_impact_explain_and_python_failure(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _repo, env_info = _setup_repo(tmp_path)
+
     with patch(
         "scripts.agent_check_lib.stages.run_pytest_suite",
         return_value=(1, "FAIL [impact]: 1 failed"),
@@ -180,6 +183,12 @@ def test_stages_static_impact_full_fuzz_and_bounce_paths(
         out = capsys.readouterr().out
         assert "EXPLAIN tests/unit/test_sample.py:" in out
         assert "FAIL [impact]: 1 failed" in out
+
+
+def test_stage_impact_vitest_failure_and_pass(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    _repo, env_info = _setup_repo(tmp_path)
 
     with (
         patch("scripts.agent_check_lib.stages.run_pytest_suite", return_value=(0, "PASS")),
@@ -205,7 +214,10 @@ def test_stages_static_impact_full_fuzz_and_bounce_paths(
         )
         assert "PASS [impact]:" in capsys.readouterr().out
 
-    # 3. Stage full failure branches (unit fail, esc fail, vitest fail, site:check fail)
+
+def test_stage_full_failure_branches(tmp_path: Path) -> None:
+    _repo, env_info = _setup_repo(tmp_path)
+
     with patch("scripts.agent_check_lib.stages.run_pytest_suite", return_value=(1, "FAIL unit")):
         assert run_stage_full(env_info, no_skip=True) == 1
 
@@ -224,6 +236,10 @@ def test_stages_static_impact_full_fuzz_and_bounce_paths(
     ):
         assert run_stage_full(env_info, no_skip=True) == 1
 
+
+def test_stage_full_site_check_failure_and_fuzz_bounce(tmp_path: Path) -> None:
+    repo, env_info = _setup_repo(tmp_path)
+
     with (
         patch(
             "scripts.agent_check_lib.stages.run_pytest_suite",
@@ -237,7 +253,6 @@ def test_stages_static_impact_full_fuzz_and_bounce_paths(
     ):
         assert run_stage_full(env_info, no_skip=True) == 1
 
-    # 4. Stage fuzz + run_with_bounce paths
     with patch("scripts.agent_check_lib.stages.run_pytest_suite", return_value=(0, "PASS [fuzz]:")):
         assert run_stage_fuzz(env_info) == 0
 
@@ -257,7 +272,10 @@ def test_stages_static_impact_full_fuzz_and_bounce_paths(
             == 0
         )
 
-    # Non-docs bounce + `all` stage dispatch
+
+def test_run_with_bounce_all_full_and_fuzz_dispatch(tmp_path: Path) -> None:
+    _repo, env_info = _setup_repo(tmp_path)
+
     with (
         patch("scripts.agent_check_lib.stages.run_stage_static", return_value=0),
         patch("scripts.agent_check_lib.stages.run_stage_impact", return_value=0),

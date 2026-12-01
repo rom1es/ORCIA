@@ -339,9 +339,35 @@ async def test_execute_change_password_succeeds_with_rehydrated_candidate_hash()
     )
 
 
+class _AsyncTxCtxStub:
+    def __init__(self, conn: object) -> None:
+        self._conn = conn
+
+    async def __aenter__(self) -> object:
+        return self._conn
+
+    async def __aexit__(self, *_args: object) -> None:
+        return None
+
+
+class _AsyncTxPoolStub:
+    def __init__(self) -> None:
+        self._conn = object()
+
+    def connect(self) -> _AsyncTxCtxStub:
+        return _AsyncTxCtxStub(self._conn)
+
+    def begin(self) -> _AsyncTxCtxStub:
+        return _AsyncTxCtxStub(self._conn)
+
+
 @pytest.mark.asyncio
-async def test_execute_change_password_fallback_to_refresh_cookie() -> None:
+async def test_execute_change_password_fallback_to_refresh_cookie(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """When RAM cache is lost, refresh cookie rehydrates caller from PG and changes password."""
+    from orcia_api.routers import _auth_password_helpers, _auth_pg_helpers
+
     svc = build_default_auth_and_org_service()
     current_pwd = "CurrentSecret12"  # pragma: allowlist secret
     current_hash = svc.hasher.hash_password(current_pwd)
@@ -373,42 +399,32 @@ async def test_execute_change_password_fallback_to_refresh_cookie() -> None:
         human_profile_archetype="EXPERT",
     )
 
-    mock_conn = AsyncMock()
-    mock_connect = MagicMock()
-    mock_connect.__aenter__ = AsyncMock(return_value=mock_conn)
-    mock_connect.__aexit__ = AsyncMock(return_value=None)
-    mock_engine = MagicMock()
-    mock_engine.connect.return_value = mock_connect
-
-    mock_begin = MagicMock()
-    mock_begin.__aenter__ = AsyncMock(return_value=mock_conn)
-    mock_begin.__aexit__ = AsyncMock(return_value=None)
-    mock_engine.begin.return_value = mock_begin
-
+    pool = _AsyncTxPoolStub()
     req = _build_request(cookies=f"orcia_refresh_token={tokens.refresh_token}")
 
-    with (
-        patch(
-            "orcia_api.routers._auth_pg_helpers.load_auth_candidate_by_id_from_postgres18",
-            new=AsyncMock(return_value=candidate),
-        ),
-        patch(
-            "orcia_api.routers._auth_pg_helpers.load_local_auth_candidate_from_postgres18",
-            new=AsyncMock(return_value=candidate),
-        ),
-        patch(
-            "orcia_api.routers._auth_password_helpers.update_user_password_on_postgres18",
-            new=AsyncMock(),
-        ),
-    ):
-        res = await execute_change_password(
-            request=req,
-            current_password=current_pwd,
-            new_password="NewPermanentPassword2026",  # pragma: allowlist secret
-            trace_id=TEST_TRACE_ID,
-            svc=svc,
-            engine=mock_engine,
-        )
+    async def _load_candidate(*_a: object, **_kw: object) -> LocalAuthCandidate:
+        return candidate
+
+    async def _noop_update(*_a: object, **_kw: object) -> None:
+        return None
+
+    monkeypatch.setattr(
+        _auth_pg_helpers, "load_auth_candidate_by_id_from_postgres18", _load_candidate
+    )
+    monkeypatch.setattr(
+        _auth_pg_helpers, "load_local_auth_candidate_from_postgres18", _load_candidate
+    )
+    monkeypatch.setattr(
+        _auth_password_helpers, "update_user_password_on_postgres18", _noop_update
+    )
+    res = await execute_change_password(
+        request=req,
+        current_password=current_pwd,
+        new_password="NewPermanentPassword2026",  # pragma: allowlist secret
+        trace_id=TEST_TRACE_ID,
+        svc=svc,
+        engine=pool,  # type: ignore[arg-type]
+    )
 
     assert res.success is True
     assert res.must_change_password is False

@@ -3,11 +3,48 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
-from unittest.mock import AsyncMock, MagicMock
+from typing import Any
 
 import pytest
 
 _WS_ID = "0192c4e0-0000-7000-8000-000000000201"
+
+
+class _OneRowResult:
+    def __init__(self, row: tuple[Any, ...]) -> None:
+        self._row = row
+
+    def one(self) -> tuple[Any, ...]:
+        return self._row
+
+
+class _ConnStub:
+    def __init__(self, one_row: tuple[Any, ...] = (0, 0)) -> None:
+        self._one_row = one_row
+
+    async def execute(self, *_args: Any, **_kwargs: Any) -> _OneRowResult:
+        return _OneRowResult(self._one_row)
+
+
+class _ConnCtxStub:
+    def __init__(self, conn: _ConnStub) -> None:
+        self._conn = conn
+
+    async def __aenter__(self) -> _ConnStub:
+        return self._conn
+
+    async def __aexit__(self, *_args: Any) -> bool:
+        return False
+
+
+class _DbPoolStub:
+    def __init__(self, one_row: tuple[Any, ...] = (0, 0)) -> None:
+        self._conn = _ConnStub(one_row)
+        self.connect_calls = 0
+
+    def connect(self) -> _ConnCtxStub:
+        self.connect_calls += 1
+        return _ConnCtxStub(self._conn)
 
 
 @pytest.mark.asyncio
@@ -46,30 +83,29 @@ async def test_get_embedding_port_single_pg18_conn_checkout(
     from orcia_api.dependencies import _rag_availability_guards as mod
     from orcia_core.testing.cassette_llm import DeterministicCassetteEmbedding
 
-    conn = MagicMock()
-    ctx = MagicMock()
-    ctx.__aenter__ = AsyncMock(return_value=conn)
-    ctx.__aexit__ = AsyncMock(return_value=False)
-    engine = MagicMock()
-    engine.connect.return_value = ctx
-
+    pool = _DbPoolStub()
     rec = SimpleNamespace(
         id="emb-uuid-1", protocol_mode="openai_compatible", endpoint_uri="http://x", model_name="m"
     )
-    monkeypatch.setattr(mod, "check_rag_operational_on_conn", AsyncMock())
-    monkeypatch.setattr(
-        mod, "get_active_global_embedding_model_pg18", AsyncMock(return_value=(rec, None))
-    )
+
+    async def _noop_check(*_a: Any, **_kw: Any) -> None:
+        return None
+
+    async def _active_model(*_a: Any, **_kw: Any) -> tuple[Any, None]:
+        return (rec, None)
+
+    monkeypatch.setattr(mod, "check_rag_operational_on_conn", _noop_check)
+    monkeypatch.setattr(mod, "get_active_global_embedding_model_pg18", _active_model)
     monkeypatch.setattr(mod, "is_cassette_llm_enabled", lambda: True)
-    monkeypatch.setattr(mod, "get_or_create_async_http_client", lambda _r: MagicMock())
+    monkeypatch.setattr(mod, "get_or_create_async_http_client", lambda _r: object())
 
     req = SimpleNamespace(
         app=SimpleNamespace(
             state=SimpleNamespace(
                 reindex_manager=None,
-                db_engine=engine,
+                db_engine=pool,
                 embedding_port=None,
-                auth_service=SimpleNamespace(vault_cipher=MagicMock()),
+                auth_service=SimpleNamespace(vault_cipher=object()),
             )
         ),
         state=SimpleNamespace(),
@@ -77,7 +113,7 @@ async def test_get_embedding_port_single_pg18_conn_checkout(
     port = await mod.get_embedding_port(req)  # type: ignore[arg-type]
     assert isinstance(port, DeterministicCassetteEmbedding)
     assert req.state.active_embedding_model_id == "emb-uuid-1"
-    assert engine.connect.call_count == 1
+    assert pool.connect_calls == 1
 
     # explicit_port fast path still runs check_rag_operational_on_conn
     sentinel = object()
@@ -85,24 +121,35 @@ async def test_get_embedding_port_single_pg18_conn_checkout(
     assert await mod.get_embedding_port(req) is sentinel  # type: ignore[arg-type]
 
 
+class _FoldersSvcStub:
+    def __init__(self, overview: Any) -> None:
+        self._overview = overview
+        self.calls = 0
+
+    async def get_workspace_overview_async(self, *_a: Any, **_kw: Any) -> Any:
+        self.calls += 1
+        return self._overview
+
+
+class _MsgRepoStub:
+    def __init__(self, msgs: list[Any]) -> None:
+        self._msgs = msgs
+
+    async def list_messages_for_thread(self, *_a: Any, **_kw: Any) -> list[Any]:
+        return list(self._msgs)
+
+
 @pytest.mark.asyncio
-async def test_workspace_prefetch_and_broker_delete_invalidation(
+async def test_workspace_prefetch_fetches_overview_and_messages_once(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from orcia_api.routers import _assistant_workspace_context as ws_mod
-    from orcia_api.routers import permission_broker as broker_router
-    from orcia_core.permissions import PermissionBrokerPolicy, PermissionBrokerService
-    from orcia_core.permissions._internal.sql_permission_broker import SqlPermissionBrokerRepository
 
     folder = SimpleNamespace(folder_id="f1", pinned_notes_markdown="Use IFRS 9", owner_id="u1")
     thread = SimpleNamespace(thread_id="t1", folder_id="f1")
     overview = SimpleNamespace(folders=[folder], threads=[thread])
-    folders_svc = SimpleNamespace(get_workspace_overview_async=AsyncMock(return_value=overview))
-    msg_repo = SimpleNamespace(
-        list_messages_for_thread=AsyncMock(
-            return_value=[SimpleNamespace(role="user", content="Hi")]
-        )
-    )
+    folders_svc = _FoldersSvcStub(overview)
+    msg_repo = _MsgRepoStub([SimpleNamespace(role="user", content="Hi")])
     monkeypatch.setattr(ws_mod, "get_assistant_folders_and_sharing_service", lambda _r: folders_svc)
     monkeypatch.setattr(ws_mod, "get_assistant_thread_messages_repository", lambda _r: msg_repo)
     monkeypatch.setattr(ws_mod, "enforce_folder_turn_access", lambda _f, _u: None)
@@ -125,23 +172,23 @@ async def test_workspace_prefetch_and_broker_delete_invalidation(
         live_ep="ep-live",  # type: ignore[arg-type]
     )
     assert hist == [{"role": "user", "content": "Hi"}] and notes == "Use IFRS 9" and ep == "ep-live"
-    assert folders_svc.get_workspace_overview_async.await_count == 1
+    assert folders_svc.calls == 1
     assert await ws_mod.resolve_folder_notes(req, payload, user=user) == "Use IFRS 9"  # type: ignore[arg-type]
     assert await ws_mod.resolve_turn_history(req, payload, user=user) == [
         {"role": "user", "content": "Hi"}
     ]  # type: ignore[arg-type]
 
-    # SqlPermissionBrokerRepository.compute_policies_fingerprint & router DELETE invalidation
-    fp_row = MagicMock()
-    fp_row.one.return_value = (42, 3)
-    fp_conn = MagicMock()
-    fp_conn.execute = AsyncMock(return_value=fp_row)
-    fp_ctx = MagicMock()
-    fp_ctx.__aenter__ = AsyncMock(return_value=fp_conn)
-    fp_ctx.__aexit__ = AsyncMock(return_value=False)
-    fp_eng = MagicMock()
-    fp_eng.connect.return_value = fp_ctx
-    repo = SqlPermissionBrokerRepository(fp_eng)
+
+@pytest.mark.asyncio
+async def test_broker_fingerprint_and_delete_invalidation(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from orcia_api.routers import permission_broker as broker_router
+    from orcia_core.permissions import PermissionBrokerPolicy, PermissionBrokerService
+    from orcia_core.permissions._internal.sql_permission_broker import SqlPermissionBrokerRepository
+
+    fp_pool = _DbPoolStub(one_row=(42, 3))
+    repo = SqlPermissionBrokerRepository(fp_pool)  # type: ignore[arg-type]
     assert await repo.compute_policies_fingerprint() == (42, 3)
 
     pol = PermissionBrokerPolicy(
@@ -162,29 +209,27 @@ async def test_workspace_prefetch_and_broker_delete_invalidation(
         app=SimpleNamespace(state=SimpleNamespace(permission_broker_service=broker_svc)),
         state=SimpleNamespace(trace_id="t-1"),
     )
+
+    async def _noop_async(*_a: Any, **_kw: Any) -> None:
+        return None
+
+    async def _prep_guards(*_a: Any, **_kw: Any) -> tuple[Any, ...]:
+        return (SimpleNamespace(id="u1", email="a@b.c"), object(), "t-1", _noop_async)
+
+    async def _delete_tx(*_a: Any, **_kw: Any) -> SimpleNamespace:
+        return SimpleNamespace(
+            entity_type="POLICY",
+            deleted_id="pol-del",
+            deleted_uuid=pol.id,
+            unlinked_draft_packs=(),
+        )
+
+    monkeypatch.setattr(broker_router, "prepare_entity_delete_guards", _prep_guards)
+    monkeypatch.setattr(broker_router, "get_configured_db_engine", lambda _r: fp_pool)
     monkeypatch.setattr(
-        broker_router,
-        "prepare_entity_delete_guards",
-        AsyncMock(
-            return_value=(SimpleNamespace(id="u1", email="a@b.c"), MagicMock(), "t-1", AsyncMock())
-        ),
+        broker_router, "build_policy_target_authorizer", lambda *_a, **_kw: _noop_async
     )
-    monkeypatch.setattr(broker_router, "get_configured_db_engine", lambda _r: fp_eng)
-    monkeypatch.setattr(
-        broker_router, "build_policy_target_authorizer", lambda *_a, **_kw: AsyncMock()
-    )
-    monkeypatch.setattr(
-        broker_router,
-        "delete_entity_guarded_tx",
-        AsyncMock(
-            return_value=SimpleNamespace(
-                entity_type="POLICY",
-                deleted_id="pol-del",
-                deleted_uuid=pol.id,
-                unlinked_draft_packs=(),
-            )
-        ),
-    )
+    monkeypatch.setattr(broker_router, "delete_entity_guarded_tx", _delete_tx)
     res_del = await broker_router.delete_permission_policy_endpoint(req_del, policy_id="pol-del")  # type: ignore[arg-type]
     assert res_del.deleted_id == "pol-del"
     assert "pol-del" not in broker_svc._policies

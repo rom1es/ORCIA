@@ -140,93 +140,180 @@ async def test_load_workspace_active_pack_priorities_single_query_and_cache() ->
     assert ready_conn.execute.await_count == 3
 
 
-@pytest.mark.asyncio
-async def test_load_ontology_governance_service_pg_single_conn_and_shared_context(
+class _SeqRowsResult:
+    def __init__(self, rows: tuple[Any, ...] = (), one_val: Any = None) -> None:
+        self._rows = rows
+        self._one = one_val
+
+    def one(self) -> Any:
+        return self._one
+
+    def __iter__(self) -> Any:
+        return iter(self._rows)
+
+
+class _ConnStub:
+    def __init__(self, results: list[_SeqRowsResult] | None = None) -> None:
+        self._results = list(results or [])
+        self.execute_calls = 0
+
+    async def execute(self, *_args: Any, **_kwargs: Any) -> _SeqRowsResult:
+        self.execute_calls += 1
+        return self._results.pop(0) if self._results else _SeqRowsResult()
+
+
+class _ConnCtxStub:
+    def __init__(self, conn: _ConnStub) -> None:
+        self._conn = conn
+
+    async def __aenter__(self) -> _ConnStub:
+        return self._conn
+
+    async def __aexit__(self, *_args: Any) -> bool:
+        return False
+
+
+class _DbPoolStub:
+    def __init__(self, conn: _ConnStub | None = None) -> None:
+        self._conn = conn or _ConnStub()
+        self.connect_calls = 0
+
+    def connect(self) -> _ConnCtxStub:
+        self.connect_calls += 1
+        return _ConnCtxStub(self._conn)
+
+
+def _install_ontology_ctx_stubs(
     monkeypatch: pytest.MonkeyPatch,
+    ctx_mod: Any,
+    shared_pool: _DbPoolStub,
+    prio_calls: list[str],
+    load_gov_calls: list[int],
+    resolve_calls: list[int],
 ) -> None:
-    from orcia_api.routers import _assistant_ontology_context as ctx_mod
     from orcia_core.ontology import OntologyGovernanceService
-    from orcia_core.ontology._internal import sql_ontology_context as ont_mod
+    from orcia_core.ontology.models import OntologyConceptEntity
 
-    ont_mod._READY_ONTOLOGY_ENGINES.clear()
-    conn = MagicMock()
-    reg_res = MagicMock()
-    reg_res.one.return_value = ("ontology_concepts", "ontology_relations", "ontology_axioms")
-    empty_res = MagicMock()
-    empty_res.__iter__ = lambda _self: iter(())
-    conn.execute = AsyncMock(side_effect=[reg_res, empty_res])
-    ctx = MagicMock()
-    ctx.__aenter__ = AsyncMock(return_value=conn)
-    ctx.__aexit__ = AsyncMock(return_value=False)
-    eng = MagicMock()
-    eng.connect.return_value = ctx
+    concept = OntologyConceptEntity(
+        id="c1",
+        concept_key="c-1",
+        canonical_term="Settlement",
+        level="1_ENTERPRISE",
+        scope_id="scope-global",
+        definition_text="Rule",
+        snapshot_branch_status="ACTIVE",
+    )
+    dummy_svc = OntologyGovernanceService(concepts=(concept,))
 
-    svc = await ont_mod.load_ontology_governance_service_pg(eng)
-    assert svc.concepts == ()
-    assert conn.execute.await_count == 2
+    def _resolve_snapshot(**_kwargs: Any) -> Any:
+        resolve_calls[0] += 1
+        return SimpleNamespace(concepts_by_term={})
 
-    ont_mod._READY_ONTOLOGY_ENGINES.clear()
-    reg_missing = MagicMock()
-    reg_missing.one.return_value = (None, None, None)
-    conn_missing = MagicMock()
-    conn_missing.execute = AsyncMock(return_value=reg_missing)
-    ctx_missing = MagicMock()
-    ctx_missing.__aenter__ = AsyncMock(return_value=conn_missing)
-    ctx_missing.__aexit__ = AsyncMock(return_value=False)
-    eng_missing = MagicMock()
-    eng_missing.connect.return_value = ctx_missing
-    assert (await ont_mod.load_ontology_governance_service_pg(eng_missing)).concepts == ()
-
-    conn_pop = MagicMock()
-    c_res, r_res, a_res = MagicMock(), MagicMock(), MagicMock()
-    c_res.__iter__ = lambda _s: iter([("c1",)])
-    r_res.__iter__ = lambda _s: iter(())
-    a_res.__iter__ = lambda _s: iter(())
-    conn_pop.execute = AsyncMock(side_effect=[c_res, r_res, a_res])
-    monkeypatch.setattr(ont_mod, "row_to_concept", lambda _r: MagicMock())
-    svc_pop = await ont_mod.load_ontology_governance_service_conn(conn_pop, r_ok=True, a_ok=True)
-    assert len(svc_pop.concepts) == 1
-    assert conn_pop.execute.await_count == 3
-
-    shared_conn = MagicMock()
-    conn_ctx = MagicMock()
-    conn_ctx.__aenter__ = AsyncMock(return_value=shared_conn)
-    conn_ctx.__aexit__ = AsyncMock(return_value=False)
-    shared_eng = MagicMock()
-    shared_eng.connect.return_value = conn_ctx
-
-    prio_calls: list[str] = []
-
-    async def _fake_prios_conn(_conn: Any, ws: str) -> tuple[dict[str, int], tuple[str, ...]]:
-        prio_calls.append(ws)
-        return {"sdlc": 1}, ("sdlc",)
-
-    dummy_svc = OntologyGovernanceService(concepts=(MagicMock(),))
-    dummy_svc.resolve_snapshot = MagicMock(return_value=SimpleNamespace(concepts_by_term={}))  # type: ignore[method-assign]
-    load_gov_mock = AsyncMock(return_value=dummy_svc)
-    fp_mock = AsyncMock(
-        side_effect=[
+    dummy_svc.resolve_snapshot = _resolve_snapshot  # type: ignore[method-assign]
+    fps = iter(
+        [
             (1, 1, 0, 0, 0, 0, 1, 1),
             (1, 1, 0, 0, 0, 0, 1, 1),
             (1, 1, 0, 0, 0, 0, 2, 1),
             (2, 1, 0, 0, 0, 0, 2, 1),
         ]
     )
-    monkeypatch.setattr(ctx_mod, "get_configured_db_engine", lambda _req: shared_eng)
-    monkeypatch.setattr(
-        ctx_mod, "ensure_ontology_tables_ready", AsyncMock(return_value=(True, True, True))
-    )
-    monkeypatch.setattr(ctx_mod, "ensure_wpa_table_ready", AsyncMock(return_value=True))
-    monkeypatch.setattr(ctx_mod, "load_ontology_topology", AsyncMock(return_value=(None, (), ())))
-    monkeypatch.setattr(ctx_mod, "compute_ontology_pack_fingerprint_conn", fp_mock)
-    monkeypatch.setattr(ctx_mod, "load_ontology_governance_service_conn", load_gov_mock)
-    monkeypatch.setattr(ctx_mod, "load_workspace_active_pack_priorities_conn", _fake_prios_conn)
-    monkeypatch.setattr(
-        ctx_mod,
-        "rank_ontology_with_optional_embedding_async",
-        AsyncMock(return_value=SimpleNamespace(selected_concepts=(), applicable_axioms=())),
-    )
+
+    async def _ready_tables(*_a: Any, **_kw: Any) -> tuple[bool, bool, bool]:
+        return (True, True, True)
+
+    async def _ready_wpa(*_a: Any, **_kw: Any) -> bool:
+        return True
+
+    async def _topology(*_a: Any, **_kw: Any) -> tuple[None, tuple[Any, ...], tuple[Any, ...]]:
+        return (None, (), ())
+
+    async def _next_fp(*_a: Any, **_kw: Any) -> tuple[int, ...]:
+        return next(fps)
+
+    async def _load_gov(*_a: Any, **_kw: Any) -> OntologyGovernanceService:
+        load_gov_calls[0] += 1
+        return dummy_svc
+
+    async def _prios(_conn: Any, ws: str) -> tuple[dict[str, int], tuple[str, ...]]:
+        prio_calls.append(ws)
+        return {"sdlc": 1}, ("sdlc",)
+
+    async def _rank(*_a: Any, **_kw: Any) -> Any:
+        return SimpleNamespace(selected_concepts=(), applicable_axioms=())
+
+    monkeypatch.setattr(ctx_mod, "get_configured_db_engine", lambda _req: shared_pool)
+    monkeypatch.setattr(ctx_mod, "ensure_ontology_tables_ready", _ready_tables)
+    monkeypatch.setattr(ctx_mod, "ensure_wpa_table_ready", _ready_wpa)
+    monkeypatch.setattr(ctx_mod, "load_ontology_topology", _topology)
+    monkeypatch.setattr(ctx_mod, "compute_ontology_pack_fingerprint_conn", _next_fp)
+    monkeypatch.setattr(ctx_mod, "load_ontology_governance_service_conn", _load_gov)
+    monkeypatch.setattr(ctx_mod, "load_workspace_active_pack_priorities_conn", _prios)
+    monkeypatch.setattr(ctx_mod, "rank_ontology_with_optional_embedding_async", _rank)
     monkeypatch.setattr(ctx_mod, "format_ranked_ontology_summary", lambda _r: ((), (), None))
+
+
+@pytest.mark.asyncio
+async def test_load_ontology_governance_service_pg_single_conn(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from orcia_core.ontology._internal import sql_ontology_context as ont_mod
+    from orcia_core.ontology.models import OntologyConceptEntity
+
+    ont_mod._READY_ONTOLOGY_ENGINES.clear()
+    conn = _ConnStub(
+        [
+            _SeqRowsResult(one_val=("ontology_concepts", "ontology_relations", "ontology_axioms")),
+            _SeqRowsResult(),
+        ]
+    )
+    eng = _DbPoolStub(conn)
+    svc = await ont_mod.load_ontology_governance_service_pg(eng)  # type: ignore[arg-type]
+    assert svc.concepts == ()
+    assert conn.execute_calls == 2
+
+    ont_mod._READY_ONTOLOGY_ENGINES.clear()
+    conn_missing = _ConnStub([_SeqRowsResult(one_val=(None, None, None))])
+    eng_missing = _DbPoolStub(conn_missing)
+    assert (
+        await ont_mod.load_ontology_governance_service_pg(eng_missing)  # type: ignore[arg-type]
+    ).concepts == ()
+
+    conn_pop = _ConnStub(
+        [_SeqRowsResult(rows=(("c1",),)), _SeqRowsResult(), _SeqRowsResult()]
+    )
+    concept = OntologyConceptEntity(
+        id="c1",
+        concept_key="c-1",
+        canonical_term="Settlement",
+        level="1_ENTERPRISE",
+        scope_id="scope-global",
+        definition_text="Rule",
+        snapshot_branch_status="ACTIVE",
+    )
+    monkeypatch.setattr(ont_mod, "row_to_concept", lambda _r: concept)
+    svc_pop = await ont_mod.load_ontology_governance_service_conn(
+        conn_pop,  # type: ignore[arg-type]
+        r_ok=True,
+        a_ok=True,
+    )
+    assert len(svc_pop.concepts) == 1
+    assert conn_pop.execute_calls == 3
+
+
+@pytest.mark.asyncio
+async def test_resolve_ranked_pg18_ontology_shared_context_cache(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from orcia_api.routers import _assistant_ontology_context as ctx_mod
+
+    shared_pool = _DbPoolStub()
+    prio_calls: list[str] = []
+    load_gov_calls = [0]
+    resolve_calls = [0]
+    _install_ontology_ctx_stubs(
+        monkeypatch, ctx_mod, shared_pool, prio_calls, load_gov_calls, resolve_calls
+    )
 
     req = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
     for _ in range(4):
@@ -238,10 +325,10 @@ async def test_load_ontology_governance_service_pg_single_conn_and_shared_contex
             resolved_ws_uuid=_WS_PAY_ID,
         )
         assert res == ((), (), (), (), None)
-    assert load_gov_mock.await_count == 2
+    assert load_gov_calls[0] == 2
     assert prio_calls == [_WS_PAY_ID, _WS_PAY_ID]
-    assert dummy_svc.resolve_snapshot.call_count == 6
-    assert shared_eng.connect.call_count == 4
+    assert resolve_calls[0] == 6
+    assert shared_pool.connect_calls == 4
 
 
 @pytest.mark.asyncio

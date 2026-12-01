@@ -207,43 +207,51 @@ async def test_sql_repositories_and_service_transitions() -> None:
     )
 
 
+class _RaisingCtxStub:
+    def __init__(self, exc: Exception) -> None:
+        self._exc = exc
+
+    async def __aenter__(self) -> Any:
+        raise self._exc
+
+    async def __aexit__(self, *_args: Any) -> None:
+        return None
+
+
+class _RaisingPoolStub:
+    def __init__(self, exc: Exception) -> None:
+        self._exc = exc
+
+    def connect(self) -> _RaisingCtxStub:
+        return _RaisingCtxStub(self._exc)
+
+    def begin(self) -> _RaisingCtxStub:
+        return _RaisingCtxStub(self._exc)
+
+
 @pytest.mark.asyncio
 async def test_sql_repositories_handle_db_errors_gracefully() -> None:
     # Real infra/runtime errors must propagate & log instead of silently masking SQL bugs
-    err_ctx = AsyncMock()
-    err_ctx.__aenter__ = AsyncMock(side_effect=RuntimeError("db offline"))
-    err_ctx.__aexit__ = AsyncMock(return_value=None)
-    err_engine = MagicMock()
-    err_engine.connect.return_value = err_ctx
+    err_pool = _RaisingPoolStub(RuntimeError("db offline"))
     with pytest.raises(RuntimeError, match="db offline"):
-        await fetch_connector_quota_sql(err_engine, "mcp-ocr")
+        await fetch_connector_quota_sql(err_pool, "mcp-ocr")  # type: ignore[arg-type]
     with pytest.raises(RuntimeError, match="db offline"):
-        await list_connector_quotas_sql(err_engine)
+        await list_connector_quotas_sql(err_pool)  # type: ignore[arg-type]
 
     # Missing table (UndefinedTableError / "does not exist") returns empty in isolated setups
-    missing_ctx = AsyncMock()
-    missing_ctx.__aenter__ = AsyncMock(
-        side_effect=ProgrammingError(
-            "stmt", {}, Exception('relation "finops_connector_quotas" does not exist')
-        )
+    missing_pool = _RaisingPoolStub(
+        ProgrammingError("stmt", {}, Exception('relation "finops_connector_quotas" does not exist'))
     )
-    missing_ctx.__aexit__ = AsyncMock(return_value=None)
-    missing_engine = MagicMock()
-    missing_engine.connect.return_value = missing_ctx
-    assert await fetch_connector_quota_sql(missing_engine, "mcp-ocr") is None
-    assert await list_connector_quotas_sql(missing_engine) == []
+    assert await fetch_connector_quota_sql(missing_pool, "mcp-ocr") is None  # type: ignore[arg-type]
+    assert await list_connector_quotas_sql(missing_pool) == []  # type: ignore[arg-type]
 
     # ProgrammingError on mutations / circuit reset must propagate (MINOR-03)
-    prog_ctx = AsyncMock()
-    prog_ctx.__aenter__ = AsyncMock(side_effect=ProgrammingError("stmt", {}, Exception("bad col")))
-    prog_ctx.__aexit__ = AsyncMock(return_value=None)
-    prog_engine = MagicMock()
-    prog_engine.begin.return_value = prog_ctx
+    prog_pool = _RaisingPoolStub(ProgrammingError("stmt", {}, Exception("bad col")))
     with pytest.raises(ValidationDomainError):
-        await upsert_connector_quota_config_sql(prog_engine, connector_key="mcp-ocr")
+        await upsert_connector_quota_config_sql(prog_pool, connector_key="mcp-ocr")  # type: ignore[arg-type]
     with pytest.raises(ProgrammingError):
         await reset_connector_circuit_sql(
-            prog_engine,
+            prog_pool,  # type: ignore[arg-type]
             connector_key="mcp-ocr",
             target_state="CLOSED",
             actor_id="u1",

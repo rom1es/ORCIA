@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
@@ -59,46 +60,91 @@ async def test_permission_broker_fingerprint_sync_and_deleted_policy_pruning() -
     assert fake_repo.ensure_policies_seeded.await_count == 2
 
 
+class _BrokerStub:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def list_policies_async(self) -> list[Any]:
+        self.calls += 1
+        return []
+
+
+class _EmptyMappingsResult:
+    def all(self) -> list[Any]:
+        return []
+
+
+class _MappingsResultStub:
+    def mappings(self) -> _EmptyMappingsResult:
+        return _EmptyMappingsResult()
+
+
+class _RagConnStub:
+    async def execute(self, *_args: Any, **_kwargs: Any) -> _MappingsResultStub:
+        return _MappingsResultStub()
+
+
+class _RagCtxStub:
+    def __init__(self, conn: _RagConnStub) -> None:
+        self._conn = conn
+
+    async def __aenter__(self) -> _RagConnStub:
+        return self._conn
+
+    async def __aexit__(self, *_args: Any) -> bool:
+        return False
+
+
+class _RagPoolStub:
+    def __init__(self) -> None:
+        self.conn = _RagConnStub()
+        self.connect_calls = 0
+
+    def connect(self) -> _RagCtxStub:
+        self.connect_calls += 1
+        return _RagCtxStub(self.conn)
+
+
+class _SessionFactoryStub:
+    def __init__(self, bind: _RagPoolStub) -> None:
+        self.kw = {"bind": bind}
+        self.call_count = 0
+
+    def __call__(self, *_args: Any, **_kwargs: Any) -> None:
+        self.call_count += 1
+
+
 @pytest.mark.asyncio
 async def test_authorizer_hydrates_broker_via_fingerprint_and_rag_uses_engine_connect(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from sqlalchemy.ext.asyncio import AsyncEngine
-
     from orcia_api.dependencies import _assistant_guards as guards_mod
     from orcia_core.rag._internal import sql_repository as rag_mod
 
-    broker = SimpleNamespace(list_policies_async=AsyncMock(return_value=[]))
+    broker = _BrokerStub()
     req = SimpleNamespace(
         app=SimpleNamespace(state=SimpleNamespace(permission_broker_service=broker))
     )
+
+    async def _noop_sync(*_a: Any, **_kw: Any) -> None:
+        return None
+
     monkeypatch.setattr(
-        guards_mod, "get_auth_service", lambda _r: SimpleNamespace(evaluator=MagicMock())
+        guards_mod, "get_auth_service", lambda _r: SimpleNamespace(evaluator=object())
     )
-    monkeypatch.setattr(guards_mod, "sync_evaluator_topology_from_pg", AsyncMock())
+    monkeypatch.setattr(guards_mod, "sync_evaluator_topology_from_pg", _noop_sync)
+    monkeypatch.setattr(rag_mod, "AsyncEngine", _RagPoolStub)
     user = SimpleNamespace(
         id="u-1", platform_role="ARCHITECT", roles=("ARCHITECT",), transverse_groups=()
     )
 
     await guards_mod.prepare_server_source_uri_authorizer(req, user, workspace_id=_WS_PAY_ID)  # type: ignore[arg-type]
     await guards_mod.prepare_server_source_uri_authorizer(req, user, workspace_id=_WS_PAY_ID)  # type: ignore[arg-type]
-    assert broker.list_policies_async.await_count == 2
+    assert broker.calls == 2
 
-    fake_conn = MagicMock()
-    empty_mappings = MagicMock()
-    empty_mappings.all.return_value = []
-    exec_res = MagicMock()
-    exec_res.mappings.return_value = empty_mappings
-    fake_conn.execute = AsyncMock(return_value=exec_res)
-    conn_ctx = MagicMock()
-    conn_ctx.__aenter__ = AsyncMock(return_value=fake_conn)
-    conn_ctx.__aexit__ = AsyncMock(return_value=False)
-    fake_engine = MagicMock(spec=AsyncEngine)
-    fake_engine.connect.return_value = conn_ctx
-
-    factory = MagicMock()
-    factory.kw = {"bind": fake_engine}
-    repo = rag_mod.SqlHybridRagRepository(factory)
+    rag_pool = _RagPoolStub()
+    factory = _SessionFactoryStub(rag_pool)
+    repo = rag_mod.SqlHybridRagRepository(factory)  # type: ignore[arg-type]
     assert (
         await repo.search_hybrid_rrf(
             workspace_id=_WS_PAY_ID, query_text="sepa", query_embedding=None
@@ -111,12 +157,15 @@ async def test_authorizer_hydrates_broker_via_fingerprint_and_rag_uses_engine_co
         )
         == ()
     )
-    assert fake_engine.connect.call_count == 2
+    assert rag_pool.connect_calls == 2
     assert factory.call_count == 0
 
     assert (
         await repo.search_hybrid_rrf(
-            workspace_id=_WS_PAY_ID, query_text="sepa", query_embedding=None, conn=fake_conn
+            workspace_id=_WS_PAY_ID,
+            query_text="sepa",
+            query_embedding=None,
+            conn=rag_pool.conn,  # type: ignore[arg-type]
         )
         == ()
     )
@@ -125,11 +174,11 @@ async def test_authorizer_hydrates_broker_via_fingerprint_and_rag_uses_engine_co
             workspace_id=_WS_PAY_ID,
             query_text="sepa",
             query_embedding=(0.1, 0.2),
-            conn=fake_conn,
+            conn=rag_pool.conn,  # type: ignore[arg-type]
         )
         == ()
     )
-    assert fake_engine.connect.call_count == 2
+    assert rag_pool.connect_calls == 2
 
 
 @pytest.mark.asyncio

@@ -183,39 +183,58 @@ def test_migration_story_6_2_upgrade_and_downgrade_reversibility() -> None:
     assert "DROP TABLE IF EXISTS finops_scope_budgets" in content
 
 
+def _install_budget_queries(
+    monkeypatch: pytest.MonkeyPatch,
+    *,
+    run_state: dict[str, Any] | None,
+    scope_budgets: list[Any] | None = None,
+    monthly_spend: dict[str, Any] | None = None,
+) -> None:
+    from orcia_core.audit_finops import budget_guard_service as bg_mod
+
+    async def _fetch_run(*_a: Any, **_kw: Any) -> dict[str, Any] | None:
+        return run_state
+
+    monkeypatch.setattr(bg_mod, "fetch_run_finops_state_sql", _fetch_run)
+    if scope_budgets is not None:
+        async def _list_scopes(*_a: Any, **_kw: Any) -> list[Any]:
+            return scope_budgets
+
+        monkeypatch.setattr(bg_mod, "list_scope_budgets_sql", _list_scopes)
+    if monthly_spend is not None:
+        async def _fetch_monthly(*_a: Any, **_kw: Any) -> dict[str, Any]:
+            return monthly_spend
+
+        monkeypatch.setattr(bg_mod, "fetch_monthly_scope_spend_sql", _fetch_monthly)
+
+
 @pytest.mark.asyncio
-async def test_budget_guard_service_hierarchical_evaluation(
+async def test_budget_guard_service_run_and_scope_ceilings(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """Verifies BudgetGuardService allowance evaluation against run and scope states."""
+    """Verifies BudgetGuardService allowance for run, workspace, and global limits."""
     from decimal import Decimal
-    from unittest.mock import MagicMock
 
     from orcia_core.audit_finops.budget_guard_service import BudgetGuardService
     from orcia_core.audit_finops.finops_models import FinopsScopeBudget
 
-    svc = BudgetGuardService(engine=MagicMock())
+    svc = BudgetGuardService(engine=object())  # type: ignore[arg-type]
 
     # Branch 1: run_state is None -> Allowed by default
-    monkeypatch.setattr(
-        "orcia_core.audit_finops.budget_guard_service.fetch_run_finops_state_sql",
-        pytest.importorskip("unittest.mock").AsyncMock(return_value=None),
-    )
+    _install_budget_queries(monkeypatch, run_state=None)
     dec1 = await svc.evaluate_budget_allowance("run-none", 0.05)
     assert dec1.is_allowed is True
     assert dec1.circuit_state == "CLOSED"
 
     # Branch 2: run budget ceiling exceeded
-    monkeypatch.setattr(
-        "orcia_core.audit_finops.budget_guard_service.fetch_run_finops_state_sql",
-        pytest.importorskip("unittest.mock").AsyncMock(
-            return_value={
-                "budget_max_usd": Decimal("10.00"),
-                "total_steps_cost": Decimal("9.98"),
-                "total_audit_cost": Decimal("9.95"),
-                "workspace_id": "ws-1",
-            }
-        ),
+    _install_budget_queries(
+        monkeypatch,
+        run_state={
+            "budget_max_usd": Decimal("10.00"),
+            "total_steps_cost": Decimal("9.98"),
+            "total_audit_cost": Decimal("9.95"),
+            "workspace_id": "ws-1",
+        },
     )
     dec2 = await svc.evaluate_budget_allowance("run-exceeded", 0.05)
     assert dec2.is_allowed is False
@@ -223,103 +242,108 @@ async def test_budget_guard_service_hierarchical_evaluation(
     assert "Workflow run budget ceiling exceeded" in dec2.reason
 
     # Branch 3: workspace budget exceeded
-    monkeypatch.setattr(
-        "orcia_core.audit_finops.budget_guard_service.fetch_run_finops_state_sql",
-        pytest.importorskip("unittest.mock").AsyncMock(
-            return_value={
-                "budget_max_usd": Decimal("100.00"),
-                "total_steps_cost": Decimal("5.00"),
-                "total_audit_cost": Decimal("5.00"),
-                "workspace_id": "ws-1",
-            }
-        ),
-    )
-    monkeypatch.setattr(
-        "orcia_core.audit_finops.budget_guard_service.list_scope_budgets_sql",
-        pytest.importorskip("unittest.mock").AsyncMock(
-            return_value=[
-                FinopsScopeBudget(
-                    id="b-1",
-                    scope_type="WORKSPACE",
-                    scope_id="ws-1",
-                    monthly_budget_usd=Decimal("5.02"),
-                    warning_threshold_pct=80,
-                    hard_stop_pct=100,
-                )
-            ]
-        ),
+    nominal_run_state = {
+        "budget_max_usd": Decimal("100.00"),
+        "total_steps_cost": Decimal("5.00"),
+        "total_audit_cost": Decimal("5.00"),
+        "workspace_id": "ws-1",
+    }
+    _install_budget_queries(
+        monkeypatch,
+        run_state=nominal_run_state,
+        scope_budgets=[
+            FinopsScopeBudget(
+                id="b-1",
+                scope_type="WORKSPACE",
+                scope_id="ws-1",
+                monthly_budget_usd=Decimal("5.02"),
+                warning_threshold_pct=80,
+                hard_stop_pct=100,
+            )
+        ],
     )
     dec3 = await svc.evaluate_budget_allowance("run-ws-exceeded", 0.05)
     assert dec3.is_allowed is False
     assert "Workspace budget ceiling exceeded" in dec3.reason
 
     # Branch 4: global budget exceeded
-    monkeypatch.setattr(
-        "orcia_core.audit_finops.budget_guard_service.list_scope_budgets_sql",
-        pytest.importorskip("unittest.mock").AsyncMock(
-            return_value=[
-                FinopsScopeBudget(
-                    id="b-2",
-                    scope_type="GLOBAL",
-                    scope_id=None,
-                    monthly_budget_usd=Decimal("5.02"),
-                    warning_threshold_pct=80,
-                    hard_stop_pct=100,
-                )
-            ]
-        ),
+    _install_budget_queries(
+        monkeypatch,
+        run_state=nominal_run_state,
+        scope_budgets=[
+            FinopsScopeBudget(
+                id="b-2",
+                scope_type="GLOBAL",
+                scope_id=None,
+                monthly_budget_usd=Decimal("5.02"),
+                warning_threshold_pct=80,
+                hard_stop_pct=100,
+            )
+        ],
     )
     dec4 = await svc.evaluate_budget_allowance("run-global-exceeded", 0.05)
     assert dec4.is_allowed is False
     assert "Platform global budget ceiling exceeded" in dec4.reason
 
     # Branch 5: nominal allowed
-    monkeypatch.setattr(
-        "orcia_core.audit_finops.budget_guard_service.list_scope_budgets_sql",
-        pytest.importorskip("unittest.mock").AsyncMock(
-            return_value=[
-                FinopsScopeBudget(
-                    id="b-3",
-                    scope_type="GLOBAL",
-                    scope_id=None,
-                    monthly_budget_usd=Decimal("50.00"),
-                    warning_threshold_pct=80,
-                    hard_stop_pct=100,
-                )
-            ]
-        ),
+    _install_budget_queries(
+        monkeypatch,
+        run_state=nominal_run_state,
+        scope_budgets=[
+            FinopsScopeBudget(
+                id="b-3",
+                scope_type="GLOBAL",
+                scope_id=None,
+                monthly_budget_usd=Decimal("50.00"),
+                warning_threshold_pct=80,
+                hard_stop_pct=100,
+            )
+        ],
     )
     dec5 = await svc.evaluate_budget_allowance("run-nominal", 0.05)
     assert dec5.is_allowed is True
     assert dec5.circuit_state == "CLOSED"
 
-    # Branch 6: preventive warning threshold (80%) allowed with warning reason,
-    # and TEAM / BU monthly scope budget breach
-    monkeypatch.setattr(
-        "orcia_core.audit_finops.budget_guard_service.fetch_monthly_scope_spend_sql",
-        pytest.importorskip("unittest.mock").AsyncMock(
-            return_value={
-                "workspace_monthly_usd": Decimal("12.00"),
-                "global_monthly_usd": Decimal("42.00"),
-                "org_unit_monthly_usd": {"team-1": Decimal("19.60")},
-                "ancestor_org_unit_ids": ("bu-1", "team-1"),
-            }
-        ),
-    )
-    monkeypatch.setattr(
-        "orcia_core.audit_finops.budget_guard_service.list_scope_budgets_sql",
-        pytest.importorskip("unittest.mock").AsyncMock(
-            return_value=[
-                FinopsScopeBudget(
-                    id="b-warn",
-                    scope_type="GLOBAL",
-                    scope_id=None,
-                    monthly_budget_usd=Decimal("50.00"),
-                    warning_threshold_pct=80,
-                    hard_stop_pct=100,
-                )
-            ]
-        ),
+
+@pytest.mark.asyncio
+async def test_budget_guard_service_warning_and_team_hardstop(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verifies preventive 80% warning threshold and TEAM hard_stop_pct < 100 blocking."""
+    from decimal import Decimal
+
+    from orcia_core.audit_finops.budget_guard_service import BudgetGuardService
+    from orcia_core.audit_finops.finops_models import FinopsScopeBudget
+
+    svc = BudgetGuardService(engine=object())  # type: ignore[arg-type]
+    run_state = {
+        "budget_max_usd": Decimal("100.00"),
+        "total_steps_cost": Decimal("5.00"),
+        "total_audit_cost": Decimal("5.00"),
+        "workspace_id": "ws-1",
+    }
+    monthly_spend = {
+        "workspace_monthly_usd": Decimal("12.00"),
+        "global_monthly_usd": Decimal("42.00"),
+        "org_unit_monthly_usd": {"team-1": Decimal("19.60")},
+        "ancestor_org_unit_ids": ("bu-1", "team-1"),
+    }
+
+    # Branch 6: preventive warning threshold (80%) allowed with HALF_OPEN warning reason
+    _install_budget_queries(
+        monkeypatch,
+        run_state=run_state,
+        monthly_spend=monthly_spend,
+        scope_budgets=[
+            FinopsScopeBudget(
+                id="b-warn",
+                scope_type="GLOBAL",
+                scope_id=None,
+                monthly_budget_usd=Decimal("50.00"),
+                warning_threshold_pct=80,
+                hard_stop_pct=100,
+            )
+        ],
     )
     dec6 = await svc.evaluate_budget_allowance("run-warn", 1.00)
     assert dec6.is_allowed is True
@@ -327,20 +351,20 @@ async def test_budget_guard_service_hierarchical_evaluation(
     assert "warning" in dec6.reason.lower()
 
     # Branch 7: TEAM hard_stop_pct < 100 triggers block on monthly org aggregation
-    monkeypatch.setattr(
-        "orcia_core.audit_finops.budget_guard_service.list_scope_budgets_sql",
-        pytest.importorskip("unittest.mock").AsyncMock(
-            return_value=[
-                FinopsScopeBudget(
-                    id="b-team-90",
-                    scope_type="TEAM",
-                    scope_id="team-1",
-                    monthly_budget_usd=Decimal("22.00"),
-                    warning_threshold_pct=70,
-                    hard_stop_pct=90,
-                )
-            ]
-        ),
+    _install_budget_queries(
+        monkeypatch,
+        run_state=run_state,
+        monthly_spend=monthly_spend,
+        scope_budgets=[
+            FinopsScopeBudget(
+                id="b-team-90",
+                scope_type="TEAM",
+                scope_id="team-1",
+                monthly_budget_usd=Decimal("22.00"),
+                warning_threshold_pct=70,
+                hard_stop_pct=90,
+            )
+        ],
     )
     dec7 = await svc.evaluate_budget_allowance("run-hardstop-90", 0.50)
     assert dec7.is_allowed is False

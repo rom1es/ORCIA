@@ -27,28 +27,64 @@ def _load_module(name: str, path: Path) -> Any:
     return module
 
 
+class _ResetResultStub:
+    def __init__(self, *, rows: list[Any] | None = None, scalar_val: Any = None) -> None:
+        self._rows = list(rows or [])
+        self._scalar = scalar_val
+
+    def fetchall(self) -> list[Any]:
+        return self._rows
+
+    def scalar(self) -> Any:
+        return self._scalar
+
+
+class _ResetTxStub:
+    is_active = True
+
+    async def rollback(self) -> None:
+        return None
+
+    async def commit(self) -> None:
+        return None
+
+
+class _ResetConnStub:
+    def __init__(self, results: list[_ResetResultStub]) -> None:
+        self._results = list(results)
+
+    async def begin(self) -> _ResetTxStub:
+        return _ResetTxStub()
+
+    async def execute(self, *_args: Any, **_kwargs: Any) -> _ResetResultStub:
+        return self._results.pop(0) if self._results else _ResetResultStub()
+
+
+class _ResetPoolStub:
+    def __init__(self, conn: _ResetConnStub) -> None:
+        self._conn = conn
+
+    def connect(self) -> Any:
+        conn = self._conn
+
+        class _Ctx:
+            async def __aenter__(self) -> _ResetConnStub:
+                return conn
+
+            async def __aexit__(self, *_args: Any) -> None:
+                return None
+
+        return _Ctx()
+
+
 @pytest.mark.asyncio
 async def test_09_reset_rejects_orphan_alembic_tables_and_disabled_triggers() -> None:
     mod = _load_module("test_mod_09_orphan_guard", RESET_FIRST_BOOT_PATH)
-    mock_conn = AsyncMock()
-    mock_trans = AsyncMock()
-    mock_trans.is_active = True
-    mock_conn.begin.return_value = mock_trans
-    res_schema = MagicMock()
-    res_schema.fetchall.return_value = [("public", "users"), ("public", "unclassified_new_table")]
-    mock_conn.execute.return_value = res_schema
-
-    class _FakeConnectCtx:
-        async def __aenter__(self) -> AsyncMock:
-            return mock_conn
-
-        async def __aexit__(self, *_args: Any) -> None:
-            return None
-
-    fake_engine = MagicMock()
-    fake_engine.connect.return_value = _FakeConnectCtx()
+    conn = _ResetConnStub(
+        [_ResetResultStub(rows=[("public", "users"), ("public", "unclassified_new_table")])]
+    )
     with pytest.raises(RuntimeError, match="Tables Alembic orphelines"):
-        await mod.reset_database_to_first_boot(fake_engine, apply_changes=False)
+        await mod.reset_database_to_first_boot(_ResetPoolStub(conn), apply_changes=False)
 
     guards_mod = _load_module("_first_boot_reset_guards", GUARDS_PATH)
     assert guards_mod.quote_sql_ident("dbos", "workflow_status") == '"dbos"."workflow_status"'
@@ -62,27 +98,25 @@ async def test_09_reset_rejects_orphan_alembic_tables_and_disabled_triggers() ->
     with pytest.raises(ValueError, match="Identifiant SQL invalide"):
         guards_mod.quote_sql_ident("bad;schema", "users")
 
-    assert await guards_mod.inspect_append_only_guards(AsyncMock(), set()) == set()
+    assert await guards_mod.inspect_append_only_guards(_ResetConnStub([]), set()) == set()
 
     # assert_no_append_only_restrict_refs passes when ref_table has 0 rows or is absent
-    empty_ref_conn = AsyncMock()
-    res_true = MagicMock()
-    res_true.scalar.return_value = True
-    res_fks = MagicMock()
-    res_fks.fetchall.return_value = [("audit_ledger",)]
-    res_false = MagicMock()
-    res_false.scalar.return_value = False
-    empty_ref_conn.execute.side_effect = [res_true, res_fks, res_false]
+    empty_ref_conn = _ResetConnStub(
+        [
+            _ResetResultStub(scalar_val=True),
+            _ResetResultStub(rows=[("audit_ledger",)]),
+            _ResetResultStub(scalar_val=False),
+        ]
+    )
     await guards_mod.assert_no_append_only_restrict_refs(
         empty_ref_conn,
         "step_executions",
         {"step_executions", "audit_ledger"},
     )
 
-    trig_conn = AsyncMock()
-    res_trig = MagicMock()
-    res_trig.fetchall.return_value = [("audit_ledger", "prevent_audit_ledger_mutation", "D")]
-    trig_conn.execute.return_value = res_trig
+    trig_conn = _ResetConnStub(
+        [_ResetResultStub(rows=[("audit_ledger", "prevent_audit_ledger_mutation", "D")])]
+    )
     with pytest.raises(RuntimeError, match="Trigger append-only désactivé"):
         await guards_mod.inspect_append_only_guards(trig_conn, {"audit_ledger"})
 
