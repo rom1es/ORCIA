@@ -1,11 +1,14 @@
-"""Stage 3 combined Unit + PG18 coverage (`coverage combine` + `diff-cover >= 90%`)."""
+"""Stage 3 combined Unit + PG18 coverage (`coverage combine` + `diff-cover >= 85%`)."""
 
 from __future__ import annotations
 
+import argparse
 import os
 import subprocess
 import time
+import xml.etree.ElementTree as ET
 from collections.abc import Callable
+from dataclasses import dataclass
 from pathlib import Path
 
 from scripts.agent_check_lib.changes import detect_changed_files
@@ -16,6 +19,48 @@ from scripts.agent_check_lib.runner_exec import CommandResult, emit_check_failur
 
 COV_SOURCE_DIRS: tuple[str, ...] = ("packages", "apps", "scripts")
 DIFF_COVER_MIN_PERCENT = 85
+TIER1_TARGET_BRANCH_PERCENT = 85.0
+
+TIER1_DOMAIN_SPECS: dict[str, tuple[str, ...]] = {
+    "auth_iam": (
+        "orcia_api/routers/_auth_",
+        "orcia_api/routers/_iam_",
+        "orcia_api/routers/_finops_auth_guards.py",
+        "orcia_core/permissions/hierarchical_rbac.py",
+        "orcia_core/bootstrap/_internal/sql_auth_policy.py",
+        "orcia_core/bootstrap/_internal/sql_iam_",
+        "orcia_core/bootstrap/_internal/sql_org_iam_role_sync.py",
+    ),
+    "destructive_isolation": (
+        "orcia_api/routers/_workflows_delete_routes.py",
+        "orcia_api/routers/_personal_workspace_sync.py",
+        "orcia_api/routers/_org_units_",
+        "orcia_core/orchestration/assistant_folders_and_sharing.py",
+        "orcia_core/bootstrap/_internal/_sql_org_units_",
+        "orcia_core/bootstrap/_internal/sql_org_units_",
+    ),
+    "core_worker_packs_rag": (
+        "orcia_core/packs/_internal/_pack_closure_analyzer.py",
+        "orcia_core/packs/_internal/_pack_export_",
+        "orcia_core/rag/reindex.py",
+    ),
+    "llm_safety": (
+        "orcia_api/routers/assistant_llm_",
+        "orcia_api/routers/_assistant_llm_",
+        "orcia_api/routers/_assistant_prompt_sanitization.py",
+        "orcia_api/routers/_assistant_context_assembly.py",
+    ),
+}
+
+
+@dataclass(frozen=True)
+class Tier1ModuleCoverage:
+    """Measured branch and line coverage for a single Tier-1 module."""
+
+    filename: str
+    branch_percent: float
+    line_percent: float
+
 
 SITECUSTOMIZE_HOOK = """\"\"\"Auto-start coverage in xdist worker subprocesses during Stage 3.\"\"\"
 import os
@@ -139,7 +184,7 @@ def run_combined_diff_cover(
     run_cmd_fn: Callable[[list[str], Path, dict[str, str]], CommandResult],
     cov_env: dict[str, str],
 ) -> tuple[int, str]:
-    """Combine parallel `.coverage.*` files, emit XML, and run `diff-cover --fail-under=90`."""
+    """Combine parallel `.coverage.*` files, emit XML, and run `diff-cover --fail-under=85`."""
     root = env_info.repo_root
     t0 = time.monotonic()
     patch_path = root / ".agent_check" / "diff_cover.patch"
@@ -186,7 +231,94 @@ def run_combined_diff_cover(
         (ln.strip() for ln in dc_res.stdout.splitlines() if "Coverage:" in ln),
         f">={DIFF_COVER_MIN_PERCENT}%",
     )
+    _tier1_rc, tier1_report = evaluate_tier1_coverage_xml(xml_path)
+    if tier1_report:
+        print(tier1_report)
     return 0, format_pass_line("full-diff-cover", cov_line, elapsed)
+
+
+def _match_tier1_domain(filename: str) -> str | None:
+    normalized = filename.replace("\\", "/")
+    for domain, patterns in TIER1_DOMAIN_SPECS.items():
+        if any(pattern in normalized for pattern in patterns):
+            return domain
+    return None
+
+
+def _parse_rate_percent(raw_rate: str | None) -> float | None:
+    if raw_rate is None:
+        return None
+    try:
+        return float(raw_rate) * 100.0
+    except ValueError:
+        return None
+
+
+def evaluate_tier1_coverage_xml(
+    xml_path: Path,
+    *,
+    enforce_domains: frozenset[str] = frozenset(),
+    target_percent: float = TIER1_TARGET_BRANCH_PERCENT,
+) -> tuple[int, str]:
+    """Report Tier-1 per-module branch coverage; fail only on `enforce_domains`."""
+    if not xml_path.is_file():
+        return 0, f"[tier1-coverage] skipped: missing coverage XML at {xml_path}"
+
+    tree = ET.parse(xml_path)
+    root = tree.getroot()
+    by_domain: dict[str, dict[str, Tier1ModuleCoverage]] = {
+        domain: {} for domain in TIER1_DOMAIN_SPECS
+    }
+
+    for cls_elem in root.findall(".//class"):
+        filename = cls_elem.attrib.get("filename", "")
+        if not filename:
+            continue
+        domain = _match_tier1_domain(filename)
+        if domain is None:
+            continue
+        normalized = filename.replace("\\", "/")
+        line_pct = _parse_rate_percent(cls_elem.attrib.get("line-rate")) or 0.0
+        branch_pct = _parse_rate_percent(cls_elem.attrib.get("branch-rate"))
+        effective_branch = line_pct if branch_pct is None else branch_pct
+        by_domain[domain][normalized] = Tier1ModuleCoverage(
+            filename=normalized,
+            branch_percent=effective_branch,
+            line_percent=line_pct,
+        )
+
+    lines: list[str] = [
+        f"[tier1-coverage] target>={target_percent:.1f}% "
+        f"(enforce={','.join(sorted(enforce_domains)) or 'none (report-only)'})"
+    ]
+    failed = False
+    for domain in TIER1_DOMAIN_SPECS:
+        modules = sorted(by_domain[domain].values(), key=lambda m: m.filename)
+        enforced = domain in enforce_domains
+        mode_tag = "ENFORCE" if enforced else "REPORT-ONLY"
+        if not modules:
+            lines.append(f"  - {domain} [{mode_tag}]: 0 matched modules")
+            continue
+        mean_branch = sum(m.branch_percent for m in modules) / len(modules)
+        min_mod = min(modules, key=lambda m: m.branch_percent)
+        below = [m for m in modules if m.branch_percent < target_percent]
+        status = "PASS"
+        if below:
+            status = "FAIL" if enforced else "BELOW_TARGET"
+            if enforced:
+                failed = True
+        lines.append(
+            f"  - {domain} [{mode_tag}] {status}: modules={len(modules)}, "
+            f"mean_branch={mean_branch:.1f}%, min_branch={min_mod.branch_percent:.1f}% "
+            f"({min_mod.filename}), below_target={len(below)}"
+        )
+        for mod in below:
+            lines.append(
+                f"      * {mod.filename}: branch={mod.branch_percent:.1f}% "
+                f"(line={mod.line_percent:.1f}%)"
+            )
+
+    return (1 if failed else 0), "\n".join(lines)
 
 
 def resolve_impacted_pg18_tests(repo_root: Path) -> list[str]:
@@ -202,3 +334,39 @@ def resolve_impacted_pg18_tests(repo_root: Path) -> list[str]:
     if not touched:
         return []
     return select_impacted_targets(repo_root, touched_files=touched).integration_tests
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entry point for reporting or enforcing Tier-1 branch coverage from Cobertura XML."""
+    parser = argparse.ArgumentParser(description="ORCIA Tier-1 branch coverage gate.")
+    parser.add_argument("--xml", required=True, type=Path, help="Path to Cobertura coverage XML.")
+    parser.add_argument(
+        "--mode",
+        choices=("report-only", "enforce"),
+        default="report-only",
+        help="report-only exits 0; enforce fails when --enforce-domain modules are below target.",
+    )
+    parser.add_argument(
+        "--enforce-domain",
+        action="append",
+        default=[],
+        choices=tuple(TIER1_DOMAIN_SPECS.keys()),
+        help="Tier-1 domain to enforce when --mode=enforce.",
+    )
+    parser.add_argument(
+        "--target",
+        type=float,
+        default=TIER1_TARGET_BRANCH_PERCENT,
+        help="Minimum branch coverage percent (default: 85.0).",
+    )
+    args = parser.parse_args(argv)
+    enforced = frozenset(args.enforce_domain) if args.mode == "enforce" else frozenset()
+    rc, report = evaluate_tier1_coverage_xml(
+        args.xml, enforce_domains=enforced, target_percent=args.target
+    )
+    print(report)
+    return rc
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

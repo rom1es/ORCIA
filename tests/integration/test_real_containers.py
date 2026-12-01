@@ -1,7 +1,7 @@
 """Layer 2 Real Ephemeral Container Integration Tests (`testcontainers-python`, AD-17).
 
 Strictly no SQLite or in-memory Redis mocks: runs against real PostgreSQL 18 + pgvector,
-Redis 7.4, and MinIO containers via `testcontainers-python`.
+Redis 7.4, and SeaweedFS containers via `testcontainers-python`.
 """
 
 from __future__ import annotations
@@ -43,31 +43,6 @@ def _load_script_module(mod_name: str, filename: str) -> Any:
     sys.modules[spec.name] = mod
     spec.loader.exec_module(mod)
     return mod
-
-
-class _MinioContainerBucketBackend:
-    """S3BucketBackendProtocol persisting `cas/<sha256>` in the live MinIO `/data` volume."""
-
-    def __init__(self, data_root: Path, container: DockerContainer) -> None:
-        self._root = data_root
-        self._container = container
-
-    def put_bytes(self, bucket: str, key: str, data: bytes, content_type: str) -> None:
-        target = self._root / bucket / key
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
-
-    def get_bytes(self, bucket: str, key: str) -> bytes | None:
-        target = self._root / bucket / key
-        if not target.exists():
-            return None
-        exit_code, _out = self._container.exec(f"sh -c 'test -f /data/{bucket}/{key}'")
-        assert exit_code == 0
-        return target.read_bytes()
-
-    def head_key(self, bucket: str, key: str) -> bool:
-        exit_code, _out = self._container.exec(f"sh -c 'test -f /data/{bucket}/{key}'")
-        return exit_code == 0
 
 
 async def test_postgres18_pgvector_alembic_and_append_only_trigger() -> None:
@@ -352,15 +327,18 @@ async def test_postgres18_pgvector_alembic_and_append_only_trigger() -> None:
             shutil.rmtree(pg_sock_dir, ignore_errors=True)
 
 
-def test_redis7_atomic_presence_lock_and_minio_cas_storage() -> None:
-    """Verify Redis 7.4 atomic lock/revocation and real MinIO container `cas/<sha256>` storage."""
-    from orcia_core.catalog import FederatedUriResolver, S3CompatibleCasObjectStore
+def test_redis7_atomic_presence_lock_and_seaweedfs_cas_storage() -> None:
+    """Verify Redis 7.4 atomic lock/revocation and real SeaweedFS S3 `cas/<sha256>` storage."""
+    from orcia_core.catalog import (
+        FederatedUriResolver,
+        S3CompatibleCasObjectStore,
+        SeaweedFsS3HttpBackend,
+    )
     from orcia_core.permissions import KeyValueRevocationStore, build_default_auth_and_org_service
     from orcia_core.permissions.errors import RevokedTokenError
 
     redis_sock_dir = _prepare_sock_dir("rd")
     redis_sock_path = redis_sock_dir / "redis.sock"
-    minio_data_dir = _prepare_sock_dir("minio")
 
     redis_container = (
         DockerContainer("redis:7.4.2-alpine")
@@ -391,19 +369,21 @@ def test_redis7_atomic_presence_lock_and_minio_cas_storage() -> None:
             client.close()
 
         with (
-            DockerContainer("minio/minio:RELEASE.2025-02-28T09-55-16Z")
-            .with_env("MINIO_ROOT_USER", "orcia_minio")
-            .with_env("MINIO_ROOT_PASSWORD", "orcia_minio_secret")
-            .with_volume_mapping(str(minio_data_dir), "/data", "rw")
-            .with_command("server /data") as minio_container
+            DockerContainer("chrislusf/seaweedfs:4.17")
+            .with_command("server -s3 -s3.port=9000 -ip.bind=0.0.0.0 -dir=/tmp")
+            .with_env("AWS_ACCESS_KEY_ID", "orcia_seaweed")
+            .with_env("AWS_SECRET_ACCESS_KEY", "orcia_seaweed_secret")  # pragma: allowlist secret
+            .with_exposed_ports(9000) as seaweed_container
         ):
-            wait_for_logs(minio_container, "API:", timeout=30)
-            backend = _MinioContainerBucketBackend(minio_data_dir, minio_container)
+            wait_for_logs(seaweed_container, "Start Seaweed S3 API Server", timeout=30)
+            s3_endpoint = f"http://127.0.0.1:{int(seaweed_container.get_exposed_port(9000))}"
+            backend = SeaweedFsS3HttpBackend(endpoint_url=s3_endpoint)
             s3_store = S3CompatibleCasObjectStore(backend, bucket_name="orcia-cas")
             resolver = FederatedUriResolver(cas_store=s3_store)
 
             first = resolver.resolve("git://gitlab.entreprise.io/payments/checkout-web@v1.0.0")
             assert first.cache_hit is False and s3_store.has_object(first.cas_key) is True
+            assert backend.head_key("orcia-cas", first.cas_key) is True
 
             s3_store._hot_cache.clear()
             entry = resolver.get_cas_entry(first.sha256)
@@ -413,4 +393,3 @@ def test_redis7_atomic_presence_lock_and_minio_cas_storage() -> None:
             assert second.cache_hit is True and second.resolution_ms < 50.0
     finally:
         shutil.rmtree(redis_sock_dir, ignore_errors=True)
-        shutil.rmtree(minio_data_dir, ignore_errors=True)

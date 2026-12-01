@@ -312,6 +312,7 @@ Hexagonal Modular Monolith + PG18 DBOS ([context](adr/00-spine-context.md)):
 | **Zustand** | `5.0.3` |
 | **openapi-typescript + openapi-fetch** | `7.6.1 / 0.13.4` |
 | **Vitest + React Testing Library (Frontend Unit Tests)** | `3.2.7 / 16.2.0` |
+| **@vitest/coverage-v8 (Frontend V8 Coverage Provider)** | `3.2.7` |
 | **@playwright/test (Multi-Actor Desktop & Mobile E2E Tests)** | `1.64.1` |
 | **PostgreSQL** | `18.0` |
 | **pgvector** | `0.8.7` |

@@ -35,6 +35,9 @@ const cachedChromePath = path.join(
   ".cache/ms-playwright/chromium_headless_shell-1223/chrome-headless-shell-linux64/chrome-headless-shell",
 );
 const executablePath = fs.existsSync(cachedChromePath) ? cachedChromePath : undefined;
+const runFullMobile =
+  process.env.ORCIA_E2E_FULL_MOBILE === "1" ||
+  process.env.ORCIA_E2E_FULL_MOBILE === "true";
 
 export default defineConfig({
   testDir: "./e2e",
@@ -62,6 +65,7 @@ export default defineConfig({
     },
     {
       name: "mobile-companion",
+      ...(runFullMobile ? {} : { testMatch: /05-mobile-companion-and-rgaa\.spec\.ts/ }),
       use: {
         ...devices["Pixel 7"],
         viewport: { width: 390, height: 844 },

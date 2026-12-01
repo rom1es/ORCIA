@@ -26,8 +26,16 @@ from e2e_stack_config import (  # noqa: E402
     process_env,
     write_state,
 )
-from testcontainers.postgres import PostgresContainer  # noqa: E402
-from testcontainers.redis import RedisContainer  # noqa: E402
+from testcontainers.core.wait_strategies import LogMessageWaitStrategy  # noqa: E402
+
+try:
+    from testcontainers.community.postgres import PostgresContainer  # noqa: E402
+except ImportError:  # pragma: no cover - testcontainers < 4.10 fallback
+    from testcontainers.postgres import PostgresContainer  # noqa: E402
+try:
+    from testcontainers.community.redis import RedisContainer  # noqa: E402
+except ImportError:  # pragma: no cover - testcontainers < 4.10 fallback
+    from testcontainers.redis import RedisContainer  # noqa: E402
 
 PG_IMAGE = "pgvector/pgvector:pg18"
 REDIS_IMAGE = "redis:7.4.2-alpine"
@@ -51,7 +59,9 @@ def main(argv: list[str] | None = None) -> int:
     pg = PostgresContainer(
         PG_IMAGE, username=E2E_DB_USER, password=E2E_DB_PASSWORD, dbname=E2E_DB_NAME
     )
-    redis = RedisContainer(REDIS_IMAGE)
+    redis = RedisContainer(REDIS_IMAGE).waiting_for(
+        LogMessageWaitStrategy("Ready to accept connections")
+    )
     api_proc: subprocess.Popen[bytes] | None = None
     try:
         _log("démarrage PostgreSQL 18 + Redis 7.4 éphémères…")
