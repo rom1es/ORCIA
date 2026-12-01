@@ -11,9 +11,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
+from orcia_api.dependencies.core_and_lifespan import initialize_app_services
+from orcia_api.middleware.trace_and_error import register_exception_handlers
+from orcia_api.routers.agents_and_skills import router as agents_and_skills_router
+from orcia_api.routers.assistant_turns import router as assistant_turns_router
+from orcia_api.routers.bootstrap import router as bootstrap_router
 from orcia_core.observability._internal import ecs_formatter
 from orcia_core.orchestration.errors import ImmutableHarnessBoundaryError
 
@@ -32,7 +37,12 @@ def _make_local_app(monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_ENV", "local")
-    return create_app()
+    app = FastAPI()
+    register_exception_handlers(app)
+    for rtr in (assistant_turns_router, agents_and_skills_router, bootstrap_router):
+        app.include_router(rtr)
+    initialize_app_services(app)
+    return app
 
 
 def test_observer_and_header_rejected_403_pre_stream_across_all_assistant_mutations(

@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from orcia_api.dependencies.core_and_lifespan import initialize_app_services
-from orcia_api.main import create_app
+from orcia_api.middleware.trace_and_error import register_exception_handlers
+from orcia_api.routers.assistant_turns import router as assistant_turns_router
+from orcia_api.routers.finops import router as finops_router
+from orcia_api.routers.org_and_workspaces import router as org_and_workspaces_router
+from orcia_api.routers.workspace_datasources import router as workspace_datasources_router
 from orcia_core.permissions import (
     OrgUnitNode,
     UserIdentity,
@@ -23,7 +28,15 @@ def _build_isolation_client(
     monkeypatch: pytest.MonkeyPatch,
 ) -> tuple[TestClient, dict[str, dict[str, str]]]:
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = FastAPI()
+    register_exception_handlers(app)
+    for rtr in (
+        org_and_workspaces_router,
+        assistant_turns_router,
+        workspace_datasources_router,
+        finops_router,
+    ):
+        app.include_router(rtr)
     initialize_app_services(app)
     svc = app.state.auth_service
 

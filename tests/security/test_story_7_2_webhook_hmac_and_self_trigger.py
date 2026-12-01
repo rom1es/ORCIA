@@ -5,9 +5,13 @@ from __future__ import annotations
 import json
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from orcia_api.main import create_app
+from orcia_api.dependencies.core_and_lifespan import initialize_app_services
+from orcia_api.middleware.trace_and_error import register_exception_handlers
+from orcia_api.routers.autonomy_contracts import router as autonomy_contracts_router
+from orcia_api.routers.workflow_triggers import router as workflow_triggers_router
 from orcia_core.permissions import compute_webhook_hmac_sha256
 
 
@@ -18,7 +22,11 @@ async def test_story_7_2_hmac_rejection_observer_guard_and_zero_secret_leak(
     """Enforce 401 ERR_WEBHOOK_SIGNATURE_INVALID, 403 OBSERVER, and 0 canary leak."""
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    app = create_app()
+    app = FastAPI()
+    register_exception_handlers(app)
+    app.include_router(autonomy_contracts_router)
+    app.include_router(workflow_triggers_router)
+    initialize_app_services(app)
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
     other_ws_id = "0192c4e0-0000-7000-8000-000000000203"
     wf_id = "wf-sec-triggers"

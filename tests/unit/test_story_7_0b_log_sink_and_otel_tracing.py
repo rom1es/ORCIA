@@ -14,6 +14,7 @@ from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExport
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import SimpleSpanProcessor, SpanExportResult
 from opentelemetry.sdk.trace.export.in_memory_span_exporter import InMemorySpanExporter
+from tests.unit.fakes.test_app_helpers import get_repo_source_index
 
 from orcia_api.dependencies import get_log_sink_port, initialize_app_services
 from orcia_core.observability import (
@@ -329,22 +330,24 @@ def test_otel_tracing_config_and_structlog_span_correlation(
 
 def test_ad23_reversibility_invariants_no_otel_log_exporter_and_compose_profiles() -> None:
     """Verify AD-23: zero OTLPLogExporter/LoggerProvider in Python and Compose profiles present."""
-    src_roots = (
-        REPO_ROOT / "packages" / "orcia-core" / "src",
-        REPO_ROOT / "packages" / "orcia-connectors" / "src",
-        REPO_ROOT / "apps" / "api" / "src",
-        REPO_ROOT / "apps" / "worker" / "src",
+    src_rel_dirs = (
+        "packages/orcia-core/src",
+        "packages/orcia-connectors/src",
+        "apps/api/src",
+        "apps/worker/src",
     )
     forbidden = ("OTLPLogExporter", "LoggerProvider", "LoggingInstrumentor")
-    for root in src_roots:
-        for py_file in root.rglob("*.py"):
-            content = py_file.read_text(encoding="utf-8")
-            tree = ast.parse(content, filename=str(py_file))
-            for node in ast.walk(tree):
-                if isinstance(node, ast.Name) and node.id in forbidden:
-                    pytest.fail(f"{py_file} references forbidden OTel log class {node.id}")
-                if isinstance(node, ast.alias) and node.name in forbidden:
-                    pytest.fail(f"{py_file} imports forbidden OTel log class {node.name}")
+    idx = get_repo_source_index(REPO_ROOT)
+    for py_file in idx.files_under_many(src_rel_dirs, suffix=".py"):
+        content = idx.read_text(py_file)
+        if not any(tok in content for tok in forbidden):
+            continue
+        tree = idx.parse_ast(py_file)
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Name) and node.id in forbidden:
+                pytest.fail(f"{py_file} references forbidden OTel log class {node.id}")
+            if isinstance(node, ast.alias) and node.name in forbidden:
+                pytest.fail(f"{py_file} imports forbidden OTel log class {node.name}")
 
     # Verify ports/log_sink.py has zero SDK imports (Contract 3)
     log_sink_port_path = (

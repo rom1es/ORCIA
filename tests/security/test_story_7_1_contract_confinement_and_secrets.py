@@ -5,9 +5,12 @@ from __future__ import annotations
 import json
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from orcia_api.main import create_app
+from orcia_api.dependencies.core_and_lifespan import initialize_app_services
+from orcia_api.middleware.trace_and_error import register_exception_handlers
+from orcia_api.routers.autonomy_contracts import router as autonomy_contracts_router
 
 
 @pytest.mark.asyncio
@@ -17,7 +20,10 @@ async def test_story_7_1_observer_blocked_escalation_rejected_and_zero_secret_le
     """Enforce 403 OBSERVER, 403 privilege escalation, 422 HIGH_CRITICAL & 0 canary leak."""
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    app = create_app()
+    app = FastAPI()
+    register_exception_handlers(app)
+    app.include_router(autonomy_contracts_router)
+    initialize_app_services(app)
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
     other_ws_id = "0192c4e0-0000-7000-8000-000000000203"
     wf_id = "wf-sec-autonomy"

@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from orcia_api.dependencies import get_autonomous_supervision_service, initialize_app_services
-from orcia_api.main import create_app
+from orcia_api.middleware.trace_and_error import register_exception_handlers
+from orcia_api.routers.autonomous_supervision import router as autonomous_supervision_router
 
 
 @pytest.mark.asyncio
@@ -16,7 +18,9 @@ async def test_story_7_4_observer_mode_and_rbac_guards(
     """Enforce 403 ERR_OBSERVER_MODE_READ_ONLY & cross-workspace RBAC denial on Story 7.4."""
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    app = create_app()
+    app = FastAPI()
+    register_exception_handlers(app)
+    app.include_router(autonomous_supervision_router)
     initialize_app_services(app)
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
     other_ws_id = "0192c4e0-0000-7000-8000-000000000203"

@@ -3,10 +3,15 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from orcia_api.dependencies.core_and_lifespan import initialize_app_services
-from orcia_api.main import create_app
+from orcia_api.middleware.trace_and_error import register_exception_handlers
+from orcia_api.routers.autonomy_contracts import router as autonomy_contracts_router
+from orcia_api.routers.org_and_workspaces import router as org_and_workspaces_router
+from orcia_api.routers.workflow_triggers import router as workflow_triggers_router
+from orcia_api.routers.workspace_governance import router as workspace_governance_router
 from orcia_core.permissions import OrgUnitNode, UserIdentity, WorkspaceEntity
 
 ROOT_ENTERPRISE_ID = "0192c4e0-0000-7000-8000-000000000001"
@@ -19,7 +24,15 @@ async def test_story_22_2_security_guards_root_invite_observer_and_secret_payloa
     """Enforce 403 on BU_LEAD/TEAM_LEAD root invites, OBSERVER & 422 SecretInputPayload."""
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    app = create_app()
+    app = FastAPI()
+    register_exception_handlers(app)
+    for rtr in (
+        org_and_workspaces_router,
+        workspace_governance_router,
+        autonomy_contracts_router,
+        workflow_triggers_router,
+    ):
+        app.include_router(rtr)
     initialize_app_services(app)
 
     svc = app.state.auth_service

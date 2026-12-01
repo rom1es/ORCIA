@@ -3,10 +3,16 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from orcia_api.dependencies import get_autonomous_supervision_service, initialize_app_services
-from orcia_api.main import create_app
+from orcia_api.middleware.trace_and_error import register_exception_handlers
+from orcia_api.routers.autonomous_supervision import router as autonomous_supervision_router
+from orcia_api.routers.blackboard_and_engine import router as blackboard_and_engine_router
+from orcia_api.routers.challenge_and_replay import router as challenge_and_replay_router
+from orcia_api.routers.human_gates import router as human_gates_router
+from orcia_api.routers.orchestration import router as orchestration_router
 from orcia_core.permissions import UserIdentity
 
 
@@ -17,7 +23,16 @@ async def test_agent_identity_rejected_on_human_anchor_and_observer_blocked_on_m
     """Enforce 422 ERR_HUMAN_ANCHOR_REQUIRED for agent callers and 403 OBSERVER on all mutations."""
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    app = create_app()
+    app = FastAPI()
+    register_exception_handlers(app)
+    for rtr in (
+        orchestration_router,
+        blackboard_and_engine_router,
+        human_gates_router,
+        autonomous_supervision_router,
+        challenge_and_replay_router,
+    ):
+        app.include_router(rtr)
     initialize_app_services(app)
 
     auth_svc = app.state.auth_service

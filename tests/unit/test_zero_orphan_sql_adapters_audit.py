@@ -9,6 +9,8 @@ SQL adapter modules have at least one active runtime caller outside `tests/`.
 from __future__ import annotations
 
 import ast
+import re
+from collections import deque
 from pathlib import Path
 
 from tests.unit.fakes.test_app_helpers import RepoSourceIndex, get_repo_source_index
@@ -51,22 +53,44 @@ def _build_module_index(
     return mod_to_file, file_to_mod
 
 
+_REL_IMPORT_RE = re.compile(r"\bfrom\s+\.")
+_STMT_CONTAINER_ATTRS = ("body", "orelse", "finalbody", "handlers", "cases")
+
+
+def _iter_import_nodes(tree: ast.Module) -> list[ast.Import | ast.ImportFrom]:
+    imports: list[ast.Import | ast.ImportFrom] = []
+    stack: list[ast.AST] = list(tree.body)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (ast.Import, ast.ImportFrom)):
+            imports.append(node)
+            continue
+        for attr in _STMT_CONTAINER_ATTRS:
+            children = getattr(node, attr, None)
+            if isinstance(children, list):
+                stack.extend(children)
+    return imports
+
+
 def _extract_imported_modules(
     idx: RepoSourceIndex,
     py_file: Path,
     current_mod: str,
     mod_to_file: dict[str, Path],
 ) -> list[str]:
+    text = idx.read_text(py_file)
+    if "orcia_" not in text and not _REL_IMPORT_RE.search(text):
+        return []
     tree = idx.parse_ast(py_file)
     targets: set[str] = set()
     is_pkg = py_file.name == "__init__.py"
     pkg_parts = current_mod.split(".") if is_pkg else current_mod.split(".")[:-1]
 
-    for node in ast.walk(tree):
+    for node in _iter_import_nodes(tree):
         if isinstance(node, ast.Import):
             for alias in node.names:
                 targets.add(alias.name)
-        elif isinstance(node, ast.ImportFrom):
+        else:
             base = node.module or ""
             if node.level > 0:
                 up = pkg_parts[: len(pkg_parts) - (node.level - 1)]
@@ -86,7 +110,7 @@ def _collect_reachable_runtime_modules(
     mod_to_file: dict[str, Path],
     file_to_mod: dict[Path, str],
 ) -> set[str]:
-    queue: list[str] = []
+    queue: deque[str] = deque()
     visited: set[str] = set()
 
     for rel_dir in RUNTIME_ENTRY_REL_DIRS:
@@ -97,7 +121,7 @@ def _collect_reachable_runtime_modules(
                 queue.append(mod)
 
     while queue:
-        current = queue.pop(0)
+        current = queue.popleft()
         for dep in _extract_imported_modules(idx, mod_to_file[current], current, mod_to_file):
             if dep not in visited:
                 visited.add(dep)

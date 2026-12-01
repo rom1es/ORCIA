@@ -3,19 +3,25 @@
 from __future__ import annotations
 
 import os
+import runpy
 import subprocess
 import sys
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.dependencies.core_and_lifespan import should_seed_test_personas_in_memory
-from orcia_api.main import create_app
+from orcia_api.dependencies.core_and_lifespan import (
+    initialize_app_services,
+    should_seed_test_personas_in_memory,
+)
+from orcia_api.middleware.trace_and_error import register_exception_handlers
 from orcia_api.routers._auth_oidc_helpers import (
     _issue_signed_oidc_state,
     _verify_and_consume_oidc_state,
 )
+from orcia_api.routers.auth import router as auth_router
 from orcia_core.permissions import (
     DEFAULT_TOTP_SECRET_KARIM,
     InMemoryPlatformAuthPolicyStore,
@@ -135,13 +141,12 @@ def test_otp_hmac_masking_and_user_bound_totp_crypto_helpers() -> None:
 def test_runtime_persona_isolation_and_oidc_state_replay_protection(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from orcia_api.main import create_app
-
     monkeypatch.setenv("ORCIA_FORCE_REAL_RUNTIME", "1")
     monkeypatch.delenv("ORCIA_E2E_SEED_FIXTURES", raising=False)
     monkeypatch.delenv("ORCIA_SEED_TEST_PERSONAS", raising=False)
     assert should_seed_test_personas_in_memory() is False
-    real_app = create_app()
+    real_app = FastAPI()
+    initialize_app_services(real_app)
     assert real_app.state.auth_service.list_personas() == ()
 
     monkeypatch.delenv("ORCIA_FORCE_REAL_RUNTIME", raising=False)
@@ -167,9 +172,11 @@ def test_runtime_persona_isolation_and_oidc_state_replay_protection(
                 "import sys; assert 'pytest' not in sys.modules; "
                 "from orcia_api.dependencies.core_and_lifespan import "
                 "should_seed_test_personas_in_memory; "
-                "from orcia_api.main import create_app; "
+                "from orcia_core.permissions import build_default_auth_and_org_service; "
                 "assert should_seed_test_personas_in_memory() is False; "
-                "assert create_app().state.auth_service.list_personas() == ()"
+                "assert build_default_auth_and_org_service("
+                "seed_reference_personas=should_seed_test_personas_in_memory()"
+                ").list_personas() == ()"
             ),
         ],
         cwd=REPO_ROOT,
@@ -201,16 +208,16 @@ def test_runtime_persona_isolation_and_oidc_state_replay_protection(
 )
 def test_demo_backfill_and_uat_scripts_require_explicit_confirm_flag_on_apply(
     script_rel: str,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
 ) -> None:
-    proc = subprocess.run(
-        [sys.executable, str(REPO_ROOT / script_rel), "--apply"],
-        cwd=REPO_ROOT,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert proc.returncode != 0
-    combined = f"{proc.stdout}\n{proc.stderr}"
+    script_path = REPO_ROOT / script_rel
+    monkeypatch.setattr(sys, "argv", [str(script_path), "--apply"])
+    with pytest.raises(SystemExit) as exc_info:
+        runpy.run_path(str(script_path), run_name="__main__")
+    assert exc_info.value.code != 0
+    captured = capsys.readouterr()
+    combined = f"{captured.out}\n{captured.err}"
     assert "--confirm-demo-seed" in combined
 
 
@@ -218,7 +225,10 @@ def test_session_bootstrap_returns_200_when_anonymous_or_cookie_stale_while_refr
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = FastAPI()
+    register_exception_handlers(app)
+    app.include_router(auth_router)
+    initialize_app_services(app)
     client = TestClient(app)
 
     # 1. Anonymous boot -> HTTP 200 {authenticated: false, session: null} (zero 401 noise)
