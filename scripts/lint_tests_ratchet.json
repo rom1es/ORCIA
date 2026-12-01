@@ -1,4 +1,25 @@
 {
+  "coverage_padding_allowlist": [
+    "tests/unit/packs/test_story_31_4_api_helpers_cov.py",
+    "tests/unit/packs/test_story_31_5_closure_views_and_reads_cov.py",
+    "tests/unit/packs/test_story_31_5_rbac_and_helpers_coverage.py",
+    "tests/unit/packs/test_story_31_7_scope_and_pack_queries_cov.py",
+    "tests/unit/test_epic_25_guards_and_helpers_coverage.py",
+    "tests/unit/test_gemini_endpoint_resolver_coverage.py",
+    "tests/unit/test_story_23_5_search_coverage.py",
+    "tests/unit/test_story_26_4b_branches_coverage.py",
+    "tests/unit/test_story_26_6b_security_and_composition_root.py::test_coverage_branches_for_audit_runtime_and_helpers",
+    "tests/unit/test_story_26_6b_security_and_composition_root.py::test_p2_dependencies_edge_branches_for_90_coverage",
+    "tests/unit/test_story_26_8_dbos_lifecycle_coverage.py",
+    "tests/unit/test_story_27_7_locale_bundles_coverage.py",
+    "tests/unit/test_story_29_2_sql_patch_and_evaluator_cov.py",
+    "tests/unit/test_story_29_3_governance_mappers_cov.py",
+    "tests/unit/test_story_29_3_turn_plan_and_preview_cov.py",
+    "tests/unit/test_story_30_3_sql_stores_and_llm_coverage.py",
+    "tests/unit/test_story_30_4_workflows_helpers_coverage.py",
+    "tests/unit/test_story_7_2_triggers_coverage.py"
+  ],
+  "e2e_wait_for_timeout_allowlist": [],
   "fake_sql_engine_files": [],
   "legacy_story_test_files": [
     "tests/evals/test_story_26_10_assistant_golden_evals.py",
@@ -237,6 +258,29 @@
     "tests/unit/test_story_7_2_triggers_and_self_trigger_guard.py",
     "tests/unit/test_story_7_2_triggers_coverage.py",
     "tests/unit/test_story_7_4_post_hoc_audit_and_autonomous_metrics.py"
+  ],
+  "no_assertion_tests_allowlist": [
+    "tests/integration/api/test_story_26_4a_redis_locks_outbox_ddl_postgres18.py::test_alembic_26_4a_upgrade_downgrade_upgrade_reversibility"
+  ],
+  "over_mocked_tests_allowlist": [
+    "tests/unit/packs/test_story_31_4_api_helpers_cov.py::test_api_run_state_lock_and_guard_helpers",
+    "tests/unit/packs/test_story_31_7_scope_and_pack_queries_cov.py::test_packs_router_pg_connectors_none_engine_and_health_dedup",
+    "tests/unit/test_accostage_and_backfill_optimizations.py::test_authorizer_hydrates_broker_via_fingerprint_and_rag_uses_engine_connect",
+    "tests/unit/test_change_password_current_check_and_pg_hydration.py::test_execute_change_password_fallback_to_refresh_cookie",
+    "tests/unit/test_epic_25_guards_and_helpers_coverage.py::test_finops_auth_and_scope_guards_edge_branches",
+    "tests/unit/test_epic_25_guards_and_helpers_coverage.py::test_workspace_datasources_sync_guards_and_reindex_pending",
+    "tests/unit/test_first_boot_reset_guards.py::test_09_reset_rejects_orphan_alembic_tables_and_disabled_triggers",
+    "tests/unit/test_prompt_assembly_cache_and_perf.py::test_load_ontology_governance_service_pg_single_conn_and_shared_context",
+    "tests/unit/test_story_18_2_freshness_sha256_probe_and_codegraph_worker.py::test_execute_codegraph_index_job_async_with_mocked_db_branches",
+    "tests/unit/test_story_25_4_ai_model_delete_and_reindex_empty.py::test_rag_reindex_failed_check_and_exception_recovery",
+    "tests/unit/test_story_26_8_hydration_fallbacks.py::test_api_dbos_wiring_timeouts_and_sql_hydration_fallbacks",
+    "tests/unit/test_story_6_2_budget_circuit_guards.py::test_budget_guard_service_hierarchical_evaluation",
+    "tests/unit/test_story_6_2_finops_accounting_decimal.py::test_finops_accounting_service_methods",
+    "tests/unit/test_story_6_2_finops_accounting_decimal.py::test_finops_dashboard_maps_paused_reason_baseline_flag_and_savings",
+    "tests/unit/test_story_6_4_sql_connector_quotas_unit.py::test_sql_repositories_handle_db_errors_gracefully",
+    "tests/unit/test_workspace_context_and_rag_cache_guards.py::test_get_embedding_port_single_pg18_conn_checkout",
+    "tests/unit/test_workspace_context_and_rag_cache_guards.py::test_workspace_prefetch_and_broker_delete_invalidation",
+    "tests/unit/tooling/test_agent_check_stages_and_edge_cases.py::test_stages_static_impact_full_fuzz_and_bounce_paths"
   ],
   "redundancy_audit_exempt_files": [],
   "unguarded_routes_allowlist": []

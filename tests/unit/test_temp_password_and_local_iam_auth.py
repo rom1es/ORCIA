@@ -36,7 +36,7 @@ def test_validate_password_policy_accepts_strong_passwords() -> None:
         "Abcdefghijk1",  # pragma: allowlist secret
     ]
     for pwd in valid_passwords:
-        validate_password_policy(pwd)
+        assert validate_password_policy(pwd) is None
 
 
 def test_validate_password_policy_rejects_weak_passwords() -> None:

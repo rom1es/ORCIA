@@ -345,29 +345,63 @@ async def test_sql_audit_ledger_list_entries_all_filters() -> None:
     """Verify all WHERE branches (workspace, actor_type, actor_id, run_id, dates, time_windows)."""
     mock_conn = AsyncMock()
     mock_count = MagicMock()
-    mock_count.scalar_one.return_value = 0
+    mock_count.scalar.return_value = 0
     mock_rows = MagicMock()
     mock_rows.mappings.return_value.all.return_value = []
     mock_conn.execute.side_effect = [mock_count, mock_rows] * 3
 
     service = SqlAuditLedgerService()
 
+    workspace_id = str(uuid.uuid4())
+    run_id = str(uuid.uuid4())
+
     # 1. 1H window with dates and specific ids
     p1 = AuditLedgerFilterParams(
-        workspace_id=str(uuid.uuid4()),
+        workspace_id=workspace_id,
         actor_type="AGENT",
         actor_id="amelia",
-        run_id=str(uuid.uuid4()),
+        run_id=run_id,
         time_window="1H",
         date_from="2026-11-01",
         date_to="2026-11-02",
     )
-    await service.list_entries(p1, conn=mock_conn)
+    entries1, total1 = await service.list_entries(p1, conn=mock_conn)
+    assert (entries1, total1) == ([], 0)
 
     # 2. 7D window
     p2 = AuditLedgerFilterParams(time_window="7D")
-    await service.list_entries(p2, conn=mock_conn)
+    entries2, total2 = await service.list_entries(p2, conn=mock_conn)
+    assert (entries2, total2) == ([], 0)
 
     # 3. 30D window
     p3 = AuditLedgerFilterParams(time_window="30D")
-    await service.list_entries(p3, conn=mock_conn)
+    entries3, total3 = await service.list_entries(p3, conn=mock_conn)
+    assert (entries3, total3) == ([], 0)
+
+    assert mock_conn.execute.call_count == 6
+    calls = mock_conn.execute.call_args_list
+
+    for idx in (0, 1):
+        sql_text = str(calls[idx].args[0])
+        bound = calls[idx].args[1]
+        assert "workspace_id = CAST(:workspace_id AS uuid)" in sql_text
+        assert "actor_type = :actor_type" in sql_text
+        assert "actor_id = :actor_id" in sql_text
+        assert "run_id = CAST(:run_id AS uuid)" in sql_text
+        assert "created_at >= NOW() - INTERVAL '1 hour'" in sql_text
+        assert "created_at >= CAST(:date_from AS timestamptz)" in sql_text
+        assert "created_at <= CAST(:date_to AS timestamptz)" in sql_text
+        assert bound["workspace_id"] == workspace_id
+        assert bound["actor_type"] == "AGENT"
+        assert bound["actor_id"] == "amelia"
+        assert bound["run_id"] == run_id
+        assert bound["date_from"] == "2026-11-01"
+        assert bound["date_to"] == "2026-11-02"
+
+    for idx in (2, 3):
+        sql_text = str(calls[idx].args[0])
+        assert "created_at >= NOW() - INTERVAL '7 days'" in sql_text
+
+    for idx in (4, 5):
+        sql_text = str(calls[idx].args[0])
+        assert "created_at >= NOW() - INTERVAL '30 days'" in sql_text

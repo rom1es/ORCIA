@@ -108,18 +108,42 @@ def test_ssrf_guard_blocks_cloud_metadata_and_link_local_ips() -> None:
 
 def test_ssrf_guard_allows_safe_remote_and_local_endpoints() -> None:
     # Commercial HTTPS APIs
-    validate_safe_llm_endpoint_url("https://api.anthropic.com/v1")
-    validate_safe_llm_endpoint_url("https://api.openai.com/v1")
-    validate_safe_llm_endpoint_url("https://generativelanguage.googleapis.com/v1beta")
+    assert (
+        validate_safe_llm_endpoint_url("https://api.anthropic.com/v1")
+        == "https://api.anthropic.com/v1"
+    )
+    assert (
+        validate_safe_llm_endpoint_url("https://api.openai.com/v1")
+        == "https://api.openai.com/v1"
+    )
+    assert (
+        validate_safe_llm_endpoint_url("https://generativelanguage.googleapis.com/v1beta")
+        == "https://generativelanguage.googleapis.com/v1beta"
+    )
 
     # Localhost & Loopback
-    validate_safe_llm_endpoint_url("http://localhost:11434/v1")
-    validate_safe_llm_endpoint_url("http://127.0.0.1:11434/v1")
-    validate_safe_llm_endpoint_url("http://[::1]:11434/v1")
+    assert (
+        validate_safe_llm_endpoint_url("http://localhost:11434/v1")
+        == "http://localhost:11434/v1"
+    )
+    assert (
+        validate_safe_llm_endpoint_url("http://127.0.0.1:11434/v1")
+        == "http://127.0.0.1:11434/v1"
+    )
+    assert (
+        validate_safe_llm_endpoint_url("http://[::1]:11434/v1")
+        == "http://[::1]:11434/v1"
+    )
 
     # Internal enterprise domains
-    validate_safe_llm_endpoint_url("http://ollama.internal:11434/v1")
-    validate_safe_llm_endpoint_url("http://vllm.local:8000/v1")
+    assert (
+        validate_safe_llm_endpoint_url("http://ollama.internal:11434/v1")
+        == "http://ollama.internal:11434/v1"
+    )
+    assert (
+        validate_safe_llm_endpoint_url("http://vllm.local:8000/v1")
+        == "http://vllm.local:8000/v1"
+    )
 
 
 def test_ai_models_hub_service_crud_and_secret_redaction() -> None:

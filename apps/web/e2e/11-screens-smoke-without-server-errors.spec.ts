@@ -43,7 +43,7 @@ test.describe("TEST-06 · 11 — Écrans Configuration, Ontologie, Catalogue, Ac
         timeout: 30000,
       });
       await page.waitForLoadState("load");
-      await page.waitForTimeout(250);
+      await page.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       await expectZeroVisibleErrorBanners(page);
       await assertNoHorizontalOverflow(page, route);
       await assertNoZoneHorizontalTruncation(page, route);
@@ -95,7 +95,7 @@ test.describe("TEST-06 · 11 — Écrans Configuration, Ontologie, Catalogue, Ac
       await eyeBtn.click();
       await expect(pwdInput).toHaveAttribute("type", "password");
       await anonPage.waitForLoadState("load");
-      await anonPage.waitForTimeout(250);
+      await anonPage.evaluate(() => new Promise<void>((resolve) => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
       await expectZeroVisibleErrorBanners(anonPage);
       await assertNoHorizontalOverflow(anonPage, "/login");
       await assertZeroBulletPlaceholders(anonPage, "/login");
