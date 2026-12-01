@@ -1,53 +1,20 @@
-"""Shared PG18 ephemeral container and vertical test helpers for Story 26.4b."""
+"""Shared PG18 topology and vertical test helpers for Story 26.4b."""
 
 from __future__ import annotations
 
-import os
-import subprocess
-from collections.abc import Iterator
 from pathlib import Path
-from urllib.parse import quote_plus
 
 import pytest
 from httpx import AsyncClient
-from testcontainers.postgres import PostgresContainer
-
-os.environ["TESTCONTAINERS_RYUK_DISABLED"] = "true"
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DB_NAME = "orcia_story_26_4b"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_26_4b_pw"  # pragma: allowlist secret
 
 
-@pytest.fixture(scope="module")
-def pg18_db_url() -> Iterator[str]:
-    """Spin up an ephemeral PostgreSQL 18 (`pgvector:pg18`) container upgraded to head."""
-    with PostgresContainer(
-        "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-    ) as pg:
-        pg_url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        env = {
-            "PATH": "/usr/bin:/bin",
-            "DATABASE_URL": pg_url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        subprocess.run(
-            [
-                str(REPO_ROOT / ".venv/bin/alembic"),
-                "-c",
-                "infra/migrations/alembic.ini",
-                "upgrade",
-                "head",
-            ],
-            cwd=REPO_ROOT,
-            env=env,
-            check=True,
-        )
-        yield pg_url
+@pytest.fixture
+def pg18_db_url(isolated_worker_pg18_env: SharedIntegrationTopology) -> str:
+    """Return worker-isolated PG18 async URL from `SharedIntegrationTopology`."""
+    return isolated_worker_pg18_env.async_database_url
 
 
 def configure_pg18_test_env(monkeypatch: pytest.MonkeyPatch, pg18_db_url: str) -> None:

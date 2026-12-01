@@ -5,6 +5,7 @@ from __future__ import annotations
 import pytest
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 from tests.integration.api._story_29_2_pg18_boot import (
     boot_real_app_pg18,
     setup_org_and_users_pg18,
@@ -16,10 +17,11 @@ from orcia_kernel.ids import new_uuid7_str
 @pytest.mark.asyncio
 async def test_story_29_2_patch_workspace_and_confidential_isolation_pg18(
     monkeypatch: pytest.MonkeyPatch,
+    isolated_worker_pg18_env: SharedIntegrationTopology,
 ) -> None:
     """Real PG18 Composition Root: TEAM_LEAD PATCH, isolation, promotions & CC sync."""
     async with (
-        boot_real_app_pg18(monkeypatch) as (app, engine),
+        boot_real_app_pg18(monkeypatch, isolated_worker_pg18_env) as (app, engine),
         AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client,
     ):
         ctx = await setup_org_and_users_pg18(client)

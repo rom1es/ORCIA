@@ -1,14 +1,10 @@
-"""Container & topology fixtures for Story 30.3 PG18 + Redis tests (`<= 140 L`)."""
+"""Shared topology & seed fixtures for Story 30.3 PG18 + Redis tests (`<= 140 L`)."""
 
 from __future__ import annotations
 
 import importlib.util
-import os
-import shutil
 import sys
 import tempfile
-import time
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -16,11 +12,8 @@ from uuid import UUID
 import pytest
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncEngine
-from testcontainers.core.container import DockerContainer
-from testcontainers.core.waiting_utils import wait_for_logs
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 from uuid_utils import uuid7
-
-os.environ["TESTCONTAINERS_RYUK_DISABLED"] = "true"
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 SEEDED_WS_ID = "0192c4e0-0000-7000-8000-000000000201"
@@ -44,38 +37,15 @@ def load_reset_script() -> Any:
     return mod
 
 
-@pytest.fixture(scope="module")
-def pg18_and_redis74_urls() -> Iterator[tuple[str, str]]:
-    """Spin up ephemeral PostgreSQL 18 (`pgvector:pg18`) and Redis 7.4 containers."""
-    pg_sock_dir = prepare_sock_dir("pg18")
-    rd_sock_dir = prepare_sock_dir("rd74")
-    rd_sock_path = rd_sock_dir / "redis.sock"
-    pg_container = (
-        DockerContainer("pgvector/pgvector:pg18")
-        .with_env("POSTGRES_USER", "orcia")
-        .with_env("POSTGRES_PASSWORD", "orcia_dev_secret")
-        .with_env("POSTGRES_DB", "orcia")
-        .with_volume_mapping(str(pg_sock_dir), "/var/run/postgresql", "rw")
+@pytest.fixture
+def pg18_and_redis74_urls(
+    isolated_worker_pg18_env: SharedIntegrationTopology,
+) -> tuple[str, str]:
+    """Return worker-isolated PG18 async URL and Redis URL from `SharedIntegrationTopology`."""
+    return (
+        isolated_worker_pg18_env.async_database_url,
+        isolated_worker_pg18_env.redis_url,
     )
-    redis_container = (
-        DockerContainer("redis:7.4.2-alpine")
-        .with_volume_mapping(str(rd_sock_dir), "/sock", "rw")
-        .with_command("redis-server --unixsocket /sock/redis.sock --unixsocketperm 777 --port 6379")
-    )
-    try:
-        with pg_container as pg, redis_container as rc:
-            wait_for_logs(pg, "database system is ready to accept connections", timeout=30)
-            wait_for_logs(rc, "Ready to accept connections", timeout=20)
-            for _ in range(40):
-                if (pg_sock_dir / ".s.PGSQL.5432").exists() and rd_sock_path.exists():
-                    break
-                time.sleep(0.15)
-            pg_auth = "orcia:orcia_dev_secret"  # pragma: allowlist secret
-            pg_url = f"postgresql+asyncpg://{pg_auth}@/orcia?host={pg_sock_dir}"
-            yield pg_url, f"unix://{rd_sock_path}"
-    finally:
-        shutil.rmtree(pg_sock_dir, ignore_errors=True)
-        shutil.rmtree(rd_sock_dir, ignore_errors=True)
 
 
 async def seed_story_30_3_topology(engine: AsyncEngine) -> None:

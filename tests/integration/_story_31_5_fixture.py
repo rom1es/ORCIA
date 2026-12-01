@@ -4,61 +4,26 @@ from __future__ import annotations
 
 import hashlib
 import json
-import shutil
-import tempfile
-import time
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 import sqlalchemy as sa
-from testcontainers.core.container import DockerContainer
-from testcontainers.core.waiting_utils import wait_for_logs
-from tests.integration._story_31_4_pack_fixture import run_alembic_head
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 from uuid_utils import uuid7
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
 
-@pytest.fixture(scope="module")
-def pg18_and_seaweed_urls_315() -> Iterator[tuple[str, str]]:
-    """Start ephemeral PG18 (`/tmp` Unix socket) + SeaweedFS S3 (`4.17`)."""
-    sock_dir = Path(tempfile.mkdtemp(prefix="orcia_31_5_pg18_"))
-    sock_dir.chmod(0o777)
-    pg_box = (
-        DockerContainer("pgvector/pgvector:pg18")
-        .with_env("POSTGRES_USER", "orcia")
-        .with_env("POSTGRES_PASSWORD", "orcia_dev_secret")
-        .with_env("POSTGRES_DB", "orcia")
-        .with_volume_mapping(str(sock_dir), "/var/run/postgresql", "rw")
+@pytest.fixture
+def pg18_and_seaweed_urls_315(
+    isolated_worker_pg18_env: SharedIntegrationTopology,
+) -> tuple[str, str]:
+    """Return worker-isolated PG18 async URL and SeaweedFS S3 URL from shared topology."""
+    return (
+        isolated_worker_pg18_env.async_database_url,
+        isolated_worker_pg18_env.s3_endpoint_url,
     )
-    s3_box = (
-        DockerContainer("chrislusf/seaweedfs:4.17")
-        .with_command("server -s3 -s3.port=9000 -ip.bind=0.0.0.0 -dir=/tmp")
-        .with_env("AWS_ACCESS_KEY_ID", "orcia_seaweed")
-        .with_env("AWS_SECRET_ACCESS_KEY", "orcia_seaweed_secret")  # pragma: allowlist secret
-        .with_exposed_ports(9000)
-    )
-    try:
-        with pg_box as pg, s3_box as s3:
-            for _ in range(150):
-                out_b, err_b = pg.get_logs()
-                logs = (out_b + err_b).decode("utf-8", errors="ignore")
-                if (
-                    logs.count("database system is ready to accept connections") >= 2
-                    and (sock_dir / ".s.PGSQL.5432").exists()
-                ):
-                    break
-                time.sleep(0.2)
-            wait_for_logs(s3, "Start Seaweed S3 API Server", timeout=30)
-            s3_url = f"http://127.0.0.1:{int(s3.get_exposed_port(9000))}"
-            pg_auth = "orcia:orcia_dev_secret"  # pragma: allowlist secret
-            pg_url = f"postgresql+asyncpg://{pg_auth}@/orcia?host={sock_dir}"
-            run_alembic_head(pg_url)
-            yield pg_url, s3_url
-    finally:
-        shutil.rmtree(sock_dir, ignore_errors=True)
 
 
 async def seed_story_31_5_entities(

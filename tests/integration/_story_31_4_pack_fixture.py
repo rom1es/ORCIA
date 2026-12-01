@@ -4,20 +4,16 @@ from __future__ import annotations
 
 import io
 import os
-import shutil
 import subprocess
 import sys
-import tempfile
-import time
 import zipfile
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
 import pytest
 import sqlalchemy as sa
 import yaml
-from testcontainers.core.container import DockerContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -38,35 +34,10 @@ def run_alembic_head(pg_url: str) -> None:
     )
 
 
-@pytest.fixture(scope="module")
-def pg18_url() -> Iterator[str]:
-    """Start ephemeral PG18 (`/tmp` Unix socket) and run Alembic migrations."""
-    sock_dir = Path(tempfile.mkdtemp(prefix="orcia_31_4_pg18_"))
-    sock_dir.chmod(0o777)
-    pg_box = (
-        DockerContainer("pgvector/pgvector:pg18")
-        .with_env("POSTGRES_USER", "orcia")
-        .with_env("POSTGRES_PASSWORD", "orcia_dev_secret")
-        .with_env("POSTGRES_DB", "orcia")
-        .with_volume_mapping(str(sock_dir), "/var/run/postgresql", "rw")
-    )
-    try:
-        with pg_box as pg:
-            for _ in range(150):
-                out_b, err_b = pg.get_logs()
-                logs = (out_b + err_b).decode("utf-8", errors="ignore")
-                if (
-                    logs.count("database system is ready to accept connections") >= 2
-                    and (sock_dir / ".s.PGSQL.5432").exists()
-                ):
-                    break
-                time.sleep(0.2)
-            pg_auth = "orcia:orcia_dev_secret"  # pragma: allowlist secret
-            pg_url = f"postgresql+asyncpg://{pg_auth}@/orcia?host={sock_dir}"
-            run_alembic_head(pg_url)
-            yield pg_url
-    finally:
-        shutil.rmtree(sock_dir, ignore_errors=True)
+@pytest.fixture
+def pg18_url(isolated_worker_pg18_env: SharedIntegrationTopology) -> str:
+    """Return worker-isolated PG18 async URL from `SharedIntegrationTopology`."""
+    return isolated_worker_pg18_env.async_database_url
 
 
 def build_slot_pack_zip(

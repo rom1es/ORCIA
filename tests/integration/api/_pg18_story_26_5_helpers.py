@@ -1,74 +1,36 @@
-"""Shared PG18 + Redis testcontainers & seed helpers for Story 26.5 (`create_app()`)."""
+"""Shared PG18 + Redis topology & seed helpers for Story 26.5 (`create_app()`)."""
 
 from __future__ import annotations
 
 import json
-import os
-import subprocess
-import sys
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote_plus
 
 import pytest
 import pytest_asyncio
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine
-
-try:
-    from testcontainers.community.postgres import PostgresContainer
-except ImportError:
-    from testcontainers.postgres import PostgresContainer
-try:
-    from testcontainers.community.redis import RedisContainer
-except ImportError:
-    from testcontainers.redis import RedisContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 from orcia_api.main import create_app
 from orcia_core.testing.cassette_llm import DeterministicCassetteEmbedding
 from orcia_kernel.ids import new_uuid7_str
 
-os.environ["TESTCONTAINERS_RYUK_DISABLED"] = "true"
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DB_NAME = "orcia_story_26_5"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_story_26_5_pw"  # pragma: allowlist secret
 
 
-@pytest.fixture(scope="module")
-def pg_and_redis_urls() -> Iterator[tuple[str, str]]:
-    """Spin up ephemeral `pgvector/pgvector:pg18` upgraded to head + `redis:7.4.2-alpine`."""
-    with (
-        PostgresContainer(
-            "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-        ) as pg,
-        RedisContainer("redis:7.4.2-alpine") as redis_c,
-    ):
-        pg_url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        redis_url = f"redis://127.0.0.1:{redis_c.get_exposed_port(6379)}/0"
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
-            "DATABASE_URL": pg_url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        alembic_bin = str(Path(sys.executable).with_name("alembic"))
-        res = subprocess.run(
-            [alembic_bin, "-c", "infra/migrations/alembic.ini", "upgrade", "head"],
-            cwd=REPO_ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-        )
-        if res.returncode != 0:
-            raise RuntimeError(f"Alembic upgrade head failed:\n{res.stdout}\n{res.stderr}")
-        yield pg_url, redis_url
+@pytest.fixture
+def pg_and_redis_urls(
+    isolated_worker_pg18_env: SharedIntegrationTopology,
+) -> tuple[str, str]:
+    """Return worker-isolated PG18 async URL and Redis URL from `SharedIntegrationTopology`."""
+    return (
+        isolated_worker_pg18_env.async_database_url,
+        isolated_worker_pg18_env.redis_url,
+    )
 
 
 @pytest_asyncio.fixture

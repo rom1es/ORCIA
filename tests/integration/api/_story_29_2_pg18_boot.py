@@ -2,54 +2,41 @@
 
 from __future__ import annotations
 
-import asyncio
+import os
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from pathlib import Path
 
 import pytest
 from httpx import AsyncClient
-from testcontainers.postgres import PostgresContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 from orcia_api.main import create_app
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
-def _to_async_pg_url(sync_url: str) -> str:
-    if sync_url.startswith("postgresql+psycopg2://"):
-        return sync_url.replace("postgresql+psycopg2://", "postgresql+asyncpg://", 1)
-    if sync_url.startswith("postgresql://"):
-        return sync_url.replace("postgresql://", "postgresql+asyncpg://", 1)
-    return sync_url
-
-
 @asynccontextmanager
 async def boot_real_app_pg18(
     monkeypatch: pytest.MonkeyPatch,
+    isolated_worker_pg18_env: SharedIntegrationTopology | None = None,
 ) -> AsyncIterator[tuple[object, object]]:
-    """Boot real `create_app()` against ephemeral PG18 with Alembic `upgrade head`."""
-    with PostgresContainer("pgvector/pgvector:pg18") as pg:
-        sync_url = pg.get_connection_url()
-        async_url = _to_async_pg_url(sync_url)
-        monkeypatch.setenv("DATABASE_URL", async_url)
-        monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
-        monkeypatch.setenv("ORCIA_ENABLE_PG_SESSION_MAKER", "1")
-        monkeypatch.setenv("ORCIA_ENV", "e2e")
-        monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-        monkeypatch.delenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", raising=False)
+    """Boot real `create_app()` against worker-isolated PG18 `SharedIntegrationTopology`."""
+    async_url = (
+        isolated_worker_pg18_env.async_database_url
+        if isolated_worker_pg18_env is not None
+        else os.environ["DATABASE_URL"]
+    )
+    monkeypatch.setenv("DATABASE_URL", async_url)
+    monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
+    monkeypatch.setenv("ORCIA_ENABLE_PG_SESSION_MAKER", "1")
+    monkeypatch.setenv("ORCIA_ENV", "e2e")
+    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
+    monkeypatch.delenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", raising=False)
 
-        from alembic import command
-        from alembic.config import Config
-
-        cfg = Config(str(REPO_ROOT / "infra" / "migrations" / "alembic.ini"))
-        cfg.set_main_option("script_location", str(REPO_ROOT / "infra" / "migrations"))
-        cfg.set_main_option("sqlalchemy.url", sync_url)
-        await asyncio.to_thread(command.upgrade, cfg, "head")
-
-        app = create_app()
-        async with app.router.lifespan_context(app):
-            yield app, app.state.db_engine
+    app = create_app()
+    async with app.router.lifespan_context(app):
+        yield app, app.state.db_engine
 
 
 async def setup_org_and_users_pg18(client: AsyncClient) -> dict[str, str]:
