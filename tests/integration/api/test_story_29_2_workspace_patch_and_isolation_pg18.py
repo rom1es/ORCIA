@@ -20,7 +20,6 @@ from orcia_api.routers._personal_workspace_sync import (
 from orcia_core.kernel.errors import ScopeAccessDeniedError
 from orcia_core.permissions import UserIdentity
 from orcia_core.storage.entity_delete_tx import delete_entity_guarded_tx
-from orcia_core.workflows import SqlVsmDefinitionsV2Store
 from orcia_kernel.ids import new_uuid7_str
 
 
@@ -496,18 +495,13 @@ async def test_destructive_delete_routes_entity_tx_and_personal_sync_pg18(
         r_wf2 = await client.delete(f"/api/v1/workflows/v2/{wf_id_2}", headers=admin_hdrs)
         assert r_wf2.status_code == 200
 
-        if getattr(app.state, "vsm_v2_sql_store", None) is None:  # type: ignore[arg-type]
-            app.state.vsm_v2_sql_store = SqlVsmDefinitionsV2Store(  # type: ignore[attr-defined]
-                strict_sql=True
-            )
-        vsm_mem = app.state.vsm_v2_sql_store._memory_fallback  # type: ignore[attr-defined]
-        vsm_mem[vsm_id] = {"id": vsm_id}
         r_vsm_ok = await client.delete(
             f"/api/v1/vsm/{vsm_id}",
             params={"unlink_from_draft_packs": "true"},
             headers=admin_hdrs,
         )
-        assert r_vsm_ok.status_code == 200 and vsm_id not in vsm_mem
+        assert r_vsm_ok.status_code == 200
+        assert len(r_vsm_ok.json()["unlinked_draft_packs"]) == 1
 
         # entity_delete_tx PG18: DNA_MECHANISM ownership + ONTOLOGY_CONCEPT child guard & async cb
         with pytest.raises(ScopeAccessDeniedError):

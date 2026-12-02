@@ -190,7 +190,7 @@ async def test_story_10_4_folders_shares_and_redis_turn_lock_pg18_redis(
         acquired_by_yanis = r_client.set(lock_key, peer_id, nx=True, ex=60)
         assert acquired_by_yanis is True
 
-        # Concurrent attempt by Hélène while Yanis's turn is running must fail (`NX`)
+        # Concurrent attempt by Helene while Yanis's turn is running must fail (`NX`)
         acquired_by_helene = r_client.set(lock_key, owner_id, nx=True, ex=60)
         assert acquired_by_helene is None
         assert int(r_client.ttl(lock_key)) > 0

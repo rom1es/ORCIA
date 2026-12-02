@@ -1,7 +1,7 @@
-"""TEST-07 — Intégration verticale HTTP → FastAPI → PostgreSQL 18 (`AD-17` couche 2, garde-fou n°2).
+"""TEST-07 -- Vertical HTTP -> FastAPI -> PostgreSQL 18 integration (AD-17 Layer 2, guard #2).
 
-Chaque test sollicite la route FastAPI (`AsyncClient` + `ASGITransport`) **et** vérifie par un
-`SELECT` sur un vrai PostgreSQL 18 (`SharedIntegrationTopology`) que l'état est persisté.
+Each test exercises the FastAPI route (`AsyncClient` + `ASGITransport`) **and** verifies via a
+`SELECT` against real PostgreSQL 18 (`SharedIntegrationTopology`) that state is persisted.
 Includes Day-0 first-admin bootstrap, local IAM auth, temporary passwords, and logout lifecycle.
 """
 
