@@ -14,13 +14,8 @@ Verifies against a real `pgvector/pgvector:pg18` testcontainer:
 
 from __future__ import annotations
 
-import os
-import subprocess
-import sys
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from decimal import Decimal
-from pathlib import Path
-from urllib.parse import quote_plus
 from uuid import UUID
 
 import pytest
@@ -28,64 +23,21 @@ import pytest_asyncio
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
-
-try:
-    from testcontainers.community.postgres import PostgresContainer
-except ImportError:
-    from testcontainers.postgres import PostgresContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 from orcia_api.dependencies import initialize_app_services
 from orcia_api.main import create_app
 from orcia_kernel.ids import new_uuid7_str
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-DB_NAME = "orcia_story_6_2"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_story_6_2_pw"  # pragma: allowlist secret
-
-
-@pytest.fixture(scope="module")
-def database_url() -> Iterator[str]:
-    with PostgresContainer(
-        "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-    ) as pg:
-        url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
-            "DATABASE_URL": url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        alembic_bin = str(Path(sys.executable).with_name("alembic"))
-        alembic_cmd = [alembic_bin, "-c", "infra/migrations/alembic.ini"]
-        res = subprocess.run(
-            [*alembic_cmd, "upgrade", "head"],
-            cwd=REPO_ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-        )
-        if res.returncode != 0:
-            raise RuntimeError(
-                f"Alembic upgrade head failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
-            )
-        yield url
-
 
 @pytest_asyncio.fixture
 async def app_client(
-    database_url: str,
+    isolated_worker_pg18_env: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> AsyncIterator[AsyncClient]:
-    monkeypatch.setenv("DATABASE_URL", database_url)
-    monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
-    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
+    _ = isolated_worker_pg18_env
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-story-6-2-jwt-secret-0001")
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", "orcia-story-6-2-vault-key-0001")
-    monkeypatch.setenv("ORCIA_ENABLE_PG_SESSION_MAKER", "1")
     monkeypatch.delenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", raising=False)
 
     app = create_app()
@@ -107,11 +59,11 @@ async def app_client(
 
 @pytest.mark.asyncio
 async def test_finops_dashboard_and_scope_budgets_postgres18(
-    database_url: str,
+    isolated_worker_pg18_env: SharedIntegrationTopology,
     app_client: AsyncClient,
 ) -> None:
     """Verify PUT budgets, PUT baselines, and GET dashboard on real PostgreSQL 18."""
-    engine = create_async_engine(database_url)
+    engine = create_async_engine(isolated_worker_pg18_env.async_database_url)
 
     # 1. Configure Global Scope Budget via HTTP API
     budget_payload = {
@@ -197,11 +149,11 @@ async def test_finops_dashboard_and_scope_budgets_postgres18(
 
 @pytest.mark.asyncio
 async def test_finops_run_pause_and_budget_override_postgres18(
-    database_url: str,
+    isolated_worker_pg18_env: SharedIntegrationTopology,
     app_client: AsyncClient,
 ) -> None:
     """Verify processes CTE anti-Cartesian, BU recursive filter, and override + outbox on PG18."""
-    engine = create_async_engine(database_url)
+    engine = create_async_engine(isolated_worker_pg18_env.async_database_url)
 
     run_id = new_uuid7_str()
     step_id = new_uuid7_str()
@@ -420,7 +372,6 @@ async def test_finops_run_pause_and_budget_override_postgres18(
 
 @pytest.mark.asyncio
 async def test_finops_observer_mode_and_idor_forbidden_403(
-    database_url: str,
     app_client: AsyncClient,
 ) -> None:
     """Verify READ_ONLY_OBSERVER -> 403 and unauthorized contributor IDOR -> 403 (`BLOCKING-05`)."""
@@ -459,7 +410,7 @@ async def test_finops_observer_mode_and_idor_forbidden_403(
 
 @pytest.mark.asyncio
 async def test_finops_global_baselines_workspace_isolation_postgres18(
-    database_url: str,
+    isolated_worker_pg18_env: SharedIntegrationTopology,
     app_client: AsyncClient,
 ) -> None:
     """Verify restricted caller on ?scope_type=GLOBAL only sees own baselines (RES-02)."""
@@ -467,7 +418,7 @@ async def test_finops_global_baselines_workspace_isolation_postgres18(
 
     from orcia_core.permissions.models import UserIdentity
 
-    engine = create_async_engine(database_url)
+    engine = create_async_engine(isolated_worker_pg18_env.async_database_url)
     org_a = new_uuid7_str()
     org_b = new_uuid7_str()
     ws_a = new_uuid7_str()

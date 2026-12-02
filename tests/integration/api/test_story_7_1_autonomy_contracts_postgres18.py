@@ -13,71 +13,30 @@ Verifies against real `pgvector/pgvector:pg18` (`AD-17` Layer 2):
 
 from __future__ import annotations
 
-import os
-import subprocess
 import sys
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
-from urllib.parse import quote_plus
 
 import pytest
 import pytest_asyncio
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
-
-try:
-    from testcontainers.community.postgres import PostgresContainer
-except ImportError:
-    from testcontainers.postgres import PostgresContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 from orcia_api.main import create_app
 from orcia_core.kernel.ids import new_uuid7_str
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DB_NAME = "orcia_story_7_1"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_story_7_1_pw"  # pragma: allowlist secret
-
-
-@pytest.fixture(scope="module")
-def pg_url() -> Iterator[str]:
-    with PostgresContainer(
-        "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-    ) as pg:
-        url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
-            "DATABASE_URL": url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        alembic_bin = str(Path(sys.executable).with_name("alembic"))
-        alembic_cmd = [alembic_bin, "-c", "infra/migrations/alembic.ini"]
-        for args in (
-            [*alembic_cmd, "upgrade", "head"],
-            [*alembic_cmd, "downgrade", "20261117_0605"],
-            [*alembic_cmd, "upgrade", "head"],
-        ):
-            res = subprocess.run(args, cwd=REPO_ROOT, env=env, capture_output=True, text=True)
-            if res.returncode != 0:
-                raise RuntimeError(
-                    f"Alembic {args} failed:\nSTDOUT:\n{res.stdout}\nSTDERR:\n{res.stderr}"
-                )
-        yield url
 
 
 @pytest_asyncio.fixture
 async def app_client(
-    pg_url: str, monkeypatch: pytest.MonkeyPatch
+    isolated_worker_pg18_env: SharedIntegrationTopology, monkeypatch: pytest.MonkeyPatch
 ) -> AsyncIterator[tuple[AsyncClient, str]]:
-    monkeypatch.setenv("DATABASE_URL", pg_url)
+    pg_url = isolated_worker_pg18_env.async_database_url
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "0")
-    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
 
     app = create_app()
     async with (

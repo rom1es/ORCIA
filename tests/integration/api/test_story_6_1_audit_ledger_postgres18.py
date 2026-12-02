@@ -17,23 +17,14 @@ Verifies against a real `pgvector/pgvector:pg18` testcontainer:
 from __future__ import annotations
 
 import json
-import os
-import subprocess
-import sys
-from collections.abc import AsyncIterator, Iterator
-from pathlib import Path
-from urllib.parse import quote_plus
+from collections.abc import AsyncIterator
 
 import pytest
 import pytest_asyncio
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
-
-try:
-    from testcontainers.community.postgres import PostgresContainer
-except ImportError:
-    from testcontainers.postgres import PostgresContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 from orcia_api.dependencies import initialize_app_services
 from orcia_api.main import create_app
@@ -41,44 +32,15 @@ from orcia_core.audit_finops._internal.sql_audit_ledger import SqlAuditLedgerSer
 from orcia_core.ports.finops_telemetry import FinopsCostLedgerEntry
 from orcia_kernel.ids import new_uuid7_str
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-DB_NAME = "orcia_story_6_1"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_story_6_1_pw"  # pragma: allowlist secret
-
-
-@pytest.fixture(scope="module")
-def database_url() -> Iterator[str]:
-    with PostgresContainer(
-        "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-    ) as pg:
-        url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
-            "DATABASE_URL": url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        alembic_bin = str(Path(sys.executable).with_name("alembic"))
-        alembic_cmd = [alembic_bin, "-c", "infra/migrations/alembic.ini"]
-        subprocess.run([*alembic_cmd, "upgrade", "head"], cwd=REPO_ROOT, env=env, check=True)
-        yield url
-
 
 @pytest_asyncio.fixture
 async def app_client(
-    database_url: str,
+    isolated_worker_pg18_env: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> AsyncIterator[AsyncClient]:
-    monkeypatch.setenv("DATABASE_URL", database_url)
-    monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
-    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
+    _ = isolated_worker_pg18_env
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-story-6-1-jwt-secret-0001")
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", "orcia-story-6-1-vault-key-0001")
-    monkeypatch.setenv("ORCIA_ENABLE_PG_SESSION_MAKER", "1")
     monkeypatch.delenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", raising=False)
 
     app = create_app()
@@ -99,9 +61,11 @@ async def app_client(
 
 
 @pytest.mark.asyncio
-async def test_audit_ledger_immutability_trigger_postgres18(database_url: str) -> None:
+async def test_audit_ledger_immutability_trigger_postgres18(
+    isolated_worker_pg18_env: SharedIntegrationTopology,
+) -> None:
     """Verify that PostgreSQL 18 trigger prevent_audit_ledger_mutation forbids UPDATE and DELETE."""
-    engine = create_async_engine(database_url)
+    engine = create_async_engine(isolated_worker_pg18_env.async_database_url)
     ledger_service = SqlAuditLedgerService(engine=engine)
 
     entry_id = new_uuid7_str()
@@ -148,11 +112,11 @@ async def test_audit_ledger_immutability_trigger_postgres18(database_url: str) -
 
 @pytest.mark.asyncio
 async def test_audit_ledger_admin_connection_test_persisted_postgres18(
-    database_url: str,
+    isolated_worker_pg18_env: SharedIntegrationTopology,
     app_client: AsyncClient,
 ) -> None:
     """Verify ADMIN_CONNECTION_TEST persists with run_id IS NULL and DEC-SEC-01 scrubbing."""
-    engine = create_async_engine(database_url)
+    engine = create_async_engine(isolated_worker_pg18_env.async_database_url)
     ledger_service = SqlAuditLedgerService(engine=engine)
 
     entry_id = new_uuid7_str()
@@ -209,11 +173,11 @@ async def test_audit_ledger_admin_connection_test_persisted_postgres18(
 
 @pytest.mark.asyncio
 async def test_audit_ledger_run_provenance_and_exports_postgres18(
-    database_url: str,
+    isolated_worker_pg18_env: SharedIntegrationTopology,
     app_client: AsyncClient,
 ) -> None:
     """Verify provenance calculation and sealed JSON/Markdown export against PostgreSQL 18."""
-    engine = create_async_engine(database_url)
+    engine = create_async_engine(isolated_worker_pg18_env.async_database_url)
     ledger_service = SqlAuditLedgerService(engine=engine)
 
     run_id = new_uuid7_str()

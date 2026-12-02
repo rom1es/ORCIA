@@ -5,48 +5,19 @@ from __future__ import annotations
 import os
 import subprocess
 import sys
-from collections.abc import Iterator
 from pathlib import Path
-from urllib.parse import parse_qs, quote_plus, urlparse
+from urllib.parse import parse_qs, urlparse
 
 import pytest
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
-from testcontainers.postgres import PostgresContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 from orcia_core.bootstrap._internal.smtp_otp_delivery import InMemoryOtpEmailSink
 from orcia_core.permissions import TotpManager
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DB_NAME = "orcia_auth_policy_test"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_auth_policy_pw"  # pragma: allowlist secret
-
-
-@pytest.fixture(scope="module")
-def database_url() -> Iterator[str]:
-    with PostgresContainer(
-        "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-    ) as pg:
-        url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
-            "DATABASE_URL": url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        alembic_bin = str(Path(sys.executable).with_name("alembic"))
-        alembic_cmd = [alembic_bin, "-c", "infra/migrations/alembic.ini"]
-        subprocess.run([*alembic_cmd, "upgrade", "head"], cwd=REPO_ROOT, env=env, check=True)
-        subprocess.run(
-            [*alembic_cmd, "downgrade", "20261114_1706"], cwd=REPO_ROOT, env=env, check=True
-        )
-        subprocess.run([*alembic_cmd, "upgrade", "head"], cwd=REPO_ROOT, env=env, check=True)
-        yield url
 
 
 def _build_real_runtime_app(
@@ -56,8 +27,6 @@ def _build_real_runtime_app(
     sink: InMemoryOtpEmailSink | None = None,
 ):
     monkeypatch.setenv("DATABASE_URL", database_url)
-    monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
-    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-test-jwt-secret-key-1234")
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", "orcia-test-vault-secret-key-1234")
     monkeypatch.setenv("ORCIA_ENABLE_PG_SESSION_MAKER", "1")
@@ -79,9 +48,10 @@ def _build_real_runtime_app(
 
 @pytest.mark.asyncio
 async def test_exclusive_auth_modes_2fa_and_runtime_isolation_postgres18(
-    database_url: str,
+    isolated_worker_pg18_env: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    database_url = isolated_worker_pg18_env.async_database_url
     engine = create_async_engine(database_url)
     try:
         async with engine.begin() as conn:
