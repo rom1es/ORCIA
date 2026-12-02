@@ -4,19 +4,15 @@ from __future__ import annotations
 
 import hashlib
 import os
-import shutil
 import subprocess
 import sys
-import tempfile
-import time
-from collections.abc import Iterator
 from pathlib import Path
 from uuid import UUID
 
 import pytest
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
-from testcontainers.core.container import DockerContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 from uuid_utils import uuid7
 
 from orcia_core.packs import (
@@ -30,14 +26,7 @@ from orcia_core.packs import (
     SqlPackBundleV2Repository,
 )
 
-os.environ["TESTCONTAINERS_RYUK_DISABLED"] = "true"
 REPO_ROOT = Path(__file__).resolve().parents[3]
-
-
-def _prepare_tmp_sock_dir() -> Path:
-    target = Path(tempfile.mkdtemp(prefix="orcia_31_1_pg18_"))
-    target.chmod(0o777)
-    return target
 
 
 def _run_alembic(pg_url: str, *args: str) -> None:
@@ -54,36 +43,6 @@ def _run_alembic(pg_url: str, *args: str) -> None:
         env=env,
         check=True,
     )
-
-
-@pytest.fixture(scope="module")
-def pg18_url() -> Iterator[str]:
-    """Start ephemeral PG18 over a `/tmp` Unix socket and run `alembic upgrade head`."""
-    sock_dir = _prepare_tmp_sock_dir()
-    pg_box = (
-        DockerContainer("pgvector/pgvector:pg18")
-        .with_env("POSTGRES_USER", "orcia")
-        .with_env("POSTGRES_PASSWORD", "orcia_dev_secret")
-        .with_env("POSTGRES_DB", "orcia")
-        .with_volume_mapping(str(sock_dir), "/var/run/postgresql", "rw")
-    )
-    try:
-        with pg_box as pg:
-            for _ in range(150):
-                stdout_b, stderr_b = pg.get_logs()
-                logs = (stdout_b + stderr_b).decode("utf-8", errors="ignore")
-                if (
-                    logs.count("database system is ready to accept connections") >= 2
-                    and (sock_dir / ".s.PGSQL.5432").exists()
-                ):
-                    break
-                time.sleep(0.2)
-            pg_auth = "orcia:orcia_dev_secret"  # pragma: allowlist secret
-            url = f"postgresql+asyncpg://{pg_auth}@/orcia?host={sock_dir}"
-            _run_alembic(url, "upgrade", "head")
-            yield url
-    finally:
-        shutil.rmtree(sock_dir, ignore_errors=True)
 
 
 async def _seed_workspaces(engine: AsyncEngine) -> tuple[str, str]:
@@ -146,8 +105,11 @@ def _make_bundle(
 
 
 @pytest.mark.asyncio
-async def test_story_31_1_pg18_migration_constraints_repo_and_downgrade(pg18_url: str) -> None:
+async def test_story_31_1_pg18_migration_constraints_repo_and_downgrade(
+    isolated_worker_pg18_env: SharedIntegrationTopology,
+) -> None:
     """Verify 20261126_311 DDL constraints, triggers, repo CRUD, and clean downgrade/upgrade."""
+    pg18_url = isolated_worker_pg18_env.async_database_url
     engine = create_async_engine(pg18_url)
     try:
         async with engine.connect() as conn:

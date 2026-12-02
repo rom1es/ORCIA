@@ -2,66 +2,26 @@
 
 from __future__ import annotations
 
-import os
-import subprocess
-import sys
-from collections.abc import Iterator
 from pathlib import Path
-from urllib.parse import quote_plus
 from uuid import UUID
 
 import pytest
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
-from testcontainers.postgres import PostgresContainer
-from testcontainers.redis import RedisContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DB_NAME = "orcia_comp_root_zero_ram"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_comp_root_zero_ram_pw"  # pragma: allowlist secret
-
-
-@pytest.fixture(scope="module")
-def infra_urls() -> Iterator[tuple[str, str]]:
-    """Start ephemeral PostgreSQL 18 + pgvector and Redis 7.4 containers migrated to head."""
-    with (
-        PostgresContainer(
-            "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-        ) as pg,
-        RedisContainer("redis:7.4.2-alpine") as redis_box,
-    ):
-        pg_url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        redis_host = redis_box.get_container_host_ip()
-        redis_port = int(redis_box.get_exposed_port(6379))
-        redis_url = f"redis://{redis_host}:{redis_port}/0"
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
-            "DATABASE_URL": pg_url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        alembic_bin = str(Path(sys.executable).with_name("alembic"))
-        subprocess.run(
-            [alembic_bin, "-c", "infra/migrations/alembic.ini", "upgrade", "head"],
-            cwd=REPO_ROOT,
-            env=env,
-            check=True,
-        )
-        yield pg_url, redis_url
 
 
 @pytest.mark.asyncio
 async def test_real_composition_root_persists_all_critical_flows_without_ram_silos(
-    infra_urls: tuple[str, str],
+    isolated_worker_pg18_env: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Boot `create_app()` via lifespan without overrides or `app.state` tampering."""
-    pg_url, redis_url = infra_urls
+    pg_url = isolated_worker_pg18_env.async_database_url
+    redis_url = isolated_worker_pg18_env.redis_url
     monkeypatch.setenv("DATABASE_URL", pg_url)
     monkeypatch.setenv("REDIS_URL", redis_url)
     monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))

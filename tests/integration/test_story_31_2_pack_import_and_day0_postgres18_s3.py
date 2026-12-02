@@ -5,14 +5,8 @@ from __future__ import annotations
 import base64
 import importlib.util
 import io
-import os
-import shutil
-import subprocess
 import sys
-import tempfile
-import time
 import zipfile
-from collections.abc import Iterator
 from pathlib import Path
 from uuid import UUID
 
@@ -21,68 +15,10 @@ import sqlalchemy as sa
 import yaml
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
-from testcontainers.core.container import DockerContainer
-from testcontainers.core.waiting_utils import wait_for_logs
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 from uuid_utils import uuid7
 
-os.environ["TESTCONTAINERS_RYUK_DISABLED"] = "true"
 REPO_ROOT = Path(__file__).resolve().parents[2]
-
-
-def _run_alembic_head(pg_url: str) -> None:
-    alembic_bin = str(Path(sys.executable).with_name("alembic"))
-    env = {
-        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-        "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
-        "DATABASE_URL": pg_url,
-        "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-    }
-    subprocess.run(
-        [alembic_bin, "-c", "infra/migrations/alembic.ini", "upgrade", "head"],
-        cwd=REPO_ROOT,
-        env=env,
-        check=True,
-    )
-
-
-@pytest.fixture(scope="module")
-def pg18_and_seaweed_urls() -> Iterator[tuple[str, str]]:
-    """Start ephemeral PG18 (`/tmp` Unix socket) + SeaweedFS S3 (`chrislusf/seaweedfs:4.17`)."""
-    sock_dir = Path(tempfile.mkdtemp(prefix="orcia_31_2_pg18_"))
-    sock_dir.chmod(0o777)
-    pg_box = (
-        DockerContainer("pgvector/pgvector:pg18")
-        .with_env("POSTGRES_USER", "orcia")
-        .with_env("POSTGRES_PASSWORD", "orcia_dev_secret")
-        .with_env("POSTGRES_DB", "orcia")
-        .with_volume_mapping(str(sock_dir), "/var/run/postgresql", "rw")
-    )
-    s3_box = (
-        DockerContainer("chrislusf/seaweedfs:4.17")
-        .with_command("server -s3 -s3.port=9000 -ip.bind=0.0.0.0 -dir=/tmp")
-        .with_env("AWS_ACCESS_KEY_ID", "orcia_seaweed")
-        .with_env("AWS_SECRET_ACCESS_KEY", "orcia_seaweed_secret")  # pragma: allowlist secret
-        .with_exposed_ports(9000)
-    )
-    try:
-        with pg_box as pg, s3_box as s3:
-            for _ in range(150):
-                out_b, err_b = pg.get_logs()
-                logs = (out_b + err_b).decode("utf-8", errors="ignore")
-                if (
-                    logs.count("database system is ready to accept connections") >= 2
-                    and (sock_dir / ".s.PGSQL.5432").exists()
-                ):
-                    break
-                time.sleep(0.2)
-            wait_for_logs(s3, "Start Seaweed S3 API Server", timeout=30)
-            s3_url = f"http://127.0.0.1:{int(s3.get_exposed_port(9000))}"
-            pg_auth = "orcia:orcia_dev_secret"  # pragma: allowlist secret
-            pg_url = f"postgresql+asyncpg://{pg_auth}@/orcia?host={sock_dir}"
-            _run_alembic_head(pg_url)
-            yield pg_url, s3_url
-    finally:
-        shutil.rmtree(sock_dir, ignore_errors=True)
 
 
 def _build_pack_zip(
@@ -128,10 +64,11 @@ def _build_pack_zip(
 
 @pytest.mark.asyncio
 async def test_story_31_2_day0_seed_import_cas_conflict_and_delete_postgres18_s3(
-    pg18_and_seaweed_urls: tuple[str, str], monkeypatch: pytest.MonkeyPatch
+    isolated_worker_pg18_env: SharedIntegrationTopology, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """Verify Day-0 boot seeding, HTTP->PG18+SeaweedFS import, 409 conflicts, delete & reset."""
-    pg_url, s3_url = pg18_and_seaweed_urls
+    pg_url = isolated_worker_pg18_env.async_database_url
+    s3_url = isolated_worker_pg18_env.s3_endpoint_url
     monkeypatch.setenv("DATABASE_URL", pg_url)
     monkeypatch.setenv("S3_ENDPOINT_URL", s3_url)
     monkeypatch.setenv("ORCIA_ENV", "local")
