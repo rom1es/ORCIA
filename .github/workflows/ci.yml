@@ -172,7 +172,8 @@ jobs:
           .venv/bin/python -m scripts.agent_check_lib.coverage_gate \
             --xml coverage-combined.xml \
             --mode enforce \
-            --enforce-domain auth_iam
+            --enforce-domain auth_iam \
+            --enforce-domain destructive_isolation
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             .venv/bin/python -m diff_cover.diff_cover_tool coverage-combined.xml \
               --compare-branch="origin/${{ github.base_ref }}" \

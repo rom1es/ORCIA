@@ -20,7 +20,10 @@ from scripts.agent_check_lib.runner_exec import CommandResult, emit_check_failur
 COV_SOURCE_DIRS: tuple[str, ...] = ("packages", "apps", "scripts")
 DIFF_COVER_MIN_PERCENT = 85
 TIER1_TARGET_BRANCH_PERCENT = 85.0
-TIER1_DEFAULT_ENFORCED_DOMAINS: frozenset[str] = frozenset({"auth_iam"})
+TIER1_DEFAULT_ENFORCED_DOMAINS: frozenset[str] = frozenset(
+    {"auth_iam", "destructive_isolation"}
+)
+TIER1_ENFORCED_DOMAINS: frozenset[str] = TIER1_DEFAULT_ENFORCED_DOMAINS
 
 TIER1_DOMAIN_SPECS: dict[str, tuple[str, ...]] = {
     "auth_iam": (
@@ -37,6 +40,8 @@ TIER1_DOMAIN_SPECS: dict[str, tuple[str, ...]] = {
         "orcia_api/routers/_workflows_delete_routes.py",
         "orcia_api/routers/_personal_workspace_sync.py",
         "orcia_api/routers/_org_units_",
+        "orcia_core/storage/entity_delete_tx.py",
+        "orcia_core/permissions/_broker_access_channel.py",
         "orcia_core/orchestration/assistant_folders_and_sharing.py",
         "orcia_core/bootstrap/_internal/_sql_org_units_",
         "orcia_core/bootstrap/_internal/sql_org_units_",
@@ -373,7 +378,11 @@ def main(argv: list[str] | None = None) -> int:
         help="Minimum branch coverage percent (default: 85.0).",
     )
     args = parser.parse_args(argv)
-    enforced = frozenset(args.enforce_domain) if args.mode == "enforce" else frozenset()
+    enforced = (
+        frozenset(args.enforce_domain)
+        if args.mode == "enforce" and args.enforce_domain
+        else (TIER1_ENFORCED_DOMAINS if args.mode == "enforce" else frozenset())
+    )
     rc, report = evaluate_tier1_coverage_xml(
         args.xml, enforce_domains=enforced, target_percent=args.target
     )
