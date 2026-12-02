@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 46,
-    "techLeadReportsCount": 280,
+    "techLeadReportsCount": 283,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 65,
@@ -573,9 +573,30 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     {
       "date": "2026-12-01",
       "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-01-story-34-4c-wave1-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 34.4c: PG18 Shared Topology — Root Core, Wiring & Packs (9 Files)"
+    },
+    {
+      "date": "2026-12-01",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-01-story-34-4b-wave1-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 34.4b (PG18 Shared Topology — Overlap Consolidations & ACTION_ITEM-23.5)"
+    },
+    {
+      "date": "2026-12-01",
+      "phaseOrStory": "Ad-hoc",
       "reportFile": "2026-12-01-story-34-4a-wave1-tech-lead-report.md",
       "domain": "General",
       "summary": "Tech Lead Report — Story 34.4a: PG18 Shared Topology (High-Leverage Fixture Helpers)"
+    },
+    {
+      "date": "2026-12-01",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-01-story-34-3c-wave1-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 34.3c: *_cov.py / *_coverage.py Purge Batch 1 (Packs & Epics 29–31)"
     },
     {
       "date": "2026-12-01",

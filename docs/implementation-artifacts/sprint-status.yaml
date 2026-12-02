@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-25-2026 09:10
-last_updated: 12-02-2026 01:01
+last_updated: 12-02-2026 01:38
 project: ORCIA
 project_key: NOKEY
 tracking_system: file-system
@@ -61,11 +61,11 @@ development_status:
   34-3a-mutmut-security-matrix-ssrf-codegraph-hmac: review
   34-3b1-mutmut-inter-story-org-units-apm-and-zero-embedding: review
   34-3b2-mutmut-inter-story-prompts-discovery-and-cognitive: review
-  34-3c-cov-padding-purge-batch-1-packs-and-epics-29-31: backlog
+  34-3c-cov-padding-purge-batch-1-packs-and-epics-29-31: review
   34-3d-cov-padding-purge-batch-2-epics-7-27-and-26-6b: backlog
   34-4a-pg18-shared-topology-fixture-helpers: review
-  34-4b-pg18-shared-topology-overlaps-and-action-item-23-5: backlog # links ACTION_ITEM-23.5
-  34-4c-pg18-shared-topology-root-core-wiring-and-packs: backlog
+  34-4b-pg18-shared-topology-overlaps-and-action-item-23-5: review # links ACTION_ITEM-23.5
+  34-4c-pg18-shared-topology-root-core-wiring-and-packs: review
   34-4d-pg18-shared-topology-root-epics-22-24: backlog
   34-4e-pg18-shared-topology-api-epics-6-7-and-auth: backlog
   34-4f-pg18-shared-topology-api-epics-16-18: backlog
