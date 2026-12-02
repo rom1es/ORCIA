@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 46,
-    "techLeadReportsCount": 277,
+    "techLeadReportsCount": 280,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 65,
@@ -576,6 +576,27 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-01-story-34-4a-wave1-tech-lead-report.md",
       "domain": "General",
       "summary": "Tech Lead Report — Story 34.4a: PG18 Shared Topology (High-Leverage Fixture Helpers)"
+    },
+    {
+      "date": "2026-12-01",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-01-story-34-3b2-wave1-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Story 34.3b2 — mutmut-Verified Inter-Story Duplicates Part 2 (Clean Prompt/Drafts, AI Discovery, Cognitive & Sanitizer)"
+    },
+    {
+      "date": "2026-12-01",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-01-story-34-3b1-wave1-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 34.3b1: mutmut-Verified Inter-Story Duplicates Part 1"
+    },
+    {
+      "date": "2026-12-01",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-01-story-34-3a-wave1-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 34.3a (Wave 1 Security Matrix Consolidation)"
     },
     {
       "date": "2026-12-01",
