@@ -1,20 +1,30 @@
-import type { UiAssistantPromptTelemetryRecord } from "@orcia/ui";
-import { useEffect, useMemo, useState } from "react";
+import { useResponsiveBreakpoint, type UiAssistantPromptTelemetryRecord } from "@orcia/ui";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { readAssistantPrefillPrompt } from "../../components/agentsAndSkillsBridgeStore";
 import { usePlatformSetup } from "../../components/platformSetupStore";
+import { clearTransientSpaceState } from "../../components/sessionLastVisitedSpace";
 import { useShellNavigation } from "../../components/ShellContainer";
 import { resolveEffectiveWorkspaceId } from "../../components/shellScopeOptions";
 import { useI18n } from "../../i18n";
 import { isPlatformAdministratorSession, useAuthSessionStore } from "../../stores/authSessionStore";
 import { useSyncManagedAgentsCache } from "../../components/useSyncManagedAgentsCache";
 import { useSourceLineInspector } from "../shared/useSourceLineInspector";
-import { readSavedActiveFolderId, writeSavedActiveFolderId } from "./assistantFoldersAndPrefsStore";
+import {
+  clearSavedActiveConversationId,
+  clearSavedActiveFolderId,
+  SAVED_ASSISTANT_ACTIVE_CONVERSATION_ID_STORAGE_KEY,
+} from "./assistantFoldersAndPrefsStore";
 import { persistCompletedInboxTurn, persistInboxTurnFeedback } from "./inboxTurnSyncHelpers";
-import { buildAssistantAutocompleteAndRagOptions, buildAssistantAutocompleteSuggestions, buildAssistantModelOptions, consumeAssistantPrefillFromStorage, type SavedConversationTurnItem } from "./savedConversationsStore";
+import {
+  buildAssistantAutocompleteAndRagOptions,
+  buildAssistantAutocompleteSuggestions,
+  buildAssistantModelOptions,
+  consumeAssistantPrefillFromStorage,
+  type SavedConversationTurnItem,
+} from "./savedConversationsStore";
 import { useActiveEmbeddingModelStatus } from "./useActiveEmbeddingModelStatus";
 import { useAssistantStreamingTurn } from "./useAssistantStreamingTurn";
 import { useRagReindexStatus } from "./useRagReindexStatus";
-import { useServerAssistantFolders } from "./useServerAssistantFolders";
 import { useServerAssistantGovernance } from "./useServerAssistantGovernance";
 import { useServerAssistantThreads } from "./useServerAssistantThreads";
 
@@ -24,6 +34,7 @@ export const ASSISTANT_REFLEXIVE_STORAGE_KEY =
 export function useInboxPanelController() {
   const { dictionary, locale, isFr } = useI18n();
   const { activeScopeId } = useShellNavigation();
+  const { isMobile } = useResponsiveBreakpoint();
   const authEmail = useAuthSessionStore((s) => s.email);
   const authRoles = useAuthSessionStore((s) => s.roles);
   const authReadOnlyObserver = useAuthSessionStore((s) => s.readOnlyObserver);
@@ -42,37 +53,32 @@ export function useInboxPanelController() {
   } = usePlatformSetup();
 
   const [prefillPrompt, setPrefillPrompt] = useState<string | null>(null);
-  useEffect(() => {
-    const next = readAssistantPrefillPrompt();
-    if (!next) return;
-    setPrefillPrompt(next);
-    const timer = window.setTimeout(() => {
-      consumeAssistantPrefillFromStorage();
-    }, 0);
-    return () => window.clearTimeout(timer);
-  }, []);
-
-  const [activeFolderId, setActiveFolderId] = useState<string>(() =>
-    readSavedActiveFolderId(),
-  );
-  const [foldersPanelOpen, setFoldersPanelOpen] = useState<boolean>(false);
-  const [savedConversationsOpen, setSavedConversationsOpen] =
-    useState<boolean>(false);
+  const [historyDrawerOpen, setHistoryDrawerOpen] = useState<boolean>(() => !isMobile);
   const [governanceOpen, setGovernanceOpen] = useState<boolean>(false);
   const [governanceFeedback, setGovernanceFeedback] = useState<string | null>(null);
+  const [newConversationSeq, setNewConversationSeq] = useState<number>(0);
 
   const activeWorkspaceId = resolveEffectiveWorkspaceId(
     activeScopeId,
     workspaces,
     authEmail ?? platformAdmin?.email,
   );
+  const activeWorkspace = workspaces.find((ws) => ws.workspaceId === activeWorkspaceId) ?? null;
+
   const {
     hasActiveEmbeddingModel,
     hasActiveChatModel: hasHubChatModel,
     hasSupportsTools: hasHubSupportsTools,
+    activeModelName: hubActiveModelName,
   } = useActiveEmbeddingModelStatus();
   const hasActiveChatModel =
     hasHubChatModel || llmTiers.some((t) => Boolean(t.primaryModel?.trim()));
+  const activeModelName =
+    hubActiveModelName ??
+    llmTiers.find((t) => t.tier === "medium")?.primaryModel?.trim() ??
+    llmTiers.find((t) => Boolean(t.primaryModel?.trim()))?.primaryModel?.trim() ??
+    null;
+
   const ragReindex = useRagReindexStatus();
   const assistantInputBlocked = !hasActiveChatModel;
 
@@ -88,16 +94,16 @@ export function useInboxPanelController() {
     locale,
     onFeedback: setGovernanceFeedback,
   });
-  const foldersController = useServerAssistantFolders({
-    workspaceId: activeWorkspaceId,
-    messages: dictionary.assistantFoldersSync,
-    onFeedback: setGovernanceFeedback,
-  });
   const inspector = useSourceLineInspector({
     locale,
     workspaceId: activeWorkspaceId,
     onFeedback: setGovernanceFeedback,
   });
+
+  // Explicit ACTION_ITEM-33.1 / D3 bypass: always clear stale folder selection on mount & workspace switch.
+  useEffect(() => {
+    clearSavedActiveFolderId();
+  }, [activeWorkspaceId]);
 
   useEffect(() => {
     if (governance.governanceSaveMessage) {
@@ -109,13 +115,9 @@ export function useInboxPanelController() {
   const activeConversationId = threads.activeConversationId;
   const activeConversation =
     savedConversations.find((c) => c.id === activeConversationId) ?? null;
-  const activeFolder =
-    foldersController.folders.find((f) => f.folderId === activeFolderId) ?? null;
   const promptTelemetryLog = useMemo<readonly UiAssistantPromptTelemetryRecord[]>(() => {
-    const foldersById = new Map(foldersController.folders.map((f) => [f.folderId, f]));
     const rows: UiAssistantPromptTelemetryRecord[] = [];
     for (const conv of savedConversations) {
-      const folder = conv.folderId ? foldersById.get(conv.folderId) : undefined;
       conv.turns.forEach((turn, idx) => {
         rows.push({
           turnId: turn.turnId,
@@ -123,8 +125,8 @@ export function useInboxPanelController() {
           userPrompt: turn.userPrompt,
           assembledSystemPrompt: turn.assembledSystemPrompt ?? "",
           conversationHistoryCount: idx * 2,
-          folderTitle: folder?.title ?? null,
-          folderPinnedNotes: folder?.pinnedNotesMarkdown ?? null,
+          folderTitle: null,
+          folderPinnedNotes: null,
           assistantReply: turn.assistantReply,
           modelLabel: turn.modelLabel,
           thinkingEffort: turn.thinkingEffort,
@@ -134,7 +136,8 @@ export function useInboxPanelController() {
       });
     }
     return rows.slice(-100).reverse();
-  }, [savedConversations, foldersController.folders]);
+  }, [savedConversations]);
+
   const [agentsSyncTick] = useSyncManagedAgentsCache(
     locale,
     dictionary.featureAdminCatalogSettings.catalog.defaultSkillOutputFormat,
@@ -148,22 +151,9 @@ export function useInboxPanelController() {
     () => buildAssistantAutocompleteSuggestions(packs, isFr),
     [packs, isFr, agentsSyncTick],
   );
+
   const selectActiveConversationAndPersist = (nextConvId: string | null) =>
     threads.setActiveConversationId(nextConvId);
-
-  useEffect(() => {
-    const onPrefill = () => {
-      const next = consumeAssistantPrefillFromStorage();
-      if (next) setPrefillPrompt(next);
-    };
-    window.addEventListener("orcia:assistant-prefill", onPrefill);
-    return () => window.removeEventListener("orcia:assistant-prefill", onPrefill);
-  }, []);
-
-  const selectActiveFolderAndPersist = (nextFolderId: string) => {
-    setActiveFolderId(nextFolderId);
-    writeSavedActiveFolderId(nextFolderId);
-  };
 
   const initialLastReply =
     activeConversation?.turns[activeConversation.turns.length - 1]?.assistantReply ?? "";
@@ -172,9 +162,8 @@ export function useInboxPanelController() {
     isFr,
     initialStreamedText: initialLastReply,
     activeThreadId: activeConversationId,
-    ensureThreadForTurn: (promptSeed) =>
-      threads.ensureThreadForTurn(promptSeed, activeFolderId || null),
-    activeFolder,
+    ensureThreadForTurn: (promptSeed) => threads.ensureThreadForTurn(promptSeed),
+    activeFolder: null,
     governancePrefs: governance.governancePrefs,
     sessionActiveHat,
     streamErrorLabels: dictionary.assistantStreamErrors,
@@ -184,8 +173,8 @@ export function useInboxPanelController() {
         savedConversations: threads.conversations,
         activeConversationId: threads.activeConversationId,
         activeWorkspaceId,
-        activeFolderId,
-        activeFolder,
+        activeFolderId: "",
+        activeFolder: null,
         modelOptions,
         isFr,
         reflexiveExecutionId: completed.turnId ?? null,
@@ -196,7 +185,78 @@ export function useInboxPanelController() {
     },
   });
 
+  // WIP-UX-20: On mount with prefill ("Utiliser dans Mon Assistant" / help), always start a fresh thread.
+  const startNewThreadRef = useRef(threads.startNewThread);
+  startNewThreadRef.current = threads.startNewThread;
+  const resetStreamRef = useRef(streaming.resetStreamState);
+  resetStreamRef.current = streaming.resetStreamState;
+
+  useEffect(() => {
+    const next = readAssistantPrefillPrompt();
+    if (!next) return;
+    startNewThreadRef.current();
+    resetStreamRef.current("");
+    setPrefillPrompt(next);
+    const timer = window.setTimeout(() => {
+      consumeAssistantPrefillFromStorage();
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const onPrefill = () => {
+      const next = consumeAssistantPrefillFromStorage();
+      if (!next) return;
+      startNewThreadRef.current();
+      resetStreamRef.current("");
+      setPrefillPrompt(next);
+    };
+    window.addEventListener("orcia:assistant-prefill", onPrefill);
+    return () => window.removeEventListener("orcia:assistant-prefill", onPrefill);
+  }, []);
+
+  // WIP-UX-05: Switching spaces clears stale keys and active stream state.
+  const prevHydratedWorkspaceIdRef = useRef<string | null>(
+    workspaces.length > 0 ? activeWorkspaceId : null,
+  );
+  useEffect(() => {
+    if (workspaces.length === 0) return;
+    if (prevHydratedWorkspaceIdRef.current === null) {
+      prevHydratedWorkspaceIdRef.current = activeWorkspaceId;
+      return;
+    }
+    if (prevHydratedWorkspaceIdRef.current !== activeWorkspaceId) {
+      prevHydratedWorkspaceIdRef.current = activeWorkspaceId;
+      clearSavedActiveFolderId();
+      clearSavedActiveConversationId();
+      try {
+        if (typeof window !== "undefined") {
+          window.sessionStorage?.removeItem?.(SAVED_ASSISTANT_ACTIVE_CONVERSATION_ID_STORAGE_KEY);
+        }
+      } catch (err: unknown) {
+        console.warn(
+          "[orcia:assistant.spaceSwitch]",
+          err instanceof Error ? err.message : String(err),
+        );
+        clearTransientSpaceState();
+      }
+      resetStreamRef.current("");
+      setGovernanceFeedback(null);
+      if (!readAssistantPrefillPrompt()) {
+        setNewConversationSeq((n) => n + 1);
+      }
+    }
+  }, [activeWorkspaceId, workspaces.length]);
+
   const supportsTools = hasHubSupportsTools && streaming.supportsTools;
+
+  // WIP-UX-08: + Nouvelle conversation resets local/submitted/stopped state even when activeConversationId === null.
+  const handleNewConversation = useCallback(() => {
+    threads.startNewThread();
+    streaming.resetStreamState("");
+    setGovernanceFeedback(null);
+    setNewConversationSeq((n) => n + 1);
+  }, [threads, streaming]);
 
   const handleFeedbackTurn = (
     turnId: string,
@@ -237,33 +297,44 @@ export function useInboxPanelController() {
   const handleDeleteConversation = (convId: string) => {
     threads.setConversations((prev) => prev.filter((c) => c.id !== convId));
     if (activeConversationId === convId) {
-      threads.startNewThread();
-      streaming.resetStreamState("");
+      handleNewConversation();
     }
   };
+
+  const handleSaveDraft = useCallback(
+    (content: string) => {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        void navigator.clipboard.writeText(content).catch((err: unknown) => {
+          console.warn("[orcia:assistant.saveDraft]", err instanceof Error ? err.message : String(err));
+        });
+      }
+      setGovernanceFeedback(dictionary.featureInboxAssistant.assistantFlow.draftSavedBanner);
+    },
+    [dictionary.featureInboxAssistant.assistantFlow.draftSavedBanner],
+  );
 
   return {
     dictionary,
     isFr,
+    isMobile,
     authorEmail: platformAdmin?.email ?? "",
     canConfigureAiModels,
     sessionActiveHat,
     activeWorkspaceId,
+    activeWorkspaceName: activeWorkspace?.name ?? "",
     hasActiveEmbeddingModel,
     hasActiveChatModel,
+    activeModelName,
     supportsTools,
     ragReindex,
     assistantInputBlocked,
     prefillPrompt,
     setPrefillPrompt,
-    activeFolderId,
-    activeFolder,
     governancePrefs: governance.governancePrefs,
     governance,
-    foldersPanelOpen,
-    setFoldersPanelOpen,
-    savedConversationsOpen,
-    setSavedConversationsOpen,
+    historyDrawerOpen,
+    setHistoryDrawerOpen,
+    newConversationSeq,
     savedConversations,
     activeConversationId,
     activeConversation,
@@ -272,7 +343,6 @@ export function useInboxPanelController() {
     setGovernanceOpen,
     governanceFeedback,
     setGovernanceFeedback,
-    foldersController,
     threads,
     inspector,
     streaming,
@@ -283,11 +353,12 @@ export function useInboxPanelController() {
     ragCitations,
     autocompleteSuggestions,
     selectActiveConversationAndPersist,
-    selectActiveFolderAndPersist,
+    handleNewConversation,
     handleFeedbackTurn,
     handleSendTurnWithReflexive,
     handleDeepenTurn,
     handleStopAll,
     handleDeleteConversation,
+    handleSaveDraft,
   };
 }

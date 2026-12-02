@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-25-2026 09:10
-last_updated: 12-02-2026 03:50
+last_updated: 12-02-2026 22:36
 project: ORCIA
 project_key: NOKEY
 tracking_system: file-system
@@ -45,7 +45,7 @@ development_status:
   33-1-contextual-sidebar-space-routes-shims-and-new-space-modal: done
   33-2a-soft-pack-activation-space-core-views-and-waiver-cleanup: done
   33-2b-scoped-agents-processes-admin-rbac-mcp-and-org-glossary: done
-  33-3-assistant-full-canvas-history-drawer-citations-and-capability-pill: backlog
+  33-3-assistant-full-canvas-history-drawer-citations-and-capability-pill: done
   33-4-cockpit-decision-hub-cross-role-prereq-and-activity-feed: backlog
   33-5-e2e-rgaa-governance-sync-and-legacy-shim-retirement: backlog
   epic-33-retrospective: optional

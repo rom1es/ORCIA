@@ -77,10 +77,14 @@ describe("Story 29.3 - Mon Assistant Speed Alignment & RBAC Composer Notices", (
       expect(screen.getByTestId("assistant-rag-inactive-notice")).toBeDefined();
     });
 
-    // Non-admin TEAM_LEAD must NEVER see clickable /settings/ai-models links.
+    // Non-admin TEAM_LEAD must NEVER see clickable Admin AI-model links; single calm capability pill offers Copy request.
     expect(screen.queryByTestId("assistant-configure-embedding-link")).toBeNull();
     expect(screen.queryByTestId("assistant-configure-chat-model-link")).toBeNull();
-    expect(screen.getByTestId("assistant-rag-admin-guidance")).toBeDefined();
+    expect(screen.getByTestId("assistant-capability-pill").textContent).toContain("gemma3:4b");
+    const copyReqBtn = screen.getByTestId("assistant-capability-copy-request-btn");
+    expect(copyReqBtn.textContent).toContain("Copier la demande");
+    fireEvent.click(copyReqBtn);
+    expect(screen.getByTestId("assistant-capability-copied-feedback")).toBeDefined();
     expect(screen.getByTestId("assistant-composer-status-strip")).toBeDefined();
     expect(screen.getByTestId("assistant-tools-unsupported-notice")).toBeDefined();
 
@@ -111,8 +115,8 @@ describe("Story 29.3 - Mon Assistant Speed Alignment & RBAC Composer Notices", (
       expect(screen.getByTestId("assistant-no-chat-model-banner")).toBeDefined();
     });
     expect(screen.queryByTestId("assistant-configure-chat-model-link")).toBeNull();
-    expect(screen.getByTestId("assistant-no-chat-admin-guidance").textContent).toContain(
-      "platform administrator",
+    expect(screen.getByTestId("assistant-capability-copy-request-btn").textContent).toContain(
+      "Copy request",
     );
   });
 

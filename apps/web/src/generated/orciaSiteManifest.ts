@@ -6,15 +6,15 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-01",
+  "lastSyncedDate": "2026-12-02",
   "stats": {
     "activeRoutesCount": 36,
-    "uiPrimitivesCount": 141,
+    "uiPrimitivesCount": 142,
     "installedPacksCount": 2,
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 46,
-    "techLeadReportsCount": 293,
+    "techLeadReportsCount": 294,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 65,
@@ -80,6 +80,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "AssistantFoldersAndCollaborativeThreadView",
     "AssistantGovernanceModalAndStudio",
     "AssistantPromptPlusAndAutocomplete",
+    "AssistantReplyBubble",
     "AssistantResponseFooterActionsAndCitations",
     "AssistantSpeedSelectorAndStreamView",
     "AssistantThinkingSliderIndicator",
@@ -570,6 +571,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-02",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-02-story-33-3-assistant-full-canvas-history-drawer-citations-and-capability-pill-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 33.3: Mon Assistant Full-Height Canvas, Collapsible Historique Drawer, Inline Citations, Opt-In Drafts, Single Capability Pill & WIP-UX-08/20 Fixes"
+    },
     {
       "date": "2026-12-01",
       "phaseOrStory": "Ad-hoc",

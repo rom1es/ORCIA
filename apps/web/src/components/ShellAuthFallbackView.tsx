@@ -90,7 +90,7 @@ export function ShellCentralWorkspaceBody({
           <TemporaryPasswordWarningBanner isFr={isFr} onOpenSettings={onOpenAccountSecurity} />
         </div>
       )}
-      <div className="flex-1">{children}</div>
+      <div className="flex min-h-0 flex-1 flex-col">{children}</div>
     </div>
   );
 }

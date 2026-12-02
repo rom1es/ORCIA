@@ -126,7 +126,7 @@ describe("Story 25.5 — Assistant Unlocked with Chat-Only Model & RAG Datasourc
     expect(screen.queryByTestId("assistant-no-chat-model-banner")).toBeNull();
 
     const link = screen.getByTestId("assistant-configure-embedding-link");
-    expect(link.getAttribute("href")).toBe("/settings/ai-models");
+    expect(link.getAttribute("href")).toBe("/admin?tab=models");
 
     const input = screen.getByTestId("assistant-three-speed-input") as HTMLInputElement;
     const sendBtn = screen.getByTestId("assistant-three-speed-send-btn") as HTMLButtonElement;

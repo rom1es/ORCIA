@@ -130,8 +130,12 @@ describe("Story 26.9 — Mode A UI/SDK wiring, server thread history, citations,
 
     await screen.findByTestId("assistant-tool-call-trace");
     await screen.findByTestId("assistant-approval-required-card");
-    const citationsCard = await screen.findByTestId("assistant-citations-card-wrapper");
-    expect(citationsCard.textContent).toContain("[S1]");
+    expect(screen.queryByTestId("assistant-citations-card-wrapper")).toBeNull();
+    const citationsToggle = await screen.findByTestId("assistant-citations-toggle-btn");
+    expect(citationsToggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(citationsToggle);
+    const citationsList = await screen.findByTestId("assistant-rag-citations-list");
+    expect(citationsList.textContent).toContain("Contrat SEPA Reference");
 
     fireEvent.change(screen.getByTestId("assistant-approval-anchor-input"), {
       target: { value: "Validation conforme aux règles du socle." },

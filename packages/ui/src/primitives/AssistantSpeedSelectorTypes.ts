@@ -127,6 +127,9 @@ export interface AssistantSpeedSelectorAndStreamViewProps {
   readonly onReconnect?: () => void;
   readonly disabled?: boolean;
   readonly disabledReasonBanner?: React.ReactNode;
+  readonly capabilityPillSlot?: React.ReactNode;
+  readonly fullHeightCanvas?: boolean;
+  readonly resetSignal?: number;
   readonly labels: AssistantSpeedSelectorAndStreamViewLabels;
   readonly onOpenFoldersFromPlus?: () => void;
   readonly onStopGeneration?: () => void;

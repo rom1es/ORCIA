@@ -120,4 +120,18 @@ export const ASSISTANT_EN_LABELS: AssistantDictionarySection = {
     rejectedStatusLabel: "Rejected",
     openProcessCta: "Open process run →",
   },
+  assistantCapabilityPill: {
+    noChatModelLabel: "No active chat model",
+    toolsActiveBadge: "Tools active",
+    toolsDirectOnlyBadge: "Direct mode",
+    embeddingsReadyBadge: "Search ready",
+    embeddingsInactiveBadge: "Indexing inactive",
+    embeddingsReindexingTemplate: "Reindexing ({progress}%)",
+    embeddingsReindexFailedBadge: "Reindexing interrupted",
+    configureInAdminCta: "Configure in Administration",
+    copyRequestCta: "Copy request",
+    copiedRequestFeedback: "Request copied",
+    copyRequestTemplate:
+      'Hello, could you please configure the AI models (chat and document indexing) for workspace "{spaceName}" in Administration?',
+  },
 };

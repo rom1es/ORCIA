@@ -31,7 +31,10 @@ describe("@orcia/web Mon Assistant, Mes Agents, Mes Processus, and Help", () => 
     await renderOrciaRoute("/assistant");
 
     expect(await screen.findByTestId("inbox-feature-panel")).toBeDefined();
-    expect(screen.getByTestId("assistant-folders-and-collaborative-thread-view")).toBeDefined();
+    expect(screen.getByTestId("assistant-history-drawer")).toBeDefined();
+    expect(screen.getByTestId("assistant-full-canvas-layout")).toBeDefined();
+    expect(screen.getByTestId("assistant-capability-pill")).toBeDefined();
+    expect(screen.queryByTestId("assistant-folders-and-collaborative-thread-view")).toBeNull();
     expect(screen.getByTestId("assistant-speed-selector-and-stream")).toBeDefined();
     expect(screen.queryByTestId("assistant-citations-card-wrapper")).toBeNull();
 

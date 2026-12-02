@@ -50,10 +50,11 @@ export interface AssistantStickyPromptFooterProps {
   readonly activeFolderTitle: string | null;
   readonly activeFolderNotes: string | null;
   readonly disabled?: boolean;
+  readonly disabledReasonBanner?: React.ReactNode;
+  readonly capabilityPillSlot?: React.ReactNode;
   readonly supportsTools?: boolean;
   readonly toolsUnsupportedNotice?: string;
   readonly toolsUnsupportedBadge?: string;
-  readonly disabledReasonBanner?: React.ReactNode;
   readonly plusMenuAriaLabel: string;
   readonly sendTitle: string;
   readonly stopTitle: string;
@@ -89,7 +90,7 @@ export function AssistantStickyPromptFooter(props: AssistantStickyPromptFooterPr
     inputPlaceholder, actionAriaLabel, visibleModelCount, displayModelBadge, activeEffortTitle, tier, effort,
     modelOptions, effectiveAutocompleteTrigger, mergedAgentOptions, mergedSkillOptions, orciaDocuments,
     attachedFiles, activeFolderTitle, activeFolderNotes, disabled = false, supportsTools = true,
-    toolsUnsupportedNotice, toolsUnsupportedBadge, disabledReasonBanner = null, plusMenuAriaLabel,
+    toolsUnsupportedNotice, toolsUnsupportedBadge, disabledReasonBanner = null, capabilityPillSlot = null, plusMenuAriaLabel,
     sendTitle, stopTitle, followLiveResponseCta, activeFolderPrefix, activeNoteAppliedText,
     detachActiveFolderAriaLabel, plusLabels, popoverLabels, onScrollToStreamBottom,
     onSelectAutocompleteOption, onTriggerAgentFromPlus, onTriggerSkillFromPlus, onAttachFile,
@@ -214,7 +215,14 @@ export function AssistantStickyPromptFooter(props: AssistantStickyPromptFooterPr
         detachActiveFolderAriaLabel={detachActiveFolderAriaLabel}
         onClearActiveFolder={onClearActiveFolder}
       />
-      {disabledReasonBanner || (!supportsTools && toolsUnsupportedNotice) ? (
+      {capabilityPillSlot ? (
+        <div
+          data-testid="assistant-composer-status-strip"
+          className="mb-1.5 flex flex-wrap items-center justify-between gap-2"
+        >
+          {capabilityPillSlot}
+        </div>
+      ) : disabledReasonBanner || (!supportsTools && toolsUnsupportedNotice) ? (
         <div
           data-testid="assistant-composer-status-strip"
           className="mb-1.5 flex flex-wrap items-center justify-between gap-2"

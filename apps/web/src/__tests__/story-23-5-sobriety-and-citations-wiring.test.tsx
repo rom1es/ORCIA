@@ -155,20 +155,17 @@ describe("Story 23.5 — Cockpit sobriety, ModuleWorkspaceView inbox headerless,
     expect(screen.queryByTestId("module-uri-badge-inbox")).toBeNull();
   });
 
-  it("omits '(0)' in SavedConversationsAndThreadView when savedCount=0 and foldersCount=0, and displays counts when > 0", () => {
+  it("omits '(0)' in SavedConversationsAndThreadView when savedCount=0, and displays count when > 0", () => {
     const noop = vi.fn();
     const { rerender } = render(
       <>
         <AssistantTopToolbar
           isFr={true}
           savedCount={0}
-          foldersCount={0}
-          savedConversationsOpen={false}
-          foldersPanelOpen={false}
+          historyDrawerOpen={false}
           governanceModalTitle="Gouvernance"
           onNewConversation={noop}
-          onToggleSavedConversations={noop}
-          onToggleFoldersPanel={noop}
+          onToggleHistoryDrawer={noop}
           onToggleGovernanceModal={noop}
           onOpenHelpSection={noop}
         />
@@ -182,13 +179,12 @@ describe("Story 23.5 — Cockpit sobriety, ModuleWorkspaceView inbox headerless,
       </>,
     );
 
-    const savedBtn = screen.getByTestId("assistant-saved-conversations-toggle-btn");
-    const foldersBtn = screen.getByTestId("assistant-folders-toggle-btn");
+    const historyBtn = screen.getByTestId("assistant-history-drawer-toggle-btn");
     const panel = screen.getByTestId("assistant-saved-conversations-panel");
-    expect(savedBtn.textContent).toContain("Conversations sauvegardées");
-    expect(savedBtn.textContent).not.toContain("(0)");
-    expect(foldersBtn.textContent).toContain("Dossiers");
-    expect(foldersBtn.textContent).not.toContain("(0)");
+    expect(historyBtn.textContent).toContain("Historique");
+    expect(historyBtn.textContent).not.toContain("(0)");
+    expect(screen.queryByTestId("assistant-header-tabs")).toBeNull();
+    expect(screen.queryByTestId("assistant-folders-toggle-btn")).toBeNull();
     expect(panel.textContent).not.toContain("(0)");
 
     rerender(
@@ -196,23 +192,17 @@ describe("Story 23.5 — Cockpit sobriety, ModuleWorkspaceView inbox headerless,
         <AssistantTopToolbar
           isFr={true}
           savedCount={2}
-          foldersCount={3}
-          savedConversationsOpen={true}
-          foldersPanelOpen={false}
+          historyDrawerOpen={true}
           governanceModalTitle="Gouvernance"
           onNewConversation={noop}
-          onToggleSavedConversations={noop}
-          onToggleFoldersPanel={noop}
+          onToggleHistoryDrawer={noop}
           onToggleGovernanceModal={noop}
           onOpenHelpSection={noop}
         />
       </>,
     );
 
-    expect(screen.getByTestId("assistant-saved-conversations-toggle-btn").textContent).toContain(
-      "(2)",
-    );
-    expect(screen.getByTestId("assistant-folders-toggle-btn").textContent).toContain("(3)");
+    expect(screen.getByTestId("assistant-history-drawer-toggle-btn").textContent).toContain("(2)");
   });
 
   it("writes writeAssistantPrefillPrompt on contextual help onAskAssistant and navigates to /assistant", async () => {
@@ -301,11 +291,17 @@ describe("Story 23.5 — Cockpit sobriety, ModuleWorkspaceView inbox headerless,
 
     await mountAppAt(`/spaces/${WS_ID}/assistant`);
 
-    const wrapper = await screen.findByTestId("assistant-citations-card-wrapper");
-    expect(wrapper).toBeTruthy();
-    expect(wrapper.textContent).toContain("1 source(s) vérifiée(s)");
-    expect(wrapper.textContent).toContain("[S1]");
-    expect(wrapper.textContent).toContain("Synthèse de réponse");
+    const replyBubble = await screen.findByTestId("assistant-reply-bubble");
+    expect(replyBubble.textContent).toContain("Le rapprochement s'appuie sur le contrat");
+    expect(screen.queryByTestId("assistant-citations-card-wrapper")).toBeNull();
+    const citToggle = await screen.findByTestId("assistant-citations-toggle-btn");
+    expect(citToggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(citToggle);
+    const citList = await screen.findByTestId("assistant-rag-citations-list");
+    expect(citList.textContent).toContain("Contrat SEPA");
+    expect(screen.getByTestId("assistant-action-continue-process-btn").textContent).toContain(
+      "Poursuivre dans un Processus →",
+    );
   });
 
   it("handles orcia:assistant-prefill event when InboxFeaturePanel is already mounted on /assistant", async () => {

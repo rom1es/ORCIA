@@ -121,7 +121,7 @@ export const ASSISTANT_SPEED_STREAM_LABELS_EN: AssistantSpeedSelectorAndStreamVi
     regenerateLabel: "Regenerate",
     saveDraftLabel: "Save as draft",
     draftSavedLabel: "Draft saved",
-    continueProcessLabel: "Continue in a Process",
+    continueProcessLabel: "Continue in a Process →",
     detailsLabel: "View response details",
     consultedSourcesHeading: "Consulted sources:",
     actionsToolbarAriaLabel: "Response actions",

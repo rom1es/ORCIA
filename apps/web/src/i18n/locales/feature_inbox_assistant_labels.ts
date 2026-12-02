@@ -24,6 +24,10 @@ export interface FeatureInboxAssistantDictionary {
     readonly savedConversationsCountTemplate: string;
     readonly foldersLabel: string;
     readonly foldersCountTemplate: string;
+    readonly historyDrawerTitle: string;
+    readonly historyDrawerToggleLabel: string;
+    readonly historyDrawerCountTemplate: string;
+    readonly closeHistoryDrawerLabel: string;
   };
   readonly savedConversations: {
     readonly panelTitle: string;
@@ -59,6 +63,7 @@ export interface FeatureInboxAssistantDictionary {
     readonly governanceErrorContext: string;
     readonly personalPrefsSavedBanner: string;
     readonly workspaceSettingsSavedBanner: string;
+    readonly draftSavedBanner: string;
   };
   readonly autocomplete: {
     readonly configuredModelSubtitle: string;

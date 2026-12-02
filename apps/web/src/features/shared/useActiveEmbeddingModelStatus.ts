@@ -5,11 +5,13 @@ export function useActiveEmbeddingModelStatus(): {
   readonly hasActiveEmbeddingModel: boolean;
   readonly hasActiveChatModel: boolean;
   readonly hasSupportsTools: boolean;
+  readonly activeModelName: string | null;
   readonly isLoaded: boolean;
 } {
   const [hasActiveEmbeddingModel, setHasActiveEmbeddingModel] = useState<boolean>(true);
   const [hasActiveChatModel, setHasActiveChatModel] = useState<boolean>(true);
   const [hasSupportsTools, setHasSupportsTools] = useState<boolean>(true);
+  const [activeModelName, setActiveModelName] = useState<string | null>(null);
   const [isLoaded, setIsLoaded] = useState<boolean>(false);
 
   useEffect(() => {
@@ -37,9 +39,17 @@ export function useActiveEmbeddingModelStatus(): {
               const eff = m.supports_tools_override ?? m.supports_tools;
               return eff === undefined || eff === null ? true : Boolean(eff);
             });
+          const primaryChatModel =
+            activeChatModels.find((m) => m.inference_tier === "medium") ??
+            activeChatModels[0];
+          const resolvedName =
+            primaryChatModel?.model_name?.trim() ||
+            primaryChatModel?.display_name?.trim() ||
+            null;
           setHasActiveEmbeddingModel(hasEmbedding);
           setHasActiveChatModel(hasChat);
           setHasSupportsTools(supportsTools);
+          setActiveModelName(resolvedName);
           setIsLoaded(true);
         }
       })
@@ -49,6 +59,7 @@ export function useActiveEmbeddingModelStatus(): {
           setHasActiveEmbeddingModel(false);
           setHasActiveChatModel(false);
           setHasSupportsTools(false);
+          setActiveModelName(null);
           setIsLoaded(true);
         }
       });
@@ -57,5 +68,11 @@ export function useActiveEmbeddingModelStatus(): {
     };
   }, []);
 
-  return { hasActiveEmbeddingModel, hasActiveChatModel, hasSupportsTools, isLoaded };
+  return {
+    hasActiveEmbeddingModel,
+    hasActiveChatModel,
+    hasSupportsTools,
+    activeModelName,
+    isLoaded,
+  };
 }

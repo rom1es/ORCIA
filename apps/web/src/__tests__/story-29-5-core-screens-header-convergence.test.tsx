@@ -116,12 +116,13 @@ describe("Story 29.5 — Header & Layout Convergence Across Assistant, Processes
     expect(header.tagName.toLowerCase()).toBe("header");
     expect(header.className).toContain("orcia-ds-page-header");
     expect(screen.getByTestId("assistant-page-header-title").tagName.toLowerCase()).toBe("h1");
-    expect(screen.getByTestId("assistant-header-tabs").className).toContain("orcia-ds-tab-strip");
+    expect(screen.queryByTestId("assistant-header-tabs")).toBeNull();
+    expect(screen.queryByTestId("assistant-folders-toggle-btn")).toBeNull();
     expect(screen.getByTestId("assistant-new-conversation-btn").className).toContain("orcia-ds-btn-primary");
     expect(screen.getByTestId("assistant-open-governance-btn").className).toContain("orcia-ds-btn-secondary");
-    expect(screen.getByTestId("assistant-saved-conversations-toggle-btn")).toBeDefined();
-    expect(screen.getByTestId("assistant-folders-toggle-btn")).toBeDefined();
-    expect(screen.getByTestId("assistant-stream-card").className).toContain("orcia-ds-data-card");
+    expect(screen.getByTestId("assistant-history-drawer-toggle-btn").textContent).toContain("Historique");
+    expect(screen.getByTestId("assistant-history-drawer")).toBeDefined();
+    expect(screen.getByTestId("assistant-full-canvas-layout")).toBeDefined();
 
     cleanup();
     vi.restoreAllMocks();
@@ -129,7 +130,8 @@ describe("Story 29.5 — Header & Layout Convergence Across Assistant, Processes
     await waitFor(() => {
       expect(screen.getByTestId("assistant-page-header-title").textContent).toBe("My Assistant");
     });
-    expect(screen.getByTestId("assistant-active-discussion-tab").textContent).toContain("Active discussion");
+    expect(screen.getByTestId("assistant-history-drawer-toggle-btn").textContent).toContain("History");
+    expect(screen.getByTestId("assistant-new-conversation-btn").textContent).toContain("New conversation");
   });
 
   it("converges Mes Processus (/processes) with 1 Cobalt header CTA, outline card launches, filter pills & zero account leakage", async () => {

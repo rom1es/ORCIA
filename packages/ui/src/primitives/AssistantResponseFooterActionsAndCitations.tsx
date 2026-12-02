@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
 import { OrciaIcon } from "../components/icons";
 export {
+  AssistantReplyBubble,
   AssistantUserQuestionBubble,
   sanitizeAssistantDisplayReply,
+  type AssistantReplyBubbleProps,
   type AssistantUserQuestionBubbleProps,
 } from "./AssistantQuestionBubbleAndSanitizer";
 
@@ -150,6 +152,7 @@ export function AssistantResponseFooterActionsAndCitations({
   const [copied, setCopied] = useState<boolean>(false);
   const [draftSaved, setDraftSaved] = useState<boolean>(false);
   const [detailsOpen, setDetailsOpen] = useState<boolean>(false);
+  const [citationsOpen, setCitationsOpen] = useState<boolean>(false);
 
   useEffect(() => {
     setFeedback(initialFeedback ?? null);
@@ -204,26 +207,42 @@ export function AssistantResponseFooterActionsAndCitations({
   return (
     <div className="space-y-2 pt-2">
       {ragCitations.length > 0 && (
-        <div data-testid="assistant-rag-citations-list" className="flex flex-wrap items-center gap-1.5">
-          <span className="text-[11px] font-medium text-text-secondary">{labels.consultedSourcesHeading}</span>
-          {ragCitations.map((source, index) => (
-            <a
-              key={`${source.uri}-${index}`}
-              href={source.uri}
-              target="_blank"
-              rel="noopener noreferrer"
-              data-testid={`assistant-rag-citation-link-${index}`}
-              onClick={(e) => {
-                if (onInspectCitation) {
-                  e.preventDefault();
-                  onInspectCitation(source, index);
-                }
-              }}
-              className="inline-flex items-center gap-1 rounded-full bg-surface-secondary px-2.5 py-0.5 text-[11px] font-medium text-action-primary hover:underline"
-            >
-              <OrciaIcon name="document" /> {source.title} <OrciaIcon name="externalLink" />
-            </a>
-          ))}
+        <div className="space-y-1.5">
+          <button
+            type="button"
+            data-testid="assistant-citations-toggle-btn"
+            aria-expanded={citationsOpen}
+            onClick={() => setCitationsOpen((prev) => !prev)}
+            className="inline-flex items-center gap-1.5 rounded-full border border-border-subtle bg-surface-secondary px-2.5 py-0.5 text-[11px] font-medium text-text-secondary hover:text-text-primary"
+          >
+            <OrciaIcon name="document" size={12} />
+            <span>
+              {labels.consultedSourcesHeading} ({ragCitations.length})
+            </span>
+            <OrciaIcon name={citationsOpen ? "chevronDown" : "chevronRight"} size={12} />
+          </button>
+          {citationsOpen && (
+            <div data-testid="assistant-rag-citations-list" className="flex flex-wrap items-center gap-1.5">
+              {ragCitations.map((source, index) => (
+                <a
+                  key={`${source.uri}-${index}`}
+                  href={source.uri}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  data-testid={`assistant-rag-citation-link-${index}`}
+                  onClick={(e) => {
+                    if (onInspectCitation) {
+                      e.preventDefault();
+                      onInspectCitation(source, index);
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 rounded-full bg-surface-secondary px-2.5 py-0.5 text-[11px] font-medium text-action-primary hover:underline"
+                >
+                  <OrciaIcon name="document" /> {source.title} <OrciaIcon name="externalLink" />
+                </a>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
@@ -235,7 +254,17 @@ export function AssistantResponseFooterActionsAndCitations({
         {onSaveDraft ? (
           <button type="button" data-testid="assistant-action-save-draft-btn" aria-label={saveDraftLabel} title={saveDraftLabel} onClick={handleSaveDraft} className={iconBtnClass}><OrciaIcon name={draftSaved ? "check" : "document"} /></button>
         ) : null}
-        <button type="button" data-testid="assistant-action-continue-process-btn" aria-label={continueProcessLabel} title={continueProcessLabel} onClick={() => onContinueInProcess?.(responseText)} className={`${iconBtnClass} text-action-primary`}><OrciaIcon name="processes" /></button>
+        <button
+          type="button"
+          data-testid="assistant-action-continue-process-btn"
+          aria-label={continueProcessLabel}
+          title={continueProcessLabel}
+          onClick={() => onContinueInProcess?.(responseText)}
+          className="ml-1 inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-secondary px-2.5 py-1 text-[11px] font-medium text-action-primary hover:bg-surface-elevated"
+        >
+          <OrciaIcon name="processes" />
+          <span>{continueProcessLabel}</span>
+        </button>
         <button type="button" data-testid="assistant-action-details-btn" aria-label={detailsLabel} title={detailsLabel} aria-expanded={detailsOpen} onClick={() => setDetailsOpen((prev) => !prev)} className={iconBtnClass}><OrciaIcon name="moreHorizontal" /></button>
         {canDeepen && onDeepen ? (
           <button

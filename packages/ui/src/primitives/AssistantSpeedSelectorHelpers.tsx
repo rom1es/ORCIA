@@ -17,6 +17,8 @@ export function useAssistantSpeedViewState({
   hideLegacySpeedPills = false,
   prefillPrompt,
   onPrefillConsumed,
+  resetSignal = 0,
+  errorMessage = null,
   inputRef,
 }: {
   readonly initialSpeed: UiAssistantSpeedMode;
@@ -27,6 +29,8 @@ export function useAssistantSpeedViewState({
   readonly hideLegacySpeedPills?: boolean;
   readonly prefillPrompt: string | null;
   readonly onPrefillConsumed?: () => void;
+  readonly resetSignal?: number;
+  readonly errorMessage?: string | null;
   readonly inputRef: React.RefObject<HTMLInputElement | null>;
 }) {
   const defaultEffort: UiInferenceEffort = !supportsTools
@@ -73,6 +77,33 @@ export function useAssistantSpeedViewState({
     onPrefillConsumed?.();
     inputRef.current?.focus();
   }, [prefillPrompt, onPrefillConsumed, supportsTools, inputRef]);
+
+  const prevResetSignalRef = useRef<number>(resetSignal);
+  useEffect(() => {
+    if (resetSignal !== prevResetSignalRef.current) {
+      prevResetSignalRef.current = resetSignal;
+      setPromptText("");
+      setLastSubmittedPrompt("");
+      setLastSubmittedFiles([]);
+      setLocalStoppedFlag(false);
+      setAttachedFiles([]);
+      setForcedAutocompleteKind(null);
+      setPlusMenuOpen(false);
+      setPickerOpen(false);
+    }
+  }, [resetSignal]);
+
+  const prevErrorRef = useRef<string | null>(errorMessage);
+  useEffect(() => {
+    const hadError = Boolean(prevErrorRef.current);
+    prevErrorRef.current = errorMessage;
+    if (!hadError && errorMessage && lastSubmittedPrompt) {
+      setPromptText((curr) => (curr.trim() ? curr : lastSubmittedPrompt));
+      if (lastSubmittedFiles.length > 0) {
+        setAttachedFiles((curr) => (curr.length > 0 ? curr : lastSubmittedFiles));
+      }
+    }
+  }, [errorMessage, lastSubmittedPrompt, lastSubmittedFiles]);
 
   const handleSelectEffort = (nextEffort: UiInferenceEffort) => {
     if (!supportsTools && nextEffort !== "fast") {

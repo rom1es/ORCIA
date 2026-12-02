@@ -126,7 +126,7 @@ export function AssistantFoldersAndCollaborativeThreadView({
       className="rounded-lg border border-border-subtle bg-surface-elevated p-4 text-text-primary space-y-3"
     >
       <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border-subtle pb-2.5">
-        <div role="tablist" style={{ display: "none" }} className="sr-only">
+        <div role="tablist" className="sr-only">
           {([["ACTIVE_DISCUSSION", labels.tab1ActiveDiscussionTitle], ["FOLDERS", `${labels.tab2FoldersTitlePrefix} (${folders.length})`], ["HISTORY_SEARCH", labels.tab3HistorySearchTitle]] as const).map(([code, title]) => (
             <button key={code} type="button" role="tab" data-testid={`assistant-main-tab-${code}`} aria-selected={activeTab === code} onClick={() => setActiveTab(code)}>{title}</button>
           ))}

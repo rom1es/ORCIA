@@ -160,7 +160,9 @@ describe("Story 19.7 / AD-24 Epic 25 — Non-Blocking RAG Reindexing Notice, Hub
     });
 
     const failedNotice = screen.getByTestId("assistant-rag-inactive-notice");
-    expect(failedNotice.textContent).toContain("Quota provider dépassé");
+    const capabilityPill = screen.getByTestId("assistant-capability-pill");
+    expect(failedNotice.textContent).toContain("Réindexation interrompue");
+    expect(capabilityPill.getAttribute("title")).toContain("Quota provider dépassé");
     expect((screen.getByTestId("assistant-three-speed-input") as HTMLInputElement).disabled).toBe(false);
 
     const relaunchBtn = screen.getByTestId("assistant-relaunch-reindex-btn");

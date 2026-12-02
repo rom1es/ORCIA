@@ -83,3 +83,26 @@ export function AssistantUserQuestionBubble({
     </div>
   );
 }
+
+export interface AssistantReplyBubbleProps {
+  readonly children: React.ReactNode;
+  readonly testId?: string;
+}
+
+export function AssistantReplyBubble({
+  children,
+  testId = "assistant-reply-bubble",
+}: AssistantReplyBubbleProps): React.JSX.Element {
+  return (
+    <div
+      data-testid={testId}
+      className="rounded-2xl border border-border-subtle bg-surface-secondary/50 px-4 py-3 text-xs leading-relaxed text-text-primary"
+      style={{
+        backgroundColor: "var(--color-bg-elevated)",
+        borderColor: "var(--color-border-subtle)",
+      }}
+    >
+      {children}
+    </div>
+  );
+}

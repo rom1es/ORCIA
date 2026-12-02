@@ -1,5 +1,6 @@
 import {
   AgentExecutionTrace,
+  AssistantReplyBubble,
   AssistantResponseFooterActionsAndCitations,
   AssistantThinkingSubWindow,
   AssistantToolCallTrace,
@@ -27,6 +28,69 @@ export interface SavedConversationsPanelProps {
   readonly onDeleteConversation: (conversationId: string) => void;
 }
 
+function ConversationHistoryList({
+  conversations,
+  activeConversationId,
+  onResumeConversation,
+  onDeleteConversation,
+}: Pick<
+  SavedConversationsPanelProps,
+  "conversations" | "activeConversationId" | "onResumeConversation" | "onDeleteConversation"
+>): React.JSX.Element {
+  const { dictionary } = useI18n();
+  const savedCopy = dictionary.featureInboxAssistant.savedConversations;
+
+  if (conversations.length === 0) {
+    return (
+      <p data-testid="assistant-saved-conversations-empty" className="text-xs text-text-secondary">
+        {savedCopy.emptyText}
+      </p>
+    );
+  }
+
+  return (
+    <ul className="space-y-1.5" data-testid="assistant-saved-conversations-list">
+      {conversations.map((conv) => {
+        const isCurrent = conv.id === activeConversationId;
+        return (
+          <li
+            key={conv.id}
+            data-testid={`assistant-saved-conversation-item-${conv.id}`}
+            className={`flex items-center justify-between gap-1.5 rounded-lg border px-2.5 py-2 text-xs ${
+              isCurrent
+                ? "border-action-primary bg-action-primary/10"
+                : "border-border-subtle bg-surface-primary"
+            }`}
+          >
+            <button
+              type="button"
+              data-testid={`assistant-resume-conversation-${conv.id}`}
+              onClick={() => onResumeConversation(conv.id)}
+              className="min-w-0 flex-1 text-left"
+            >
+              <div className="truncate font-semibold text-text-primary">{conv.title}</div>
+              <div className="truncate text-[11px] text-text-secondary">
+                {conv.turns.length}{" "}
+                {conv.turns.length > 1 ? savedCopy.turnPlural : savedCopy.turnSingular} ·{" "}
+                {conv.modelLabel}
+              </div>
+            </button>
+            <button
+              type="button"
+              data-testid={`assistant-delete-conversation-${conv.id}`}
+              aria-label={`${savedCopy.deleteBtn} ${conv.title}`}
+              onClick={() => onDeleteConversation(conv.id)}
+              className="shrink-0 rounded border border-border-subtle bg-surface-secondary px-1.5 py-0.5 text-[11px] text-text-secondary hover:text-text-primary"
+            >
+              {savedCopy.deleteBtn}
+            </button>
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
 export function SavedConversationsPanel({
   conversations,
   activeConversationId,
@@ -46,51 +110,82 @@ export function SavedConversationsPanel({
           : savedCopy.panelTitle
       }
     >
-      {conversations.length === 0 ? (
-        <p data-testid="assistant-saved-conversations-empty" className="text-xs text-text-secondary">
-          {savedCopy.emptyText}
-        </p>
-      ) : (
-        <ul className="space-y-1.5" data-testid="assistant-saved-conversations-list">
-          {conversations.map((conv) => {
-            const isCurrent = conv.id === activeConversationId;
-            return (
-              <li
-                key={conv.id}
-                data-testid={`assistant-saved-conversation-item-${conv.id}`}
-                className={`flex flex-wrap items-center justify-between gap-2 rounded-lg border px-3 py-2 text-xs ${
-                  isCurrent
-                    ? "border-action-primary bg-action-primary/10"
-                    : "border-border-subtle bg-surface-primary"
-                }`}
-              >
-                <button
-                  type="button"
-                  data-testid={`assistant-resume-conversation-${conv.id}`}
-                  onClick={() => onResumeConversation(conv.id)}
-                  className="flex-1 text-left"
-                >
-                  <div className="font-semibold text-text-primary">{conv.title}</div>
-                  <div className="text-[11px] text-text-secondary">
-                    {conv.turns.length}{" "}
-                    {conv.turns.length > 1 ? savedCopy.turnPlural : savedCopy.turnSingular} ·{" "}
-                    {conv.modelLabel}
-                  </div>
-                </button>
-                <button
-                  type="button"
-                  data-testid={`assistant-delete-conversation-${conv.id}`}
-                  onClick={() => onDeleteConversation(conv.id)}
-                  className="rounded border border-border-subtle bg-surface-secondary px-2 py-0.5 text-[11px] text-text-secondary hover:text-text-primary"
-                >
-                  {savedCopy.deleteBtn}
-                </button>
-              </li>
-            );
-          })}
-        </ul>
-      )}
+      <ConversationHistoryList
+        conversations={conversations}
+        activeConversationId={activeConversationId}
+        onResumeConversation={onResumeConversation}
+        onDeleteConversation={onDeleteConversation}
+      />
     </OrciaDataCard>
+  );
+}
+
+export interface AssistantHistoryDrawerProps {
+  readonly open: boolean;
+  readonly isMobile: boolean;
+  readonly conversations: readonly SavedAssistantConversation[];
+  readonly activeConversationId: string | null;
+  readonly onClose: () => void;
+  readonly onResumeConversation: (conversationId: string) => void;
+  readonly onDeleteConversation: (conversationId: string) => void;
+}
+
+export function AssistantHistoryDrawer({
+  open,
+  isMobile,
+  conversations,
+  activeConversationId,
+  onClose,
+  onResumeConversation,
+  onDeleteConversation,
+}: AssistantHistoryDrawerProps): React.JSX.Element | null {
+  const { dictionary } = useI18n();
+  const tbCopy = dictionary.featureInboxAssistant.toolbar;
+  if (!open) return null;
+
+  return (
+    <aside
+      data-testid="assistant-history-drawer"
+      aria-label={tbCopy.historyDrawerTitle}
+      style={{
+        width: "240px",
+        minWidth: "240px",
+        backgroundColor: "var(--color-bg-surface)",
+        borderColor: "var(--color-border-subtle)",
+      }}
+      className={
+        isMobile
+          ? "fixed inset-y-0 left-0 z-40 flex h-full flex-col border-r shadow-xl"
+          : "flex h-full min-h-0 shrink-0 flex-col border-r"
+      }
+    >
+      <div
+        className="flex shrink-0 items-center justify-between gap-2 border-b px-3 py-2.5"
+        style={{ borderColor: "var(--color-border-subtle)" }}
+      >
+        <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-text-primary">
+          <OrciaIcon name="clock" size={14} />
+          <span>{tbCopy.historyDrawerTitle}</span>
+        </span>
+        <button
+          type="button"
+          data-testid="assistant-history-drawer-close-btn"
+          aria-label={tbCopy.closeHistoryDrawerLabel}
+          onClick={onClose}
+          className="inline-flex h-6 w-6 items-center justify-center rounded border border-border-subtle bg-surface-secondary text-text-secondary hover:text-text-primary"
+        >
+          <OrciaIcon name="close" size={12} />
+        </button>
+      </div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-2.5">
+        <ConversationHistoryList
+          conversations={conversations}
+          activeConversationId={activeConversationId}
+          onResumeConversation={onResumeConversation}
+          onDeleteConversation={onDeleteConversation}
+        />
+      </div>
+    </aside>
   );
 }
 
@@ -198,7 +293,15 @@ export function ActiveConversationMessagesView({
                   elapsedSecondsOverride={turnSeconds}
                 />
               )}
-              <FormattedMarkdownContent content={cleanReply} testId={`assistant-turn-markdown-${idx + 1}`} />
+              <AssistantReplyBubble
+                testId={
+                  isLastSavedTurn && !isGenerating
+                    ? "assistant-reply-bubble"
+                    : `assistant-reply-bubble-${idx + 1}`
+                }
+              >
+                <FormattedMarkdownContent content={cleanReply} testId={`assistant-turn-markdown-${idx + 1}`} />
+              </AssistantReplyBubble>
               {isLastSavedTurn && !isGenerating && (
                 <AssistantResponseFooterActionsAndCitations
                   responseText={cleanReply}

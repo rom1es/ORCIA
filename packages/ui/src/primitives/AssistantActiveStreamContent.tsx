@@ -3,6 +3,7 @@ import { FormattedMarkdownContent } from "../components/FormattedMarkdownContent
 import { getOrciaIconGlyph, OrciaIcon } from "../components/icons";
 import type { UiAssistantAttachedFileItem } from "./AssistantPromptPlusAndAutocomplete";
 import {
+  AssistantReplyBubble,
   AssistantResponseFooterActionsAndCitations,
   type AssistantResponseFooterLabels,
   AssistantThinkingSliderIndicator,
@@ -157,18 +158,18 @@ export function AssistantActiveStreamContent({
           ) : null}
         </div>
       ) : null}
-      {(cleanStreamedText || isStoppedVisible) && (
+      {(!hideDuplicateCompletedStream || isGenerating || isStoppedVisible) &&
+        (cleanStreamedText || isStoppedVisible) && (
         <div
           data-testid="assistant-streamed-response-box"
           aria-live="polite"
-          style={hideDuplicateCompletedStream && !isStoppedVisible ? { display: "none" } : undefined}
-          className={
-            hideDuplicateCompletedStream && !isStoppedVisible
-              ? "sr-only"
-              : "rounded-lg bg-surface-primary py-2 text-xs leading-relaxed space-y-2"
-          }
+          className="rounded-lg bg-surface-primary py-2 text-xs leading-relaxed space-y-2"
         >
-          {cleanStreamedText ? <FormattedMarkdownContent content={cleanStreamedText} /> : null}
+          {cleanStreamedText ? (
+            <AssistantReplyBubble testId="assistant-reply-bubble">
+              <FormattedMarkdownContent content={cleanStreamedText} />
+            </AssistantReplyBubble>
+          ) : null}
           {isStoppedVisible ? (
             <div
               data-testid="assistant-generation-stopped-badge"

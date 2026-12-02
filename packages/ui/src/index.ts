@@ -444,11 +444,13 @@ export {
   type UiAssistantOrciaDocumentOption,
 } from "./primitives/AssistantPromptPlusAndAutocomplete";
 export {
+  AssistantReplyBubble,
   AssistantResponseFooterActionsAndCitations,
   AssistantThinkingSliderIndicator,
   AssistantUserQuestionBubble,
   sanitizeAssistantDisplayReply,
   ThinkingDots,
+  type AssistantReplyBubbleProps,
   type AssistantResponseFooterActionsAndCitationsProps,
   type AssistantResponseFooterLabels,
   type AssistantThinkingSliderIndicatorProps,

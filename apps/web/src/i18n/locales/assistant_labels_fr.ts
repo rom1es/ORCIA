@@ -123,4 +123,18 @@ export const ASSISTANT_FR_LABELS: AssistantDictionarySection = {
     rejectedStatusLabel: "Refusé",
     openProcessCta: "Ouvrir le processus →",
   },
+  assistantCapabilityPill: {
+    noChatModelLabel: "Aucun modèle chat actif",
+    toolsActiveBadge: "Outils actifs",
+    toolsDirectOnlyBadge: "Dialogue direct",
+    embeddingsReadyBadge: "Recherche prête",
+    embeddingsInactiveBadge: "Indexation inactive",
+    embeddingsReindexingTemplate: "Réindexation ({progress}%)",
+    embeddingsReindexFailedBadge: "Réindexation interrompue",
+    configureInAdminCta: "Configurer dans Administration",
+    copyRequestCta: "Copier la demande",
+    copiedRequestFeedback: "Demande copiée",
+    copyRequestTemplate:
+      "Bonjour, pouvez-vous configurer les modèles IA (dialogue et indexation documentaire) pour l'espace « {spaceName} » dans Administration ?",
+  },
 };

@@ -52,7 +52,7 @@ export function AssistantSpeedSelectorAndStreamView(props: AssistantSpeedSelecto
     cacheLookupMs = 1.4, nodes1To4DeterministicMs = 18.2, ttftMs = 398.2, stepProgress, streamedText = "", activeUserPrompt,
     isGenerating = false, initialElapsedSeconds = 0, generationStopped = false, errorMessage = null,
     errorKind = null, errorSlot = null, reconnectCtaLabel, onReconnect,
-    disabled = false, disabledReasonBanner = null, labels,
+    disabled = false, disabledReasonBanner = null, capabilityPillSlot = null, fullHeightCanvas = false, resetSignal = 0, labels,
     onOpenFoldersFromPlus, onStopGeneration, onRegenerateLastTurn, onSaveDraftFromResponse, onContinueInProcessFromResponse,
     onInspectCitation, currentTurnFeedback = null, onFeedbackLastTurn, onDeepenLastTurn, onSendTurn,
   } = props;
@@ -61,7 +61,7 @@ export function AssistantSpeedSelectorAndStreamView(props: AssistantSpeedSelecto
   const inputRef = useRef<HTMLInputElement | null>(null);
   const { isMobile } = useResponsiveBreakpoint();
   const st = useAssistantSpeedViewState({
-    initialSpeed, initialDeepAudit, supportsTools, initialTier, initialEffort, hideLegacySpeedPills, prefillPrompt, onPrefillConsumed, inputRef,
+    initialSpeed, initialDeepAudit, supportsTools, initialTier, initialEffort, hideLegacySpeedPills, prefillPrompt, onPrefillConsumed, resetSignal, errorMessage, inputRef,
   });
 
   const {
@@ -165,14 +165,31 @@ export function AssistantSpeedSelectorAndStreamView(props: AssistantSpeedSelecto
   return (
     <section
       data-testid="assistant-speed-selector-and-stream"
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        maxHeight: isMobile ? "calc(100dvh - 190px)" : "calc(100vh - 155px)",
-        minHeight: isMobile ? "260px" : "340px",
-        minWidth: 0,
-      }}
-      className={hideTechnicalCacheHeader ? "pt-1 text-text-primary gap-2.5 min-w-0" : "rounded-xl border border-border-subtle bg-surface-elevated p-5 text-text-primary gap-3 min-w-0"}
+      style={
+        fullHeightCanvas
+          ? {
+              display: "flex",
+              flexDirection: "column",
+              flex: "1 1 0%",
+              height: "100%",
+              minHeight: 0,
+              minWidth: 0,
+            }
+          : {
+              display: "flex",
+              flexDirection: "column",
+              maxHeight: isMobile ? "calc(100dvh - 190px)" : "calc(100vh - 155px)",
+              minHeight: isMobile ? "260px" : "340px",
+              minWidth: 0,
+            }
+      }
+      className={
+        fullHeightCanvas
+          ? "flex-1 min-h-0 pt-1 text-text-primary gap-2.5 min-w-0"
+          : hideTechnicalCacheHeader
+            ? "pt-1 text-text-primary gap-2.5 min-w-0"
+            : "rounded-xl border border-border-subtle bg-surface-elevated p-5 text-text-primary gap-3 min-w-0"
+      }
     >
       {!hideTechnicalCacheHeader && (
         <AssistantTechnicalCacheHeader
@@ -250,6 +267,7 @@ export function AssistantSpeedSelectorAndStreamView(props: AssistantSpeedSelecto
         {...(labels.toolsUnsupportedNotice ? { toolsUnsupportedNotice: labels.toolsUnsupportedNotice } : {})}
         {...(labels.toolsUnsupportedBadge ? { toolsUnsupportedBadge: labels.toolsUnsupportedBadge } : {})}
         disabledReasonBanner={disabledReasonBanner}
+        capabilityPillSlot={capabilityPillSlot}
         plusMenuAriaLabel={labels.plusMenuAriaLabel}
         sendTitle={labels.sendTitle}
         stopTitle={labels.stopTitle}

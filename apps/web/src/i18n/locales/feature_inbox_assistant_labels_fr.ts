@@ -24,6 +24,10 @@ export const FEATURE_INBOX_ASSISTANT_FR: FeatureInboxAssistantDictionary = {
     savedConversationsCountTemplate: "Conversations sauvegardées ({count})",
     foldersLabel: "Dossiers",
     foldersCountTemplate: "Dossiers ({count})",
+    historyDrawerTitle: "Historique",
+    historyDrawerToggleLabel: "Historique",
+    historyDrawerCountTemplate: "Historique ({count})",
+    closeHistoryDrawerLabel: "Fermer l'historique",
   },
   savedConversations: {
     panelTitle: "Conversations sauvegardées",
@@ -61,6 +65,7 @@ export const FEATURE_INBOX_ASSISTANT_FR: FeatureInboxAssistantDictionary = {
     governanceErrorContext: "Réglages Assistant",
     personalPrefsSavedBanner: "Préférences personnelles enregistrées.",
     workspaceSettingsSavedBanner: "Réglages de l'Espace enregistrés pour tous les membres.",
+    draftSavedBanner: "Brouillon enregistré.",
   },
   autocomplete: {
     configuredModelSubtitle: "Modèle IA configuré",

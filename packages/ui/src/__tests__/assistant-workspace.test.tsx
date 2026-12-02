@@ -901,6 +901,11 @@ describe("Epic 10 — Mon Assistant All-in-One (Story 10.1)", () => {
       />,
     );
 
+    expect(screen.queryByTestId("assistant-rag-citation-link-0")).toBeNull();
+    const citationsToggle = screen.getByTestId("assistant-citations-toggle-btn");
+    expect(citationsToggle.getAttribute("aria-expanded")).toBe("false");
+    fireEvent.click(citationsToggle);
+    expect(citationsToggle.getAttribute("aria-expanded")).toBe("true");
     const citationLink = screen.getByTestId(
       "assistant-rag-citation-link-0",
     ) as HTMLAnchorElement;

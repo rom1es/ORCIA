@@ -19,7 +19,6 @@ import { InboxAuxiliaryPanels, type InboxAuxiliaryPanelsProps } from "./InboxAux
 import {
   ActiveConversationMessagesView,
   AssistantTopToolbar,
-  SavedConversationsPanel,
 } from "./SavedConversationsAndThreadView";
 import type { SavedAssistantConversation, SavedConversationTurnItem } from "./savedConversationsStore";
 import type { SendAssistantTurnPayload } from "./useAssistantStreamingTurn";
@@ -31,41 +30,27 @@ export { buildAssistantCitationCardPreview };
 export interface InboxTopSectionProps {
   readonly isFr: boolean;
   readonly governanceFeedback: string | null;
-  readonly savedConversations: readonly SavedAssistantConversation[];
-  readonly activeConversationId: string | null;
-  readonly foldersCount: number;
-  readonly savedConversationsOpen: boolean;
-  readonly foldersPanelOpen: boolean;
+  readonly savedConversationsCount: number;
+  readonly historyDrawerOpen: boolean;
   readonly dictionary: TranslationDictionary;
   readonly broker: ReturnType<typeof usePermissionBrokerTickets>;
-  readonly onSelectActiveDiscussion?: () => void;
   readonly onNewConversation: () => void;
-  readonly onToggleSavedConversations: () => void;
-  readonly onToggleFoldersPanel: () => void;
+  readonly onToggleHistoryDrawer: () => void;
   readonly onToggleGovernanceModal: () => void;
   readonly onOpenHelpSection: (sectionId: string) => void;
-  readonly onResumeConversation: (convId: string) => void;
-  readonly onDeleteConversation: (convId: string) => void;
 }
 
 export function InboxTopSection({
   isFr,
   governanceFeedback,
-  savedConversations,
-  activeConversationId,
-  foldersCount,
-  savedConversationsOpen,
-  foldersPanelOpen,
+  savedConversationsCount,
+  historyDrawerOpen,
   dictionary,
   broker,
-  onSelectActiveDiscussion,
   onNewConversation,
-  onToggleSavedConversations,
-  onToggleFoldersPanel,
+  onToggleHistoryDrawer,
   onToggleGovernanceModal,
   onOpenHelpSection,
-  onResumeConversation,
-  onDeleteConversation,
 }: InboxTopSectionProps): React.JSX.Element {
   const feedbackIsError = Boolean(
     governanceFeedback &&
@@ -86,16 +71,12 @@ export function InboxTopSection({
     <>
       <AssistantTopToolbar
         isFr={isFr}
-        savedCount={savedConversations.length}
-        foldersCount={foldersCount}
-        savedConversationsOpen={savedConversationsOpen}
-        foldersPanelOpen={foldersPanelOpen}
+        savedCount={savedConversationsCount}
+        historyDrawerOpen={historyDrawerOpen}
         governanceModalTitle={dictionary.assistantGovernance.modalTitle}
         alertSlot={feedbackBanner}
-        onSelectActiveDiscussion={onSelectActiveDiscussion}
         onNewConversation={onNewConversation}
-        onToggleSavedConversations={onToggleSavedConversations}
-        onToggleFoldersPanel={onToggleFoldersPanel}
+        onToggleHistoryDrawer={onToggleHistoryDrawer}
         onToggleGovernanceModal={onToggleGovernanceModal}
         onOpenHelpSection={onOpenHelpSection}
       />
@@ -108,16 +89,6 @@ export function InboxTopSection({
           onReplayStep={broker.replayTicket}
         />
       ) : null}
-
-      {savedConversationsOpen && (
-        <SavedConversationsPanel
-          conversations={savedConversations}
-          activeConversationId={activeConversationId}
-          isFr={isFr}
-          onResumeConversation={onResumeConversation}
-          onDeleteConversation={onDeleteConversation}
-        />
-      )}
     </>
   );
 }
@@ -143,6 +114,7 @@ export function buildInboxStreamSlots(params: {
   readonly onOpenProcess: (runId?: string | null) => void;
   readonly onSendTurn: (payload: SendAssistantTurnPayload) => void;
   readonly onDeepenTurn: (turn: SavedConversationTurnItem) => void;
+  readonly onSaveDraft?: (content: string) => void;
   readonly onContinueInProcess: () => void;
   readonly onFeedbackTurn: (turnId: string, feedback: "LIKE" | "DISLIKE" | null) => void;
 }): {
@@ -213,6 +185,7 @@ export function buildInboxStreamSlots(params: {
           })
         }
         onDeepenTurn={params.onDeepenTurn}
+        onSaveDraft={params.onSaveDraft}
         onContinueInProcess={params.onContinueInProcess}
         onFeedbackTurn={params.onFeedbackTurn}
       />

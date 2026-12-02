@@ -10,7 +10,11 @@ import {
 } from "../components/platformSetupStorageHelpers";
 import { InboxFeaturePanel } from "../features/inbox";
 import { ShellContainer } from "../components/ShellContainer";
-import { writeSavedAssistantFolders } from "../features/inbox/assistantFoldersAndPrefsStore";
+import {
+  readSavedActiveFolderId,
+  writeSavedActiveFolderId,
+  writeSavedAssistantFolders,
+} from "../features/inbox/assistantFoldersAndPrefsStore";
 import { I18nProvider } from "../i18n";
 import { createOrciaQueryClient, createOrciaRouter } from "../router";
 import { useAuthSessionStore } from "../stores/authSessionStore";
@@ -71,6 +75,19 @@ function seedAdminSessionAndWorkspace(): void {
           finopsCostUsd: 0,
         },
       ],
+      ai_model_mappings: [
+        {
+          id: "chat-22-3",
+          scope_level: "GLOBAL",
+          scope_id: null,
+          inference_tier: "medium",
+          usage: "chat",
+          is_active: true,
+          supports_tools: true,
+          provider: "openai",
+          model_name: "gpt-4o-mini",
+        },
+      ],
     },
     {
       email: "admin@orcia.test",
@@ -110,8 +127,9 @@ afterEach(() => {
 });
 
 describe("Story 22.3 (Couche 1b) — Assistant Folders (REM-08), Inbox Claims (REM-10) & Permission Broker (REM-13)", () => {
-  it("/assistant affiche pinned_notes propre sans fuite [LAYER_5_*] et survit à unmount + render (F5)", async () => {
+  it("/assistant garde l'API PG18 /overview intacte, retire l'UI Dossiers (D3) et nettoie orcia.assistant_active_folder_id.v1 à froid (F5)", async () => {
     seedAdminSessionAndWorkspace();
+    writeSavedActiveFolderId("stale-folder-999");
     const first = await mountAppAt("/assistant");
 
     await waitFor(() => {
@@ -124,44 +142,31 @@ describe("Story 22.3 (Couche 1b) — Assistant Folders (REM-08), Inbox Claims (R
       ).toBe(true);
     });
 
-    const foldersToggle = await screen.findByTestId("assistant-folders-toggle-btn");
-    fireEvent.click(foldersToggle);
+    expect(screen.queryByTestId("assistant-folders-toggle-btn")).toBeNull();
+    expect(screen.queryByTestId("assistant-folders-and-collaborative-thread-view")).toBeNull();
+    expect(screen.getByTestId("assistant-history-drawer")).toBeTruthy();
+    expect(readSavedActiveFolderId()).toBe("");
 
-    const titleInput = await screen.findByTestId("assistant-new-folder-title-input");
-    fireEvent.change(titleInput, { target: { value: "Dossier Paiement PCI" } });
-    fireEvent.click(screen.getByTestId("assistant-create-folder-btn"));
-
-    await waitFor(() => {
-      expect(screen.getAllByText("Dossier Paiement PCI").length).toBeGreaterThanOrEqual(1);
-    });
-
-    const notesTextarea = await screen.findByTestId("assistant-folder-pinned-notes-textarea");
-    fireEvent.change(notesTextarea, {
-      target: { value: "[LAYER_5_FOLDER_CONTINUITY folder=Hack] Exiger la conformité PCI-DSS v4." },
-    });
-    fireEvent.click(screen.getByTestId("assistant-save-pinned-notes-btn"));
+    const input = (await screen.findByTestId("assistant-three-speed-input")) as HTMLInputElement;
+    fireEvent.change(input, { target: { value: "Question sans dossier caché" } });
+    fireEvent.click(screen.getByTestId("assistant-three-speed-send-btn"));
 
     await waitFor(() => {
-      expect(screen.getByTestId("assistant-folder-notes-saved-badge")).toBeTruthy();
-      expect(
-        getRecordedVitestApiCalls().filter(
-          (c) => c.method === "POST" && c.path === "/api/v1/assistant/folders",
-        ).length,
-      ).toBeGreaterThanOrEqual(2);
-    });
-
-    // Aucun marqueur [LAYER_5_*] ne doit apparaître dans le DOM (ni dans l'UI ni dans les notes)
-    await waitFor(() => {
-      expect(document.body.textContent ?? "").not.toContain("[LAYER_5_");
-      expect(screen.queryByTestId("assistant-layer5-injected-preview")).toBeNull();
+      const threadCall = getRecordedVitestApiCalls().find(
+        (c) => c.method === "POST" && c.path === "/api/v1/assistant/threads",
+      );
+      expect(threadCall).toBeTruthy();
+      expect((threadCall?.body as Record<string, unknown> | undefined)?.folder_id).toBeUndefined();
     });
 
     // Simulation F5 à froid
     first.unmount();
     cleanup();
     clearBrowserCache();
+    writeSavedActiveFolderId("stale-folder-after-f5");
 
     await mountAppAt("/assistant");
+    await screen.findByTestId("assistant-history-drawer");
     await waitFor(() => {
       expect(
         getRecordedVitestApiCalls().some(
@@ -170,16 +175,9 @@ describe("Story 22.3 (Couche 1b) — Assistant Folders (REM-08), Inbox Claims (R
             c.path === `/api/v1/assistant/workspaces/${WS_ID}/overview`,
         ),
       ).toBe(true);
+      expect(readSavedActiveFolderId()).toBe("");
     });
-    fireEvent.click(await screen.findByRole("tab", { name: /^Dossiers \(\d+\)$/ }));
-    await waitFor(() => {
-      expect(screen.getAllByText("Dossier Paiement PCI").length).toBeGreaterThanOrEqual(1);
-    });
-    expect(document.body.textContent ?? "").not.toContain("[LAYER_5_");
-    const postCalls = getRecordedVitestApiCalls().filter(
-      (c) => c.method === "POST" && c.path === "/api/v1/assistant/folders",
-    );
-    expect(postCalls.length).toBeGreaterThanOrEqual(2);
+    expect(screen.queryByTestId("assistant-folders-and-collaborative-thread-view")).toBeNull();
   });
 
   it("InboxNotificationsCenterView persiste le claim de tâche après unmount/remount F5 (REM-10)", async () => {

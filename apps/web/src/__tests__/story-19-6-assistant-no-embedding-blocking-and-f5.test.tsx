@@ -53,10 +53,12 @@ describe("Story 19.6 / AD-24 Epic 25 — Assistant Chat Gate, Non-Blocking RAG N
     const sendBtn = screen.getByTestId("assistant-three-speed-send-btn") as HTMLButtonElement;
     expect(sendBtn.disabled).toBe(true);
 
+    const pill = screen.getByTestId("assistant-capability-pill");
+    expect(pill).toBeDefined();
     const link = screen.getByTestId("assistant-configure-chat-model-link");
-    expect(link.getAttribute("href")).toBe("/settings/ai-models");
+    expect(link.getAttribute("href")).toBe("/admin?tab=models");
     fireEvent.click(link);
-    expect(onNavigateMock).toHaveBeenCalledWith("/settings/ai-models");
+    expect(onNavigateMock).toHaveBeenCalledWith("/admin?tab=models");
 
     // F5 survival
     unmount();
@@ -117,9 +119,9 @@ describe("Story 19.6 / AD-24 Epic 25 — Assistant Chat Gate, Non-Blocking RAG N
     expect(sendBtn.disabled).toBe(false);
 
     const link = screen.getByTestId("assistant-configure-embedding-link");
-    expect(link.getAttribute("href")).toBe("/settings/ai-models");
+    expect(link.getAttribute("href")).toBe("/admin?tab=models");
     fireEvent.click(link);
-    expect(onNavigateMock).toHaveBeenCalledWith("/settings/ai-models");
+    expect(onNavigateMock).toHaveBeenCalledWith("/admin?tab=models");
   });
 
   it("hides both banner and notice when active chat and embedding models are configured", async () => {

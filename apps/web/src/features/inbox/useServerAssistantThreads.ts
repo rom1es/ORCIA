@@ -82,6 +82,19 @@ export function useServerAssistantThreads(params: {
   const [isLoadingThreads, setIsLoadingThreads] = useState<boolean>(false);
   const activeIdRef = useRef<string | null>(null);
   activeIdRef.current = activeConversationId;
+  const preferFreshThreadRef = useRef<boolean>(false);
+  const prevWorkspaceIdRef = useRef<string>(workspaceId);
+
+  if (prevWorkspaceIdRef.current !== workspaceId) {
+    prevWorkspaceIdRef.current = workspaceId;
+    activeIdRef.current = null;
+  }
+
+  useEffect(() => {
+    setConversations([]);
+    setActiveConversationId(null);
+    activeIdRef.current = null;
+  }, [workspaceId]);
 
   const normalizedLocale = normalizeWebLocale(locale);
   const savedCopy = resolveDictionaryForFlag(undefined, normalizedLocale).featureInboxAssistant.savedConversations;
@@ -120,6 +133,7 @@ export function useServerAssistantThreads(params: {
         });
       });
       setActiveConversationId((prevId) => {
+        if (preferFreshThreadRef.current) return null;
         if (prevId && serverThreads.some((t) => t.thread_id === prevId)) return prevId;
         return serverThreads[0]?.thread_id ?? null;
       });
@@ -169,19 +183,18 @@ export function useServerAssistantThreads(params: {
   }, [workspaceId, activeConversationId, loadThreadMessages]);
 
   const ensureThreadForTurn = useCallback(
-    async (titleSeed: string, folderId?: string | null): Promise<string> => {
+    async (titleSeed: string): Promise<string> => {
       if (activeIdRef.current) return activeIdRef.current;
+      preferFreshThreadRef.current = false;
       const client = createOrciaApiClient({ baseUrl: "" });
       const title = titleSeed.trim().slice(0, 72) || savedCopy.defaultNewDiscussionTitle;
       const created = await client.createAssistantThread({
         workspace_id: workspaceId,
         title,
-        ...(folderId ? { folder_id: folderId } : {}),
       });
       const nextConv: SavedAssistantConversation = {
         id: created.thread_id,
         workspaceId: created.workspace_id,
-        ...(created.folder_id ? { folderId: created.folder_id } : {}),
         title: created.title,
         createdAtIso: new Date().toISOString(),
         updatedAtIso: new Date().toISOString(),
@@ -199,15 +212,22 @@ export function useServerAssistantThreads(params: {
   );
 
   const startNewThread = useCallback(() => {
+    preferFreshThreadRef.current = true;
     setActiveConversationId(null);
     activeIdRef.current = null;
+  }, []);
+
+  const selectThread = useCallback((threadId: string | null) => {
+    preferFreshThreadRef.current = threadId === null;
+    setActiveConversationId(threadId);
+    activeIdRef.current = threadId;
   }, []);
 
   return {
     conversations,
     setConversations,
     activeConversationId,
-    setActiveConversationId,
+    setActiveConversationId: selectThread,
     isLoadingThreads,
     refreshThreadsOverview,
     loadThreadMessages,

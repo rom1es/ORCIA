@@ -48,14 +48,21 @@ export function ModuleWorkspaceView({
     ? dictionary.shellChrome.inboxNotificationsDescription
     : pageCopy.description;
 
+  const isAssistantFullCanvas = currentModule === "inbox" && !isInboxNotifications;
+
   return (
     <div
       data-testid={`module-view-${currentModule}`}
-      style={{
-        display: "flex",
-        flexDirection: "column",
-        gap: "20px",
-      }}
+      className={isAssistantFullCanvas ? "flex h-full min-h-0 flex-col gap-3" : undefined}
+      style={
+        isAssistantFullCanvas
+          ? undefined
+          : {
+              display: "flex",
+              flexDirection: "column",
+              gap: "20px",
+            }
+      }
     >
       {currentModule === "cockpit" ||
       currentModule === "catalog" ||

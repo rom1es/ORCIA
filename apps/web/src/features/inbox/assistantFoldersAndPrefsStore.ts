@@ -117,6 +117,21 @@ export function writeSavedActiveFolderId(folderId: string): void {
   writeRawKey(SAVED_ASSISTANT_ACTIVE_FOLDER_ID_STORAGE_KEY, folderId);
 }
 
+export function clearSavedActiveFolderId(): void {
+  fallbackStore.delete(SAVED_ASSISTANT_ACTIVE_FOLDER_ID_STORAGE_KEY);
+  if (
+    typeof window !== "undefined" &&
+    window.localStorage &&
+    typeof window.localStorage.removeItem === "function"
+  ) {
+    try {
+      window.localStorage.removeItem(SAVED_ASSISTANT_ACTIVE_FOLDER_ID_STORAGE_KEY);
+    } catch (err: unknown) {
+      ignoreBenignStorageError("assistantPrefs.clearActiveFolder", err);
+    }
+  }
+}
+
 export function readSavedActiveConversationId(): string | null {
   const val = readRawKey(SAVED_ASSISTANT_ACTIVE_CONVERSATION_ID_STORAGE_KEY);
   return val && val.trim() ? val.trim() : null;
@@ -124,6 +139,21 @@ export function readSavedActiveConversationId(): string | null {
 
 export function writeSavedActiveConversationId(conversationId: string | null): void {
   writeRawKey(SAVED_ASSISTANT_ACTIVE_CONVERSATION_ID_STORAGE_KEY, conversationId ?? "");
+}
+
+export function clearSavedActiveConversationId(): void {
+  fallbackStore.delete(SAVED_ASSISTANT_ACTIVE_CONVERSATION_ID_STORAGE_KEY);
+  if (
+    typeof window !== "undefined" &&
+    window.localStorage &&
+    typeof window.localStorage.removeItem === "function"
+  ) {
+    try {
+      window.localStorage.removeItem(SAVED_ASSISTANT_ACTIVE_CONVERSATION_ID_STORAGE_KEY);
+    } catch (err: unknown) {
+      ignoreBenignStorageError("assistantPrefs.clearActiveConversation", err);
+    }
+  }
 }
 
 export function readSavedAssistantGovernancePrefs(): SavedAssistantGovernancePrefs {

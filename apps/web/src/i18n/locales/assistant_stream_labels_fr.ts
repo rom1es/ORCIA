@@ -122,7 +122,7 @@ export const ASSISTANT_SPEED_STREAM_LABELS_FR: AssistantSpeedSelectorAndStreamVi
     regenerateLabel: "Régénérer",
     saveDraftLabel: "Enregistrer en brouillon",
     draftSavedLabel: "Brouillon enregistré",
-    continueProcessLabel: "Poursuivre dans un Processus",
+    continueProcessLabel: "Poursuivre dans un Processus →",
     detailsLabel: "Voir les détails de la réponse",
     consultedSourcesHeading: "Sources consultées :",
     actionsToolbarAriaLabel: "Actions sur la réponse",

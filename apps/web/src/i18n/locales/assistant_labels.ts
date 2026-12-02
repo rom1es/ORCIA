@@ -47,6 +47,19 @@ export interface AssistantDictionarySection {
   };
   readonly assistantToolTrace: AssistantToolCallTraceLabels;
   readonly assistantApprovalCard: AssistantApprovalRequiredCardLabels;
+  readonly assistantCapabilityPill: {
+    readonly noChatModelLabel: string;
+    readonly toolsActiveBadge: string;
+    readonly toolsDirectOnlyBadge: string;
+    readonly embeddingsReadyBadge: string;
+    readonly embeddingsInactiveBadge: string;
+    readonly embeddingsReindexingTemplate: string;
+    readonly embeddingsReindexFailedBadge: string;
+    readonly configureInAdminCta: string;
+    readonly copyRequestCta: string;
+    readonly copiedRequestFeedback: string;
+    readonly copyRequestTemplate: string;
+  };
 }
 
 export { ASSISTANT_FR_LABELS } from "./assistant_labels_fr";
