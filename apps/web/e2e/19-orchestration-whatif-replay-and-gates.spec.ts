@@ -27,7 +27,8 @@ test.describe("Orchestration durable, contestation amont avec simulation d'impac
     });
 
     await openCockpitPage(page);
-    await expect(page.getByTestId("cockpit-launch-run-form")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("cockpit-calm-orientation-panel")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("cockpit-activity-feed-section")).toBeVisible({ timeout: 15000 });
     const scopeSelect = page.getByTestId("sidebar-workspace-selector");
     await expect(scopeSelect).toBeVisible({ timeout: 15000 });
     const orchOptionValue = await scopeSelect
@@ -37,11 +38,23 @@ test.describe("Orchestration durable, contestation amont avec simulation d'impac
       .getAttribute("value");
     expect(orchOptionValue).toBeTruthy();
     await scopeSelect.selectOption(orchOptionValue!);
-    await page.getByTestId("cockpit-select-workspace").selectOption(ws.uiWorkspaceId);
-    await page.getByTestId("cockpit-select-workflow").selectOption("assistant-agent");
-    await page.getByTestId("cockpit-run-title-input").fill("Exécution Gouvernance Architecture");
-    await page.getByTestId("cockpit-launch-run-submit-btn").click();
-    await expect(page.getByTestId("cockpit-active-runs-list")).toBeVisible({ timeout: 15000 });
+    const launchToken = await getBearerTokenFromSession(page);
+    const instantiateRes = await apiPost<{ run: { id: string } }>(
+      page,
+      "/api/v1/orchestration/runs/instantiate",
+      {
+        token: launchToken,
+        data: {
+          workflow_uri: "orcia://system/workflows/assistant-agent",
+          workspace_id: ws.uiWorkspaceId,
+        },
+      },
+    );
+    expect(instantiateRes.status()).toBeLessThan(400);
+    await reloadClearingStorage(page);
+    await expect(page.getByTestId("cockpit-human-led-governance-section")).toBeVisible({
+      timeout: 15000,
+    });
 
     const anchorCard = page.getByTestId("cockpit-human-led-anchor-card");
     await expect(anchorCard).toBeVisible({ timeout: 15000 });

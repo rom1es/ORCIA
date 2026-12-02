@@ -124,7 +124,7 @@ export async function vitestFetchTransport(
   const orchResp = handleOrchestrationRunsRoute({ path, method, body });
   if (orchResp) return orchResp;
 
-  const autoResp = handleAutonomyTriggersAndWorkflowsV2Route({ path, method, body });
+  const autoResp = handleAutonomyTriggersAndWorkflowsV2Route({ path, method, body, parsedUrl });
   if (autoResp) return autoResp;
 
   const vsmDetailResp = handleVsmDetailMockRoute({ path, method });

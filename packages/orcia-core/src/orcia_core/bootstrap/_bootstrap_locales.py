@@ -36,6 +36,19 @@ ACCOSTAGE_MILESTONE_TITLES: dict[SupportedLocale, dict[str, str]] = {
     },
 }
 
+ACCOSTAGE_BLOCKED_PREREQUISITE_LABELS: dict[SupportedLocale, dict[str, str]] = {
+    "fr": {
+        "first-llm-model": "En attente d'un Administrateur de plateforme : modèles IA",
+        "first-datasource": (
+            "En attente d'un Administrateur de plateforme : indexation documentaire"
+        ),
+    },
+    "en": {
+        "first-llm-model": "Waiting on a Platform Administrator: AI models",
+        "first-datasource": "Waiting on a Platform Administrator: document indexing",
+    },
+}
+
 WIZARD_STEP_TITLES_LOCALES: dict[SupportedLocale, dict[str, tuple[str, ...]]] = {
     "fr": {
         "sdlc_tech_lead": (

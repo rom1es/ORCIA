@@ -6,6 +6,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from orcia_core.bootstrap._bootstrap_locales import (
+    ACCOSTAGE_BLOCKED_PREREQUISITE_LABELS,
     ACCOSTAGE_MILESTONE_TITLES,
     SINGLE_FAMILY_AMBER_WARNING_LOCALES,
 )
@@ -43,6 +44,16 @@ class AccostageVisibleMilestone:
     target_route: str
     completed: bool
     is_accessible: bool
+
+
+@dataclass(frozen=True, slots=True)
+class AccostageBlockedPrerequisite:
+    """Neutral cross-role prerequisite waiting on a Platform Administrator (zero PII)."""
+
+    key: str
+    required_role: Literal["PLATFORM_ADMIN"]
+    label_fr: str
+    label_en: str
 
 
 _MILESTONE_META: tuple[tuple[int, str, str], ...] = (
@@ -127,6 +138,36 @@ class AccostageStatusReport:
     first_admin_display_name: str | None = None
     platform_admin_display_name: str | None = None
     visible_milestones: tuple[AccostageVisibleMilestone, ...] = ()
+    blocked_by_profile: tuple[AccostageBlockedPrerequisite, ...] = ()
+
+
+def build_blocked_by_profile_items(
+    *,
+    completed_keys: set[str],
+    user_role: str | None,
+    read_only_observer: bool,
+    first_admin_initialized: bool,
+) -> tuple[AccostageBlockedPrerequisite, ...]:
+    """Return neutral admin prerequisites blocking non-admin roles (zero Admin PII)."""
+    if read_only_observer or user_role is None:
+        return ()
+    if not (first_admin_initialized or "first-admin" in completed_keys):
+        return ()
+    normalized_role = user_role.strip().upper()
+    if normalized_role in ("PLATFORM_ADMIN", "OBSERVER", "READ_ONLY_OBSERVER"):
+        return ()
+    blocked: list[AccostageBlockedPrerequisite] = []
+    for prereq_key in ("first-llm-model", "first-datasource"):
+        if prereq_key not in completed_keys:
+            blocked.append(
+                AccostageBlockedPrerequisite(
+                    key=prereq_key,
+                    required_role="PLATFORM_ADMIN",
+                    label_fr=ACCOSTAGE_BLOCKED_PREREQUISITE_LABELS["fr"][prereq_key],
+                    label_en=ACCOSTAGE_BLOCKED_PREREQUISITE_LABELS["en"][prereq_key],
+                )
+            )
+    return tuple(blocked)
 
 
 def build_accostage_status_report(
@@ -180,6 +221,12 @@ def build_accostage_status_report(
             first_admin_initialized=admin_initialized,
         )
     )
+    blocked_by_profile = build_blocked_by_profile_items(
+        completed_keys=completed_keys,
+        user_role=user_role,
+        read_only_observer=read_only_observer,
+        first_admin_initialized=admin_initialized,
+    )
     return AccostageStatusReport(
         completed_count=completed_count,
         total_count=total_count,
@@ -195,11 +242,13 @@ def build_accostage_status_report(
         first_admin_display_name=admin_display_name,
         platform_admin_display_name=admin_display_name,
         visible_milestones=visible_milestones,
+        blocked_by_profile=blocked_by_profile,
     )
 
 
 __all__ = [
     "ACCOSTAGE_SIX_MILESTONES",
+    "AccostageBlockedPrerequisite",
     "AccostageMilestoneSpec",
     "AccostageStatusReport",
     "AccostageVisibleMilestone",
@@ -208,5 +257,6 @@ __all__ = [
     "LlmProgressiveTierMode",
     "SINGLE_FAMILY_AMBER_WARNING_FR",
     "build_accostage_status_report",
+    "build_blocked_by_profile_items",
     "is_accostage_milestone_accessible",
 ]

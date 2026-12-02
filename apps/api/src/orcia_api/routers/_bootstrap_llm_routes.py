@@ -83,6 +83,15 @@ def serialize_accostage_status(
             )
             for m in rep.visible_milestones
         ],
+        blocked_by_profile=[
+            bs.AccostageBlockedPrerequisiteItem(
+                key=b.key,
+                required_role=b.required_role,
+                label_fr=b.label_fr,
+                label_en=b.label_en,
+            )
+            for b in rep.blocked_by_profile
+        ],
         admin_created=admin_created,
         users_count=(
             counts.users_count if counts is not None else (1 if rep.first_admin_initialized else 0)

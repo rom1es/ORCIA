@@ -24,6 +24,7 @@ export interface FinopsDictionarySection {
       entirePlatform: string;
     };
     configureBudgetButton: string;
+    personalSpaceBudgetExclusionNotice: string;
     tabsAriaLabel: string;
     emptyStateText: string;
     kpis: {

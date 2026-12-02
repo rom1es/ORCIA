@@ -317,3 +317,76 @@ async def test_dependencies_and_pending_runs_edge_branches(
         )
     with pytest.raises(RuntimeError, match="pg down"):
         await strict_store.get_run("r-fail")
+
+
+@pytest.mark.asyncio
+async def test_workflows_v2_runs_activity_window_24h_and_7d_filter(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify `GET /api/v1/workflows/v2/runs` filters server-side by `window=24h|7d`."""
+    from datetime import UTC, datetime, timedelta
+
+    monkeypatch.setenv("DATABASE_URL", "")
+    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
+    store = SqlWorkflowV2RunsStore(session_maker=None)
+    now = datetime.now(UTC)
+
+    app = create_app()
+    with TestClient(app) as client:
+        ws_id = app.state.auth_service.evaluator.workspaces[0].id
+        for run_id, age, status in (
+            ("run-recent-2h", timedelta(hours=2), "COMPLETED"),
+            ("run-mid-3d", timedelta(days=3), "WAITING_FINAL_ANCHOR"),
+            ("run-old-10d", timedelta(days=10), "COMPLETED"),
+        ):
+            await store.upsert_run(
+                run_id=run_id,
+                workspace_id=ws_id,
+                workflow_id="wf-01",
+                workflow_slug="wf-01",
+                workflow_title=f"Title {run_id}",
+                actor_slug="assistant",
+                status=status,
+                reflexive_execution_id=None,
+                state_payload={"run_id": run_id, "status": status},
+            )
+            iso = (now - age).isoformat()
+            store._memory_fallback[run_id]["created_at_iso"] = iso
+            store._memory_fallback[run_id]["updated_at_iso"] = iso
+
+        rows_24h = await store.list_pending_and_active_runs(
+            workspace_ids=(ws_id,),
+            include_completed=True,
+            window="24h",
+        )
+        assert [r["run_id"] for r in rows_24h] == ["run-recent-2h"]
+
+        rows_7d = await store.list_pending_and_active_runs(
+            workspace_ids=(ws_id,),
+            include_completed=True,
+            window="7d",
+        )
+        assert [r["run_id"] for r in rows_7d] == ["run-mid-3d", "run-recent-2h"]
+
+        app.state.workflows_v2_runs_sql_store = store
+        resp_24h = client.get(
+            "/api/v1/workflows/v2/runs",
+            params={"workspace_id": "scope-global", "include_completed": "true", "window": "24h"},
+        )
+        assert resp_24h.status_code == 200
+        assert resp_24h.json()["window"] == "24h"
+        assert [item["run_id"] for item in resp_24h.json()["items"]] == ["run-recent-2h"]
+
+        resp_7d = client.get(
+            "/api/v1/workflows/v2/runs",
+            params={"workspace_id": "scope-global", "include_completed": "true", "window": "7d"},
+        )
+        assert resp_7d.status_code == 200
+        assert resp_7d.json()["window"] == "7d"
+        assert [item["run_id"] for item in resp_7d.json()["items"]] == [
+            "run-mid-3d",
+            "run-recent-2h",
+        ]
+
+        bad_win = client.get("/api/v1/workflows/v2/runs", params={"window": "30d"})
+        assert bad_win.status_code == 422

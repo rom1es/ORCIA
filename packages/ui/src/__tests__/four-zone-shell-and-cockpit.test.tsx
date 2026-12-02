@@ -58,6 +58,7 @@ const COCKPIT_LABELS: StreamlinedCockpitLabels = {
   orientationProcessesDesc: "Lancez le workflow pilote sdlc/ticket-to-tech-spec.",
   orientationSpacesTitle: "📦 Mes Espaces",
   orientationSpacesDesc: "Gérez vos sources, livrables et glossaire métier.",
+  noPendingDecisionsEmptyState: "Aucune décision ni revue en attente — tout est à jour",
   kpiAnchorsLabel: "Ancrages Humains",
   kpiArbitrationsLabel: "Arbitrages Tie-Break",
   kpiReviewsLabel: "Revues 4 blocs",
@@ -205,9 +206,12 @@ describe("Story 9.1 — 4-Zone Direction C Shell, 8 Non-Numbered Menus & Streaml
     expect(screen.queryByTestId("cockpit-quick-assistant-box")).toBeNull();
     expect(screen.queryByTestId("cockpit-quick-assistant-input")).toBeNull();
     expect(screen.getByTestId("cockpit-calm-orientation-panel")).toBeDefined();
-    expect(screen.getByTestId("cockpit-orientation-card-assistant")).toBeDefined();
-    expect(screen.getByTestId("cockpit-orientation-card-processes")).toBeDefined();
-    expect(screen.getByTestId("cockpit-orientation-card-spaces")).toBeDefined();
+    expect(screen.getByTestId("cockpit-decisions-empty-state").textContent).toContain(
+      "Aucune décision ni revue en attente — tout est à jour",
+    );
+    expect(screen.queryByTestId("cockpit-orientation-card-assistant")).toBeNull();
+    expect(screen.queryByTestId("cockpit-orientation-card-processes")).toBeNull();
+    expect(screen.queryByTestId("cockpit-orientation-card-spaces")).toBeNull();
 
     // When total >= 1: KPI counters appear, Tie-Break resolves in 1 click on place, heavy review opens Focus Review Workshop with Redis lock
     rerender(
@@ -375,13 +379,16 @@ describe("Story 9.1 — 4-Zone Direction C Shell, 8 Non-Numbered Menus & Streaml
     expect(screen.getByTestId("accostage-compact-toggle-btn").textContent).toContain("Déplier le guide");
   });
 
-  it("Story 25.1 — CockpitOrientationCards mirrors disabledMenuKeys on assistant and processes cards", () => {
+  it("Story 33.4 — CockpitOrientationCards retires Quick Access cards and renders calm empty state", () => {
     const onNavigateModule = vi.fn();
-    const { rerender } = render(
+    render(
       <StreamlinedCockpitView
         decisions={[]}
         currentUserId="user-1"
-        labels={COCKPIT_LABELS}
+        labels={{
+          ...COCKPIT_LABELS,
+          noPendingDecisionsEmptyState: "Aucune décision ni revue en attente — tout est à jour",
+        }}
         disabledMenuKeys={{
           assistant: "Configurez un modèle IA",
           processes: "Configurez un modèle IA",
@@ -390,26 +397,13 @@ describe("Story 9.1 — 4-Zone Direction C Shell, 8 Non-Numbered Menus & Streaml
       />,
     );
 
-    const processesCard = screen.getByTestId("cockpit-orientation-card-processes") as HTMLButtonElement;
-    expect(processesCard.disabled).toBe(true);
-    expect(processesCard.getAttribute("aria-disabled")).toBe("true");
-    fireEvent.click(processesCard);
-    expect(onNavigateModule).not.toHaveBeenCalled();
-
-    rerender(
-      <StreamlinedCockpitView
-        decisions={[]}
-        currentUserId="user-1"
-        labels={COCKPIT_LABELS}
-        disabledMenuKeys={{}}
-        onNavigateModule={onNavigateModule}
-      />,
+    expect(screen.queryByTestId("cockpit-orientation-card-assistant")).toBeNull();
+    expect(screen.queryByTestId("cockpit-orientation-card-processes")).toBeNull();
+    expect(screen.queryByTestId("cockpit-orientation-card-spaces")).toBeNull();
+    expect(screen.getByTestId("cockpit-decisions-empty-state").textContent).toContain(
+      "Aucune décision ni revue en attente — tout est à jour",
     );
-
-    const unlockedProcesses = screen.getByTestId("cockpit-orientation-card-processes") as HTMLButtonElement;
-    expect(unlockedProcesses.disabled).toBe(false);
-    fireEvent.click(unlockedProcesses);
-    expect(onNavigateModule).toHaveBeenCalledWith("/processes");
+    expect(onNavigateModule).not.toHaveBeenCalled();
   });
 
   it("Story 9.3 — executes Two-Speed Federated Search (⌘K) with Zero Layout Shift, 3 scopes, 7 families, and 2s Deep-Linking", () => {

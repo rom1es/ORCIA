@@ -18,6 +18,8 @@ export const FINOPS_FR_LABELS: FinopsDictionarySection = {
       entirePlatform: "Plateforme entière",
     },
     configureBudgetButton: "+ Configurer un plafond",
+    personalSpaceBudgetExclusionNotice:
+      "Les espaces personnels (Mon espace personnel) sont exclus des budgets d'équipe et de la plateforme.",
     tabsAriaLabel: "Onglets de gouvernance FinOps",
     emptyStateText:
       "Aucune consommation n'a encore été enregistrée sur ce périmètre. Les coûts et métriques apparaîtront dès la première exécution d'un processus ou du banc de test.",

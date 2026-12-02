@@ -12,6 +12,7 @@ export interface CockpitPendingDecisionItem {
   readonly decisionId: string;
   readonly kind: CockpitDecisionKind;
   readonly runId: string;
+  readonly workspaceId?: string | null;
   readonly stepExecutionId: string;
   readonly title: string;
   readonly summary: string;
@@ -21,6 +22,7 @@ export interface CockpitPendingDecisionItem {
 export interface FocusReviewWorkshopLeaseInfo {
   readonly decisionId: string;
   readonly runId: string;
+  readonly workspaceId?: string | null;
   readonly stepExecutionId: string;
   readonly redisLockKey: string;
   readonly redisLockTtlSeconds: number;
@@ -34,6 +36,8 @@ export interface StreamlinedCockpitLabels {
   readonly orientationProcessesDesc: string;
   readonly orientationSpacesTitle: string;
   readonly orientationSpacesDesc: string;
+  readonly noPendingDecisionsEmptyState?: string;
+  readonly noPendingDecisionsEmptySubtitle?: string;
   readonly kpiAnchorsLabel: string;
   readonly kpiArbitrationsLabel: string;
   readonly kpiReviewsLabel: string;
@@ -81,12 +85,15 @@ export function StreamlinedCockpitView({
     const lease: FocusReviewWorkshopLeaseInfo = {
       decisionId: item.decisionId,
       runId: item.runId,
+      workspaceId: item.workspaceId ?? null,
       stepExecutionId: item.stepExecutionId,
       redisLockKey: `lock:step:${item.stepExecutionId}`,
       redisLockTtlSeconds: 900,
       claimedByUserId: currentUserId,
     };
-    setActiveFocusWorkshop(lease);
+    if (!item.workspaceId || !onOpenFocusReview) {
+      setActiveFocusWorkshop(lease);
+    }
     onOpenFocusReview?.(lease);
   };
 

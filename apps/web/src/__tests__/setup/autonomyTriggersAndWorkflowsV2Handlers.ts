@@ -6,8 +6,9 @@ export function handleAutonomyTriggersAndWorkflowsV2Route(params: {
   path: string;
   method: string;
   body: Record<string, unknown>;
+  parsedUrl?: URL;
 }): Response | null {
-  const { path, method, body } = params;
+  const { path, method, body, parsedUrl } = params;
 
   const autonomyContractMatch = /^\/api\/v1\/workspaces\/([^/]+)\/workflows\/([^/]+)\/autonomy-contract(\/revoke)?$/.exec(path);
   if (autonomyContractMatch) {
@@ -202,12 +203,31 @@ export function handleAutonomyTriggersAndWorkflowsV2Route(params: {
     return jsonResponse({ items: Array.from(backendState.workflowsV2.values()) });
   }
   if (path === "/api/v1/workflows/v2/runs" && method === "GET") {
+    const includeCompleted = parsedUrl?.searchParams.get("include_completed") === "true";
+    const windowParam = parsedUrl?.searchParams.get("window");
+    const cutoffMs =
+      windowParam === "24h"
+        ? Date.now() - 24 * 60 * 60 * 1000
+        : windowParam === "7d"
+          ? Date.now() - 7 * 24 * 60 * 60 * 1000
+          : null;
     const wfItems = Array.from(backendState.workflowV2Runs.values())
       .reverse()
-      .filter((r) => String(r.status ?? "") !== "COMPLETED_APPROVED" && String(r.status ?? "") !== "COMPLETED")
+      .filter((r) => {
+        const statusStr = String(r.status ?? "");
+        const isTerminal = statusStr === "COMPLETED_APPROVED" || statusStr === "COMPLETED";
+        if (!includeCompleted && isTerminal) return false;
+        if (cutoffMs !== null && typeof r.updated_at_iso === "string" && r.updated_at_iso) {
+          const ts = Date.parse(r.updated_at_iso);
+          if (!Number.isNaN(ts) && ts < cutoffMs) return false;
+        }
+        return true;
+      })
       .map((r) => {
         const wfId = String(r.workflow_id ?? "");
         const wf = backendState.workflowsV2.get(wfId);
+        const statusStr = String(r.status ?? "WAITING_FINAL_ANCHOR");
+        const isTerminal = statusStr === "COMPLETED_APPROVED" || statusStr === "COMPLETED";
         return {
           run_id: String(r.run_id ?? ""),
           workspace_id: r.workspace_id ? String(r.workspace_id) : null,
@@ -215,21 +235,22 @@ export function handleAutonomyTriggersAndWorkflowsV2Route(params: {
           workflow_slug: String(r.workflow_slug ?? wfId),
           workflow_title: wf?.title ?? wfId,
           actor_slug: wf?.global_system_prompt_or_ref ?? "assistant",
-          status: String(r.status ?? "WAITING_FINAL_ANCHOR"),
-          raw_status: String(r.status ?? "WAITING_FINAL_ANCHOR"),
-          is_pending: true,
+          status: statusStr === "COMPLETED_APPROVED" ? "COMPLETED" : statusStr,
+          raw_status: statusStr,
+          is_pending: !isTerminal,
           reflexive_execution_id: r.reflexive_execution_id ? String(r.reflexive_execution_id) : null,
           source: "workflow_v2",
-          created_at_iso: "",
-          updated_at_iso: "",
+          created_at_iso: typeof r.created_at_iso === "string" ? r.created_at_iso : "",
+          updated_at_iso: typeof r.updated_at_iso === "string" ? r.updated_at_iso : "",
         };
       });
     const rxItems = listVitestPendingReflexiveRuns();
     const combined = [...rxItems, ...wfItems];
     return jsonResponse({
       items: combined,
-      pending_count: combined.length,
+      pending_count: combined.filter((item) => item.is_pending).length,
       total_count: combined.length,
+      window: windowParam === "24h" || windowParam === "7d" ? windowParam : null,
       trace_id: "0195f000000070008000000000000303",
     });
   }

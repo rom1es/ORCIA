@@ -343,3 +343,64 @@ def test_contextual_help_resolves_inbox_to_dedicated_article_even_with_legacy_as
         lang=lang,  # type: ignore[arg-type]
     )
     assert res_with_legacy.active_article.resource_id == f"help-base-inbox-{lang}"
+
+
+@pytest.mark.parametrize(
+    ("role", "read_only_observer", "expected_keys"),
+    [
+        ("PLATFORM_ADMIN", False, []),
+        ("TEAM_LEAD", False, ["first-datasource"]),
+        ("CONTRIBUTOR", False, ["first-datasource"]),
+        ("READ_ONLY_OBSERVER", False, []),
+        ("CONTRIBUTOR", True, []),
+    ],
+)
+def test_accostage_blocked_by_profile_is_role_scoped_and_zero_admin_pii(
+    role: str,
+    read_only_observer: bool,
+    expected_keys: list[str],
+) -> None:
+    from orcia_api.routers._bootstrap_llm_routes import serialize_accostage_status
+
+    svc = ProgressiveDay0AccostageService(orcia_env="local")
+    svc.create_first_platform_admin(
+        email="alice.admin@orcia.ia",
+        display_name="Alice Administratrice",
+        password_hash="argon2id-hash",  # pragma: allowlist secret
+    )
+    svc.register_progressive_llm_endpoint(
+        LlmModelEndpoint(
+            id="ep-1",
+            endpoint_key="tier-1",
+            provider_slug="openai",
+            model_family="openai",
+            model_name="gpt-4o",
+            endpoint_uri="https://api.openai.local/v1",
+        )
+    )
+
+    rep = svc.get_accostage_status(user_role=role, read_only_observer=read_only_observer)
+    assert [item.key for item in rep.blocked_by_profile] == expected_keys
+    dto = serialize_accostage_status(
+        rep,
+        "0195f000000070008000000000000001",
+        include_admin_pii=(role == "PLATFORM_ADMIN" and not read_only_observer),
+    )
+    assert [item.key for item in dto.blocked_by_profile] == expected_keys
+    if expected_keys:
+        item = dto.blocked_by_profile[0]
+        assert item.required_role == "PLATFORM_ADMIN"
+        assert item.label_fr == (
+            "En attente d'un Administrateur de plateforme : indexation documentaire"
+        )
+        assert item.label_en == "Waiting on a Platform Administrator: document indexing"
+        assert dto.first_admin_email is None
+        assert dto.first_admin_display_name is None
+        assert dto.platform_admin_display_name is None
+        serialized = dto.model_dump_json()
+        assert "alice.admin@orcia.ia" not in serialized
+        assert "Alice Administratrice" not in serialized
+
+    svc.mark_milestone_completed("first-datasource")
+    cleared = svc.get_accostage_status(user_role=role, read_only_observer=read_only_observer)
+    assert cleared.blocked_by_profile == ()

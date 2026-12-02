@@ -3,7 +3,8 @@
 from __future__ import annotations
 
 import json
-from typing import Any
+from datetime import UTC, datetime
+from typing import Any, Literal
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
@@ -48,6 +49,8 @@ class SqlWorkflowV2RunsStore:
     ) -> None:
         """Persist or update a `workflow_v2_runs` row in PG18 (or memory when SQL disabled)."""
         ws_uuid = safe_uuid(workspace_id)
+        now_iso = datetime.now(UTC).isoformat()
+        existing = self._memory_fallback.get(run_id)
         record = {
             "run_id": run_id,
             "workspace_id": str(ws_uuid) if ws_uuid is not None else None,
@@ -58,6 +61,10 @@ class SqlWorkflowV2RunsStore:
             "status": status,
             "reflexive_execution_id": reflexive_execution_id,
             "state": dict(state_payload),
+            "created_at_iso": str(existing.get("created_at_iso") or now_iso)
+            if existing is not None
+            else now_iso,
+            "updated_at_iso": now_iso,
         }
         if not self._strict_sql:
             self._memory_fallback[run_id] = record
@@ -155,6 +162,7 @@ class SqlWorkflowV2RunsStore:
         workspace_ids: tuple[str, ...] | None,
         include_completed: bool = False,
         limit: int = 50,
+        window: Literal["24h", "7d"] | None = None,
     ) -> list[dict[str, Any]]:
         """Query PG18 (`workflow_v2_runs`, `reflexive_execution_sessions`, `workflow_runs`)."""
         if workspace_ids is not None and len(workspace_ids) == 0:
@@ -166,6 +174,7 @@ class SqlWorkflowV2RunsStore:
                 workspace_ids=workspace_ids,
                 include_completed=include_completed,
                 limit=limit,
+                window=window,
             )
 
         return await query_pending_and_active_runs_sql(
@@ -174,6 +183,7 @@ class SqlWorkflowV2RunsStore:
             workspace_ids=workspace_ids,
             include_completed=include_completed,
             limit=limit,
+            window=window,
         )
 
 

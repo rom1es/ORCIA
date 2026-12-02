@@ -5,7 +5,7 @@ All `*Request` and `*Response` schemas reside exclusively in `apps/api/src/orcia
 
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -133,6 +133,7 @@ class ProcessPendingRunsListResponse(BaseModel):
     items: list[ProcessPendingRunItemResponse]
     pending_count: int
     total_count: int
+    window: Literal["24h", "7d"] | None = None
     trace_id: str
 
 

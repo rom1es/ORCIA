@@ -110,6 +110,9 @@ export const SHELL_AND_SEARCH_EN_LABELS: ShellAndSearchDictionarySection = {
     focusWorkshopCloseCta: "← Back to Cockpit",
     redisLockAcquiredPrefix: "Handled by you:",
     runNumberPrefix: "Run #",
+    noPendingDecisionsEmptyState: "No pending decisions or reviews — you're all caught up",
+    noPendingDecisionsEmptySubtitle:
+      "Your spaces and processes have no pending reviews right now.",
   },
   progressiveAccostage: {
     bannerTitle: "Platform Getting Started Guide",
@@ -137,6 +140,11 @@ export const SHELL_AND_SEARCH_EN_LABELS: ShellAndSearchDictionarySection = {
     milestoneDoneLabel: "Completed",
     milestoneOpenLabel: "Configure",
     adminInitializedBadge: "Platform administrator initialized",
+    dismissLabel: "Dismiss",
+    copyRequestCta: "Copy request",
+    copiedRequestFeedback: "Request copied",
+    copyRequestTemplate:
+      'Hello, could you please complete the platform prerequisite "{label}" in Administration?',
   },
   topHeaderSearch: {
     modalTitle: "Global Search (⌘K)",

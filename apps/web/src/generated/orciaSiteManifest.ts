@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 46,
-    "techLeadReportsCount": 294,
+    "techLeadReportsCount": 295,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 65,
@@ -571,6 +571,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-02",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-02-story-33-4-cockpit-decision-hub-cross-role-prereq-and-activity-feed-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 33.4: Cockpit Role-Personalized Decision Hub, Cross-Role Prerequisite (blockedByProfile), 24h / 7j Activity Feed & FinOps Alignment"
+    },
     {
       "date": "2026-12-02",
       "phaseOrStory": "Ad-hoc",

@@ -232,6 +232,7 @@ export {
   ProgressiveDay0AccostageBanner,
   type ProgressiveDay0AccostageBannerProps,
   type ProgressiveDay0AccostageLabels,
+  type UiAccostageBlockedPrerequisiteItem,
   type UiAccostageMilestoneItem,
   type UiProgressiveLlmTierMode,
 } from "./primitives/ProgressiveDay0AccostageBanner";

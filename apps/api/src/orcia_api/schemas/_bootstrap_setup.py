@@ -93,6 +93,17 @@ class AccostageMilestoneItem(BaseModel):
     is_accessible: bool
 
 
+class AccostageBlockedPrerequisiteItem(BaseModel):
+    """Neutral cross-role prerequisite waiting on a Platform Administrator (zero PII)."""
+
+    model_config = ConfigDict(extra="forbid", frozen=True)
+
+    key: str = Field(..., min_length=1, max_length=64)
+    required_role: Literal["PLATFORM_ADMIN"]
+    label_fr: str = Field(..., min_length=1, max_length=256)
+    label_en: str = Field(..., min_length=1, max_length=256)
+
+
 class AccostageStatusResponse(BaseModel):
     """Response for `GET /api/v1/bootstrap/accostage-status` & progressive LLM registration."""
 
@@ -116,6 +127,7 @@ class AccostageStatusResponse(BaseModel):
     first_admin_display_name: str | None = Field(default=None, max_length=128)
     platform_admin_display_name: str | None = Field(default=None, max_length=128)
     visible_milestones: list[AccostageMilestoneItem] = Field(default_factory=list)
+    blocked_by_profile: list[AccostageBlockedPrerequisiteItem] = Field(default_factory=list)
     admin_created: bool = Field(default=False)
     users_count: int = Field(default=0, ge=0)
     org_units_count: int = Field(default=0, ge=0)

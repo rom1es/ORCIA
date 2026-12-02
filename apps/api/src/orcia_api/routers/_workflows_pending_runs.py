@@ -68,6 +68,7 @@ async def list_pending_process_runs_handler(
     scope_id: str | None = None,
     include_completed: bool = False,
     limit: int = 50,
+    window: Literal["24h", "7d"] | None = None,
     persona_key: str | None = None,
 ) -> ProcessPendingRunsListResponse:
     """Return real PG18 pending/active process runs guarded by `ScopeAccessGuard`."""
@@ -93,6 +94,7 @@ async def list_pending_process_runs_handler(
         workspace_ids=allowed_workspace_ids,
         include_completed=include_completed,
         limit=limit,
+        window=window,
     )
     items = [ProcessPendingRunItemResponse.model_validate(r) for r in rows]
     pending_count = sum(1 for item in items if item.is_pending)
@@ -101,6 +103,7 @@ async def list_pending_process_runs_handler(
         items=items,
         pending_count=pending_count,
         total_count=len(items),
+        window=window,
         trace_id=trace_id,
     )
 

@@ -31,6 +31,45 @@ export function handleAuthAndBootstrapRoute(params: {
     const sourcesCount = Array.isArray(setupState?.datasources) ? setupState.datasources.length : 0;
     const workflowsCount = Array.isArray(setupState?.workflows) ? setupState.workflows.length : 0;
     const adminCreated = Boolean(backendState.firstAdmin);
+    const sessionState = useAuthSessionStore.getState();
+    const sessionRoles = sessionState.roles.map((r) => r.trim().toUpperCase());
+    const isAdminSession =
+      sessionState.isAuthenticated &&
+      !sessionState.readOnlyObserver &&
+      sessionRoles.includes("PLATFORM_ADMIN");
+    const isNonAdminSession =
+      sessionState.isAuthenticated &&
+      !sessionState.readOnlyObserver &&
+      sessionRoles.length > 0 &&
+      !isAdminSession &&
+      !sessionRoles.includes("OBSERVER") &&
+      !sessionRoles.includes("READ_ONLY_OBSERVER");
+    const blockedByProfile =
+      adminCreated && isNonAdminSession
+        ? [
+            ...(modelsCount === 0
+              ? [
+                  {
+                    key: "first-llm-model",
+                    required_role: "PLATFORM_ADMIN",
+                    label_fr: "En attente d'un Administrateur de plateforme : modèles IA",
+                    label_en: "Waiting on a Platform Administrator: AI models",
+                  },
+                ]
+              : []),
+            ...(sourcesCount === 0
+              ? [
+                  {
+                    key: "first-datasource",
+                    required_role: "PLATFORM_ADMIN",
+                    label_fr:
+                      "En attente d'un Administrateur de plateforme : indexation documentaire",
+                    label_en: "Waiting on a Platform Administrator: document indexing",
+                  },
+                ]
+              : []),
+          ]
+        : [];
     if (backendState.firstAdmin) {
       const completedCount = [
         true,
@@ -51,8 +90,10 @@ export function handleAuthAndBootstrapRoute(params: {
         amber_warning_badge: null,
         completed_milestone_keys: [],
         first_admin_initialized: true,
-        first_admin_email: backendState.firstAdmin.email,
-        first_admin_display_name: backendState.firstAdmin.displayName,
+        first_admin_email: isAdminSession ? backendState.firstAdmin.email : null,
+        first_admin_display_name: isAdminSession ? backendState.firstAdmin.displayName : null,
+        platform_admin_display_name: isAdminSession ? backendState.firstAdmin.displayName : null,
+        blocked_by_profile: blockedByProfile,
         admin_created: adminCreated,
         users_count: 1,
         org_units_count: realOrgUnitsCount,

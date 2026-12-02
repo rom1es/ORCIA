@@ -1,6 +1,43 @@
 {
   "components": {
     "schemas": {
+      "AccostageBlockedPrerequisiteItem": {
+        "additionalProperties": false,
+        "description": "Neutral cross-role prerequisite waiting on a Platform Administrator (zero PII).",
+        "properties": {
+          "key": {
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Key",
+            "type": "string"
+          },
+          "label_en": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Label En",
+            "type": "string"
+          },
+          "label_fr": {
+            "maxLength": 256,
+            "minLength": 1,
+            "title": "Label Fr",
+            "type": "string"
+          },
+          "required_role": {
+            "const": "PLATFORM_ADMIN",
+            "title": "Required Role",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "required_role",
+          "label_fr",
+          "label_en"
+        ],
+        "title": "AccostageBlockedPrerequisiteItem",
+        "type": "object"
+      },
       "AccostageMilestoneItem": {
         "additionalProperties": false,
         "description": "Role-filtered Day-0 Accostage milestone exposed by `/accostage-status` (`Story 24.5`).",
@@ -90,6 +127,13 @@
             "minLength": 1,
             "title": "Badge Label",
             "type": "string"
+          },
+          "blocked_by_profile": {
+            "items": {
+              "$ref": "#/components/schemas/AccostageBlockedPrerequisiteItem"
+            },
+            "title": "Blocked By Profile",
+            "type": "array"
           },
           "boot_epoch": {
             "anyOf": [
@@ -22045,6 +22089,21 @@
           "trace_id": {
             "title": "Trace Id",
             "type": "string"
+          },
+          "window": {
+            "anyOf": [
+              {
+                "enum": [
+                  "24h",
+                  "7d"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Window"
           }
         },
         "required": [
@@ -71223,6 +71282,26 @@
               "minimum": 1,
               "title": "Limit",
               "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "window",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "24h",
+                    "7d"
+                  ],
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Window"
             }
           },
           {

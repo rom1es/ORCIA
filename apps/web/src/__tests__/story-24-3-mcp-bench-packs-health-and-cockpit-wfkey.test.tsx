@@ -472,8 +472,8 @@ describe("Story 24.3 (Couche 1b) — No Optimistic PASS, MCP Exposure F5, Packs 
     });
   });
 
-  it("transmits real selected wfKey (and assistant-agent) from Cockpit instead of hardcoded claims-engineering-delivery", async () => {
-    const capturedBodies: Array<Record<string, unknown>> = [];
+  it("retires legacy inline cockpit-launch-run-form in favor of server-backed 24h / 7j activity feed (Story 33.4)", async () => {
+    const requestedWindows: Array<string | null> = [];
 
     globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
       const urlStr =
@@ -482,11 +482,9 @@ describe("Story 24.3 (Couche 1b) — No Optimistic PASS, MCP Exposure F5, Packs 
           : input instanceof URL
             ? input.toString()
             : input.url;
-      const method = (init?.method ?? "GET").toUpperCase();
-      if (urlStr.includes("/api/v1/orchestration/runs/instantiate") && method === "POST") {
-        if (typeof init?.body === "string") {
-          capturedBodies.push(JSON.parse(init.body) as Record<string, unknown>);
-        }
+      if (urlStr.includes("/api/v1/workflows/v2/runs")) {
+        const parsed = new URL(urlStr, "http://localhost");
+        requestedWindows.push(parsed.searchParams.get("window"));
       }
       return originalFetch(input, init);
     }) as typeof fetch;
@@ -504,31 +502,18 @@ describe("Story 24.3 (Couche 1b) — No Optimistic PASS, MCP Exposure F5, Packs 
       </I18nProvider>,
     );
 
-    const wfSelect = (await screen.findByTestId("cockpit-select-workflow")) as HTMLSelectElement;
-    const titleInput = screen.getByTestId("cockpit-run-title-input") as HTMLInputElement;
-    const submitBtn = screen.getByTestId("cockpit-launch-run-submit-btn");
-
-    // 1. Custom workflow selected
-    fireEvent.change(wfSelect, { target: { value: "incident-triage" } });
-    fireEvent.change(titleInput, { target: { value: "Incident API Prod" } });
-    fireEvent.click(submitBtn);
+    expect(await screen.findByTestId("cockpit-activity-feed-section")).toBeDefined();
+    expect(screen.queryByTestId("cockpit-launch-run-form")).toBeNull();
+    expect(screen.queryByTestId("cockpit-select-workflow")).toBeNull();
+    expect(screen.queryByTestId("cockpit-run-title-input")).toBeNull();
+    expect(screen.queryByTestId("cockpit-launch-run-submit-btn")).toBeNull();
 
     await waitFor(() => {
-      expect(capturedBodies.length).toBeGreaterThanOrEqual(1);
+      expect(requestedWindows).toContain("24h");
     });
-    expect(capturedBodies[0]?.workflow_uri).toBe("orcia://workflows/incident-triage");
-    expect(capturedBodies[0]?.workflow_uri).not.toBe(
-      "orcia://workflows/claims-engineering-delivery",
-    );
-
-    // 2. Built-in assistant-agent selected
-    fireEvent.change(wfSelect, { target: { value: "assistant-agent" } });
-    fireEvent.change(titleInput, { target: { value: "Analyse rapide" } });
-    fireEvent.click(submitBtn);
-
+    fireEvent.click(screen.getByTestId("cockpit-activity-window-7d"));
     await waitFor(() => {
-      expect(capturedBodies.length).toBeGreaterThanOrEqual(2);
+      expect(requestedWindows).toContain("7d");
     });
-    expect(capturedBodies[1]?.workflow_uri).toBe("orcia://system/workflows/assistant-agent");
   });
 });

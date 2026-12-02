@@ -10,21 +10,27 @@ export function FinopsFeaturePanel() {
   const ctrl = useFinopsDashboardController(activeScopeId);
   const overview = ctrl.overview;
 
-  const alertBannerNode =
-    ctrl.errorMessage || ctrl.successMessage ? (
-      <>
-        {ctrl.errorMessage && (
-          <OrciaAlertBanner tone="crimson" role="alert" testId="finops-error-banner">
-            {ctrl.errorMessage}
-          </OrciaAlertBanner>
-        )}
-        {ctrl.successMessage && (
-          <OrciaAlertBanner tone="emerald" role="status" testId="finops-success-banner">
-            {ctrl.successMessage}
-          </OrciaAlertBanner>
-        )}
-      </>
-    ) : null;
+  const alertBannerNode = (
+    <>
+      {ctrl.errorMessage && (
+        <OrciaAlertBanner tone="crimson" role="alert" testId="finops-error-banner">
+          {ctrl.errorMessage}
+        </OrciaAlertBanner>
+      )}
+      {ctrl.successMessage && (
+        <OrciaAlertBanner tone="emerald" role="status" testId="finops-success-banner">
+          {ctrl.successMessage}
+        </OrciaAlertBanner>
+      )}
+      <OrciaAlertBanner
+        tone="cobalt"
+        role="status"
+        testId="finops-personal-space-exclusion-notice"
+      >
+        {dictionary.finops.personalSpaceBudgetExclusionNotice}
+      </OrciaAlertBanner>
+    </>
+  );
 
   return (
     <div

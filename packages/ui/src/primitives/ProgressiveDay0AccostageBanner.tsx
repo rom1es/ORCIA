@@ -14,6 +14,12 @@ export interface UiAccostageMilestoneItem {
   readonly targetRoute: string;
 }
 
+export interface UiAccostageBlockedPrerequisiteItem {
+  readonly key: string;
+  readonly requiredRole: "PLATFORM_ADMIN";
+  readonly label: string;
+}
+
 export interface ProgressiveDay0AccostageLabels {
   readonly bannerTitle: string;
   readonly welcomeWizardTitle?: string;
@@ -36,6 +42,10 @@ export interface ProgressiveDay0AccostageLabels {
   readonly milestoneDoneLabel?: string;
   readonly milestoneOpenLabel?: string;
   readonly adminInitializedBadge?: string;
+  readonly dismissLabel?: string;
+  readonly copyRequestCta?: string;
+  readonly copiedRequestFeedback?: string;
+  readonly copyRequestTemplate?: string;
 }
 
 export interface ProgressiveDay0AccostageBannerProps {
@@ -49,6 +59,7 @@ export interface ProgressiveDay0AccostageBannerProps {
   readonly adminEmail?: string | null;
   readonly initialFamilies?: readonly string[];
   readonly milestones: readonly UiAccostageMilestoneItem[];
+  readonly blockedPrerequisites?: readonly UiAccostageBlockedPrerequisiteItem[];
   readonly labels: ProgressiveDay0AccostageLabels;
   readonly onSubmitFirstAdmin?: (payload: {
     email: string;
@@ -57,6 +68,7 @@ export interface ProgressiveDay0AccostageBannerProps {
   }) => boolean;
   readonly onRegisterModelFamily?: (familySlug: string) => void;
   readonly onNavigateMilestone?: (targetRoute: string) => void;
+  readonly onDismiss?: () => void;
 }
 
 export function ProgressiveDay0AccostageBanner({
@@ -69,10 +81,24 @@ export function ProgressiveDay0AccostageBanner({
   adminEmail: serverAdminEmail,
   initialFamilies = [],
   milestones,
+  blockedPrerequisites = [],
   labels,
   onNavigateMilestone,
+  onDismiss,
 }: ProgressiveDay0AccostageBannerProps): React.ReactElement {
   const [isCompact, setIsCompact] = useState<boolean>(defaultCompact);
+  const [copiedPrereqKey, setCopiedPrereqKey] = useState<string | null>(null);
+
+  const handleCopyBlockedRequest = (item: UiAccostageBlockedPrerequisiteItem): void => {
+    const template = labels.copyRequestTemplate ?? "";
+    const requestText = template ? template.replace("{label}", item.label) : item.label;
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(requestText).catch((err: unknown) => {
+        console.warn("[accostage.blocked_prereq_copy] clipboard write failed:", err);
+      });
+    }
+    setCopiedPrereqKey(item.key);
+  };
 
   const effectiveTotalCount = Math.max(0, totalCount);
   const effectiveCompletedCount = Math.max(0, Math.min(effectiveTotalCount, completedCount));
@@ -191,6 +217,17 @@ export function ProgressiveDay0AccostageBanner({
               </span>
             </button>
           )}
+
+          {onDismiss && (
+            <button
+              type="button"
+              data-testid="accostage-dismiss-btn"
+              onClick={onDismiss}
+              className="orcia-ds-btn orcia-ds-btn-secondary orcia-ds-btn-sm"
+            >
+              {labels.dismissLabel ?? ""}
+            </button>
+          )}
         </div>
       </div>
 
@@ -245,6 +282,50 @@ export function ProgressiveDay0AccostageBanner({
               </button>
             );
           })}
+        </div>
+      )}
+      {!effectiveCompact && blockedPrerequisites.length > 0 && (
+        <div
+          data-testid="accostage-blocked-prerequisites-list"
+          className="flex flex-col gap-1.5"
+        >
+          {blockedPrerequisites.map((item) => (
+            <div
+              key={item.key}
+              data-testid={`accostage-blocked-prereq-${item.key}`}
+              className="flex flex-wrap items-center justify-between gap-2 rounded border px-3 py-2 text-xs"
+              style={{
+                backgroundColor: "var(--color-bg-elevated)",
+                borderColor: "var(--color-border-subtle)",
+                color: "var(--color-text-primary)",
+              }}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <OrciaIcon name="clock" size={14} className="shrink-0" />
+                <span className="font-medium">{item.label}</span>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  data-testid={`accostage-blocked-copy-btn-${item.key}`}
+                  onClick={() => handleCopyBlockedRequest(item)}
+                  className="orcia-ds-btn orcia-ds-btn-secondary orcia-ds-btn-sm"
+                >
+                  {labels.copyRequestCta ?? ""}
+                </button>
+                {copiedPrereqKey === item.key && (
+                  <span
+                    role="status"
+                    data-testid={`accostage-blocked-copied-${item.key}`}
+                    className="text-[11px] font-medium"
+                    style={{ color: "var(--color-gate-pass)" }}
+                  >
+                    {labels.copiedRequestFeedback ?? "✓"}
+                  </span>
+                )}
+              </div>
+            </div>
+          ))}
         </div>
       )}
     </section>

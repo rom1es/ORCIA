@@ -5,6 +5,12 @@
 
 export interface components {
   schemas: {
+    AccostageBlockedPrerequisiteItem: {
+      key: string;
+      label_en: string;
+      label_fr: string;
+      required_role: "PLATFORM_ADMIN";
+    };
     AccostageMilestoneItem: {
       completed: boolean;
       index: number;
@@ -20,6 +26,7 @@ export interface components {
       amber_warning_badge?: string | null;
       assistant_trial_enabled: boolean;
       badge_label: string;
+      blocked_by_profile?: (components["schemas"]["AccostageBlockedPrerequisiteItem"])[];
       boot_epoch?: string | null;
       completed_count: number;
       completed_milestone_keys: (string)[];
@@ -3321,6 +3328,7 @@ export interface components {
       pending_count: number;
       total_count: number;
       trace_id: string;
+      window?: "24h" | "7d" | null;
     };
     ProgressiveLlmEndpointRequest: {
       endpoint_key: string;
@@ -7379,6 +7387,7 @@ export interface paths {
   };
 }
 
+export type AccostageBlockedPrerequisiteItem = components["schemas"]["AccostageBlockedPrerequisiteItem"];
 export type AccostageMilestoneItem = components["schemas"]["AccostageMilestoneItem"];
 export type AccostageStatusResponse = components["schemas"]["AccostageStatusResponse"];
 export type AcquireResourceLeasesRequest = components["schemas"]["AcquireResourceLeasesRequest"];

@@ -71,11 +71,12 @@ test.describe("TEST-04 · 01 — Boot Jour 0, premier administrateur et vrai F5 
     await expect(teamSpaceMilestone).toContainText("4. Premier Espace d'équipe");
     await expect(teamSpaceMilestone).toHaveAttribute("data-completed", "false");
 
-    // 0 modèle IA -> Mes Processus grisé dans la barre latérale ET dans les cartes Cockpit
+    // 0 AI models -> Processes disabled in sidebar and calm empty state on Cockpit
     await expect(page.getByTestId("eight-menu-item-processes")).toBeDisabled();
-    await expect(page.getByTestId("cockpit-orientation-card-processes")).toBeDisabled();
+    await expect(page.getByTestId("cockpit-calm-orientation-panel")).toBeVisible();
+    await expect(page.getByTestId("cockpit-decisions-empty-state")).toBeVisible();
 
-    // Story 25.1: 1 modèle IA actif + Espace Personnel -> 2/6 et dégrisage immédiat de Mes Processus (sidebar + Cockpit)
+    // Story 25.1: 1 active AI model + Personal Space -> 2/6 and Processes enabled in sidebar
     await configureActiveEmbeddingModelViaApi(page);
     await reloadColdFromPg(page);
     await expect(page.getByTestId("accostage-progress-pill")).toHaveText("2 / 6 complétées", {
@@ -86,7 +87,7 @@ test.describe("TEST-04 · 01 — Boot Jour 0, premier administrateur et vrai F5 
       "false",
     );
     await expect(page.getByTestId("eight-menu-item-processes")).toBeEnabled({ timeout: 15000 });
-    await expect(page.getByTestId("cockpit-orientation-card-processes")).toBeEnabled({
+    await expect(page.getByTestId("cockpit-activity-feed-section")).toBeVisible({
       timeout: 15000,
     });
 

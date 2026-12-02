@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from typing import Any
+from datetime import UTC, datetime, timedelta
+from typing import Any, Literal
 from uuid import UUID
 
 import sqlalchemy as sa
@@ -53,6 +54,34 @@ def normalize_workflow_run_status(raw_status: str) -> str:
     return upper or "RUNNING"
 
 
+def resolve_activity_window_cutoff(
+    window: Literal["24h", "7d"] | None,
+    *,
+    now: datetime | None = None,
+) -> datetime | None:
+    """Compute UTC lower bound for `24h` or `7d` activity queries (`None` = unbounded)."""
+    if window is None:
+        return None
+    anchor = now or datetime.now(UTC)
+    if window == "24h":
+        return anchor - timedelta(hours=24)
+    if window == "7d":
+        return anchor - timedelta(days=7)
+    return None
+
+
+def _parse_iso_utc(raw: Any) -> datetime | None:
+    if isinstance(raw, datetime):
+        return raw if raw.tzinfo is not None else raw.replace(tzinfo=UTC)
+    if not isinstance(raw, str) or not raw.strip():
+        return None
+    try:
+        parsed = datetime.fromisoformat(raw.strip().replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    return parsed if parsed.tzinfo is not None else parsed.replace(tzinfo=UTC)
+
+
 async def query_pending_and_active_runs_sql(
     session_maker: async_sessionmaker[AsyncSession],
     *,
@@ -60,6 +89,7 @@ async def query_pending_and_active_runs_sql(
     workspace_ids: tuple[str, ...] | None,
     include_completed: bool,
     limit: int,
+    window: Literal["24h", "7d"] | None = None,
 ) -> list[dict[str, Any]]:
     """Query PG18 across `workflow_v2_runs`, `reflexive_execution_sessions`, and `workflow_runs`."""
     ws_uuids = [u for raw in (workspace_ids or ()) if (u := safe_uuid(raw)) is not None]
@@ -70,6 +100,10 @@ async def query_pending_and_active_runs_sql(
     ws_clause_v2 = "AND workspace_id = ANY(:ws_ids)" if workspace_ids is not None else ""
     ws_clause_rx = "AND workspace_id = ANY(:ws_strs)" if workspace_ids is not None else ""
     ws_clause_wr = "AND wr.workspace_id = ANY(:ws_ids)" if workspace_ids is not None else ""
+    since_dt = resolve_activity_window_cutoff(window)
+    window_clause = (
+        "WHERE COALESCE(updated_at, created_at) >= :since_dt" if since_dt is not None else ""
+    )
 
     stmt = sa.text(
         f"""
@@ -136,6 +170,7 @@ async def query_pending_and_active_runs_sql(
             )
             {ws_clause_wr}
         ) combined
+        {window_clause}
         ORDER BY updated_at DESC
         LIMIT :limit
         """
@@ -144,6 +179,8 @@ async def query_pending_and_active_runs_sql(
     if workspace_ids is not None:
         params["ws_ids"] = ws_uuids
         params["ws_strs"] = ws_strs
+    if since_dt is not None:
+        params["since_dt"] = since_dt
 
     try:
         async with session_maker() as session:
@@ -189,14 +226,21 @@ def list_pending_runs_from_memory(
     workspace_ids: tuple[str, ...] | None,
     include_completed: bool,
     limit: int,
+    window: Literal["24h", "7d"] | None = None,
 ) -> list[dict[str, Any]]:
     """Return pending/active runs from the in-memory test fallback store."""
     allowed = set(workspace_ids) if workspace_ids is not None else None
+    since_dt = resolve_activity_window_cutoff(window)
     items: list[dict[str, Any]] = []
     for rec in reversed(records):
         ws = rec.get("workspace_id")
         if allowed is not None and ws not in allowed:
             continue
+        raw_updated = rec.get("updated_at_iso") or rec.get("created_at_iso") or ""
+        if since_dt is not None:
+            parsed_dt = _parse_iso_utc(raw_updated)
+            if parsed_dt is not None and parsed_dt < since_dt:
+                continue
         raw_status = str(rec.get("status") or "RUNNING")
         norm_status = normalize_workflow_run_status(raw_status)
         is_pending = raw_status in PENDING_ACTION_STATUSES or norm_status in PENDING_ACTION_STATUSES
@@ -215,8 +259,8 @@ def list_pending_runs_from_memory(
                 "is_pending": is_pending,
                 "reflexive_execution_id": rec.get("reflexive_execution_id"),
                 "source": "workflow_v2",
-                "created_at_iso": "",
-                "updated_at_iso": "",
+                "created_at_iso": str(rec.get("created_at_iso") or ""),
+                "updated_at_iso": str(rec.get("updated_at_iso") or ""),
             }
         )
         if len(items) >= limit:
@@ -229,5 +273,6 @@ __all__ = [
     "list_pending_runs_from_memory",
     "normalize_workflow_run_status",
     "query_pending_and_active_runs_sql",
+    "resolve_activity_window_cutoff",
     "safe_uuid",
 ]

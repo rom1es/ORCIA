@@ -136,6 +136,7 @@ async def list_workflow_v2_pending_runs(
     scope_id: Annotated[str | None, Query(max_length=128)] = None,
     include_completed: bool = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    window: Annotated[Literal["24h", "7d"] | None, Query()] = None,
     persona_key: PersonaQuery = None,
 ) -> ProcessPendingRunsListResponse:
     """List workspace-scoped pending/active process runs hydrated from PG18."""
@@ -147,6 +148,7 @@ async def list_workflow_v2_pending_runs(
         scope_id=scope_id,
         include_completed=include_completed,
         limit=limit,
+        window=window,
         persona_key=persona_key,
     )
 

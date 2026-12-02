@@ -110,6 +110,9 @@ export const SHELL_AND_SEARCH_FR_LABELS: ShellAndSearchDictionarySection = {
     focusWorkshopCloseCta: "← Retour au Cockpit",
     redisLockAcquiredPrefix: "Pris en charge par vous :",
     runNumberPrefix: "Exécution #",
+    noPendingDecisionsEmptyState: "Aucune décision ni revue en attente — tout est à jour",
+    noPendingDecisionsEmptySubtitle:
+      "Vos espaces et processus ne requièrent aucune validation pour le moment.",
   },
   progressiveAccostage: {
     bannerTitle: "Guide de Démarrage de la Plateforme",
@@ -137,6 +140,11 @@ export const SHELL_AND_SEARCH_FR_LABELS: ShellAndSearchDictionarySection = {
     milestoneDoneLabel: "Terminé",
     milestoneOpenLabel: "Configurer",
     adminInitializedBadge: "Administrateur de plateforme initialisé",
+    dismissLabel: "Masquer",
+    copyRequestCta: "Copier la demande",
+    copiedRequestFeedback: "Demande copiée",
+    copyRequestTemplate:
+      "Bonjour, pouvez-vous finaliser le prérequis plateforme « {label} » dans Administration ?",
   },
   topHeaderSearch: {
     modalTitle: "Recherche Globale (⌘K)",

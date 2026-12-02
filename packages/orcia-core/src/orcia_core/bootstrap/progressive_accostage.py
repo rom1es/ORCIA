@@ -21,12 +21,14 @@ from orcia_core.bootstrap._progressive_accostage_models import (
     ACCOSTAGE_SIX_MILESTONES,
     EXCLUSIVE_USERS_LOCK_SQL,
     SINGLE_FAMILY_AMBER_WARNING_FR,
+    AccostageBlockedPrerequisite,
     AccostageMilestoneSpec,
     AccostageStatusReport,
     AccostageVisibleMilestone,
     FirstPlatformAdminRecord,
     LlmProgressiveTierMode,
     build_accostage_status_report,
+    build_blocked_by_profile_items,
     is_accostage_milestone_accessible,
 )
 from orcia_core.bootstrap.errors import (
@@ -258,11 +260,13 @@ __all__ = [
     "ACCOSTAGE_SIX_MILESTONES",
     "EXCLUSIVE_USERS_LOCK_SQL",
     "SINGLE_FAMILY_AMBER_WARNING_FR",
+    "AccostageBlockedPrerequisite",
     "AccostageMilestoneSpec",
     "AccostageStatusReport",
     "AccostageVisibleMilestone",
     "FirstPlatformAdminRecord",
     "LlmProgressiveTierMode",
     "ProgressiveDay0AccostageService",
+    "build_blocked_by_profile_items",
     "is_accostage_milestone_accessible",
 ]

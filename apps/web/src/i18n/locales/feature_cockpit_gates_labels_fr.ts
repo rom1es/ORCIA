@@ -17,6 +17,11 @@ export const FEATURE_COCKPIT_GATES_FR: FeatureCockpitGatesDictionary = {
       assistantOptionLabel: "Assistant ORCIA",
       runTitlePlaceholder: "Intitulé de l'exécution...",
       startProcessBtn: "Démarrer le processus",
+      activityFeedTitle: "Activité récente & Exécutions",
+      window24hLabel: "24h",
+      window7dLabel: "7j",
+      emptyActivityInWindow: "Aucune exécution récente sur cette période.",
+      openSpaceProcessCta: "Ouvrir les processus →",
     },
     stepStatus: {
       pending: "En attente",

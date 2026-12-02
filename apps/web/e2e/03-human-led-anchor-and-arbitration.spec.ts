@@ -2,10 +2,12 @@
 import { captureMilestoneScreenshot, expect, test } from "./support/e2eCaptureFixture";
 import { expectDbRowExists } from "./support/dbAssertions";
 import { resetDay0 } from "./support/day0";
+import { getBearerTokenFromSession } from "./support/authAndOrgHelpers";
 import { createFirstAdminViaUi, E2E_ADMIN } from "./support/firstAdmin";
 import { assertNoDesktopVerticalPageOverflow } from "./support/layoutGeometryAssertions";
 import { createBuAndTeamViaUi, createWorkspaceViaUi } from "./support/orgAndWorkspace";
 import { apiGet, apiPost, reloadColdFromPg } from "./support/typedApiRequest";
+import { resolveWorkspaceIds } from "./support/workspaceAndCatalogHelpers";
 
 /**
  * TEST-04 · 03 — Workflow « Human-Led » (UJ-5, Epic 3 / Story 3.4, Story 25.3, FR-4/FR-5).
@@ -41,11 +43,12 @@ test.describe("TEST-04 · 03 — Human-Led : ancrage obligatoire et arbitrage", 
   }, testInfo) => {
     await page.goto("/cockpit");
 
-    // 0. Story 25.3: Cockpit à 0 run / 0 décision -> zéro bloc d'attente, zéro Human-Led Governance
-    await expect(page.getByTestId("cockpit-launch-run-form")).toBeVisible({ timeout: 15000 });
+    // 0. Story 25.3 + 33.4: Cockpit with 0 runs / 0 decisions -> calm panel, zero quick-access buttons, zero Human-Led Governance
+    await expect(page.getByTestId("cockpit-block-decisions")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("cockpit-calm-orientation-panel")).toBeVisible();
+    await expect(page.getByTestId("cockpit-decisions-empty-state")).toBeVisible();
     await expect(page.getByTestId("cockpit-calm-orientation-panel").locator("button")).toHaveCount(
-      3,
+      0,
     );
     await expect(
       page.getByTestId("cockpit-calm-orientation-panel").locator("input, textarea"),
@@ -57,21 +60,29 @@ test.describe("TEST-04 · 03 — Human-Led : ancrage obligatoire et arbitrage", 
       /No pending decisions|Aucune décision en attente|Quick access to My Assistant|Accès rapide à Mon Assistant|Human-Led Governance|Gouvernance Human-Led|DECISION REQUIRED/i,
     );
 
-    // 1. Démarrage d'un vrai run PG18 nécessitant un ancrage humain
-    await page.getByTestId("cockpit-select-workflow").selectOption("assistant-agent");
-    await page.getByTestId("cockpit-run-title-input").fill("Revue Architecture Gouvernance E2E");
-    const instantiatePromise = page.waitForResponse(
-      (r) =>
-        r.url().includes("/api/v1/orchestration/runs/instantiate") &&
-        r.request().method() === "POST",
-      { timeout: 20000 },
+    // 1. Start a real PG18 run requiring a human anchor (inline Cockpit launch form retired in 33.4)
+    const { uiWorkspaceId } = await resolveWorkspaceIds(
+      page,
+      "Espace Gouvernance E2E",
+      "ws-gov-e2e",
     );
-    await page.getByTestId("cockpit-launch-run-submit-btn").click();
-    const instantiateResp = await instantiatePromise;
+    const launchToken = await getBearerTokenFromSession(page);
+    const instantiateResp = await apiPost<{ run: { id: string } }>(
+      page,
+      "/api/v1/orchestration/runs/instantiate",
+      {
+        token: launchToken,
+        data: {
+          workflow_uri: "orcia://system/workflows/assistant-agent",
+          workspace_id: uiWorkspaceId,
+        },
+      },
+    );
     expect(instantiateResp.status()).toBeLessThan(400);
-    const instantiateJson = (await instantiateResp.json()) as { run: { id: string } };
+    const instantiateJson = await instantiateResp.json();
     const runId = instantiateJson.run.id;
     expect(runId.length).toBeGreaterThan(0);
+    await reloadColdFromPg(page);
 
     const section = page.getByTestId("cockpit-human-led-governance-section");
     await expect(section).toBeVisible({ timeout: 15000 });

@@ -1,44 +1,40 @@
 import {
   StatusBadge,
-  type ControlCenterRunItem,
   type ControlCenterWorkspaceGovItem,
 } from "@orcia/ui";
 import React from "react";
-import type { ConfiguredWorkflowItem } from "../../components/platformSetupStore";
 import { useI18n } from "../../i18n";
 import { formatStepKeyLabel, formatStepStatusLabel } from "./cockpitGovernanceHelpers";
+
+export type CockpitActivityWindow = "24h" | "7d";
+
+export interface CockpitActivityRunItem {
+  readonly runId: string;
+  readonly workspaceId: string | null;
+  readonly workspaceName: string;
+  readonly title: string;
+  readonly currentStepKey: string;
+  readonly status: string;
+  readonly updatedAtIso?: string;
+}
 
 export interface CockpitRunsSectionProps {
   readonly isFr: boolean;
   readonly workspaces: readonly ControlCenterWorkspaceGovItem[];
-  readonly availableWorkspaces: readonly ControlCenterWorkspaceGovItem[];
-  readonly workflows: readonly ConfiguredWorkflowItem[];
-  readonly scopedRuns: readonly ControlCenterRunItem[];
-  readonly selectedWsId: string;
-  readonly selectedWfKey: string;
-  readonly runTitle: string;
-  readonly onSelectWsId: (id: string) => void;
-  readonly onSelectWfKey: (key: string) => void;
-  readonly onChangeRunTitle: (title: string) => void;
-  readonly onLaunchRun: (event: React.FormEvent) => void;
-  readonly onOpenRun?: (runId: string) => void;
+  readonly activityRuns: readonly CockpitActivityRunItem[];
+  readonly activityWindow: CockpitActivityWindow;
+  readonly onChangeActivityWindow: (window: CockpitActivityWindow) => void;
+  readonly onOpenSpaceProcesses: (workspaceId: string | null, runId: string) => void;
   readonly onNavigateToWorkspaces: () => void;
 }
 
 export function CockpitRunsSection({
   isFr,
   workspaces,
-  availableWorkspaces,
-  workflows,
-  scopedRuns,
-  selectedWsId,
-  selectedWfKey,
-  runTitle,
-  onSelectWsId,
-  onSelectWfKey,
-  onChangeRunTitle,
-  onLaunchRun,
-  onOpenRun,
+  activityRuns,
+  activityWindow,
+  onChangeActivityWindow,
+  onOpenSpaceProcesses,
   onNavigateToWorkspaces,
 }: CockpitRunsSectionProps): React.ReactElement {
   const { dictionary } = useI18n();
@@ -93,155 +89,119 @@ export function CockpitRunsSection({
             {runsCopy.createWorkspaceCta}
           </button>
         </div>
-      ) : (
-        <form
-          data-testid="cockpit-launch-run-form"
-          autoComplete="off"
-          data-lpignore="true"
-          data-form-type="other"
-          onSubmit={onLaunchRun}
+      ) : null}
+
+      <div
+        data-testid="cockpit-activity-feed-section"
+        style={{ display: "flex", flexDirection: "column", gap: "10px" }}
+      >
+        <div
           style={{
             display: "flex",
-            flexWrap: "wrap",
-            gap: "10px",
+            justifyContent: "space-between",
             alignItems: "center",
-            padding: "12px",
-            borderRadius: "var(--radius-md)",
-            border: "1px solid var(--color-border)",
-            backgroundColor: "var(--color-surface-bg)",
+            flexWrap: "wrap",
+            gap: "8px",
           }}
         >
-          <select
-            data-testid="cockpit-select-workspace"
-            value={selectedWsId || availableWorkspaces[0]?.workspaceId || ""}
-            onChange={(e) => onSelectWsId(e.target.value)}
-            style={{
-              padding: "7px 10px",
-              borderRadius: "var(--radius-sm)",
-              border: "1px solid var(--color-border)",
-              maxWidth: "100%",
-              minWidth: 0,
-              boxSizing: "border-box",
-            }}
+          <h3 style={{ margin: 0, fontSize: "14px", fontWeight: 600 }}>
+            {runsCopy.activityFeedTitle}
+          </h3>
+          <div
+            role="group"
+            aria-label={runsCopy.activityFeedTitle}
+            className="flex items-center gap-1.5"
           >
-            {availableWorkspaces.map((ws) => (
-              <option key={ws.workspaceId} value={ws.workspaceId}>
-                {ws.name}
-              </option>
-            ))}
-          </select>
-
-          <select
-            data-testid="cockpit-select-workflow"
-            value={selectedWfKey || workflows[0]?.workflowKey || "assistant-agent"}
-            onChange={(e) => onSelectWfKey(e.target.value)}
-            style={{
-              padding: "7px 10px",
-              borderRadius: "var(--radius-sm)",
-              border: "1px solid var(--color-border)",
-              maxWidth: "100%",
-              minWidth: 0,
-              boxSizing: "border-box",
-            }}
-          >
-            <option value="assistant-agent">
-              {runsCopy.assistantOptionLabel}
-            </option>
-            {workflows.map((wf) => (
-              <option key={wf.workflowKey} value={wf.workflowKey}>
-                {wf.title} (v{wf.version})
-              </option>
-            ))}
-          </select>
-
-          <input
-            type="text"
-            autoComplete="off"
-            data-lpignore="true"
-            data-1p-ignore="true"
-            data-bwignore="true"
-            data-form-type="other"
-            data-testid="cockpit-run-title-input"
-            value={runTitle}
-            onChange={(e) => onChangeRunTitle(e.target.value)}
-            placeholder={runsCopy.runTitlePlaceholder}
-            style={{
-              flex: "1 1 200px",
-              minWidth: 0,
-              maxWidth: "100%",
-              boxSizing: "border-box",
-              padding: "7px 10px",
-              borderRadius: "var(--radius-sm)",
-              border: "1px solid var(--color-border)",
-            }}
-          />
-
-          <button
-            type="submit"
-            data-testid="cockpit-launch-run-submit-btn"
-            style={{
-              padding: "7px 14px",
-              borderRadius: "var(--radius-sm)",
-              border: "none",
-              backgroundColor: "var(--color-primary-cobalt)",
-              color: "var(--color-primary-foreground)",
-              fontWeight: 600,
-              cursor: "pointer",
-            }}
-          >
-            {runsCopy.startProcessBtn}
-          </button>
-        </form>
-      )}
-
-      {scopedRuns.length > 0 && (
-        <div
-          data-testid="cockpit-active-runs-list"
-          style={{ display: "grid", gap: "8px" }}
-        >
-          {scopedRuns.map((run) => (
-            <div
-              key={run.runId}
-              data-testid={`cockpit-run-card-${run.runId}`}
-              style={{
-                padding: "10px 12px",
-                borderRadius: "var(--radius-sm)",
-                border: "1px solid var(--color-border)",
-                backgroundColor: "var(--color-surface-bg)",
-                display: "flex",
-                justifyContent: "space-between",
-                alignItems: "center",
-              }}
-            >
-              <div>
-                <strong>{run.title}</strong>
-                <span
-                  style={{
-                    marginLeft: "8px",
-                    fontSize: "12px",
-                    color: "var(--color-muted-foreground)",
-                  }}
+            {(
+              [
+                ["24h", runsCopy.window24hLabel, "cockpit-activity-window-24h"],
+                ["7d", runsCopy.window7dLabel, "cockpit-activity-window-7d"],
+              ] as const
+            ).map(([winKey, winLabel, testId]) => {
+              const active = activityWindow === winKey;
+              return (
+                <button
+                  key={winKey}
+                  type="button"
+                  data-testid={testId}
+                  aria-pressed={active}
+                  onClick={() => onChangeActivityWindow(winKey)}
+                  className={
+                    active
+                      ? "orcia-ds-btn orcia-ds-btn-primary orcia-ds-btn-sm"
+                      : "orcia-ds-btn orcia-ds-btn-secondary orcia-ds-btn-sm"
+                  }
                 >
-                  ({run.workspaceName} · {formatStepKeyLabel(run.currentStepKey, isFr)})
-                </span>
-              </div>
-              <div className="flex items-center gap-2">
-                <StatusBadge label={formatStepStatusLabel(run.status, isFr)} tone="emerald" />
-                {onOpenRun ? (
+                  {winLabel}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
+        {activityRuns.length > 0 ? (
+          <div
+            data-testid="cockpit-active-runs-list"
+            style={{ display: "grid", gap: "8px" }}
+          >
+            {activityRuns.map((run) => (
+              <div
+                key={run.runId}
+                data-testid={`cockpit-run-card-${run.runId}`}
+                style={{
+                  padding: "10px 12px",
+                  borderRadius: "var(--radius-sm)",
+                  border: "1px solid var(--color-border)",
+                  backgroundColor: "var(--color-surface-bg)",
+                  display: "flex",
+                  justifyContent: "space-between",
+                  alignItems: "center",
+                  flexWrap: "wrap",
+                  gap: "8px",
+                }}
+              >
+                <div>
+                  <strong>{run.title}</strong>
+                  <span
+                    style={{
+                      marginLeft: "8px",
+                      fontSize: "12px",
+                      color: "var(--color-muted-foreground)",
+                    }}
+                  >
+                    ({run.workspaceName} · {formatStepKeyLabel(run.currentStepKey, isFr)})
+                  </span>
+                </div>
+                <div className="flex items-center gap-2">
+                  <StatusBadge
+                    label={formatStepStatusLabel(run.status, isFr)}
+                    tone={run.status === "COMPLETED" ? "emerald" : "cobalt"}
+                  />
                   <button
                     type="button"
-                    data-testid={`cockpit-open-run-btn-${run.runId}`}
-                    onClick={() => onOpenRun(run.runId)}
+                    data-testid={`cockpit-activity-open-process-${run.runId}`}
+                    onClick={() => onOpenSpaceProcesses(run.workspaceId, run.runId)}
                     className="orcia-ds-btn orcia-ds-btn-secondary orcia-ds-btn-sm"
                   >
-                    {dictionary.streamlinedCockpit.openFocusReviewCta}
+                    {runsCopy.openSpaceProcessCta}
                   </button>
-                ) : null}
+                </div>
               </div>
-            </div>
-          ))}
-        </div>
-      )}
+            ))}
+          </div>
+        ) : (
+          <p
+            data-testid="cockpit-activity-empty-state"
+            style={{
+              margin: 0,
+              fontSize: "13px",
+              color: "var(--color-muted-foreground)",
+            }}
+          >
+            {runsCopy.emptyActivityInWindow}
+          </p>
+        )}
+      </div>
     </section>
   );
 }

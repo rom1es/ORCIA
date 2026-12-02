@@ -23,6 +23,11 @@ export interface FeatureCockpitGatesDictionary {
       readonly assistantOptionLabel: string;
       readonly runTitlePlaceholder: string;
       readonly startProcessBtn: string;
+      readonly activityFeedTitle: string;
+      readonly window24hLabel: string;
+      readonly window7dLabel: string;
+      readonly emptyActivityInWindow: string;
+      readonly openSpaceProcessCta: string;
     };
     readonly stepStatus: {
       readonly pending: string;

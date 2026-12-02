@@ -259,29 +259,19 @@ describe("Story 24.4 — Audit verrouillage scroll Desktop, CSS Tailwind v4 laye
       </QueryClientProvider>,
     );
 
-    const banner = await screen.findByTestId("progressive-day0-accostage-banner");
-    expect(banner.getAttribute("data-compact")).toBe("false");
-    expect(screen.getByTestId("accostage-milestones-list")).toBeDefined();
-
-    // Launch a run from Cockpit -> banner auto-compacts at 6/6 to keep decisions & governance above the fold
-    fireEvent.change(await screen.findByTestId("cockpit-run-title-input"), {
-      target: { value: "Analyse Conformité Q4" },
-    });
-    fireEvent.click(screen.getByTestId("cockpit-launch-run-submit-btn"));
-
+    // Story 33.4: 6/6 completed onboarding banner auto-hides for PLATFORM_ADMIN and inline launch form is retired
     await waitFor(() => {
-      expect(screen.getByTestId("progressive-day0-accostage-banner").getAttribute("data-compact")).toBe(
-        "true",
-      );
-      expect(screen.queryByTestId("accostage-milestones-list")).toBeNull();
+      expect(screen.getByTestId("cockpit-empty-first-panel")).toBeDefined();
+      expect(screen.queryByTestId("progressive-day0-accostage-banner")).toBeNull();
+      expect(screen.queryByTestId("accostage-compact-toggle-btn")).toBeNull();
+      expect(screen.queryByTestId("cockpit-launch-run-form")).toBeNull();
+      expect(screen.getByTestId("cockpit-activity-feed-section")).toBeDefined();
     });
-
-    // User can still manually expand via toggle button when 6/6
-    fireEvent.click(screen.getByTestId("accostage-compact-toggle-btn"));
-    expect(screen.getByTestId("progressive-day0-accostage-banner").getAttribute("data-compact")).toBe(
-      "false",
+    expect(screen.getByTestId("cockpit-activity-window-24h")).toBeDefined();
+    expect(screen.getByTestId("cockpit-activity-window-7d")).toBeDefined();
+    expect(screen.getByTestId("cockpit-decisions-empty-state").textContent).toContain(
+      "Aucune décision ni revue en attente — tout est à jour",
     );
-    expect(screen.getByTestId("accostage-milestones-list")).toBeDefined();
   });
 
   it("efface lastIssuedPlaintext au changement d'onglet et à la fermeture de UserSettingsModal (USER24-BUG-5)", async () => {

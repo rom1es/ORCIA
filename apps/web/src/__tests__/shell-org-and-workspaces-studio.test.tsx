@@ -52,7 +52,8 @@ describe("@orcia/web Organization hierarchy, Workspaces studio, and F5 survival"
     });
     expect(screen.getByTestId("topbar-breadcrumb").textContent).not.toContain("Mon Premier Espace");
     expect(screen.getByTestId("accostage-progress-pill").textContent).toBe("3 / 6 complétées");
-    expect(screen.getByTestId("cockpit-launch-run-form")).toBeDefined();
+    expect(screen.queryByTestId("cockpit-launch-run-form")).toBeNull();
+    expect(screen.getByTestId("cockpit-activity-feed-section")).toBeDefined();
   });
 
   it("supports Day-0 1st Admin 2-step onboarding, multi-team membership, Space Switcher navigation, and orphan-safe Team deletion", async () => {

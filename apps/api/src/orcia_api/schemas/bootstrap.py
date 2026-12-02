@@ -10,6 +10,9 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 from orcia_api.schemas._bootstrap_setup import (
+    AccostageBlockedPrerequisiteItem as AccostageBlockedPrerequisiteItem,
+)
+from orcia_api.schemas._bootstrap_setup import (
     AccostageMilestoneItem as AccostageMilestoneItem,
 )
 from orcia_api.schemas._bootstrap_setup import (

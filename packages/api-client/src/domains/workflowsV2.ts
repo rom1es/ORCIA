@@ -71,6 +71,7 @@ export interface ListProcessPendingRunsParams {
   readonly scopeId?: string;
   readonly includeCompleted?: boolean;
   readonly limit?: number;
+  readonly window?: "24h" | "7d";
   readonly personaKey?: string;
 }
 
@@ -122,6 +123,7 @@ export function createWorkflowsV2DomainClient(
         search.set("include_completed", String(params.includeCompleted));
       }
       if (params.limit !== undefined) search.set("limit", String(params.limit));
+      if (params.window) search.set("window", params.window);
       if (params.personaKey) search.set("persona_key", params.personaKey);
       const qs = search.toString();
       return requestJson<ProcessPendingRunsListResponse>(

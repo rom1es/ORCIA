@@ -356,6 +356,9 @@ if TYPE_CHECKING:
         SINGLE_FAMILY_AMBER_WARNING_FR as SINGLE_FAMILY_AMBER_WARNING_FR,
     )
     from orcia_core.bootstrap.progressive_accostage import (
+        AccostageBlockedPrerequisite as AccostageBlockedPrerequisite,
+    )
+    from orcia_core.bootstrap.progressive_accostage import (
         AccostageMilestoneSpec as AccostageMilestoneSpec,
     )
     from orcia_core.bootstrap.progressive_accostage import (

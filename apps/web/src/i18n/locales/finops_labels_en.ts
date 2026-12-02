@@ -18,6 +18,8 @@ export const FINOPS_EN_LABELS: FinopsDictionarySection = {
       entirePlatform: "Entire Platform",
     },
     configureBudgetButton: "+ Configure Budget Ceiling",
+    personalSpaceBudgetExclusionNotice:
+      "Personal spaces (My Personal Space) are excluded from team and platform budgets.",
     tabsAriaLabel: "FinOps governance tabs",
     emptyStateText:
       "No usage has been recorded in this scope yet. Costs and metrics will appear upon the first workflow execution or test bench run.",

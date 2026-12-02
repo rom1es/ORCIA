@@ -53,8 +53,18 @@ export function useFinopsDashboardController(activeScopeId: string) {
       }
       if (level === "WORKSPACE") {
         const effectiveWsId = resolveEffectiveWorkspaceId(activeScopeId, workspaces, authEmail);
-        if (isValidUuid(effectiveWsId)) return effectiveWsId;
+        const nonPersonalWorkspaces = workspaces.filter(
+          (w) => !w.isPersonal && w.visibilityMode !== "PRIVATE_USER",
+        );
+        if (
+          isValidUuid(effectiveWsId) &&
+          nonPersonalWorkspaces.some((w) => w.workspaceId === effectiveWsId)
+        ) {
+          return effectiveWsId;
+        }
         return (
+          nonPersonalWorkspaces.find((w) => isValidUuid(w.workspaceId))?.workspaceId ??
+          (isValidUuid(effectiveWsId) ? effectiveWsId : null) ??
           scopes.find((s) => s.level === "WORKSPACE" && isValidUuid(s.id))?.id ??
           workspaces.find((w) => isValidUuid(w.workspaceId))?.workspaceId ??
           null

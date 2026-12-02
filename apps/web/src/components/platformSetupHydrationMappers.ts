@@ -58,6 +58,13 @@ export async function savePlatformSetupSnapshotToApi(
   return client.savePlatformSetupState(buildPlatformSetupPutPayload(next));
 }
 
+export interface AccostageBlockedPrerequisiteView {
+  readonly key: string;
+  readonly requiredRole: "PLATFORM_ADMIN";
+  readonly labelFr: string;
+  readonly labelEn: string;
+}
+
 export interface AccostagePg18CountsView {
   readonly adminCreated: boolean;
   readonly usersCount: number;
@@ -68,6 +75,7 @@ export interface AccostagePg18CountsView {
   readonly workflowsCount: number;
   readonly platformAdminDisplayName?: string | null;
   readonly visibleMilestoneKeys?: readonly string[] | null;
+  readonly blockedByProfile?: readonly AccostageBlockedPrerequisiteView[];
 }
 
 export function buildAccostageCountsFromStatus(
@@ -79,6 +87,16 @@ export function buildAccostageCountsFromStatus(
         .filter((m) => m.is_accessible !== false)
         .map((m) => m.key)
     : null;
+  const blockedByProfile: AccostageBlockedPrerequisiteView[] = Array.isArray(
+    status.blocked_by_profile,
+  )
+    ? status.blocked_by_profile.map((b) => ({
+        key: b.key,
+        requiredRole: b.required_role,
+        labelFr: b.label_fr,
+        labelEn: b.label_en,
+      }))
+    : [];
   const platformAdminDisplayName =
     status.platform_admin_display_name ?? status.first_admin_display_name ?? null;
 
@@ -94,6 +112,7 @@ export function buildAccostageCountsFromStatus(
     workflowsCount: status.workflows_count ?? 0,
     platformAdminDisplayName,
     visibleMilestoneKeys,
+    blockedByProfile,
   };
 }
 

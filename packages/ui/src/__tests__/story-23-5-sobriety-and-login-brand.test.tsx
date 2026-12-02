@@ -45,6 +45,7 @@ const COCKPIT_LABELS: StreamlinedCockpitLabels = {
   orientationProcessesDesc: "Lancez le workflow pilote sdlc/ticket-to-tech-spec.",
   orientationSpacesTitle: "📦 Mes Espaces",
   orientationSpacesDesc: "Gérez vos sources, livrables et glossaire métier.",
+  noPendingDecisionsEmptyState: "Aucune décision ni revue en attente — tout est à jour",
   kpiAnchorsLabel: "Ancrages Humains",
   kpiArbitrationsLabel: "Arbitrages Tie-Break",
   kpiReviewsLabel: "Revues 4 blocs",
@@ -209,11 +210,14 @@ describe("Story 23.5 — Brand ORCIA in Sidebar/Login, TopHeaderBar sobriety & C
     );
 
     expect(screen.getByTestId("cockpit-calm-orientation-panel")).toBeTruthy();
+    expect(screen.getByTestId("cockpit-decisions-empty-state").textContent).toContain(
+      "Aucune décision ni revue en attente — tout est à jour",
+    );
     expect(screen.queryByTestId("cockpit-decisions-kpis")).toBeNull();
     expect(screen.queryByTestId("cockpit-zero-decisions-banner")).toBeNull();
     expect(screen.queryByTestId("cockpit-quick-assistant-box")).toBeNull();
     expect(screen.queryByTestId("cockpit-quick-assistant-input")).toBeNull();
-    fireEvent.click(screen.getByTestId("cockpit-orientation-card-assistant"));
-    expect(onNavigateModule).toHaveBeenCalledWith("/assistant");
+    expect(screen.queryByTestId("cockpit-orientation-card-assistant")).toBeNull();
+    expect(onNavigateModule).not.toHaveBeenCalled();
   });
 });

@@ -1,4 +1,3 @@
-import { createOrciaApiClient } from "@orcia/api-client";
 import {
   ORCIA_MODULE_ICON_NAMES,
   OrciaAlertBanner,
@@ -21,6 +20,7 @@ import { buildCockpitWorkflowPreviewGraph } from "./cockpitWorkflowPreview";
 import { CockpitHumanLedGovernanceSection } from "./CockpitHumanLedGovernanceSection";
 import { CockpitRunsSection } from "./CockpitRunsSection";
 import { CockpitUpstreamChallengePanel } from "./CockpitUpstreamChallengePanel";
+import { useCockpitDecisionHubData } from "./useCockpitDecisionHubData";
 import { useCockpitGovernancePoll } from "./useCockpitGovernancePoll";
 
 export { buildCockpitWorkflowPreviewGraph };
@@ -42,22 +42,21 @@ export function CockpitFeaturePanel() {
     platformAdmin,
     llmTiers,
     workspaces,
-    workflows,
     runs,
     scopes,
     accostageCounts,
     accostageSummary,
     completedSetupStepsCount,
-    launchRun,
   } = usePlatformSetup();
 
-  const [selectedWsId, setSelectedWsId] = useState<string>("");
-  const [selectedWfKey, setSelectedWfKey] = useState<string>("");
-  const [runTitle, setRunTitle] = useState<string>("");
   const [runRefreshSignal, setRunRefreshSignal] = useState<number>(0);
   const [challengeError, setChallengeError] = useState<string | null>(null);
 
   const activeScopeNode = scopes.find((s) => s.id === activeScopeId);
+  const canConfigurePlatform = isPlatformAdministratorSession({ roles, readOnlyObserver });
+  const activeRoleKey = canConfigurePlatform
+    ? "PLATFORM_ADMIN"
+    : roles[0]?.trim().toUpperCase() || "CONTRIBUTOR";
 
   const availableWorkspaces = useMemo(() => {
     const scoped =
@@ -89,7 +88,21 @@ export function CockpitFeaturePanel() {
     runRefreshSignal,
   });
 
-  const canConfigurePlatform = isPlatformAdministratorSession({ roles, readOnlyObserver });
+  const hub = useCockpitDecisionHubData({
+    activeScopeId,
+    activeScopeLevel: activeScopeNode?.level,
+    isAuthenticated,
+    isHydrating,
+    canConfigurePlatform,
+    readOnlyObserver,
+    activeRoleKey,
+    runRefreshSignal,
+    workspaces,
+    scopedRuns,
+    accostageCounts,
+    accostageSummary,
+  });
+
   const milestones = buildUnifiedAccostageMilestones({
     isFr,
     summary: accostageSummary,
@@ -108,41 +121,13 @@ export function CockpitFeaturePanel() {
       ? milestones.filter((m) => m.completed).length
       : completedSetupStepsCount;
   const visibleTotalCount = milestones.length > 0 ? milestones.length : 6;
-  const showAccostageCard = !(accostageSummary.adminCreated && milestones.length === 0);
-
-  const handleLaunchRun = (event: React.FormEvent) => {
-    event.preventDefault();
-    const targetWs =
-      availableWorkspaces.find((w) => w.workspaceId === selectedWsId) ??
-      availableWorkspaces[0];
-    if (!targetWs || !runTitle.trim()) {
-      return;
-    }
-    const wfKey = selectedWfKey || workflows[0]?.workflowKey || "assistant-agent";
-    const workflowUri = wfKey.includes("://")
-      ? wfKey
-      : wfKey === "assistant-agent"
-        ? "orcia://system/workflows/assistant-agent"
-        : `orcia://workflows/${wfKey}`;
-    launchRun({
-      workspaceId: targetWs.workspaceId,
-      workspaceName: targetWs.name,
-      title: runTitle.trim(),
-      workflowKey: wfKey,
-    });
-    setRunTitle("");
-    void (async () => {
-      try {
-        await createOrciaApiClient({ baseUrl: "" }).instantiateWorkflowRun({
-          workflow_uri: workflowUri,
-          workspace_id: targetWs.workspaceId,
-        });
-        setRunRefreshSignal((n) => n + 1);
-      } catch (err: unknown) {
-        console.warn("[orcia/cockpit] failed to instantiate workflow run:", err);
-      }
-    })();
-  };
+  const allRoleMilestonesComplete =
+    milestones.length > 0 && visibleCompletedCount >= visibleTotalCount;
+  const showAccostageCard =
+    !readOnlyObserver &&
+    !hub.dismissedForRole &&
+    !(accostageSummary.adminCreated && milestones.length === 0 && hub.blockedPrerequisites.length === 0) &&
+    !(allRoleMilestonesComplete && hub.blockedPrerequisites.length === 0);
 
   const showGovernanceSection = pendingGovernance !== null;
   const currentUserId = authEmail?.trim() || platformAdmin?.email || "";
@@ -176,7 +161,6 @@ export function CockpitFeaturePanel() {
         subtitle={dictionary.modulePages.cockpit.subtitle}
       />
 
-      {/* Major Block 1: Onboarding */}
       {showAccostageCard && (
         <OrciaDataCard testId="cockpit-block-accostage">
           <ProgressiveDay0AccostageBanner
@@ -188,48 +172,47 @@ export function CockpitFeaturePanel() {
             adminDisplayName={realPlatformAdminDisplayName}
             adminEmail={realPlatformAdminEmail}
             milestones={milestones}
+            blockedPrerequisites={hub.blockedPrerequisites}
             labels={dictionary.progressiveAccostage}
             onNavigateMilestone={(href) => navigateToRoute(href)}
+            onDismiss={hub.dismissOnboarding}
           />
         </OrciaDataCard>
       )}
 
-      {/* Major Block 2: Overview & Process Launch */}
       <section
         data-testid="cockpit-block-decisions"
         className="flex flex-col gap-4"
         style={{ minWidth: 0 }}
       >
         <StreamlinedCockpitView
-          decisions={scopedRuns.map((r) => ({
-            decisionId: `dec-${r.runId}`,
-            kind: "REVIEW_BRIEFING" as const,
-            runId: r.runId,
-            stepExecutionId: r.currentStepKey,
-            title: r.title,
-            summary: `${r.workspaceName} · ${r.currentStepKey}`,
-          }))}
+          decisions={hub.pendingDecisions}
           currentUserId={currentUserId}
           labels={dictionary.streamlinedCockpit}
           disabledMenuKeys={effectiveDisabledMenuKeys}
-          onOpenFocusReview={(lease) => navigateToRoute(`/processes/runs/${lease.runId}`)}
+          onOpenFocusReview={(lease) => {
+            if (lease.workspaceId) {
+              navigateToRoute(`/spaces/${encodeURIComponent(lease.workspaceId)}/reviews`);
+              return;
+            }
+            navigateToRoute(`/processes/runs/${encodeURIComponent(lease.runId)}`);
+          }}
           onNavigateModule={(href) => navigateToRoute(href)}
         />
 
         <CockpitRunsSection
           isFr={isFr}
           workspaces={workspaces}
-          availableWorkspaces={availableWorkspaces}
-          workflows={workflows}
-          scopedRuns={scopedRuns}
-          selectedWsId={selectedWsId}
-          selectedWfKey={selectedWfKey}
-          runTitle={runTitle}
-          onSelectWsId={setSelectedWsId}
-          onSelectWfKey={setSelectedWfKey}
-          onChangeRunTitle={setRunTitle}
-          onLaunchRun={handleLaunchRun}
-          onOpenRun={(runId) => navigateToRoute(`/processes/runs/${runId}`)}
+          activityRuns={hub.activityRuns}
+          activityWindow={hub.activityWindow}
+          onChangeActivityWindow={hub.setActivityWindow}
+          onOpenSpaceProcesses={(workspaceId) => {
+            if (workspaceId) {
+              navigateToRoute(`/spaces/${encodeURIComponent(workspaceId)}/processes`);
+              return;
+            }
+            navigateToRoute("/processes");
+          }}
           onNavigateToWorkspaces={() => navigateToRoute("/spaces")}
         />
 
@@ -250,7 +233,6 @@ export function CockpitFeaturePanel() {
         )}
       </section>
 
-      {/* Major Block 3: Human-Led Governance & Arbitration (mounted only on pending PG18 action) */}
       {pendingGovernance && (
         <div data-testid="cockpit-block-governance" style={{ minWidth: 0 }}>
           <CockpitHumanLedGovernanceSection

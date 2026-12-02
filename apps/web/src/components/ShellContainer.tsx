@@ -69,6 +69,7 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
   const {
     isInitialLoading, platformAdmin, orgUnits, workspaces,
     catalogItems, ontologyConcepts, runs, createPlatformAdmin, createWorkspace,
+    accostageCounts,
   } = setup;
   const auth = useAuthSessionStore();
 
@@ -81,7 +82,8 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
     [navigateTo, onNavigate],
   );
   const isShowcaseStandalone = Boolean(pathname?.startsWith("/showcase"));
-  const isAdminModalOpen = !isShowcaseStandalone && platformAdmin === null && !state.adminModalDismissed;
+  const adminCreated = Boolean(accostageCounts?.adminCreated || platformAdmin !== null);
+  const isAdminModalOpen = !isShowcaseStandalone && !adminCreated && !state.adminModalDismissed;
 
   useShellAuthRedirects({
     isHydrating: auth.isHydrating, isInitialLoading, isAuthenticated: auth.isAuthenticated,
