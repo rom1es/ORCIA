@@ -294,7 +294,10 @@ async def load_auth_candidate_by_oidc_from_postgres18(
             f"""
             {_USER_AUTH_SELECT_SQL}
             WHERE u.oidc_subject = :sub
-               OR (:email IS NOT NULL AND LOWER(u.email) = LOWER(:email))
+               OR (
+                   CAST(:email AS TEXT) IS NOT NULL
+                   AND LOWER(u.email) = LOWER(CAST(:email AS TEXT))
+               )
             ORDER BY CASE WHEN u.oidc_subject = :sub THEN 0 ELSE 1 END
             LIMIT 1;
             """

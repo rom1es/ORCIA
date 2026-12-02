@@ -171,7 +171,8 @@ jobs:
           .venv/bin/coverage report --show-missing --skip-covered
           .venv/bin/python -m scripts.agent_check_lib.coverage_gate \
             --xml coverage-combined.xml \
-            --mode report-only
+            --mode enforce \
+            --enforce-domain auth_iam
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             .venv/bin/python -m diff_cover.diff_cover_tool coverage-combined.xml \
               --compare-branch="origin/${{ github.base_ref }}" \

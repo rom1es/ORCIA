@@ -20,9 +20,11 @@ from scripts.agent_check_lib.runner_exec import CommandResult, emit_check_failur
 COV_SOURCE_DIRS: tuple[str, ...] = ("packages", "apps", "scripts")
 DIFF_COVER_MIN_PERCENT = 85
 TIER1_TARGET_BRANCH_PERCENT = 85.0
+TIER1_DEFAULT_ENFORCED_DOMAINS: frozenset[str] = frozenset({"auth_iam"})
 
 TIER1_DOMAIN_SPECS: dict[str, tuple[str, ...]] = {
     "auth_iam": (
+        "orcia_api/routers/auth.py",
         "orcia_api/routers/_auth_",
         "orcia_api/routers/_iam_",
         "orcia_api/routers/_finops_auth_guards.py",
@@ -231,9 +233,20 @@ def run_combined_diff_cover(
         (ln.strip() for ln in dc_res.stdout.splitlines() if "Coverage:" in ln),
         f">={DIFF_COVER_MIN_PERCENT}%",
     )
-    _tier1_rc, tier1_report = evaluate_tier1_coverage_xml(xml_path)
+    tier1_rc, tier1_report = evaluate_tier1_coverage_xml(
+        xml_path, enforce_domains=TIER1_DEFAULT_ENFORCED_DOMAINS
+    )
     if tier1_report:
         print(tier1_report)
+    if tier1_rc != 0:
+        rc = emit_check_failure(
+            root,
+            "full",
+            "tier1-coverage",
+            CommandResult(tier1_rc, tier1_report, ""),
+            time.monotonic() - t0,
+        )
+        return rc, ""
     return 0, format_pass_line("full-diff-cover", cov_line, elapsed)
 
 

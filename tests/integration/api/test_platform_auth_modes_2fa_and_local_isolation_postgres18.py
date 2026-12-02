@@ -2,20 +2,35 @@
 
 from __future__ import annotations
 
+import base64
+import json
 import os
 import subprocess
 import sys
 from pathlib import Path
 from urllib.parse import parse_qs, urlparse
 
+import httpx
 import pytest
 import sqlalchemy as sa
+from fastapi import Request
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
 from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
+from orcia_api.routers._auth_pg_helpers import (
+    authenticate_via_postgres18,
+    hydrate_user_identity_from_pg,
+    rehydrate_user_from_pg_by_id,
+    sync_auth_service_user_by_email_from_pg,
+)
+from orcia_api.routers._iam_accounts_pg_cleanup import (
+    cleanup_or_disable_linked_user_on_postgres18,
+)
 from orcia_core.bootstrap._internal.smtp_otp_delivery import InMemoryOtpEmailSink
 from orcia_core.permissions import TotpManager
+from orcia_core.permissions.errors import InvalidCredentialsError, ResourceNotFoundError
+from orcia_kernel.ids import new_uuid7_str
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
@@ -93,6 +108,62 @@ async def test_exclusive_auth_modes_2fa_and_runtime_isolation_postgres18(
             )
             assert marc_res.status_code in (401, 403, 404)
 
+            # 1b. Direct PG18 LOCAL + NONE login + invalid credential guards + PG helpers
+            bad_pw = await client.post(
+                "/api/v1/auth/login/local",
+                json={
+                    "email": "admin@orcia.local",
+                    "password": "WrongPassword!123",  # pragma: allowlist secret
+                },
+            )
+            assert bad_pw.status_code == 401
+            unknown_pw = await client.post(
+                "/api/v1/auth/login/local",
+                json={
+                    "email": "nobody@orcia.local",
+                    "password": "WrongPassword!123",  # pragma: allowlist secret
+                },
+            )
+            assert unknown_pw.status_code == 401
+            none_login = await client.post(
+                "/api/v1/auth/login/local",
+                json={
+                    "email": "admin@orcia.local",
+                    "password": "PasswordAdmin123!",  # pragma: allowlist secret
+                },
+            )
+            assert none_login.status_code == 200
+            assert len(none_login.json()["access_token"]) > 10
+
+            pg_user, pg_tokens = await authenticate_via_postgres18(
+                engine, "admin@orcia.local", "PasswordAdmin123!", app.state.auth_service
+            )
+            assert len(pg_tokens.access_token) > 10
+            with pytest.raises(InvalidCredentialsError):
+                await authenticate_via_postgres18(
+                    engine, "admin@orcia.local", "BadPw!", app.state.auth_service
+                )
+            with pytest.raises(InvalidCredentialsError):
+                await authenticate_via_postgres18(
+                    engine, "missing@orcia.local", "BadPw!", app.state.auth_service
+                )
+            rehydrated = await rehydrate_user_from_pg_by_id(
+                engine, app.state.auth_service, pg_user.id
+            )
+            assert rehydrated is not None and rehydrated.email == "admin@orcia.local"
+            assert (
+                await rehydrate_user_from_pg_by_id(engine, app.state.auth_service, new_uuid7_str())
+                is None
+            )
+            fake_req = Request(
+                {"type": "http", "method": "GET", "path": "/", "headers": [], "app": app}
+            )
+            await sync_auth_service_user_by_email_from_pg(
+                fake_req, app.state.auth_service, "admin@orcia.local"
+            )
+            hydrated = await hydrate_user_identity_from_pg(engine, pg_user, app.state.auth_service)
+            assert hydrated.email == "admin@orcia.local"
+
             # 2. Enabling EMAIL_OTP without active SMTP_MAIL connector is rejected (422)
             no_smtp_res = await client.put(
                 "/api/v1/settings/authentication",
@@ -158,8 +229,24 @@ async def test_exclusive_auth_modes_2fa_and_runtime_isolation_postgres18(
             assert s1["access_token"] == ""
             chal_token = s1["challenge_token"]
             assert len(sink.messages) >= 1
+
+            # Resend EMAIL_OTP in English & verify wrong attempt increments count before success
+            resend_res = await client.post(
+                "/api/v1/auth/login/resend-2fa",
+                headers={"Accept-Language": "en"},
+                json={"challenge_token": chal_token},
+            )
+            assert resend_res.status_code == 200, resend_res.text
+            assert resend_res.json()["sent"] is True
             otp_code = sink.messages[-1].otp_code
             assert len(otp_code) == 6
+
+            bad_otp = await client.post(
+                "/api/v1/auth/login/verify-2fa",
+                json={"challenge_token": chal_token, "code": "000000"},
+            )
+            assert bad_otp.status_code == 401
+            assert bad_otp.json()["error_code"] == "ERR_AUTH_MFA_INVALID"
 
             verify_res = await client.post(
                 "/api/v1/auth/login/verify-2fa",
@@ -169,13 +256,19 @@ async def test_exclusive_auth_modes_2fa_and_runtime_isolation_postgres18(
             assert verify_res.json()["requires_two_factor"] is False
             assert len(verify_res.json()["access_token"]) > 10
 
-            # Replay rejected + consumed_at stamped in PG18
+            # Replay & resend on consumed challenge rejected + consumed_at stamped in PG18
             replay_res = await client.post(
                 "/api/v1/auth/login/verify-2fa",
                 json={"challenge_token": chal_token, "code": otp_code},
             )
             assert replay_res.status_code == 401
             assert replay_res.json()["error_code"] == "ERR_AUTH_CHALLENGE_INVALID"
+            consumed_resend = await client.post(
+                "/api/v1/auth/login/resend-2fa",
+                json={"challenge_token": chal_token},
+            )
+            assert consumed_resend.status_code == 401
+
             async with engine.connect() as conn:
                 consumed = await conn.scalar(
                     sa.text(
@@ -184,6 +277,26 @@ async def test_exclusive_auth_modes_2fa_and_runtime_isolation_postgres18(
                     )
                 )
                 assert consumed is not None
+
+            # Max-attempts lockout on EMAIL_OTP challenge
+            lock_step1 = await client.post(
+                "/api/v1/auth/login/local",
+                json={
+                    "email": "admin@orcia.local",
+                    "password": "PasswordAdmin123!",  # pragma: allowlist secret
+                },
+            )
+            lock_tok = lock_step1.json()["challenge_token"]
+            for attempt_idx in range(5):
+                wrong = await client.post(
+                    "/api/v1/auth/login/verify-2fa",
+                    json={"challenge_token": lock_tok, "code": "999999"},
+                )
+                assert wrong.status_code == 401
+                expected_code = (
+                    "ERR_AUTH_CHALLENGE_INVALID" if attempt_idx == 4 else "ERR_AUTH_MFA_INVALID"
+                )
+                assert wrong.json()["error_code"] == expected_code
 
             # 5. Switch to LOCAL + TOTP -> first login triggers TOTP_ENROLL, second triggers TOTP
             totp_cfg_res = await client.put(
@@ -231,6 +344,43 @@ async def test_exclusive_auth_modes_2fa_and_runtime_isolation_postgres18(
             assert second_totp.status_code == 200
             assert second_totp.json()["challenge_kind"] == "TOTP"
             assert second_totp.json()["totp_provisioning_uri"] is None
+            totp_chal = second_totp.json()["challenge_token"]
+
+            # Step-2 TOTP verification (invalid then valid) + inline TOTP login (invalid then valid)
+            assert (
+                await client.post(
+                    "/api/v1/auth/login/verify-2fa",
+                    json={"challenge_token": totp_chal, "code": "000000"},
+                )
+            ).status_code == 401
+            totp_ok = await client.post(
+                "/api/v1/auth/login/verify-2fa",
+                json={
+                    "challenge_token": totp_chal,
+                    "code": TotpManager.generate_code(secret_b32),
+                },
+            )
+            assert totp_ok.status_code == 200, totp_ok.text
+
+            inline_bad = await client.post(
+                "/api/v1/auth/login/local",
+                json={
+                    "email": "admin@orcia.local",
+                    "password": "PasswordAdmin123!",  # pragma: allowlist secret
+                    "totp_code": "000000",
+                },
+            )
+            assert inline_bad.status_code == 401
+            inline_ok = await client.post(
+                "/api/v1/auth/login/local",
+                json={
+                    "email": "admin@orcia.local",
+                    "password": "PasswordAdmin123!",  # pragma: allowlist secret
+                    "totp_code": TotpManager.generate_code(secret_b32),
+                },
+            )
+            assert inline_ok.status_code == 200
+            assert inline_ok.json()["requires_two_factor"] is False
 
             # 6. Switch to exclusive SSO -> secret hidden in HTTP & encrypted in PG18, local 403
             oidc_canary = "CANARY_OIDC_CLIENT_SECRET_987654"  # pragma: allowlist secret
@@ -278,6 +428,169 @@ async def test_exclusive_auth_modes_2fa_and_runtime_isolation_postgres18(
             )
             assert blocked_local.status_code == 403
             assert blocked_local.json()["error_code"] == "ERR_LOCAL_AUTH_DISABLED"
+
+            # 6b. Real OIDC authorize + callback (userinfo & id_token fallback) + /login/oidc
+            id_claims = (
+                base64.urlsafe_b64encode(
+                    json.dumps({"sub": "oidc|claire-sso", "email": "admin@orcia.local"}).encode(
+                        "utf-8"
+                    )
+                )
+                .decode("ascii")
+                .rstrip("=")
+            )
+            userinfo_fail_toggle = {"fail": False}
+
+            def _idp_handler(req: httpx.Request) -> httpx.Response:
+                if req.url.path.endswith("openid-configuration"):
+                    return httpx.Response(
+                        200,
+                        json={
+                            "authorization_endpoint": "https://idp.example.com/auth",
+                            "token_endpoint": "https://idp.example.com/token",
+                            "userinfo_endpoint": "https://idp.example.com/userinfo",
+                        },
+                    )
+                if req.url.path.endswith("/token"):
+                    return httpx.Response(
+                        200,
+                        json={
+                            "access_token": "oidc-acc-1",
+                            "id_token": f"h.{id_claims}.s",
+                        },
+                    )
+                if userinfo_fail_toggle["fail"]:
+                    return httpx.Response(500, text="userinfo down")
+                return httpx.Response(
+                    200, json={"sub": "oidc|claire-sso", "email": "admin@orcia.local"}
+                )
+
+            orig_client = app.state.http_client
+            app.state.http_client = httpx.AsyncClient(transport=httpx.MockTransport(_idp_handler))
+            try:
+                authz_res = await client.get("/api/v1/auth/oidc/authorize")
+                assert authz_res.status_code == 200, authz_res.text
+                cb_res = await client.post(
+                    "/api/v1/auth/oidc/callback",
+                    json={"code": "code-1", "state": authz_res.json()["state"]},
+                )
+                assert cb_res.status_code == 200, cb_res.text
+                assert len(cb_res.json()["access_token"]) > 10
+
+                userinfo_fail_toggle["fail"] = True
+                authz_res2 = await client.get("/api/v1/auth/oidc/authorize")
+                cb_res2 = await client.post(
+                    "/api/v1/auth/oidc/callback",
+                    json={"code": "code-2", "state": authz_res2.json()["state"]},
+                )
+                assert cb_res2.status_code == 200, cb_res2.text
+            finally:
+                await app.state.http_client.aclose()
+                app.state.http_client = orig_client
+
+            oidc_pg = await client.post(
+                "/api/v1/auth/login/oidc",
+                json={"oidc_subject": "oidc|claire-sso", "email": "admin@orcia.local"},
+            )
+            assert oidc_pg.status_code == 200
+            oidc_missing = await client.post(
+                "/api/v1/auth/login/oidc",
+                json={"oidc_subject": "oidc|unknown-user"},
+            )
+            assert oidc_missing.status_code == 401
+
+        # 6c. PG18 disabled-user helpers + IAM cleanup (hard delete & FK-blocked deactivation)
+        await cleanup_or_disable_linked_user_on_postgres18(engine, principal_id=None, email="  ")
+        await cleanup_or_disable_linked_user_on_postgres18(engine, email="absent@orcia.local")
+
+        u_hard = new_uuid7_str()
+        u_fk = new_uuid7_str()
+        async with engine.begin() as conn:
+            root_org = await conn.scalar(
+                sa.text(
+                    "SELECT id FROM org_units WHERE unit_type = 'ENTERPRISE' "
+                    "ORDER BY created_at ASC LIMIT 1"
+                )
+            )
+            for uid, em in ((u_hard, "cleanup-hard@orcia.local"), (u_fk, "cleanup-fk@orcia.local")):
+                await conn.execute(
+                    sa.text(
+                        "INSERT INTO users (id, email, display_name, auth_mode, "
+                        "human_profile_archetype, platform_role, primary_org_unit_id, is_active) "
+                        "VALUES (:id, :email, :name, 'LOCAL', 'CONTRIBUTOR', "
+                        "'CONTRIBUTOR', :org, TRUE)"
+                    ),
+                    {"id": uid, "email": em, "name": em, "org": root_org},
+                )
+            await conn.execute(
+                sa.text(
+                    "CREATE TABLE IF NOT EXISTS _test_user_fk_lock "
+                    "(uid UUID PRIMARY KEY REFERENCES users(id) ON DELETE RESTRICT)"
+                )
+            )
+            await conn.execute(
+                sa.text("INSERT INTO _test_user_fk_lock (uid) VALUES (:uid)"),
+                {"uid": u_fk},
+            )
+        try:
+            await cleanup_or_disable_linked_user_on_postgres18(
+                engine, principal_id=u_hard, email="cleanup-hard@orcia.local"
+            )
+            await cleanup_or_disable_linked_user_on_postgres18(
+                engine, email="cleanup-fk@orcia.local"
+            )
+            async with engine.connect() as conn:
+                assert (
+                    await conn.scalar(
+                        sa.text("SELECT COUNT(*) FROM users WHERE id = :uid"), {"uid": u_hard}
+                    )
+                    == 0
+                )
+                assert (
+                    await conn.scalar(
+                        sa.text("SELECT is_active FROM users WHERE id = :uid"), {"uid": u_fk}
+                    )
+                    is False
+                )
+
+            assert await rehydrate_user_from_pg_by_id(engine, app.state.auth_service, u_fk) is None
+            await sync_auth_service_user_by_email_from_pg(
+                fake_req, app.state.auth_service, "cleanup-fk@orcia.local"
+            )
+            disabled_identity = pg_user.__class__(
+                id=u_fk,
+                email="cleanup-fk@orcia.local",
+                display_name="FK User",
+                auth_mode="LOCAL",
+                human_profile_archetype="CONTRIBUTOR",
+                platform_role="CONTRIBUTOR",
+                primary_org_unit_id=str(root_org),
+            )
+            with pytest.raises(ResourceNotFoundError):
+                await hydrate_user_identity_from_pg(
+                    engine, disabled_identity, app.state.auth_service
+                )
+            with pytest.raises(ResourceNotFoundError):
+                await hydrate_user_identity_from_pg(
+                    engine,
+                    pg_user.__class__(
+                        id=new_uuid7_str(),
+                        email="gone@orcia.local",
+                        display_name="Gone",
+                        auth_mode="LOCAL",
+                        human_profile_archetype="CONTRIBUTOR",
+                        platform_role="CONTRIBUTOR",
+                        primary_org_unit_id=str(root_org),
+                    ),
+                    app.state.auth_service,
+                )
+            with pytest.raises(InvalidCredentialsError):
+                await authenticate_via_postgres18(
+                    engine, "cleanup-fk@orcia.local", "pw", app.state.auth_service
+                )
+        finally:
+            async with engine.begin() as conn:
+                await conn.execute(sa.text("DROP TABLE IF EXISTS _test_user_fk_lock"))
 
         # 7. CLI break-glass `10_reset_auth_mode_local.py` & Day-0 `09_reset_db_first_boot.py`
         cli_env = {
