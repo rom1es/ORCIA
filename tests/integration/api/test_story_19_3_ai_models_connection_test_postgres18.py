@@ -1,6 +1,6 @@
 """Story 19.3 — Integration Tests for AI Models Connection Test on PostgreSQL 18 (`AD-24.3`).
 
-Verifies against a real `pgvector/pgvector:pg18` testcontainer:
+Verifies against PostgreSQL 18 (`SharedIntegrationTopology`):
 1. Real non-blocking chat connection test (`POST /mappings/{id}/test`):
    - Success -> HTTP 200 with OPERATIONAL status and measured latency
    - Verification by SELECT on PostgreSQL 18 of persisted health_status and last_latency_ms
@@ -15,13 +15,7 @@ Verifies against a real `pgvector/pgvector:pg18` testcontainer:
 
 from __future__ import annotations
 
-import os
-import subprocess
-import sys
-from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
-from urllib.parse import quote_plus
 from uuid import UUID
 
 import httpx
@@ -29,45 +23,19 @@ import pytest
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
-
-try:
-    from testcontainers.community.postgres import PostgresContainer
-except ImportError:
-    from testcontainers.postgres import PostgresContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 from orcia_kernel.ids import new_uuid7_str
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-DB_NAME = "orcia_story_19_3"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_story_19_3_pw"  # pragma: allowlist secret
 
-
-@pytest.fixture(scope="module")
-def database_url() -> Iterator[str]:
-    with PostgresContainer(
-        "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-    ) as pg:
-        url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
-            "DATABASE_URL": url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        alembic_bin = str(Path(sys.executable).with_name("alembic"))
-        alembic_cmd = [alembic_bin, "-c", "infra/migrations/alembic.ini"]
-        subprocess.run([*alembic_cmd, "upgrade", "head"], cwd=REPO_ROOT, env=env, check=True)
-        yield url
+@pytest.fixture
+def database_url(isolated_worker_pg18_env: SharedIntegrationTopology) -> str:
+    return isolated_worker_pg18_env.async_database_url
 
 
 @pytest.fixture
 def app_client_factory(database_url: str, monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
     monkeypatch.setenv("DATABASE_URL", database_url)
-    monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-story-19-3-jwt-secret-0001")
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", "orcia-story-19-3-vault-key-0001")
@@ -308,3 +276,6 @@ async def test_vertical_chat_and_embedding_connection_tests_postgres18(
             .one()
         )
         assert row["health_status"] == "ERROR"
+
+    await client.aclose()
+    await engine.dispose()

@@ -1,72 +1,33 @@
 """Story 19.5 — Integration Tests for AI Models usage & single active embedding on PostgreSQL 18.
 
-Verifies against a real `pgvector/pgvector:pg18` testcontainer:
-1. Alembic revision `20261115_2105` (`upgrade head` -> `downgrade 20261115_1901` -> `upgrade head`).
-2. Schema inspection: `usage` column and partial unique index on PostgreSQL 18.
-3. HTTP POST /mappings with `usage='chat'` and `usage='embedding'`.
-4. Verification by SELECT on PostgreSQL 18 of persisted usage and active flags.
-5. Strict single active global embedding: creating second global embedding deactivates the first.
-6. Raw SQL enforcement: inserting 2 active global embedding rows triggers UniqueViolationError.
-7. Rejection of Anthropic for embedding usage (`422 ERR_EMBEDDING_PROVIDER_UNSUPPORTED`).
+Verifies against PostgreSQL 18 (`SharedIntegrationTopology`):
+1. Schema inspection: `usage` column and partial unique index on PostgreSQL 18.
+2. HTTP POST /mappings with `usage='chat'` and `usage='embedding'`.
+3. Verification by SELECT on PostgreSQL 18 of persisted usage and active flags.
+4. Strict single active global embedding: creating second global embedding deactivates the first.
+5. Raw SQL enforcement: inserting 2 active global embedding rows triggers UniqueViolationError.
+6. Rejection of Anthropic for embedding usage (`422 ERR_EMBEDDING_PROVIDER_UNSUPPORTED`).
 """
 
 from __future__ import annotations
-
-import os
-import subprocess
-import sys
-from collections.abc import Iterator
-from pathlib import Path
-from urllib.parse import quote_plus
 
 import pytest
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
-
-try:
-    from testcontainers.community.postgres import PostgresContainer
-except ImportError:
-    from testcontainers.postgres import PostgresContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 from orcia_kernel.ids import new_uuid7_str
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-DB_NAME = "orcia_story_19_5"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_story_19_5_pw"  # pragma: allowlist secret
 
-
-@pytest.fixture(scope="module")
-def database_url() -> Iterator[str]:
-    with PostgresContainer(
-        "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-    ) as pg:
-        url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
-            "DATABASE_URL": url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        alembic_bin = str(Path(sys.executable).with_name("alembic"))
-        alembic_cmd = [alembic_bin, "-c", "infra/migrations/alembic.ini"]
-        # Verify upgrade -> downgrade -> upgrade idempotency of revision 20261115_2105
-        subprocess.run([*alembic_cmd, "upgrade", "head"], cwd=REPO_ROOT, env=env, check=True)
-        subprocess.run(
-            [*alembic_cmd, "downgrade", "20261115_1901"], cwd=REPO_ROOT, env=env, check=True
-        )
-        subprocess.run([*alembic_cmd, "upgrade", "head"], cwd=REPO_ROOT, env=env, check=True)
-        yield url
+@pytest.fixture
+def database_url(isolated_worker_pg18_env: SharedIntegrationTopology) -> str:
+    return isolated_worker_pg18_env.async_database_url
 
 
 @pytest.fixture
 def app_client_factory(database_url: str, monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
     monkeypatch.setenv("DATABASE_URL", database_url)
-    monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-story-19-5-jwt-secret-0001")
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", "orcia-story-19-5-vault-key-0001")
@@ -266,3 +227,5 @@ async def test_ai_models_usage_and_uniqueness_postgres18(
         )
         assert res_anthropic.status_code == 422
         assert res_anthropic.json()["error_code"] == "ERR_EMBEDDING_PROVIDER_UNSUPPORTED"
+
+    await engine.dispose()

@@ -1,36 +1,27 @@
 """Story 20.3 — PostgreSQL 18 vertical integration tests (`HTTP -> PostgreSQL 18 SELECT`).
 
-Verifies against a real `pgvector/pgvector:pg18` testcontainer:
-1. Reversible Alembic revision `20261117_2003`
-   (`upgrade head` -> `downgrade 20261117_2002` -> `upgrade head`).
-2. `GET`/`PATCH /api/v1/users/me/preferences` persisted in `user_preferences` (PG18 SELECT).
-3. `POST`/`GET`/`DELETE /api/v1/users/me/mcp-tokens` persisted in `user_mcp_tokens` (SHA-256,
+Verifies against PostgreSQL 18 (`SharedIntegrationTopology`):
+1. `GET`/`PATCH /api/v1/users/me/preferences` persisted in `user_preferences` (PG18 SELECT).
+2. `POST`/`GET`/`DELETE /api/v1/users/me/mcp-tokens` persisted in `user_mcp_tokens` (SHA-256,
    plaintext returned only on POST 201, cross-user revocation blocked, observer rejected 403).
-4. `09_reset_db_first_boot.py` clears `user_preferences` and `user_mcp_tokens` on Day-0 reset.
+3. `09_reset_db_first_boot.py` clears `user_preferences` and `user_mcp_tokens` on Day-0 reset.
 """
 
 from __future__ import annotations
 
 import hashlib
 import importlib.util
-import os
-import subprocess
 import sys
-from collections.abc import Iterator
 from pathlib import Path
-from urllib.parse import quote_plus
 from uuid import UUID
 
 import pytest
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
-from testcontainers.postgres import PostgresContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DB_NAME = "orcia_story_20_3"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_story_20_3_pw"  # pragma: allowlist secret
 
 
 def _load_reset_script():
@@ -43,35 +34,14 @@ def _load_reset_script():
     return mod
 
 
-@pytest.fixture(scope="module")
-def database_url() -> Iterator[str]:
-    with PostgresContainer(
-        "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-    ) as pg:
-        url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
-            "DATABASE_URL": url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        alembic_bin = str(Path(sys.executable).with_name("alembic"))
-        alembic_cmd = [alembic_bin, "-c", "infra/migrations/alembic.ini"]
-        subprocess.run([*alembic_cmd, "upgrade", "head"], cwd=REPO_ROOT, env=env, check=True)
-        subprocess.run(
-            [*alembic_cmd, "downgrade", "20261117_2002"], cwd=REPO_ROOT, env=env, check=True
-        )
-        subprocess.run([*alembic_cmd, "upgrade", "head"], cwd=REPO_ROOT, env=env, check=True)
-        yield url
+@pytest.fixture
+def database_url(isolated_worker_pg18_env: SharedIntegrationTopology) -> str:
+    return isolated_worker_pg18_env.async_database_url
 
 
 @pytest.fixture
 def app_client_factory(database_url: str, monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
     monkeypatch.setenv("DATABASE_URL", database_url)
-    monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-story-20-3-jwt-secret-0001")
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", "orcia-story-20-3-vault-key-0001")

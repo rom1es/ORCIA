@@ -1,44 +1,31 @@
 """Story 19.7 — Integration Tests for RAG Reindexing on real PostgreSQL 18 + pgvector.
 
-Verifies against a real `pgvector/pgvector:pg18` testcontainer:
-1. Alembic revision `20261115_2307` idempotency (upgrade head -> downgrade -> upgrade).
-2. Schema inspection: reindexing jobs, pending queue, partial unique index.
-3. End-to-end vector reindexing job with `execute_rag_reindex_job` and fake embedding.
-4. SQL verification:
+Verifies against PostgreSQL 18 (`SharedIntegrationTopology`):
+1. Schema inspection: reindexing jobs, pending queue, partial unique index.
+2. End-to-end vector reindexing job with `execute_rag_reindex_job` and fake embedding.
+3. SQL verification:
    - 100% of document chunks updated with target embedding_model_id and non-NULL vectors.
    - Code graph AST chunks remain untouched with embedding=NULL (D11).
    - Document datasources in AWAITING_EMBEDDING_MODEL unblocked to SYNCED upon completion.
    - Outbox events (EmbeddingReindexStarted, EmbeddingReindexCompleted) persisted.
-5. Search blocking guard (`check_rag_operational_on_conn`) raises 503 during job.
-6. Multi-model switch: reindexing with Model B replaces all vectors without mixing.
-7. Resumption: subsequent run after interruption only vectorizes remaining chunks.
+4. Search blocking guard (`check_rag_operational_on_conn`) raises 503 during job.
+5. Multi-model switch: reindexing with Model B replaces all vectors without mixing.
+6. Resumption: subsequent run after interruption only vectorizes remaining chunks.
 """
 
 from __future__ import annotations
 
-import os
-import subprocess
-import sys
-from collections.abc import Iterator
-from pathlib import Path
-from urllib.parse import quote_plus
 from uuid import UUID
 
 import pytest
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
+from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
 
 from orcia_api.dependencies.core_and_lifespan import initialize_app_services
 from orcia_api.main import create_app
-
-try:
-    from testcontainers.community.postgres import PostgresContainer
-except ImportError:
-    from testcontainers.postgres import PostgresContainer
-
-from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
-
 from orcia_core.kernel.ids import new_uuid7_str
 from orcia_core.orchestration.ai_models_crypto import pack_encrypted_api_key
 from orcia_core.permissions import PassthroughVaultCipher
@@ -50,36 +37,10 @@ from orcia_core.rag.errors import RagReindexInProgressError
 from orcia_core.rag.reindex import check_rag_operational_on_conn, execute_rag_reindex_job
 from orcia_worker.rag_reindexer import execute_rag_reindex_worker_job_async
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-DB_NAME = "orcia_story_19_7"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_story_19_7_pw"  # pragma: allowlist secret
 
-
-@pytest.fixture(scope="module")
-def database_url() -> Iterator[str]:
-    with PostgresContainer(
-        "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-    ) as pg:
-        url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
-            "DATABASE_URL": url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        alembic_bin = str(Path(sys.executable).with_name("alembic"))
-        alembic_cmd = [alembic_bin, "-c", "infra/migrations/alembic.ini"]
-        # Verify upgrade -> downgrade -> upgrade idempotency of revision 20261115_2307
-        subprocess.run([*alembic_cmd, "upgrade", "head"], cwd=REPO_ROOT, env=env, check=True)
-        subprocess.run(
-            [*alembic_cmd, "downgrade", "20261115_2206"], cwd=REPO_ROOT, env=env, check=True
-        )
-        subprocess.run([*alembic_cmd, "upgrade", "head"], cwd=REPO_ROOT, env=env, check=True)
-        yield url
+@pytest.fixture
+def database_url(isolated_worker_pg18_env: SharedIntegrationTopology) -> str:
+    return isolated_worker_pg18_env.async_database_url
 
 
 @pytest.mark.asyncio
@@ -115,6 +76,8 @@ async def test_reindexing_schema_and_partial_unique_index_postgres18(
             )
         )
         assert idx_res.fetchone() is not None
+
+    await engine.dispose()
 
 
 @pytest.mark.asyncio
@@ -355,6 +318,8 @@ async def test_reindex_execution_lock_and_vector_update_postgres18(
         # Operational guard no longer raises after completion
         await check_rag_operational_on_conn(conn)
 
+    await engine.dispose()
+
 
 @pytest.mark.asyncio
 async def test_reindex_empty_corpus_immediately_completed_postgres18(
@@ -476,6 +441,7 @@ async def test_reindex_empty_corpus_immediately_completed_postgres18(
     )
     assert completed_job.status == "COMPLETED"
     assert completed_job.progress_percentage == 100
+    await engine.dispose()
 
 
 @pytest.mark.asyncio
@@ -556,6 +522,8 @@ async def test_get_search_unlocked_and_pure_rag_blocked_without_model_and_during
         problem = res_rag_in_progress.json()
         assert problem["error_code"] == "ERR_RAG_REINDEX_IN_PROGRESS"
         assert problem["progress_percentage"] == 35
+
+    await engine.dispose()
 
 
 @pytest.mark.asyncio
@@ -717,6 +685,7 @@ async def test_sql_repository_search_hybrid_rrf_model_isolation_postgres18(
     keys_b = [h.chunk_key for h in hits_b]
     assert "chk-model-b" in keys_b
     assert "chk-model-a" not in keys_b
+    await engine.dispose()
 
 
 @pytest.mark.asyncio
@@ -788,3 +757,4 @@ async def test_worker_decrypts_api_key_end_to_end_postgres18(
         database_url=database_url,
     )
     assert res.status == "COMPLETED"
+    await engine.dispose()

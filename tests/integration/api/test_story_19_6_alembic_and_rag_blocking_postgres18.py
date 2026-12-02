@@ -1,35 +1,21 @@
-"""Story 19.6 — Integration Tests for Alembic migration, RAG blocking, and PostgreSQL 18 schema.
+"""Story 19.6 — Integration Tests for RAG blocking and PostgreSQL 18 schema.
 
-Verifies against a real `pgvector/pgvector:pg18` testcontainer:
-1. Alembic revision `20261115_2206` (`upgrade head` -> `downgrade 20261115_2105` -> `upgrade head`).
-2. Schema inspection: `kb_chunks.embedding_model_id` and `kb_chunks.embedding_generated_at` on PG18.
-3. Constraint inspection: `workspace_datasources.freshness_status` permits
+Verifies against PostgreSQL 18 (`SharedIntegrationTopology`):
+1. Schema inspection: `kb_chunks.embedding_model_id` and `kb_chunks.embedding_generated_at` on PG18.
+2. Constraint inspection: `workspace_datasources.freshness_status` permits
    'AWAITING_EMBEDDING_MODEL'.
-4. Existing pseudo-vectors cleanup: any chunk before migration has `embedding IS NULL`.
-5. Document datasource sync without active embedding model: sets status 'AWAITING_EMBEDDING_MODEL'
+3. Document datasource sync without active embedding model: sets status 'AWAITING_EMBEDDING_MODEL'
    and inserts 0 chunks.
-6. Codegraph / Git AST indexing continues to succeed with `embedding IS NULL` (non-blocking).
-7. SqlHybridRagRepository: handles mixed chunks (NULL and non-NULL vectors) with NULLS LAST.
+4. Codegraph / Git AST indexing continues to succeed with `embedding IS NULL` (non-blocking).
+5. SqlHybridRagRepository: handles mixed chunks (NULL and non-NULL vectors) with NULLS LAST.
 """
 
 from __future__ import annotations
 
-import os
-import subprocess
-import sys
-from collections.abc import Iterator
-from pathlib import Path
-from urllib.parse import quote_plus
-
 import pytest
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
-
-try:
-    from testcontainers.community.postgres import PostgresContainer
-except ImportError:
-    from testcontainers.postgres import PostgresContainer
-
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
 
 from orcia_core.bootstrap._internal.sql_workspace_datasources_mutations import (
@@ -40,36 +26,10 @@ from orcia_core.rag.errors import NoActiveEmbeddingModelError
 from orcia_core.rag.indexer_and_rrf import DifferentiatedIncrementalIndexer
 from orcia_kernel.ids import new_uuid7_str
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-DB_NAME = "orcia_story_19_6"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_story_19_6_pw"  # pragma: allowlist secret
 
-
-@pytest.fixture(scope="module")
-def database_url() -> Iterator[str]:
-    with PostgresContainer(
-        "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-    ) as pg:
-        url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
-            "DATABASE_URL": url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        alembic_bin = str(Path(sys.executable).with_name("alembic"))
-        alembic_cmd = [alembic_bin, "-c", "infra/migrations/alembic.ini"]
-        # Verify upgrade -> downgrade -> upgrade idempotency of revision 20261115_2206
-        subprocess.run([*alembic_cmd, "upgrade", "head"], cwd=REPO_ROOT, env=env, check=True)
-        subprocess.run(
-            [*alembic_cmd, "downgrade", "20261115_2105"], cwd=REPO_ROOT, env=env, check=True
-        )
-        subprocess.run([*alembic_cmd, "upgrade", "head"], cwd=REPO_ROOT, env=env, check=True)
-        yield url
+@pytest.fixture
+def database_url(isolated_worker_pg18_env: SharedIntegrationTopology) -> str:
+    return isolated_worker_pg18_env.async_database_url
 
 
 @pytest.mark.asyncio

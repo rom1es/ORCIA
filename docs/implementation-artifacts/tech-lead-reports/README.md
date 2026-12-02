@@ -293,3 +293,4 @@ Sole committed story artifact. Template: [`../TECH-LEAD-REPORT-TEMPLATE.md`](../
 | **2026-12-01** | `Ad-hoc` | [`2026-12-01-story-34-4d-wave1-tech-lead-report.md`](./2026-12-01-story-34-4d-wave1-tech-lead-report.md) | General | Tech Lead Report — Story 34.4d: PG18 Shared Topology — Root Epics 22–24 (7 Files) |
 | **2026-12-01** | `Ad-hoc` | [`2026-12-01-story-34-4e-wave1-tech-lead-report.md`](./2026-12-01-story-34-4e-wave1-tech-lead-report.md) | General | Story 34.4e — PG18 Shared Topology: API Epics 6–7 & Auth (11 Files) |
 | **2026-12-01** | `Ad-hoc` | [`2026-12-01-story-34-4f-wave1-tech-lead-report.md`](./2026-12-01-story-34-4f-wave1-tech-lead-report.md) | General | Tech Lead Report — Story 34.4f: PG18 Shared Topology (API Epics 16–18) |
+| **2026-12-01** | `Ad-hoc` | [`2026-12-01-story-34-4g-wave1-tech-lead-report.md`](./2026-12-01-story-34-4g-wave1-tech-lead-report.md) | General | Story 34.4g — PG18 Shared Topology: API Epics 19–20 (8 Files) |
