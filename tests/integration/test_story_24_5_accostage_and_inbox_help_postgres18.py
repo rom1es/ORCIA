@@ -2,54 +2,9 @@
 
 from __future__ import annotations
 
-import os
-import subprocess
-import sys
-from collections.abc import Iterator
-from pathlib import Path
-from urllib.parse import quote_plus
-
 import pytest
 from httpx import ASGITransport, AsyncClient
-from testcontainers.postgres import PostgresContainer
-from testcontainers.redis import RedisContainer
-
-REPO_ROOT = Path(__file__).resolve().parents[2]
-DB_NAME = "orcia_story_24_5_pg18"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_story_24_5_pg18_pw"  # pragma: allowlist secret
-
-
-@pytest.fixture(scope="module")
-def infra_urls() -> Iterator[tuple[str, str]]:
-    """Start ephemeral PostgreSQL 18 + pgvector and Redis 7.4 containers migrated to head."""
-    with (
-        PostgresContainer(
-            "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-        ) as pg,
-        RedisContainer("redis:7.4.2-alpine") as redis_box,
-    ):
-        pg_url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        redis_host = redis_box.get_container_host_ip()
-        redis_port = int(redis_box.get_exposed_port(6379))
-        redis_url = f"redis://{redis_host}:{redis_port}/0"
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
-            "DATABASE_URL": pg_url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        alembic_bin = str(Path(sys.executable).with_name("alembic"))
-        subprocess.run(
-            [alembic_bin, "-c", "infra/migrations/alembic.ini", "upgrade", "head"],
-            cwd=REPO_ROOT,
-            env=env,
-            check=True,
-        )
-        yield pg_url, redis_url
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 
 async def _create_and_login_user(
@@ -85,18 +40,12 @@ async def _create_and_login_user(
 
 @pytest.mark.asyncio
 async def test_accostage_status_identity_role_filtering_and_inbox_help_against_postgres18(
-    infra_urls: tuple[str, str],
+    isolated_worker_pg18_env: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Boot real `create_app()` without overrides and verify PG18 Accostage & /inbox help."""
-    pg_url, redis_url = infra_urls
-    monkeypatch.setenv("DATABASE_URL", pg_url)
-    monkeypatch.setenv("REDIS_URL", redis_url)
-    monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
-    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-story-24-5-jwt-secret-0001")
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", "orcia-story-24-5-vault-key-0001")
-    monkeypatch.setenv("ORCIA_ENABLE_PG_SESSION_MAKER", "1")
 
     from orcia_api.main import create_app
 
