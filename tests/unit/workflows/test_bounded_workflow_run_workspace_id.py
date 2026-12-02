@@ -298,3 +298,229 @@ def test_pending_run_handlers_backfill_workspace_id_from_stored_scope(
     assert hitl_res.status_code == 200
     assert hitl_res.json()["run"]["status"] == "COMPLETED_APPROVED"
     assert hitl_res.json()["run"]["workspace_id"] == WS_ID
+
+
+@pytest.mark.asyncio
+async def test_workflows_helpers_observer_store_vsm_and_outbox_hooks(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify `_workflows_helpers` observer workspace guard, draft store, VSM alias & outbox."""
+    from types import SimpleNamespace
+
+    from starlette.requests import Request as StarletteRequest
+
+    from orcia_api.routers import _workflows_helpers as helpers
+    from orcia_core.agents.errors import ObserverModeReadOnlyError
+    from orcia_core.permissions import UserIdentity
+    from orcia_core.workflows.schemas_v2 import ValueStreamMapSpec, WorkflowLifecycleStatus
+    from orcia_kernel.errors import OrciaDomainError
+
+    lead = UserIdentity(
+        id=WS_ID,
+        email="lead@orcia.test",
+        display_name="Lead",
+        auth_mode="LOCAL",  # type: ignore[arg-type]
+        human_profile_archetype="tech_lead",
+        platform_role="TEAM_LEAD",  # type: ignore[arg-type]
+        primary_org_unit_id=ORG_ID,
+    )
+    req_hdr = StarletteRequest(
+        {
+            "type": "http",
+            "method": "POST",
+            "path": "/api/v1/workflows/v2/test",
+            "headers": [(b"x-orcia-access-mode", b"READ_ONLY_OBSERVER")],
+        }
+    )
+    monkeypatch.setattr(helpers, "resolve_request_user", lambda _r, persona_key=None: lead)
+    with pytest.raises(ObserverModeReadOnlyError):
+        helpers.enforce_not_observer(req_hdr)
+
+    req_ws = StarletteRequest(
+        {
+            "type": "http",
+            "method": "POST",
+            "path": "/api/v1/workflows/v2/test",
+            "headers": [(b"x-orcia-workspace-id", WS_ID.encode())],
+        }
+    )
+    access_mode = "READ_ONLY_OBSERVER"
+    monkeypatch.setattr(
+        helpers,
+        "get_auth_service",
+        lambda _r: SimpleNamespace(
+            evaluator=SimpleNamespace(
+                resolve_workspace_access=lambda _u, _ws: SimpleNamespace(access_mode=access_mode)
+            )
+        ),
+    )
+    with pytest.raises(ObserverModeReadOnlyError):
+        helpers.enforce_not_observer(req_ws, workspace_id=WS_ID)
+    access_mode = "CONTRIBUTOR_ACTION_REQUIRED"
+    assert helpers.enforce_not_observer(req_ws, workspace_id=WS_ID).email == "lead@orcia.test"
+
+    wf_pub = _make_workflow("wf-304").model_copy(
+        update={"status": WorkflowLifecycleStatus.PUBLISHED}
+    )
+    wf_draft = _make_workflow("wf-304").model_copy(update={"status": WorkflowLifecycleStatus.DRAFT})
+
+    async def _list_wf() -> list[WorkflowDefinitionV2]:
+        return [wf_pub, wf_draft]
+
+    loaded_wfs = await helpers.load_workflows_store(
+        req_ws,
+        SimpleNamespace(list_persisted_workflows=_list_wf),  # type: ignore[arg-type]
+    )
+    assert loaded_wfs["wf-304:draft"] is wf_draft and loaded_wfs["wf-304"] is wf_draft
+
+    vsm = ValueStreamMapSpec(
+        id="vsm-portal-core-idea-to-prod",
+        slug="portal-core-idea-to-prod",
+        title="Idea",
+        subtitle="Sub",
+        source_note="Note",
+        guiding_principle="Lead",
+        pack_id="sdlc",
+        phases=[],
+        nodes=[],
+    )
+
+    async def _no_vsm(_vid: str) -> None:
+        return None
+
+    async def _list_vsm() -> list[ValueStreamMapSpec]:
+        return [vsm]
+
+    vsm_store = SimpleNamespace(get_vsm=_no_vsm, list_vsm=_list_vsm)
+    assert (
+        await helpers.get_vsm_definition_from_pg18(req_ws, vsm_store, "portal-core-idea-to-prod")  # type: ignore[arg-type]
+        is vsm
+    )
+    assert (
+        await helpers.get_vsm_definition_from_pg18(req_ws, vsm_store, "vsm-sdlc-idea-to-prod")  # type: ignore[arg-type]
+        is vsm
+    )
+    assert await helpers.get_vsm_definition_from_pg18(req_ws, vsm_store, "missing-vsm") is None  # type: ignore[arg-type]
+
+    seen: list[str] = []
+
+    async def _repo_pub(_ev: Any) -> None:
+        seen.append("repo")
+
+    async def _hook_ok(_ev: Any, **_kw: Any) -> None:
+        seen.append("hook")
+
+    async def _hook_domain(_ev: Any, **_kw: Any) -> None:
+        raise OrciaDomainError(detail_override="boom")
+
+    async def _hook_transient(_ev: Any, **_kw: Any) -> None:
+        raise RuntimeError("transient")
+
+    disp = SimpleNamespace(
+        _repo=SimpleNamespace(publish_outbox_event=_repo_pub),
+        _outbox_events=[],
+        handle_workflow_published=_hook_ok,
+    )
+    monkeypatch.setattr(helpers, "get_help_generation_and_attachment_service", lambda _r: object())
+    monkeypatch.setattr(helpers, "get_trigger_dispatcher_service", lambda _r: disp)
+    await helpers.publish_workflow_outbox_event(req_ws, wf_pub)
+    assert seen == ["repo", "hook"]
+
+    disp._repo = None
+    disp.handle_workflow_published = _hook_domain
+    with pytest.raises(OrciaDomainError):
+        await helpers.publish_workflow_outbox_event(req_ws, wf_pub)
+    disp.handle_workflow_published = _hook_transient
+    await helpers.publish_workflow_outbox_event(req_ws, wf_pub)
+    assert len(disp._outbox_events) == 2
+
+
+@pytest.mark.asyncio
+async def test_process_llm_bridge_scope_uuid_and_datasource_guards(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify `_process_llm_bridge` cassette, scope UUID & live datasource guards."""
+    from types import SimpleNamespace
+    from unittest.mock import AsyncMock
+
+    from fastapi import FastAPI
+    from starlette.requests import Request as StarletteRequest
+
+    from orcia_api.dependencies import _process_llm_bridge as bridge
+    from orcia_core.agents.errors import ProcessDatasourcesRequiredError
+    from orcia_core.permissions import UserIdentity
+    from orcia_core.ports.llm_streaming_port import LlmEndpointConfig
+
+    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
+    app = FastAPI()
+    assert bridge.is_test_cassette_active(app) is True
+    assert await bridge.build_app_llm_endpoint_resolver(app)(None) is None
+
+    monkeypatch.delenv("ORCIA_USE_CASSETTE_LLM", raising=False)
+    app.state.llm_gateway = SimpleNamespace(is_cassette_adapter=False)
+    assert bridge.is_test_cassette_active(app) is False
+    app.state.auth_service = SimpleNamespace(
+        evaluator=SimpleNamespace(
+            workspaces=[SimpleNamespace(id=WS_ID, datasources=[SimpleNamespace(uri="docs/a.md")])],
+            resolve_accessible_workspaces=lambda _u: [],
+            get_workspace=lambda _w: None,
+        )
+    )
+    assert bridge._resolve_default_scope_uuid(app, "bad-uuid") == WS_ID
+    app.state.auth_service = None
+    assert bridge._resolve_default_scope_uuid(app, None) == "00000000-0000-7000-8000-000000000000"
+
+    user = UserIdentity(
+        id="u-1",
+        email="u@orcia.test",
+        display_name="User",
+        auth_mode="HYBRID",
+        human_profile_archetype="TEAM_LEAD",
+        platform_role="CONTRIBUTOR",
+        primary_org_unit_id=ORG_ID,
+    )
+    wf = _make_workflow()
+    assert bridge.has_meaningful_step_inputs(None, wf) is False
+    assert bridge.has_meaningful_step_inputs({"empty": " ", "objective": wf.title}, wf) is False
+    assert bridge.has_meaningful_step_inputs({"objective": "Custom"}, wf) is True
+
+    app_empty = FastAPI()
+    app_empty.state.db_engine = None
+    app_empty.state.llm_gateway = SimpleNamespace(is_cassette_adapter=False)
+    app_empty.state.auth_service = SimpleNamespace(
+        evaluator=SimpleNamespace(
+            resolve_accessible_workspaces=lambda _u: [
+                SimpleNamespace(
+                    workspace=SimpleNamespace(datasources=[SimpleNamespace(uri="docs/g.md")])
+                )
+            ],
+            get_workspace=lambda _w: SimpleNamespace(
+                datasources=[SimpleNamespace(uri="docs/w.md")]
+            ),
+        )
+    )
+    req_mem = StarletteRequest(
+        {"type": "http", "app": app_empty, "path": "/api/v1/workflows/v2/wf/runs", "headers": []}
+    )
+    assert await bridge.resolve_workspace_datasource_uris(
+        req_mem, workspace_id=WS_ID, user=user
+    ) == ["docs/w.md"]
+    assert await bridge.resolve_workspace_datasource_uris(
+        req_mem, workspace_id="scope-global", user=user
+    ) == ["docs/g.md"]
+
+    app_empty.state.auth_service = SimpleNamespace(
+        evaluator=SimpleNamespace(
+            resolve_accessible_workspaces=lambda _u: [], get_workspace=lambda _w: None
+        )
+    )
+    fake_ep = LlmEndpointConfig(
+        provider="openai", model_name="gpt-4o", endpoint_uri="https://api.test", auth_mode="BEARER"
+    )
+    monkeypatch.setattr(
+        bridge, "build_app_llm_endpoint_resolver", lambda _a: AsyncMock(return_value=fake_ep)
+    )
+    with pytest.raises(ProcessDatasourcesRequiredError):
+        await bridge.enforce_live_process_prerequisites(
+            req_mem, user=user, workspace_id=WS_ID, workflow=wf, inputs={}
+        )

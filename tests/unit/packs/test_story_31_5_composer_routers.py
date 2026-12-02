@@ -191,3 +191,418 @@ async def test_pack_composer_router_and_dbapi_error_handlers(
         ] == "ERR_PACK_VERSION_CONFLICT"
         assert (await client.get("/_test/dbapi/23514")).status_code == 422
         assert (await client.get("/_test/dbapi/99999")).status_code == 500
+
+
+@pytest.mark.asyncio
+async def test_composer_scopes_export_and_closure_serialization(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify composer scope resolution, GLOBAL/BU guards, closure serialization & export RBAC."""
+    from starlette.requests import Request as StarletteRequest
+
+    from orcia_api.main import create_app
+    from orcia_api.routers._pack_composer_helpers import (
+        compute_caller_composer_scopes,
+        enforce_composer_scope_access,
+        execute_export_pack_zip_handler,
+        serialize_closure_report,
+    )
+    from orcia_core.packs import (
+        ClosureMissingDependency,
+        PackClosureReport,
+        PackScopeEscalationForbiddenError,
+        ProseLintWarning,
+    )
+    from orcia_core.permissions.errors import ObserverModeReadOnlyError, ScopeAccessDeniedError
+
+    for k in ("DATABASE_URL", "ORCIA_ENABLE_PG_SESSION_MAKER"):
+        monkeypatch.delenv(k, raising=False)
+    for k, v in (
+        ("ORCIA_ENV_FILE", "/nonexistent/.env"),
+        ("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1"),
+        ("ORCIA_USE_CASSETTE_LLM", "true"),
+        ("ORCIA_ENV", "local"),
+    ):
+        monkeypatch.setenv(k, v)
+    app = create_app()
+    org_root, org_bu = (
+        "0192c4e0-0000-7000-8000-000000000001",
+        "0192c4e0-0000-7000-8000-000000000099",
+    )
+    ws_priv, ws_pub = "0195f000-0000-7000-8000-000000000388", "0195f000-0000-7000-8000-000000000389"
+    auth_svc = app.state.auth_service
+    marc, claire = (
+        auth_svc.resolve_user(persona_key="marc"),
+        auth_svc.resolve_user(persona_key="claire"),
+    )
+    ev = auth_svc.evaluator
+    ev.upsert_org_unit(OrgUnitNode(id=org_root, slug="root", name="Root", unit_type="ENTERPRISE"))
+    ev.upsert_org_unit(
+        OrgUnitNode(
+            id=org_bu,
+            slug="bu",
+            name="BU",
+            unit_type="BU",
+            parent_id=org_root,
+            lead_user_id=marc.id,
+        )
+    )
+    ev.upsert_workspace(
+        WorkspaceEntity(
+            id=ws_priv,
+            slug="priv",
+            name="Priv",
+            owner_org_unit_id=org_root,
+            ui_visibility_mode="PRIVATE_USER",
+            personal_owner_user_id="other",
+        )
+    )
+    ev.upsert_workspace(
+        WorkspaceEntity(
+            id=ws_pub, slug="pub", name="Pub", owner_org_unit_id=org_bu, visibility_mode="STANDARD"
+        )
+    )
+    ev.upsert_membership(
+        WorkspaceMembershipEntity(
+            id="m-k-priv",
+            workspace_id=ws_priv,
+            user_id=marc.id,
+            role="TEAM_LEAD",
+            access_mode="CONTRIBUTOR_ACTION_REQUIRED",
+        )
+    )
+    ev.upsert_membership(
+        WorkspaceMembershipEntity(
+            id="m-c-pub",
+            workspace_id=ws_pub,
+            user_id=claire.id,
+            role="OBSERVER",
+            access_mode="READ_ONLY_OBSERVER",
+        )
+    )
+    rep = PackClosureReport(
+        complete=False,
+        missing_dependencies=[
+            ClosureMissingDependency(
+                entity_type="SKILL",
+                entity_id="s1",
+                reason="MISSING",
+                referenced_by="WORKFLOW_V2:wf",
+            )
+        ],
+        non_active_dependencies=[
+            ClosureMissingDependency(
+                entity_type="AGENT", entity_id="a1", reason="DRAFT", referenced_by="WORKFLOW_V2:wf"
+            )
+        ],
+        prose_lint_warnings=[
+            ProseLintWarning(
+                entity_type="AGENT", entity_slug="a1", token="@b", message="Qualify handle"
+            )
+        ],
+        auto_included_count=1,
+    )
+    assert serialize_closure_report(None) is None
+    ser_rep = serialize_closure_report(rep)
+    assert (
+        ser_rep is not None
+        and ser_rep.auto_included_count == 1
+        and len(ser_rep.missing_dependencies) == 1
+    )
+
+    def _req(persona: str) -> StarletteRequest:
+        return StarletteRequest(
+            {
+                "type": "http",
+                "app": app,
+                "method": "GET",
+                "path": "/api/v1/packs/composer",
+                "query_string": f"persona_key={persona}".encode(),
+                "headers": [],
+            }
+        )
+
+    r_marc, r_claire = _req("marc"), _req("claire")
+    _, is_admin, allowed_ws, allowed_orgs = await compute_caller_composer_scopes(
+        r_marc, persona_key="marc"
+    )
+    assert not is_admin and ws_priv not in allowed_ws and org_bu in allowed_orgs
+    with pytest.raises(ObserverModeReadOnlyError):
+        await enforce_composer_scope_access(
+            r_claire, scope_type="BU", scope_id=org_bu, require_write=True, persona_key="claire"
+        )
+    with pytest.raises(PackScopeEscalationForbiddenError):
+        await enforce_composer_scope_access(
+            r_marc, scope_type="GLOBAL", scope_id="global", require_write=True, persona_key="marc"
+        )
+    assert (
+        await enforce_composer_scope_access(
+            r_claire,
+            scope_type="GLOBAL",
+            scope_id="global",
+            require_write=False,
+            persona_key="claire",
+        )
+    )[0].id == claire.id
+    await enforce_composer_scope_access(
+        r_marc, scope_type="BU", scope_id=org_bu, require_write=True, persona_key="marc"
+    )
+    with pytest.raises(ScopeAccessDeniedError):
+        await enforce_composer_scope_access(
+            r_claire,
+            scope_type="BU",
+            scope_id="0192c4e0-0000-7000-8000-000000000777",
+            require_write=False,
+            persona_key="claire",
+        )
+    with pytest.raises(ScopeAccessDeniedError):
+        await enforce_composer_scope_access(
+            r_marc, scope_type="BU", scope_id=org_root, require_write=True, persona_key="marc"
+        )
+
+    class _StubExportSvc:
+        def __init__(self, stype: str, sid: str) -> None:
+            self._st, self._sid = stype, sid
+
+        async def get_draft(self, bid: str, **_kw: Any) -> PackDraftDetail:
+            return PackDraftDetail(
+                bundle_id=bid,
+                pack_id="orcia-pack-g",
+                slug="g",
+                name="G",
+                version="1.0.0",
+                bundle_kind="SYSTEM" if self._st == "GLOBAL" else "CUSTOM",
+                scope_type=self._st,
+                scope_id=self._sid,
+                status="PUBLISHED" if self._st == "GLOBAL" else "DRAFT",
+            )
+
+        async def export_bundle(self, bid: str, **_kw: Any) -> PackExportResult:
+            return PackExportResult(
+                bundle_id=bid,
+                slug="g",
+                version="1.0.0",
+                archive_sha256="a" * 64,
+                lockfile_bundle_sha256="b" * 64,
+                zip_bytes=b"PK",
+            )
+
+    resp_obs = await execute_export_pack_zip_handler(
+        "b1", request=r_claire, svc=_StubExportSvc("GLOBAL", "global"), persona_key="claire"
+    )  # type: ignore[arg-type]
+    assert resp_obs.status_code == 200
+    with pytest.raises(ObserverModeReadOnlyError):
+        await execute_export_pack_zip_handler(
+            "b2",
+            request=r_claire,
+            svc=_StubExportSvc("WORKSPACE", ws_pub),
+            auto_include_dependencies=True,
+            persona_key="claire",
+        )  # type: ignore[arg-type]
+
+
+@pytest.mark.asyncio
+async def test_workspace_packs_guards_confidential_observer_and_pg_refresh(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify confidential/observer workspace pack guards and PG catalog refresh toggle."""
+    from unittest.mock import AsyncMock
+
+    from starlette.requests import Request as StarletteRequest
+
+    from orcia_api.routers import _workspace_packs_guards as ws_guards
+    from orcia_core.permissions.errors import (
+        ObserverModeReadOnlyError,
+        ResourceNotFoundError,
+        ScopeAccessDeniedError,
+    )
+    from orcia_core.permissions.models import UserIdentity
+
+    ws_id = "0195f000-0000-7000-8000-000000000701"
+    user = UserIdentity(
+        id="u-alice",
+        email="alice@orcia.test",
+        display_name="Alice",
+        auth_mode="LOCAL",
+        human_profile_archetype="ARCHITECT",
+        platform_role="CONTRIBUTOR",
+        primary_org_unit_id="team-1",
+    )
+    req = StarletteRequest(
+        {
+            "type": "http",
+            "method": "POST",
+            "path": "/api/v1/workspaces/ws/packs",
+            "headers": [],
+            "app": SimpleNamespace(state=SimpleNamespace()),
+        }
+    )
+    ev: Any = SimpleNamespace(
+        get_workspace=lambda _w: None, resolve_workspace_access=lambda _u, _w: None
+    )
+    monkeypatch.setattr(ws_guards, "resolve_request_user", lambda _r, persona_key=None: user)
+    monkeypatch.setattr(ws_guards, "get_auth_service", lambda _r: SimpleNamespace(evaluator=ev))
+    monkeypatch.setattr(ws_guards, "sync_evaluator_topology_from_pg", AsyncMock())
+    with pytest.raises(ResourceNotFoundError):
+        await ws_guards.enforce_workspace_packs_access(req, ws_id, require_write=False)
+
+    ev.get_workspace = lambda _w: WorkspaceEntity(
+        id=ws_id,
+        slug="conf",
+        name="Conf",
+        owner_org_unit_id="ou-other",
+        visibility_mode="CONFIDENTIAL_RESTRICTED",
+    )
+    with pytest.raises(ResourceNotFoundError):
+        await ws_guards.enforce_workspace_packs_access(req, ws_id, require_write=False)
+
+    ev.get_workspace = lambda _w: WorkspaceEntity(
+        id=ws_id, slug="std", name="Std", owner_org_unit_id="ou-other", visibility_mode="STANDARD"
+    )
+    with pytest.raises(ScopeAccessDeniedError):
+        await ws_guards.enforce_workspace_packs_access(req, ws_id, require_write=False)
+
+    ev.resolve_workspace_access = lambda _u, _w: SimpleNamespace(access_mode="READ_ONLY_OBSERVER")
+    with pytest.raises(ObserverModeReadOnlyError):
+        await ws_guards.enforce_workspace_packs_access(req, ws_id, require_write=True)
+
+    sync_spy = AsyncMock()
+    monkeypatch.setattr(ws_guards, "is_pg_runtime_active", lambda _r: False)
+    monkeypatch.setattr(ws_guards, "get_agents_and_skills_service", lambda _r: object())
+    monkeypatch.setattr(ws_guards, "sync_from_postgres18_if_enabled", sync_spy)
+    await ws_guards.refresh_workspace_catalog_consistency(req, ws_id)
+    assert sync_spy.await_count == 0
+    monkeypatch.setattr(ws_guards, "is_pg_runtime_active", lambda _r: True)
+    await ws_guards.refresh_workspace_catalog_consistency(req, ws_id)
+    sync_spy.assert_awaited_once()
+
+
+@pytest.mark.asyncio
+async def test_packs_scope_visibility_import_system_and_delete_guards(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify pack visibility filtering, SYSTEM import rejection & delete scope guards."""
+    import io
+    import zipfile
+
+    import yaml
+    from starlette.requests import Request as StarletteRequest
+
+    from orcia_api.routers import _packs_scope_guards as scope_guards
+    from orcia_core.packs import PackBundleNotFoundError, PackScopeEscalationForbiddenError
+    from orcia_core.permissions.models import UserIdentity
+
+    user = UserIdentity(
+        id="u-alice",
+        email="alice@orcia.test",
+        display_name="Alice",
+        auth_mode="LOCAL",
+        human_profile_archetype="ARCHITECT",
+        platform_role="CONTRIBUTOR",
+        primary_org_unit_id="team-1",
+    )
+    req = StarletteRequest(
+        {
+            "type": "http",
+            "method": "POST",
+            "path": "/api/v1/packs",
+            "headers": [],
+            "app": SimpleNamespace(state=SimpleNamespace()),
+        }
+    )
+    ev: Any = SimpleNamespace(
+        get_workspace=lambda wid: (
+            SimpleNamespace(id=wid, owner_org_unit_id="team-sub") if wid == "ws-child" else None
+        ),
+        get_descendant_org_unit_ids=lambda oid: {"team-sub"} if oid == "bu-parent" else set(),
+    )
+
+    async def _scopes(
+        _req: Any, **_kw: Any
+    ) -> tuple[UserIdentity, bool, frozenset[str], frozenset[str]]:
+        return (user, False, frozenset({"ws-child"}), frozenset({"team-1"}))
+
+    monkeypatch.setattr(scope_guards, "compute_caller_composer_scopes", _scopes)
+    monkeypatch.setattr(scope_guards, "get_auth_service", lambda _r: SimpleNamespace(evaluator=ev))
+    rows = [
+        {
+            "slug": "priv-ok",
+            "bundle_kind": "CUSTOM",
+            "scope_type": "PRIVATE_USER",
+            "scope_id": "u-alice",
+        },
+        {
+            "slug": "priv-no",
+            "bundle_kind": "CUSTOM",
+            "scope_type": "PRIVATE_USER",
+            "scope_id": "u-bob",
+        },
+        {"slug": "bu-desc", "bundle_kind": "CUSTOM", "scope_type": "BU", "scope_id": "bu-parent"},
+        {"slug": "bu-no", "bundle_kind": "CUSTOM", "scope_type": "BU", "scope_id": "bu-other"},
+        {
+            "slug": "ws-ok",
+            "bundle_kind": "CUSTOM",
+            "scope_type": "WORKSPACE",
+            "scope_id": "ws-child",
+        },
+    ]
+    assert [r["slug"] for r in await scope_guards.filter_visible_pack_rows(req, rows)] == [
+        "priv-ok",
+        "bu-desc",
+        "ws-ok",
+    ]
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr(
+            "apm.yml",
+            yaml.safe_dump(
+                {
+                    "name": "sys",
+                    "version": "1.0.0",
+                    "x-orcia": {
+                        "slug": "sys",
+                        "bundle_kind": "SYSTEM",
+                        "scope_type": "WORKSPACE",
+                        "scope_id": "ws-1",
+                    },
+                }
+            ),
+        )
+    monkeypatch.setattr(scope_guards, "enforce_pack_mutation_guard", lambda *_a, **_kw: user)
+    with pytest.raises(PackScopeEscalationForbiddenError):
+        await scope_guards.resolve_and_authorize_import_scope(
+            req, zip_bytes=buf.getvalue(), req_scope_type=None, req_scope_id=None
+        )
+
+    class _ImportStub:
+        def __init__(self, eng: object | None, bundle: dict[str, object] | None) -> None:
+            self._engine, self._bundle = eng, bundle
+
+        async def get_bundle(self, _bid: str) -> dict[str, object] | None:
+            return self._bundle
+
+    with pytest.raises(PackBundleNotFoundError):
+        await scope_guards.enforce_pack_bundle_delete_guard(
+            req, bundle_id="m", import_svc=_ImportStub(object(), None)
+        )  # type: ignore[arg-type]
+    assert (
+        await scope_guards.enforce_pack_bundle_delete_guard(
+            req, bundle_id="m", import_svc=_ImportStub(None, None)
+        )
+        == user
+    )  # type: ignore[arg-type]
+
+    async def _allow_scope(*_a: Any, **_kw: Any) -> tuple[UserIdentity, str]:
+        return (user, "ws-1")
+
+    monkeypatch.setattr(scope_guards, "enforce_composer_scope_access", _allow_scope)
+    assert (
+        await scope_guards.enforce_pack_bundle_delete_guard(
+            req,
+            bundle_id="c",
+            import_svc=_ImportStub(
+                object(), {"bundle_kind": "CUSTOM", "scope_type": "WORKSPACE", "scope_id": "ws-1"}
+            ),
+        )
+        == user
+    )  # type: ignore[arg-type]
