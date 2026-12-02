@@ -18,11 +18,6 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import os
-import shutil
-import tempfile
-import time
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 
@@ -33,20 +28,11 @@ import sqlalchemy as sa
 from alembic import command
 from alembic.config import Config
 from sqlalchemy.ext.asyncio import create_async_engine
-from testcontainers.core.container import DockerContainer
-from testcontainers.core.waiting_utils import wait_for_logs
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 from orcia_api.main import create_app
 
-os.environ["TESTCONTAINERS_RYUK_DISABLED"] = "true"
-
 REPO_ROOT = Path(__file__).resolve().parents[3]
-
-
-def _prepare_sock_dir(prefix: str) -> Path:
-    target = Path(tempfile.mkdtemp(prefix=f"orcia_16_2_{prefix}_"))
-    target.chmod(0o777)
-    return target
 
 
 def _load_reset_script() -> Any:
@@ -61,64 +47,19 @@ def _load_reset_script() -> Any:
     return mod
 
 
-@pytest.fixture(scope="module")
-def pg18_and_redis74_urls() -> Iterator[tuple[str, str, Path]]:
-    """Spin up real ephemeral PostgreSQL 18 (`pgvector:pg18`) and Redis 7.4 containers."""
-    pg_sock_dir = _prepare_sock_dir("pg18")
-    rd_sock_dir = _prepare_sock_dir("rd74")
-    rd_sock_path = rd_sock_dir / "redis.sock"
-
-    pg_container = (
-        DockerContainer("pgvector/pgvector:pg18")
-        .with_env("POSTGRES_USER", "orcia")
-        .with_env("POSTGRES_PASSWORD", "orcia_dev_secret")
-        .with_env("POSTGRES_DB", "orcia")
-        .with_volume_mapping(str(pg_sock_dir), "/var/run/postgresql", "rw")
-    )
-    redis_container = (
-        DockerContainer("redis:7.4.2-alpine")
-        .with_volume_mapping(str(rd_sock_dir), "/sock", "rw")
-        .with_command("redis-server --unixsocket /sock/redis.sock --unixsocketperm 777 --port 6379")
-    )
-
-    try:
-        with pg_container as pg, redis_container as rc:
-            wait_for_logs(pg, "database system is ready to accept connections", timeout=30)
-            wait_for_logs(rc, "Ready to accept connections", timeout=20)
-            for _ in range(40):
-                if (pg_sock_dir / ".s.PGSQL.5432").exists() and rd_sock_path.exists():
-                    break
-                time.sleep(0.15)
-
-            pg_auth = "orcia:orcia_dev_secret"  # pragma: allowlist secret
-            pg_url = f"postgresql+asyncpg://{pg_auth}@/orcia?host={pg_sock_dir}"
-            redis_url = f"unix://{rd_sock_path}"
-            yield pg_url, redis_url, rd_sock_path
-    finally:
-        shutil.rmtree(pg_sock_dir, ignore_errors=True)
-        shutil.rmtree(rd_sock_dir, ignore_errors=True)
-
-
 async def test_alembic_20261111_01_upgrade_downgrade_and_vertical_f5_suspend_resume(
-    pg18_and_redis74_urls: tuple[str, str, Path],
+    isolated_worker_pg18_env: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify Alembic reversibility, PostgreSQL 18 SQL persistence, F5 survival, SSE, & Gate."""
-    pg_url, redis_url, rd_sock_path = pg18_and_redis74_urls
+    pg_url = isolated_worker_pg18_env.async_database_url
+    redis_url = isolated_worker_pg18_env.redis_url
     alembic_cfg = Config(str(REPO_ROOT / "infra" / "migrations" / "alembic.ini"))
     alembic_cfg.set_main_option("script_location", str(REPO_ROOT / "infra" / "migrations"))
     alembic_cfg.set_main_option("sqlalchemy.url", pg_url)
 
     engine = create_async_engine(pg_url)
     try:
-        for _ in range(30):
-            try:
-                async with engine.connect() as probe:
-                    await probe.execute(sa.text("SELECT 1"))
-                break
-            except Exception:
-                time.sleep(0.2)
-
         # 1. Test upgrade head -> downgrade 20261108_0910 -> upgrade head reversibility
         async with engine.begin() as conn:
             await conn.run_sync(
@@ -274,7 +215,7 @@ async def test_alembic_20261111_01_upgrade_downgrade_and_vertical_f5_suspend_res
             ).scalar_one()
         assert status_db == "COMPLETED"
 
-        rd_client = redis_sync.Redis(unix_socket_path=str(rd_sock_path), decode_responses=True)
+        rd_client = redis_sync.Redis.from_url(redis_url, decode_responses=True)
         try:
             rd_events = rd_client.lrange(f"orcia:reflexive:history:{execution_id}", 0, -1)
             assert len(rd_events) >= 2
@@ -297,11 +238,12 @@ async def test_alembic_20261111_01_upgrade_downgrade_and_vertical_f5_suspend_res
 
 
 async def test_observer_403_rejection_cancel_and_synthesize_now_postgres18(
-    pg18_and_redis74_urls: tuple[str, str, Path],
+    isolated_worker_pg18_env: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify `403 ERR_OBSERVER_MODE_READ_ONLY`, write rejection, `cancel`, & `synthesize-now`."""
-    pg_url, redis_url, _rd_sock = pg18_and_redis74_urls
+    pg_url = isolated_worker_pg18_env.async_database_url
+    redis_url = isolated_worker_pg18_env.redis_url
     monkeypatch.setenv("DATABASE_URL", pg_url)
     monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
     monkeypatch.setenv("ORCIA_ENABLE_PG_SESSION_MAKER", "1")

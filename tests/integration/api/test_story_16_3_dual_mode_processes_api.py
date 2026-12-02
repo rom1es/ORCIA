@@ -21,25 +21,15 @@ Validates full vertical `HTTP -> FastAPI -> ProcessExecutionDispatcher -> Postgr
 from __future__ import annotations
 
 import json
-import os
-import shutil
-import time
-from collections.abc import Iterator
 from pathlib import Path
 
 import httpx
 import pytest
 import sqlalchemy as sa
-from alembic import command
-from alembic.config import Config
 from sqlalchemy.ext.asyncio import create_async_engine
-from testcontainers.core.container import DockerContainer
-from testcontainers.core.waiting_utils import wait_for_logs
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 from tests.integration.api._story_30_3_fixtures import (
     load_reset_script as _load_reset_script,
-)
-from tests.integration.api._story_30_3_fixtures import (
-    prepare_sock_dir as _prepare_sock_dir,
 )
 from tests.integration.api._story_30_3_fixtures import (
     seed_workspace_for_16_3,
@@ -47,77 +37,19 @@ from tests.integration.api._story_30_3_fixtures import (
 
 from orcia_api.main import create_app
 
-os.environ["TESTCONTAINERS_RYUK_DISABLED"] = "true"
-
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
-@pytest.fixture(scope="module")
-def pg18_and_redis74_urls() -> Iterator[tuple[str, str]]:
-    """Spin up real ephemeral PostgreSQL 18 (`pgvector:pg18`) and Redis 7.4 containers."""
-    pg_sock_dir = _prepare_sock_dir("pg18")
-    rd_sock_dir = _prepare_sock_dir("rd74")
-    rd_sock_path = rd_sock_dir / "redis.sock"
-
-    pg_container = (
-        DockerContainer("pgvector/pgvector:pg18")
-        .with_env("POSTGRES_USER", "orcia")
-        .with_env("POSTGRES_PASSWORD", "orcia_dev_secret")
-        .with_env("POSTGRES_DB", "orcia")
-        .with_volume_mapping(str(pg_sock_dir), "/var/run/postgresql", "rw")
-    )
-    redis_container = (
-        DockerContainer("redis:7.4.2-alpine")
-        .with_volume_mapping(str(rd_sock_dir), "/sock", "rw")
-        .with_command("redis-server --unixsocket /sock/redis.sock --unixsocketperm 777 --port 6379")
-    )
-
-    try:
-        with pg_container as pg, redis_container as rc:
-            wait_for_logs(pg, "database system is ready to accept connections", timeout=30)
-            wait_for_logs(rc, "Ready to accept connections", timeout=20)
-            for _ in range(40):
-                if (pg_sock_dir / ".s.PGSQL.5432").exists() and rd_sock_path.exists():
-                    break
-                time.sleep(0.15)
-
-            pg_auth = "orcia:orcia_dev_secret"  # pragma: allowlist secret
-            pg_url = f"postgresql+asyncpg://{pg_auth}@/orcia?host={pg_sock_dir}"
-            redis_url = f"unix://{rd_sock_path}"
-            yield pg_url, redis_url
-    finally:
-        shutil.rmtree(pg_sock_dir, ignore_errors=True)
-        shutil.rmtree(rd_sock_dir, ignore_errors=True)
-
-
 async def test_dual_mode_workflows_v2_pg18_persistence_dispatcher_runs_and_observer_guard(
-    pg18_and_redis74_urls: tuple[str, str],
+    isolated_worker_pg18_env: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify PG18 Studio persistence, dual-mode Dispatcher runs, F5 survival, and 403 guard."""
-    pg_url, redis_url = pg18_and_redis74_urls
-    alembic_cfg = Config(str(REPO_ROOT / "infra" / "migrations" / "alembic.ini"))
-    alembic_cfg.set_main_option("script_location", str(REPO_ROOT / "infra" / "migrations"))
-    alembic_cfg.set_main_option("sqlalchemy.url", pg_url)
+    pg_url = isolated_worker_pg18_env.async_database_url
+    redis_url = isolated_worker_pg18_env.redis_url
 
     engine = create_async_engine(pg_url)
     try:
-        for _ in range(30):
-            try:
-                async with engine.connect() as probe:
-                    await probe.execute(sa.text("SELECT 1"))
-                break
-            except Exception:
-                time.sleep(0.2)
-
-        async with engine.begin() as conn:
-            await conn.run_sync(
-                lambda sc: (
-                    alembic_cfg.attributes.__setitem__("connection", sc),
-                    command.upgrade(alembic_cfg, "head"),
-                )
-            )
-
         monkeypatch.setenv("DATABASE_URL", pg_url)
         monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
         monkeypatch.setenv("ORCIA_ENABLE_PG_SESSION_MAKER", "1")
