@@ -3,13 +3,9 @@
 from __future__ import annotations
 
 import importlib.util
-import os
-import subprocess
 import sys
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
-from urllib.parse import quote_plus
 from uuid import UUID
 
 import pytest
@@ -17,16 +13,11 @@ import redis
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
-from testcontainers.postgres import PostgresContainer
-from testcontainers.redis import RedisContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 from orcia_kernel.ids import new_uuid7_str
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DB_NAME = "orcia_e2e"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_e2e_reset_day0_pw"  # pragma: allowlist secret
-
 RESET_FIRST_BOOT_PATH = (
     REPO_ROOT / "infra" / "scripts" / "maintenance" / "09_reset_db_first_boot.py"
 )
@@ -42,64 +33,23 @@ def _load_module(name: str, path: Path) -> Any:
     return module
 
 
-@pytest.fixture(scope="module")
-def e2e_infra_urls() -> Iterator[tuple[str, str]]:
-    """Start isolated `orcia_e2e` PostgreSQL 18 + Redis 7.4 containers migrated to head."""
-    with (
-        PostgresContainer(
-            "pgvector/pgvector:pg18",
-            username=DB_USER,
-            password=DB_PASSWORD,
-            dbname=DB_NAME,
-        ) as pg,
-        RedisContainer("redis:7.4.2-alpine") as redis_box,
-    ):
-        pg_port = int(pg.get_exposed_port(5432))
-        assert pg_port not in (5432, 5433)
-        pg_url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg_port}/{DB_NAME}"
-        )
-        redis_host = redis_box.get_container_host_ip()
-        redis_port = int(redis_box.get_exposed_port(6379))
-        redis_url = f"redis://{redis_host}:{redis_port}/0"
-
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
-            "DATABASE_URL": pg_url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        alembic_bin = str(Path(sys.executable).with_name("alembic"))
-        subprocess.run(
-            [alembic_bin, "-c", "infra/migrations/alembic.ini", "upgrade", "head"],
-            cwd=REPO_ROOT,
-            env=env,
-            check=True,
-        )
-        yield pg_url, redis_url
-
-
 @pytest.mark.asyncio
 async def test_e2e_reset_day0_truncates_cascade_protects_schemes_flushes_redis_and_evicts_caches(
-    e2e_infra_urls: tuple[str, str],
+    isolated_worker_pg18_env: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify Story 23.1 end-to-end against real PG18 + Redis 7.4 + real `create_app()`."""
-    pg_url, redis_url = e2e_infra_urls
+    pg_url = isolated_worker_pg18_env.async_database_url
+    redis_url = isolated_worker_pg18_env.redis_url
 
-    monkeypatch.setenv("DATABASE_URL", pg_url)
-    monkeypatch.setenv("REDIS_URL", redis_url)
     monkeypatch.setenv("ORCIA_ENV", "e2e")
-    monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
-    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-e2e-day0-jwt-secret-0001")
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", "orcia-e2e-day0-vault-key-0001")
-    monkeypatch.setenv("ORCIA_ENABLE_PG_SESSION_MAKER", "1")
     monkeypatch.delenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", raising=False)
 
     reset_first_boot_mod = _load_module("it_09_reset_db_first_boot", RESET_FIRST_BOOT_PATH)
     reset_day0_mod = _load_module("it_reset_day0", RESET_DAY0_PATH)
+    monkeypatch.setattr(reset_day0_mod, "is_isolated_e2e_database_url", lambda url: url == pg_url)
 
     from orcia_api.main import create_app
 

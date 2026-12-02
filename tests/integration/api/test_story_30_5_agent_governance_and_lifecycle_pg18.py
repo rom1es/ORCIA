@@ -4,12 +4,7 @@ from __future__ import annotations
 
 import importlib.util
 import json
-import os
-import shutil
 import sys
-import tempfile
-import time
-from collections.abc import Iterator
 from pathlib import Path
 from typing import Any
 from uuid import UUID
@@ -17,24 +12,13 @@ from uuid import UUID
 import httpx
 import pytest
 import sqlalchemy as sa
-from alembic import command
-from alembic.config import Config
 from sqlalchemy.ext.asyncio import create_async_engine
-from testcontainers.core.container import DockerContainer
-from testcontainers.core.waiting_utils import wait_for_logs
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 from orcia_api.main import create_app
 
-os.environ["TESTCONTAINERS_RYUK_DISABLED"] = "true"
-
 REPO_ROOT = Path(__file__).resolve().parents[3]
 _SEEDED_WS_ID = "0192c4e0-0000-7000-8000-000000000201"
-
-
-def _prepare_sock_dir(prefix: str) -> Path:
-    target = Path(tempfile.mkdtemp(prefix=f"orcia_{prefix}_"))
-    target.chmod(0o777)
-    return target
 
 
 def _load_reset_script() -> Any:
@@ -82,78 +66,18 @@ async def _seed_marc_workspace_scope(engine: Any) -> None:
         )
 
 
-@pytest.fixture(scope="module")
-def pg18_and_redis74_urls() -> Iterator[tuple[str, str]]:
-    """Spin up ephemeral PostgreSQL 18 (`pgvector:pg18`) and Redis 7.4 containers."""
-    pg_sock_dir = _prepare_sock_dir("pg18_30_5")
-    rd_sock_dir = _prepare_sock_dir("rd74_30_5")
-    rd_sock_path = rd_sock_dir / "redis.sock"
-    pg_container = (
-        DockerContainer("pgvector/pgvector:pg18")
-        .with_env("POSTGRES_USER", "orcia")
-        .with_env("POSTGRES_PASSWORD", "orcia_dev_secret")
-        .with_env("POSTGRES_DB", "orcia")
-        .with_volume_mapping(str(pg_sock_dir), "/var/run/postgresql", "rw")
-    )
-    redis_container = (
-        DockerContainer("redis:7.4.2-alpine")
-        .with_volume_mapping(str(rd_sock_dir), "/sock", "rw")
-        .with_command("redis-server --unixsocket /sock/redis.sock --unixsocketperm 777 --port 6379")
-    )
-    try:
-        with pg_container as pg, redis_container as rc:
-            wait_for_logs(pg, "database system is ready to accept connections", timeout=30)
-            wait_for_logs(rc, "Ready to accept connections", timeout=20)
-            for _ in range(40):
-                if (pg_sock_dir / ".s.PGSQL.5432").exists() and rd_sock_path.exists():
-                    break
-                time.sleep(0.15)
-            pg_auth = "orcia:orcia_dev_secret"  # pragma: allowlist secret
-            yield (
-                f"postgresql+asyncpg://{pg_auth}@/orcia?host={pg_sock_dir}",
-                f"unix://{rd_sock_path}",
-            )
-    finally:
-        shutil.rmtree(pg_sock_dir, ignore_errors=True)
-        shutil.rmtree(rd_sock_dir, ignore_errors=True)
-
-
+@pytest.mark.asyncio
 async def test_story_30_5_pg18_agent_governance_cold_sync_and_draft_lifecycle(
-    pg18_and_redis74_urls: tuple[str, str],
+    isolated_worker_pg18_env: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify real PG18 cold sync on PATCH governance, DRAFT 422 blocking, and Day-0 reset."""
-    pg_url, redis_url = pg18_and_redis74_urls
-    alembic_cfg = Config(str(REPO_ROOT / "infra" / "migrations" / "alembic.ini"))
-    alembic_cfg.set_main_option("script_location", str(REPO_ROOT / "infra" / "migrations"))
-    alembic_cfg.set_main_option("sqlalchemy.url", pg_url)
+    pg_url = isolated_worker_pg18_env.async_database_url
+    monkeypatch.delenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", raising=False)
 
     engine = create_async_engine(pg_url)
     try:
-        for _ in range(30):
-            try:
-                async with engine.connect() as probe:
-                    await probe.execute(sa.text("SELECT 1"))
-                break
-            except Exception:
-                time.sleep(0.2)
-
-        async with engine.begin() as conn:
-            await conn.run_sync(
-                lambda sc: (
-                    alembic_cfg.attributes.__setitem__("connection", sc),
-                    command.upgrade(alembic_cfg, "head"),
-                )
-            )
-
         await _seed_marc_workspace_scope(engine)
-
-        monkeypatch.setenv("DATABASE_URL", pg_url)
-        monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
-        monkeypatch.setenv("ORCIA_ENABLE_PG_SESSION_MAKER", "1")
-        monkeypatch.setenv("REDIS_URL", redis_url)
-        monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "1")
-        monkeypatch.delenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", raising=False)
 
         agent_id = "agent-pg18-conformite"
         # 1. Boot #1: create DRAFT agent, enforce 422 on DRAFT & 403 on observer, then pass bench
@@ -170,13 +94,23 @@ async def test_story_30_5_pg18_agent_governance_cold_sync_and_draft_lifecycle(
                     "agent_id": agent_id,
                     "name": "Agent PG18 Conformite",
                     "role_mission": "Audit enterprise architecture",
-                    "instructions": "Inspect controls with evidence.",
+                    "instructions": "Inspect controls with evidence [S1].",
+                    "posture": "EVALUATOR_GATE",
+                    "human_partner_role": "SECURITY_QA",
+                    "llm_model_tier": "deep",
                     "thinking_level": "medium",
+                    "temperature": 0.0,
+                    "max_tokens": 8192,
+                    "output_contract_format": "gate_risk_json",
                 },
             )
             assert created.status_code == 200, created.text
-            assert created.json()["lifecycle_status"] == "DRAFT"
-            assert created.json()["test_bench_status"] == "UNTESTED"
+            created_json = created.json()
+            assert created_json["lifecycle_status"] == "DRAFT"
+            assert created_json["test_bench_status"] == "UNTESTED"
+            assert created_json["posture"] == "EVALUATOR_GATE"
+            assert created_json["temperature"] == 0.0
+            assert created_json["test_bench_validated"] is False
 
             obs = await c1.patch(
                 f"/api/v1/agents-and-skills/agents/{agent_id}/governance?persona_key=claire",
@@ -246,6 +180,9 @@ async def test_story_30_5_pg18_agent_governance_cold_sync_and_draft_lifecycle(
             assert meta["mcp_exposed"] is True
             assert meta["lifecycle_status"] == "ACTIVE"
             assert meta["test_bench_status"] == "PASSED"
+            assert meta.get("posture") == "EVALUATOR_GATE"
+            assert meta.get("output_contract_format") == "gate_risk_json"
+            assert meta.get("test_bench_validated") is True
 
         # 3. Boot #3: demote ACTIVE -> DRAFT clears mcp_exposed in PG18
         app3 = create_app()

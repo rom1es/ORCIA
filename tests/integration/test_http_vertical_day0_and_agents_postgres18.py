@@ -1,63 +1,35 @@
 """TEST-07 — Intégration verticale HTTP → FastAPI → PostgreSQL 18 (`AD-17` couche 2, garde-fou n°2).
 
 Chaque test sollicite la route FastAPI (`AsyncClient` + `ASGITransport`) **et** vérifie par un
-`SELECT` sur un vrai PostgreSQL 18 (`pgvector/pgvector:pg18`, testcontainers) que l'état est
-persisté.
+`SELECT` sur un vrai PostgreSQL 18 (`SharedIntegrationTopology`) que l'état est persisté.
+Includes Day-0 first-admin bootstrap, local IAM auth, temporary passwords, and logout lifecycle.
 """
 
 from __future__ import annotations
 
-import subprocess
-from collections.abc import Iterator
-from pathlib import Path
-from urllib.parse import quote_plus
+import re
+from collections.abc import Callable
+from typing import Any
 
 import pytest
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
-from testcontainers.postgres import PostgresContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
-REPO_ROOT = Path(__file__).resolve().parents[2]
-DB_NAME = "orcia_http_vertical"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_http_vertical_pw"  # pragma: allowlist secret
 ADMIN_EMAIL = "http.vertical.admin@orcia.test"
 ADMIN_PASSWORD = "Http-Vertical-Passw0rd!"  # pragma: allowlist secret
 
 
-@pytest.fixture(scope="module")
-def database_url() -> Iterator[str]:
-    with PostgresContainer(
-        "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-    ) as pg:
-        url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        env = {
-            "PATH": "/usr/bin:/bin",
-            "DATABASE_URL": url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        subprocess.run(
-            [str(REPO_ROOT / ".venv" / "bin" / "alembic"), "-c", "infra/migrations/alembic.ini"]
-            + ["upgrade", "head"],
-            cwd=REPO_ROOT,
-            env=env,
-            check=True,
-        )
-        yield url
-
-
 @pytest.fixture
-def app_client_factory(database_url: str, monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
-    monkeypatch.setenv("DATABASE_URL", database_url)
-    monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
-    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
+def app_client_factory(
+    isolated_worker_pg18_env: SharedIntegrationTopology,
+    monkeypatch: pytest.MonkeyPatch,
+) -> Callable[[], AsyncClient]:
+    """Configure isolated PG18 env and build `AsyncClient` over real `create_app()`."""
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-http-vertical-jwt-secret-0001")
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", "orcia-http-vertical-vault-key-0001")
-    monkeypatch.setenv("ORCIA_ENABLE_PG_SESSION_MAKER", "1")
+    monkeypatch.delenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", raising=False)
     from orcia_api.dependencies.core_and_lifespan import initialize_app_services
     from orcia_api.main import create_app
 
@@ -69,22 +41,45 @@ def app_client_factory(database_url: str, monkeypatch: pytest.MonkeyPatch):  # t
     return _build_client
 
 
+async def _fetch_user_row(engine: Any, email: str) -> Any:
+    async with engine.connect() as conn:
+        return (
+            (
+                await conn.execute(
+                    sa.text(
+                        "SELECT email, must_change_password, auth_mode, password_changed_at "
+                        "FROM users WHERE email = :e"
+                    ),
+                    {"e": email},
+                )
+            )
+            .mappings()
+            .first()
+        )
+
+
 @pytest.mark.asyncio
 async def test_first_admin_http_persists_hashed_account_and_is_single_use(
-    database_url: str,
-    app_client_factory,  # type: ignore[no-untyped-def]
+    isolated_worker_pg18_env: SharedIntegrationTopology,
+    app_client_factory: Callable[[], AsyncClient],
 ) -> None:
+    """Verify first-admin bootstrap persists argon2id hash, issues tokens/cookie, and locks."""
     payload = {
         "email": ADMIN_EMAIL,
         "display_name": "Admin HTTP Vertical",
         "password": ADMIN_PASSWORD,
         "orcia_env": "local",
     }
-    engine = create_async_engine(database_url)
+    engine = create_async_engine(isolated_worker_pg18_env.async_database_url)
     try:
         async with app_client_factory() as client:
             first = await client.post("/api/v1/bootstrap/welcome-setup/first-admin", json=payload)
             assert first.status_code == 200, first.text
+            first_data = first.json()
+            assert first_data["email"] == ADMIN_EMAIL
+            assert first_data["platform_role"] == "PLATFORM_ADMIN"
+            assert first_data["access_token"] is not None
+            assert "orcia_refresh_token" in first.cookies
 
             second = await client.post("/api/v1/bootstrap/welcome-setup/first-admin", json=payload)
             assert second.status_code == 409, second.text
@@ -94,15 +89,17 @@ async def test_first_admin_http_persists_hashed_account_and_is_single_use(
             rows = (
                 await conn.execute(
                     sa.text(
-                        "SELECT platform_role, password_hash_argon2id, is_active "
-                        "FROM users WHERE email = :e"
+                        "SELECT platform_role, password_hash_argon2id, is_active, "
+                        "must_change_password, auth_mode FROM users WHERE email = :e"
                     ),
                     {"e": ADMIN_EMAIL},
                 )
             ).all()
         assert len(rows) == 1, "exactement un premier administrateur en base"
-        role, password_hash, is_active = rows[0]
+        role, password_hash, is_active, must_change, auth_mode = rows[0]
         assert role == "PLATFORM_ADMIN" and is_active is True
+        assert must_change is False
+        assert auth_mode == "LOCAL"
         assert password_hash.startswith("$argon2id$"), "mot de passe jamais stocké en clair"
         assert ADMIN_PASSWORD not in password_hash
     finally:
@@ -110,67 +107,147 @@ async def test_first_admin_http_persists_hashed_account_and_is_single_use(
 
 
 @pytest.mark.asyncio
-async def test_agent_creation_http_persists_in_catalog_items(
-    database_url: str,
-    app_client_factory,  # type: ignore[no-untyped-def]
+async def test_human_iam_account_creation_temp_password_and_login_lifecycle_postgres18(
+    isolated_worker_pg18_env: SharedIntegrationTopology,
+    app_client_factory: Callable[[], AsyncClient],
 ) -> None:
-    agent_name = "Agent Vertical HTTP PG18"
-    engine = create_async_engine(database_url)
+    """Verify IAM HUMAN account temp password, change-password rules, RAM/PG sync, and logout."""
+    engine = create_async_engine(isolated_worker_pg18_env.async_database_url)
+    headers = {"X-Orcia-Persona": "karim"}
     try:
         async with app_client_factory() as client:
-            res = await client.post(
-                "/api/v1/agents-and-skills/agents?persona_key=marc",
+            # 1. Create a HUMAN account via IAM endpoint
+            create_res = await client.post(
+                "/api/v1/settings/iam/accounts",
+                headers=headers,
                 json={
-                    "name": agent_name,
-                    "role_mission": "Valider la persistance verticale.",
-                    "instructions": "Répondre brièvement avec citations [S1].",
-                    "posture": "EVALUATOR_GATE",
-                    "human_partner_role": "SECURITY_QA",
-                    "llm_model_tier": "deep",
-                    "temperature": 0.0,
-                    "max_tokens": 8192,
-                    "output_contract_format": "gate_risk_json",
+                    "account_kind": "HUMAN",
+                    "display_name": "Claire Martin",
+                    "email": "claire.martin@orcia.fr",
+                    "principal_id": "claire.martin@orcia.fr",
+                    "roles": ["CONTRIBUTOR"],
+                    "team_ids": [],
+                    "status": "ACTIVE",
                 },
             )
-            assert res.status_code == 200, res.text
-            created = res.json()
-            assert created["posture"] == "EVALUATOR_GATE"
-            assert created["temperature"] == 0.0
-            assert created["test_bench_validated"] is False
+            assert create_res.status_code == 200, create_res.text
+            create_data = create_res.json()
+            temp_password = create_data["temporary_password"]  # pragma: allowlist secret
+            assert temp_password is not None
+            assert len(temp_password) == 12
+            assert re.match(r"^[a-zA-Z0-9]{12}$", temp_password) is not None
+            account_id = create_data["id"]
 
-            exec_res = await client.post(
-                f"/api/v1/agents-and-skills/agents/{created['agent_id']}/execute?persona_key=marc",
-                json={"prompt": "Vérifie la Gate de sécurité."},
+            # 2. Direct SQL verify in PostgreSQL 18: user created with must_change_password = True
+            user_row = await _fetch_user_row(engine, "claire.martin@orcia.fr")
+            assert user_row is not None
+            assert user_row["must_change_password"] is True
+
+            # 3. Login with generated temporary password
+            login_res = await client.post(
+                "/api/v1/auth/login/local",
+                json={"email": "claire.martin@orcia.fr", "password": temp_password},
             )
-            assert exec_res.status_code == 200, exec_res.text
+            assert login_res.status_code == 200, login_res.text
+            login_data = login_res.json()
+            assert login_data["must_change_password"] is True
+            token = login_data["access_token"]
+            assert "orcia_refresh_token" in login_res.cookies
 
-        async with engine.connect() as conn:
-            metadata_row = (
-                await conn.execute(
-                    sa.text(
-                        "SELECT metadata_jsonb FROM catalog_items "
-                        "WHERE catalog_items::text ILIKE :n LIMIT 1"
-                    ),
-                    {"n": f"%{agent_name}%"},
-                )
-            ).scalar_one_or_none()
-        assert metadata_row is not None, (
-            "l'agent créé par HTTP doit être présent dans catalog_items"
-        )
-        assert metadata_row.get("posture") == "EVALUATOR_GATE"
-        assert metadata_row.get("output_contract_format") == "gate_risk_json"
-        assert metadata_row.get("test_bench_validated") is True
+            # 4a. Wrong current password rejected with ERR_AUTH_CURRENT_PASSWORD_INVALID (422)
+            auth_headers = {"Authorization": f"Bearer {token}"}
+            wrong_curr_res = await client.post(
+                "/api/v1/auth/change-password",
+                headers=auth_headers,
+                json={
+                    "current_password": "WrongCurrentPassword123",  # pragma: allowlist secret
+                    "new_password": "NewValidPassword2026",  # pragma: allowlist secret
+                },
+            )
+            assert wrong_curr_res.status_code == 422
+            wrong_body = wrong_curr_res.json()
+            assert wrong_body["error_code"] == "ERR_AUTH_CURRENT_PASSWORD_INVALID"
+            assert "OIDC" not in wrong_body.get("detail", "")
+            assert "e-mail" not in wrong_body.get("detail", "").lower()
+
+            # 4b. Same password rejected
+            unchanged_res = await client.post(
+                "/api/v1/auth/change-password",
+                headers=auth_headers,
+                json={"current_password": temp_password, "new_password": temp_password},
+            )
+            assert unchanged_res.status_code == 422
+            assert unchanged_res.json()["error_code"] == "ERR_AUTH_PASSWORD_UNCHANGED"
+
+            # 5. Weak password rejected
+            weak_res = await client.post(
+                "/api/v1/auth/change-password",
+                headers=auth_headers,
+                json={
+                    "current_password": temp_password,
+                    "new_password": "weak",  # pragma: allowlist secret
+                },
+            )
+            assert weak_res.status_code == 422
+            assert weak_res.json()["error_code"] == "ERR_AUTH_WEAK_PASSWORD"
+
+            # 6. Valid new strong password succeeds
+            new_pwd = "ClaireSecurePass2026"  # pragma: allowlist secret
+            change_res = await client.post(
+                "/api/v1/auth/change-password",
+                headers=auth_headers,
+                json={"current_password": temp_password, "new_password": new_pwd},
+            )
+            assert change_res.status_code == 200, change_res.text
+            assert change_res.json()["must_change_password"] is False
+
+            updated_row = await _fetch_user_row(engine, "claire.martin@orcia.fr")
+            assert updated_row is not None
+            assert updated_row["must_change_password"] is False
+            assert updated_row["password_changed_at"] is not None
+
+            # 7. Regenerate temporary password via IAM admin endpoint
+            regen_res = await client.post(
+                f"/api/v1/settings/iam/accounts/{account_id}/temporary-password",
+                headers=headers,
+            )
+            assert regen_res.status_code == 200, regen_res.text
+            regen_data = regen_res.json()
+            assert len(regen_data["temporary_password"]) == 12
+            assert regen_data["must_change_password"] is True
+            new_temp_pwd = regen_data["temporary_password"]
+
+            # 8. Test RAM/PG desync: hydrate_user_identity_from_pg pulls fresh hash from PG18
+            desync_change_res = await client.post(
+                "/api/v1/auth/change-password",
+                headers=auth_headers,
+                json={
+                    "current_password": new_temp_pwd,
+                    "new_password": "ClaireFinalSecurePass2026",  # pragma: allowlist secret
+                },
+            )
+            assert desync_change_res.status_code == 200, desync_change_res.text
+            assert desync_change_res.json()["must_change_password"] is False
+
+            final_row = await _fetch_user_row(engine, "claire.martin@orcia.fr")
+            assert final_row is not None
+            assert final_row["must_change_password"] is False
+
+            # 9. Logout revokes token and clears cookie
+            logout_res = await client.post("/api/v1/auth/logout", headers=auth_headers)
+            assert logout_res.status_code == 200
+            assert "orcia_refresh_token" in logout_res.headers.get("set-cookie", "")
     finally:
         await engine.dispose()
 
 
 @pytest.mark.asyncio
 async def test_platform_setup_state_http_put_persists_settings_org_workspaces_and_llm_in_pg18(
-    database_url: str,
-    app_client_factory,  # type: ignore[no-untyped-def]
+    isolated_worker_pg18_env: SharedIntegrationTopology,
+    app_client_factory: Callable[[], AsyncClient],
 ) -> None:
     """Verify `PUT /api/v1/bootstrap/platform-setup-state` writes to 4 PG18 tables and reloads."""
-    engine = create_async_engine(database_url)
+    engine = create_async_engine(isolated_worker_pg18_env.async_database_url)
     try:
         async with app_client_factory() as client:
             put_res = await client.put(
@@ -324,12 +401,12 @@ async def test_platform_setup_state_http_put_persists_settings_org_workspaces_an
 
 @pytest.mark.asyncio
 async def test_skill_creation_and_progressive_llm_http_persist_in_pg18(
-    database_url: str,
-    app_client_factory,  # type: ignore[no-untyped-def]
+    isolated_worker_pg18_env: SharedIntegrationTopology,
+    app_client_factory: Callable[[], AsyncClient],
 ) -> None:
     """Verify `POST /api/v1/agents-and-skills/skills` & `progressive-llm` persist in PG18."""
     skill_name = "Skill Vertical HTTP PG18"
-    engine = create_async_engine(database_url)
+    engine = create_async_engine(isolated_worker_pg18_env.async_database_url)
     try:
         async with app_client_factory() as client:
             skill_res = await client.post(
@@ -380,8 +457,8 @@ async def test_skill_creation_and_progressive_llm_http_persist_in_pg18(
 
 @pytest.mark.asyncio
 async def test_pack_builder_and_help_hot_attach_http_persist_in_pg18_catalog_and_outbox(
-    database_url: str,
-    app_client_factory,  # type: ignore[no-untyped-def]
+    isolated_worker_pg18_env: SharedIntegrationTopology,
+    app_client_factory: Callable[[], AsyncClient],
 ) -> None:
     """Verify Epics 11.4 & 11.5 HTTP routes persist `BUSINESS_PACK` and `HELP_ARTICLE` in PG18."""
     starlark_rule = (
@@ -394,9 +471,54 @@ async def test_pack_builder_and_help_hot_attach_http_persist_in_pg18_catalog_and
         '        evidence_ref="ok"\n'
         "    )\n"
     )
-    engine = create_async_engine(database_url)
+    engine = create_async_engine(isolated_worker_pg18_env.async_database_url)
     try:
         async with app_client_factory() as client:
+            # Exercise Epics 9, 10 & 11 HTTP routes first (creates root org_unit `orcia-root`)
+            pref_res = await client.patch(
+                "/api/v1/users/me/preferences?persona_key=marc",
+                json={"theme": "dark", "locale": "fr"},
+            )
+            assert pref_res.status_code == 200
+
+            ws_res = await client.post(
+                "/api/v1/workspaces?persona_key=marc",
+                json={
+                    "name": "Espace Vertical Folders",
+                    "slug": "ws-vertical-alpha",
+                    "visibility_mode": "STANDARD",
+                    "lifecycle_phase": "BUILD",
+                },
+            )
+            assert ws_res.status_code == 201, ws_res.text
+            ws_alpha_id = ws_res.json()["id"]
+
+            gov_res = await client.put(
+                "/api/v1/assistant/governance/mode-a/user?persona_key=marc",
+                json={
+                    "workspace_id": ws_alpha_id,
+                    "response_tone": "SYNTHETIC",
+                    "favorite_format": "BULLETS_SUMMARY",
+                    "default_hat": "TECH_LEAD",
+                    "personal_instructions": "Toujours citer les preuves.",
+                },
+            )
+            assert gov_res.status_code == 200, gov_res.text
+
+            folder_res = await client.post(
+                "/api/v1/assistant/folders?persona_key=marc",
+                json={
+                    "workspace_id": ws_alpha_id,
+                    "title": "Dossier Vertical HTTP",
+                    "pinned_notes_markdown": "# Notes verticales",
+                    "working_attachments_uris": [],
+                    "consolidated_summary": "Résumé initial",
+                    "evidence_tags": ["S1"],
+                    "has_restricted_sources": False,
+                },
+            )
+            assert folder_res.status_code == 200
+
             pack_res = await client.post(
                 "/api/v1/pack-builder/processes/create-pack",
                 json={
@@ -455,51 +577,6 @@ async def test_pack_builder_and_help_hot_attach_http_persist_in_pg18_catalog_and
                 },
             )
             assert help_res.status_code == 201, help_res.text
-
-            # Also exercise Epics 9, 10 & 11 HTTP routes on the same live app instance
-            pref_res = await client.patch(
-                "/api/v1/users/me/preferences?persona_key=marc",
-                json={"theme": "dark", "locale": "fr"},
-            )
-            assert pref_res.status_code == 200
-
-            ws_res = await client.post(
-                "/api/v1/workspaces?persona_key=marc",
-                json={
-                    "name": "Espace Vertical Folders",
-                    "slug": "ws-vertical-alpha",
-                    "visibility_mode": "STANDARD",
-                    "lifecycle_phase": "BUILD",
-                },
-            )
-            assert ws_res.status_code == 201, ws_res.text
-            ws_alpha_id = ws_res.json()["id"]
-
-            gov_res = await client.put(
-                "/api/v1/assistant/governance/mode-a/user?persona_key=marc",
-                json={
-                    "workspace_id": ws_alpha_id,
-                    "response_tone": "SYNTHETIC",
-                    "favorite_format": "BULLETS_SUMMARY",
-                    "default_hat": "TECH_LEAD",
-                    "personal_instructions": "Toujours citer les preuves.",
-                },
-            )
-            assert gov_res.status_code == 200, gov_res.text
-
-            folder_res = await client.post(
-                "/api/v1/assistant/folders?persona_key=marc",
-                json={
-                    "workspace_id": ws_alpha_id,
-                    "title": "Dossier Vertical HTTP",
-                    "pinned_notes_markdown": "# Notes verticales",
-                    "working_attachments_uris": [],
-                    "consolidated_summary": "Résumé initial",
-                    "evidence_tags": ["S1"],
-                    "has_restricted_sources": False,
-                },
-            )
-            assert folder_res.status_code == 200
 
         async with engine.connect() as conn:
             pack_row = (

@@ -7,24 +7,18 @@ import json
 import os
 import subprocess
 import sys
-from collections.abc import Iterator
 from pathlib import Path
-from urllib.parse import quote_plus
 
 import pytest
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
 from sqlalchemy.pool import NullPool
-from testcontainers.postgres import PostgresContainer
-from testcontainers.redis import RedisContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 from orcia_core.permissions.webhook_security import compute_webhook_hmac_sha256
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DB_NAME = "orcia_story_24_1"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_story_24_1_pw"  # pragma: allowlist secret
 
 
 def _run_alembic(pg_url: str, *args: str) -> None:
@@ -43,29 +37,13 @@ def _run_alembic(pg_url: str, *args: str) -> None:
     )
 
 
-@pytest.fixture(scope="module")
-def infra_urls() -> Iterator[tuple[str, str]]:
-    """Start ephemeral PostgreSQL 18 + pgvector and Redis 7.4 containers."""
-    with (
-        PostgresContainer(
-            "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-        ) as pg,
-        RedisContainer("redis:7.4.2-alpine") as redis_box,
-    ):
-        pg_url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        redis_host = redis_box.get_container_host_ip()
-        redis_port = int(redis_box.get_exposed_port(6379))
-        redis_url = f"redis://{redis_host}:{redis_port}/0"
-        yield pg_url, redis_url
-
-
 @pytest.mark.asyncio
-async def test_alembic_24_1_upgrade_downgrade_roundtrip(infra_urls: tuple[str, str]) -> None:
+async def test_alembic_24_1_upgrade_downgrade_roundtrip(
+    isolated_worker_pg18_env: SharedIntegrationTopology,
+) -> None:
     """Verify `20261120_2401` upgrade -> downgrade (`20261117_2003`) -> upgrade `head`."""
-    pg_url, _ = infra_urls
+    pg_url = isolated_worker_pg18_env.async_database_url
+    _run_alembic(pg_url, "downgrade", "20261117_2003")
     _run_alembic(pg_url, "upgrade", "20261120_2401")
 
     engine = create_async_engine(pg_url, poolclass=NullPool)
@@ -116,24 +94,17 @@ async def test_alembic_24_1_upgrade_downgrade_roundtrip(infra_urls: tuple[str, s
 
 @pytest.mark.asyncio
 async def test_real_composition_root_jira_mcp_vsm_cold_pg18_and_reset(
-    infra_urls: tuple[str, str],
+    isolated_worker_pg18_env: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify full HTTP -> PG18 persistence, cache eviction, cold reload, and Day-0 reset."""
-    pg_url, redis_url = infra_urls
-    _run_alembic(pg_url, "upgrade", "head")
-
-    monkeypatch.setenv("DATABASE_URL", pg_url)
-    monkeypatch.setenv("REDIS_URL", redis_url)
+    pg_url = isolated_worker_pg18_env.async_database_url
     monkeypatch.setenv("ORCIA_ENV", "e2e")
-    monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
-    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-24-1-jwt-secret-0001")
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", "orcia-24-1-vault-key-0001")
     monkeypatch.setenv(
         "ORCIA_JIRA_WEBHOOK_SECRET", "orcia-24-1-jira-wh-secret"
     )  # pragma: allowlist secret
-    monkeypatch.setenv("ORCIA_ENABLE_PG_SESSION_MAKER", "1")
     monkeypatch.delenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", raising=False)
 
     from orcia_api.main import create_app
