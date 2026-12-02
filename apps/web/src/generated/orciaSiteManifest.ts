@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 46,
-    "techLeadReportsCount": 286,
+    "techLeadReportsCount": 289,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 65,
@@ -570,6 +570,27 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-01",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-01-story-34-4h-wave1-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 34.4h: PG18 Shared Topology — API Epics 25–29 (7 Files)"
+    },
+    {
+      "date": "2026-12-01",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-01-story-34-4g-wave1-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Story 34.4g — PG18 Shared Topology: API Epics 19–20 (8 Files)"
+    },
+    {
+      "date": "2026-12-01",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-01-story-34-4f-wave1-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 34.4f: PG18 Shared Topology (API Epics 16–18)"
+    },
     {
       "date": "2026-12-01",
       "phaseOrStory": "Ad-hoc",
