@@ -1,15 +1,5 @@
 {
-  "coverage_padding_allowlist": [
-    "tests/unit/test_epic_25_guards_and_helpers_coverage.py",
-    "tests/unit/test_gemini_endpoint_resolver_coverage.py",
-    "tests/unit/test_story_23_5_search_coverage.py",
-    "tests/unit/test_story_26_4b_branches_coverage.py",
-    "tests/unit/test_story_26_6b_security_and_composition_root.py::test_coverage_branches_for_audit_runtime_and_helpers",
-    "tests/unit/test_story_26_6b_security_and_composition_root.py::test_p2_dependencies_edge_branches_for_90_coverage",
-    "tests/unit/test_story_26_8_dbos_lifecycle_coverage.py",
-    "tests/unit/test_story_27_7_locale_bundles_coverage.py",
-    "tests/unit/test_story_7_2_triggers_coverage.py"
-  ],
+  "coverage_padding_allowlist": [],
   "e2e_wait_for_timeout_allowlist": [],
   "fake_sql_engine_files": [],
   "legacy_story_test_files": [
@@ -159,7 +149,6 @@
     "tests/unit/test_story_22_1_workspaces_permissions_and_bootstrap.py",
     "tests/unit/test_story_22_2_waivers_and_root_invitations.py",
     "tests/unit/test_story_22_3_folders_notifications_and_broker.py",
-    "tests/unit/test_story_23_5_search_coverage.py",
     "tests/unit/test_story_24_1_jira_mcp_vsm_persistence.py",
     "tests/unit/test_story_24_2_triggers_dna_pg18.py",
     "tests/unit/test_story_24_3_mcp_bench_audit_and_redis.py",
@@ -177,7 +166,6 @@
     "tests/unit/test_story_26_3_turn_reliability_and_async_loop.py",
     "tests/unit/test_story_26_4a_locks_and_snapshot_cache_branches.py",
     "tests/unit/test_story_26_4a_locks_outbox_cache_removal_and_ddl_audit.py",
-    "tests/unit/test_story_26_4b_branches_coverage.py",
     "tests/unit/test_story_26_4b_governance_feedback_folders_and_audit.py",
     "tests/unit/test_story_26_5_coverage_branches.py",
     "tests/unit/test_story_26_5_real_context_and_budget.py",
@@ -190,12 +178,10 @@
     "tests/unit/test_story_26_6b_security_and_composition_root.py",
     "tests/unit/test_story_26_7_unified_turn_engine_and_mcp.py",
     "tests/unit/test_story_26_8_continue_in_process_and_human_anchors.py",
-    "tests/unit/test_story_26_8_dbos_lifecycle_coverage.py",
     "tests/unit/test_story_26_8_dbos_wiring_and_hydration.py",
     "tests/unit/test_story_26_8_hydration_fallbacks.py",
     "tests/unit/test_story_26_9_duplicate_thread_turn_removal.py",
     "tests/unit/test_story_27_7_bilingual_backend_errors_and_prompts.py",
-    "tests/unit/test_story_27_7_locale_bundles_coverage.py",
     "tests/unit/test_story_29_1_scope_resolution.py",
     "tests/unit/test_story_29_2_ontology_guards.py",
     "tests/unit/test_story_29_2_security_hardening.py",
@@ -237,7 +223,6 @@
     "tests/unit/test_story_7_0c_openshift_scc_kustomize_and_ready.py",
     "tests/unit/test_story_7_1_autonomy_contracts.py",
     "tests/unit/test_story_7_2_triggers_and_self_trigger_guard.py",
-    "tests/unit/test_story_7_2_triggers_coverage.py",
     "tests/unit/test_story_7_4_post_hoc_audit_and_autonomous_metrics.py"
   ],
   "mutmut_verified_consolidations": [
@@ -254,15 +239,21 @@
     "tests/unit/packs/test_story_31_5_closure_views_and_reads_cov.py",
     "tests/unit/packs/test_story_31_5_rbac_and_helpers_coverage.py",
     "tests/unit/packs/test_story_31_7_scope_and_pack_queries_cov.py",
+    "tests/unit/test_epic_25_guards_and_helpers_coverage.py",
+    "tests/unit/test_gemini_endpoint_resolver_coverage.py",
     "tests/unit/test_story_17_5_ai_models_hub_secrets_and_lifecycle.py",
     "tests/unit/test_story_18_1_workspace_sources_multi_nature_and_codegraph.py",
     "tests/unit/test_story_18_2_freshness_sha256_probe_and_codegraph_worker.py",
     "tests/unit/test_story_19_2_ai_models_discover_endpoint.py",
     "tests/unit/test_story_19_2_ai_models_discovery.py",
+    "tests/unit/test_story_23_5_search_coverage.py",
     "tests/unit/test_story_24_3_mcp_bench_audit_and_redis.py",
     "tests/unit/test_story_25_2_org_units_read_access.py",
     "tests/unit/test_story_25_4_ai_model_delete_and_reindex_empty.py",
     "tests/unit/test_story_25_5_assistant_without_embedding_and_datasource_guard.py",
+    "tests/unit/test_story_26_4b_branches_coverage.py",
+    "tests/unit/test_story_26_8_dbos_lifecycle_coverage.py",
+    "tests/unit/test_story_27_7_locale_bundles_coverage.py",
     "tests/unit/test_story_29_2_sql_patch_and_evaluator_cov.py",
     "tests/unit/test_story_29_3_governance_mappers_cov.py",
     "tests/unit/test_story_29_3_turn_plan_and_preview_cov.py",
@@ -271,13 +262,11 @@
     "tests/unit/test_story_30_4_workflows_helpers_coverage.py",
     "tests/unit/test_story_30_5_agents_lifecycle_and_mcp.py",
     "tests/unit/test_story_6_3_cognitive_governance_and_drift.py",
-    "tests/unit/test_story_7_0b_log_sink_and_otel_tracing.py"
+    "tests/unit/test_story_7_0b_log_sink_and_otel_tracing.py",
+    "tests/unit/test_story_7_2_triggers_coverage.py"
   ],
   "no_assertion_tests_allowlist": [],
-  "over_mocked_tests_allowlist": [
-    "tests/unit/test_epic_25_guards_and_helpers_coverage.py::test_finops_auth_and_scope_guards_edge_branches",
-    "tests/unit/test_epic_25_guards_and_helpers_coverage.py::test_workspace_datasources_sync_guards_and_reindex_pending"
-  ],
+  "over_mocked_tests_allowlist": [],
   "redundancy_audit_exempt_files": [],
   "unguarded_routes_allowlist": []
 }

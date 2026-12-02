@@ -835,7 +835,7 @@ async def test_p1_approval_halt_zero_502_and_surgical_has_read_source() -> None:
 
 
 @pytest.mark.asyncio
-async def test_coverage_branches_for_audit_runtime_and_helpers() -> None:
+async def test_reflexive_runtime_and_synthesis_edge_guards() -> None:
     assert _parse_optional_uuid(None) is None
     assert _parse_optional_uuid("not-a-uuid") is None
     assert await enqueue_arbitration_outbox_event(outbox_enqueue_fn=None, event=None) is None
@@ -1082,7 +1082,7 @@ async def test_coverage_branches_for_audit_runtime_and_helpers() -> None:
 
 
 @pytest.mark.asyncio
-async def test_p2_dependencies_edge_branches_for_90_coverage(
+async def test_assistant_tools_dependency_fallbacks_and_visibility(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from orcia_api.dependencies._assistant_tools_helpers import _build_sql_rag_repo

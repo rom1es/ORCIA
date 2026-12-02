@@ -2,14 +2,27 @@
 
 from __future__ import annotations
 
+from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from httpx import ASGITransport, AsyncClient
-from tests.unit.test_epic_25_guards_and_helpers_coverage import _make_request
+from starlette.requests import Request
 
 from orcia_api.main import create_app
-from orcia_api.routers._finops_scope_guards import resolve_finops_read_scope
+from orcia_api.routers._finops_auth_guards import (
+    enforce_audit_read_access,
+    enforce_scope_level_mutation,
+    resolve_workspace_canonical_scope_path,
+)
+from orcia_api.routers._finops_scope_guards import (
+    resolve_finops_read_scope,
+    resolve_workflow_def_workspace_server_side,
+    sync_evaluator_topology_from_pg,
+    user_governs_org_unit,
+    validate_uuid,
+)
 from orcia_core.kernel.ids import new_uuid7_str
 from orcia_core.orchestration.autonomous_supervision import (
     AutonomousSupervisionService,
@@ -23,6 +36,30 @@ from orcia_core.permissions import (
     build_default_auth_and_org_service,
 )
 from orcia_core.permissions.errors import ResourceNotFoundError, ScopeAccessDeniedError
+from orcia_kernel.errors import ValidationDomainError
+
+
+def _make_request(
+    *,
+    path: str = "/api/v1/test",
+    headers: dict[str, str] | None = None,
+    auth_svc: Any = None,
+    db_engine: Any = None,
+    http_client: Any = None,
+) -> Request:
+    raw_headers = [
+        (k.lower().encode("latin-1"), v.encode("latin-1")) for k, v in (headers or {}).items()
+    ]
+    app = SimpleNamespace(
+        state=SimpleNamespace(
+            auth_service=auth_svc or build_default_auth_and_org_service(),
+            db_engine=db_engine,
+            http_client=http_client,
+        )
+    )
+    return Request(
+        {"type": "http", "method": "GET", "path": path, "headers": raw_headers, "app": app}
+    )
 
 
 @pytest.mark.asyncio
@@ -261,3 +298,219 @@ def test_autonomous_supervision_service_post_hoc_property() -> None:
     custom_post_hoc = PostHocAuditService()
     injected_svc = AutonomousSupervisionService(post_hoc_service=custom_post_hoc)
     assert injected_svc.post_hoc_service is custom_post_hoc
+
+
+class _StubResult:
+    def __init__(self, *, scalar_val: Any = None, all_val: list[Any] | None = None) -> None:
+        self._scalar = scalar_val
+        self._all = all_val or []
+
+    def scalar(self) -> Any:
+        return self._scalar
+
+    def all(self) -> list[Any]:
+        return self._all
+
+    def mappings(self) -> _StubResult:
+        return self
+
+
+class _StubAuditConn:
+    def __init__(self, run_ws_val: str | None, ledger_ws: list[tuple[str | None]]) -> None:
+        self._run_ws = run_ws_val
+        self._ledger_ws = ledger_ws
+
+    async def execute(self, stmt: Any, _params: dict[str, Any] | None = None) -> _StubResult:
+        if "FROM workflow_runs" in str(stmt):
+            return _StubResult(scalar_val=self._run_ws)
+        return _StubResult(all_val=self._ledger_ws)
+
+
+class _StubTopologyConn:
+    def __init__(self, bu_id: str, root_ou_id: str, ws_priv_id: str, team_id: str) -> None:
+        self._ids = (bu_id, root_ou_id, ws_priv_id, team_id)
+
+    async def execute(self, stmt: Any, _params: dict[str, Any] | None = None) -> _StubResult:
+        bu_id, root_ou_id, ws_priv_id, team_id = self._ids
+        sql = str(stmt)
+        if "FROM org_units" in sql:
+            return _StubResult(
+                all_val=[
+                    {
+                        "id": bu_id,
+                        "slug": "bu-fin",
+                        "name": "BU Fin",
+                        "unit_type": "BU",
+                        "parent_id": root_ou_id,
+                        "lead_user_id": None,
+                        "lead_user_ids_jsonb": "[]",
+                        "member_user_ids_jsonb": "[]",
+                    }
+                ]
+            )
+        if "FROM workspaces" in sql:
+            return _StubResult(
+                all_val=[
+                    {
+                        "id": ws_priv_id,
+                        "slug": "priv-ws",
+                        "name": "Private WS",
+                        "owner_org_unit_id": team_id,
+                        "visibility_mode": "CONFIDENTIAL_RESTRICTED",
+                        "settings_jsonb": "{invalid-json",
+                    }
+                ]
+            )
+        return _StubResult(all_val=[])
+
+
+class _StubEngine:
+    def __init__(self, conn_factory: Any) -> None:
+        self._conn_factory = conn_factory
+
+    @asynccontextmanager
+    async def connect(self) -> Any:
+        yield self._conn_factory()
+
+
+@pytest.mark.asyncio
+async def test_finops_auth_and_scope_guards_edge_branches(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with pytest.raises(ValidationDomainError):
+        validate_uuid("invalid-uuid", "scope_id")
+
+    monkeypatch.setattr(
+        "orcia_api.dependencies._topology_sync.get_configured_db_engine",
+        lambda _r: None,
+    )
+    auth_svc = build_default_auth_and_org_service()
+    root_ou_id = "0192c4e0-0000-7000-8000-000000000001"
+    auth_svc.evaluator.upsert_org_unit(
+        OrgUnitNode(
+            id=root_ou_id,
+            slug="orcia-root",
+            name="ORCIA Root",
+            unit_type="ENTERPRISE",
+            parent_id=None,
+        )
+    )
+    bu_id = "0195f000-0000-7000-8000-00000000a101"
+    team_id = "0195f000-0000-7000-8000-00000000a102"
+    ws_priv_id = "0195f000-0000-7000-8000-00000000a103"
+    ws_std_id = "0195f000-0000-7000-8000-00000000a104"
+    missing_id = "0195f000-0000-7000-8000-00000000a999"
+
+    admin = auth_svc.resolve_user(persona_key="karim")
+    contrib = auth_svc.resolve_user(persona_key="nadia")
+    bu_lead = UserIdentity(
+        id="0195f000-0000-7000-8000-00000000b101",
+        email="bu.lead@orcia.io",
+        display_name="BU Lead",
+        auth_mode="LOCAL",
+        human_profile_archetype="BU_DIRECTOR",
+        platform_role="BU_LEAD",
+        primary_org_unit_id=bu_id,
+        roles=("BU_LEAD",),
+    )
+    auth_svc.register_user(bu_lead)
+    auth_svc.evaluator.upsert_org_unit(
+        OrgUnitNode(id=bu_id, slug="bu-fin", name="BU Fin", unit_type="BU", parent_id=root_ou_id)
+    )
+    auth_svc.evaluator.upsert_org_unit(
+        OrgUnitNode(
+            id=team_id,
+            slug="team-fin",
+            name="Team Fin",
+            unit_type="TEAM",
+            parent_id=bu_id,
+            lead_user_ids=(contrib.id,),
+        )
+    )
+    auth_svc.evaluator.upsert_workspace(
+        WorkspaceEntity(
+            id=ws_priv_id,
+            slug="priv-ws",
+            name="Private WS",
+            owner_org_unit_id=team_id,
+            visibility_mode="CONFIDENTIAL_RESTRICTED",
+            personal_owner_user_id=contrib.id,
+            ui_visibility_mode="PRIVATE_USER",
+        )
+    )
+    auth_svc.evaluator.upsert_workspace(
+        WorkspaceEntity(
+            id=ws_std_id,
+            slug="std-ws",
+            name="Standard WS",
+            owner_org_unit_id=team_id,
+            visibility_mode="STANDARD",
+        )
+    )
+
+    req = _make_request(auth_svc=auth_svc)
+    for st, sid, err in (
+        ("WORKSPACE", None, ValidationDomainError),
+        ("WORKSPACE", missing_id, ResourceNotFoundError),
+        ("WORKSPACE", ws_priv_id, ScopeAccessDeniedError),
+        ("BU", None, ValidationDomainError),
+        ("BU", missing_id, ResourceNotFoundError),
+    ):
+        with pytest.raises(err):
+            await enforce_scope_level_mutation(req, admin, scope_type=st, scope_id=sid)  # type: ignore[arg-type]
+
+    await enforce_scope_level_mutation(req, admin, scope_type="BU", scope_id=bu_id)
+    with pytest.raises(ScopeAccessDeniedError):
+        await enforce_scope_level_mutation(req, contrib, scope_type="BU", scope_id=bu_id)
+    with pytest.raises(ScopeAccessDeniedError):
+        await enforce_scope_level_mutation(req, contrib, scope_type="TEAM", scope_id=team_id)
+    with pytest.raises(ScopeAccessDeniedError):
+        await enforce_scope_level_mutation(req, bu_lead, scope_type="BU", scope_id=root_ou_id)
+
+    assert resolve_workspace_canonical_scope_path(auth_svc, missing_id) == (
+        f"org/workspace/{missing_id}"
+    )
+    assert resolve_workspace_canonical_scope_path(auth_svc, ws_std_id).endswith(
+        "/bu-fin/team-fin/std-ws"
+    )
+    assert user_governs_org_unit(auth_svc, admin, team_id) is True
+    assert user_governs_org_unit(auth_svc, bu_lead, bu_id) is True
+    assert user_governs_org_unit(auth_svc, bu_lead, team_id) is True
+    assert user_governs_org_unit(auth_svc, contrib, team_id) is True
+    assert user_governs_org_unit(auth_svc, contrib, root_ou_id) is False
+
+    with pytest.raises(ResourceNotFoundError):
+        await enforce_audit_read_access(req, admin, requested_workspace_id=missing_id)
+    with pytest.raises(ScopeAccessDeniedError):
+        await enforce_audit_read_access(req, admin, requested_workspace_id=ws_priv_id)
+    ok_scope = await enforce_audit_read_access(req, admin, requested_workspace_id=ws_std_id)
+    assert ok_scope.allowed_workspace_ids == (ws_std_id,)
+
+    run_id = "0195f000-0000-7000-8000-00000000c111"
+    for eng, caller in (
+        (_StubEngine(lambda: _StubAuditConn(ws_priv_id, [])), admin),
+        (_StubEngine(lambda: _StubAuditConn(None, [(None,)])), contrib),
+        (_StubEngine(lambda: _StubAuditConn(None, [(ws_priv_id,)])), admin),
+    ):
+        with pytest.raises(ScopeAccessDeniedError):
+            await enforce_audit_read_access(
+                _make_request(auth_svc=auth_svc, db_engine=eng), caller, requested_run_id=run_id
+            )
+
+    eng_str = _StubEngine(lambda: _StubTopologyConn(bu_id, root_ou_id, ws_priv_id, team_id))
+    req_str = _make_request(auth_svc=auth_svc, db_engine=eng_str)
+    monkeypatch.setattr(
+        "orcia_api.dependencies._topology_sync.get_configured_db_engine", lambda _r: eng_str
+    )
+    await sync_evaluator_topology_from_pg(req_str, auth_svc)
+
+    class _BrokenEngine:
+        def connect(self) -> Any:
+            raise RuntimeError("pg down")
+
+    monkeypatch.setattr(
+        "orcia_api.dependencies._topology_sync.get_configured_db_engine",
+        lambda _r: _BrokenEngine(),
+    )
+    await sync_evaluator_topology_from_pg(req_str, auth_svc)
+    assert await resolve_workflow_def_workspace_server_side(req, missing_id) is None
