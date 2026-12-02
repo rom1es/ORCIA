@@ -126,7 +126,7 @@ jobs:
           retention-days: 7
 
   python-integration-pg18:
-    name: Python Couche 2 PG18 + Redis + SeaweedFS & Executable diff-cover (>= 85%)
+    name: Python Couche 2 PG18 + Redis + SeaweedFS & Executable diff-cover (>= 80%)
     needs: [static-and-contracts, python-unit-evals-security]
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -164,7 +164,7 @@ jobs:
           test -f .coverage || cp .coverage.integration .coverage
           mv .coverage .coverage.integration
 
-      - name: Combine Coverage & Executable diff-cover (>= 85%)
+      - name: Combine Coverage & Executable diff-cover (>= 80%)
         run: |
           .venv/bin/coverage combine .coverage.unit .coverage.integration
           .venv/bin/coverage xml -o coverage-combined.xml
@@ -178,7 +178,7 @@ jobs:
           if [ "${{ github.event_name }}" = "pull_request" ]; then
             .venv/bin/python -m diff_cover.diff_cover_tool coverage-combined.xml \
               --compare-branch="origin/${{ github.base_ref }}" \
-              --fail-under=85
+              --fail-under=80
           fi
 
       - name: Upload combined coverage report

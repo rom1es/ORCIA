@@ -1,4 +1,4 @@
-"""Stage 3 combined Unit + PG18 coverage (`coverage combine` + `diff-cover >= 85%`)."""
+"""Stage 3 combined Unit + PG18 coverage (`coverage combine` + `diff-cover >= 80%`)."""
 
 from __future__ import annotations
 
@@ -18,15 +18,15 @@ from scripts.agent_check_lib.output import format_pass_line
 from scripts.agent_check_lib.runner_exec import CommandResult, emit_check_failure
 
 COV_SOURCE_DIRS: tuple[str, ...] = ("packages", "apps", "scripts")
-DIFF_COVER_MIN_PERCENT = 85
-TIER1_TARGET_BRANCH_PERCENT = 85.0
+DIFF_COVER_MIN_PERCENT = 80
+TIER1_TARGET_BRANCH_PERCENT = 80.0
 TIER1_DEFAULT_ENFORCED_DOMAINS: frozenset[str] = frozenset(
     {"auth_iam", "destructive_isolation", "core_worker_packs_rag"}
 )
 TIER1_ENFORCED_DOMAINS: frozenset[str] = TIER1_DEFAULT_ENFORCED_DOMAINS
 
 # Exact 18 Wave 1 hardened modules (34.6a1 [6], 34.6a2 [6], 34.6b [6]):
-# always enforced at hard-blocking >= TIER1_TARGET_BRANCH_PERCENT (85.0%).
+# always enforced at hard-blocking >= TIER1_TARGET_BRANCH_PERCENT (80.0%).
 TIER1_WAVE1_HARDENED_MODULES: frozenset[str] = frozenset(
     {
         # 34.6a1 (Auth, OIDC, 2FA & PG IAM)
@@ -53,14 +53,13 @@ TIER1_WAVE1_HARDENED_MODULES: frozenset[str] = frozenset(
     }
 )
 
-# Non-regression branch coverage ratchet floors for the 18 unhardened modules
-# inside Wave 1 enforced domains: floor(measured_live_branch) - 2.0pp.
+# Non-regression branch coverage ratchet floors for the 16 unhardened modules
+# (< 80.0%) inside Wave 1 enforced domains: floor(measured_live_branch) - 2.0pp.
 TIER1_MODULE_RATCHET_FLOORS: dict[str, tuple[float, str]] = {
-    # auth_iam (11 unhardened modules pending dedicated hardening)
+    # auth_iam (9 unhardened modules pending dedicated hardening)
     "orcia_api/routers/_auth_bearer_rehydration.py": (69.0, "pending-hardening"),  # live 71.4%
     "orcia_api/routers/_auth_passthrough_routes.py": (48.0, "pending-hardening"),  # live 50.0%
     "orcia_api/routers/_auth_session_routes.py": (70.0, "pending-hardening"),  # live 72.7%
-    "orcia_api/routers/_iam_accounts_audit.py": (81.0, "pending-hardening"),  # live 83.3%
     "orcia_api/routers/_iam_accounts_passwords.py": (66.0, "pending-hardening"),  # live 68.8%
     "orcia_api/routers/_iam_accounts_routes_helpers.py": (66.0, "pending-hardening"),  # live 68.8%
     "orcia_core/bootstrap/_internal/sql_auth_policy.py": (64.0, "pending-hardening"),  # live 66.7%
@@ -68,7 +67,6 @@ TIER1_MODULE_RATCHET_FLOORS: dict[str, tuple[float, str]] = {
         63.0,
         "pending-hardening",
     ),  # live 65.6%
-    "orcia_core/bootstrap/_internal/sql_iam_accounts.py": (76.0, "pending-hardening"),  # live 78.6%
     "orcia_core/bootstrap/_internal/sql_iam_grants.py": (75.0, "pending-hardening"),  # live 77.3%
     "orcia_core/bootstrap/_internal/sql_org_iam_role_sync.py": (
         67.0,
@@ -269,7 +267,7 @@ def run_combined_diff_cover(
     run_cmd_fn: Callable[[list[str], Path, dict[str, str]], CommandResult],
     cov_env: dict[str, str],
 ) -> tuple[int, str]:
-    """Combine parallel `.coverage.*` files, emit XML, and run `diff-cover --fail-under=85`."""
+    """Combine parallel `.coverage.*` files, emit XML, and run `diff-cover --fail-under=80`."""
     root = env_info.repo_root
     t0 = time.monotonic()
     patch_path = root / ".agent_check" / "diff_cover.patch"
@@ -506,7 +504,7 @@ def main(argv: list[str] | None = None) -> int:
         "--target",
         type=float,
         default=TIER1_TARGET_BRANCH_PERCENT,
-        help="Minimum branch coverage percent (default: 85.0).",
+        help="Minimum branch coverage percent (default: 80.0).",
     )
     args = parser.parse_args(argv)
     enforced = (

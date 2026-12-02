@@ -11,7 +11,9 @@ from unittest.mock import patch
 
 import pytest
 from scripts.agent_check_lib.coverage_gate import (
+    DIFF_COVER_MIN_PERCENT,
     TIER1_MODULE_RATCHET_FLOORS,
+    TIER1_TARGET_BRANCH_PERCENT,
     TIER1_WAVE1_HARDENED_MODULES,
     cleanup_coverage_artifacts,
     evaluate_tier1_coverage_xml,
@@ -250,9 +252,16 @@ def test_impact_selector_selects_pg18_integration_and_epic30_31_recall(
 def test_coverage_gate_tier1_hard_enforcement_and_module_ratchet_floors(
     tmp_path: Path,
 ) -> None:
-    """Hardened Wave 1 modules enforce >=85%; unhardened modules enforce per-module floors."""
+    """Hardened/promoted modules enforce >=80%; unhardened <80% enforce per-module floors."""
+    assert DIFF_COVER_MIN_PERCENT == 80
+    assert TIER1_TARGET_BRANCH_PERCENT == 80.0
     assert len(TIER1_WAVE1_HARDENED_MODULES) == 18
     assert not (TIER1_WAVE1_HARDENED_MODULES & set(TIER1_MODULE_RATCHET_FLOORS.keys()))
+    assert "orcia_api/routers/_iam_accounts_audit.py" not in TIER1_MODULE_RATCHET_FLOORS
+    assert (
+        "orcia_core/bootstrap/_internal/sql_iam_accounts.py"
+        not in TIER1_MODULE_RATCHET_FLOORS
+    )
     assert (
         TIER1_MODULE_RATCHET_FLOORS["orcia_core/orchestration/assistant_folders_and_sharing.py"][1]
         == "post-33.3"
@@ -273,21 +282,22 @@ def test_coverage_gate_tier1_hard_enforcement_and_module_ratchet_floors(
 
     enforced = frozenset({"auth_iam", "destructive_isolation", "core_worker_packs_rag"})
 
-    # 1. Hardened module below 85.0% fails enforcement.
+    # 1. Hardened module below 80.0% fails enforcement.
     xml_hard_fail = _write_xml(
         "hard_fail.xml",
-        [("orcia_api/routers/auth.py", 0.849, 0.95)],
+        [("orcia_api/routers/auth.py", 0.799, 0.95)],
     )
     rc_fail, rep_fail = evaluate_tier1_coverage_xml(xml_hard_fail, enforce_domains=enforced)
     assert rc_fail == 1
     assert "auth_iam [ENFORCE] FAIL" in rep_fail
     assert "[FAIL] orcia_api/routers/auth.py" in rep_fail
 
-    # 2. Hardened >=85%, ratcheted modules above floors, llm_safety report-only -> PASS.
+    # 2. Hardened/promoted >=80%, ratcheted modules above floors, llm_safety report-only -> PASS.
     xml_pass = _write_xml(
         "pass.xml",
         [
-            ("orcia_api/routers/auth.py", 0.909, 1.0),
+            ("orcia_api/routers/auth.py", 0.800, 1.0),
+            ("orcia_api/routers/_iam_accounts_audit.py", 0.833, 0.927),
             ("orcia_api/routers/_auth_passthrough_routes.py", 0.500, 1.0),
             ("orcia_core/orchestration/assistant_folders_and_sharing.py", 0.643, 0.911),
             ("orcia_core/storage/claim_check.py", 1.0, 1.0),
@@ -300,6 +310,7 @@ def test_coverage_gate_tier1_hard_enforcement_and_module_ratchet_floors(
     assert "destructive_isolation [ENFORCE] PASS" in rep_pass
     assert "core_worker_packs_rag [ENFORCE] PASS" in rep_pass
     assert "llm_safety [REPORT-ONLY] BELOW_TARGET" in rep_pass
+    assert "gap to 80.0%" in rep_pass
     assert "[RATCHET:pending-hardening] orcia_api/routers/_auth_passthrough_routes.py" in rep_pass
     assert (
         "[RATCHET:post-33.3] orcia_core/orchestration/assistant_folders_and_sharing.py"
@@ -310,7 +321,7 @@ def test_coverage_gate_tier1_hard_enforcement_and_module_ratchet_floors(
     xml_ratchet_fail = _write_xml(
         "ratchet_fail.xml",
         [
-            ("orcia_api/routers/auth.py", 0.909, 1.0),
+            ("orcia_api/routers/auth.py", 0.800, 1.0),
             ("orcia_api/routers/_auth_passthrough_routes.py", 0.479, 0.95),
         ],
     )

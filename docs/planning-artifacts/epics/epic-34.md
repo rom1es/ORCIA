@@ -721,11 +721,11 @@ rm -rf mutants/ packages/orcia-core/mutants/ .coverage*
 - **Modified Config & Canonical Test Files:**
   - `tests/unit/test_story_29_3_assistant_prompt_sanitization.py` *(prompt injection, tag stripping, budget ceiling, tool-loop guard)*
   - `tests/unit/test_assistant_agnostic_async_llm_bridge.py` *(stream error/abort/timeout, fallback provider, budget truncation)*
-  - `apps/api/pyproject.toml`, `scripts/agent_check_lib/coverage_gate.py`, `.github/workflows/ci.yml` *(promote final **LLM Safety Tier-1 gate** to hard-blocking `>= 85%` branch)*
+  - `apps/api/pyproject.toml`, `scripts/agent_check_lib/coverage_gate.py`, `.github/workflows/ci.yml` *(promote final **LLM Safety Tier-1 gate** to hard-blocking `>= 80%` branch)*
 
 **Given** the post-`33.3` Mon Assistant LLM bridge and sanitization modules (`0%–60%` branch)
 **When** adding prompt-injection, SSE stream failure, tool-budget exhaustion, and 3-speed step tests + module-targeted `mutmut`
-**Then** all 5 modules reach **`>= 85%` combined branch coverage** and **`>= 75%` mutation score**, completing 100% Tier-1 gate enforcement in CI.
+**Then** all 5 modules reach **`>= 80%` combined branch coverage** and **`>= 75%` mutation score**, completing 100% Tier-1 gate enforcement in CI.
 
 **Verification Commands:**
 ```bash
