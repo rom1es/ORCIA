@@ -4,14 +4,13 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
-from fastapi.testclient import TestClient
-from tests.unit.fakes.in_memory_reindex import default_in_memory_reindex_manager
+from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
 
-from orcia_api.main import create_app
 from orcia_api.routers._ai_models_reindex_helpers import _row_to_status_response
 from orcia_core.orchestration._internal._sql_ai_model_delete_guards import (
     ACTIVE_WORKFLOW_RUN_STATUSES,
@@ -286,20 +285,6 @@ async def test_count_indexed_corpus_pg18_and_status_response_counts() -> None:
     assert job_resp.indexed_documents_count == 7
 
 
-def test_reindex_status_endpoint_exposes_zero_counts_on_empty_corpus() -> None:
-    default_in_memory_reindex_manager.clear()
-    app = create_app()
-    app.state.reindex_manager = default_in_memory_reindex_manager
-    client = TestClient(app)
-
-    res = client.get("/api/v1/settings/ai-models/reindex-status")
-    assert res.status_code == 200
-    body = res.json()
-    assert body["status"] == "IDLE"
-    assert body["indexed_chunks_count"] == 0
-    assert body["indexed_documents_count"] == 0
-
-
 @pytest.mark.asyncio
 async def test_sql_ai_model_mutations_embedding_and_parse_iso_branches(
     monkeypatch: pytest.MonkeyPatch,
@@ -406,38 +391,37 @@ async def test_rag_reindex_failed_check_and_exception_recovery(
         progress_percentage=30,
         error_message="Provider timeout",
     )
-    monkeypatch.setattr(
-        "orcia_core.rag.reindex.get_active_reindex_job_pg18",
-        AsyncMock(return_value=None),
-    )
-    monkeypatch.setattr(
-        "orcia_core.rag.reindex.get_latest_reindex_job_pg18",
-        AsyncMock(return_value=failed_job),
-    )
+
+    async def _no_active(_conn: Any) -> None:
+        return None
+
+    async def _latest_failed(_conn: Any) -> RagReindexJobRecord:
+        return failed_job
+
+    monkeypatch.setattr("orcia_core.rag.reindex.get_active_reindex_job_pg18", _no_active)
+    monkeypatch.setattr("orcia_core.rag.reindex.get_latest_reindex_job_pg18", _latest_failed)
     with pytest.raises(RagReindexInProgressError) as exc:
-        await check_rag_operational_on_conn(MagicMock())
+        await check_rag_operational_on_conn(object())  # type: ignore[arg-type]
     assert "Provider timeout" in str(exc.value)
 
     @asynccontextmanager
-    async def _begin():
-        yield MagicMock()
+    async def _begin() -> Any:
+        yield object()
 
-    engine = MagicMock()
-    engine.begin = _begin
+    engine = SimpleNamespace(begin=_begin)
 
-    monkeypatch.setattr(
-        "orcia_core.rag.reindex.get_reindex_job_by_id_pg18",
-        AsyncMock(side_effect=RuntimeError("db connection lost")),
-    )
-    monkeypatch.setattr(
-        "orcia_core.rag.reindex.fail_reindex_job_pg18",
-        AsyncMock(return_value=failed_job),
-    )
-    embedding_port = MagicMock()
+    async def _boom_job(_conn: Any, _job_id: str) -> Any:
+        raise RuntimeError("db connection lost")
+
+    async def _return_failed(*_args: Any, **_kwargs: Any) -> RagReindexJobRecord:
+        return failed_job
+
+    monkeypatch.setattr("orcia_core.rag.reindex.get_reindex_job_by_id_pg18", _boom_job)
+    monkeypatch.setattr("orcia_core.rag.reindex.fail_reindex_job_pg18", _return_failed)
     res = await execute_rag_reindex_job(
-        engine=engine,
+        engine=engine,  # type: ignore[arg-type]
         job_id="job-fail-1",
         target_model_id="mod-1",
-        embedding_port=embedding_port,
+        embedding_port=FakeDeterministicEmbeddingAdapter(),
     )
     assert res.status == "FAILED"

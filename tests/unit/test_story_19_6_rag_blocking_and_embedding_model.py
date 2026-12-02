@@ -12,6 +12,8 @@ Verifies:
 
 from __future__ import annotations
 
+from typing import Any
+
 import pytest
 from fastapi.testclient import TestClient
 from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
@@ -19,7 +21,7 @@ from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
 from orcia_api.dependencies.portal_and_assistant import get_embedding_port
 from orcia_api.main import create_app
 from orcia_core.ports.embedding import EmbeddingPort
-from orcia_core.rag.errors import NoActiveEmbeddingModelError
+from orcia_core.rag.errors import NoActiveEmbeddingModelError, RagReindexInProgressError
 from orcia_core.rag.hybrid_rag_service import HybridRagService
 from orcia_core.rag.indexer_and_rrf import DifferentiatedIncrementalIndexer
 from orcia_core.rag.models import (
@@ -207,35 +209,80 @@ def test_api_rag_search_returns_422_when_no_active_embedding_model() -> None:
     assert resp.headers.get("content-type") == "application/problem+json"
 
 
+@pytest.mark.parametrize(
+    "error_factory",
+    [
+        lambda: NoActiveEmbeddingModelError(
+            detail_override="Aucun modèle d'embedding actif configuré au niveau GLOBAL."
+        ),
+        lambda: RagReindexInProgressError(progress_percentage=65, job_id="job-25-5"),
+    ],
+)
 def test_api_assistant_and_federated_search_succeed_when_no_active_embedding_model(
+    error_factory: Any,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    """AD-24 Epic 25: Assistant and GET /search stay unlocked (200) without embedding model."""
+    """AD-24 Epic 25: Assistant turns, folders, threads & GET /search stay 200 without RAG."""
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
+    monkeypatch.setenv("ORCIA_ENV_FILE", "/tmp/orcia-unit-none.env")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("REDIS_URL", raising=False)
     app = create_app()
 
-    def _raise_no_model() -> EmbeddingPort:
-        raise NoActiveEmbeddingModelError(
-            detail_override="Aucun modèle d'embedding actif configuré au niveau GLOBAL."
-        )
+    def _raise_rag_unavailable() -> EmbeddingPort:
+        raise error_factory()
 
-    app.dependency_overrides[get_embedding_port] = _raise_no_model
+    app.dependency_overrides[get_embedding_port] = _raise_rag_unavailable
     with TestClient(app) as client:
+        ws_seeded = "0192c4e0-0000-7000-8000-000000000201"
         resp_turn = client.post(
             "/api/v1/assistant/turns",
             params={"persona_key": "marc"},
             json={
-                "workspace_id": "0192c4e0-0000-7000-8000-000000000201",
+                "workspace_id": ws_seeded,
                 "user_prompt": "Hello assistant without embedding",
                 "requested_speed": "SPEED_1_FAST",
             },
         )
-        assert resp_turn.status_code == 202
+        assert resp_turn.status_code == 202, resp_turn.text
         assert resp_turn.json()["turn_id"]
         resp_stream = client.get(resp_turn.json()["stream_url"], params={"persona_key": "marc"})
         assert resp_stream.status_code == 200
         assert "event: turn_completed" in resp_stream.text
+
+        r_folder = client.post(
+            "/api/v1/assistant/folders",
+            params={"persona_key": "marc"},
+            json={"workspace_id": ws_seeded, "title": "Dossier Sans Embedding"},
+        )
+        assert r_folder.status_code == 200
+        folder_id = r_folder.json()["folder_id"]
+
+        r_thread = client.post(
+            "/api/v1/assistant/threads",
+            params={"persona_key": "marc"},
+            json={"workspace_id": ws_seeded, "folder_id": folder_id, "title": "Fil Test"},
+        )
+        assert r_thread.status_code == 200
+        thread_id = r_thread.json()["thread_id"]
+
+        r_thread_turn = client.post(
+            "/api/v1/assistant/turns",
+            params={"persona_key": "marc"},
+            json={
+                "workspace_id": ws_seeded,
+                "thread_id": thread_id,
+                "folder_id": folder_id,
+                "user_prompt": "Synthèse du dossier",
+            },
+        )
+        assert r_thread_turn.status_code == 202
+        r_thread_stream = client.get(
+            r_thread_turn.json()["stream_url"], params={"persona_key": "marc"}
+        )
+        assert r_thread_stream.status_code == 200
+        assert "event: turn_completed" in r_thread_stream.text
 
         resp_search = client.get(
             "/api/v1/search",

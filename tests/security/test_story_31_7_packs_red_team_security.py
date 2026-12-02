@@ -1,4 +1,4 @@
-"""Story 31.7 Red-Team Security Suite for Declarative APM Packs (`<= 175 L`)."""
+"""Story 31.7 Red-Team Security Suite for Declarative APM Packs (`<= 220 L`)."""
 
 from __future__ import annotations
 
@@ -37,33 +37,78 @@ def packs_red_team_env() -> tuple[Any, dict[str, str], str]:
 @pytest.mark.parametrize(
     ("label", "payload", "expected_code"),
     [
-        ("zip-slip-rel", zip_of({"apm.yml": apm_yml(), "../evil.md": b"x"}), None),
-        ("zip-slip-abs", zip_of({"apm.yml": apm_yml(), "/etc/passwd": b"x"}), None),
-        ("symlink", zip_of({"apm.yml": apm_yml()}, symlink_name="link.md"), None),
         (
-            "shell",
-            zip_of({"apm.yml": apm_yml(), "scripts/r.sh": b"#!/bin/sh\n"}),
-            "ERR_PACK_EXECUTABLE_HOOK_FORBIDDEN",
+            "zip-slip-rel",
+            zip_of({"apm.yml": apm_yml(), "../evil.md": b"x"}),
+            "ERR_PACK_INVALID_ARCHIVE",
         ),
         (
-            "python",
-            zip_of({"apm.yml": apm_yml(), "agents/h.py": b"print(1)\n"}),
-            "ERR_PACK_EXECUTABLE_HOOK_FORBIDDEN",
+            "zip-slip-nested",
+            zip_of({"apm.yml": apm_yml(), "agents/../../etc/passwd": b"x"}),
+            "ERR_PACK_INVALID_ARCHIVE",
         ),
         (
-            "hooks-yml",
-            zip_of({"apm.yml": apm_yml(extra="hooks:\n  post_install: id\n")}),
-            "ERR_PACK_EXECUTABLE_HOOK_FORBIDDEN",
+            "zip-slip-abs",
+            zip_of({"apm.yml": apm_yml(), "/etc/passwd": b"x"}),
+            "ERR_PACK_INVALID_ARCHIVE",
         ),
+        (
+            "zip-slip-win",
+            zip_of({"apm.yml": apm_yml(), "C:\\temp\\evil.yaml": b"x"}),
+            "ERR_PACK_INVALID_ARCHIVE",
+        ),
+        (
+            "symlink",
+            zip_of({"apm.yml": apm_yml()}, symlink_name="agents/link.agent.md"),
+            "ERR_PACK_INVALID_ARCHIVE",
+        ),
+        *[
+            (
+                f"hook-file-{idx}",
+                zip_of({"apm.yml": apm_yml(), entry_path: entry_bytes}),
+                "ERR_PACK_EXECUTABLE_HOOK_FORBIDDEN",
+            )
+            for idx, (entry_path, entry_bytes) in enumerate(
+                [
+                    ("scripts/install.txt", b"echo hi"),
+                    (".apm/hooks/pre_install.txt", b"echo hook"),
+                    ("hooks/post.md", b"hook"),
+                    ("agents/evil.py", b"import os"),
+                    ("skills/run/tool.sh", b"#!/bin/sh"),
+                    ("agents/runner.js", b"console.log(1)"),
+                    ("agents/native.wasm", b"\x00asm"),
+                    ("agents/script.rb", b"puts 1"),
+                    ("agents/script.php", b"<?php"),
+                    ("agents/shebang.md", b"#!/usr/bin/env python3\n"),
+                    ("agents/binary.md", b"\x7fELF\x02\x01"),
+                ]
+            )
+        ],
+        *[
+            (
+                f"yaml-hook-{hook_key}",
+                zip_of({"apm.yml": apm_yml(extra=f"{hook_key}:\n  run: echo hi\n")}),
+                "ERR_PACK_EXECUTABLE_HOOK_FORBIDDEN",
+            )
+            for hook_key in (
+                "hooks",
+                "lifecycle_hooks",
+                "pre_install",
+                "post_install",
+                "scripts",
+                "shell",
+                "exec",
+            )
+        ],
     ],
 )
 async def test_archive_red_team_zip_slip_symlink_and_hooks_fail_closed(
     packs_red_team_env: tuple[Any, dict[str, str], str],
     label: str,
     payload: bytes,
-    expected_code: str | None,
+    expected_code: str,
 ) -> None:
-    """Reject zip-slip traversal, symlinks, scripts (.sh/.py), and YAML hooks with 422."""
+    """Reject zip-slip traversal, symlinks, scripts, magic bytes, and YAML hooks with 422."""
     app, tokens, _draft_id = packs_red_team_env
     hdr = {"Authorization": f"Bearer {tokens['karim']}"}
     b64 = base64.b64encode(payload).decode("ascii")
@@ -72,8 +117,9 @@ async def test_archive_red_team_zip_slip_symlink_and_hooks_fail_closed(
         resp = await client.post("/api/v1/packs/import", headers=hdr, json=body)
     assert resp.status_code == 422, f"{label}: {resp.text}"
     assert resp.headers["content-type"].startswith("application/problem+json")
-    if expected_code is not None:
-        assert resp.json()["error_code"] == expected_code, f"{label}: {resp.text}"
+    assert resp.json()["error_code"] == expected_code, f"{label}: {resp.text}"
+    if label == "symlink":
+        assert "Symbolic link" in resp.json()["detail"]
 
 
 @pytest.mark.asyncio

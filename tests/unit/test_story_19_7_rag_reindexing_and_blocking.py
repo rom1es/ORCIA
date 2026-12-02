@@ -146,11 +146,13 @@ def test_fastapi_reindex_status_and_trigger_endpoints() -> None:
     app.state.reindex_manager = default_in_memory_reindex_manager
     client = TestClient(app)
 
-    # Initially IDLE
+    # Initially IDLE with empty corpus counts
     res_idle = client.get("/api/v1/settings/ai-models/reindex-status")
     assert res_idle.status_code == 200
     body_idle = res_idle.json()
     assert body_idle["status"] == "IDLE"
+    assert body_idle["indexed_chunks_count"] == 0
+    assert body_idle["indexed_documents_count"] == 0
 
     # Trigger reindex without active model -> 422 ERR_NO_ACTIVE_EMBEDDING_MODEL
     res_trigger_no_model = client.post(
@@ -282,6 +284,8 @@ def test_empty_corpus_reindex_immediately_completed_without_blocking(
     assert res_status.status_code == 200
     assert res_status.json()["status"] == "COMPLETED"
     assert res_status.json()["progress_percentage"] == 100
+    assert res_status.json()["indexed_chunks_count"] == 0
+    assert res_status.json()["indexed_documents_count"] == 0
 
     # RAG search does NOT return 503
     rag_payload = {

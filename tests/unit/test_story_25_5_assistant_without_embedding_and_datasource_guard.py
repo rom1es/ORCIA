@@ -23,12 +23,10 @@ from typing import Any
 import pytest
 from fastapi.testclient import TestClient
 
-from orcia_api.dependencies import get_embedding_port
 from orcia_api.main import create_app
 from orcia_core.orchestration.assistant_agent import AssistantAgentService
 from orcia_core.orchestration.seeds import build_default_orchestration_setup_service
 from orcia_core.permissions import build_default_auth_and_org_service
-from orcia_core.ports.embedding import EmbeddingPort
 from orcia_core.rag import HybridRagService
 from orcia_core.rag.context_adapters import (
     CatalogAndBlackboardContextSourceAdapter,
@@ -73,89 +71,6 @@ def test_assistant_agent_service_responds_without_embedding_and_skips_rag_citati
     assert fan_out.output_metadata["vector_hit_count"] == 0
     assert "RAG" not in fan_out.output_metadata["sources_queried"]
     assert not any(u.startswith("confluence://") for u in result.assembled_prompt.cited_uris)
-
-
-@pytest.mark.parametrize(
-    "error_factory",
-    [
-        lambda: NoActiveEmbeddingModelError(
-            detail_override="Aucun modèle d'embedding actif configuré au niveau GLOBAL."
-        ),
-        lambda: RagReindexInProgressError(progress_percentage=65, job_id="job-25-5"),
-    ],
-)
-def test_all_assistant_routes_and_federated_search_succeed_without_embedding(
-    error_factory: Any,
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """All 5 Assistant routes and GET /search stay 200 when embedding is missing or reindexing."""
-    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    monkeypatch.setenv("ORCIA_ENV_FILE", "/tmp/orcia-unit-none.env")
-    monkeypatch.delenv("DATABASE_URL", raising=False)
-    monkeypatch.delenv("REDIS_URL", raising=False)
-    app = create_app()
-
-    def _raise_rag_unavailable() -> EmbeddingPort:
-        raise error_factory()
-
-    app.dependency_overrides[get_embedding_port] = _raise_rag_unavailable
-    with TestClient(app) as client:
-        ws_seeded = "0192c4e0-0000-7000-8000-000000000201"
-        r_turns = client.post(
-            "/api/v1/assistant/turns",
-            params={"persona_key": "marc"},
-            json={
-                "workspace_id": ws_seeded,
-                "user_prompt": "Bonjour",
-                "requested_speed": "SPEED_1_FAST",
-            },
-        )
-        assert r_turns.status_code == 202, r_turns.text
-        r_turns_stream = client.get(r_turns.json()["stream_url"], params={"persona_key": "marc"})
-        assert r_turns_stream.status_code == 200
-        assert "event: turn_completed" in r_turns_stream.text
-
-        # Create folder + thread, then post turn without embedding model
-        r_folder = client.post(
-            "/api/v1/assistant/folders",
-            params={"persona_key": "marc"},
-            json={"workspace_id": ws_seeded, "title": "Dossier Sans Embedding"},
-        )
-        assert r_folder.status_code == 200
-        folder_id = r_folder.json()["folder_id"]
-
-        r_thread = client.post(
-            "/api/v1/assistant/threads",
-            params={"persona_key": "marc"},
-            json={"workspace_id": ws_seeded, "folder_id": folder_id, "title": "Fil Test"},
-        )
-        assert r_thread.status_code == 200
-        thread_id = r_thread.json()["thread_id"]
-
-        r_thread_turn = client.post(
-            "/api/v1/assistant/turns",
-            params={"persona_key": "marc"},
-            json={
-                "workspace_id": ws_seeded,
-                "thread_id": thread_id,
-                "folder_id": folder_id,
-                "user_prompt": "Synthèse du dossier",
-            },
-        )
-        assert r_thread_turn.status_code == 202
-        r_thread_stream = client.get(
-            r_thread_turn.json()["stream_url"], params={"persona_key": "marc"}
-        )
-        assert r_thread_stream.status_code == 200
-        assert "event: turn_completed" in r_thread_stream.text
-
-        r_search = client.get(
-            "/api/v1/search",
-            params={"q": "dossier sans embedding", "workspace_id": ws_seeded},
-        )
-        assert r_search.status_code == 200
-        assert r_search.json()["speed2_executed"] is False
 
 
 def test_live_assistant_rejects_422_when_zero_active_chat_model_even_if_embedding_exists(

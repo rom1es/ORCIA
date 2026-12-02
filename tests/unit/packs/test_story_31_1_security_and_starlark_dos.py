@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import io
-import stat
 import time
 import zipfile
 
@@ -30,34 +29,6 @@ from orcia_core.packs import (
 from orcia_kernel.errors import ERROR_CATALOG
 
 
-@pytest.mark.parametrize(
-    "bad_path",
-    [
-        "../outside.txt",
-        "agents/../../etc/passwd",
-        "/etc/passwd",
-        "C:\\temp\\evil.yaml",
-    ],
-)
-def test_apm_codec_rejects_zip_slip_and_symlinks(bad_path: str) -> None:
-    codec = ApmPackCodec()
-    buf = io.BytesIO()
-    with zipfile.ZipFile(buf, mode="w") as zf:
-        zf.writestr("apm.yml", b"name: x\nversion: 1.0.0\n")
-        zf.writestr(bad_path, b"evil")
-    with pytest.raises(PackInvalidArchiveError):
-        codec.decode_zip_bytes(buf.getvalue())
-
-    sym_buf = io.BytesIO()
-    with zipfile.ZipFile(sym_buf, mode="w") as zf:
-        zf.writestr("apm.yml", b"name: x\nversion: 1.0.0\n")
-        zinfo = zipfile.ZipInfo("agents/link.agent.md")
-        zinfo.external_attr = (stat.S_IFLNK | 0o777) << 16
-        zf.writestr(zinfo, "/etc/passwd")
-    with pytest.raises(PackInvalidArchiveError, match="Symbolic link"):
-        codec.decode_zip_bytes(sym_buf.getvalue())
-
-
 def test_apm_codec_rejects_corrupt_zip_and_entry_limit() -> None:
     codec = ApmPackCodec()
     with pytest.raises(PackInvalidArchiveError, match="Corrupted ZIP"):
@@ -70,45 +41,6 @@ def test_apm_codec_rejects_corrupt_zip_and_entry_limit() -> None:
             zf.writestr(f"agents/a{idx}.agent.md", b"# a")
     with pytest.raises(PackInvalidArchiveError, match="entries limit"):
         codec.decode_zip_bytes(buf.getvalue())
-
-
-@pytest.mark.parametrize(
-    ("entry_path", "entry_bytes"),
-    [
-        ("scripts/install.txt", b"echo hi"),
-        (".apm/hooks/pre_install.txt", b"echo hook"),
-        ("hooks/post.md", b"hook"),
-        ("agents/evil.py", b"import os"),
-        ("skills/run/tool.sh", b"#!/bin/sh"),
-        ("agents/runner.js", b"console.log(1)"),
-        ("agents/native.wasm", b"\x00asm"),
-        ("agents/script.rb", b"puts 1"),
-        ("agents/script.php", b"<?php"),
-        ("agents/shebang.md", b"#!/usr/bin/env python3\n"),
-        ("agents/binary.md", b"\x7fELF\x02\x01"),
-    ],
-)
-def test_apm_codec_fails_closed_on_executable_hooks_and_scripts(
-    entry_path: str, entry_bytes: bytes
-) -> None:
-    codec = ApmPackCodec()
-    files = {"apm.yml": b"name: hook-pack\nversion: 1.0.0\n", entry_path: entry_bytes}
-    with pytest.raises(PackExecutableHookForbiddenError) as exc_info:
-        codec.decode_zip_bytes(_build_zip_from_files(files))
-    assert exc_info.value.http_status == 422
-    assert exc_info.value.error_code == "ERR_PACK_EXECUTABLE_HOOK_FORBIDDEN"
-
-
-@pytest.mark.parametrize(
-    "hook_key",
-    ["hooks", "lifecycle_hooks", "pre_install", "post_install", "scripts", "shell", "exec"],
-)
-def test_apm_codec_rejects_forbidden_yaml_hook_keys(hook_key: str) -> None:
-    codec = ApmPackCodec()
-    files = {"apm.yml": f"name: yaml-hook\nversion: 1.0.0\n{hook_key}:\n  run: echo hi\n".encode()}
-    with pytest.raises(PackExecutableHookForbiddenError) as exc_info:
-        codec.decode_zip_bytes(_build_zip_from_files(files))
-    assert exc_info.value.http_status == 422
 
 
 @pytest.mark.parametrize(
