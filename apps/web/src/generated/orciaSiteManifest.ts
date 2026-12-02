@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 46,
-    "techLeadReportsCount": 292,
+    "techLeadReportsCount": 293,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 65,
@@ -570,6 +570,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-01",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-01-story-34-6b-wave1-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Story 34.6b — Core/Worker SQL, Daemon & Claim-Check Tier-1 Gate"
+    },
     {
       "date": "2026-12-01",
       "phaseOrStory": "Ad-hoc",

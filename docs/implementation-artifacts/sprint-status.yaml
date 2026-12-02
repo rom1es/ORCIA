@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-25-2026 09:10
-last_updated: 12-02-2026 03:00
+last_updated: 12-02-2026 03:50
 project: ORCIA
 project_key: NOKEY
 tracking_system: file-system
@@ -74,7 +74,7 @@ development_status:
   34-4i-pg18-shared-topology-test-07-stories-9-11-and-minio: review # links TEST-07
   34-6a1-tier1-coverage-and-mutmut-auth-oidc-2fa-pg-iam: review
   34-6a2-tier1-coverage-and-mutmut-destructive-ops-and-isolation: review
-  34-6b-tier1-coverage-and-mutmut-core-worker-sql-and-daemon: backlog
+  34-6b-tier1-coverage-and-mutmut-core-worker-sql-and-daemon: review
   # --- Wave 2 (Run after Epic 33.3 / 33.5) ---
   34-6c-tier1-coverage-and-mutmut-llm-safety-and-sanitization: backlog # depends on 33-3
   34-7-perf-isolation-and-prompt-assembly-hot-path-sql: backlog # depends on 33-3; arbitrates ACTION_ITEM-26.3

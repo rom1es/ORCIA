@@ -21,7 +21,7 @@ COV_SOURCE_DIRS: tuple[str, ...] = ("packages", "apps", "scripts")
 DIFF_COVER_MIN_PERCENT = 85
 TIER1_TARGET_BRANCH_PERCENT = 85.0
 TIER1_DEFAULT_ENFORCED_DOMAINS: frozenset[str] = frozenset(
-    {"auth_iam", "destructive_isolation"}
+    {"auth_iam", "destructive_isolation", "core_worker_packs_rag"}
 )
 TIER1_ENFORCED_DOMAINS: frozenset[str] = TIER1_DEFAULT_ENFORCED_DOMAINS
 
@@ -50,6 +50,12 @@ TIER1_DOMAIN_SPECS: dict[str, tuple[str, ...]] = {
         "orcia_core/packs/_internal/_pack_closure_analyzer.py",
         "orcia_core/packs/_internal/_pack_export_",
         "orcia_core/rag/reindex.py",
+        "orcia_core/bootstrap/_internal/sql_declarative_packs.py",
+        "orcia_core/workflows/_internal/sql_vsm_v2.py",
+        "orcia_core/packs/_internal/_sql_pack_composer_scope.py",
+        "orcia_worker/trigger_dispatcher_daemon.py",
+        "orcia_api/dependencies/finops_and_triggers.py",
+        "orcia_core/storage/claim_check.py",
     ),
     "llm_safety": (
         "orcia_api/routers/assistant_llm_",
