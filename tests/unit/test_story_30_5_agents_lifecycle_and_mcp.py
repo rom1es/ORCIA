@@ -108,37 +108,8 @@ def test_draft_agent_blocked_across_mcp_assistant_and_processes(
     assert body["test_bench_status"] == "UNTESTED"
     assert body["test_bench_validated"] is False
 
-    # 2. MCP exposure on DRAFT agent returns HTTP 422 (FR & EN localized)
-    mcp_fr = client.patch(
-        "/api/v1/agents-and-skills/agents/agent-brouillon-securite/governance?persona_key=marc",
-        headers={"Accept-Language": "fr"},
-        json={"mcp_exposed": True},
-    )
-    assert mcp_fr.status_code == 422
-    assert mcp_fr.json()["error_code"] == "ERR_DRAFT_AGENT_LIFECYCLE_BLOCKED"
-    assert "DRAFT" in mcp_fr.json()["detail"]
-
-    mcp_en = client.patch(
-        "/api/v1/agents-and-skills/agents/agent-brouillon-securite/governance?persona_key=marc",
-        headers={"Accept-Language": "en"},
-        json={"mcp_exposed": True},
-    )
-    assert mcp_en.status_code == 422
-    assert "DRAFT status" in mcp_en.json()["detail"]
-
-    # 3. Mon Assistant @agent invocation on DRAFT agent returns HTTP 422
-    turn_draft = client.post(
-        "/api/v1/assistant/turns?persona_key=marc",
-        headers={"Accept-Language": "en"},
-        json={
-            "workspace_id": "0192c4e0-0000-7000-8000-000000000201",
-            "user_prompt": "Please ask @brouillon-securite to review the API.",
-        },
-    )
-    assert turn_draft.status_code == 422, turn_draft.text
-    assert turn_draft.json()["error_code"] == "ERR_DRAFT_AGENT_LIFECYCLE_BLOCKED"
-
-    # 4. Mes Processus workflow save/run referencing DRAFT agent returns HTTP 422
+    # 2. Mes Processus workflow save/run referencing DRAFT agent returns HTTP 422
+    # (MCP & Assistant DRAFT refusals are canonically tested in tests/security/test_story_30_6_*)
     wf_res = client.get("/api/v1/workflows/v2")
     assert wf_res.status_code == 200
     base_wf = wf_res.json()["items"][0]

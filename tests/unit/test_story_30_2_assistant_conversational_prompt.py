@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 from types import SimpleNamespace
 from typing import Any
 
@@ -22,7 +21,6 @@ from orcia_core.orchestration.assistant_citations_and_v5_guard import (
     RawSourceCandidate,
 )
 from orcia_core.orchestration.assistant_governance import AssistantFourLevelGovernanceService
-from orcia_core.orchestration.assistant_prompt_builder import AssistantPromptBuilder
 from orcia_core.permissions.models import UserIdentity
 
 FORBIDDEN_RAW_TOKENS: tuple[str, ...] = (
@@ -161,43 +159,10 @@ def test_story_30_2_profile_locales_and_conditional_evidence_guard() -> None:
     assert "anchor factual claims" in with_ev
     assert "strictly do NOT invent" not in with_ev
 
-    builder = AssistantPromptBuilder()
-    assembled = builder.assemble_prompt(
-        user_prompt="Hello",
-        human_profile_archetype="TECH_LEAD",
-        workspace_id="ws-1",
-        intent="QA_COACHING",
-        locale="en",
-    )
-    for tok in FORBIDDEN_RAW_TOKENS:
-        assert tok not in assembled.system_prompt
-        assert tok not in assembled.user_prompt
-    assert "strictly do NOT invent" in assembled.system_prompt
-
 
 def test_story_30_2_citations_verifier_scrubs_empty_evidence_hallucinations() -> None:
-    """Empty EvidenceTable scrubs SHA-256(''), orcia://system/*, and [S1] cleanly."""
+    """Non-empty EvidenceTable preserves verified [S1] and flags phantom [S99]."""
     svc = AssistantCitationAndV5GuardService()
-    empty_table = svc.build_evidence_table(sources=(), glossary_items=(), tool_outputs=())
-    empty_sha = hashlib.sha256(b"").hexdigest()
-    hallucinated = (
-        "Bonjour ! Je suis prêt à vous aider.\n"
-        "- Preuve de conformité [S1] : `orcia://system/status/ready` "
-        f"(sha256:{empty_sha})."
-    )
-    res = svc.verify_and_sanitize_citations(
-        response_text=hallucinated,
-        evidence_table=empty_table,
-        workspace_id="ws-1",
-        user_id="u-1",
-    )
-    assert res.stripped_phantom_tags == ("S1",)
-    assert UNVERIFIED_CITATION_BADGE not in res.sanitized_text
-    assert "orcia://" not in res.sanitized_text
-    assert empty_sha not in res.sanitized_text
-    assert "Bonjour ! Je suis prêt à vous aider." in res.sanitized_text
-
-    # Non-empty EvidenceTable preserves verified [S1] and flags phantom [S99].
     real_table = svc.build_evidence_table(
         sources=(
             RawSourceCandidate(

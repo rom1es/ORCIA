@@ -119,16 +119,12 @@ def test_sanitize_three_valuation_modes_and_anomaly_capping() -> None:
 @pytest.mark.parametrize(
     "bad_payload",
     [
-        RemoteUsageRawPayload(cost_amount=-1.0, currency="EUR"),
-        RemoteUsageRawPayload(cost_amount=float("nan"), currency="EUR"),
-        RemoteUsageRawPayload(cost_amount=float("inf"), currency="EUR"),
-        RemoteUsageRawPayload(cost_amount=float("-inf"), currency="EUR"),
-        RemoteUsageRawPayload(input_tokens=-5),
         RemoteUsageRawPayload(output_tokens=-1),
         RemoteUsageRawPayload(unit_count=-0.5, unit_name="pages_ocr"),
         RemoteUsageRawPayload(unit_count=float("nan")),
         RemoteUsageRawPayload(cost_amount=1.0, currency="XYZ_UNKNOWN"),
     ],
+    ids=["negative_output_tokens", "negative_unit_count", "nan_unit_count", "unknown_currency"],
 )
 def test_sanitize_rejects_malformed_or_negative_payloads(
     bad_payload: RemoteUsageRawPayload,

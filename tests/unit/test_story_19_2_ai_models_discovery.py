@@ -105,23 +105,6 @@ async def test_discover_ollama_fallback_to_api_tags() -> None:
 
 
 @pytest.mark.asyncio
-async def test_discover_openai_compatible_404_not_found() -> None:
-    def handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(404, text="Not Found")
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
-        with pytest.raises(ModelDiscoveryEndpointNotFoundError) as exc_info:
-            await discover_models_from_provider(
-                http_client=client,
-                endpoint_uri="https://custom-proxy.internal/v1",
-                protocol_mode="openai_compatible",
-                provider_slug="custom",
-            )
-        assert exc_info.value.http_status == 404
-        assert exc_info.value.error_code == "ERR_MODEL_DISCOVERY_NOT_SUPPORTED"
-
-
-@pytest.mark.asyncio
 async def test_discover_anthropic_messages_success() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/v1/models"
@@ -226,53 +209,6 @@ async def test_discover_gemini_native_success_with_pagination_and_usage_hints() 
 
 
 @pytest.mark.asyncio
-async def test_discover_auth_failures_401_and_403() -> None:
-    def handler_401(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(401, json={"error": "Invalid API key"})
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler_401)) as client:
-        with pytest.raises(ModelDiscoveryAuthFailedError) as exc_info:
-            await discover_models_from_provider(
-                http_client=client,
-                endpoint_uri="https://api.openai.com/v1",
-                protocol_mode="openai_compatible",
-                api_key="bad-key",  # pragma: allowlist secret
-            )
-        assert exc_info.value.http_status == 401
-        assert exc_info.value.error_code == "ERR_MODEL_DISCOVERY_AUTH_FAILED"
-
-    def handler_403(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(403, json={"error": "Forbidden"})
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(handler_403)) as client:
-        with pytest.raises(ModelDiscoveryAuthFailedError) as exc_info:
-            await discover_models_from_provider(
-                http_client=client,
-                endpoint_uri="https://api.anthropic.com/v1",
-                protocol_mode="anthropic_messages",
-                api_key="restricted-key",  # pragma: allowlist secret
-            )
-        assert exc_info.value.http_status == 401
-
-
-@pytest.mark.asyncio
-async def test_discover_network_timeout_and_error() -> None:
-    def timeout_handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectTimeout("Connection timed out")
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(timeout_handler)) as client:
-        with pytest.raises(ModelDiscoveryNetworkError) as exc_info:
-            await discover_models_from_provider(
-                http_client=client,
-                endpoint_uri="https://api.mistral.ai/v1",
-                protocol_mode="openai_compatible",
-                api_key="key",  # pragma: allowlist secret
-            )
-        assert exc_info.value.http_status == 502
-        assert exc_info.value.error_code == "ERR_MODEL_DISCOVERY_NETWORK_ERROR"
-
-
-@pytest.mark.asyncio
 async def test_discover_ssrf_guard_blocks_cloud_metadata() -> None:
     async with httpx.AsyncClient() as client:
         with pytest.raises(UnsafeLlmEndpointUrlError) as exc_info:
@@ -286,132 +222,228 @@ async def test_discover_ssrf_guard_blocks_cloud_metadata() -> None:
 
 
 @pytest.mark.asyncio
-async def test_discover_gemini_errors_and_timeouts() -> None:
-    def timeout_handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ReadTimeout("Gemini timeout")
+@pytest.mark.parametrize(
+    (
+        "endpoint_uri",
+        "protocol_mode",
+        "provider_slug",
+        "api_key",
+        "status_code",
+        "error_to_raise",
+        "expected_exc",
+        "expected_status",
+        "expected_code",
+    ),
+    [
+        (
+            "https://api.openai.com/v1",
+            "openai_compatible",
+            None,
+            "bad-key",  # pragma: allowlist secret
+            401,
+            None,
+            ModelDiscoveryAuthFailedError,
+            401,
+            "ERR_MODEL_DISCOVERY_AUTH_FAILED",
+        ),
+        (
+            "https://api.anthropic.com/v1",
+            "anthropic_messages",
+            None,
+            "restricted-key",  # pragma: allowlist secret
+            403,
+            None,
+            ModelDiscoveryAuthFailedError,
+            401,
+            "ERR_MODEL_DISCOVERY_AUTH_FAILED",
+        ),
+        (
+            "https://api.mistral.ai/v1",
+            "openai_compatible",
+            None,
+            "key",  # pragma: allowlist secret
+            None,
+            httpx.ConnectTimeout("Connection timed out"),
+            ModelDiscoveryNetworkError,
+            502,
+            "ERR_MODEL_DISCOVERY_NETWORK_ERROR",
+        ),
+        (
+            "https://api.mistral.ai",
+            "openai_compatible",
+            None,
+            None,
+            None,
+            httpx.ConnectError("Connect error"),
+            ModelDiscoveryNetworkError,
+            502,
+            "ERR_MODEL_DISCOVERY_NETWORK_ERROR",
+        ),
+        (
+            "https://custom-proxy.internal/v1",
+            "openai_compatible",
+            "custom",
+            None,
+            404,
+            None,
+            ModelDiscoveryEndpointNotFoundError,
+            404,
+            "ERR_MODEL_DISCOVERY_NOT_SUPPORTED",
+        ),
+        (
+            "https://api.mistral.ai",
+            "openai_compatible",
+            None,
+            None,
+            500,
+            None,
+            ModelDiscoveryNetworkError,
+            502,
+            "ERR_MODEL_DISCOVERY_NETWORK_ERROR",
+        ),
+        (
+            "http://localhost:11434/v1",
+            "openai_compatible",
+            "local-ollama",
+            None,
+            404,
+            None,
+            ModelDiscoveryEndpointNotFoundError,
+            404,
+            "ERR_MODEL_DISCOVERY_NOT_SUPPORTED",
+        ),
+        (
+            "https://generativelanguage.googleapis.com",
+            "gemini_native",
+            None,
+            None,
+            None,
+            httpx.ReadTimeout("Gemini timeout"),
+            ModelDiscoveryNetworkError,
+            502,
+            "ERR_MODEL_DISCOVERY_NETWORK_ERROR",
+        ),
+        (
+            "https://generativelanguage.googleapis.com",
+            "gemini_native",
+            None,
+            None,
+            None,
+            httpx.ConnectError("Gemini connect failed"),
+            ModelDiscoveryNetworkError,
+            502,
+            "ERR_MODEL_DISCOVERY_NETWORK_ERROR",
+        ),
+        (
+            "https://generativelanguage.googleapis.com",
+            "gemini_native",
+            None,
+            None,
+            404,
+            None,
+            ModelDiscoveryEndpointNotFoundError,
+            404,
+            "ERR_MODEL_DISCOVERY_NOT_SUPPORTED",
+        ),
+        (
+            "https://generativelanguage.googleapis.com",
+            "gemini_native",
+            None,
+            None,
+            500,
+            None,
+            ModelDiscoveryNetworkError,
+            502,
+            "ERR_MODEL_DISCOVERY_NETWORK_ERROR",
+        ),
+        (
+            "https://api.anthropic.com",
+            "anthropic_messages",
+            None,
+            None,
+            None,
+            httpx.ReadTimeout("Anthropic timeout"),
+            ModelDiscoveryNetworkError,
+            502,
+            "ERR_MODEL_DISCOVERY_NETWORK_ERROR",
+        ),
+        (
+            "https://api.anthropic.com",
+            "anthropic_messages",
+            None,
+            None,
+            None,
+            httpx.ConnectError("Anthropic connect failed"),
+            ModelDiscoveryNetworkError,
+            502,
+            "ERR_MODEL_DISCOVERY_NETWORK_ERROR",
+        ),
+        (
+            "https://api.anthropic.com",
+            "anthropic_messages",
+            None,
+            None,
+            404,
+            None,
+            ModelDiscoveryEndpointNotFoundError,
+            404,
+            "ERR_MODEL_DISCOVERY_NOT_SUPPORTED",
+        ),
+        (
+            "https://api.anthropic.com",
+            "anthropic_messages",
+            None,
+            None,
+            500,
+            None,
+            ModelDiscoveryNetworkError,
+            502,
+            "ERR_MODEL_DISCOVERY_NETWORK_ERROR",
+        ),
+    ],
+    ids=[
+        "openai_401",
+        "anthropic_403",
+        "openai_connect_timeout",
+        "openai_connect_error",
+        "openai_404",
+        "openai_500",
+        "ollama_fallback_404",
+        "gemini_read_timeout",
+        "gemini_connect_error",
+        "gemini_404",
+        "gemini_500",
+        "anthropic_read_timeout",
+        "anthropic_connect_error",
+        "anthropic_404",
+        "anthropic_500",
+    ],
+)
+async def test_discover_provider_error_mapping(
+    endpoint_uri: str,
+    protocol_mode: str,
+    provider_slug: str | None,
+    api_key: str | None,
+    status_code: int | None,
+    error_to_raise: Exception | None,
+    expected_exc: type[Exception],
+    expected_status: int,
+    expected_code: str,
+) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        if error_to_raise is not None:
+            raise error_to_raise
+        assert status_code is not None
+        return httpx.Response(status_code, json={"error": "Provider error"})
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(timeout_handler)) as client:
-        with pytest.raises(ModelDiscoveryNetworkError):
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        with pytest.raises(expected_exc) as exc_info:
             await discover_models_from_provider(
                 http_client=client,
-                endpoint_uri="https://generativelanguage.googleapis.com",
-                protocol_mode="gemini_native",
+                endpoint_uri=endpoint_uri,
+                protocol_mode=protocol_mode,
+                provider_slug=provider_slug,
+                api_key=api_key,
             )
-
-    def net_error_handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("Gemini connect failed")
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(net_error_handler)) as client:
-        with pytest.raises(ModelDiscoveryNetworkError):
-            await discover_models_from_provider(
-                http_client=client,
-                endpoint_uri="https://generativelanguage.googleapis.com",
-                protocol_mode="gemini_native",
-            )
-
-    def h404(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(404, json={"error": "Not found"})
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(h404)) as client:
-        with pytest.raises(ModelDiscoveryEndpointNotFoundError):
-            await discover_models_from_provider(
-                http_client=client,
-                endpoint_uri="https://generativelanguage.googleapis.com",
-                protocol_mode="gemini_native",
-            )
-
-    def h500(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(500, json={"error": "Server error"})
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(h500)) as client:
-        with pytest.raises(ModelDiscoveryNetworkError):
-            await discover_models_from_provider(
-                http_client=client,
-                endpoint_uri="https://generativelanguage.googleapis.com",
-                protocol_mode="gemini_native",
-            )
-
-
-@pytest.mark.asyncio
-async def test_discover_anthropic_errors_and_timeouts() -> None:
-    def timeout_handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ReadTimeout("Anthropic timeout")
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(timeout_handler)) as client:
-        with pytest.raises(ModelDiscoveryNetworkError):
-            await discover_models_from_provider(
-                http_client=client,
-                endpoint_uri="https://api.anthropic.com",
-                protocol_mode="anthropic_messages",
-            )
-
-    def net_error_handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("Anthropic connect failed")
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(net_error_handler)) as client:
-        with pytest.raises(ModelDiscoveryNetworkError):
-            await discover_models_from_provider(
-                http_client=client,
-                endpoint_uri="https://api.anthropic.com",
-                protocol_mode="anthropic_messages",
-            )
-
-    def h404(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(404, json={"error": "Not found"})
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(h404)) as client:
-        with pytest.raises(ModelDiscoveryEndpointNotFoundError):
-            await discover_models_from_provider(
-                http_client=client,
-                endpoint_uri="https://api.anthropic.com",
-                protocol_mode="anthropic_messages",
-            )
-
-    def h500(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(500, json={"error": "Internal error"})
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(h500)) as client:
-        with pytest.raises(ModelDiscoveryNetworkError):
-            await discover_models_from_provider(
-                http_client=client,
-                endpoint_uri="https://api.anthropic.com",
-                protocol_mode="anthropic_messages",
-            )
-
-
-@pytest.mark.asyncio
-async def test_discover_openai_errors_and_ollama_fallback_failure() -> None:
-    def net_error_handler(request: httpx.Request) -> httpx.Response:
-        raise httpx.ConnectError("Connect error")
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(net_error_handler)) as client:
-        with pytest.raises(ModelDiscoveryNetworkError):
-            await discover_models_from_provider(
-                http_client=client,
-                endpoint_uri="https://api.mistral.ai",
-                protocol_mode="openai_compatible",
-            )
-
-    def h500(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(500, json={"error": "Server error"})
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(h500)) as client:
-        with pytest.raises(ModelDiscoveryNetworkError):
-            await discover_models_from_provider(
-                http_client=client,
-                endpoint_uri="https://api.mistral.ai",
-                protocol_mode="openai_compatible",
-            )
-
-    # 404 on /v1/models with ollama provider slug, and /api/tags also fails
-    def ollama_fail_handler(request: httpx.Request) -> httpx.Response:
-        return httpx.Response(404, json={"error": "Not found"})
-
-    async with httpx.AsyncClient(transport=httpx.MockTransport(ollama_fail_handler)) as client:
-        with pytest.raises(ModelDiscoveryEndpointNotFoundError):
-            await discover_models_from_provider(
-                http_client=client,
-                endpoint_uri="http://localhost:11434/v1",
-                protocol_mode="openai_compatible",
-                provider_slug="local-ollama",
-            )
+        assert exc_info.value.http_status == expected_status  # type: ignore[attr-defined]
+        assert exc_info.value.error_code == expected_code  # type: ignore[attr-defined]

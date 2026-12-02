@@ -8,6 +8,9 @@ Zero-dollar ($0) deterministic evaluation benchmark testing:
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from typing import Any
 from unittest.mock import AsyncMock, patch
 
 import pytest
@@ -17,173 +20,106 @@ from orcia_core.audit_finops.cognitive_impact_service import (
 )
 
 
+@contextmanager
+def _patch_cognitive_sql(
+    overview: dict[str, Any],
+    workflows: list[dict[str, Any]],
+) -> Iterator[None]:
+    with (
+        patch(
+            "orcia_core.audit_finops.cognitive_impact_service.fetch_cognitive_mastery_overview_sql",
+            new_callable=AsyncMock,
+            return_value=overview,
+        ),
+        patch(
+            "orcia_core.audit_finops.cognitive_impact_service.fetch_workflow_cognitive_breakdown_sql",
+            new_callable=AsyncMock,
+            return_value=workflows,
+        ),
+    ):
+        yield
+
+
 @pytest.mark.asyncio
-async def test_eval_rubber_stamping_fatigue_golden_dataset() -> None:
+@pytest.mark.parametrize(
+    ("idx", "h_gates", "passes", "quicks", "median_ms", "comments", "expected_rec"),
+    [
+        (0, 20, 20, 20, 3200, 0, "SWITCH_TO_RISK_OR_SAMPLING"),
+        (1, 15, 15, 14, 4500, 0, "SWITCH_TO_RISK_OR_SAMPLING"),
+        (2, 8, 8, 8, 8000, 0, "SWITCH_TO_RISK_OR_SAMPLING"),
+    ],
+)
+async def test_eval_rubber_stamping_fatigue_golden_dataset(
+    idx: int,
+    h_gates: int,
+    passes: int,
+    quicks: int,
+    median_ms: int,
+    comments: int,
+    expected_rec: str,
+) -> None:
     """Eval Benchmark: Verify 100% precision on detecting reviewer fatigue scenarios."""
     service = CognitiveImpactService(engine=None)
-
-    golden_scenarios = [
-        # (h_gates, passes, quicks, median_ms, comments, expected_rec_type)
-        (20, 20, 20, 3200, 0, "SWITCH_TO_RISK_OR_SAMPLING"),
-        (15, 15, 14, 4500, 0, "SWITCH_TO_RISK_OR_SAMPLING"),
-        (8, 8, 8, 8000, 0, "SWITCH_TO_RISK_OR_SAMPLING"),
-    ]
-
-    for idx, (h_gates, passes, quicks, median_ms, comments, expected_rec) in enumerate(
-        golden_scenarios
-    ):
-        mock_wf = [
-            {
-                "workflow_id": f"wf-golden-{idx}",
-                "workflow_title": f"Processus Dore {idx}",
-                "workflow_uri": f"orcia://workflows/golden-{idx}",
-                "criticality": "STANDARD",
-                "total_gates_evaluated": h_gates,
-                "human_gates_count": h_gates,
-                "human_passes_count": passes,
-                "quick_passes_count": quicks,
-                "median_review_duration_ms": median_ms,
-                "findings_or_comments_count": comments,
-                "uncovered_drift_count": 0,
-                "review_ms": passes * median_ms,
-                "challenge_ms": 0,
-            }
-        ]
-
-        with (
-            patch(
-                "orcia_core.audit_finops.cognitive_impact_service.fetch_cognitive_mastery_overview_sql",
-                new_callable=AsyncMock,
-            ) as mock_ov,
-            patch(
-                "orcia_core.audit_finops.cognitive_impact_service.fetch_workflow_cognitive_breakdown_sql",
-                new_callable=AsyncMock,
-            ) as mock_breakdown,
-        ):
-            mock_ov.return_value = {
-                "active_framing_ms": 10_000,
-                "review_ms": passes * median_ms,
-                "total_human_ms": 10_000 + (passes * median_ms),
-                "human_approvals_count": passes,
-                "quick_pass_approvals_count": quicks,
-                "total_arch_evaluations_count": passes,
-                "uncovered_deviations_count": 0,
-            }
-            mock_breakdown.return_value = mock_wf
-
-            dash = await service.get_dashboard()
-            assert len(dash.recommendations) == 1
-            assert dash.recommendations[0].recommendation_type == expected_rec
-            assert dash.quick_pass_alert is True
-
-
-@pytest.mark.asyncio
-async def test_eval_critical_workflow_demands_anchoring_reinforcement() -> None:
-    """Eval Benchmark: High-criticality processes recommend anchor strengthening."""
-    service = CognitiveImpactService(engine=None)
-
     mock_wf = [
         {
-            "workflow_id": "wf-critical-proc",
-            "workflow_title": "Transfert de Fonds Interbancaire",
-            "workflow_uri": "orcia://workflows/swift-transfer",
-            "criticality": "HIGH_CRITICAL",
-            "total_gates_evaluated": 12,
-            "human_gates_count": 12,
-            "human_passes_count": 12,
-            "quick_passes_count": 10,
-            "median_review_duration_ms": 5200,
-            "findings_or_comments_count": 0,
+            "workflow_id": f"wf-golden-{idx}",
+            "workflow_title": f"Processus Dore {idx}",
+            "workflow_uri": f"orcia://workflows/golden-{idx}",
+            "criticality": "STANDARD",
+            "total_gates_evaluated": h_gates,
+            "human_gates_count": h_gates,
+            "human_passes_count": passes,
+            "quick_passes_count": quicks,
+            "median_review_duration_ms": median_ms,
+            "findings_or_comments_count": comments,
             "uncovered_drift_count": 0,
-            "review_ms": 62400,
+            "review_ms": passes * median_ms,
             "challenge_ms": 0,
         }
     ]
-
-    with (
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_cognitive_mastery_overview_sql",
-            new_callable=AsyncMock,
-        ) as mock_ov,
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_workflow_cognitive_breakdown_sql",
-            new_callable=AsyncMock,
-        ) as mock_breakdown,
-    ):
-        mock_ov.return_value = {
-            "active_framing_ms": 20_000,
-            "review_ms": 62400,
-            "total_human_ms": 82400,
-            "human_approvals_count": 12,
-            "quick_pass_approvals_count": 10,
-            "total_arch_evaluations_count": 12,
-            "uncovered_deviations_count": 0,
-        }
-        mock_breakdown.return_value = mock_wf
-
+    overview = {
+        "active_framing_ms": 10_000,
+        "review_ms": passes * median_ms,
+        "total_human_ms": 10_000 + (passes * median_ms),
+        "human_approvals_count": passes,
+        "quick_pass_approvals_count": quicks,
+        "total_arch_evaluations_count": passes,
+        "uncovered_deviations_count": 0,
+    }
+    with _patch_cognitive_sql(overview, mock_wf):
         dash = await service.get_dashboard()
         assert len(dash.recommendations) == 1
-        rec = dash.recommendations[0]
-        assert rec.recommendation_type == "STRENGTHEN_HUMAN_ANCHORS"
-        assert rec.suggested_policy == "STRENGTHEN_ANCHORS"
-        assert "renforcement" in rec.title.lower()
+        assert dash.recommendations[0].recommendation_type == expected_rec
+        assert dash.quick_pass_alert is True
 
 
 @pytest.mark.asyncio
-async def test_eval_architecture_drift_waiver_differentiation() -> None:
+@pytest.mark.parametrize(
+    ("uncovered_count", "expected_index", "expected_alert"),
+    [
+        (2, 0.20, True),
+        (0, 0.00, False),
+    ],
+    ids=["uncovered_drift", "waiver_covered_clean"],
+)
+async def test_eval_architecture_drift_waiver_differentiation(
+    uncovered_count: int,
+    expected_index: float,
+    expected_alert: bool,
+) -> None:
     """Eval Benchmark: Architecture drift alerts with 100% precision when waivers absent."""
     service = CognitiveImpactService(engine=None)
-
-    # 1. Uncovered drift: 2 deviations / 10 evaluations -> alert
-    with (
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_cognitive_mastery_overview_sql",
-            new_callable=AsyncMock,
-        ) as mock_ov,
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_workflow_cognitive_breakdown_sql",
-            new_callable=AsyncMock,
-        ) as mock_breakdown,
-    ):
-        mock_ov.return_value = {
-            "active_framing_ms": 50_000,
-            "review_ms": 50_000,
-            "total_human_ms": 100_000,
-            "human_approvals_count": 10,
-            "quick_pass_approvals_count": 0,
-            "total_arch_evaluations_count": 10,
-            "uncovered_deviations_count": 2,
-        }
-        mock_breakdown.return_value = []
-
+    overview = {
+        "active_framing_ms": 50_000,
+        "review_ms": 50_000,
+        "total_human_ms": 100_000,
+        "human_approvals_count": 10,
+        "quick_pass_approvals_count": 0,
+        "total_arch_evaluations_count": 10,
+        "uncovered_deviations_count": uncovered_count,
+    }
+    with _patch_cognitive_sql(overview, []):
         dash = await service.get_dashboard()
-        assert dash.uncovered_deviations_count == 2
-        assert dash.architecture_deviation_index == 0.20
-        assert dash.architecture_deviation_alert is True
-
-    # 2. Covered drift: all deviations covered by waivers -> 0 uncovered -> clean
-    with (
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_cognitive_mastery_overview_sql",
-            new_callable=AsyncMock,
-        ) as mock_ov,
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_workflow_cognitive_breakdown_sql",
-            new_callable=AsyncMock,
-        ) as mock_breakdown,
-    ):
-        mock_ov.return_value = {
-            "active_framing_ms": 50_000,
-            "review_ms": 50_000,
-            "total_human_ms": 100_000,
-            "human_approvals_count": 10,
-            "quick_pass_approvals_count": 0,
-            "total_arch_evaluations_count": 10,
-            "uncovered_deviations_count": 0,
-        }
-        mock_breakdown.return_value = []
-
-        dash = await service.get_dashboard()
-        assert dash.uncovered_deviations_count == 0
-        assert dash.architecture_deviation_index == 0.00
-        assert dash.architecture_deviation_alert is False
+        assert dash.uncovered_deviations_count == uncovered_count
+        assert dash.architecture_deviation_index == expected_index
+        assert dash.architecture_deviation_alert is expected_alert

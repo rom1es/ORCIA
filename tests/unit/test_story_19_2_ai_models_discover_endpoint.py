@@ -182,63 +182,65 @@ def test_discover_models_rejects_read_only_observer(test_app) -> None:
     assert resp_get.json()["error_code"] == "ERR_OBSERVER_MODE_READ_ONLY"
 
 
-def test_discover_models_rejects_ssrf_url(test_app) -> None:
+@pytest.mark.parametrize(
+    ("payload", "expected_status", "expected_code", "expected_title_substr"),
+    [
+        (
+            {
+                "endpoint_uri": "http://169.254.169.254/latest",
+                "protocol_mode": "openai_compatible",
+            },
+            422,
+            "ERR_UNSAFE_LLM_ENDPOINT_URL",
+            None,
+        ),
+        (
+            {
+                "endpoint_uri": "https://api.openai.com/v1",
+                "protocol_mode": "openai_compatible",
+                "api_key": "sk-invalid",  # pragma: allowlist secret
+            },
+            401,
+            "ERR_MODEL_DISCOVERY_AUTH_FAILED",
+            "authenti",
+        ),
+        (
+            {
+                "endpoint_uri": "https://nonexistent.example.org/v1",
+                "protocol_mode": "openai_compatible",
+                "provider_slug": "custom",
+            },
+            404,
+            "ERR_MODEL_DISCOVERY_NOT_SUPPORTED",
+            None,
+        ),
+        (
+            {
+                "endpoint_uri": "https://timeout.example.org/v1",
+                "protocol_mode": "openai_compatible",
+            },
+            502,
+            "ERR_MODEL_DISCOVERY_NETWORK_ERROR",
+            None,
+        ),
+    ],
+    ids=["ssrf_422", "auth_401", "not_found_404", "network_timeout_502"],
+)
+def test_discover_models_error_rfc9457(
+    test_app,
+    payload: dict[str, str],
+    expected_status: int,
+    expected_code: str,
+    expected_title_substr: str | None,
+) -> None:
     client = TestClient(test_app)
     resp = client.post(
         "/api/v1/settings/ai-models/discover",
         headers=ADMIN_HEADERS,
-        json={
-            "endpoint_uri": "http://169.254.169.254/latest",
-            "protocol_mode": "openai_compatible",
-        },
+        json=payload,
     )
-    assert resp.status_code == 422
-    assert resp.json()["error_code"] == "ERR_UNSAFE_LLM_ENDPOINT_URL"
-
-
-def test_discover_models_auth_failure_rfc9457(test_app) -> None:
-    client = TestClient(test_app)
-    resp = client.post(
-        "/api/v1/settings/ai-models/discover",
-        headers=ADMIN_HEADERS,
-        json={
-            "endpoint_uri": "https://api.openai.com/v1",
-            "protocol_mode": "openai_compatible",
-            "api_key": "sk-invalid",  # pragma: allowlist secret
-        },
-    )
-    assert resp.status_code == 401
-    payload = resp.json()
-    assert payload["error_code"] == "ERR_MODEL_DISCOVERY_AUTH_FAILED"
-    assert "Authentification" in payload["title"] or "authentication" in payload["title"].lower()
-
-
-def test_discover_models_404_not_supported_rfc9457(test_app) -> None:
-    client = TestClient(test_app)
-    resp = client.post(
-        "/api/v1/settings/ai-models/discover",
-        headers=ADMIN_HEADERS,
-        json={
-            "endpoint_uri": "https://nonexistent.example.org/v1",
-            "protocol_mode": "openai_compatible",
-            "provider_slug": "custom",
-        },
-    )
-    assert resp.status_code == 404
-    payload = resp.json()
-    assert payload["error_code"] == "ERR_MODEL_DISCOVERY_NOT_SUPPORTED"
-
-
-def test_discover_models_network_timeout_rfc9457(test_app) -> None:
-    client = TestClient(test_app)
-    resp = client.post(
-        "/api/v1/settings/ai-models/discover",
-        headers=ADMIN_HEADERS,
-        json={
-            "endpoint_uri": "https://timeout.example.org/v1",
-            "protocol_mode": "openai_compatible",
-        },
-    )
-    assert resp.status_code == 502
-    payload = resp.json()
-    assert payload["error_code"] == "ERR_MODEL_DISCOVERY_NETWORK_ERROR"
+    assert resp.status_code == expected_status
+    body = resp.json()
+    assert body["error_code"] == expected_code
+    if expected_title_substr is not None:
+        assert expected_title_substr in body["title"].lower()

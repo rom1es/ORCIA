@@ -11,6 +11,8 @@ Tests (`FR-27`, `SM-C1`, `SM-C2`, `SM-C3`, `AD-17 Layer 1a`):
 
 from __future__ import annotations
 
+from collections.abc import Iterator
+from contextlib import contextmanager
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -20,6 +22,26 @@ from orcia_core.audit_finops.cognitive_impact_service import (
     CognitiveImpactService,
 )
 from orcia_kernel.errors import ResourceNotFoundError
+
+
+@contextmanager
+def _patch_cognitive_sql(
+    overview: dict[str, Any],
+    workflows: list[dict[str, Any]],
+) -> Iterator[None]:
+    with (
+        patch(
+            "orcia_core.audit_finops.cognitive_impact_service.fetch_cognitive_mastery_overview_sql",
+            new_callable=AsyncMock,
+            return_value=overview,
+        ),
+        patch(
+            "orcia_core.audit_finops.cognitive_impact_service.fetch_workflow_cognitive_breakdown_sql",
+            new_callable=AsyncMock,
+            return_value=workflows,
+        ),
+    ):
+        yield
 
 
 @pytest.mark.asyncio
@@ -39,151 +61,66 @@ async def test_cognitive_mastery_empty_baseline() -> None:
 
 
 @pytest.mark.asyncio
-async def test_active_framing_ratio_healthy_and_alert() -> None:
+@pytest.mark.parametrize(
+    ("framing_ms", "review_ms", "expected_ratio", "expected_alert"),
+    [
+        (60_000, 40_000, 0.60, False),
+        (20_000, 80_000, 0.20, True),
+    ],
+    ids=["healthy_60pct", "alert_20pct"],
+)
+async def test_active_framing_ratio_healthy_and_alert(
+    framing_ms: int,
+    review_ms: int,
+    expected_ratio: float,
+    expected_alert: bool,
+) -> None:
     """Active framing ratio triggers amber alert when < 40%."""
     service = CognitiveImpactService(engine=None)
-
-    # 1. Healthy: 60s framing vs 40s review -> 60/100 = 60% (>= 40%)
-    with (
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_cognitive_mastery_overview_sql",
-            new_callable=AsyncMock,
-        ) as mock_ov,
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_workflow_cognitive_breakdown_sql",
-            new_callable=AsyncMock,
-        ) as mock_wf,
-    ):
-        mock_ov.return_value = {
-            "active_framing_ms": 60_000,
-            "review_ms": 40_000,
-            "total_human_ms": 100_000,
-            "human_approvals_count": 10,
-            "quick_pass_approvals_count": 0,
-            "total_arch_evaluations_count": 10,
-            "uncovered_deviations_count": 0,
-        }
-        mock_wf.return_value = []
-
+    overview = {
+        "active_framing_ms": framing_ms,
+        "review_ms": review_ms,
+        "total_human_ms": framing_ms + review_ms,
+        "human_approvals_count": 10,
+        "quick_pass_approvals_count": 0,
+        "total_arch_evaluations_count": 10,
+        "uncovered_deviations_count": 0,
+    }
+    with _patch_cognitive_sql(overview, []):
         dash = await service.get_dashboard()
-        assert dash.active_framing_ratio == 0.60
-        assert not dash.active_framing_alert
-
-    # 2. Alert: 20s framing vs 80s review -> 20/100 = 20% (< 40%)
-    with (
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_cognitive_mastery_overview_sql",
-            new_callable=AsyncMock,
-        ) as mock_ov,
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_workflow_cognitive_breakdown_sql",
-            new_callable=AsyncMock,
-        ) as mock_wf,
-    ):
-        mock_ov.return_value = {
-            "active_framing_ms": 20_000,
-            "review_ms": 80_000,
-            "total_human_ms": 100_000,
-            "human_approvals_count": 10,
-            "quick_pass_approvals_count": 0,
-            "total_arch_evaluations_count": 10,
-            "uncovered_deviations_count": 0,
-        }
-        mock_wf.return_value = []
-
-        dash = await service.get_dashboard()
-        assert dash.active_framing_ratio == 0.20
-        assert dash.active_framing_alert
+        assert dash.active_framing_ratio == expected_ratio
+        assert dash.active_framing_alert is expected_alert
 
 
 @pytest.mark.asyncio
-async def test_quick_pass_rate_healthy_and_alert() -> None:
+@pytest.mark.parametrize(
+    ("quick_passes", "expected_rate", "expected_alert"),
+    [
+        (1, 0.01, False),
+        (6, 0.06, True),
+    ],
+    ids=["healthy_1pct", "alert_6pct"],
+)
+async def test_quick_pass_rate_healthy_and_alert(
+    quick_passes: int,
+    expected_rate: float,
+    expected_alert: bool,
+) -> None:
     """Quick-pass approval rate triggers red alert when >= 5%."""
     service = CognitiveImpactService(engine=None)
-
-    # 1. Healthy: 1 quick pass out of 100 approvals -> 1% (< 5%)
-    with (
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_cognitive_mastery_overview_sql",
-            new_callable=AsyncMock,
-        ) as mock_ov,
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_workflow_cognitive_breakdown_sql",
-            new_callable=AsyncMock,
-        ) as mock_wf,
-    ):
-        mock_ov.return_value = {
-            "active_framing_ms": 50_000,
-            "review_ms": 50_000,
-            "total_human_ms": 100_000,
-            "human_approvals_count": 100,
-            "quick_pass_approvals_count": 1,
-            "total_arch_evaluations_count": 50,
-            "uncovered_deviations_count": 0,
-        }
-        mock_wf.return_value = []
-
+    overview = {
+        "active_framing_ms": 50_000,
+        "review_ms": 50_000,
+        "total_human_ms": 100_000,
+        "human_approvals_count": 100,
+        "quick_pass_approvals_count": quick_passes,
+        "total_arch_evaluations_count": 50,
+        "uncovered_deviations_count": 0,
+    }
+    with _patch_cognitive_sql(overview, []):
         dash = await service.get_dashboard()
-        assert dash.quick_pass_rate == 0.01
-        assert not dash.quick_pass_alert
-
-    # 2. Alert: 6 quick passes out of 100 approvals -> 6% (>= 5%)
-    with (
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_cognitive_mastery_overview_sql",
-            new_callable=AsyncMock,
-        ) as mock_ov,
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_workflow_cognitive_breakdown_sql",
-            new_callable=AsyncMock,
-        ) as mock_wf,
-    ):
-        mock_ov.return_value = {
-            "active_framing_ms": 50_000,
-            "review_ms": 50_000,
-            "total_human_ms": 100_000,
-            "human_approvals_count": 100,
-            "quick_pass_approvals_count": 6,
-            "total_arch_evaluations_count": 50,
-            "uncovered_deviations_count": 0,
-        }
-        mock_wf.return_value = []
-
-        dash = await service.get_dashboard()
-        assert dash.quick_pass_rate == 0.06
-        assert dash.quick_pass_alert
-
-
-@pytest.mark.asyncio
-async def test_architecture_deviation_and_reversibility_index() -> None:
-    """Architecture deviation index alerts whenever uncovered deviations > 0."""
-    service = CognitiveImpactService(engine=None)
-
-    with (
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_cognitive_mastery_overview_sql",
-            new_callable=AsyncMock,
-        ) as mock_ov,
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_workflow_cognitive_breakdown_sql",
-            new_callable=AsyncMock,
-        ) as mock_wf,
-    ):
-        mock_ov.return_value = {
-            "active_framing_ms": 50_000,
-            "review_ms": 50_000,
-            "total_human_ms": 100_000,
-            "human_approvals_count": 50,
-            "quick_pass_approvals_count": 0,
-            "total_arch_evaluations_count": 20,
-            "uncovered_deviations_count": 2,
-        }
-        mock_wf.return_value = []
-
-        dash = await service.get_dashboard()
-        assert dash.architecture_deviation_index == 0.10
-        assert dash.architecture_deviation_alert
-        assert dash.uncovered_deviations_count == 2
+        assert dash.quick_pass_rate == expected_rate
+        assert dash.quick_pass_alert is expected_alert
 
 
 @pytest.mark.asyncio
@@ -222,28 +159,16 @@ async def test_governance_analyzer_generates_recommendations() -> None:
         _make_wf("wf-crit-2", "Paiement Bancaire", "HIGH_CRITICAL", 10, 10, 6, 5000, 0),
         _make_wf("wf-healthy-3", "Analyse Fiscale", "STANDARD", 10, 10, 0, 45000, 5),
     ]
-
-    with (
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_cognitive_mastery_overview_sql",
-            new_callable=AsyncMock,
-        ) as mock_ov,
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_workflow_cognitive_breakdown_sql",
-            new_callable=AsyncMock,
-        ) as mock_wf,
-    ):
-        mock_ov.return_value = {
-            "active_framing_ms": 100_000,
-            "review_ms": 100_000,
-            "total_human_ms": 200_000,
-            "human_approvals_count": 30,
-            "quick_pass_approvals_count": 14,
-            "total_arch_evaluations_count": 30,
-            "uncovered_deviations_count": 0,
-        }
-        mock_wf.return_value = mock_wf_data
-
+    overview = {
+        "active_framing_ms": 100_000,
+        "review_ms": 100_000,
+        "total_human_ms": 200_000,
+        "human_approvals_count": 30,
+        "quick_pass_approvals_count": 14,
+        "total_arch_evaluations_count": 30,
+        "uncovered_deviations_count": 0,
+    }
+    with _patch_cognitive_sql(overview, mock_wf_data):
         dash = await service.get_dashboard()
         assert len(dash.recommendations) == 2
 
@@ -297,28 +222,16 @@ async def test_dashboard_properties_aliases_and_apply_existing_rec() -> None:
             "challenge_ms": 0,
         }
     ]
-
-    with (
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_cognitive_mastery_overview_sql",
-            new_callable=AsyncMock,
-        ) as mock_ov,
-        patch(
-            "orcia_core.audit_finops.cognitive_impact_service.fetch_workflow_cognitive_breakdown_sql",
-            new_callable=AsyncMock,
-        ) as mock_breakdown,
-    ):
-        mock_ov.return_value = {
-            "active_framing_ms": 10_000,
-            "review_ms": 12_000,
-            "total_human_ms": 22_000,
-            "human_approvals_count": 6,
-            "quick_pass_approvals_count": 6,
-            "total_arch_evaluations_count": 6,
-            "uncovered_deviations_count": 1,
-        }
-        mock_breakdown.return_value = mock_wf
-
+    overview = {
+        "active_framing_ms": 10_000,
+        "review_ms": 12_000,
+        "total_human_ms": 22_000,
+        "human_approvals_count": 6,
+        "quick_pass_approvals_count": 6,
+        "total_arch_evaluations_count": 6,
+        "uncovered_deviations_count": 1,
+    }
+    with _patch_cognitive_sql(overview, mock_wf):
         dash = await service.get_dashboard()
         # Test property aliases
         assert dash.rubber_stamping_rate == dash.quick_pass_rate

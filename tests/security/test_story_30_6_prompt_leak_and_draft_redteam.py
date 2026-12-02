@@ -83,7 +83,9 @@ def test_redteam_draft_agent_cannot_be_invoked_or_exposed_bilingual(
         json={"mcp_exposed": True},
     )
     assert mcp_resp.status_code == 422
-    assert mcp_resp.json()["error_code"] == "ERR_DRAFT_AGENT_LIFECYCLE_BLOCKED"
+    mcp_body = mcp_resp.json()
+    assert mcp_body["error_code"] == "ERR_DRAFT_AGENT_LIFECYCLE_BLOCKED"
+    assert "DRAFT" in mcp_body["detail"]
 
     mention_resp = draft_redteam_client.post(
         "/api/v1/assistant/turns?persona_key=marc",
