@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 46,
-    "techLeadReportsCount": 290,
+    "techLeadReportsCount": 292,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 65,
@@ -570,6 +570,20 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-01",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-01-story-34-6a2-wave1-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 34.6a2 (Tier-1 Coverage & Mutation: Destructive Ops, Isolation & orcia-core mutmut Setup)"
+    },
+    {
+      "date": "2026-12-01",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-01-story-34-6a1-wave1-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 34.6a1: Tier-1 Coverage & Mutation — Auth, OIDC, 2FA & PG IAM"
+    },
     {
       "date": "2026-12-01",
       "phaseOrStory": "Ad-hoc",
