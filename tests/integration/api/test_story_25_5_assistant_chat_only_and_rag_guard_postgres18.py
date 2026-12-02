@@ -2,7 +2,7 @@
 
 Uses the real Composition Root (`create_app()` + `app.router.lifespan_context(app)`)
 with zero `dependency_overrides` and zero manual `app.state.*` injection against
-ephemeral `pgvector/pgvector:pg18` + `redis:7.4.2-alpine` containers.
+the worker-isolated `SharedIntegrationTopology` (PG18 + Redis 7.4).
 
 Verifies:
 1. With `1` active `chat` model and `0` `embedding` model in PG18:
@@ -18,13 +18,8 @@ Verifies:
 
 from __future__ import annotations
 
-import os
-import subprocess
-import sys
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from pathlib import Path
-from urllib.parse import quote_plus
 from uuid import UUID
 
 import pytest
@@ -32,68 +27,19 @@ import pytest_asyncio
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
-
-try:
-    from testcontainers.community.postgres import PostgresContainer
-except ImportError:
-    from testcontainers.postgres import PostgresContainer
-try:
-    from testcontainers.community.redis import RedisContainer
-except ImportError:
-    from testcontainers.redis import RedisContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 from orcia_api.main import create_app
-
-REPO_ROOT = Path(__file__).resolve().parents[3]
-DB_NAME = "orcia_story_25_5"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_story_25_5_pw"  # pragma: allowlist secret
-
-
-@pytest.fixture(scope="module")
-def pg_and_redis_urls() -> Iterator[tuple[str, str]]:
-    with (
-        PostgresContainer(
-            "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-        ) as pg,
-        RedisContainer("redis:7.4.2-alpine") as redis_c,
-    ):
-        pg_url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        redis_url = f"redis://127.0.0.1:{redis_c.get_exposed_port(6379)}/0"
-        env = {
-            "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
-            "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
-            "DATABASE_URL": pg_url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        alembic_bin = str(Path(sys.executable).with_name("alembic"))
-        res = subprocess.run(
-            [alembic_bin, "-c", "infra/migrations/alembic.ini", "upgrade", "head"],
-            cwd=REPO_ROOT,
-            env=env,
-            capture_output=True,
-            text=True,
-        )
-        if res.returncode != 0:
-            raise RuntimeError(f"Alembic upgrade head failed:\n{res.stdout}\n{res.stderr}")
-        yield pg_url, redis_url
 
 
 @pytest_asyncio.fixture
 async def real_lifespan_client_factory(
-    pg_and_redis_urls: tuple[str, str], monkeypatch: pytest.MonkeyPatch
+    isolated_worker_pg18_env: SharedIntegrationTopology,
+    monkeypatch: pytest.MonkeyPatch,
 ):  # type: ignore[no-untyped-def]
-    pg_url, redis_url = pg_and_redis_urls
-    monkeypatch.setenv("DATABASE_URL", pg_url)
-    monkeypatch.setenv("REDIS_URL", redis_url)
-    monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
+    pg_url = isolated_worker_pg18_env.async_database_url
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "0")
     monkeypatch.setenv("ORCIA_FORCE_REAL_RUNTIME", "1")
-    monkeypatch.setenv("ORCIA_ENABLE_PG_SESSION_MAKER", "1")
-    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-story-25-5-jwt-secret-0001")
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", "orcia-story-25-5-vault-key-0001")
 

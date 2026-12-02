@@ -5,60 +5,16 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import json
-import os
-import subprocess
-from collections.abc import Iterator
-from pathlib import Path
 from typing import Any
-from urllib.parse import quote_plus
 
 import pytest
 import redis.asyncio as aioredis
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
-from testcontainers.core.container import DockerContainer
-from testcontainers.core.waiting_utils import wait_for_logs
-from testcontainers.postgres import PostgresContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 from orcia_api.main import create_app
-
-os.environ["TESTCONTAINERS_RYUK_DISABLED"] = "true"
-
-REPO_ROOT = Path(__file__).resolve().parents[3]
-DB_NAME = "orcia_story_26_3"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_26_3_pw"  # pragma: allowlist secret
-
-
-@pytest.fixture(scope="module")
-def pg18_and_redis74() -> Iterator[tuple[str, str]]:
-    """Spin up real ephemeral PostgreSQL 18 (`pgvector:pg18`) and Redis 7.4 containers."""
-    pg_container = PostgresContainer(
-        "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-    )
-    redis_container = DockerContainer("redis:7.4.2-alpine").with_exposed_ports(6379)
-
-    with pg_container as pg, redis_container as rc:
-        wait_for_logs(rc, "Ready to accept connections", timeout=20)
-        pg_url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        redis_url = f"redis://127.0.0.1:{rc.get_exposed_port(6379)}/0"
-        env = {
-            "PATH": "/usr/bin:/bin",
-            "DATABASE_URL": pg_url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        subprocess.run(
-            [str(REPO_ROOT / ".venv" / "bin" / "alembic"), "-c", "infra/migrations/alembic.ini"]
-            + ["upgrade", "head"],
-            cwd=REPO_ROOT,
-            env=env,
-            check=True,
-        )
-        yield pg_url, redis_url
 
 
 def _parse_sse_frames(raw_text: str) -> list[dict[str, Any]]:
@@ -83,20 +39,17 @@ def _parse_sse_frames(raw_text: str) -> list[dict[str, Any]]:
 
 @pytest.mark.asyncio
 async def test_two_instances_redis_cursor_replay_cross_worker_stop_and_liveness_pg18(
-    pg18_and_redis74: tuple[str, str],
+    isolated_worker_pg18_env: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify 2 `create_app()` instances sharing real PG18 + Redis 7.4 for cursor, stop & crash."""
-    pg_url, redis_url = pg18_and_redis74
-    monkeypatch.setenv("DATABASE_URL", pg_url)
-    monkeypatch.setenv("REDIS_URL", redis_url)
-    monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
+    pg_url = isolated_worker_pg18_env.async_database_url
+    redis_url = isolated_worker_pg18_env.redis_url
     monkeypatch.setenv("ORCIA_ENV", "local")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "false")
     monkeypatch.setenv("ORCIA_LLM_ALLOWED_PRIVATE_HOSTS", "127.0.0.1")
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-26-3-jwt-secret-00000001")
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", "orcia-26-3-vault-key-00000001")
-    monkeypatch.setenv("ORCIA_ENABLE_PG_SESSION_MAKER", "1")
     monkeypatch.setenv("ORCIA_ASSISTANT_LIVENESS_TTL_S", "2")
 
     engine = create_async_engine(pg_url)

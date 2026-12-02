@@ -9,16 +9,11 @@ Verifies without dependency_overrides:
 
 from __future__ import annotations
 
-import subprocess
-from collections.abc import Iterator
-from pathlib import Path
-from urllib.parse import quote_plus
-
 import pytest
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
-from testcontainers.postgres import PostgresContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 from orcia_api.main import create_app
 from orcia_core.orchestration._internal.sql_ai_model_mappings import (
@@ -27,49 +22,18 @@ from orcia_core.orchestration._internal.sql_ai_model_mappings import (
 from orcia_core.permissions import SecretInputSpec
 from orcia_kernel.ids import new_uuid7_str
 
-REPO_ROOT = Path(__file__).resolve().parents[3]
-DB_NAME = "orcia_story_26_1"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_26_1_pw"  # pragma: allowlist secret
-
-
-@pytest.fixture(scope="module")
-def database_url() -> Iterator[str]:
-    with PostgresContainer(
-        "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-    ) as pg:
-        url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        env = {
-            "PATH": "/usr/bin:/bin",
-            "DATABASE_URL": url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        subprocess.run(
-            [str(REPO_ROOT / ".venv" / "bin" / "alembic"), "-c", "infra/migrations/alembic.ini"]
-            + ["upgrade", "head"],
-            cwd=REPO_ROOT,
-            env=env,
-            check=True,
-        )
-        yield url
-
 
 @pytest.mark.asyncio
 async def test_pg18_vertical_assistant_scope_guard_resolver_and_setup_state(
-    database_url: str,
+    isolated_worker_pg18_env: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify real PG18 workspace guard (UUID & slug), real scope_id LLM resolution & setup."""
-    monkeypatch.setenv("DATABASE_URL", database_url)
-    monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
+    database_url = isolated_worker_pg18_env.async_database_url
     monkeypatch.setenv("ORCIA_ENV", "e2e")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "false")
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-26-1-jwt-secret-00000001")
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", "orcia-26-1-vault-key-00000001")
-    monkeypatch.setenv("ORCIA_ENABLE_PG_SESSION_MAKER", "1")
 
     engine = create_async_engine(database_url)
     try:
