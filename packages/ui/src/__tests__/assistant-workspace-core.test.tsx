@@ -381,7 +381,7 @@ describe("Mon Assistant — Core Rendering, Progressive Steps & Viewport Layout"
     );
     expect(streamEl.scrollTop).toBe(150);
 
-    // 6. Clicking "↓ Suivre la réponse en direct" re-pins to bottom and jumps to scrollHeight (1400)
+    // 6. Clicking the resume autoscroll button re-pins to bottom and jumps to scrollHeight (1400)
     fireEvent.click(resumeBtn);
     expect(streamEl.getAttribute("data-pinned-to-bottom")).toBe("true");
     expect(streamEl.scrollTop).toBe(1400);

@@ -364,7 +364,7 @@ describe("Mon Assistant — 3-Speed Routing, Citations & Tools Autocomplete", ()
       screen.getByTestId("assistant-user-question-attached-pill").textContent,
     ).toContain("Référentiel Métier & Règles de l'Espace");
 
-    // Opening + menu and clicking '📁 Gérer les dossiers thématiques' closes menus and calls callback
+    // Opening + menu and clicking the manage folders option closes menus and calls callback
     fireEvent.click(screen.getByTestId("assistant-prompt-plus-btn"));
     fireEvent.click(screen.getByTestId("assistant-plus-open-folders-btn"));
     expect(onOpenFolders).toHaveBeenCalledTimes(1);

@@ -361,7 +361,7 @@ describe("4-Zone Direction C Shell — Hybrid Contextual Help & Scroll Isolation
     // Click 'i' for audit-overview (originally at the bottom)
     fireEvent.click(screen.getByTestId("contextual-info-trigger-audit-overview"));
 
-    // 1. audit-overview is now pinned at the very top (index 0) of contextual-help-sections-list with the "Aide ciblée" badge
+    // 1. audit-overview is now pinned at the very top (index 0) of contextual-help-sections-list with the pinned active badge
     expect(sectionsList.children[0]?.getAttribute("data-testid")).toBe(
       "help-section-audit-overview",
     );

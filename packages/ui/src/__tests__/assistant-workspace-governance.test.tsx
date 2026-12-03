@@ -297,7 +297,7 @@ describe("Mon Assistant — Governance, Model Effort Pill & Telemetry", () => {
     expect(screen.getByTestId("assistant-effort-option-balanced").textContent).toContain("Standard");
     expect(screen.getByTestId("assistant-effort-option-deep").textContent).toContain("Approfondi");
 
-    // Sanitized response strips (rôle : PLATFORM_ADMIN) and action buttons have border-0 bg-transparent
+    // Sanitized response strips the role suffix and action buttons have border-0 bg-transparent
     const responseBox = screen.getByTestId("assistant-streamed-response-box");
     expect(responseBox.textContent).not.toContain("PLATFORM_ADMIN");
     expect(screen.getByTestId("assistant-action-like-btn").className).toContain("border-0");
@@ -330,7 +330,7 @@ describe("Mon Assistant — Governance, Model Effort Pill & Telemetry", () => {
     expect(likeBtn.getAttribute("title")).toBe("Bonne réponse");
     expect(dislikeBtn.getAttribute("title")).toBe("Réponse à améliorer");
 
-    // Clicking 👍 shows 'Merci pour votre retour ! · Bonne réponse' and triggers onFeedbackLastTurn("LIKE")
+    // Clicking like shows the feedback thanks banner and triggers onFeedbackLastTurn("LIKE")
     fireEvent.click(likeBtn);
     expect(onFeedbackLastTurn).toHaveBeenCalledWith("LIKE");
     const thanksBanner = screen.getByTestId("assistant-feedback-thanks-banner");
@@ -338,7 +338,7 @@ describe("Mon Assistant — Governance, Model Effort Pill & Telemetry", () => {
     expect(thanksBanner.textContent).toContain("Merci pour votre retour !");
     expect(thanksBanner.textContent).toContain("Bonne réponse");
 
-    // Clicking 👎 switches to DISLIKE ('Merci pour votre retour ! · Réponse à améliorer')
+    // Clicking dislike switches the feedback thanks banner to DISLIKE
     fireEvent.click(dislikeBtn);
     expect(onFeedbackLastTurn).toHaveBeenCalledWith("DISLIKE");
     expect(screen.getByTestId("assistant-feedback-thanks-banner").getAttribute("data-feedback-value")).toBe("DISLIKE");
@@ -382,7 +382,7 @@ describe("Mon Assistant — Governance, Model Effort Pill & Telemetry", () => {
     expect(screen.getByTestId("assistant-prompt-telemetry-item-0").textContent).toContain("Résume la politique DORA");
     expect(screen.getByTestId("assistant-prompt-telemetry-item-0").textContent).toContain("Dossier : Audit DORA 2026");
 
-    // Click 'Inspecter le contexte envoyé au LLM' to reveal the exact assembledSystemPrompt
+    // Click the inspect LLM context toggle to reveal the exact assembledSystemPrompt
     fireEvent.click(screen.getByTestId("assistant-telemetry-toggle-context-0"));
     expect(screen.getByTestId("assistant-telemetry-context-box-0").textContent).toContain(
       "[LAYER_5_ACTIVE_FOLDER_PINNED_NOTES] Vérifier l'article 28 DORA.",

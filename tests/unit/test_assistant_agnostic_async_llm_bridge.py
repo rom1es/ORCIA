@@ -1149,7 +1149,9 @@ async def test_stream_configured_llm_bridge_forwards_budget_tools_and_events(
 
 
 @pytest.mark.asyncio
-async def test_three_speed_step_builders_sse_iterator_and_prompt_facades() -> None:
+async def test_three_speed_step_builders_sse_iterator_and_prompt_facades(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Cover all 3-speed step builders, SSE event iterator, and sync/async prompt facades."""
     cached_miss = CachedAssembledPromptResult(
         cache_key="k1",
@@ -1422,6 +1424,16 @@ async def test_three_speed_step_builders_sse_iterator_and_prompt_facades() -> No
 
     from orcia_core.orchestration.ai_models_errors import ModelToolsUnsupportedError
     from orcia_core.orchestration.errors import TierModelNotConfiguredError
+
+    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
+    assert (
+        await ensure_active_chat_model_if_live(
+            _make_bridge_request(with_tier=False),  # type: ignore[arg-type]
+            requested_tier="medium",
+        )
+        is None
+    )
+    monkeypatch.delenv("ORCIA_USE_CASSETTE_LLM", raising=False)
 
     with pytest.raises(TierModelNotConfiguredError):
         await ensure_active_chat_model_if_live(

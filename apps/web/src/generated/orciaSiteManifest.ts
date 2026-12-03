@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-02",
+  "lastSyncedDate": "2026-12-03",
   "stats": {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 142,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 46,
-    "techLeadReportsCount": 296,
+    "techLeadReportsCount": 298,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -560,6 +560,20 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-03",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-03-story-34-6c-llm-safety-tier1-coverage-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 34.6c: Tier-1 Coverage & Mutation — LLM Safety, Streaming & Prompt Sanitization"
+    },
+    {
+      "date": "2026-12-03",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-03-story-34-5b-ui-test-splits-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 34.5b: Split Monolithic @orcia/ui Test Files Under <= 400 Lines"
+    },
     {
       "date": "2026-12-02",
       "phaseOrStory": "Epic 33 — Story 33.5",

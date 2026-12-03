@@ -304,7 +304,7 @@ describe("Mon Assistant — History, Folders & Streaming Controls", () => {
       "WORKSPACE_OPEN",
     );
 
-    // 1-click Process Bridge (`☍ Lancer un Processus à partir de ce dossier →`)
+    // 1-click Process Bridge launch button
     fireEvent.click(
       screen.getByTestId("assistant-launch-process-from-folder-btn"),
     );
