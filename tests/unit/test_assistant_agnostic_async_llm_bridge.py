@@ -22,15 +22,19 @@ Covers all 8 architectural pillars:
 from __future__ import annotations
 
 import json
+from collections.abc import AsyncIterator
+from types import SimpleNamespace
 from typing import Any
 
 import httpx
 import pytest
 from fastapi.testclient import TestClient
 from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
+from tests.unit.fakes.in_memory_assistant_governance import InMemoryAssistantGovernanceStore
 
 import orcia_core.bootstrap as bm
 from orcia_api.main import app
+from orcia_api.routers import _assistant_llm_stream_bridge as stream_bridge
 from orcia_api.routers.assistant_llm_bridge import (
     ResolvedLiveLlmEndpoint,
     build_assistant_system_instructions,
@@ -39,10 +43,39 @@ from orcia_api.routers.assistant_llm_bridge import (
     build_provider_request_body,
     build_workspace_tools_schema,
     detect_adaptive_thinking_steps_for_question,
+    ensure_active_chat_model_if_live,
     extract_thinking_and_clean_content,
+    invoke_configured_llm_for_assistant_turn,
     is_safe_llm_endpoint_url,
     normalize_chat_completions_url,
+    resolve_5_layers_and_ontology_from_request,
+    resolve_5_layers_and_ontology_from_request_async,
+    resolve_assembled_system_instructions_for_turn,
+    resolve_assembled_system_instructions_for_turn_async,
+    stream_configured_llm_for_assistant_turn,
 )
+from orcia_api.routers.assistant_llm_prompts import _format_user_governance_and_folder_block
+from orcia_core.agents import GovernedAssistantToolRouter
+from orcia_core.ontology import OntologyGovernanceService, build_seeded_ontology_service
+from orcia_core.orchestration.assistant_governance import AssistantFourLevelGovernanceService
+from orcia_core.orchestration.assistant_three_speed_models import (
+    CachedAssembledPromptResult,
+    ThreeSpeedTurnResult,
+)
+from orcia_core.orchestration.assistant_three_speed_steps import (
+    build_speed_1_turn_result,
+    build_speed_2_turn_result,
+    build_speed_3_turn_result,
+    iter_three_speed_turn_sse_events,
+)
+from orcia_core.permissions import PermissionBrokerService
+from orcia_core.permissions.models import UserIdentity
+from orcia_core.ports.llm_streaming_port import (
+    LlmChatTurnOutcome,
+    LlmStreamDelta,
+    LlmStreamRequest,
+)
+from orcia_core.rag import build_empty_rag_service
 
 
 def test_pillar_8_ssrf_guard_blocks_cloud_metadata_and_allows_enterprise_local() -> None:
@@ -612,3 +645,798 @@ def test_background_turn_continuity_stop_and_feedback_endpoints(
         )
         assert r_stop.status_code == 200
         assert r_stop.json()["workspace_id"] == ws_id
+
+
+class _QueueLlmPort:
+    def __init__(self, outcomes: list[LlmChatTurnOutcome | None]) -> None:
+        self._outcomes = list(outcomes)
+        self.requests: list[LlmStreamRequest] = []
+
+    async def complete_chat(self, req: LlmStreamRequest) -> LlmChatTurnOutcome | None:
+        self.requests.append(req)
+        return self._outcomes.pop(0)
+
+    async def stream_chat_sse(self, req: LlmStreamRequest) -> AsyncIterator[LlmStreamDelta]:
+        if False:
+            yield LlmStreamDelta(event="token_delta")
+
+
+def _make_bridge_request(
+    *,
+    with_tier: bool = True,
+    supports_tools: bool = True,
+    max_tokens_budget: int = 4096,
+    ont_service: OntologyGovernanceService | None = None,
+) -> SimpleNamespace:
+    tiers = (
+        [
+            {
+                "tier": "medium",
+                "primaryModel": "gpt-4o",
+                "modelFamily": "OpenAI",
+                "endpointUrl": "https://api.openai.com",
+                "authMode": "api_key",
+                "apiKey": "sk-bridge-test",  # pragma: allowlist secret
+                "supportsTools": supports_tools,
+                "maxTokensBudget": max_tokens_budget,
+            },
+            {
+                "tier": "complex",
+                "primaryModel": "gpt-4.1",
+                "modelFamily": "OpenAI",
+                "endpointUrl": "https://api.openai.com",
+                "authMode": "api_key",
+                "apiKey": "sk-bridge-complex",  # pragma: allowlist secret
+                "supportsTools": supports_tools,
+                "maxTokensBudget": max_tokens_budget,
+            },
+        ]
+        if with_tier
+        else []
+    )
+    snap = bm.PlatformSetupSnapshotRecord(
+        first_admin_initialized=True,
+        first_admin_email="admin@orcia.io",
+        first_admin_display_name="Admin",
+        llm_tiers=tiers,
+    )
+    ont = ont_service or OntologyGovernanceService()
+    rag, trip = build_empty_rag_service()
+    evaluator = SimpleNamespace(
+        get_workspace=lambda ws_id: SimpleNamespace(id=ws_id, slug="ws-bridge"),
+        resolve_workspace_access=lambda _u, _ws_id: SimpleNamespace(access_mode="CONTRIBUTOR"),
+    )
+    state = SimpleNamespace(
+        db_engine=None,
+        redis_client=None,
+        ai_models_hub_service=None,
+        accostage_service=None,
+        platform_setup_snapshot=snap,
+        auth_service=SimpleNamespace(vault_cipher=None, evaluator=evaluator),
+        agents_and_skills_service=SimpleNamespace(skills=(), agents=()),
+        governed_assistant_tool_router=GovernedAssistantToolRouter(),
+        assistant_governance_service=AssistantFourLevelGovernanceService(
+            store=InMemoryAssistantGovernanceStore()
+        ),
+        ontology_rag_runtime_bundle=(ont, rag, trip),
+        assistant_thread_messages_repository=SimpleNamespace(),
+        audit_ledger_sink=SimpleNamespace(),
+        permission_broker_service=PermissionBrokerService(policies=()),
+        embedding_port=None,
+        http_client=None,
+        llm_streaming_port=None,
+    )
+    return SimpleNamespace(
+        app=SimpleNamespace(state=state, dependency_overrides={}),
+        headers={"accept-language": "en-US"},
+        state=SimpleNamespace(trace_id="trace-bridge-1"),
+        url=SimpleNamespace(path="/api/v1/assistant/turns"),
+    )
+
+
+@pytest.mark.asyncio
+async def test_invoke_configured_llm_turn_branches_and_tool_followup(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Cover endpoint missing, outcome None, deep/fast effort, and sync tool follow-up paths."""
+    monkeypatch.delenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", raising=False)
+    user = UserIdentity(
+        id="0192c4e0-0000-7000-8000-000000000501",
+        email="arch@orcia.io",
+        display_name="Arch",
+        auth_mode="LOCAL",
+        human_profile_archetype="ARCHITECT",
+        platform_role="CONTRIBUTOR",
+        primary_org_unit_id="0192c4e0-0000-7000-8000-000000000101",
+    )
+
+    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
+    cassette_req = _make_bridge_request(with_tier=True)
+    assert (
+        await invoke_configured_llm_for_assistant_turn(
+            cassette_req,  # type: ignore[arg-type]
+            user_prompt="Hello",
+            hat="ARCHITECT",
+            speed_mode="SPEED_1_FAST",
+        )
+        is None
+    )
+
+    monkeypatch.delenv("ORCIA_USE_CASSETTE_LLM", raising=False)
+    none_port = _QueueLlmPort([None])
+    assert (
+        await invoke_configured_llm_for_assistant_turn(
+            _make_bridge_request(),  # type: ignore[arg-type]
+            user_prompt="Hello",
+            hat="ARCHITECT",
+            speed_mode="SPEED_1_FAST",
+            llm_port=none_port,
+            user=user,
+        )
+        is None
+    )
+
+    deep_port = _QueueLlmPort(
+        [
+            LlmChatTurnOutcome(
+                content="Deep architectural answer",
+                thinking_text="",
+                latency_ms=12.5,
+                input_tokens=40,
+                output_tokens=20,
+                usage_source="provider",
+            )
+        ]
+    )
+    deep_req = _make_bridge_request(max_tokens_budget=256)
+    deep_req.headers = {"accept-language": "fr-FR"}
+    deep_out = await invoke_configured_llm_for_assistant_turn(
+        deep_req,  # type: ignore[arg-type]
+        user_prompt="Compare Postgres and Redis",
+        hat="ARCHITECT",
+        speed_mode="SPEED_3_DEEP_AUDIT",
+        workspace_id="ws-1",
+        user_id="u-arch-1",
+        requested_tier="complex",
+        thinking_effort=None,
+        conversation_history=[{"role": "user", "content": "Prior Q " * 120}],
+        response_tone="SYNTHETIC",
+        response_format="BULLETS_SUMMARY",
+        personal_instructions="Always add SQL",
+        workspace_instructions="DORA priority",
+        folder_pinned_notes="Folder pin notes",
+        llm_port=deep_port,
+        user=user,
+        embedding_port=FakeDeterministicEmbeddingAdapter(),
+        locale="en",
+    )
+    assert deep_out is not None
+    assert deep_out.effort == "deep"
+    assert deep_out.inference_tier == "complex"
+    assert deep_out.model_id == "gpt-4.1"
+    assert deep_out.latency_ms == 12.5
+    assert deep_out.input_tokens == 40 and deep_out.output_tokens == 20
+    assert deep_out.usage_source == "provider"
+    assert deep_out.invoked_tool_names == ()
+    assert deep_out.response_text == "Deep architectural answer"
+    assert "Evaluation criteria:" in (deep_out.thinking_text or "")
+    assert " · " in (deep_out.thinking_text or "")
+    assert "High Thinking" in deep_out.step_label
+    assert "Always add SQL" in deep_out.assembled_system_prompt
+    assert "DORA priority" in deep_out.assembled_system_prompt
+    assert "Folder pin notes" in deep_out.assembled_system_prompt
+    assert "Concise & Direct" in deep_out.assembled_system_prompt
+    assert "Key points (Bullet list)" in deep_out.assembled_system_prompt
+    assert deep_out.citation_map is not None
+    sent_req = deep_port.requests[0]
+    assert sent_req.include_thoughts is True
+    assert sent_req.endpoint.model_name == "gpt-4.1"
+    assert len(sent_req.messages) == 2
+    assert "[CONTEXT_BUDGET_TRIMMED]" in sent_req.messages[0]["content"]
+
+    from orcia_core.orchestration.errors import ImmutableHarnessBoundaryError
+
+    with pytest.raises(ImmutableHarnessBoundaryError):
+        await invoke_configured_llm_for_assistant_turn(
+            _make_bridge_request(),  # type: ignore[arg-type]
+            user_prompt="Quick check",
+            hat="ARCHITECT",
+            speed_mode="SPEED_1_FAST",
+            system_instructions_override="BLOCKED_OVERRIDE",
+            llm_port=_QueueLlmPort([]),
+            user=user,
+        )
+
+    # Speed 1: fast default effort, Accept-Language header fallback, system override
+    s1_port = _QueueLlmPort(
+        [LlmChatTurnOutcome(content="Fast override reply", thinking_text="T", latency_ms=2.0)]
+    )
+    s1_out = await invoke_configured_llm_for_assistant_turn(
+        _make_bridge_request(),  # type: ignore[arg-type]
+        user_prompt="Quick check",
+        hat="ARCHITECT",
+        speed_mode="SPEED_1_FAST",
+        system_instructions_override="OVERRIDE_SYS_PROMPT",
+        allow_system_override=True,
+        llm_port=s1_port,
+        user=user,
+        locale=None,
+    )
+    assert s1_out is not None
+    assert s1_out.effort == "fast"
+    assert s1_out.inference_tier == "medium"
+    assert s1_out.assembled_system_prompt == "OVERRIDE_SYS_PROMPT"
+    assert "Standard Thinking" in s1_out.step_label
+
+    # Speed 1 with whitespace/uppercase thinking_effort="  DEEP  " -> "deep"
+    s1_deep = await invoke_configured_llm_for_assistant_turn(
+        _make_bridge_request(),  # type: ignore[arg-type]
+        user_prompt="Quick check",
+        hat="ARCHITECT",
+        speed_mode="SPEED_1_FAST",
+        thinking_effort="  DEEP  ",
+        llm_port=_QueueLlmPort(
+            [LlmChatTurnOutcome(content="Deep", thinking_text="T", latency_ms=1.0)]
+        ),
+        user=user,
+        locale="en",
+    )
+    assert s1_deep is not None and s1_deep.effort == "deep"
+
+    # Speed 2: balanced effort, explicit thinking_text, app.state port fallback
+    s2_port = _QueueLlmPort(
+        [
+            LlmChatTurnOutcome(
+                content="Balanced reply",
+                thinking_text="Explicit reasoning trace",
+                latency_ms=7.0,
+                input_tokens=11,
+                output_tokens=9,
+                usage_source="provider",
+            )
+        ]
+    )
+    s2_req = _make_bridge_request(supports_tools=True)
+    s2_req.app.state.llm_streaming_port = s2_port
+    s2_out = await invoke_configured_llm_for_assistant_turn(
+        s2_req,  # type: ignore[arg-type]
+        user_prompt="Check status",
+        hat="ARCHITECT",
+        speed_mode="SPEED_2_AGENT_TOOLS",
+        workspace_id="ws-1",
+        user_id=user.id,
+        user=user,
+        locale="en",
+    )
+    assert s2_out is not None
+    assert s2_out.effort == "balanced"
+    assert s2_out.thinking_text == "Explicit reasoning trace"
+    assert "Standard Thinking" in s2_out.step_label
+    assert s2_port.requests[0].tools
+
+    # Empty content without tool calls -> None
+    assert (
+        await invoke_configured_llm_for_assistant_turn(
+            _make_bridge_request(),  # type: ignore[arg-type]
+            user_prompt="Empty",
+            hat="ARCHITECT",
+            speed_mode="SPEED_1_FAST",
+            llm_port=_QueueLlmPort(
+                [LlmChatTurnOutcome(content="", thinking_text="", latency_ms=1.0)]
+            ),
+            user=user,
+        )
+        is None
+    )
+
+    # Tool follow-up: 1) provider usage, 2) estimated keeps initial, 3) empty -> None
+    tc_payload = ({"id": "tc-1", "name": "ontology.lookup", "arguments": '{"query": "SLA"}'},)
+    followup_provider = _QueueLlmPort(
+        [
+            LlmChatTurnOutcome(
+                content="",
+                thinking_text="Need ontology lookup",
+                latency_ms=10.0,
+                tool_calls=tc_payload,
+                input_tokens=15,
+                output_tokens=5,
+                usage_source="estimated",
+            ),
+            LlmChatTurnOutcome(
+                content="Consolidated after tool",
+                thinking_text="",
+                latency_ms=8.0,
+                input_tokens=25,
+                output_tokens=15,
+                usage_source="provider",
+            ),
+        ]
+    )
+    out_prov = await invoke_configured_llm_for_assistant_turn(
+        _make_bridge_request(supports_tools=True),  # type: ignore[arg-type]
+        user_prompt="Check ontology SLA",
+        hat="ARCHITECT",
+        speed_mode="SPEED_2_AGENT_TOOLS",
+        workspace_id="ws-1",
+        llm_port=followup_provider,
+        user=user,
+    )
+    assert out_prov is not None
+    assert out_prov.response_text == "Consolidated after tool"
+    assert out_prov.input_tokens == 40 and out_prov.output_tokens == 20
+    assert out_prov.usage_source == "provider"
+    assert out_prov.invoked_tool_names == ("ontology.lookup",)
+
+    followup_est = _QueueLlmPort(
+        [
+            LlmChatTurnOutcome(
+                content="",
+                thinking_text="",
+                latency_ms=5.0,
+                tool_calls=tc_payload,
+                input_tokens=10,
+                output_tokens=2,
+                usage_source="estimated",
+            ),
+            LlmChatTurnOutcome(
+                content="Estimated reply",
+                thinking_text="",
+                latency_ms=4.0,
+                input_tokens=12,
+                output_tokens=6,
+                usage_source="estimated",
+            ),
+        ]
+    )
+    out_est = await invoke_configured_llm_for_assistant_turn(
+        _make_bridge_request(supports_tools=True),  # type: ignore[arg-type]
+        user_prompt="Check ontology SLA",
+        hat="ARCHITECT",
+        speed_mode="SPEED_2_AGENT_TOOLS",
+        workspace_id="ws-1",
+        llm_port=followup_est,
+        user=user,
+    )
+    assert out_est is not None and out_est.usage_source == "estimated"
+
+    followup_empty = _QueueLlmPort(
+        [
+            LlmChatTurnOutcome(content="", thinking_text="", latency_ms=5.0, tool_calls=tc_payload),
+            None,
+        ]
+    )
+    assert (
+        await invoke_configured_llm_for_assistant_turn(
+            _make_bridge_request(supports_tools=True),  # type: ignore[arg-type]
+            user_prompt="Check ontology SLA",
+            hat="ARCHITECT",
+            speed_mode="SPEED_2_AGENT_TOOLS",
+            workspace_id="ws-1",
+            llm_port=followup_empty,
+            user=user,
+        )
+        is None
+    )
+
+
+@pytest.mark.asyncio
+async def test_stream_configured_llm_bridge_forwards_budget_tools_and_events(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify `_assistant_llm_stream_bridge` forwards budget, tools, and yielded SSE events."""
+    captured_calls: list[dict[str, Any]] = []
+
+    async def _fake_decoupled_stream(**kwargs: Any) -> AsyncIterator[dict[str, Any]]:
+        msgs = kwargs["messages_builder"]()
+        tools = kwargs["tools_builder"]()
+        client = kwargs["http_client_getter"]()
+        captured_calls.append({**kwargs, "messages": msgs, "tools": tools, "client": client})
+        yield {"event": "token_delta", "data": {"delta": "ok"}}
+        yield {"event": "turn_completed", "data": {"response_text": "ok"}}
+
+    monkeypatch.setattr(
+        stream_bridge, "run_and_consume_decoupled_turn_stream", _fake_decoupled_stream
+    )
+    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
+    req_cassette = _make_bridge_request(with_tier=False)
+    evts_cassette = [
+        e
+        async for e in stream_configured_llm_for_assistant_turn(
+            req_cassette,  # type: ignore[arg-type]
+            user_prompt="Bonjour",
+            hat="ARCHITECT",
+            speed_mode="SPEED_1_FAST",
+            llm_port=_QueueLlmPort([]),
+        )
+    ]
+    assert [e["event"] for e in evts_cassette] == ["token_delta", "turn_completed"]
+    c0 = captured_calls[0]
+    assert c0["ep"] is None
+    assert c0["workspace_id"] == "scope-global"
+    assert c0["user_id"] == "u-anonymous"
+    assert c0["user_prompt"] == "Bonjour"
+    assert c0["active_hat"] == "ARCHITECT"
+    assert c0["speed_mode"] == "SPEED_1_FAST"
+    assert c0["model_tier"] == "medium"
+    assert c0["conversation_history_count"] == 0
+    assert c0["trace_id"] == "trace-bridge-1"
+    assert c0["audit_ledger_sink"] is None
+    assert c0["thread_messages_repo"] is req_cassette.app.state.assistant_thread_messages_repository
+    assert c0["tools"] == []
+    await c0["client"].aclose()
+
+    monkeypatch.delenv("ORCIA_USE_CASSETTE_LLM", raising=False)
+    live_user = UserIdentity(
+        id="0192c4e0-0000-7000-8000-000000000502",
+        email="stream@orcia.io",
+        display_name="StreamUser",
+        auth_mode="LOCAL",
+        human_profile_archetype="TECH_LEAD",
+        platform_role="CONTRIBUTOR",
+        primary_org_unit_id="0192c4e0-0000-7000-8000-000000000101",
+    )
+    custom_port = _QueueLlmPort([])
+    custom_sink = SimpleNamespace(kind="custom-sink")
+    emb = FakeDeterministicEmbeddingAdapter()
+    req_live = _make_bridge_request(with_tier=True, supports_tools=True, max_tokens_budget=256)
+    req_live.headers = {"accept-language": "es-ES"}
+    req_live.app.state.llm_streaming_port = custom_port
+    evts_live = [
+        e
+        async for e in stream_configured_llm_for_assistant_turn(
+            req_live,  # type: ignore[arg-type]
+            user_prompt="Audit @jira-triage",
+            hat="TECH_LEAD",
+            speed_mode="SPEED_2_AGENT_TOOLS",
+            workspace_id="ws-1",
+            user_id="u-stream-1",
+            requested_tier="complex",
+            thinking_effort="deep",
+            conversation_history=[
+                {"role": "user", "content": "A" * 600},
+                {"role": "assistant", "content": "Recent reply"},
+            ],
+            response_tone="SYNTHETIC",
+            response_format="BULLETS_SUMMARY",
+            personal_instructions="Personal pref",
+            workspace_instructions="WS rule",
+            folder_pinned_notes="Folder note",
+            locale=None,
+            fallback_response_text="Fallback",
+            user_email="stream@orcia.io",
+            user_display_name="StreamUser",
+            audit_ledger_sink=custom_sink,
+            llm_port=None,
+            pre_acquired_lease="lease-1",
+            user=live_user,
+            embedding_port=emb,
+            thread_id="thr-1",
+            parent_turn_id="pt-1",
+        )
+    ]
+    assert len(evts_live) == 2
+    c1 = captured_calls[1]
+    assert c1["ep"] is not None and c1["ep"].tier == "complex"
+    assert c1["model_tier"] == "complex"
+    assert c1["workspace_id"] == "ws-1"
+    assert c1["user_id"] == "u-stream-1"
+    assert c1["user_email"] == "stream@orcia.io"
+    assert c1["user_display_name"] == "StreamUser"
+    assert c1["audit_ledger_sink"] is custom_sink
+    assert c1["llm_port"] is custom_port
+    assert c1["pre_acquired_lease"] == "lease-1"
+    assert c1["thread_id"] == "thr-1"
+    assert c1["parent_turn_id"] == "pt-1"
+    assert c1["folder_pinned_notes"] == "Folder note"
+    assert c1["thinking_effort"] == "deep"
+    assert c1["fallback_response_text"] == "Fallback"
+    assert c1["conversation_history_count"] == 2
+    assert c1["user_identity"] is live_user
+    assert c1["active_hat"] == "TECH_LEAD"
+    assert c1["tool_router"] is req_live.app.state.governed_assistant_tool_router
+    assert c1["tool_catalog"]
+    assert c1["tools"]
+    assert "Personal pref" in c1["system_msg"]
+    assert "WS rule" in c1["system_msg"]
+    assert "Folder note" in c1["system_msg"]
+    assert " · " in c1["default_thinking"]
+    assert "Encuadre de la solicitud" in c1["default_thinking"]
+    assert c1["citation_map"] is not None
+    assert c1["prompt_assembly_latency_ms"] >= 0.0
+    assert len(c1["messages"]) == 2
+    assert "[CONTEXT_BUDGET_TRIMMED]" in c1["messages"][0]["content"]
+    await c1["client"].aclose()
+
+
+@pytest.mark.asyncio
+async def test_three_speed_step_builders_sse_iterator_and_prompt_facades() -> None:
+    """Cover all 3-speed step builders, SSE event iterator, and sync/async prompt facades."""
+    cached_miss = CachedAssembledPromptResult(
+        cache_key="k1",
+        cache_hit=False,
+        ttl_seconds=0,
+        lookup_latency_ms=1.2,
+        assembled_prompt_text="sys",
+        layers_sha256="sha-1",
+        layers=(),
+    )
+    cached_hit = CachedAssembledPromptResult(
+        cache_key="k2",
+        cache_hit=True,
+        ttl_seconds=300,
+        lookup_latency_ms=0.4,
+        assembled_prompt_text="sys",
+        layers_sha256="sha-2",
+        layers=(),
+    )
+
+    s1_default = build_speed_1_turn_result(
+        workspace_id="ws-1",
+        user_id="u-1",
+        active_hat="ARCHITECT",
+        user_prompt="  Status?  ",
+        prompt_excerpt="Ex1",
+        cadrage_summary="Cadrage1",
+        det_ms=3.0,
+        cached_prompt=cached_miss,
+        llm_response_override=None,
+        llm_step_label_override=None,
+        llm_latency_ms_override=None,
+        llm_thinking_override=None,
+    )
+    assert s1_default.turn_id and s1_default.workspace_id == "ws-1" and s1_default.user_id == "u-1"
+    assert s1_default.hat == "ARCHITECT" and s1_default.speed_mode == "SPEED_1_FAST"
+    assert s1_default.cache_key == "k1" and s1_default.cache_hit is False
+    assert s1_default.cache_lookup_ms == 1.2 and s1_default.nodes_1_to_4_deterministic_ms == 3.0
+    assert s1_default.intermediate_llm_calls == 0 and s1_default.invoked_targets == ()
+    assert s1_default.assembled_prompt_sha256 == "sha-1"
+    assert "MISS" in s1_default.response_text and "ARCHITECT" in s1_default.response_text
+    assert "Status?" in s1_default.response_text
+    assert [s.step_code for s in s1_default.step_progress] == [
+        "NODES_1_TO_4_DETERMINISTIC",
+        "NODE_5_SINGLE_STREAM_LLM",
+    ]
+    assert s1_default.step_progress[0].intermediate_output == "Cadrage1"
+    assert "Ex1" in (s1_default.step_progress[1].intermediate_output or "")
+    s1_override = build_speed_1_turn_result(
+        workspace_id="ws-1",
+        user_id="u-1",
+        active_hat="ARCHITECT",
+        user_prompt="Status?",
+        prompt_excerpt="Status?",
+        cadrage_summary="OK",
+        det_ms=3.0,
+        cached_prompt=cached_hit,
+        llm_response_override="Live S1",
+        llm_step_label_override="Custom S1",
+        llm_latency_ms_override=15.0,
+        llm_thinking_override="Thought S1",
+    )
+    assert s1_override.ttft_ms == 18.0 and s1_override.response_text == "Live S1"
+    assert s1_override.step_progress[1].label == "Custom S1"
+    assert s1_override.step_progress[1].duration_ms == 15.0
+    assert s1_override.step_progress[1].intermediate_output == "Thought S1"
+
+    s2_fallback = build_speed_2_turn_result(
+        workspace_id="ws-1",
+        user_id="u-1",
+        active_hat="PM",
+        user_prompt="  Check  ",
+        prompt_excerpt="Ex2",
+        cadrage_summary="Cadrage2",
+        det_ms=2.0,
+        targets=("@",),
+        cached_prompt=cached_miss,
+        llm_response_override=None,
+        llm_step_label_override=None,
+        llm_latency_ms_override=None,
+        llm_thinking_override=None,
+    )
+    assert s2_fallback.invoked_targets == ("@",) and s2_fallback.speed_mode == "SPEED_2_AGENT_TOOLS"
+    assert s2_fallback.intermediate_llm_calls == 0 and s2_fallback.cache_key == "k1"
+    assert [s.step_code for s in s2_fallback.step_progress] == [
+        "NODES_1_TO_4_DETERMINISTIC",
+        "CONNECTOR_INTERROGATION",
+        "CONNECTOR_INVOKER_EXEC",
+    ]
+    assert s2_fallback.step_progress[1].connector_or_lens == "@"
+    assert s2_fallback.step_progress[2].connector_or_lens == "@"
+    assert "Ex2" in (s2_fallback.step_progress[2].intermediate_output or "")
+    assert "Check" in s2_fallback.response_text
+    s2_override = build_speed_2_turn_result(
+        workspace_id="ws-1",
+        user_id="u-1",
+        active_hat="PM",
+        user_prompt="Check",
+        prompt_excerpt="Check",
+        cadrage_summary="OK",
+        det_ms=2.0,
+        targets=(),
+        cached_prompt=cached_hit,
+        llm_response_override="Live S2",
+        llm_step_label_override="Custom S2",
+        llm_latency_ms_override=20.0,
+        llm_thinking_override="Thought S2",
+    )
+    assert s2_override.invoked_targets == ("@tracker-triage",) and s2_override.ttft_ms >= 22.0
+    assert "Tracker" in s2_override.step_progress[1].label
+    assert s2_override.step_progress[2].label == "Custom S2"
+    assert s2_override.step_progress[2].duration_ms == 20.0
+    assert s2_override.step_progress[2].intermediate_output == "Thought S2"
+
+    s3_default = build_speed_3_turn_result(
+        workspace_id="ws-1",
+        user_id="u-1",
+        active_hat="SECURITY",
+        speed_mode="SPEED_3_DEEP_AUDIT",
+        user_prompt="  Deep audit  ",
+        prompt_excerpt="Ex3",
+        cadrage_summary="Cadrage3",
+        det_ms=4.0,
+        targets=("@sec-review",),
+        cached_prompt=cached_miss,
+        llm_response_override=None,
+        llm_step_label_override=None,
+        llm_latency_ms_override=None,
+        llm_thinking_override=None,
+    )
+    assert s3_default.intermediate_llm_calls == 2 and len(s3_default.step_progress) == 4
+    assert s3_default.invoked_targets == ("@sec-review",)
+    assert s3_default.deep_audit_lenses == (
+        "ARCHITECTURE_CONSISTENCY",
+        "SECURITY_ZERO_TRUST",
+        "FINOPS_CONTRAST",
+    )
+    assert [s.step_code for s in s3_default.step_progress] == [
+        "NODES_1_TO_4_DETERMINISTIC",
+        "DEEP_PLANNING_LLM",
+        "ORTHOGONAL_MULTI_LENS_AD10",
+        "DEEP_SYNTHESIS_STREAM",
+    ]
+    assert s3_default.step_progress[1].connector_or_lens == "PLANNER_LLM"
+    assert s3_default.step_progress[2].connector_or_lens == "ORTHOGONAL_JUDGE_AD10"
+    assert "Ex3" in (s3_default.step_progress[1].intermediate_output or "")
+    assert "ARCHITECTURE_CONSISTENCY" in s3_default.response_text
+    assert "Deep audit" in s3_default.response_text
+    s3_override = build_speed_3_turn_result(
+        workspace_id="ws-1",
+        user_id="u-1",
+        active_hat="SECURITY",
+        speed_mode="SPEED_3_DEEP_AUDIT",
+        user_prompt="Deep audit",
+        prompt_excerpt="Deep audit",
+        cadrage_summary="OK",
+        det_ms=4.0,
+        targets=(),
+        cached_prompt=cached_hit,
+        llm_response_override="Live S3",
+        llm_step_label_override="Custom S3",
+        llm_latency_ms_override=30.0,
+        llm_thinking_override="Thought S3",
+    )
+    assert s3_override.response_text == "Live S3" and s3_override.ttft_ms >= 34.0
+    assert s3_override.step_progress[2].intermediate_output == "Thought S3"
+    assert s3_override.step_progress[3].label == "Custom S3"
+    assert s3_override.step_progress[3].duration_ms == 30.0
+
+    evts = list(iter_three_speed_turn_sse_events(s3_default))
+    assert [e["event"] for e in evts] == [
+        "cache_status",
+        "step_progress",
+        "step_progress",
+        "step_progress",
+        "step_progress",
+        "token",
+        "done",
+    ]
+    assert evts[0]["data"] == {
+        "cache_key": "k1",
+        "cache_hit": False,
+        "cache_lookup_ms": 1.2,
+        "nodes_1_to_4_deterministic_ms": 4.0,
+        "speed_mode": "SPEED_3_DEEP_AUDIT",
+    }
+    assert evts[2]["data"]["connector_or_lens"] == "PLANNER_LLM"
+    assert evts[2]["data"]["status"] == "COMPLETED"
+    assert evts[5]["data"] == {"text": s3_default.response_text, "ttft_ms": s3_default.ttft_ms}
+    assert evts[6]["data"] == {
+        "turn_id": s3_default.turn_id,
+        "speed_mode": "SPEED_3_DEEP_AUDIT",
+        "ttft_ms": s3_default.ttft_ms,
+        "intermediate_llm_calls": 2,
+        "assembled_prompt_sha256": "sha-1",
+    }
+    empty_step_turn = ThreeSpeedTurnResult(
+        turn_id="t-0",
+        workspace_id="ws-1",
+        user_id="u-1",
+        hat="PM",
+        speed_mode="SPEED_1_FAST",
+        cache_key="k0",
+        cache_hit=False,
+        cache_lookup_ms=0.1,
+        nodes_1_to_4_deterministic_ms=1.0,
+        ttft_ms=1.0,
+        intermediate_llm_calls=0,
+        invoked_targets=(),
+        step_progress=(),
+        response_text="ok",
+        assembled_prompt_sha256="sha",
+    )
+    assert [e["event"] for e in iter_three_speed_turn_sse_events(empty_step_turn)] == [
+        "cache_status",
+        "token",
+        "done",
+    ]
+
+    # Sync & async prompt/context assembly facades
+    assert "Keep concise" in _format_user_governance_and_folder_block(
+        personal_instructions="Keep concise", locale="en"
+    )
+    ont_with_concept = build_seeded_ontology_service()
+    req_empty_ont = _make_bridge_request()
+    req_rich_ont = _make_bridge_request(ont_service=ont_with_concept)
+    l5_empty, ont_empty = resolve_5_layers_and_ontology_from_request(
+        req_empty_ont,
+        workspace_id="ws-1",
+        user_id="u-1",
+        hat="ARCHITECT",
+        locale="en",  # type: ignore[arg-type]
+    )
+    assert l5_empty and ont_empty is None
+    l5_rich, ont_rich = resolve_5_layers_and_ontology_from_request(
+        req_rich_ont,
+        workspace_id="scope-global",
+        user_id="u-1",
+        hat="ARCHITECT",
+        user_prompt="architecture",
+        locale="en",  # type: ignore[arg-type]
+    )
+    assert l5_rich and "Core operating principles:" in l5_rich
+    assert ont_rich is None or isinstance(ont_rich, str)
+    assert resolve_assembled_system_instructions_for_turn(
+        req_rich_ont,
+        hat="ARCHITECT",
+        speed_mode="SPEED_1_FAST",
+        workspace_id="ws-1",
+        user_id="u-1",
+        locale="en",  # type: ignore[arg-type]
+    )
+    l5_async, _ = await resolve_5_layers_and_ontology_from_request_async(
+        req_rich_ont,
+        workspace_id="ws-1",
+        user_id="u-1",
+        hat="ARCHITECT",
+        user_prompt="ledger",
+        locale="en",  # type: ignore[arg-type]
+    )
+    assert l5_async
+    assert await resolve_assembled_system_instructions_for_turn_async(
+        req_rich_ont,
+        hat="ARCHITECT",
+        speed_mode="SPEED_1_FAST",
+        workspace_id="ws-1",
+        user_id="u-1",
+        locale="en",  # type: ignore[arg-type]
+    )
+
+    from orcia_core.orchestration.ai_models_errors import ModelToolsUnsupportedError
+    from orcia_core.orchestration.errors import TierModelNotConfiguredError
+
+    with pytest.raises(TierModelNotConfiguredError):
+        await ensure_active_chat_model_if_live(
+            _make_bridge_request(with_tier=False),  # type: ignore[arg-type]
+            requested_tier="medium",
+        )
+    with pytest.raises(ModelToolsUnsupportedError):
+        await ensure_active_chat_model_if_live(
+            _make_bridge_request(with_tier=True, supports_tools=False),  # type: ignore[arg-type]
+            speed_mode="SPEED_2_AGENT_TOOLS",
+        )
+    assert (
+        await ensure_active_chat_model_if_live(
+            _make_bridge_request(with_tier=True, supports_tools=True),  # type: ignore[arg-type]
+            speed_mode="SPEED_2_AGENT_TOOLS",
+        )
+        is not None
+    )

@@ -21,7 +21,7 @@ COV_SOURCE_DIRS: tuple[str, ...] = ("packages", "apps", "scripts")
 DIFF_COVER_MIN_PERCENT = 80
 TIER1_TARGET_BRANCH_PERCENT = 80.0
 TIER1_DEFAULT_ENFORCED_DOMAINS: frozenset[str] = frozenset(
-    {"auth_iam", "destructive_isolation", "core_worker_packs_rag"}
+    {"auth_iam", "destructive_isolation", "core_worker_packs_rag", "llm_safety"}
 )
 TIER1_ENFORCED_DOMAINS: frozenset[str] = TIER1_DEFAULT_ENFORCED_DOMAINS
 
@@ -132,6 +132,7 @@ TIER1_DOMAIN_SPECS: dict[str, tuple[str, ...]] = {
         "orcia_api/routers/_assistant_llm_",
         "orcia_api/routers/_assistant_prompt_sanitization.py",
         "orcia_api/routers/_assistant_context_assembly.py",
+        "orcia_core/orchestration/assistant_three_speed_steps.py",
     ),
 }
 

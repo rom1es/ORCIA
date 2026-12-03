@@ -28,18 +28,12 @@ where = ["src"]
 [tool.mutmut]
 source_paths = ["src"]
 only_mutate = [
-    "src/orcia_api/routers/_assistant_turn_locale_messages.py",
-    "src/orcia_api/routers/_workflows_helpers.py",
+    "src/orcia_api/routers/assistant_llm_bridge.py",
+    "src/orcia_api/routers/_assistant_llm_stream_bridge.py",
+    "src/orcia_api/routers/_assistant_llm_tools_and_budget.py",
     "src/orcia_api/routers/_assistant_prompt_sanitization.py",
-    "src/orcia_api/routers/_workspace_packs_guards.py",
-    "src/orcia_api/routers/_auth_oidc_helpers.py",
-    "src/orcia_api/routers/_auth_pg_helpers.py",
-    "src/orcia_api/routers/_auth_policy_runtime.py",
-    "src/orcia_api/routers/_iam_accounts_pg_cleanup.py",
-    "src/orcia_api/routers/_auth_2fa_helpers.py",
-    "src/orcia_api/routers/auth.py",
 ]
-also_copy = ["../../packages", "../../tests", "../../scripts", "../../packs"]
+also_copy = []
 pytest_add_cli_args = [
     "-q",
     "--no-cov",
@@ -50,8 +44,8 @@ pytest_add_cli_args = [
     "pythonpath=apps/api/mutants/src packages/orcia-core/src packages/orcia-connectors/src apps/worker/src .",
 ]
 pytest_add_cli_args_test_selection = [
-    "../../../tests/unit/test_auth_oidc_and_pg_helpers.py",
-    "../../../tests/unit/test_platform_auth_policy_2fa_and_runtime_isolation.py",
+    "../../../tests/unit/test_story_29_3_assistant_prompt_sanitization.py",
+    "../../../tests/unit/test_assistant_agnostic_async_llm_bridge.py",
 ]
 max_stack_depth = 8
 mutate_only_covered_lines = true
