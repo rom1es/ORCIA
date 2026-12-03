@@ -125,9 +125,7 @@ def run_ratchet(
         failures.append(f"[no-assertion] Python test lacks assertions: {entry}")
 
     for entry in check_over_mocked_tests(repo_root, set(cfg["over_mocked_tests_allowlist"])):
-        failures.append(
-            f"[over-mocked] Python test exceeds {MAX_MOCKS_PER_TEST} mocks: {entry}"
-        )
+        failures.append(f"[over-mocked] Python test exceeds {MAX_MOCKS_PER_TEST} mocks: {entry}")
 
     for entry in check_coverage_padding_entries(repo_root, set(cfg["coverage_padding_allowlist"])):
         failures.append(f"[coverage-padding] Coverage-padding test/file forbidden: {entry}")

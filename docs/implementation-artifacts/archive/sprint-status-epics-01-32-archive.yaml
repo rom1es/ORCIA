@@ -303,6 +303,14 @@ development_status:
   32-4-repo-wide-test-pyramid-pruning-with-coverage-safety-gate: done
   32-5-strict-anti-bloat-lint-openapi-vitest-mocks-and-survivor-split: done
   epic-32-retrospective: optional
+  epic-33: done
+  33-1-contextual-sidebar-space-routes-shims-and-new-space-modal: done
+  33-2a-soft-pack-activation-space-core-views-and-waiver-cleanup: done
+  33-2b-scoped-agents-processes-admin-rbac-mcp-and-org-glossary: done
+  33-3-assistant-full-canvas-history-drawer-citations-and-capability-pill: done
+  33-4-cockpit-decision-hub-cross-role-prereq-and-activity-feed: done
+  33-5-e2e-rgaa-governance-sync-and-legacy-shim-retirement: done
+  epic-33-retrospective: optional
 action_items:
   - id: ACTION_ITEM-8.1
     title: "Politiques de restriction explicite (DENY prioritaire, INHERITANCE_BLOCK) sur sous-entités sensibles"

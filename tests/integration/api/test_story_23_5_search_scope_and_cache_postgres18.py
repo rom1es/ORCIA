@@ -191,8 +191,7 @@ async def test_story_23_5_federated_search_multi_user_isolation_postgres18(
                     (
                         await conn.execute(
                             sa.text(
-                                "SELECT id::text FROM users "
-                                "WHERE email = 'alice.isolated@orcia.ia'"
+                                "SELECT id::text FROM users WHERE email = 'alice.isolated@orcia.ia'"
                             )
                         )
                     ).scalar_one()
@@ -332,11 +331,16 @@ async def test_cmdk_search_filters_help_articles_by_locale_and_isolates_redis_ca
                         """
                     ),
                     {
-                        "id_fr": new_uuid7_str(), "id_en": new_uuid7_str(),
-                        "id_cat": new_uuid7_str(), "oid": team_id,
-                        "sha_fr": "1" * 64, "cas_fr": "cas/" + "1" * 64,
-                        "sha_en": "2" * 64, "cas_en": "cas/" + "2" * 64,
-                        "sha_cat": "3" * 64, "cas_cat": "cas/" + "3" * 64,
+                        "id_fr": new_uuid7_str(),
+                        "id_en": new_uuid7_str(),
+                        "id_cat": new_uuid7_str(),
+                        "oid": team_id,
+                        "sha_fr": "1" * 64,
+                        "cas_fr": "cas/" + "1" * 64,
+                        "sha_en": "2" * 64,
+                        "cas_en": "cas/" + "2" * 64,
+                        "sha_cat": "3" * 64,
+                        "cas_cat": "cas/" + "3" * 64,
                         "meta_fr": json.dumps({"lang": "fr", "bound_routes": ["/cockpit"]}),
                         "meta_en": json.dumps({"lang": "en", "bound_routes": ["/cockpit"]}),
                     },
