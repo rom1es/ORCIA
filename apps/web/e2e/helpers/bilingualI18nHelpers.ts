@@ -18,35 +18,35 @@ export async function assertShellAndCockpitLocale(
     const expected =
       locale === "fr"
         ? {
-            assistant: "Mon Assistant",
-            processes: "Mes Processus",
-            spaces: "Mes Espaces",
+            cockpit: "Cockpit",
             organization: "Mon Organisation",
+            finops: "FinOps",
+            admin: "Administration",
             help: "Aide",
             search: "Rechercher… (⌘K)",
           }
         : {
-            assistant: "My Assistant",
-            processes: "My Processes",
-            spaces: "My Spaces",
+            cockpit: "Cockpit",
             organization: "My Organization",
+            finops: "FinOps",
+            admin: "Administration",
             help: "Help",
             search: "Search… (⌘K)",
           };
-    await expect(page.getByTestId("eight-menu-item-assistant")).toContainText(expected.assistant, {
+    await expect(page.getByTestId("platform-nav-item-cockpit")).toContainText(expected.cockpit, {
       timeout: 15000,
     });
-    await expect(page.getByTestId("eight-menu-item-processes")).toContainText(expected.processes, {
-      timeout: 15000,
-    });
-    await expect(page.getByTestId("eight-menu-item-spaces")).toContainText(expected.spaces, {
-      timeout: 15000,
-    });
-    await expect(page.getByTestId("eight-menu-item-organization")).toContainText(
+    await expect(page.getByTestId("platform-nav-item-organization")).toContainText(
       expected.organization,
       { timeout: 15000 },
     );
-    await expect(page.getByTestId("eight-menu-item-help")).toContainText(expected.help, {
+    await expect(page.getByTestId("platform-nav-item-finops")).toContainText(expected.finops, {
+      timeout: 15000,
+    });
+    await expect(page.getByTestId("platform-nav-item-admin")).toContainText(expected.admin, {
+      timeout: 15000,
+    });
+    await expect(page.getByTestId("platform-nav-item-help")).toContainText(expected.help, {
       timeout: 15000,
     });
     await expect(page.getByTestId("topbar-federated-search-trigger")).toContainText(
@@ -54,14 +54,16 @@ export async function assertShellAndCockpitLocale(
       { timeout: 15000 },
     );
   } else {
-    const mobileBar = page.getByTestId("mobile-bottom-tab-bar");
-    await expect(mobileBar).toBeVisible({ timeout: 15000 });
-    await expect(mobileBar).toContainText(locale === "fr" ? "Mon Assistant" : "My Assistant", {
+    await page.getByTestId("mobile-menu-drawer-toggle").click();
+    const mobileDrawer = page.getByTestId("mobile-navigation-drawer");
+    await expect(mobileDrawer).toBeVisible({ timeout: 15000 });
+    await expect(mobileDrawer).toContainText(locale === "fr" ? "Mon Organisation" : "My Organization", {
       timeout: 15000,
     });
-    await expect(mobileBar).toContainText(locale === "fr" ? "Décisions" : "Decisions", {
+    await expect(mobileDrawer).toContainText(locale === "fr" ? "Aide" : "Help", {
       timeout: 15000,
     });
+    await page.keyboard.press("Escape");
   }
 
   const workspaceText = await page.getByTestId("four-zone-central-workspace").innerText();

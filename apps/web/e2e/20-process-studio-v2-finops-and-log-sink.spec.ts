@@ -3,7 +3,10 @@ import { captureMilestoneScreenshot, expect, test } from "./support/e2eCaptureFi
 import { resetDay0 } from "./support/day0";
 import { expectDbRowCount, expectDbRowExists } from "./support/dbAssertions";
 import { bootstrapAdminSession, getBearerTokenFromSession } from "./support/authAndOrgHelpers";
-import { createOrgAndWorkspaceWithId } from "./support/workspaceAndCatalogHelpers";
+import {
+  activateSdlcPackWithBoundSlots,
+  createOrgAndWorkspaceWithId,
+} from "./support/workspaceAndCatalogHelpers";
 import {
   openAgentsPage,
   openFinopsPage,
@@ -23,9 +26,15 @@ test.describe("Catalogue agents, chaîne de valeur, studio cinq blocs, autonomie
     page,
   }, testInfo) => {
     await bootstrapAdminSession(page);
-    await createOrgAndWorkspaceWithId(page, {
+    const ws = await createOrgAndWorkspaceWithId(page, {
       name: "Espace Studio V2",
       slug: "ws-studio-v2",
+    });
+    const token = await getBearerTokenFromSession(page);
+    await activateSdlcPackWithBoundSlots(page, {
+      token,
+      workspacePgId: ws.pgWorkspaceId,
+      suffix: "studio-v2",
     });
 
     await openAgentsPage(page);
@@ -36,16 +45,16 @@ test.describe("Catalogue agents, chaîne de valeur, studio cinq blocs, autonomie
     await page.getByTestId("load-pack-agents-templates-btn").click();
     await expect(page.getByTestId("pinned-assistant-open-btn")).toBeVisible();
 
-    await openProcessesHubPage(page);
+    await openProcessesHubPage(page, ws.uiWorkspaceId);
     await page.getByTestId("processes-tab-value-stream").click();
     await expect(page.getByTestId("processes-hub-vsm-hero-card")).toBeVisible({ timeout: 15000 });
     await page.getByTestId("open-interactive-vsm-btn").click();
     await expect(page.getByTestId("vsm-interactive-view")).toBeVisible({ timeout: 30000 });
-    await openVsmPage(page, "vsm-portal-core-idea-to-prod");
+    await openVsmPage(page, "vsm-portal-core-idea-to-prod", ws.uiWorkspaceId);
     await expect(page.getByTestId("vsm-step-detail-sheet-01")).toBeVisible({ timeout: 15000 });
     await captureMilestoneScreenshot(page, testInfo, "vsm-11-steps");
 
-    await openWorkflowStudioPage(page, "wf-01-qualification-prd", "design");
+    await openWorkflowStudioPage(page, "wf-01-qualification-prd", "design", ws.uiWorkspaceId);
     await expect(page.getByTestId("studio-five-blocks-canvas")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("studio-block-1-triggers-contract")).toBeVisible();
     await expect(page.getByTestId("studio-block-3-mcp-toolboxes")).toBeVisible();
@@ -124,7 +133,7 @@ test.describe("Catalogue agents, chaîne de valeur, studio cinq blocs, autonomie
     });
     expect([200, 201]).toContain(spRes.status());
 
-    await openWorkflowStudioPage(page, "wf-01-qualification-prd");
+    await openWorkflowStudioPage(page, "wf-01-qualification-prd", undefined, ws.uiWorkspaceId);
     await page.getByTestId("studio-publish-workflow-btn").click();
     await expect(page.getByTestId("studio-status-banner")).toBeVisible({ timeout: 10000 });
 
@@ -182,7 +191,7 @@ test.describe("Catalogue agents, chaîne de valeur, studio cinq blocs, autonomie
     expect(duplicateAlert.status()).toBe(200);
     expect((await duplicateAlert.json()).outcome).toBe("DUPLICATE_SUPPRESSED");
 
-    await openProcessesHubPage(page);
+    await openProcessesHubPage(page, ws.uiWorkspaceId);
     await expect(page.getByTestId("processes-autonomous-supervision-panel")).toBeVisible({
       timeout: 20000,
     });

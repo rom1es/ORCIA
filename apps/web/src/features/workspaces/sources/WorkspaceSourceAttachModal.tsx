@@ -182,7 +182,7 @@ export function WorkspaceSourceAttachModal({
             <span className="text-text-secondary">{copy.ragEmbeddingRequiredDescription}</span>
             {onNavigateToAiModels ? (
               <a
-                href="/settings/ai-models"
+                href="/admin?tab=models"
                 data-testid="datasource-configure-embedding-link"
                 onClick={(e) => {
                   e.preventDefault();

@@ -3,6 +3,7 @@ import { UserProfileOverviewPage, type UiUserProfileSummaryView } from "@orcia/u
 import { createRoute } from "@tanstack/react-router";
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useOrciaNavigation } from "../components/navigationAdapter";
+import { usePlatformSetup } from "../components/platformSetupStore";
 import { extractUiErrorMessage } from "../components/sidebarAccountMappers";
 import { useI18n } from "../i18n";
 import { useAuthSessionStore } from "../stores/authSessionStore";
@@ -38,6 +39,7 @@ function mapProfileDtoToUi(dto: UserProfileSummaryResponse): UiUserProfileSummar
 export function UserProfileRouteView(): React.ReactElement {
   const { locale, dictionary } = useI18n();
   const { navigateTo } = useOrciaNavigation();
+  const { workspaces } = usePlatformSetup();
   const displayName =
     useAuthSessionStore((s) => s.displayName) ?? dictionary.shellChrome.guestDisplayNameFallback;
   const email = useAuthSessionStore((s) => s.email) ?? "";
@@ -119,7 +121,10 @@ export function UserProfileRouteView(): React.ReactElement {
       onRetry={() => void loadProfileSummary()}
       onEditAccount={() => openUserSettingsModalAtTab("ACCOUNT_SECURITY")}
       onSelectPopularItem={(targetRoute) => navigateTo(targetRoute)}
-      onExploreAgents={() => navigateTo("/agents")}
+      onExploreAgents={() => {
+        const firstWsId = workspaces[0]?.workspaceId;
+        navigateTo(firstWsId ? `/spaces/${encodeURIComponent(firstWsId)}/agents` : "/cockpit");
+      }}
     />
   );
 }

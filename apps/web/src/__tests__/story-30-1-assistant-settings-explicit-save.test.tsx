@@ -41,7 +41,7 @@ function seedAdmin(): void {
 
 async function mountAssistantApp() {
   const queryClient = createOrciaQueryClient();
-  const history = createMemoryHistory({ initialEntries: ["/assistant"] });
+  const history = createMemoryHistory({ initialEntries: [`/spaces/${WS_ID}/assistant`] });
   const router = createOrciaRouter({ queryClient, history });
   await router.load();
   return render(

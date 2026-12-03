@@ -1,10 +1,12 @@
 /** @uj UJ-13 | @cap CAP-004, CAP-005, CAP-061 */
 import { expect, test } from "./support/e2eCaptureFixture";
+import { getBearerTokenFromSession } from "./support/authAndOrgHelpers";
 import { expectDbRowExists, queryDbRows } from "./support/dbAssertions";
 import { configureActiveEmbeddingModelViaApi } from "./support/embeddingModel";
 import { createFirstAdminViaUi, E2E_ADMIN } from "./support/firstAdmin";
 import { resetDay0 } from "./support/day0";
 import { apiGet, reloadColdFromPg } from "./support/typedApiRequest";
+import { resolveDefaultWorkspaceId } from "./support/workspaceAndCatalogHelpers";
 
 test.describe("TEST-04 · 01 — Boot Jour 0, premier administrateur et vrai F5 (BDD)", () => {
   test.beforeEach(() => {
@@ -15,6 +17,7 @@ test.describe("TEST-04 · 01 — Boot Jour 0, premier administrateur et vrai F5 
     page,
   }) => {
     await createFirstAdminViaUi(page);
+    const adminToken = await getBearerTokenFromSession(page);
 
     // L'API a bien persisté l'administrateur côté serveur.
     // (l'appel `createWelcomeSetupFirstAdmin` de l'UI est asynchrone : on attend la persistance)
@@ -24,6 +27,7 @@ test.describe("TEST-04 · 01 — Boot Jour 0, premier administrateur et vrai F5 
           const res = await apiGet<{ first_admin_email: string | null }>(
             page,
             "/api/v1/bootstrap/accostage-status",
+            { token: adminToken },
           );
           return res.ok() ? await res.json() : null;
         },
@@ -71,12 +75,15 @@ test.describe("TEST-04 · 01 — Boot Jour 0, premier administrateur et vrai F5 
     await expect(teamSpaceMilestone).toContainText("4. Premier Espace d'équipe");
     await expect(teamSpaceMilestone).toHaveAttribute("data-completed", "false");
 
-    // 0 AI models -> Processes disabled in sidebar and calm empty state on Cockpit
-    await expect(page.getByTestId("eight-menu-item-processes")).toBeDisabled();
+    // 0 AI models -> Assistant banner on personal space and calm empty state on Cockpit
+    const personalWsId = await resolveDefaultWorkspaceId(page);
+    await page.goto(`/spaces/${encodeURIComponent(personalWsId)}/assistant`);
+    await expect(page.getByTestId("assistant-no-chat-model-banner")).toBeVisible({ timeout: 15000 });
+    await page.goto("/cockpit");
     await expect(page.getByTestId("cockpit-calm-orientation-panel")).toBeVisible();
     await expect(page.getByTestId("cockpit-decisions-empty-state")).toBeVisible();
 
-    // Story 25.1: 1 active AI model + Personal Space -> 2/6 and Processes enabled in sidebar
+    // Story 25.1: 1 active AI model + Personal Space -> 2/6 and Processes accessible
     await configureActiveEmbeddingModelViaApi(page);
     await reloadColdFromPg(page);
     await expect(page.getByTestId("accostage-progress-pill")).toHaveText("2 / 6 complétées", {
@@ -86,7 +93,7 @@ test.describe("TEST-04 · 01 — Boot Jour 0, premier administrateur et vrai F5 
       "data-completed",
       "false",
     );
-    await expect(page.getByTestId("eight-menu-item-processes")).toBeEnabled({ timeout: 15000 });
+    await expect(page.getByTestId(`sidebar-space-item-${personalWsId}`)).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("cockpit-activity-feed-section")).toBeVisible({
       timeout: 15000,
     });

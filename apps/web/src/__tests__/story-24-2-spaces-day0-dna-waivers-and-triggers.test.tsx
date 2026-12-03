@@ -50,7 +50,7 @@ describe("Story 24.2 (Couche 1b) — /spaces Day-0, 5 Tabs (USER24-BUG-6), DNA/W
 
   it("does NOT mount WorkspaceDnaAndWaiversSection, WorkspaceFiveTabs, or default-ws on /spaces when 0 workspace exists", async () => {
     const queryClient = createOrciaQueryClient();
-    const history = createMemoryHistory({ initialEntries: ["/spaces"] });
+    const history = createMemoryHistory({ initialEntries: ["/cockpit"] });
     const router = createOrciaRouter({ queryClient, history });
     await router.load();
 
@@ -77,7 +77,7 @@ describe("Story 24.2 (Couche 1b) — /spaces Day-0, 5 Tabs (USER24-BUG-6), DNA/W
     seedWorkspaceState();
 
     const queryClient1 = createOrciaQueryClient();
-    const history1 = createMemoryHistory({ initialEntries: ["/spaces"] });
+    const history1 = createMemoryHistory({ initialEntries: [`/spaces/${SEEDED_WORKSPACE_ID}/settings`] });
     const router1 = createOrciaRouter({ queryClient: queryClient1, history: history1 });
     await router1.load();
 
@@ -129,7 +129,7 @@ describe("Story 24.2 (Couche 1b) — /spaces Day-0, 5 Tabs (USER24-BUG-6), DNA/W
     firstRender.unmount();
 
     const queryClient2 = createOrciaQueryClient();
-    const history2 = createMemoryHistory({ initialEntries: ["/spaces"] });
+    const history2 = createMemoryHistory({ initialEntries: [`/spaces/${SEEDED_WORKSPACE_ID}/settings`] });
     const router2 = createOrciaRouter({ queryClient: queryClient2, history: history2 });
     await router2.load();
 

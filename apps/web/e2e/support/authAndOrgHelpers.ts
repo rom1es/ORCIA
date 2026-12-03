@@ -82,11 +82,14 @@ export async function logoutViaAccountPopover(page: Page): Promise<void> {
   await expect(page.getByTestId("login-page-container")).toBeVisible({ timeout: 20000 });
 }
 
-/** Navigue vers `/settings` et active l'onglet d'administration demandé. */
+/** Navigate to `/admin?tab=...` and activate the requested administration tab so F5 preserves it. */
 export async function openSettingsTabViaUi(page: Page, tab: SettingsDomainTab): Promise<void> {
-  await page.goto("/settings");
+  await page.goto(`/admin?tab=${encodeURIComponent(tab)}`);
   await expect(page.getByTestId("settings-hub-page")).toBeVisible({ timeout: 30000 });
-  await page.getByTestId(`settings-tab-${tab}`).click();
+  const tabTrigger = page.getByTestId(`settings-tab-${tab}`);
+  if ((await tabTrigger.getAttribute("aria-selected")) !== "true") {
+    await tabTrigger.click();
+  }
   await expect(page.getByTestId(`settings-panel-${tab}`)).toBeVisible({ timeout: 15000 });
 }
 

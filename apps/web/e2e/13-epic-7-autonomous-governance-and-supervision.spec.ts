@@ -58,8 +58,8 @@ test.describe("TEST-07 · 13 — Story 7.4 Gouvernance & Supervision des Exécut
     });
     expect([200, 201]).toContain(spRes.status());
 
-    // 3. Ouvrir le Studio V2 -> publier via API PUT /api/v1/workflows/v2/{id}
-    await page.goto("/processes/studio/wf-01-qualification-prd");
+    // 3. Open Studio V2 on target space -> publish via PUT /api/v1/workflows/v2/{id}
+    await page.goto(`/processes/studio/wf-01-qualification-prd?workspaceId=${encodeURIComponent(wsId)}`);
     await expect(page.getByTestId("studio-publish-workflow-btn")).toBeVisible({ timeout: 30000 });
     const [pubResp] = await Promise.all([
       page.waitForResponse(
@@ -117,8 +117,8 @@ test.describe("TEST-07 · 13 — Story 7.4 Gouvernance & Supervision des Exécut
     );
     expect(sampledRunRes.status()).toBe(201);
 
-    // 4. Ouvrir /processes : vérifier sans condition la supervision, arrêt d'urgence & survie F5
-    await page.goto("/processes");
+    // 4. Open /spaces/$wsId/processes: verify supervision, emergency stop, and F5 persistence
+    await page.goto(`/spaces/${encodeURIComponent(wsId)}/processes`);
     await expect(page.getByTestId("processes-autonomous-supervision-panel")).toBeVisible({
       timeout: 30000,
     });
@@ -199,9 +199,52 @@ test.describe("TEST-07 · 13 — Story 7.4 Gouvernance & Supervision des Exécut
     resetDay0();
     await createFirstAdminViaUi(page);
     await createBuAndTeamViaUi(page);
-    await createWorkspaceViaUi(page, "Espace Mobile E2E", "ws-mobile-e2e");
+    const mobileWs = await createWorkspaceViaUi(page, "Espace Mobile E2E", "ws-mobile-e2e");
+    const refreshRes = await apiPost<{ access_token?: string }>(page, "/api/v1/auth/refresh");
+    expect(refreshRes.status()).toBe(200);
+    const adminToken = (await refreshRes.json()).access_token ?? "";
+    expect(adminToken).not.toBe("");
+    const spRes = await apiPost<{ id?: string }>(page, "/api/v1/settings/iam/accounts", {
+      token: adminToken,
+      data: {
+        principal_id: "sp-e2e-mobile-auto",
+        display_name: "Robot Mobile E2E",
+        account_kind: "SERVICE_PRINCIPAL",
+        roles: ["TEAM_LEAD"],
+        team_ids: [mobileWs.id],
+      },
+    });
+    expect([200, 201]).toContain(spRes.status());
+    const spId = (await spRes.json()).id ?? "";
+    expect(spId).not.toBe("");
+    const contractRes = await apiPost(
+      page,
+      `/api/v1/workspaces/${mobileWs.id}/workflows/wf-01-qualification-prd/autonomy-contract`,
+      {
+        token: adminToken,
+        data: {
+          service_principal_id: spId,
+          criticality: "STANDARD",
+        },
+      },
+    );
+    expect(contractRes.status()).toBe(201);
+    const sampledRunRes = await apiPost(
+      page,
+      `/api/v1/workspaces/${mobileWs.id}/workflows/wf-01-qualification-prd/runs/autonomous`,
+      {
+        token: adminToken,
+        data: {
+          criticality: "STANDARD",
+          actions: [],
+          estimated_cost_usd: 0.05,
+          force_post_hoc_sample: true,
+        },
+      },
+    );
+    expect(sampledRunRes.status()).toBe(201);
 
-    await page.goto("/processes");
+    await page.goto(`/spaces/${encodeURIComponent(mobileWs.id)}/processes`);
     await expect(page.getByTestId("four-zone-central-workspace")).toBeVisible({ timeout: 30000 });
     await expect(page.getByTestId("processes-autonomous-supervision-panel")).toBeVisible({
       timeout: 20000,

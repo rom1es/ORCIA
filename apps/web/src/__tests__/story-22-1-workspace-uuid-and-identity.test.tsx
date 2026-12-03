@@ -27,7 +27,7 @@ afterEach(() => {
 describe("Story 22.1 — UUIDv7 Workspace Creation, F5 Survival & Identity Wiring", () => {
   it("awaits POST /api/v1/workspaces, stores server UUIDv7 & exact slug (never ws-1), and survives unmount/render F5", async () => {
     const queryClient1 = createOrciaQueryClient();
-    const history1 = createMemoryHistory({ initialEntries: ["/settings"] });
+    const history1 = createMemoryHistory({ initialEntries: ["/admin"] });
     const router1 = createOrciaRouter({ queryClient: queryClient1, history: history1 });
     await router1.load();
 
@@ -87,7 +87,7 @@ describe("Story 22.1 — UUIDv7 Workspace Creation, F5 Survival & Identity Wirin
     firstRender.unmount();
 
     const queryClient2 = createOrciaQueryClient();
-    const history2 = createMemoryHistory({ initialEntries: ["/spaces"] });
+    const history2 = createMemoryHistory({ initialEntries: [`/spaces/${createdWsId}/settings`] });
     const router2 = createOrciaRouter({ queryClient: queryClient2, history: history2 });
     await router2.load();
 

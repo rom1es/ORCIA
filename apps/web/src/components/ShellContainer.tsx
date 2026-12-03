@@ -134,7 +134,7 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
   if (!isShowcaseStandalone && !auth.isAuthenticated && !isAdminModalOpen) {
     return (
       <ShellUnauthenticatedView
-        onReopenDay0Setup={platformAdmin === null ? () => state.setAdminModalDismissed(false) : undefined}
+        onReopenDay0Setup={!adminCreated ? () => state.setAdminModalDismissed(false) : undefined}
         reopenDay0SetupLabel={dictionary.firstBootAdminModal.reopenSetupCta}
       />
     );
@@ -172,9 +172,10 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
         onSelectMobileBottomTab={(tab) => {
           if (tab === "cockpit") selectModuleAndNavigate("cockpit", "cockpit", "/cockpit");
           else if (tab === "assistant" && !derived.disabledMenuKeys.assistant) {
-            const assistantTarget = state.activeScopeId
-              ? `/spaces/${encodeURIComponent(state.activeScopeId)}/assistant`
-              : "/assistant";
+            const targetWsId = state.activeScopeId || workspaces[0]?.workspaceId;
+            const assistantTarget = targetWsId
+              ? `/spaces/${encodeURIComponent(targetWsId)}/assistant`
+              : "/cockpit";
             selectModuleAndNavigate("assistant", "inbox", assistantTarget);
           } else if (tab === "decisions") {
             const targetWsId = state.activeScopeId || workspaces[0]?.workspaceId;
@@ -206,7 +207,13 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
         onHelpColumnOpenChange={(nextOpen) => !isHelpCenterRoute && state.setHelpColumnOpen(nextOpen)}
         onSelectMenu={(menuKey) => {
           const mapped = mapEightMenuKeyToModule(menuKey);
-          selectModuleAndNavigate(menuKey, mapped.moduleKey, mapped.route);
+          const targetWsId = state.activeScopeId || workspaces[0]?.workspaceId;
+          let targetRoute = mapped.route;
+          if (menuKey === "assistant" || menuKey === "processes" || menuKey === "agents" || menuKey === "spaces") {
+            const section = menuKey === "spaces" ? "settings" : menuKey;
+            targetRoute = targetWsId ? `/spaces/${encodeURIComponent(targetWsId)}/${section}` : "/cockpit";
+          }
+          selectModuleAndNavigate(menuKey, mapped.moduleKey, targetRoute);
         }}
         onSelectActivityMenu={(route) => selectModuleAndNavigate("finops", "finops", route)}
         onOpenSearchCommand={() => state.setSearchModalOpen(true)}
@@ -226,7 +233,9 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
         helpColumnContent={renderShellZone4HelpColumn({
           isHelpCenterRoute, pathname, locale, activeMenuKey: derived.activeMenuKey,
           safeModuleKey: derived.safeModuleKey, activeHelpSectionId: state.activeHelpSectionId,
-          assistantDisabled: Boolean(derived.disabledMenuKeys.assistant), dictionary,
+          assistantDisabled: Boolean(derived.disabledMenuKeys.assistant),
+          fallbackWorkspaceId: state.activeScopeId || workspaces[0]?.workspaceId,
+          dictionary,
           hasOnNavigateProp: Boolean(onNavigate), onSelectModuleAndNavigate: selectModuleAndNavigate,
           onDispatchNavigation: dispatchNavigation,
         })}
@@ -251,7 +260,8 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
         onDispatchNavigation={dispatchNavigation}
         onOpenAssistantFromSearch={(query) => {
           if (query.trim()) writeAssistantPrefillPrompt(query.trim());
-          const target = state.activeScopeId ? `/spaces/${encodeURIComponent(state.activeScopeId)}/assistant` : "/assistant";
+          const targetWsId = state.activeScopeId || workspaces[0]?.workspaceId;
+          const target = targetWsId ? `/spaces/${encodeURIComponent(targetWsId)}/assistant` : "/cockpit";
           if (onNavigate) selectModuleAndNavigate("assistant", "inbox", target);
           else dispatchNavigation(target);
         }}
@@ -259,7 +269,15 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
       {auth.isAuthenticated && (
         <ShellUserSettingsModal
           userEmail={derived.effectiveEmail} userRole={auth.roles[0] ?? "CONTRIBUTOR"} locale={locale}
-          labels={dictionary.userAccountAndSettings} onLocaleChange={setLocale} onNavigate={dispatchNavigation}
+          labels={dictionary.userAccountAndSettings} onLocaleChange={setLocale}
+          onNavigate={(href) => {
+            if (href === "/assistant") {
+              const targetWsId = state.activeScopeId || workspaces[0]?.workspaceId;
+              dispatchNavigation(targetWsId ? `/spaces/${encodeURIComponent(targetWsId)}/assistant` : "/cockpit");
+              return;
+            }
+            dispatchNavigation(href);
+          }}
         />
       )}
     </ShellNavigationContext.Provider>

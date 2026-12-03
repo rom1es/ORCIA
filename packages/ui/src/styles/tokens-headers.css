@@ -96,7 +96,9 @@
   justify-content: flex-end;
   gap: 8px;
   flex-wrap: wrap;
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 100%;
 }
 
 
@@ -122,6 +124,14 @@
   align-items: center;
   gap: 4px;
   flex-wrap: nowrap;
+}
+
+@media (max-width: 767px) {
+  .orcia-ds-tab-strip {
+    display: flex;
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
 }
 
 .orcia-ds-tab-strip--underline {
@@ -277,7 +287,9 @@
   align-items: center;
   gap: 8px;
   flex-wrap: wrap;
-  flex-shrink: 0;
+  flex-shrink: 1;
+  min-width: 0;
+  max-width: 100%;
 }
 
 .orcia-ds-data-card-body,

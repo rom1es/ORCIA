@@ -82,9 +82,9 @@ function seedTeamLeadWorkspaces(teamVisibility: "STANDARD" | "CONFIDENTIAL_RESTR
   });
 }
 
-async function mountWorkspaces(locale: "fr" | "en") {
+async function mountWorkspaces(locale: "fr" | "en", workspaceId = WS_TEAM_ID) {
   const queryClient = createOrciaQueryClient();
-  const history = createMemoryHistory({ initialEntries: ["/workspaces"] });
+  const history = createMemoryHistory({ initialEntries: [`/spaces/${workspaceId}/settings`] });
   const router = createOrciaRouter({ queryClient, history });
   await router.load();
   return render(
@@ -251,7 +251,8 @@ describe("Story 29.2 — Scoped PATCH /api/v1/workspaces/{id}, Rollback & Single
     });
 
     const firstView = await mountWorkspaces("fr");
-    fireEvent.click(await screen.findByTestId("sidebar-new-space-btn"));
+    fireEvent.click(await screen.findByTestId("sidebar-space-switcher-trigger"));
+    fireEvent.click(await screen.findByTestId("sidebar-space-switcher-new-space-btn"));
     fireEvent.change(await screen.findByTestId("create-space-name-input"), {
       target: { value: "Espace Persistant" },
     });
@@ -283,7 +284,7 @@ describe("Story 29.2 — Scoped PATCH /api/v1/workspaces/{id}, Rollback & Single
     writeCachedPlatformSetupState(null);
     writeCachedPlatformAdmin(null);
 
-    const remountView = await mountWorkspaces("fr");
+    const remountView = await mountWorkspaces("fr", wsId);
     await waitFor(() => {
       expect(screen.getByTestId(`workspace-settings-visibility-badge-${wsId}`).textContent).toContain(
         "Collectif",

@@ -16,7 +16,7 @@ describe("@orcia/web Settings, AI Models, Business Packs, Wizards, and Activity 
 
   it("initializes entities across /settings tabs and records Outbox audit events visible in /activity", async () => {
     seedVitestPlatformSetupState({}, { email: "admin@orcia.fr", displayName: "Admin", roles: ["PLATFORM_ADMIN"] });
-    await renderOrciaRoute("/settings");
+    await renderOrciaRoute("/admin");
     expect(screen.queryByTestId("settings-tab-audit")).toBeNull();
     expect(screen.queryByTestId("settings-tab-organization")).toBeNull();
     expect(screen.queryByTestId("settings-open-organization-link")).toBeNull();
@@ -66,7 +66,7 @@ describe("@orcia/web Settings, AI Models, Business Packs, Wizards, and Activity 
 
   it("supports TopHeader workspace dropdown, BU/Espace linkage with orphan-safe deletion, single scope selector, zero English parenthetical terms in FR, and contextual help on /settings", async () => {
     seedVitestPlatformSetupState({}, { email: "admin@orcia.fr", displayName: "Admin", roles: ["PLATFORM_ADMIN", "SECOPS"] });
-    await renderOrciaRoute("/settings");
+    await renderOrciaRoute("/admin");
     expect(screen.getByTestId("settings-tab-iam").textContent).toBe("Comptes & Habilitations");
     fireEvent.click(screen.getByTestId("settings-tab-iam"));
     const iamText = screen.getByTestId("settings-iam-section").textContent ?? "";
@@ -125,7 +125,7 @@ describe("@orcia/web Settings, AI Models, Business Packs, Wizards, and Activity 
 
   it("configures AI Models, tests LLM connectivity, displays French labels without 'medium' or 'family-a', and activates Business Packs across scopes", async () => {
     seedVitestPlatformSetupState({}, { email: "admin@orcia.fr", displayName: "Admin", roles: ["PLATFORM_ADMIN"] });
-    await renderOrciaRoute("/settings");
+    await renderOrciaRoute("/admin");
 
     expect((screen.getByTestId("four-zone-central-workspace") as HTMLElement).style.overflowY).toBe("auto");
     expect((screen.getByTestId("four-zone-contextual-help-column") as HTMLElement).style.overflowY).toBe("auto");
@@ -187,7 +187,7 @@ describe("@orcia/web Settings, AI Models, Business Packs, Wizards, and Activity 
   });
 
   it("mounts /activity via Notifications, displays French timestamps/authors, filters by observation scope, and enforces disabled button alert badges", async () => {
-    await renderOrciaRoute("/settings");
+    await renderOrciaRoute("/admin");
     const adminSubmitBtn = screen.getByTestId("first-boot-admin-submit-btn") as HTMLButtonElement;
     expect(adminSubmitBtn.disabled).toBe(true);
     expect(screen.getByTestId("disabled-button-alert-tooltip-first-boot-admin-submit-btn").getAttribute("role")).toBe("tooltip");

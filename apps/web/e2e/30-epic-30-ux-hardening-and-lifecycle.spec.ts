@@ -14,8 +14,8 @@ import {
 } from "./support/processAndAssistantHelpers";
 import { apiPatch, apiPost, reloadColdFromPg } from "./support/typedApiRequest";
 import {
+  activateSdlcPackWithBoundSlots,
   createOrgAndWorkspaceWithId,
-  selectWorkspaceInSidebar,
 } from "./support/workspaceAndCatalogHelpers";
 import { switchUiLocaleViaUserSettings } from "./helpers/bilingualI18nHelpers";
 
@@ -42,7 +42,7 @@ async function runEpic30BilingualJourney(
   await configureActiveChatModelViaApi(page);
 
   const token = await getBearerTokenFromSession(page);
-  const attachDsRes = await apiPost(page, `/api/v1/workspaces/${ws.pgWorkspaceId}/datasources`, {
+  const attachDsRes = await apiPost<{ id?: string }>(page, `/api/v1/workspaces/${ws.pgWorkspaceId}/datasources`, {
     token,
     data: {
       alias: isFr ? "repo-epic30-fr" : "repo-epic30-en",
@@ -56,10 +56,18 @@ async function runEpic30BilingualJourney(
     },
   });
   expect([200, 201]).toContain(attachDsRes.status());
+  const gitDsId = (await attachDsRes.json()).id ?? "";
 
   // 1. Assistant Governance Modal: empty personal instructions, explicit Save, clean Close/Escape, Cancel discard.
-  await openAssistantPage(page);
   await Promise.all([
+    page.waitForResponse(
+      (r) =>
+        r.url().includes("/api/v1/assistant/workspaces/") &&
+        r.url().endsWith("/overview") &&
+        r.request().method() === "GET" &&
+        r.status() === 200,
+      { timeout: 30000 },
+    ),
     page.waitForResponse(
       (r) =>
         r.url().includes("/api/v1/assistant/governance") &&
@@ -67,11 +75,7 @@ async function runEpic30BilingualJourney(
         r.status() === 200,
       { timeout: 20000 },
     ),
-    selectWorkspaceInSidebar(
-      page,
-      { workspaceId: ws.uiWorkspaceId, workspaceName: ws.name },
-      { waitForAssistantOverview: true },
-    ),
+    openAssistantPage(page, { workspaceId: ws.uiWorkspaceId }),
   ]);
   await page.getByTestId("assistant-open-governance-btn").click();
   const govModal = page.getByTestId("assistant-governance-container");
@@ -167,7 +171,10 @@ async function runEpic30BilingualJourney(
     ),
     page.getByTestId("assistant-three-speed-send-btn").click(),
   ]);
-  const replyBox = page.getByTestId("assistant-streamed-response-box").first();
+  const replyBox = page
+    .getByTestId("assistant-streamed-response-box")
+    .or(page.getByTestId("assistant-reply-bubble"))
+    .first();
   await expect(replyBox).not.toBeEmpty({ timeout: 25000 });
   const replyText = await replyBox.innerText();
   for (const forbidden of [
@@ -183,8 +190,14 @@ async function runEpic30BilingualJourney(
     expect(replyText).not.toContain(forbidden);
   }
 
-  // 3. Mes Processus: Day-0 defaults to Business Processes with 0 pending badge -> explicit run Focus Review.
-  await openProcessesHubPage(page);
+  // 3. Mes Processus: activate & bind SDLC pack, then Day-0 defaults to Business Processes with 0 pending badge -> explicit run Focus Review.
+  await activateSdlcPackWithBoundSlots(page, {
+    token,
+    workspacePgId: ws.pgWorkspaceId,
+    suffix: `e30-${locale}`,
+    existingGitDsId: gitDsId,
+  });
+  await openProcessesHubPage(page, ws.uiWorkspaceId);
   await expect(page.getByTestId("processes-tab-catalog")).toHaveAttribute("aria-selected", "true");
   await expect(page.getByTestId("processes-tab-badge-validations")).toHaveCount(0);
   await expect(page.getByTestId("interactive-run-hitl-drawer")).toHaveCount(0);

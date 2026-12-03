@@ -13,7 +13,7 @@ afterEach(() => {
   clearPlatformSetupStorage();
 });
 
-async function mountSettingsHub(initialPath = "/settings") {
+async function mountSettingsHub(initialPath = "/admin") {
   const queryClient = createOrciaQueryClient();
   const history = createMemoryHistory({ initialEntries: [initialPath] });
   const router = createOrciaRouter({ queryClient, history });
@@ -32,7 +32,7 @@ describe("Story 17.3 — Accounts Directory, Native 7-Role Matrix, SecOps Drawer
       { org_units: [], rbac_grants: [], llm_tiers: [], workspaces: [] },
       { email: "claire.admin@orcia.fr", displayName: "Claire Fondatrice" },
     );
-    await mountSettingsHub("/settings");
+    await mountSettingsHub("/admin");
 
     fireEvent.click(screen.getByTestId("settings-tab-iam"));
     await screen.findByTestId("iam-account-row-acc-1");
@@ -116,7 +116,7 @@ describe("Story 17.3 — Accounts Directory, Native 7-Role Matrix, SecOps Drawer
       },
       { email: "fondateur@orcia.fr", displayName: "Jean Fondateur" },
     );
-    await mountSettingsHub("/settings");
+    await mountSettingsHub("/admin");
 
     fireEvent.click(screen.getByTestId("settings-tab-iam"));
     const adminRow = await screen.findByTestId("iam-account-row-acc-1");
@@ -197,7 +197,7 @@ describe("Story 17.3 — Accounts Directory, Native 7-Role Matrix, SecOps Drawer
       activeHat: "PLATFORM_ADMIN",
     });
 
-    const firstMount = await mountSettingsHub("/settings");
+    const firstMount = await mountSettingsHub("/admin");
     fireEvent.click(screen.getByTestId("settings-tab-iam"));
     await screen.findByTestId("iam-account-row-acc-1");
 
@@ -281,7 +281,7 @@ describe("Story 17.3 — Accounts Directory, Native 7-Role Matrix, SecOps Drawer
     // 3. F5 Page Reload Survival: unmount entire React tree and re-mount from scratch!
     firstMount.view.unmount();
 
-    await mountSettingsHub("/settings");
+    await mountSettingsHub("/admin");
     fireEvent.click(screen.getByTestId("settings-tab-iam"));
     expect(await screen.findByTestId("iam-account-row-acc-1")).toBeDefined();
     fireEvent.click(screen.getByTestId("iam-secops-drawer-toggle"));
@@ -309,7 +309,7 @@ describe("Story 17.3 — Accounts Directory, Native 7-Role Matrix, SecOps Drawer
       email: "admin.standalone@orcia.fr",
     });
 
-    await mountSettingsHub("/settings");
+    await mountSettingsHub("/admin");
     fireEvent.click(screen.getByTestId("settings-tab-iam"));
     await screen.findByTestId("iam-account-row-acc-1");
 

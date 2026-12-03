@@ -110,8 +110,8 @@ describe("Story 29.5 — Header & Layout Convergence Across Assistant, Processes
     vi.restoreAllMocks();
   });
 
-  it("converges Mon Assistant (/assistant) onto OrciaPageHeader, OrciaTabStrip, and OrciaDataCard in FR & EN", async () => {
-    await mountRoute("/assistant", "fr");
+  it("converges Mon Assistant (/spaces/$wsId/assistant) onto OrciaPageHeader, OrciaTabStrip, and OrciaDataCard in FR & EN", async () => {
+    await mountRoute(`/spaces/${WS_ID}/assistant`, "fr");
     const header = await screen.findByTestId("assistant-page-header");
     expect(header.tagName.toLowerCase()).toBe("header");
     expect(header.className).toContain("orcia-ds-page-header");
@@ -126,7 +126,7 @@ describe("Story 29.5 — Header & Layout Convergence Across Assistant, Processes
 
     cleanup();
     vi.restoreAllMocks();
-    await mountRoute("/assistant", "en");
+    await mountRoute(`/spaces/${WS_ID}/assistant`, "en");
     await waitFor(() => {
       expect(screen.getByTestId("assistant-page-header-title").textContent).toBe("My Assistant");
     });
@@ -134,8 +134,8 @@ describe("Story 29.5 — Header & Layout Convergence Across Assistant, Processes
     expect(screen.getByTestId("assistant-new-conversation-btn").textContent).toContain("New conversation");
   });
 
-  it("converges Mes Processus (/processes) with 1 Cobalt header CTA, outline card launches, filter pills & zero account leakage", async () => {
-    await mountRoute("/processes", "fr");
+  it("converges Mes Processus (/spaces/$wsId/processes) with 1 Cobalt header CTA, outline card launches, filter pills & zero account leakage", async () => {
+    await mountRoute(`/spaces/${WS_ID}/processes`, "fr");
     const header = await screen.findByTestId("processes-page-header");
     expect(header.className).toContain("orcia-ds-page-header");
     expect(screen.getByTestId("processes-page-header-title").tagName.toLowerCase()).toBe("h1");
@@ -166,7 +166,7 @@ describe("Story 29.5 — Header & Layout Convergence Across Assistant, Processes
 
     cleanup();
     vi.restoreAllMocks();
-    await mountRoute("/processes", "en");
+    await mountRoute(`/spaces/${WS_ID}/processes`, "en");
     await waitFor(() => {
       expect(screen.getByTestId("processes-page-header-title").textContent).toBe("My Processes");
     });
@@ -174,8 +174,8 @@ describe("Story 29.5 — Header & Layout Convergence Across Assistant, Processes
     expect(screen.getByTestId("processes-hub-vsm-hero-card").textContent ?? "").not.toContain("Mon Compte");
   });
 
-  it("converges Mes Agents (/agents) without mega-card, hides KPIs/filters on Tab 3, separates MCP/IDE cards & removes raw RPC jargon", async () => {
-    await mountRoute("/agents", "fr");
+  it("converges Mes Agents (/spaces/$wsId/agents) without mega-card, hides KPIs/filters on Tab 3, separates MCP/IDE cards & removes raw RPC jargon", async () => {
+    await mountRoute(`/spaces/${WS_ID}/agents`, "fr");
     const manager = await screen.findByTestId("agents-and-skills-manager-view");
     expect(manager.className).toContain("orcia-ds-page");
     expect(manager.className).not.toContain("p-4");
@@ -208,7 +208,7 @@ describe("Story 29.5 — Header & Layout Convergence Across Assistant, Processes
 
     cleanup();
     vi.restoreAllMocks();
-    await mountRoute("/agents", "en");
+    await mountRoute(`/spaces/${WS_ID}/agents`, "en");
     await waitFor(() => {
       expect(screen.getByTestId("agents-page-header-title").textContent).toBe("My Agents & Skills");
     });

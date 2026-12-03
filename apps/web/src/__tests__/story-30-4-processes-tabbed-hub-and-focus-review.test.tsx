@@ -80,7 +80,7 @@ afterEach(() => {
 describe("Story 30.4 — Mes Processus Tabbed Hub (UX30-09) & 3-Zone Focus Review (UX30-10)", () => {
   it("defaults /processes to Processus métiers without (0) badge when N===0 and purges Mon Compte from VSM in FR & EN", async () => {
     for (const locale of ["fr", "en"] as const) {
-      const view = await mountAt("/processes", locale);
+      const view = await mountAt(`/spaces/${WS_ID}/processes`, locale);
       await screen.findByTestId("processes-hub-tabs");
 
       expect(screen.queryByTestId("processes-tab-badge-validations")).toBeNull();
@@ -124,7 +124,7 @@ describe("Story 30.4 — Mes Processus Tabbed Hub (UX30-09) & 3-Zone Focus Revie
       audit_trail: [],
     });
 
-    const { router } = await mountAt("/processes", "fr");
+    const { router } = await mountAt(`/spaces/${WS_ID}/processes`, "fr");
     const badge = await screen.findByTestId("processes-tab-badge-validations");
     expect(badge.textContent).toBe("1");
     expect(screen.getByTestId("processes-tab-validations").getAttribute("aria-selected")).toBe("true");

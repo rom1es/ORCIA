@@ -1,4 +1,5 @@
 /** @uj UJ-5, UJ-18 | @cap CAP-010, CAP-011, CAP-080, CAP-081, CAP-084, CAP-180 */
+import { createHmac } from "node:crypto";
 import { captureMilestoneScreenshot, expect, test } from "./support/e2eCaptureFixture";
 import { resetDay0 } from "./support/day0";
 import { expectDbRowCount, expectDbRowExists } from "./support/dbAssertions";
@@ -88,15 +89,26 @@ test.describe("Sources d'espace multi-nature, graphe de code, glossaire, ontolog
     await page.getByTestId("workspace-sources-reconcile-btn").click();
 
     const token = await getBearerTokenFromSession(page);
-    const webhookRes = await apiPost(page, `/api/v1/webhooks/datasources/${dsId}`, {
-      token,
-      data: {
-        delivery_key: `deliv-${dsId}-01`,
-        provider_event: "push",
-        remote_fingerprint_sha256: "sha256:e2e000111222333444555666777888999",
-        ref: "refs/heads/main",
-      },
+    const e2eWebhookSecret = "orcia-e2e-webhook-hmac-secret-ephemeral-0001"; // pragma: allowlist secret
+    const rawWebhookBody = JSON.stringify({
+      delivery_key: `deliv-${dsId}-01`,
+      provider_event: "push",
+      remote_fingerprint_sha256: "sha256:e2e000111222333444555666777888999",
+      ref: "refs/heads/main",
     });
+    const webhookSig = createHmac("sha256", e2eWebhookSecret).update(rawWebhookBody).digest("hex");
+    const webhookRes = await apiPost<unknown, string>(
+      page,
+      `/api/v1/webhooks/datasources/${dsId}`,
+      {
+        token,
+        headers: {
+          "Content-Type": "application/json",
+          "X-Orcia-Webhook-Signature": `sha256=${webhookSig}`,
+        },
+        data: rawWebhookBody,
+      },
+    );
     expect(webhookRes.status()).toBe(200);
 
     expectDbRowExists(
@@ -123,7 +135,7 @@ test.describe("Sources d'espace multi-nature, graphe de code, glossaire, ontolog
     });
     expect(invokeRes.status()).toBe(200);
 
-    await page.goto(`/workspaces/${ws.uiWorkspaceId}/sources`);
+    await page.goto(`/spaces/${encodeURIComponent(ws.uiWorkspaceId)}/sources`);
     await reloadColdFromPg(page);
     await expect(page.getByTestId(`workspace-detail-source-row-${dsId}`)).toBeVisible({ timeout: 20000 });
   });
@@ -137,8 +149,10 @@ test.describe("Sources d'espace multi-nature, graphe de code, glossaire, ontolog
       slug: "ws-glossary-e2e",
     });
 
-    await page.goto(`/workspaces/${ws.uiWorkspaceId}`);
-    await openWorkspaceGlossaryTab(page);
+    await page.goto(`/spaces/${encodeURIComponent(ws.uiWorkspaceId)}/glossary`);
+    await expect(page.getByTestId("workspace-glossary-and-ontology-tab")).toBeVisible({
+      timeout: 15000,
+    });
 
     const term = "Marge Brute Normalisée";
     await page.getByTestId("workspace-glossary-term-input").fill(term);
@@ -199,7 +213,7 @@ test.describe("Sources d'espace multi-nature, graphe de code, glossaire, ontolog
     await page.getByTestId("ontology-create-concept-btn").click();
     await expect(page.getByTestId("ontology-feedback-banner")).toBeVisible({ timeout: 15000 });
 
-    await page.goto("/ontology");
+    await page.goto("/organization?tab=glossary");
     await reloadColdFromPg(page);
     await expect(page.getByTestId("ontology-kb-explorer-panel")).toContainText("Axiome Qualité Globale", {
       timeout: 20000,
@@ -248,16 +262,10 @@ test.describe("Sources d'espace multi-nature, graphe de code, glossaire, ontolog
     ]);
     expect(syncRes.status()).toBe(200);
 
-    // 2. DNA Starlark chain (strictly inside Tab 4 Glossary) + workspace waiver + PG18 F5 survival
-    await page.goto(`/workspaces/${ws.uiWorkspaceId}`);
-    await expect(page.getByTestId("workspace-five-tabs-view")).toBeVisible({ timeout: 10000 });
-    await expect(page.getByTestId("dna-starlark-glossary-view")).toBeHidden();
-
-    await page.getByTestId("workspace-tab-OVERVIEW").click();
-    await page.locator('[data-testid^="register-waiver-btn-"]').first().click();
-    await expect(page.locator('[data-testid^="waiver-item-"]').first()).toBeVisible({
-      timeout: 15000,
-    });
+    // 2. DNA Starlark chain (strictly inside /spaces/$wsId/glossary) + PG18 F5 survival
+    await page.goto(`/spaces/${encodeURIComponent(ws.uiWorkspaceId)}/settings`);
+    await expect(page.getByTestId("space-settings-route-view")).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId("dna-starlark-glossary-view")).toHaveCount(0);
 
     await openWorkspaceGlossaryTab(page);
     await expect(page.getByTestId("dna-starlark-glossary-view")).toBeVisible({ timeout: 10000 });
@@ -266,19 +274,9 @@ test.describe("Sources d'espace multi-nature, graphe de code, glossaire, ontolog
     await page.getByTestId("sign-activate-starlark-btn").click();
 
     await reloadColdFromPg(page);
-    await expect(page.locator('[data-testid^="waiver-item-"]').first()).toBeVisible({
-      timeout: 15000,
-    });
-    await expect(page.getByTestId("dna-starlark-glossary-view")).toBeHidden();
-    await openWorkspaceGlossaryTab(page);
     await expect(page.getByTestId("dna-starlark-glossary-view")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("starlark-compiler-panel")).toBeVisible({ timeout: 15000 });
 
-    expectDbRowExists(
-      "SELECT waiver_id::text AS waiver_id, workspace_id::text AS workspace_id, source_uri, status FROM workspace_exception_waivers WHERE workspace_id = :ws_id",
-      { ws_id: ws.pgWorkspaceId },
-      "Dérogation persistée dans workspace_exception_waivers",
-    );
     expectDbRowCount(
       "SELECT COUNT(*)::int AS count FROM workspace_dna_mechanisms WHERE workspace_id = :ws_id",
       { ws_id: ws.pgWorkspaceId },

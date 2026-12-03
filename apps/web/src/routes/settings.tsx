@@ -4,7 +4,6 @@ import {
   PermissionGuard,
   type InferenceTierAndEffortLabels,
 } from "@orcia/ui";
-import { createRoute, useNavigate } from "@tanstack/react-router";
 import React, { useEffect, useState } from "react";
 import { usePlatformSetup } from "../components/platformSetupStore";
 import { useShellNavigation } from "../components/ShellContainer";
@@ -19,8 +18,6 @@ import {
   type SettingsTabKey,
 } from "../stores/authSessionStore";
 import { ignoreBenignStorageError } from "../utils/benignBrowserError";
-import { Route as rootRoute } from "./__root";
-import { validateOrciaRouteSearch } from "./searchSchema";
 import { SettingsAiModelsSection } from "./SettingsAiModelsSection";
 import { SettingsIamOrganizationSection } from "./SettingsIamOrganizationSection";
 import { SettingsPacksSection } from "./SettingsPacksSection";
@@ -213,30 +210,3 @@ export function SettingsHubView({ initialTab, requestedTab }: SettingsHubViewPro
     </div>
   );
 }
-
-function SettingsRouteComponent(): React.ReactElement {
-  const search = Route.useSearch();
-  const navigate = useNavigate();
-
-  useEffect(() => {
-    if (search.tab === "organization") {
-      void navigate({ to: "/organization", replace: true });
-    }
-  }, [search.tab, navigate]);
-
-  if (search.tab === "organization") {
-    return <div data-testid="settings-org-redirect-placeholder" />;
-  }
-  const initialTab: SettingsSectionTab | undefined =
-    search.tab && VALID_SETTINGS_TABS.includes(search.tab)
-      ? (search.tab as SettingsSectionTab)
-      : undefined;
-  return <SettingsHubView initialTab={initialTab} requestedTab={search.tab} />;
-}
-
-export const Route = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/settings",
-  validateSearch: validateOrciaRouteSearch,
-  component: SettingsRouteComponent,
-});

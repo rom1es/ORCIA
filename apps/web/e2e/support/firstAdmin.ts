@@ -53,6 +53,6 @@ export async function createFirstAdminViaUi(page: Page): Promise<void> {
   if (!viewport || viewport.width >= 768) {
     await expect(page.getByTestId("sidebar-open-my-account-btn")).toBeVisible({ timeout: 15000 });
   } else {
-    await expect(page.getByTestId("mobile-bottom-tab-bar")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("mobile-menu-drawer-toggle")).toBeVisible({ timeout: 15000 });
   }
 }

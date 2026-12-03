@@ -108,7 +108,7 @@ describe("Settings Tabs (5 Tabs), Exclusive PLATFORM_ADMIN Visibility & Mon Comp
     });
 
     const queryClient = createOrciaQueryClient();
-    const history = createMemoryHistory({ initialEntries: ["/settings"] });
+    const history = createMemoryHistory({ initialEntries: ["/admin"] });
     const router = createOrciaRouter({ queryClient, history });
     await router.load();
 
@@ -160,7 +160,7 @@ describe("Settings Tabs (5 Tabs), Exclusive PLATFORM_ADMIN Visibility & Mon Comp
     });
 
     const queryClient = createOrciaQueryClient();
-    const history = createMemoryHistory({ initialEntries: ["/settings"] });
+    const history = createMemoryHistory({ initialEntries: ["/admin"] });
     const router = createOrciaRouter({ queryClient, history });
     await router.load();
 

@@ -25,19 +25,18 @@ test.describe("Orchestration durable, contestation amont avec simulation d'impac
       name: "Espace Orchestration Durable",
       slug: "ws-orch-durable",
     });
+    expect(ws.uiWorkspaceId).toBeTruthy();
 
     await openCockpitPage(page);
     await expect(page.getByTestId("cockpit-calm-orientation-panel")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("cockpit-activity-feed-section")).toBeVisible({ timeout: 15000 });
-    const scopeSelect = page.getByTestId("sidebar-workspace-selector");
-    await expect(scopeSelect).toBeVisible({ timeout: 15000 });
-    const orchOptionValue = await scopeSelect
-      .locator("option")
-      .filter({ hasText: "Espace Orchestration Durable" })
-      .first()
-      .getAttribute("value");
-    expect(orchOptionValue).toBeTruthy();
-    await scopeSelect.selectOption(orchOptionValue!);
+    await expect(page.getByTestId("sidebar-platform-mode")).toBeVisible();
+    await expect(page.getByTestId(`sidebar-space-item-${ws.uiWorkspaceId}`)).toBeVisible({
+      timeout: 15000,
+    });
+    await expect(page.getByTestId(`sidebar-space-item-${ws.uiWorkspaceId}`)).toContainText(
+      "Espace Orchestration Durable",
+    );
     const launchToken = await getBearerTokenFromSession(page);
     const instantiateRes = await apiPost<{ run: { id: string } }>(
       page,
@@ -45,7 +44,7 @@ test.describe("Orchestration durable, contestation amont avec simulation d'impac
       {
         token: launchToken,
         data: {
-          workflow_uri: "orcia://system/workflows/assistant-agent",
+          workflow_uri: "orcia://workflows/claims-engineering-delivery",
           workspace_id: ws.uiWorkspaceId,
         },
       },
@@ -181,8 +180,20 @@ test.describe("Orchestration durable, contestation amont avec simulation d'impac
     await expect(page.getByTestId("chunk-validation-workspace")).toBeVisible({ timeout: 15000 });
 
     await page.getByTestId("inspect-hypotheses-btn").click();
+    await expect(page.getByTestId("review-briefing-block-4")).toHaveAttribute(
+      "data-amber-highlighted",
+      "false",
+    );
     await page.getByTestId("chunk-approve-btn-sec-architecture").click();
+    await expect(page.getByTestId("chunk-status-badge-sec-architecture")).toHaveAttribute(
+      "data-status",
+      "APPROVED",
+    );
     await page.getByTestId("chunk-coedit-btn-sec-security-jira").click();
+    await expect(page.getByTestId("chunk-status-badge-sec-security-jira")).toHaveAttribute(
+      "data-status",
+      "CO_EDITED",
+    );
 
     await page.getByTestId("finalize-human-gate-btn").click();
     await expect(page.getByTestId("anti-rubber-stamping-guard-modal")).toBeVisible({

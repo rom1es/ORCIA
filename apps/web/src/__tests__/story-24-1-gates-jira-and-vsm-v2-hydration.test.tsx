@@ -187,7 +187,7 @@ describe("Story 24.1 — GatesAdaptiveHumanReviewSection & ValueStreamMapView PG
     restoreFetch = () => spy.mockRestore();
 
     const queryClient = createOrciaQueryClient();
-    const history = createMemoryHistory({ initialEntries: ["/gates"] });
+    const history = createMemoryHistory({ initialEntries: [`/spaces/${WS_ID}/reviews`] });
     const router = createOrciaRouter({ queryClient, history });
     await router.load();
 
@@ -239,7 +239,7 @@ describe("Story 24.1 — GatesAdaptiveHumanReviewSection & ValueStreamMapView PG
     restoreFetch = () => spy.mockRestore();
 
     const queryClient = createOrciaQueryClient();
-    const history = createMemoryHistory({ initialEntries: ["/gates"] });
+    const history = createMemoryHistory({ initialEntries: [`/spaces/${WS_ID}/reviews`] });
     const router = createOrciaRouter({ queryClient, history });
     await router.load();
 

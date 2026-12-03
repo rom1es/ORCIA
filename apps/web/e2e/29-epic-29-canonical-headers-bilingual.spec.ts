@@ -22,51 +22,66 @@ interface PrimaryScreenExpectation {
   readonly isHelpCenter?: boolean;
 }
 
-const PRIMARY_SCREENS: readonly PrimaryScreenExpectation[] = [
-  { route: "/cockpit", expectedTitleFr: "Cockpit", expectedTitleEn: "Cockpit" },
-  { route: "/assistant", expectedTitleFr: "Mon Assistant", expectedTitleEn: "My Assistant" },
-  { route: "/processes", expectedTitleFr: "Mes Processus", expectedTitleEn: "My Processes" },
-  {
-    route: "/agents",
-    expectedTitleFr: "Mes Agents & Compétences",
-    expectedTitleEn: "My Agents & Skills",
-  },
-  { route: "/spaces" },
-  {
-    route: "/organization",
-    expectedTitleFr: "Mon Organisation",
-    expectedTitleEn: "My Organization",
-  },
-  {
-    route: "/finops",
-    expectedTitleFr: "FinOps et Gouvernance Économique",
-    expectedTitleEn: "FinOps and Economic Governance",
-  },
-  {
-    route: "/help",
-    expectedTitleFr: "Centre d'Aide",
-    expectedTitleEn: "Help Center",
-    isHelpCenter: true,
-  },
-];
+function buildPrimaryScreens(workspaceId: string): readonly PrimaryScreenExpectation[] {
+  return [
+    { route: "/cockpit", expectedTitleFr: "Cockpit", expectedTitleEn: "Cockpit" },
+    {
+      route: `/spaces/${encodeURIComponent(workspaceId)}/assistant`,
+      expectedTitleFr: "Mon Assistant",
+      expectedTitleEn: "My Assistant",
+    },
+    {
+      route: `/spaces/${encodeURIComponent(workspaceId)}/processes`,
+      expectedTitleFr: "Mes Processus",
+      expectedTitleEn: "My Processes",
+    },
+    {
+      route: `/spaces/${encodeURIComponent(workspaceId)}/agents`,
+      expectedTitleFr: "Mes Agents & Compétences",
+      expectedTitleEn: "My Agents & Skills",
+    },
+    { route: `/spaces/${encodeURIComponent(workspaceId)}/settings` },
+    {
+      route: "/organization",
+      expectedTitleFr: "Mon Organisation",
+      expectedTitleEn: "My Organization",
+    },
+    {
+      route: "/finops",
+      expectedTitleFr: "FinOps et Gouvernance Économique",
+      expectedTitleEn: "FinOps and Economic Governance",
+    },
+    {
+      route: "/help",
+      expectedTitleFr: "Centre d'Aide",
+      expectedTitleEn: "Help Center",
+      isHelpCenter: true,
+    },
+  ];
+}
 
 async function assertPrimaryScreensInLocale(
   page: Page,
   locale: "fr" | "en",
+  workspaceId: string,
 ): Promise<void> {
-  const expectedAssistantNavLabel = locale === "fr" ? "Mon Assistant" : "My Assistant";
+  const expectedHelpMenuLabel = locale === "fr" ? "Aide" : "Help";
   const expectedHelpTogglePattern = locale === "fr" ? /Aide/ : /Help/;
 
-  for (const screenSpec of PRIMARY_SCREENS) {
+  for (const screenSpec of buildPrimaryScreens(workspaceId)) {
     await page.goto(screenSpec.route);
     const workspace = page.getByTestId("four-zone-central-workspace");
     await expect(workspace).toBeVisible({ timeout: 25000 });
 
     // Wait for persisted user preferences locale hydration before reading any UI text snapshots.
-    await expect(page.getByTestId("eight-menu-item-assistant")).toContainText(
-      expectedAssistantNavLabel,
-      { timeout: 20000 },
-    );
+    const navMarker = screenSpec.route.startsWith("/spaces/")
+      ? page.getByTestId("space-nav-item-assistant")
+      : page.getByTestId("platform-nav-item-help");
+    if (!screenSpec.route.startsWith("/spaces/")) {
+      await expect(navMarker).toContainText(expectedHelpMenuLabel, { timeout: 20000 });
+    } else {
+      await expect(navMarker).toBeVisible({ timeout: 20000 });
+    }
     const helpToggle = page.getByTestId("topbar-contextual-help-toggle");
     await expect(helpToggle).toHaveText(expectedHelpTogglePattern, { timeout: 20000 });
 
@@ -162,9 +177,9 @@ test.describe("Epic 29 — Canonical Page Headers, Monochrome Grammar & Bilingua
       slug: "espace-audit-29",
     });
 
-    await assertPrimaryScreensInLocale(page, "fr");
+    await assertPrimaryScreensInLocale(page, "fr", workspaceRef.uiWorkspaceId);
     await switchUiLocaleViaUserSettings(page, "en");
-    await assertPrimaryScreensInLocale(page, "en");
+    await assertPrimaryScreensInLocale(page, "en", workspaceRef.uiWorkspaceId);
 
     expectDbRowExists(
       "SELECT id, email, platform_role FROM users WHERE email = :email AND platform_role = 'PLATFORM_ADMIN'",

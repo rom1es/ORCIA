@@ -45,25 +45,25 @@ function stripCommentsAndSanitizerRegexes(source: string): string {
 
 const AUDITED_ROUTES: readonly string[] = [
   "/cockpit",
-  "/assistant",
-  "/processes",
-  "/agents",
-  "/spaces",
+  `/spaces/${WS_ID}/assistant`,
+  `/spaces/${WS_ID}/processes`,
+  `/spaces/${WS_ID}/agents`,
+  `/spaces/${WS_ID}/settings`,
   "/organization",
   "/finops",
   "/help",
-  "/settings",
-  "/settings/packs",
+  "/admin",
+  "/admin?tab=packs",
   "/profile",
   "/activity",
 ];
 
 const ZONE4_PRIMARY_ROUTES = new Set([
   "/cockpit",
-  "/assistant",
-  "/processes",
-  "/agents",
-  "/spaces",
+  `/spaces/${WS_ID}/assistant`,
+  `/spaces/${WS_ID}/processes`,
+  `/spaces/${WS_ID}/agents`,
+  `/spaces/${WS_ID}/settings`,
   "/organization",
   "/finops",
 ]);

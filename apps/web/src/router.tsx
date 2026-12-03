@@ -1,5 +1,5 @@
 import { QueryClient } from "@tanstack/react-query";
-import { createRoute, createRouter, redirect, type RouterHistory } from "@tanstack/react-router";
+import { createRoute, createRouter, type RouterHistory } from "@tanstack/react-router";
 import React from "react";
 import { ProcessRunFocusReviewPage } from "./features/processes/execution/ProcessRunFocusReviewPage";
 import { renderGuardedProcessDeepLink } from "./features/processes/ProcessDeepLinkGuardView";
@@ -12,13 +12,7 @@ import { Route as cockpitRoute } from "./routes/cockpit";
 import { Route as finopsRoute } from "./routes/finops";
 import { Route as helpRoute } from "./routes/help";
 import { Route as indexRoute } from "./routes/index";
-import {
-  FlatSpaceRedirectShim,
-  LegacySettingsRedirectShim,
-  LegacyWorkspaceIdRedirectShim,
-} from "./routes/LegacyFlatRouteShims";
 import { Route as loginRoute } from "./routes/login";
-import { Route as ontologyRoute } from "./routes/ontology";
 import { Route as organizationRoute } from "./routes/organization";
 import { Route as profileRoute } from "./routes/profile";
 import { validateOrciaRouteSearch } from "./routes/searchSchema";
@@ -93,144 +87,6 @@ const processesRunFocusRoute = createRoute({
   },
 });
 
-const assistantShimRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/assistant",
-  validateSearch: validateOrciaRouteSearch,
-  component: () => <FlatSpaceRedirectShim section="assistant" />,
-});
-
-const inboxShimRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/inbox",
-  validateSearch: validateOrciaRouteSearch,
-  component: () => <FlatSpaceRedirectShim section="reviews" />,
-});
-
-const processesShimRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/processes",
-  validateSearch: validateOrciaRouteSearch,
-  component: () => <FlatSpaceRedirectShim section="processes" />,
-});
-
-const agentsShimRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/agents",
-  validateSearch: validateOrciaRouteSearch,
-  component: () => <FlatSpaceRedirectShim section="agents" />,
-});
-
-const catalogShimRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/catalog",
-  validateSearch: validateOrciaRouteSearch,
-  component: () => <FlatSpaceRedirectShim section="packs" />,
-});
-
-const gatesShimRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/gates",
-  validateSearch: validateOrciaRouteSearch,
-  component: () => <FlatSpaceRedirectShim section="reviews" />,
-});
-
-const workspacesShimRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/workspaces",
-  validateSearch: validateOrciaRouteSearch,
-  component: () => <FlatSpaceRedirectShim section="settings" />,
-});
-
-const spacesShimRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/spaces",
-  validateSearch: validateOrciaRouteSearch,
-  component: () => <FlatSpaceRedirectShim section="settings" />,
-});
-
-const workspaceDetailShimRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/workspaces/$wsId",
-  validateSearch: validateOrciaRouteSearch,
-  beforeLoad: ({ params }) => {
-    throw redirect({
-      to: "/spaces/$workspaceId/settings",
-      params: { workspaceId: params.wsId },
-      replace: true,
-    });
-  },
-  component: () => <LegacyWorkspaceIdRedirectShim section="settings" />,
-});
-
-const workspaceSourcesShimRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/workspaces/$wsId/sources",
-  validateSearch: validateOrciaRouteSearch,
-  beforeLoad: ({ params }) => {
-    throw redirect({
-      to: "/spaces/$workspaceId/sources",
-      params: { workspaceId: params.wsId },
-      replace: true,
-    });
-  },
-  component: () => <LegacyWorkspaceIdRedirectShim section="sources" />,
-});
-
-const settingsShimRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/settings",
-  validateSearch: validateOrciaRouteSearch,
-  beforeLoad: ({ search }) => {
-    if (search.tab === "organization") {
-      throw redirect({ to: "/organization", replace: true });
-    }
-    throw redirect({
-      to: "/admin",
-      search: search.tab ? { tab: search.tab } : undefined,
-      replace: true,
-    });
-  },
-  component: () => <LegacySettingsRedirectShim />,
-});
-
-const settingsPacksShimRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/settings/packs",
-  validateSearch: validateOrciaRouteSearch,
-  beforeLoad: () => {
-    throw redirect({ to: "/admin", search: { tab: "packs" }, replace: true });
-  },
-  component: () => <LegacySettingsRedirectShim forcedTab="packs" />,
-});
-
-const settingsAiModelsShimRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/settings/ai-models",
-  validateSearch: validateOrciaRouteSearch,
-  beforeLoad: () => {
-    throw redirect({ to: "/admin", search: { tab: "models" }, replace: true });
-  },
-  component: () => <LegacySettingsRedirectShim forcedTab="models" />,
-});
-
-const configurationShimRoute = createRoute({
-  getParentRoute: () => rootRoute,
-  path: "/configuration",
-  validateSearch: validateOrciaRouteSearch,
-  beforeLoad: ({ search }) => {
-    if (search.tab === "organization") {
-      throw redirect({ to: "/organization", replace: true });
-    }
-    throw redirect({
-      to: "/admin",
-      search: search.tab ? { tab: search.tab } : undefined,
-      replace: true,
-    });
-  },
-  component: () => <LegacySettingsRedirectShim />,
-});
-
 export const routeTree = rootRoute.addChildren([
   indexRoute,
   loginRoute,
@@ -244,25 +100,10 @@ export const routeTree = rootRoute.addChildren([
   bootstrapRoute,
   showcaseRoute,
   wizardsRoute,
-  ontologyRoute,
   processesVsmRoute,
   processesStudioRoute,
   processesRunFocusRoute,
   spaceRouteBranch,
-  assistantShimRoute,
-  inboxShimRoute,
-  processesShimRoute,
-  agentsShimRoute,
-  catalogShimRoute,
-  gatesShimRoute,
-  workspacesShimRoute,
-  spacesShimRoute,
-  workspaceDetailShimRoute,
-  workspaceSourcesShimRoute,
-  settingsShimRoute,
-  settingsPacksShimRoute,
-  settingsAiModelsShimRoute,
-  configurationShimRoute,
 ]);
 
 export function createOrciaQueryClient(): QueryClient {

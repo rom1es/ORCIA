@@ -42,7 +42,7 @@ describe("Declarative Packs Registry & Durable Onboarding Wizards F5 Persistence
       ],
     });
     const queryClient = createOrciaQueryClient();
-    const history = createMemoryHistory({ initialEntries: ["/settings/packs"] });
+    const history = createMemoryHistory({ initialEntries: ["/admin?tab=packs"] });
     const router = createOrciaRouter({ queryClient, history });
     await router.load();
 
@@ -123,7 +123,7 @@ describe("Declarative Packs Registry & Durable Onboarding Wizards F5 Persistence
     }) as typeof fetch;
 
     const queryClientErr = createOrciaQueryClient();
-    const historyErr = createMemoryHistory({ initialEntries: ["/settings/packs"] });
+    const historyErr = createMemoryHistory({ initialEntries: ["/admin?tab=packs"] });
     const routerErr = createOrciaRouter({ queryClient: queryClientErr, history: historyErr });
     await routerErr.load();
 

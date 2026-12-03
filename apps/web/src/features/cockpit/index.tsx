@@ -207,13 +207,17 @@ export function CockpitFeaturePanel() {
           activityWindow={hub.activityWindow}
           onChangeActivityWindow={hub.setActivityWindow}
           onOpenSpaceProcesses={(workspaceId) => {
-            if (workspaceId) {
-              navigateToRoute(`/spaces/${encodeURIComponent(workspaceId)}/processes`);
+            const targetWsId = workspaceId || workspaces[0]?.workspaceId;
+            if (targetWsId) {
+              navigateToRoute(`/spaces/${encodeURIComponent(targetWsId)}/processes`);
               return;
             }
-            navigateToRoute("/processes");
+            navigateToRoute("/cockpit");
           }}
-          onNavigateToWorkspaces={() => navigateToRoute("/spaces")}
+          onNavigateToWorkspaces={() => {
+            const firstWsId = workspaces[0]?.workspaceId;
+            navigateToRoute(firstWsId ? `/spaces/${encodeURIComponent(firstWsId)}/settings` : "/organization");
+          }}
         />
 
         {challengeError && (

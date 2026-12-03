@@ -5,6 +5,7 @@ import { resetDay0 } from "./support/day0";
 import { createFirstAdminViaUi } from "./support/firstAdmin";
 import { createBuAndTeamViaUi } from "./support/orgAndWorkspace";
 import { reloadColdFromPg } from "./support/typedApiRequest";
+import { resolveDefaultWorkspaceId } from "./support/workspaceAndCatalogHelpers";
 
 test.describe("TEST-05 · 08 — Mes Agents : Studio 6 Blocs Gouvernés, Banc de Test et Survie au F5 (BDD)", () => {
   test("un agent configuré sur les 6 blocs (Identité/Posture, Moteur cognitif, Instructions, Périmètre RAG/Ontologie, Toolbox MCP Write-Preview, Garde-fous & Contrat) est persisté en base, validé au Banc de Test et réaffiché après un vrai F5", async ({
@@ -14,8 +15,9 @@ test.describe("TEST-05 · 08 — Mes Agents : Studio 6 Blocs Gouvernés, Banc de
     resetDay0();
     await createFirstAdminViaUi(page);
     await createBuAndTeamViaUi(page); // l'équipe de facturation déverrouille « Mes Agents »
+    const wsId = await resolveDefaultWorkspaceId(page);
 
-    await page.goto("/agents");
+    await page.goto(`/spaces/${encodeURIComponent(wsId)}/agents`);
     await expect(page.getByTestId("agents-and-skills-manager-view")).toBeVisible({ timeout: 30000 });
     await page.getByTestId("open-create-agent-drawer-btn").click();
     await expect(page.getByTestId("create-agent-modal")).toBeVisible();
@@ -68,7 +70,7 @@ test.describe("TEST-05 · 08 — Mes Agents : Studio 6 Blocs Gouvernés, Banc de
     expect((await created).status()).toBeLessThan(400);
 
     // Survie au vrai F5 à froid (éviction RAM + purge complète de localStorage / sessionStorage)
-    await page.goto("/agents");
+    await page.goto(`/spaces/${encodeURIComponent(wsId)}/agents`);
     await reloadColdFromPg(page);
     await expect(page.getByText("Agent E2E Conformité").first()).toBeVisible({ timeout: 20000 });
     expectDbRowExists(

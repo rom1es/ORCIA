@@ -196,7 +196,7 @@ describe("Story 24.3 (Couche 1b) — No Optimistic PASS, MCP Exposure F5, Packs 
     globalThis.fetch = fetchSpy as typeof fetch;
 
     const qc1 = createOrciaQueryClient();
-    const h1 = createMemoryHistory({ initialEntries: ["/agents"] });
+    const h1 = createMemoryHistory({ initialEntries: [`/spaces/${SEEDED_WS_ID}/agents`] });
     const r1 = createOrciaRouter({ queryClient: qc1, history: h1 });
     await r1.load();
 
@@ -229,7 +229,7 @@ describe("Story 24.3 (Couche 1b) — No Optimistic PASS, MCP Exposure F5, Packs 
     mockLocale = "en";
 
     const qc2 = createOrciaQueryClient();
-    const h2 = createMemoryHistory({ initialEntries: ["/agents"] });
+    const h2 = createMemoryHistory({ initialEntries: [`/spaces/${SEEDED_WS_ID}/agents`] });
     const r2 = createOrciaRouter({ queryClient: qc2, history: h2 });
     await r2.load();
 
@@ -381,7 +381,7 @@ describe("Story 24.3 (Couche 1b) — No Optimistic PASS, MCP Exposure F5, Packs 
     }) as typeof fetch;
 
     const qc = createOrciaQueryClient();
-    const history = createMemoryHistory({ initialEntries: ["/settings/packs"] });
+    const history = createMemoryHistory({ initialEntries: ["/admin?tab=packs"] });
     const router = createOrciaRouter({ queryClient: qc, history });
     await router.load();
 
@@ -442,7 +442,7 @@ describe("Story 24.3 (Couche 1b) — No Optimistic PASS, MCP Exposure F5, Packs 
     });
 
     const qc = createOrciaQueryClient();
-    const history = createMemoryHistory({ initialEntries: ["/settings/packs"] });
+    const history = createMemoryHistory({ initialEntries: ["/admin?tab=packs"] });
     const router = createOrciaRouter({ queryClient: qc, history });
     await router.load();
 

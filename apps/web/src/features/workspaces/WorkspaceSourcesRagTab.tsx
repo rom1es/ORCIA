@@ -289,7 +289,7 @@ export function WorkspaceSourcesRagTab({
         connectors={connectors}
         isWorkspaceLead={isWorkspaceLead}
         hasActiveEmbeddingModel={hasActiveEmbeddingModel}
-        onNavigateToAiModels={() => navigateToRoute("/settings/ai-models")}
+        onNavigateToAiModels={() => navigateToRoute("/admin?tab=models")}
         onClose={() => { setIsAttachModalOpen(false); setEditingDatasource(null); }}
         onSubmit={handleAttachOrUpdate}
       />

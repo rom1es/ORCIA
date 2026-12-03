@@ -38,7 +38,7 @@ function seedAdminWithModels(models: Array<Record<string, unknown>>) {
   });
 }
 
-async function mountSettingsAiModelsRoute(initialPath = "/settings/ai-models") {
+async function mountSettingsAiModelsRoute(initialPath = "/admin?tab=models") {
   const queryClient = createOrciaQueryClient();
   const history = createMemoryHistory({ initialEntries: [initialPath] });
   const router = createOrciaRouter({ queryClient, history });

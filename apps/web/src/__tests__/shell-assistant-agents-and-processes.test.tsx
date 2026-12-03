@@ -28,7 +28,7 @@ describe("@orcia/web Mon Assistant, Mes Agents, Mes Processus, and Help", () => 
       },
       { email: "admin@orcia.fr", displayName: "Admin", roles: ["PLATFORM_ADMIN"] },
     );
-    await renderOrciaRoute("/assistant");
+    await renderOrciaRoute("/spaces/0195f000-0000-7000-8000-000000000310/assistant");
 
     expect(await screen.findByTestId("inbox-feature-panel")).toBeDefined();
     expect(screen.getByTestId("assistant-history-drawer")).toBeDefined();
@@ -190,7 +190,7 @@ describe("@orcia/web Mon Assistant, Mes Agents, Mes Processus, and Help", () => 
       { email: "admin@orcia.fr", displayName: "Admin", roles: ["PLATFORM_ADMIN"] },
     );
 
-    const firstRender = await renderOrciaRoute("/agents");
+    const firstRender = await renderOrciaRoute("/spaces/0195f000-0000-7000-8000-000000000312/agents");
     expect(await screen.findByTestId("agents-and-skills-manager-view")).toBeDefined();
     expect(screen.getByTestId("workspace-assistant-pinned-card")).toBeDefined();
     expect(await screen.findByTestId("agents-empty-state")).toBeDefined();
@@ -241,7 +241,7 @@ describe("@orcia/web Mon Assistant, Mes Agents, Mes Processus, and Help", () => 
     expect(screen.queryByTestId(`agent-detail-modal-${agentId}`)).toBeNull();
 
     firstRender.unmount();
-    await renderOrciaRoute("/agents");
+    await renderOrciaRoute("/spaces/0195f000-0000-7000-8000-000000000312/agents");
     expect(await screen.findByTestId(`agent-card-${agentId}`)).toBeDefined();
     expect((await screen.findByTestId(`agent-execution-output-${agentId}`)).textContent).toContain("Examine le contrat SaaS Acme");
     fireEvent.click(screen.getByTestId("agents-subview-tab-skills"));

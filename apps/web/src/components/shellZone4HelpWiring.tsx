@@ -37,6 +37,7 @@ export function renderShellZone4HelpColumn(params: {
   readonly safeModuleKey: UiModuleKey;
   readonly activeHelpSectionId: string | null;
   readonly assistantDisabled: boolean;
+  readonly fallbackWorkspaceId?: string;
   readonly dictionary: TranslationDictionary;
   readonly hasOnNavigateProp: boolean;
   readonly onSelectModuleAndNavigate: (
@@ -54,6 +55,7 @@ export function renderShellZone4HelpColumn(params: {
     safeModuleKey,
     activeHelpSectionId,
     assistantDisabled,
+    fallbackWorkspaceId,
     dictionary,
     hasOnNavigateProp,
     onSelectModuleAndNavigate,
@@ -92,10 +94,13 @@ export function renderShellZone4HelpColumn(params: {
         if (prefillPrompt?.trim()) {
           writeAssistantPrefillPrompt(prefillPrompt.trim());
         }
+        const target = fallbackWorkspaceId
+          ? `/spaces/${encodeURIComponent(fallbackWorkspaceId)}/assistant`
+          : "/cockpit";
         if (hasOnNavigateProp) {
-          onSelectModuleAndNavigate("assistant", "inbox", "/assistant");
+          onSelectModuleAndNavigate("assistant", "inbox", target);
         } else {
-          onDispatchNavigation("/assistant");
+          onDispatchNavigation(target);
         }
       }}
     />

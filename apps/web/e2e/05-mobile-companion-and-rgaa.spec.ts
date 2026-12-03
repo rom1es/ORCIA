@@ -9,6 +9,8 @@ import {
   attachErrorAlertProbe,
 } from "./support/layoutGeometryAssertions";
 
+import { resolveDefaultWorkspaceId } from "./support/workspaceAndCatalogHelpers";
+
 test.describe("TEST-04 · 05 — Mobile Companion (390x844) et sorties de secours RGAA", () => {
   test.beforeEach(() => {
     resetDay0();
@@ -50,16 +52,32 @@ test.describe("TEST-04 · 05 — Mobile Companion (390x844) et sorties de secour
       1,
       "packs déclaratifs actifs dans declarative_pack_bundles PG18",
     );
-    for (const route of ["/cockpit", "/assistant", "/spaces", "/configuration"]) {
+    const wsId = await resolveDefaultWorkspaceId(page);
+    const routes = [
+      "/cockpit",
+      "/organization",
+      "/admin",
+      `/spaces/${encodeURIComponent(wsId)}/assistant`,
+      `/spaces/${encodeURIComponent(wsId)}/processes`,
+      `/spaces/${encodeURIComponent(wsId)}/reviews`,
+      `/spaces/${encodeURIComponent(wsId)}/settings`,
+    ];
+    for (const route of routes) {
       await page.goto(route);
       await expect(page.getByTestId("four-zone-direction-c-shell")).toBeVisible({ timeout: 30000 });
       await expect(page.getByTestId("four-zone-sidebar")).toHaveCount(0);
-      await expect(page.getByTestId("mobile-bottom-tab-bar")).toBeVisible();
-      if (route === "/configuration") {
+      await expect(page.getByTestId("mobile-bottom-tab-bar")).toHaveCount(0);
+      const drawerToggle = page.getByTestId("mobile-menu-drawer-toggle");
+      await expect(drawerToggle).toBeVisible();
+      if (route === "/admin" || route === "/organization") {
         await expect(page.getByTestId("mobile-desktop-recommended-banner")).toBeVisible();
       }
       await assertNoHorizontalOverflow(page, `mobile ${route}`);
     }
+    await page.getByTestId("mobile-menu-drawer-toggle").click();
+    await expect(page.getByTestId("mobile-navigation-drawer")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("mobile-navigation-drawer")).toBeHidden();
     alertProbe.assertNoUnexpectedHttpErrors([]);
   });
 });

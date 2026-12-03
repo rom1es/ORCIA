@@ -2,9 +2,11 @@
 import { expect, test } from "./support/e2eCaptureFixture";
 import { expectDbRowExists } from "./support/dbAssertions";
 import { watchApiServerErrors } from "./support/apiErrors";
+import { getBearerTokenFromSession } from "./support/authAndOrgHelpers";
 import { resetDay0 } from "./support/day0";
 import { createFirstAdminViaUi } from "./support/firstAdmin";
-import { reloadColdFromPg } from "./support/typedApiRequest";
+import { apiPost, reloadColdFromPg } from "./support/typedApiRequest";
+import { resolveDefaultWorkspaceId } from "./support/workspaceAndCatalogHelpers";
 
 const FORBIDDEN_JARGON_REGEX =
   /\b(DBOS|asyncio|SQL|Redis|SSE|Claim-Check|déterministe|non-déterministe|deterministic|non-deterministic)\b/i;
@@ -20,7 +22,17 @@ test.describe("TEST-06 · 09 — Mes Processus (Objectif vs Jalons), Studio 5 bl
     page,
   }) => {
     const serverErrors = watchApiServerErrors(page);
-    await page.goto("/processes");
+    const wsId = await resolveDefaultWorkspaceId(page);
+    const token = await getBearerTokenFromSession(page);
+    for (const packSlug of ["orcia-docs", "sdlc"] as const) {
+      const actRes = await apiPost(
+        page,
+        `/api/v1/workspaces/${encodeURIComponent(wsId)}/packs/${packSlug}/activate`,
+        { token, data: { allow_unbound: true } },
+      );
+      expect(actRes.status()).toBeLessThan(300);
+    }
+    await page.goto(`/spaces/${encodeURIComponent(wsId)}/processes`);
 
     const hub = page.getByTestId("processes-hub-v2-page");
     await expect(hub).toBeVisible({ timeout: 30000 });

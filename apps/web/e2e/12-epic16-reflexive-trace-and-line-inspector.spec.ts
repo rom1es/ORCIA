@@ -25,16 +25,22 @@ async function ensureCentralWorkspaceVisibleOnMobile(
 ): Promise<void> {
   if (!isMobile) return;
   const helpCloseBtn = page.getByTestId("contextual-help-close-btn");
-  if (await helpCloseBtn.isVisible()) {
+  if ((await helpCloseBtn.count()) > 0 && (await helpCloseBtn.isVisible())) {
     await helpCloseBtn.click();
   }
+  const mobileDrawer = page.getByTestId("mobile-navigation-drawer");
+  if ((await mobileDrawer.count()) > 0 && (await mobileDrawer.isVisible())) {
+    await page.keyboard.press("Escape");
+  }
   const sidebar = page.getByTestId("four-zone-sidebar");
-  if ((await sidebar.getAttribute("data-rail-collapsed")) === "false") {
+  if ((await sidebar.count()) > 0 && (await sidebar.getAttribute("data-rail-collapsed")) === "false") {
     await page.getByTestId("sidebar-rail-toggle-btn").click();
   }
 }
 
 test.describe("Story 16.4 — Trace d'exécution réflexive, Inspecteur chirurgical #L & survie F5 (desktop + mobile)", () => {
+  let wsId = "";
+
   test.beforeEach(async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     resetDay0();
@@ -77,7 +83,7 @@ test.describe("Story 16.4 — Trace d'exécution réflexive, Inspecteur chirurgi
       },
     });
     expect(wsRes.status()).toBe(201);
-    const wsId = (await wsRes.json()).id ?? "";
+    wsId = (await wsRes.json()).id ?? "";
     expect(wsId).toBeTruthy();
 
     const dsRes = await apiPost<{ id?: string }>(
@@ -94,6 +100,12 @@ test.describe("Story 16.4 — Trace d'exécution réflexive, Inspecteur chirurgi
       },
     );
     expect(dsRes.status()).toBe(201);
+    const packActRes = await apiPost(
+      page,
+      `/api/v1/workspaces/${encodeURIComponent(wsId)}/packs/orcia-docs/activate`,
+      { token, data: { allow_unbound: true } },
+    );
+    expect(packActRes.status()).toBeLessThan(300);
     expectDbRowExists(
       "SELECT id::text AS id FROM workspace_datasources WHERE workspace_id = :ws_id AND uri = :uri",
       { ws_id: wsId, uri: "docs/product/capabilities.yaml" },
@@ -108,14 +120,7 @@ test.describe("Story 16.4 — Trace d'exécution réflexive, Inspecteur chirurgi
     const viewportLabel = testInfo.project.name;
     const isMobile = viewportLabel === "mobile-companion";
 
-    await page.goto("/processes");
-    if (isMobile) {
-      const sidebar = page.getByTestId("four-zone-sidebar");
-      if ((await sidebar.getAttribute("data-rail-collapsed")) === "true") {
-        await page.getByTestId("sidebar-rail-toggle-btn").click();
-      }
-    }
-    await selectWorkspaceInSidebar(page, { workspaceName: "Espace Trace E2E" });
+    await page.goto(`/spaces/${encodeURIComponent(wsId)}/processes`);
     await ensureCentralWorkspaceVisibleOnMobile(page, isMobile);
     const hub = page.getByTestId("processes-hub-v2-page");
     await expect(hub).toBeVisible({ timeout: 30000 });

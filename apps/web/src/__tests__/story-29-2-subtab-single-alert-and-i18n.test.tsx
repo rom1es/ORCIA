@@ -72,7 +72,7 @@ function seedAdminWorkspace() {
 
 async function mountWorkspaces(locale: "fr" | "en") {
   const queryClient = createOrciaQueryClient();
-  const history = createMemoryHistory({ initialEntries: ["/workspaces"] });
+  const history = createMemoryHistory({ initialEntries: [`/spaces/${WS_ID}/settings`] });
   const router = createOrciaRouter({ queryClient, history });
   await router.load();
   return render(

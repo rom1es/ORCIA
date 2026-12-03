@@ -88,7 +88,10 @@ export function SettingsOrganizationUnitsBlock({
       <OrciaButton
         variant="secondary"
         testId="organization-open-workspaces-btn"
-        onClick={() => navigateToRoute("/spaces")}
+        onClick={() => {
+          const firstWsId = workspaces[0]?.workspaceId;
+          navigateToRoute(firstWsId ? `/spaces/${encodeURIComponent(firstWsId)}/settings` : "/cockpit");
+        }}
       >
         <OrciaIcon name="spaces" size={14} />
         <span>{labels.openWorkspacesCta}</span>
@@ -234,7 +237,10 @@ export function SettingsOrganizationUnitsBlock({
           onMembersSave={(orgUnitId, values) => void s.handleMembersSave(orgUnitId, values)}
           deletingRowItem={s.deletingRowItem}
           onOpenChangeDelete={(open) => !open && s.setDeletingRowItem(null)}
-          onOpenWorkspaces={() => navigateToRoute("/spaces")}
+          onOpenWorkspaces={() => {
+            const firstWsId = workspaces[0]?.workspaceId;
+            navigateToRoute(firstWsId ? `/spaces/${encodeURIComponent(firstWsId)}/settings` : "/cockpit");
+          }}
           onConfirmDelete={(orgUnitId) => void s.handleConfirmDelete(orgUnitId)}
         />
 

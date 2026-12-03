@@ -8,16 +8,16 @@ import type { OrciaShowcaseManifestData } from "@orcia/ui";
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
   "lastSyncedDate": "2026-12-02",
   "stats": {
-    "activeRoutesCount": 36,
+    "activeRoutesCount": 25,
     "uiPrimitivesCount": 142,
     "installedPacksCount": 2,
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 46,
-    "techLeadReportsCount": 295,
+    "techLeadReportsCount": 296,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
-    "verifiedCapabilitiesCount": 65,
+    "verifiedCapabilitiesCount": 66,
     "userJourneysCount": 20,
     "coveredUserJourneysCount": 20,
     "e2eCoveredCapabilitiesCount": 63
@@ -29,17 +29,12 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "/agents",
     "/assistant",
     "/bootstrap",
-    "/catalog",
     "/cockpit",
-    "/configuration",
     "/deliverables",
     "/finops",
-    "/gates",
     "/glossary",
     "/help",
-    "/inbox",
     "/login",
-    "/ontology",
     "/organization",
     "/packs",
     "/processes",
@@ -49,16 +44,10 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "/profile",
     "/reviews",
     "/settings",
-    "/settings/ai-models",
-    "/settings/packs",
     "/showcase",
     "/sources",
-    "/spaces",
     "/spaces/$workspaceId",
-    "/wizards",
-    "/workspaces",
-    "/workspaces/$wsId",
-    "/workspaces/$wsId/sources"
+    "/wizards"
   ],
   "uiPrimitives": [
     "AccessibleModalDialog",
@@ -571,6 +560,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-02",
+      "phaseOrStory": "Epic 33 — Story 33.5",
+      "reportFile": "2026-12-02-story-33-5-e2e-rgaa-governance-sync-and-legacy-shim-retirement-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 33.5: E2E & Governance Reconciliation, Mobile/RGAA Verification, capabilities.yaml Sync & Legacy Flat-Route Shim Retirement"
+    },
     {
       "date": "2026-12-02",
       "phaseOrStory": "Ad-hoc",

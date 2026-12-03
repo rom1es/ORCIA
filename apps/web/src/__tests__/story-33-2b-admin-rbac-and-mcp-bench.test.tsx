@@ -114,11 +114,11 @@ describe("Story 33.2b Lot 2 — /admin per-tab RBAC, explicit 403 guard & Admin 
     fireEvent.click(screen.getByTestId("settings-forbidden-goto-allowed-tab-btn"));
     expect(await screen.findByTestId("settings-panel-iam")).toBeDefined();
 
-    await router.navigate({ to: "/settings/packs" });
+    await router.navigate({ to: "/admin", search: { tab: "packs" } });
     expect(await screen.findByTestId("settings-tab-forbidden-banner")).toBeDefined();
     expect(screen.queryByTestId("settings-panel-packs")).toBeNull();
 
-    await router.navigate({ to: "/settings/ai-models" });
+    await router.navigate({ to: "/admin", search: { tab: "models" } });
     expect(await screen.findByTestId("settings-tab-forbidden-banner")).toBeDefined();
     expect(screen.queryByTestId("settings-panel-models")).toBeNull();
   });

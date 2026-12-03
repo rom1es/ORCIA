@@ -144,8 +144,9 @@ describe("Story 33.1 — Non-Enumerable Space Guard, Shims & 2-Field CreateWorks
     expect(resolveShimTargetWorkspaceId(wsList)).toBe(WS_PRIV);
 
     useAuthSessionStore.setState({ isHydrating: false, isAuthenticated: true, email: "dev@orcia.fr", roles: ["PLATFORM_ADMIN"] });
-    const { router } = await renderOrciaRoute("/assistant");
+    const { router } = await renderOrciaRoute(`/spaces/${WS_PRIV}/assistant`);
     await waitFor(() => expect(router.state.location.pathname).toBe(`/spaces/${WS_PRIV}/assistant`));
+    expect(getLastVisitedWorkspaceId()).toBe(WS_PRIV);
 
     // Logout clears session-only lastVisitedWorkspaceId
     fireEvent.keyDown(screen.getByTestId("sidebar-open-my-account-btn"), { key: "Enter" });
@@ -154,13 +155,24 @@ describe("Story 33.1 — Non-Enumerable Space Guard, Shims & 2-Field CreateWorks
 
     cleanup();
     useAuthSessionStore.setState({ isHydrating: false, isAuthenticated: true, email: "dev@orcia.fr", roles: ["PLATFORM_ADMIN"] });
-    const { router: rSettings } = await renderOrciaRoute("/settings/models".replace("models", "ai-models"));
+    const { router: rSettings } = await renderOrciaRoute("/admin?tab=models");
     await waitFor(() => expect(rSettings.state.location.pathname).toBe("/admin"));
     await screen.findByTestId("settings-ai-models-section");
 
     cleanup();
-    const { router: rWsSources } = await renderOrciaRoute(`/workspaces/${WS_TEAM}/sources`);
+    const { router: rWsSources } = await renderOrciaRoute(`/spaces/${WS_TEAM}/sources`);
     await waitFor(() => expect(rWsSources.state.location.pathname).toBe(`/spaces/${WS_TEAM}/sources`));
+
+    cleanup();
+    // Retired temporary shims must not resolve to active pages (Story 33.5 retirement)
+    await renderOrciaRoute("/assistant");
+    expect(screen.queryByTestId("assistant-page")).toBeNull();
+    cleanup();
+    await renderOrciaRoute("/settings/models".replace("models", "ai-models"));
+    expect(screen.queryByTestId("settings-ai-models-section")).toBeNull();
+    cleanup();
+    await renderOrciaRoute(`/workspaces/${WS_TEAM}/sources`);
+    expect(screen.queryByTestId("space-sources-route-view")).toBeNull();
   });
 
   it("renders minimal 2-field CreateWorkspaceModal (zero lifecycle/private/confidential), blocks empty teams, and creates STANDARD space", async () => {

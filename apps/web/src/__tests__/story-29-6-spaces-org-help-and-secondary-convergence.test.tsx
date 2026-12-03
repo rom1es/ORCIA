@@ -190,9 +190,9 @@ afterEach(() => {
 });
 
 describe("Story 29.6 — Spaces, Organization, Help & Secondary Routes Convergence", () => {
-  it("converges Space Settings (/spaces) without 5-tab bar, gates Personal Space, and keeps Team visibility in FR & EN", async () => {
+  it("converges Space Settings (/spaces/$wsId/settings) without 5-tab bar, gates Personal Space, and keeps Team visibility in FR & EN", async () => {
     setLastVisitedWorkspaceId(WS_PERSONAL_ID);
-    await mountAt("/spaces", "fr");
+    await mountAt(`/spaces/${WS_PERSONAL_ID}/settings`, "fr");
     const header = await screen.findByTestId("space-settings-header");
     expect(header.className).toContain("orcia-ds-page-header");
     expect(screen.getByTestId("space-settings-header-title").tagName.toLowerCase()).toBe("h1");
@@ -218,7 +218,7 @@ describe("Story 29.6 — Spaces, Organization, Help & Secondary Routes Convergen
     cleanup();
     vi.restoreAllMocks();
     setLastVisitedWorkspaceId(WS_PERSONAL_ID);
-    await mountAt("/spaces", "en");
+    await mountAt(`/spaces/${WS_PERSONAL_ID}/settings`, "en");
     await screen.findByTestId("space-settings-header");
     expect(screen.getByTestId("space-settings-header-title").textContent).toBe("Settings");
     expect(screen.getByTestId("workspace-personal-finops-notice")).toBeDefined();
@@ -268,11 +268,11 @@ describe("Story 29.6 — Spaces, Organization, Help & Secondary Routes Convergen
     expect(topBarToggle.getAttribute("aria-current")).toBe("page");
   });
 
-  it("converges secondary routes (/cockpit, /settings, /settings/packs, /profile, /activity) onto OrciaPageHeader and OrciaDataCard", async () => {
+  it("converges secondary routes (/cockpit, /admin, /admin?tab=packs, /profile, /activity) onto OrciaPageHeader and OrciaDataCard", async () => {
     const cases: ReadonlyArray<{ readonly route: string; readonly headerId: string; readonly titleId?: string }> = [
       { route: "/cockpit", headerId: "cockpit-page-header" },
-      { route: "/settings", headerId: "settings-page-header" },
-      { route: "/settings/packs", headerId: "settings-page-header" },
+      { route: "/admin", headerId: "settings-page-header" },
+      { route: "/admin?tab=packs", headerId: "settings-page-header" },
       { route: "/profile", headerId: "profile-page-header", titleId: "profile-display-name" },
       { route: "/activity", headerId: "activity-page-header" },
     ];
@@ -281,7 +281,7 @@ describe("Story 29.6 — Spaces, Organization, Help & Secondary Routes Convergen
       const header = await screen.findByTestId(c.headerId);
       expect(header.className).toContain("orcia-ds-page-header");
       expect(screen.getByTestId(c.titleId ?? `${c.headerId}-title`).tagName.toLowerCase()).toBe("h1");
-      if (c.route === "/settings/packs") {
+      if (c.route === "/admin?tab=packs") {
         expect(screen.getByTestId("packs-registry-v2-page")).toBeDefined();
       }
       cleanup();

@@ -63,7 +63,7 @@ export function CatalogFeaturePanel({ catalogMode = "agents" }: CatalogFeaturePa
     (activeScopeId && activeScopeId !== "scope-global" ? activeScopeId : "");
   const assistantRoute = targetSpaceId
     ? `/spaces/${encodeURIComponent(targetSpaceId)}/assistant`
-    : "/assistant";
+    : "/cockpit";
   const activeWorkspaceSlug =
     activeWorkspaceObj?.slug || activeWorkspaceId || "global";
 
@@ -164,7 +164,7 @@ export function CatalogFeaturePanel({ catalogMode = "agents" }: CatalogFeaturePa
           labels={dictionary.catalogExplorer}
           emptySetupTitle={catCopy.emptySetupTitle}
           openAdminBtn={catCopy.openAdminBtn}
-          onOpenSettings={() => navigateToRoute("/settings")}
+          onOpenSettings={() => navigateToRoute("/admin?tab=models")}
         />
       ) : (
         <AgentsAndSkillsManagerView

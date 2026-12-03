@@ -35,12 +35,11 @@ test.describe("Assistant conversationnel, citations déterministes, centre d'aid
     const token = await getBearerTokenFromSession(page);
     const authHeaders = { Authorization: `Bearer ${token}` };
 
-    await openAssistantPage(page, { openFolders: true });
-    await page.getByTestId("assistant-new-folder-title-input").fill("Dossier Citations Vérifiées");
-    const [folderRes] = await Promise.all([
-      page.waitForResponse((r) => r.url().includes("/folders") && r.request().method() === "POST"),
-      page.getByTestId("assistant-create-folder-btn").click(),
-    ]);
+    await openAssistantPage(page, { workspaceId: ws.uiWorkspaceId });
+    const folderRes = await apiPost(page, "/api/v1/assistant/folders", {
+      token,
+      data: { workspace_id: ws.pgWorkspaceId, title: "Dossier Citations Vérifiées" },
+    });
     expect(folderRes.status()).toBeLessThan(400);
 
     const promptInput = page.getByTestId("assistant-three-speed-input");
@@ -55,7 +54,12 @@ test.describe("Assistant conversationnel, citations déterministes, centre d'aid
     expect(turnRes.status()).toBe(202);
     const acceptedTurn = (await turnRes.json()) as { turn_id: string };
     expect(acceptedTurn.turn_id).toBeTruthy();
-    await expect(page.getByTestId("assistant-streamed-response-box").first()).not.toBeEmpty({
+    await expect(
+      page
+        .getByTestId("assistant-streamed-response-box")
+        .or(page.getByTestId("assistant-reply-bubble"))
+        .first(),
+    ).not.toBeEmpty({
       timeout: 30000,
     });
 
@@ -107,10 +111,18 @@ test.describe("Assistant conversationnel, citations déterministes, centre d'aid
     expect(approvedRes.status()).toBe(200);
     expect((await approvedRes.json()).status).toBe("APPROVED");
 
-    await expect(page.getByTestId("assistant-citation-pills-and-artifact-card")).toBeVisible({
+    await expect(page.getByTestId("assistant-reply-bubble").first()).toBeVisible({
       timeout: 10000,
     });
-    await expect(page.getByTestId("artifact-card-v5-lock-notice")).toBeVisible({ timeout: 10000 });
+    await expect(page.getByTestId("assistant-response-actions-bar").first()).toBeVisible({
+      timeout: 10000,
+    });
+    await expect(page.getByTestId("assistant-action-save-draft-btn").first()).toBeVisible({
+      timeout: 10000,
+    });
+    await expect(page.getByTestId("assistant-action-continue-process-btn").first()).toBeVisible({
+      timeout: 10000,
+    });
 
     await reloadClearingStorage(page);
     await expect(page.getByTestId("assistant-speed-selector-and-stream")).toBeVisible({
@@ -146,6 +158,10 @@ test.describe("Assistant conversationnel, citations déterministes, centre d'aid
   }) => {
     const errors = watchUnexpectedPageAndApiErrors(page);
     await bootstrapAdminSession(page);
+    const ws = await createOrgAndWorkspaceWithId(page, {
+      name: "Espace Aide Contextuelle",
+      slug: "ws-help-contextuelle",
+    });
 
     await openHelpCenterPage(page);
     await expect(page.getByTestId("help-menu-center-view")).toBeVisible({ timeout: 15000 });
@@ -164,7 +180,7 @@ test.describe("Assistant conversationnel, citations déterministes, centre d'aid
     const helpCenterFormattedCount = await helpCenterView.locator("strong, code").count();
     expect(helpCenterFormattedCount, "USER24-BUG-3: HTML strong/code attendu sur /help").toBeGreaterThan(0);
 
-    await page.goto("/spaces");
+    await page.goto(`/spaces/${encodeURIComponent(ws.uiWorkspaceId)}/settings`);
     await expect(page.getByTestId("four-zone-direction-c-shell")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("topbar-contextual-help-toggle")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("contextual-info-trigger-workspace-sources")).toHaveCount(0);
@@ -197,7 +213,7 @@ test.describe("Assistant conversationnel, citations déterministes, centre d'aid
     );
 
     await openShowcasePage(page, "macro");
-    await expect(page.getByTestId("eight-menu-item-help")).toHaveAttribute("data-active", "true");
+    await expect(page.getByTestId("platform-nav-item-help")).toHaveAttribute("data-active", "true");
     await expect(page.getByTestId("showcase-pillar-macro")).toBeVisible();
     await page.getByTestId("showcase-tab-features").click();
     await expect(page.getByTestId("showcase-pillar-features")).toBeVisible();

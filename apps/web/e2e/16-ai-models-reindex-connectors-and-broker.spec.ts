@@ -20,6 +20,7 @@ import {
   startLocalLlmCassetteServer,
 } from "./support/localLlmCassetteServer";
 import { apiGet, apiPost, reloadColdFromPg } from "./support/typedApiRequest";
+import { resolveDefaultWorkspaceId } from "./support/workspaceAndCatalogHelpers";
 
 test.describe("Hub modèles IA, réindexation sémantique, connecteurs et Permission Broker", () => {
   test.beforeEach(() => {
@@ -32,8 +33,10 @@ test.describe("Hub modèles IA, réindexation sémantique, connecteurs et Permis
     const mockLlm = await startLocalLlmCassetteServer();
     try {
       await bootstrapAdminSession(page);
+      const wsId = await resolveDefaultWorkspaceId(page);
+      const assistantRoute = `/spaces/${encodeURIComponent(wsId)}/assistant`;
 
-      await page.goto("/assistant");
+      await page.goto(assistantRoute);
       await expect(page.getByTestId("assistant-no-chat-model-banner")).toBeVisible({ timeout: 20000 });
       await expect(page.getByTestId("assistant-three-speed-input")).toBeDisabled();
 
@@ -67,7 +70,7 @@ test.describe("Hub modèles IA, réindexation sémantique, connecteurs et Permis
       await expect(page.getByTestId("ai-model-display-name-input")).toBeHidden({ timeout: 15000 });
 
       // Story 25.5: avec 1 modèle chat actif et 0 embedding, Mon Assistant est déverrouillé avec notice sobre.
-      await page.goto("/assistant");
+      await page.goto(assistantRoute);
       await expect(page.getByTestId("assistant-no-chat-model-banner")).toHaveCount(0);
       await expect(page.getByTestId("assistant-rag-inactive-notice")).toBeVisible({ timeout: 15000 });
       await expect(page.getByTestId("assistant-three-speed-input")).toBeEnabled();
@@ -104,12 +107,12 @@ test.describe("Hub modèles IA, réindexation sémantique, connecteurs et Permis
       expect(reindexRes.status()).toBe(200);
       expect((await reindexRes.json()).status).toBe("COMPLETED");
 
-      await page.goto("/assistant");
+      await page.goto(assistantRoute);
       await expect(page.getByTestId("assistant-three-speed-input")).toBeEnabled({ timeout: 15000 });
       await expect(page.getByTestId("assistant-no-chat-model-banner")).toHaveCount(0);
       await expect(page.getByTestId("assistant-rag-inactive-notice")).toHaveCount(0);
 
-      await page.goto("/settings?tab=models");
+      await page.goto("/admin?tab=models");
       await expect(page.getByTestId("ai-models-master-table")).toBeVisible({ timeout: 15000 });
       await reloadColdFromPg(page);
       await expect(page.getByTestId("ai-models-master-table")).toContainText("Chat E2E Local", {
@@ -213,7 +216,8 @@ test.describe("Hub modèles IA, réindexation sémantique, connecteurs et Permis
     expect(brokerPayload.status).toBe("WAITING_FOR_PERMISSION");
     expect(brokerPayload.ticket?.request_url).toBeTruthy();
 
-    await page.goto("/assistant");
+    const wsId = await resolveDefaultWorkspaceId(page);
+    await page.goto(`/spaces/${encodeURIComponent(wsId)}/assistant`);
     await expect(page.getByTestId("permission-broker-card")).toBeVisible({ timeout: 10000 });
     await expect(page.getByTestId("permission-broker-card-procedure")).toBeVisible();
     await expect(page.getByTestId("permission-broker-jira-link")).toBeVisible();
@@ -231,6 +235,8 @@ test.describe("Hub modèles IA, réindexation sémantique, connecteurs et Permis
     const mockLlm = await startLocalLlmCassetteServer();
     try {
       await bootstrapAdminSession(page);
+      const wsId = await resolveDefaultWorkspaceId(page);
+      const assistantRoute = `/spaces/${encodeURIComponent(wsId)}/assistant`;
       await openSettingsTabViaUi(page, "models");
       await expect(page.getByTestId("ai-models-empty-state")).toBeVisible({ timeout: 15000 });
       await expect(page.getByTestId("ai-model-reindex-panel")).toHaveCount(0);
@@ -273,20 +279,22 @@ test.describe("Hub modèles IA, réindexation sémantique, connecteurs et Permis
       }
 
       await expect(page.getByTestId("ai-models-empty-state")).toBeVisible({ timeout: 15000 });
-      await expect(page.getByTestId("eight-menu-item-assistant")).toBeDisabled({ timeout: 15000 });
+      await page.goto(assistantRoute);
+      await expect(page.getByTestId("assistant-no-chat-model-banner")).toBeVisible({ timeout: 15000 });
 
       const countBeforeReload = queryDbRows<{ count: number }>(
         "SELECT COUNT(*)::int AS count FROM workspace_llm_tier_mappings",
       );
       expect(countBeforeReload[0]?.count).toBe(0);
 
-      await page.goto("/settings?tab=models");
+      await page.goto("/admin?tab=models");
       await expect(page.getByTestId("ai-models-empty-state")).toBeVisible({ timeout: 20000 });
       await page.reload();
       await expect(page.getByTestId("ai-models-empty-state")).toBeVisible({ timeout: 20000 });
       await reloadColdFromPg(page);
       await expect(page.getByTestId("ai-models-empty-state")).toBeVisible({ timeout: 20000 });
-      await expect(page.getByTestId("eight-menu-item-assistant")).toBeDisabled({ timeout: 15000 });
+      await page.goto(assistantRoute);
+      await expect(page.getByTestId("assistant-no-chat-model-banner")).toBeVisible({ timeout: 15000 });
     } finally {
       await mockLlm.close();
     }

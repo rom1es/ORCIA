@@ -69,7 +69,7 @@ test.describe("Epic 31 — Declarative APM Packs Round-Trip, Slots, Anti-Hostage
     await openSettingsPacksTab(page);
     await expect(page.getByTestId("declarative-pack-card-sdlc")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("declarative-pack-card-orcia-docs")).toBeVisible({ timeout: 15000 });
-    await page.getByTestId("packs-unified-workspace-select").selectOption(wsA.uiWorkspaceId);
+    await page.getByTestId("pack-export-workspace-select").selectOption(wsA.uiWorkspaceId);
 
     await page.getByTestId("open-pack-composer-modal-btn").click();
     await expect(page.getByTestId("pack-composer-modal")).toBeVisible({ timeout: 10000 });
@@ -103,7 +103,7 @@ test.describe("Epic 31 — Declarative APM Packs Round-Trip, Slots, Anti-Hostage
     await page.getByTestId("pack-composer-close-btn").click();
 
     // 2. Fresh workspace wsB: import exported .zip -> activate -> 422 slot guard -> bind -> activate
-    await page.getByTestId("packs-unified-workspace-select").selectOption(wsB.uiWorkspaceId);
+    await page.getByTestId("pack-export-workspace-select").selectOption(wsB.uiWorkspaceId);
     await page.getByTestId("open-pack-import-modal-btn").click();
     await page.getByTestId("pack-import-file-input").setInputFiles(zipPath);
     await page.getByTestId("pack-import-scope-type-select").selectOption("WORKSPACE");
@@ -116,18 +116,17 @@ test.describe("Epic 31 — Declarative APM Packs Round-Trip, Slots, Anti-Hostage
     await expect(page.getByTestId("workspace-pack-row-custom-qa-pack")).toContainText("Actif", { timeout: 15000 });
 
     await page.getByTestId("workspace-pack-toggle-sdlc").click();
-    const drawerAlert = page.getByTestId("pack-slot-drawer-error-alert");
-    await expect(drawerAlert).toBeVisible({ timeout: 10000 });
-    await expect(drawerAlert).toHaveAttribute("role", "alert");
-    await expect(drawerAlert).toContainText("ERR_PACK_SLOT_UNBOUND");
+    await expect(page.getByTestId("workspace-pack-row-sdlc")).toContainText("Sources à relier →", { timeout: 15000 });
+    await expect(page.getByTestId("workspace-pack-connect-sources-sdlc")).toBeVisible({ timeout: 10000 });
+
+    await page.getByTestId("workspace-pack-slots-btn-sdlc").click();
     await expect(page.getByTestId("pack-slot-row-git-repo")).toHaveAttribute("data-slot-missing", "true");
     for (const slot of ["jira-tracker", "confluence-kb", "git-repo"] as const) {
       await page.getByTestId(`pack-slot-select-${slot}`).selectOption(`WORKSPACE_DATASOURCE::${dsBySlot[slot]}`);
     }
     await page.getByTestId("save-pack-slot-bindings-btn").click();
     await expect(page.getByTestId("pack-slot-binding-drawer")).toBeHidden({ timeout: 15000 });
-
-    await page.getByTestId("workspace-pack-toggle-sdlc").click();
+    await expect(page.getByTestId("workspace-pack-connect-sources-sdlc")).toHaveCount(0);
     await expect(page.getByTestId("workspace-pack-row-sdlc")).toContainText("Actif", { timeout: 15000 });
 
     // 3. Qualified @ / / autocomplete & turn execution in Mon Assistant on wsB
@@ -154,12 +153,17 @@ test.describe("Epic 31 — Declarative APM Packs Round-Trip, Slots, Anti-Hostage
       ),
       page.getByTestId("assistant-three-speed-send-btn").click(),
     ]);
-    await expect(page.getByTestId("assistant-streamed-response-box").first()).not.toBeEmpty({ timeout: 25000 });
+    await expect(
+      page
+        .getByTestId("assistant-streamed-response-box")
+        .or(page.getByTestId("assistant-reply-bubble"))
+        .first(),
+    ).not.toBeEmpty({ timeout: 25000 });
 
     // 4. Cold F5 reload persistence in PG18
     await reloadColdFromPg(page);
     await openSettingsPacksTab(page);
-    await page.getByTestId("packs-unified-workspace-select").selectOption(wsB.uiWorkspaceId);
+    await page.getByTestId("pack-export-workspace-select").selectOption(wsB.uiWorkspaceId);
     await expect(page.getByTestId("workspace-pack-row-custom-qa-pack")).toContainText("Actif", { timeout: 15000 });
     await expect(page.getByTestId("workspace-pack-row-sdlc")).toContainText("Actif");
     expectDbRowExists(
@@ -174,8 +178,8 @@ test.describe("Epic 31 — Declarative APM Packs Round-Trip, Slots, Anti-Hostage
     );
 
     // 5. Anti-hostage 409 unlink dialog on agent referenced by a CUSTOM DRAFT pack
-    await page.getByTestId("packs-unified-workspace-select").selectOption(wsA.uiWorkspaceId);
-    await expect(page.getByTestId("packs-unified-workspace-select")).toHaveValue(wsA.uiWorkspaceId);
+    await page.getByTestId("pack-export-workspace-select").selectOption(wsA.uiWorkspaceId);
+    await expect(page.getByTestId("pack-export-workspace-select")).toHaveValue(wsA.uiWorkspaceId);
     await page.getByTestId("open-pack-composer-modal-btn").click();
     await expect(page.getByTestId("pack-composer-modal")).toBeVisible({ timeout: 10000 });
     await page.getByTestId("pack-composer-slug-input").fill("hostage-draft");
@@ -205,11 +209,15 @@ test.describe("Epic 31 — Declarative APM Packs Round-Trip, Slots, Anti-Hostage
 
   test("EN bilingual verification: English Direction C labels, [role='alert'] slot guard & Pack Composer", async ({ page }) => {
     const apiErrors = watchUnexpectedPageAndApiErrors(page, {
-      allowedApiStatuses: [{ pathIncludes: "/api/v1/workspaces/", status: 422 }],
+      allowedApiStatuses: [
+        { pathIncludes: "/api/v1/workspaces/", status: 422 },
+        { pathIncludes: "/api/v1/assistant/turns", status: 422 },
+      ],
     });
     await createFirstAdminViaUi(page);
+    await configureActiveChatModelViaApi(page);
     await switchUiLocaleViaUserSettings(page, "en");
-    await createOrgAndWorkspaceWithId(page, { name: "English Pack WS", slug: "ws-en-pack" });
+    const wsEn = await createOrgAndWorkspaceWithId(page, { name: "English Pack WS", slug: "ws-en-pack" });
 
     await openSettingsPacksTab(page);
     await expect(page.getByTestId("open-pack-import-modal-btn")).toContainText("Import Pack (.zip / YAML)");
@@ -217,17 +225,32 @@ test.describe("Epic 31 — Declarative APM Packs Round-Trip, Slots, Anti-Hostage
     await expect(page.getByTestId("workspace-packs-panel")).toContainText("Workspace Active Packs");
     await expect(page.getByTestId("declarative-pack-card-sdlc")).toBeVisible({ timeout: 15000 });
 
+    await page.getByTestId("pack-export-workspace-select").selectOption(wsEn.uiWorkspaceId);
     await page.getByTestId("workspace-pack-toggle-sdlc").click();
-    const drawerAlert = page.getByTestId("pack-slot-drawer-error-alert");
-    await expect(drawerAlert).toBeVisible({ timeout: 10000 });
-    await expect(drawerAlert).toHaveAttribute("role", "alert");
-    await expect(drawerAlert).toContainText("ERR_PACK_SLOT_UNBOUND");
+    await expect(page.getByTestId("workspace-pack-connect-sources-sdlc")).toBeVisible({ timeout: 15000 });
+    await page.getByTestId("workspace-pack-slots-btn-sdlc").click();
+    await expect(page.getByTestId("pack-slot-row-git-repo")).toHaveAttribute("data-slot-missing", "true");
     await page.getByTestId("pack-slot-drawer-cancel-btn").click();
 
     await page.getByTestId("open-pack-composer-modal-btn").click();
     await expect(page.getByTestId("pack-composer-tab-metadata")).toContainText("1. Identity & scope");
     await expect(page.getByTestId("pack-composer-tab-members")).toContainText("2. Members & dependencies");
     await page.getByTestId("pack-composer-close-btn").click();
+
+    await openAssistantPage(page, { workspaceId: wsEn.uiWorkspaceId });
+    await page.getByTestId("assistant-three-speed-input").fill("@sdlc/orchestrateur-produit Run SDLC preflight check");
+    await Promise.all([
+      page.waitForResponse(
+        (r) => r.url().includes("/api/v1/assistant/turns") && r.request().method() === "POST" && r.status() === 422,
+        { timeout: 25000 },
+      ),
+      page.getByTestId("assistant-three-speed-send-btn").click(),
+    ]);
+    const unboundAlert = page.getByTestId("assistant-pack-slot-unbound-alert");
+    await expect(unboundAlert).toBeVisible({ timeout: 10000 });
+    await expect(unboundAlert).toHaveAttribute("role", "alert");
+    await expect(unboundAlert).toContainText("Required datasource not connected");
+    await expect(unboundAlert).toContainText("Connect source in Sources →");
     expectDbRowExists(
       "SELECT slug FROM declarative_pack_bundles WHERE slug = 'sdlc' AND bundle_kind = 'SYSTEM' AND status = 'PUBLISHED'",
       {},

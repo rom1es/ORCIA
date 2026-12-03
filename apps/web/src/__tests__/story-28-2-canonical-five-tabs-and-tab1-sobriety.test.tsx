@@ -178,9 +178,9 @@ describe("Story 28.2 — Canonical 5-Tab Workspace Container & Tab 1 Sobriety", 
     view.unmount();
   });
 
-  it("opens dedicated Sources on /workspaces/$wsId/sources and shows KPI cards on Tab 1 when total >= 1 in both FR and EN", async () => {
+  it("opens dedicated Sources on /spaces/$wsId/sources and shows KPI cards on Tab 1 when total >= 1 in both FR and EN", async () => {
     seedWorkspace({ withActivity: true });
-    const sourcesRouteView = await mountRoute(`/workspaces/${WS_ID}/sources`, "fr");
+    const sourcesRouteView = await mountRoute(`/spaces/${WS_ID}/sources`, "fr");
 
     expect(await screen.findByTestId("space-sources-route-view")).toBeDefined();
     expect(await screen.findByTestId("workspace-sources-master-table-root")).toBeDefined();

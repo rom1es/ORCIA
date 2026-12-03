@@ -38,7 +38,7 @@ describe("Epics 14 & 15 — ORCIA Process Studio v2, Interactive VSM & Declarati
       ],
     });
     const queryClient = createOrciaQueryClient();
-    const history = createMemoryHistory({ initialEntries: ["/settings/packs"] });
+    const history = createMemoryHistory({ initialEntries: ["/admin?tab=packs"] });
     const router = createOrciaRouter({ queryClient, history });
     await router.load();
 
@@ -87,7 +87,7 @@ describe("Epics 14 & 15 — ORCIA Process Studio v2, Interactive VSM & Declarati
       }],
     });
     const queryClient = createOrciaQueryClient();
-    const history = createMemoryHistory({ initialEntries: ["/processes"] });
+    const history = createMemoryHistory({ initialEntries: ["/spaces/0195f000-0000-7000-8000-000000000311/processes"] });
     const router = createOrciaRouter({ queryClient, history });
     await router.load();
 

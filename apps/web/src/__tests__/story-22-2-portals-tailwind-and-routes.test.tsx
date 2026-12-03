@@ -256,14 +256,14 @@ describe("Story 22.2 — Portals OrciaDialog, Tailwind v4 Compilation, Display:N
   });
 
   it("decouples /catalog, /agents (single remote-service-test-bench), /help (single contextual-help-hybrid-panel & accordion), /organization (invite btn) and studio whatif testid", async () => {
-    // 1. /catalog shims to /spaces/$wsId/packs (single space-packs-route-view, zero remote-service-test-bench)
-    const catalogRender = await renderRouteAsAdmin("/catalog");
+    // 1. Canonical space packs route (single space-packs-route-view, zero remote-service-test-bench)
+    const catalogRender = await renderRouteAsAdmin("/spaces/0195f000-0000-7000-8000-000000000222/packs");
     expect(await screen.findByTestId("space-packs-route-view")).toBeDefined();
     expect(screen.queryByTestId("remote-service-test-bench")).toBeNull();
     catalogRender.unmount();
 
-    // 2. /agents shims to /spaces/$wsId/agents -> single governed-mcp-exposure-panel in connections tab (Admin test bench moved out of Space Agents)
-    const agentsRender = await renderRouteAsAdmin("/agents");
+    // 2. Canonical space agents route -> single governed-mcp-exposure-panel in connections tab (Admin test bench moved out of Space Agents)
+    const agentsRender = await renderRouteAsAdmin("/spaces/0195f000-0000-7000-8000-000000000222/agents");
     fireEvent.click(await screen.findByTestId("agents-subview-tab-connections"));
     expect(screen.getAllByTestId("governed-mcp-exposure-panel").length).toBe(1);
     expect(screen.queryByTestId("remote-service-test-bench")).toBeNull();
@@ -291,7 +291,7 @@ describe("Story 22.2 — Portals OrciaDialog, Tailwind v4 Compilation, Display:N
 
   it("persists workspace exception waivers via @orcia/api-client across F5 unmount/render", async () => {
     const queryClient1 = createOrciaQueryClient();
-    const history1 = createMemoryHistory({ initialEntries: ["/settings"] });
+    const history1 = createMemoryHistory({ initialEntries: ["/admin"] });
     const router1 = createOrciaRouter({ queryClient: queryClient1, history: history1 });
     await router1.load();
 
@@ -336,10 +336,11 @@ describe("Story 22.2 — Portals OrciaDialog, Tailwind v4 Compilation, Display:N
     fireEvent.click(await screen.findByTestId("compile-starlark-btn"));
     expect(await screen.findByTestId("starlark-compiler-panel")).toBeDefined();
 
+    const createdWsId = router1.state.location.pathname.split("/")[2]!;
     firstRender.unmount();
 
     const secondQueryClient = createOrciaQueryClient();
-    const secondHistory = createMemoryHistory({ initialEntries: ["/spaces"] });
+    const secondHistory = createMemoryHistory({ initialEntries: [`/spaces/${createdWsId}/settings`] });
     const secondRouter = createOrciaRouter({
       queryClient: secondQueryClient,
       history: secondHistory,

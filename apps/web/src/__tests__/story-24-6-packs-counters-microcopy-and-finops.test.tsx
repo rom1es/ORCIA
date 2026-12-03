@@ -180,7 +180,7 @@ describe("Story 24.6 — Packs 5 Counters, Singular n <= 1, IAM Split, Microcopy
     seedVitestOntologyState([], []);
 
     const queryClient = createOrciaQueryClient();
-    const history = createMemoryHistory({ initialEntries: ["/ontology"] });
+    const history = createMemoryHistory({ initialEntries: ["/organization?tab=glossary"] });
     const router = createOrciaRouter({ queryClient, history });
     await router.load();
 

@@ -1,8 +1,9 @@
 import { expect, type Page } from "@playwright/test";
 import { getBearerTokenFromSession, openSettingsTabViaUi } from "./authAndOrgHelpers";
 import { queryDbRows } from "./dbAssertions";
+import { configureActiveEmbeddingModelViaApi } from "./embeddingModel";
 import { createBuAndTeamViaUi, createWorkspaceViaUi } from "./orgAndWorkspace";
-import { apiGet } from "./typedApiRequest";
+import { apiGet, apiPost } from "./typedApiRequest";
 
 export interface WorkspaceSetupParams {
   readonly name: string;
@@ -81,13 +82,44 @@ export async function createOrgAndWorkspaceWithId(
   };
 }
 
-/** Ouvre `/workspaces/$wsId/sources` et attend le tableau maître des sources. */
+/** Resolve the active space ID from the current URL or `GET /api/v1/workspaces`. */
+export async function resolveDefaultWorkspaceId(
+  page: Page,
+  options: { readonly preferNonPersonal?: boolean } = {},
+): Promise<string> {
+  const urlMatch = page.url().match(/\/spaces\/([^/?#]+)/);
+  if (urlMatch?.[1] && !options.preferNonPersonal) {
+    return decodeURIComponent(urlMatch[1]);
+  }
+  const token = await getBearerTokenFromSession(page);
+  let resolved = "";
+  await expect
+    .poll(
+      async () => {
+        const res = await apiGet<{
+          workspaces?: Array<{ id?: string; is_personal?: boolean }>;
+        }>(page, "/api/v1/workspaces", { token });
+        if (!res.ok()) return "";
+        const list = (await res.json()).workspaces ?? [];
+        const preferred = options.preferNonPersonal
+          ? list.find((w) => !w.is_personal && w.id) ?? list.find((w) => w.id)
+          : list.find((w) => w.id);
+        resolved = preferred?.id ?? "";
+        return resolved;
+      },
+      { timeout: 20000 },
+    )
+    .toBeTruthy();
+  return resolved;
+}
+
+/** Open `/spaces/$wsId/sources` and wait for the master sources table. */
 export async function openWorkspaceSourcesPage(
   page: Page,
   workspaceId: string,
 ): Promise<void> {
-  await page.goto(`/workspaces/${workspaceId}/sources`);
-  await expect(page.getByTestId("workspace-detail-sources-content")).toBeVisible({
+  await page.goto(`/spaces/${encodeURIComponent(workspaceId)}/sources`);
+  await expect(page.getByTestId("space-sources-route-view")).toBeVisible({
     timeout: 30000,
   });
   await expect(page.getByTestId("workspace-sources-master-table-root")).toBeVisible({
@@ -95,20 +127,21 @@ export async function openWorkspaceSourcesPage(
   });
 }
 
-/** Bascule sur l'onglet Glossaire & Règles Métiers dans `/spaces` ou `/workspaces/$wsId`. */
+/** Switch to the Glossary & Business Rules view at `/spaces/$wsId/glossary`. */
 export async function openWorkspaceGlossaryTab(page: Page): Promise<void> {
-  await page.getByTestId("workspace-tab-GLOSSARY_RULES").click();
+  const wsId = await resolveDefaultWorkspaceId(page);
+  await page.goto(`/spaces/${encodeURIComponent(wsId)}/glossary`);
   await expect(page.getByTestId("workspace-glossary-and-ontology-tab")).toBeVisible({
     timeout: 15000,
   });
 }
 
-/** Navigue vers `/ontology` et active optionnellement l'onglet Explorateur ou Propositions. */
+/** Navigate to `/organization?tab=glossary` and optionally activate Explorer or Proposals. */
 export async function openOntologyPage(
   page: Page,
   tab: OntologyTabKey = "EXPLORER",
 ): Promise<void> {
-  await page.goto("/ontology");
+  await page.goto("/organization?tab=glossary");
   await expect(page.getByTestId("ontology-tab-explorer")).toBeVisible({ timeout: 30000 });
   if (tab === "PROPOSALS") {
     await page.getByTestId("ontology-tab-proposals").click();
@@ -118,38 +151,41 @@ export async function openOntologyPage(
   }
 }
 
-/** Navigue vers `/catalog` ou `/agents` et sélectionne l'onglet demandé (`AGENTS` | `SKILLS` | `CONNECTIONS`). */
+/** Navigate to `/admin?tab=packs` (catalog) or `/spaces/$wsId/agents` and select the requested tab. */
 export async function openCatalogOrAgentsPage(
   page: Page,
-  options: { readonly route?: "/catalog" | "/agents"; readonly tab?: CatalogAgentsTabKey } = {},
+  options: {
+    readonly route?: "/catalog" | "/agents";
+    readonly tab?: CatalogAgentsTabKey;
+    readonly workspaceId?: string;
+  } = {},
 ): Promise<void> {
   const route = options.route ?? "/catalog";
-  await page.goto(route);
   if (route === "/catalog") {
+    await openSettingsTabViaUi(page, "packs");
     await expect(page.getByTestId("catalog-explorer-panel")).toBeVisible({
       timeout: 30000,
     });
     return;
   }
+  const wsId = options.workspaceId ?? (await resolveDefaultWorkspaceId(page));
+  await page.goto(`/spaces/${encodeURIComponent(wsId)}/agents`);
   await expect(page.getByTestId("agents-and-skills-manager-view")).toBeVisible({
     timeout: 30000,
   });
   if (options.tab) {
     const tabTestId = `agents-subview-tab-${options.tab.toLowerCase()}`;
     await page.getByTestId(tabTestId).click();
-    if (options.tab === "CONNECTIONS") {
-      await expect(page.getByTestId("remote-service-test-bench")).toBeVisible({ timeout: 15000 });
-    }
   }
 }
 
-/** Navigue vers `/settings/packs` (Registre des Packs Déclaratifs `packs/<domaine>/`). */
+/** Navigate to `/admin?tab=packs` (declarative packs registry `packs/<domain>/`). */
 export async function openPacksRegistryPage(page: Page): Promise<void> {
-  await page.goto("/settings/packs");
+  await openSettingsTabViaUi(page, "packs");
   await expect(page.getByTestId("packs-registry-v2-page")).toBeVisible({ timeout: 30000 });
 }
 
-/** Navigue vers `/settings` puis active l'onglet `packs` (`SettingsPacksSection`). */
+/** Navigue vers `/admin` puis active l'onglet `packs` (`SettingsPacksSection`). */
 export async function openSettingsPacksTab(page: Page): Promise<void> {
   await openSettingsTabViaUi(page, "packs");
   await expect(page.getByTestId("settings-packs-section")).toBeVisible({ timeout: 15000 });
@@ -163,7 +199,7 @@ export async function openWizardsPage(page: Page): Promise<void> {
 }
 
 /**
- * Re-select a workspace via `sidebar-workspace-selector` after a cold reload
+ * Re-select a workspace via the Space-Centric sidebar or Space Switcher after a cold reload
  * and optionally wait for the Assistant workspace overview request to complete.
  */
 export async function selectWorkspaceInSidebar(
@@ -171,45 +207,145 @@ export async function selectWorkspaceInSidebar(
   workspaceIdentifier: { readonly workspaceId?: string; readonly workspaceName: string },
   options: { readonly waitForAssistantOverview?: boolean } = {},
 ): Promise<string> {
-  const scopeSelect = page.getByTestId("sidebar-workspace-selector");
-  await expect(scopeSelect).toBeVisible({ timeout: 30000 });
-  await expect(scopeSelect).toContainText(workspaceIdentifier.workspaceName, { timeout: 30000 });
-
-  let optionValue = workspaceIdentifier.workspaceId ?? "";
-  if (!optionValue) {
-    optionValue =
-      (await scopeSelect
-        .locator("option")
-        .filter({ hasText: workspaceIdentifier.workspaceName })
-        .first()
-        .getAttribute("value")) ?? "";
+  let targetWsId = workspaceIdentifier.workspaceId ?? "";
+  if (!targetWsId) {
+    const resolved = await resolveWorkspaceIds(page, workspaceIdentifier.workspaceName);
+    targetWsId = resolved.uiWorkspaceId;
   }
   expect(
-    optionValue,
-    `Missing sidebar option for workspace ${workspaceIdentifier.workspaceName}`,
+    targetWsId,
+    `Missing workspaceId for workspace ${workspaceIdentifier.workspaceName}`,
   ).toBeTruthy();
 
-  await expect(scopeSelect.locator(`option[value="${optionValue}"]`)).toHaveCount(1, {
-    timeout: 15000,
-  });
-
-  const currentValue = await scopeSelect.inputValue();
-  if (currentValue !== optionValue) {
-    if (options.waitForAssistantOverview) {
-      const [overviewRes] = await Promise.all([
-        page.waitForResponse(
-          (r) =>
-            r.url().includes(`/api/v1/assistant/workspaces/${optionValue}/overview`) &&
-            r.request().method() === "GET",
-          { timeout: 30000 },
-        ),
-        scopeSelect.selectOption(optionValue),
-      ]);
-      expect(overviewRes.status()).toBeLessThan(400);
-    } else {
-      await scopeSelect.selectOption(optionValue);
+  const isMobile = (page.viewportSize()?.width ?? 1440) < 768;
+  if (isMobile) {
+    const toggle = page.getByTestId("mobile-menu-drawer-toggle");
+    if ((await toggle.count()) > 0 && (await toggle.isVisible())) {
+      await toggle.click();
     }
   }
-  await expect(scopeSelect).toHaveValue(optionValue, { timeout: 15000 });
-  return optionValue;
+
+  const triggerSelection = async (): Promise<void> => {
+    const switcher = page.getByTestId("sidebar-space-switcher-trigger");
+    if ((await switcher.count()) > 0 && (await switcher.isVisible())) {
+      await switcher.click();
+      const option = page.getByTestId(`space-switcher-option-${targetWsId}`);
+      await expect(option).toBeVisible({ timeout: 15000 });
+      await option.click();
+      return;
+    }
+    const spaceBtn = page.getByTestId(`sidebar-space-item-${targetWsId}`);
+    if ((await spaceBtn.count()) > 0 && (await spaceBtn.isVisible())) {
+      await spaceBtn.click();
+      return;
+    }
+    await page.goto(`/spaces/${encodeURIComponent(targetWsId)}/assistant`);
+  };
+
+  if (options.waitForAssistantOverview) {
+    const [overviewRes] = await Promise.all([
+      page.waitForResponse(
+        (r) =>
+          r.url().includes(`/api/v1/assistant/workspaces/${targetWsId}/overview`) &&
+          r.request().method() === "GET",
+        { timeout: 30000 },
+      ),
+      triggerSelection(),
+    ]);
+    expect(overviewRes.status()).toBeLessThan(400);
+  } else {
+    await triggerSelection();
+  }
+  await expect(page.getByTestId(`space-route-shell-${targetWsId}`)).toBeVisible({
+    timeout: 20000,
+  });
+  return targetWsId;
+}
+
+/**
+ * Attach any missing jira/confluence/git datasources and activate `sdlc` with bound slots on `workspacePgId`.
+ */
+export async function activateSdlcPackWithBoundSlots(
+  page: Page,
+  options: {
+    readonly token: string;
+    readonly workspacePgId: string;
+    readonly suffix: string;
+    readonly existingGitDsId?: string;
+  },
+): Promise<void> {
+  const { token, workspacePgId, suffix } = options;
+  await configureActiveEmbeddingModelViaApi(page);
+  const attachDatasource = async (payload: Record<string, unknown>): Promise<string> => {
+    const res = await apiPost<{ id?: string }>(
+      page,
+      `/api/v1/workspaces/${encodeURIComponent(workspacePgId)}/datasources`,
+      { token, data: payload },
+    );
+    expect([200, 201]).toContain(res.status());
+    const id = (await res.json()).id ?? "";
+    expect(id).toBeTruthy();
+    return id;
+  };
+
+  const jiraDsId = await attachDatasource({
+    alias: `jira-${suffix}`,
+    scheme: "jira",
+    uri: `https://jira.internal.orcia/projects/${suffix.toUpperCase()}`,
+    source_nature: "WORK_TRACKER",
+    target_scope: suffix.toUpperCase(),
+    target_ref: suffix.toUpperCase(),
+    sync_mode: "WEBHOOK_PUSH",
+  });
+  const confDsId = await attachDatasource({
+    alias: `conf-${suffix}`,
+    scheme: "confluence",
+    uri: `https://confluence.internal.orcia/spaces/${suffix.toUpperCase()}`,
+    source_nature: "DOCUMENT_KB",
+    target_scope: suffix.toUpperCase(),
+    target_ref: suffix.toUpperCase(),
+    sync_mode: "WEBHOOK_PUSH",
+  });
+  const gitDsId =
+    options.existingGitDsId ||
+    (await attachDatasource({
+      alias: `git-${suffix}`,
+      scheme: "git",
+      uri: `https://git.internal.orcia/${suffix}/repo.git`,
+      source_nature: "SOURCE_CODE",
+      target_scope: "main",
+      target_ref: "refs/heads/main",
+    }));
+
+  const actRes = await apiPost(
+    page,
+    `/api/v1/workspaces/${encodeURIComponent(workspacePgId)}/packs/sdlc/activate`,
+    {
+      token,
+      data: {
+        allow_unbound: false,
+        slot_bindings: [
+          {
+            slot_key: "jira-tracker",
+            target_kind: "WORKSPACE_DATASOURCE",
+            target_id: jiraDsId,
+            connector_scheme: "jira",
+          },
+          {
+            slot_key: "confluence-kb",
+            target_kind: "WORKSPACE_DATASOURCE",
+            target_id: confDsId,
+            connector_scheme: "confluence",
+          },
+          {
+            slot_key: "git-repo",
+            target_kind: "WORKSPACE_DATASOURCE",
+            target_id: gitDsId,
+            connector_scheme: "git",
+          },
+        ],
+      },
+    },
+  );
+  expect(actRes.status()).toBe(200);
 }

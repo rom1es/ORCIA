@@ -118,7 +118,7 @@ describe("Story 23.3 — Zone 4 Route Fidelity, No Unauthenticated Resolve & Rol
     expect("GENERAL_SECTIONS_EN" in helpSectionsEnModule).toBe(false);
 
     seedSession(["PLATFORM_ADMIN"]);
-    const { router } = await renderAppAtRoute("/assistant");
+    const { router } = await renderAppAtRoute("/spaces/ws-help-233/assistant");
 
     const panel = await screen.findByTestId("contextual-help-hybrid-panel");
     await waitFor(() => {
@@ -148,7 +148,7 @@ describe("Story 23.3 — Zone 4 Route Fidelity, No Unauthenticated Resolve & Rol
 
   it("hides @version and Sources du guide for non-admin users, and collapses them in <details> for PLATFORM_ADMIN", async () => {
     seedSession(["MEMBER"]);
-    const memberView = await renderAppAtRoute("/assistant");
+    const memberView = await renderAppAtRoute("/spaces/ws-help-233/assistant");
 
     await screen.findByTestId("contextual-help-what-for-box");
     await waitFor(() => {
@@ -164,7 +164,7 @@ describe("Story 23.3 — Zone 4 Route Fidelity, No Unauthenticated Resolve & Rol
     resetVitestApiBackend();
     resetAuthSessionStore();
     seedSession(["PLATFORM_ADMIN"]);
-    await renderAppAtRoute("/assistant");
+    await renderAppAtRoute("/spaces/ws-help-233/assistant");
 
     const details = (await screen.findByTestId(
       "contextual-help-technical-details",
@@ -218,7 +218,7 @@ describe("Story 23.3 — Zone 4 Route Fidelity, No Unauthenticated Resolve & Rol
       return baseFetch(input, init);
     }) as typeof fetch;
 
-    await renderAppAtRoute("/assistant");
+    await renderAppAtRoute("/spaces/ws-help-233/assistant");
     await waitFor(() => {
       expect(warnSpy).toHaveBeenCalledWith(
         "[contextual-help] fallback to local route guide:",

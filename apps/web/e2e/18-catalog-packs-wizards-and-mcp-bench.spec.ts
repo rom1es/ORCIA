@@ -2,7 +2,10 @@
 import { expect, test } from "./support/e2eCaptureFixture";
 import { resetDay0 } from "./support/day0";
 import { expectDbRowCount, expectDbRowExists } from "./support/dbAssertions";
-import { bootstrapAdminSession } from "./support/authAndOrgHelpers";
+import {
+  bootstrapAdminSession,
+  openSettingsTabViaUi,
+} from "./support/authAndOrgHelpers";
 import {
   openCatalogOrAgentsPage,
   openPacksRegistryPage,
@@ -147,7 +150,7 @@ test.describe("Catalogue fédéré RBAC, packs déclaratifs, parcours guidés et
     page,
   }) => {
     await bootstrapAdminSession(page);
-    await openCatalogOrAgentsPage(page, { route: "/agents", tab: "CONNECTIONS" });
+    await openSettingsTabViaUi(page, "connectors");
 
     await page.getByTestId("run-test-bench-btn").click();
     await expect(page.getByTestId("test-bench-status-1")).toHaveText("PASS", { timeout: 15000 });
@@ -161,6 +164,7 @@ test.describe("Catalogue fédéré RBAC, packs déclaratifs, parcours guidés et
       "Exécution banc de test auditée dans audit_ledger",
     );
 
+    await openCatalogOrAgentsPage(page, { route: "/agents", tab: "CONNECTIONS" });
     const mcpCheckbox = page.getByTestId("toggle-mcp-exposure-checkbox");
     await mcpCheckbox.click();
     await expect(mcpCheckbox).toBeChecked({ timeout: 10000 });

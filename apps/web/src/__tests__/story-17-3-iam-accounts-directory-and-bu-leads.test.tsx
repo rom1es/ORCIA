@@ -13,7 +13,7 @@ afterEach(() => {
   setVitestPublicAuthMode("LOCAL");
 });
 
-async function mountSettingsHub(initialPath = "/settings") {
+async function mountSettingsHub(initialPath = "/admin") {
   const queryClient = createOrciaQueryClient();
   const history = createMemoryHistory({ initialEntries: [initialPath] });
   const router = createOrciaRouter({ queryClient, history });
@@ -40,7 +40,7 @@ describe("Story 17.3 — IAM Accounts Directory Purged Row 1, Dark Teams Row 2 &
 
     // 1. In LOCAL mode, password reset button is visible
     setVitestPublicAuthMode("LOCAL");
-    const { view } = await mountSettingsHub("/settings");
+    const { view } = await mountSettingsHub("/admin");
 
     fireEvent.click(screen.getByTestId("settings-tab-iam"));
     const accountRow = await screen.findByTestId("iam-account-row-acc-1");
@@ -57,7 +57,7 @@ describe("Story 17.3 — IAM Accounts Directory Purged Row 1, Dark Teams Row 2 &
 
     // 2. In SSO mode, password reset button must be hidden
     setVitestPublicAuthMode("SSO");
-    await mountSettingsHub("/settings");
+    await mountSettingsHub("/admin");
     fireEvent.click(screen.getByTestId("settings-tab-iam"));
     await screen.findByTestId("iam-account-row-acc-1");
 
@@ -80,7 +80,7 @@ describe("Story 17.3 — IAM Accounts Directory Purged Row 1, Dark Teams Row 2 &
       { email: "admin@orcia.fr", displayName: "Super Admin" },
     );
 
-    await mountSettingsHub("/settings");
+    await mountSettingsHub("/admin");
     fireEvent.click(screen.getByTestId("settings-tab-iam"));
     await screen.findByTestId("iam-account-row-acc-1");
 
@@ -170,7 +170,7 @@ describe("Story 17.3 — IAM Accounts Directory Purged Row 1, Dark Teams Row 2 &
       { email: "persisted.admin@orcia.fr", displayName: "Persisted Admin" },
     );
 
-    const firstMount = await mountSettingsHub("/settings");
+    const firstMount = await mountSettingsHub("/admin");
     fireEvent.click(screen.getByTestId("settings-tab-iam"));
     await screen.findByTestId("iam-account-row-acc-1");
 
@@ -194,7 +194,7 @@ describe("Story 17.3 — IAM Accounts Directory Purged Row 1, Dark Teams Row 2 &
     // Simulate F5 page reload: unmount view and remount from storage
     firstMount.view.unmount();
 
-    await mountSettingsHub("/settings");
+    await mountSettingsHub("/admin");
     fireEvent.click(screen.getByTestId("settings-tab-iam"));
     await screen.findByTestId("iam-account-row-acc-2");
 

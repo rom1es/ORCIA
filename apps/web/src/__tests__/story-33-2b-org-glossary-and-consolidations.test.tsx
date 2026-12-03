@@ -75,7 +75,7 @@ describe("Story 33.2b Lot 2 — /organization Glossary, /inbox Drawer Claims & /
       activeHat: "ONTOLOGY_LEAD",
     });
 
-    const { router } = await mountAt("/ontology");
+    const { router } = await mountAt("/organization?tab=glossary");
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/organization");
     });

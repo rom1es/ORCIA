@@ -238,7 +238,7 @@ describe("Story 28.3 — Scoped PG18 Tab 2 Sources, Tab 3 Deliverables & Tab 5 M
     // English (en) verification on empty Beta workspace
     seedWorkspacesFor283({ withRuns: false });
     await createOrciaApiClient({ baseUrl: "" }).updateUserPreferences({ locale: "en" });
-    const enView = await mountRoute(`/workspaces/${WS_BETA_ID}/sources`, "en");
+    const enView = await mountRoute(`/spaces/${WS_BETA_ID}/sources`, "en");
     await screen.findByTestId("workspace-sources-empty-state");
     expect(screen.queryByTestId("sources-filter-pill-all")).toBeNull();
     expect(screen.getByTestId("workspace-sources-empty-state").textContent).toContain(

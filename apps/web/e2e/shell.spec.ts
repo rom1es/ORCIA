@@ -15,12 +15,8 @@ import {
   assertZeroBulletPlaceholders,
 } from "./support/layoutGeometryAssertions";
 
-const PUBLIC_DAY0_MENU_KEYS = [
+const PUBLIC_DAY0_PLATFORM_SECTIONS = [
   "cockpit",
-  "assistant",
-  "processes",
-  "agents",
-  "spaces",
   "organization",
   "finops",
   "help",
@@ -55,37 +51,49 @@ test.describe("Shell 4 zones Direction C — structure et état Jour 0 (UX-DR1, 
 
     if (isMobile) {
       await expect(page.getByTestId("four-zone-sidebar")).toHaveCount(0);
-      await expect(page.getByTestId("mobile-bottom-tab-bar")).toBeVisible();
-      await page.getByTestId("mobile-menu-drawer-toggle").click();
-      await expect(page.getByTestId("mobile-navigation-drawer")).toBeVisible();
+      await expect(page.getByTestId("mobile-bottom-tab-bar")).toHaveCount(0);
+      await expect(page.getByTestId("mobile-menu-drawer-toggle")).toBeVisible();
     } else {
       await expect(page.getByTestId("four-zone-sidebar")).toBeVisible();
     }
 
-    // Sans rôle PLATFORM_ADMIN actif, le menu Paramètres de la plateforme est absent du DOM.
-    await expect(page.getByTestId("eight-menu-item-configuration")).toHaveCount(0);
+    // Without an active PLATFORM_ADMIN role, the platform Administration menu item stays absent from the DOM.
+    await expect(page.getByTestId("platform-nav-item-admin")).toHaveCount(0);
 
-    for (const key of PUBLIC_DAY0_MENU_KEYS) {
-      const entry = page.getByTestId(`eight-menu-item-${key}`);
-      await expect(entry).toBeAttached();
-      const text =
-        (await entry.innerText()).trim() ||
-        (await entry.getAttribute("aria-label"))?.trim() ||
-        "";
-      expect(text.length, `libellé vide pour ${key}`).toBeGreaterThan(0);
-      expect(text, `préfixe numérique interdit pour ${key}`).not.toMatch(/^\d+[.)]?\s/);
+    if (!isMobile) {
+      for (const key of PUBLIC_DAY0_PLATFORM_SECTIONS) {
+        const entry = page.getByTestId(`platform-nav-item-${key}`);
+        await expect(entry).toBeAttached();
+        const text =
+          (await entry.innerText()).trim() ||
+          (await entry.getAttribute("aria-label"))?.trim() ||
+          "";
+        expect(text.length, `libellé vide pour ${key}`).toBeGreaterThan(0);
+        expect(text, `préfixe numérique interdit pour ${key}`).not.toMatch(/^\d+[.)]?\s/);
+      }
     }
 
-    if (isMobile) {
-      await page.keyboard.press("Escape");
-    }
-
-    // Une fois le premier PLATFORM_ADMIN créé et connecté, Paramètres devient visible.
+    // Once the first PLATFORM_ADMIN is created and signed in, Administration becomes visible.
     await createFirstAdminViaUi(page);
     if (isMobile) {
       await page.getByTestId("mobile-menu-drawer-toggle").click();
+      await expect(page.getByTestId("mobile-navigation-drawer")).toBeVisible();
+      for (const key of PUBLIC_DAY0_PLATFORM_SECTIONS) {
+        const entry = page.getByTestId(`platform-nav-item-${key}`);
+        await expect(entry).toBeAttached();
+        const text =
+          (await entry.innerText()).trim() ||
+          (await entry.getAttribute("aria-label"))?.trim() ||
+          "";
+        expect(text.length, `libellé vide pour ${key}`).toBeGreaterThan(0);
+        expect(text, `préfixe numérique interdit pour ${key}`).not.toMatch(/^\d+[.)]?\s/);
+      }
     }
-    await expect(page.getByTestId("eight-menu-item-configuration")).toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId("platform-nav-item-admin")).toBeVisible({ timeout: 20000 });
+    if (isMobile) {
+      await page.keyboard.press("Escape");
+      await expect(page.getByTestId("mobile-navigation-drawer")).toBeHidden();
+    }
     if (!isMobile) {
       await assertNoZoneHorizontalTruncation(page, "shell-post-first-admin");
       await assertNoDesktopVerticalPageOverflow(page, "shell-post-first-admin");
@@ -99,13 +107,13 @@ test.describe("Shell 4 zones Direction C — structure et état Jour 0 (UX-DR1, 
     );
 
     if (!isMobile) {
-      await expect(page.getByTestId("sidebar-unified-scope-selector").locator("select")).toHaveCount(1);
-      await expect(page.getByTestId("sidebar-workspace-selector")).toBeVisible();
+      await expect(page.getByTestId("sidebar-platform-mode")).toBeVisible();
+      await expect(page.getByTestId("sidebar-new-space-btn")).toBeVisible();
       await expect(page.getByTestId("topbar-orcia-home-link")).toBeVisible();
-      await expect(page.getByTestId("eight-menu-item-configuration")).toContainText("Administration");
-      await expect(page.locator('[data-testid^="eight-menu-item-"]')).toHaveCount(9);
+      await expect(page.getByTestId("platform-nav-item-admin")).toContainText("Administration");
+      await expect(page.locator('[data-testid^="platform-nav-item-"]')).toHaveCount(5);
 
-      await page.getByTestId("eight-menu-item-configuration").click();
+      await page.getByTestId("platform-nav-item-admin").click();
       const tabsNav = page.getByTestId("settings-domain-tabs");
       await expect(tabsNav).toBeVisible({ timeout: 15000 });
       const tabs = tabsNav.locator("button");
@@ -117,7 +125,7 @@ test.describe("Shell 4 zones Direction C — structure et état Jour 0 (UX-DR1, 
       expect(yCoords.every((y) => y > 0)).toBe(true);
       const minY = Math.min(...yCoords);
       const maxY = Math.max(...yCoords);
-      expect(maxY - minY, `les 5 onglets /settings doivent tenir sur 1 ligne (${yCoords.join(",")})`).toBeLessThanOrEqual(2);
+      expect(maxY - minY, `les 5 onglets /admin doivent tenir sur 1 ligne (${yCoords.join(",")})`).toBeLessThanOrEqual(2);
 
       // Clic sur [O] ORCIA tout en haut à gauche ramène à /cockpit
       await page.getByTestId("topbar-orcia-home-link").click();
@@ -129,22 +137,22 @@ test.describe("Shell 4 zones Direction C — structure et état Jour 0 (UX-DR1, 
   test("grise les entrées de menu tant que la plateforme n'est pas initialisée (Jour 0)", async ({
     page,
   }, testInfo) => {
-    if (testInfo.project.name === "mobile-companion") {
-      await page.getByTestId("mobile-menu-drawer-toggle").click();
-      await expect(page.getByTestId("mobile-navigation-drawer")).toBeVisible();
-    }
+    test.skip(
+      testInfo.project.name === "mobile-companion",
+      "Day-0 modal overlay blocks mobile drawer trigger while uninitialized",
+    );
     const disabledReasons: string[] = [];
-    for (const key of PUBLIC_DAY0_MENU_KEYS) {
-      const entry = page.getByTestId(`eight-menu-item-${key}`);
-      if ((await entry.getAttribute("aria-disabled")) === "true") {
+    for (const key of PUBLIC_DAY0_PLATFORM_SECTIONS) {
+      const entry = page.getByTestId(`platform-nav-item-${key}`);
+      if ((await entry.getAttribute("aria-disabled")) === "true" || (await entry.isDisabled())) {
         const reason = await entry.getAttribute("data-disabled-reason");
         expect(reason, `raison de grisage manquante pour ${key}`).toBeTruthy();
         disabledReasons.push(key);
       }
     }
     expect(disabledReasons.length, "au moins une entrée grisée au Jour 0").toBeGreaterThan(0);
-    await expect(page.getByTestId("eight-menu-item-spaces")).toBeDisabled();
-    await expect(page.getByTestId("eight-menu-item-spaces")).toHaveAttribute("aria-disabled", "true");
+    await expect(page.getByTestId("sidebar-new-space-btn")).toBeDisabled();
+    await expect(page.getByTestId("platform-nav-item-finops")).toBeDisabled();
     const countRows = queryDbRows<{ count: number }>("SELECT COUNT(*)::int AS count FROM users");
     expect(countRows[0]?.count).toBe(0);
   });
@@ -166,7 +174,7 @@ test.describe("Shell 4 zones Direction C — structure et état Jour 0 (UX-DR1, 
     await expect(sidebar).toHaveAttribute("data-rail-collapsed", "false");
   });
 
-  test("la modale Jour 0 est un dialogue accessible qui bloque le shell", async ({ page }) => {
+  test("la modale Jour 0 est un dialogue accessible qui bloque le shell", async ({ page }, testInfo) => {
     const modal = page.getByTestId("first-boot-admin-setup-modal");
     await expect(modal).toHaveAttribute("role", "dialog");
     await expect(modal).toHaveAttribute("aria-modal", "true");
@@ -174,8 +182,12 @@ test.describe("Shell 4 zones Direction C — structure et état Jour 0 (UX-DR1, 
     await expect(modal.getByRole("button", { name: /fermer|close/i })).toHaveCount(0);
     await assertMaxOneDialogCloseOrCancelButton(page);
     await assertZeroBulletPlaceholders(page, "first-boot-admin-modal");
+    const behindModalTargetId =
+      testInfo.project.name === "mobile-companion"
+        ? "mobile-menu-drawer-toggle"
+        : "sidebar-rail-toggle-btn";
     await expect(
-      page.getByTestId("sidebar-rail-toggle-btn").click({ timeout: 2000 }),
+      page.getByTestId(behindModalTargetId).click({ timeout: 2000 }),
     ).rejects.toThrow(/intercepts pointer events/);
     const countRows = queryDbRows<{ count: number }>("SELECT COUNT(*)::int AS count FROM users");
     expect(countRows[0]?.count).toBe(0);

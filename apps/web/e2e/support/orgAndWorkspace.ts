@@ -26,34 +26,47 @@ export async function createBuAndTeamViaUi(page: Page): Promise<void> {
   await createOrgUnit(page, "TEAM", "Equipe E2E", "team-e2e");
 }
 
-/** Create a Workspace attached to the team via `/spaces` (`POST /api/v1/workspaces`). */
+/** Create a Workspace attached to the team via the Space-Centric CreateWorkspaceModal (`POST /api/v1/workspaces`). */
 export async function createWorkspaceViaUi(
   page: Page,
   name: string,
   slug: string,
 ): Promise<{ readonly id: string; readonly slug: string; readonly name: string }> {
-  await page.goto("/spaces");
-  const toggleBtn = page.getByTestId("toggle-create-workspace-form-btn");
-  await expect(toggleBtn).toBeVisible({ timeout: 30000 });
-  const form = page.getByTestId("create-workspace-form");
-  if (!(await form.isVisible())) {
-    await toggleBtn.click();
+  const isMobile = (page.viewportSize()?.width ?? 1440) < 768;
+  if (!(await page.getByTestId("four-zone-direction-c-shell").isVisible())) {
+    await page.goto("/cockpit");
+    await expect(page.getByTestId("four-zone-direction-c-shell")).toBeVisible({ timeout: 30000 });
   }
-  await expect(form).toBeVisible({ timeout: 15000 });
-  await page.getByTestId("workspace-name-input").fill(name);
-  await page.getByTestId("workspace-slug-input").fill(slug);
+  if (isMobile) {
+    const mobileToggle = page.getByTestId("mobile-menu-drawer-toggle");
+    if (await mobileToggle.isVisible()) {
+      await mobileToggle.click();
+    }
+  }
+  const directBtn = page.getByTestId("sidebar-new-space-btn");
+  if ((await directBtn.count()) > 0 && (await directBtn.isVisible())) {
+    await directBtn.click();
+  } else {
+    await page.getByTestId("sidebar-space-switcher-trigger").click();
+    await page.getByTestId("sidebar-space-switcher-new-space-btn").click();
+  }
+  const modal = page.getByTestId("create-workspace-modal");
+  await expect(modal).toBeVisible({ timeout: 15000 });
+  await page.getByTestId("create-space-name-input").fill(name);
   const [createRes] = await Promise.all([
     page.waitForResponse(
       (res) => res.url().includes("/api/v1/workspaces") && res.request().method() === "POST",
       { timeout: 15000 },
     ),
-    page.getByTestId("create-workspace-submit-btn").click(),
+    page.getByTestId("create-space-submit-btn").click(),
   ]);
   expect([200, 201]).toContain(createRes.status());
   const created = (await createRes.json()) as { id?: string; slug?: string; name?: string };
   expect(created.id).toBeTruthy();
-  await expect(form).toBeHidden({ timeout: 15000 });
-  await expect(page.locator("main").getByText(name).first()).toBeVisible({ timeout: 15000 });
+  await expect(modal).toBeHidden({ timeout: 15000 });
+  await expect(page.getByTestId(`space-route-shell-${created.id}`)).toBeVisible({
+    timeout: 20000,
+  });
   return {
     id: created.id ?? "",
     slug: created.slug ?? slug,

@@ -163,7 +163,7 @@ export function buildUnifiedAccostageMilestones(params: {
       key: "step-llm",
       title: copy.aiModels,
       completed: summary.hasModels,
-      targetRoute: "/configuration",
+      targetRoute: "/admin",
     },
     {
       index: 3,
@@ -177,21 +177,21 @@ export function buildUnifiedAccostageMilestones(params: {
       key: "step-workspaces",
       title: copy.firstTeamSpace,
       completed: summary.hasWorkspaces,
-      targetRoute: "/spaces",
+      targetRoute: "/organization",
     },
     {
       index: 5,
       key: "step-connectors",
       title: copy.firstSource,
       completed: summary.hasSources,
-      targetRoute: "/configuration",
+      targetRoute: "/admin",
     },
     {
       index: 6,
       key: "step-workflows",
       title: copy.firstProcess,
       completed: summary.hasWorkflows,
-      targetRoute: "/processes",
+      targetRoute: "/cockpit",
     },
   ];
 

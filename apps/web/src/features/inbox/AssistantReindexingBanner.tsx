@@ -51,7 +51,7 @@ export function AssistantReindexingBanner(
           )}
           {canConfigureAiModels && onConfigure ? (
             <a
-              href="/settings/ai-models"
+              href="/admin?tab=models"
               data-testid="assistant-configure-embedding-link"
               onClick={(e) => {
                 e.preventDefault();

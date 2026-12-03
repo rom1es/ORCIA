@@ -136,8 +136,8 @@ describe("Story 18.1 — Déport des Sources dans /workspaces/$wsId/sources, Mod
     resetVitestConnectorsMockState();
   });
 
-  it("renders /workspaces/$wsId/sources with breadcrumb, filter pills, and table", async () => {
-    await renderAppAtRoute(`/workspaces/${testWsId}/sources`);
+  it("renders /spaces/$wsId/sources with breadcrumb, filter pills, and table", async () => {
+    await renderAppAtRoute(`/spaces/${testWsId}/sources`);
     dismissFirstBootAdminIfOpen();
 
     // 1. Breadcrumb validation (unique topbar breadcrumb, no duplicate internal breadcrumb)
@@ -174,7 +174,7 @@ describe("Story 18.1 — Déport des Sources dans /workspaces/$wsId/sources, Mod
   });
 
   it("attaches a new SOURCE_CODE datasource with GitNexus via modal and verifies F5 survival", async () => {
-    const { unmount } = await renderAppAtRoute(`/workspaces/${testWsId}/sources`);
+    const { unmount } = await renderAppAtRoute(`/spaces/${testWsId}/sources`);
     dismissFirstBootAdminIfOpen();
 
     await waitFor(() => {
@@ -223,7 +223,7 @@ describe("Story 18.1 — Déport des Sources dans /workspaces/$wsId/sources, Mod
     unmount();
 
     // Re-mount fresh at the exact same URL (simulating F5 page refresh)
-    await renderAppAtRoute(`/workspaces/${testWsId}/sources`);
+    await renderAppAtRoute(`/spaces/${testWsId}/sources`);
     dismissFirstBootAdminIfOpen();
 
     // Verify that state survived page reload
@@ -233,8 +233,8 @@ describe("Story 18.1 — Déport des Sources dans /workspaces/$wsId/sources, Mod
     });
   });
 
-  it("navigates from /settings connectors tab to /workspaces/$wsId/sources via banner button", async () => {
-    await renderAppAtRoute("/settings");
+  it("navigates from /admin connectors tab to /spaces/$wsId/sources via banner button", async () => {
+    await renderAppAtRoute("/admin");
     dismissFirstBootAdminIfOpen();
 
     // Go to Connectors tab

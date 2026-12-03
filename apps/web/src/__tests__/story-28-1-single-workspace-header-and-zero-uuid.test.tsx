@@ -105,9 +105,9 @@ function seedWorkspacesState() {
   });
 }
 
-async function mountAtWorkspaces(locale: "fr" | "en") {
+async function mountAtWorkspaces(locale: "fr" | "en", workspaceId = TEAM_WS_ID) {
   const queryClient = createOrciaQueryClient();
-  const history = createMemoryHistory({ initialEntries: ["/workspaces"] });
+  const history = createMemoryHistory({ initialEntries: [`/spaces/${workspaceId}/settings`] });
   const router = createOrciaRouter({ queryClient, history });
   await router.load();
   const rendered = render(
@@ -183,7 +183,7 @@ describe("Story 28.1 — Single Compact Workspace Header, Sidebar Scope Sync & Z
     first.unmount();
     cleanup();
 
-    const reloaded = await mountAtWorkspaces("fr");
+    const reloaded = await mountAtWorkspaces("fr", PERSONAL_WS_ID);
     await waitFor(() => {
       expect(screen.getByTestId("topbar-breadcrumb-link-0").textContent).toBe(
         "Mon espace personnel",

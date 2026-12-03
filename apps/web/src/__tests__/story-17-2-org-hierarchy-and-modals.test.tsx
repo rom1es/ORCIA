@@ -135,7 +135,7 @@ describe("Story 17.2 — Indented Hierarchical Org Tree, Modals, Members, FinOps
       activeHat: "OBSERVER",
       readOnlyObserver: true,
     });
-    await renderOrganizationSettings("/settings");
+    await renderOrganizationSettings("/admin");
     dismissFirstBootAdminIfOpen();
     expect(screen.queryByTestId("settings-domain-tabs")).toBeNull();
     expect(screen.getByTestId("settings-readonly-access-banner")).toBeDefined();

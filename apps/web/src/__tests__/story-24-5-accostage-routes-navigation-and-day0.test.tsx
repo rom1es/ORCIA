@@ -56,10 +56,10 @@ describe("Story 24.5 — Accostage Identity, Route Targets (USER24-BUG-2), Zone 
     const declaredPaths = collectDeclaredRouterPaths();
     expect(declaredPaths.has("/profile")).toBe(true);
     expect(declaredPaths.has("/cockpit")).toBe(true);
-    expect(declaredPaths.has("/configuration")).toBe(true);
+    expect(declaredPaths.has("/admin")).toBe(true);
     expect(declaredPaths.has("/organization")).toBe(true);
-    expect(declaredPaths.has("/spaces")).toBe(true);
-    expect(declaredPaths.has("/processes")).toBe(true);
+    expect(declaredPaths.has("/spaces/$workspaceId/settings")).toBe(true);
+    expect(declaredPaths.has("/spaces/$workspaceId/processes")).toBe(true);
 
     for (const adminCreated of [false, true]) {
       const summary: AccostageProgressSummary = {
@@ -266,8 +266,8 @@ describe("Story 24.5 — Accostage Identity, Route Targets (USER24-BUG-2), Zone 
     });
     showcaseView.unmount();
 
-    // Render /inbox (shims to /spaces/$wsId/reviews) -> dedicated Zone 4 inbox help (not assistant)
-    const inboxView = await renderAppAtRoute("/inbox");
+    // Render /spaces/$wsId/reviews -> dedicated Zone 4 reviews/inbox help (not assistant)
+    const inboxView = await renderAppAtRoute("/spaces/0195f000-0000-7000-8000-000000000245/reviews");
     await waitFor(() => {
       const helpCol = screen.getByTestId("four-zone-contextual-help-column");
       expect(helpCol).toBeDefined();
@@ -279,8 +279,8 @@ describe("Story 24.5 — Accostage Identity, Route Targets (USER24-BUG-2), Zone 
     expect(screen.queryByTestId("help-section-assistant-folders")).toBeNull();
     inboxView.unmount();
 
-    // Render /settings -> strictly 5 tabs on canonical .orcia-ds-tab-strip (flex-wrap: nowrap, Story 25.2 / 29.6)
-    const settingsView = await renderAppAtRoute("/settings");
+    // Render /admin -> strictly 5 tabs on canonical .orcia-ds-tab-strip (flex-wrap: nowrap, Story 25.2 / 29.6)
+    const settingsView = await renderAppAtRoute("/admin");
     await waitFor(() => {
       const tabsNav = screen.getByTestId("settings-domain-tabs");
       expect(tabsNav.className).toContain("orcia-ds-tab-strip");

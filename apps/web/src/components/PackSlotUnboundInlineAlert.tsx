@@ -87,7 +87,7 @@ export function PackSlotUnboundInlineAlert({
     labels.length > 0 ? copy.bodyTemplate.replace("{slots}", labels.join(", ")) : copy.genericBody;
   const targetRoute = workspaceId
     ? `/spaces/${encodeURIComponent(workspaceId)}/sources`
-    : "/spaces";
+    : "/admin?tab=packs";
 
   return (
     <OrciaAlertBanner

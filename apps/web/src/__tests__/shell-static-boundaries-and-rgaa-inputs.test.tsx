@@ -139,7 +139,7 @@ describe("@orcia/web static boundaries, route resolution, and RGAA inputs", () =
     expect(auditedInputsCount).toBeGreaterThanOrEqual(1);
     expect(auditedTextareasCount).toBeGreaterThanOrEqual(1);
 
-    const { unmount } = await renderOrciaRoute("/settings");
+    const { unmount } = await renderOrciaRoute("/admin");
     fireEvent.click(screen.getByTestId("settings-tab-models"));
     const primaryModelInput = screen.getByTestId("llm-primary-model-input") as HTMLInputElement;
     const apiKeyInput = screen.getByTestId("llm-api-key-input") as HTMLInputElement;

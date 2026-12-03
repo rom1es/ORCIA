@@ -292,7 +292,7 @@ describe("Upstream challenge rewind modal, dedicated Gates review view, and RFC 
   it("enforces strict separation of /gates (Briefing 4 blocks & chunk validation) vs /processes (zero process studio form)", async () => {
     seedAuthenticatedWorkspace();
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
-    const history = createMemoryHistory({ initialEntries: ["/gates"] });
+    const history = createMemoryHistory({ initialEntries: [`/spaces/${WS_ID}/reviews`] });
     const router = createOrciaRouter({ queryClient, history });
     await router.load();
 
@@ -312,7 +312,7 @@ describe("Upstream challenge rewind modal, dedicated Gates review view, and RFC 
     expect(screen.queryByTestId("orcia-doc-generation-process-card")).toBeNull();
 
     await act(async () => {
-      await router.navigate({ to: "/processes" });
+      await router.navigate({ to: "/spaces/$workspaceId/processes", params: { workspaceId: WS_ID } });
     });
     expect(await screen.findByTestId("processes-hub-v2-page")).toBeDefined();
     expect(screen.queryByTestId("gates-dedicated-review-page")).toBeNull();

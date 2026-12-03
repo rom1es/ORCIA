@@ -122,7 +122,7 @@ test.describe("Organisation, annuaire IAM, exceptions SecOps, notifications et m
       timeout: 15000,
     });
 
-    await page.goto("/settings?tab=iam");
+    await page.goto("/admin?tab=iam");
     await reloadColdFromPg(page);
     await expect(page.getByTestId("iam-secops-drawer-toggle")).toBeVisible({ timeout: 20000 });
     await page.getByTestId("iam-secops-drawer-toggle").click();
@@ -152,10 +152,10 @@ test.describe("Organisation, annuaire IAM, exceptions SecOps, notifications et m
     await loginLocalViaUi(page, { email: observerEmail, password: tempPass });
     await expect(page.getByTestId("four-zone-direction-c-shell")).toBeVisible({ timeout: 20000 });
 
-    // Story 25.2: Mon Organisation est visible dans la barre latérale même pour OBSERVER, Administration est masqué
-    await expect(page.getByTestId("eight-menu-item-organization")).toBeVisible();
-    await expect(page.getByTestId("eight-menu-item-configuration")).toHaveCount(0);
-    await page.getByTestId("eight-menu-item-organization").click();
+    // Organization remains visible in the sidebar for OBSERVER while Administration stays hidden
+    await expect(page.getByTestId("platform-nav-item-organization")).toBeVisible();
+    await expect(page.getByTestId("platform-nav-item-admin")).toHaveCount(0);
+    await page.getByTestId("platform-nav-item-organization").click();
     await expect(page.getByTestId("organization-readonly-access-banner")).toBeVisible({
       timeout: 15000,
     });
@@ -234,8 +234,8 @@ test.describe("Organisation, annuaire IAM, exceptions SecOps, notifications et m
     await expect(page.getByTestId("topbar-notifications-drawer")).toBeVisible({ timeout: 10000 });
     await page.getByTestId("topbar-notifications-close").click();
 
-    await page.goto("/inbox");
-    await expect(page.getByTestId("inbox-feature-panel")).toBeVisible({ timeout: 15000 });
+    await page.goto(`/spaces/${encodeURIComponent(wsId)}/reviews`);
+    await expect(page.getByTestId("space-reviews-route-view")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("four-zone-contextual-help-column")).toBeVisible({
       timeout: 15000,
     });

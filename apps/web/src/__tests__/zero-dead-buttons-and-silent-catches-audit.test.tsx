@@ -160,27 +160,27 @@ describe("Anti-False-Positive Lock 4 — RouterProvider Real Mount Audit, AST Si
     }> = [
       { path: "/cockpit", primaryTestId: "cockpit-block-accostage" },
       {
-        path: "/spaces",
+        path: "/spaces/ws-audit-router-1/settings",
         primaryTestId: "space-settings-route-view",
         actionButtonTestId: "sidebar-space-switcher-trigger",
         postClickTestId: "sidebar-space-switcher-new-space-btn",
       },
-      { path: "/catalog", primaryTestId: "space-packs-route-view" },
+      { path: "/spaces/ws-audit-router-1/packs", primaryTestId: "space-packs-route-view" },
       {
-        path: "/agents",
+        path: "/spaces/ws-audit-router-1/agents",
         primaryTestId: "agents-subview-tab-connections",
         actionButtonTestId: "agents-subview-tab-connections",
         postClickTestId: "governed-mcp-exposure-panel",
       },
       {
-        path: "/processes",
+        path: "/spaces/ws-audit-router-1/processes",
         primaryTestId: "processes-hub-v2-page",
         actionButtonTestId: "open-create-process-modal-btn",
         postClickTestId: "create-process-modal",
       },
-      { path: "/gates", primaryTestId: "gates-dedicated-review-page" },
+      { path: "/spaces/ws-audit-router-1/reviews", primaryTestId: "gates-dedicated-review-page" },
       { path: "/finops", primaryTestId: "finops-feature-panel" },
-      { path: "/settings", primaryTestId: "settings-hub-page" },
+      { path: "/admin", primaryTestId: "settings-hub-page" },
       {
         path: "/help",
         primaryTestId: "help-menu-center-view",
@@ -224,7 +224,7 @@ describe("Anti-False-Positive Lock 4 — RouterProvider Real Mount Audit, AST Si
 
   it("exposes a visible [role='alert'] banner when an interactive user mutation receives HTTP >= 400", async () => {
     seedAuthenticatedAdminState();
-    const view = await mountRouteWithRealRouter("/spaces");
+    const view = await mountRouteWithRealRouter("/spaces/ws-audit-router-1/settings");
 
     fireEvent.click(await screen.findByTestId("sidebar-space-switcher-trigger"));
     fireEvent.click(await screen.findByTestId("sidebar-space-switcher-new-space-btn"));

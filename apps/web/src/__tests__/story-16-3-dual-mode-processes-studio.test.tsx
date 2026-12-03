@@ -55,7 +55,7 @@ describe("Story 16.3 — Dual-Mode Processes Hub & Studio (Goal-Driven vs Milest
     for (const locale of ["fr", "en"] as const) {
       await createOrciaApiClient({ baseUrl: "" }).updateUserPreferences({ locale });
       const queryClient = createOrciaQueryClient();
-      const history = createMemoryHistory({ initialEntries: ["/processes"] });
+      const history = createMemoryHistory({ initialEntries: ["/spaces/0195f000-0000-7000-8000-000000000201/processes"] });
       const router = createOrciaRouter({ queryClient, history });
       await router.load();
 

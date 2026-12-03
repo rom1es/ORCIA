@@ -25,11 +25,13 @@ test.describe("TEST-04 · 03 — Human-Led : ancrage obligatoire et arbitrage", 
   test.beforeEach(async ({ page }) => {
     resetDay0();
     await createFirstAdminViaUi(page);
+    const adminToken = await getBearerTokenFromSession(page);
     await expect
       .poll(async () => {
         const res = await apiGet<{ first_admin_email: string | null }>(
           page,
           "/api/v1/bootstrap/accostage-status",
+          { token: adminToken },
         );
         return (await res.json()).first_admin_email;
       })
@@ -73,7 +75,7 @@ test.describe("TEST-04 · 03 — Human-Led : ancrage obligatoire et arbitrage", 
       {
         token: launchToken,
         data: {
-          workflow_uri: "orcia://system/workflows/assistant-agent",
+          workflow_uri: "orcia://workflows/claims-engineering-delivery",
           workspace_id: uiWorkspaceId,
         },
       },

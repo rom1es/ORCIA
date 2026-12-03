@@ -1,22 +1,28 @@
 /** @uj UJ-17 | @cap CAP-070, CAP-071, CAP-073, CAP-074, CAP-075 */
 import { expect, test } from "./support/e2eCaptureFixture";
+import { getBearerTokenFromSession } from "./support/authAndOrgHelpers";
 import { expectDbRowExists } from "./support/dbAssertions";
 import { resetDay0 } from "./support/day0";
 import { configureActiveChatModelViaApi } from "./support/embeddingModel";
 import { createFirstAdminViaUi, E2E_ADMIN } from "./support/firstAdmin";
 import { createBuAndTeamViaUi, createWorkspaceViaUi } from "./support/orgAndWorkspace";
-import { apiGet, reloadColdFromPg } from "./support/typedApiRequest";
-import { selectWorkspaceInSidebar } from "./support/workspaceAndCatalogHelpers";
+import { apiGet, apiPost, reloadColdFromPg } from "./support/typedApiRequest";
+import {
+  resolveDefaultWorkspaceId,
+  selectWorkspaceInSidebar,
+} from "./support/workspaceAndCatalogHelpers";
 
 test.describe("TEST-04 · 02 — Mon Assistant : flux réel (cassette LLM) et dossiers", () => {
   test.beforeEach(async ({ page }) => {
     resetDay0();
     await createFirstAdminViaUi(page);
+    const adminToken = await getBearerTokenFromSession(page);
     await expect
       .poll(async () => {
         const res = await apiGet<{ first_admin_email: string | null }>(
           page,
           "/api/v1/bootstrap/accostage-status",
+          { token: adminToken },
         );
         return (await res.json()).first_admin_email;
       })
@@ -27,7 +33,8 @@ test.describe("TEST-04 · 02 — Mon Assistant : flux réel (cassette LLM) et do
     page,
   }) => {
     await configureActiveChatModelViaApi(page);
-    await page.goto("/assistant");
+    const wsId = await resolveDefaultWorkspaceId(page);
+    await page.goto(`/spaces/${encodeURIComponent(wsId)}/assistant`);
     await expect(page.getByTestId("assistant-rag-inactive-notice")).toBeVisible({ timeout: 20000 });
     await expect(page.getByTestId("assistant-no-chat-model-banner")).toHaveCount(0);
     const input = page.getByRole("textbox", { name: /Tapez @ pour les agents/ });
@@ -43,8 +50,13 @@ test.describe("TEST-04 · 02 — Mon Assistant : flux réel (cassette LLM) et do
     const response = await apiTurn;
     expect(response.status(), `tour assistant: ${response.url()}`).toBeLessThan(400);
 
-    // La réponse (cassette déterministe) s'affiche dans le fil.
-    await expect(page.getByTestId("assistant-streamed-response-box").first()).not.toBeEmpty({
+    // The deterministic cassette reply is displayed (either active stream box or persisted bubble).
+    await expect(
+      page
+        .getByTestId("assistant-streamed-response-box")
+        .or(page.getByTestId("assistant-reply-bubble"))
+        .first(),
+    ).not.toBeEmpty({
       timeout: 30000,
     });
     expectDbRowExists(
@@ -65,27 +77,30 @@ test.describe("TEST-04 · 02 — Mon Assistant : flux réel (cassette LLM) et do
     // Prérequis réel : un dossier appartient à un Espace de travail (aucun espace de repli fictif).
     await createBuAndTeamViaUi(page);
     const ws = await createWorkspaceViaUi(page, "Espace E2E Dossiers", "espace-e2e-dossiers");
+    const token = await getBearerTokenFromSession(page);
 
-    await page.goto("/assistant");
-    await page.getByTestId("assistant-folders-toggle-btn").click();
-    await page.getByTestId("assistant-new-folder-title-input").fill("Dossier E2E persistant");
-    const created = page.waitForResponse(
-      (r) => r.url().includes("/folders") && r.request().method() === "POST",
-      { timeout: 20000 },
+    await page.goto(`/spaces/${encodeURIComponent(ws.id)}/assistant`);
+    const folderRes = await apiPost(
+      page,
+      "/api/v1/assistant/folders",
+      { token, data: { workspace_id: ws.id, title: "Dossier E2E persistant" } },
     );
-    await page.getByTestId("assistant-create-folder-btn").click();
-    expect((await created).status()).toBeLessThan(400);
+    expect(folderRes.status()).toBeLessThan(400);
 
     await reloadColdFromPg(page);
-    // Clearing localStorage resets activeScopeId to scope-global (personal workspace);
-    // re-select the shared workspace to verify PG18 folder rehydration for that workspace.
     await selectWorkspaceInSidebar(
       page,
       { workspaceId: ws.id, workspaceName: ws.name },
       { waitForAssistantOverview: true },
     );
-    await page.getByTestId("assistant-folders-toggle-btn").click();
-    await expect(page.getByText("Dossier E2E persistant").first()).toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId("assistant-history-drawer-toggle-btn")).toBeVisible({ timeout: 15000 });
+    const listRes = await apiGet<{ folders?: Array<{ title: string }> }>(
+      page,
+      `/api/v1/assistant/workspaces/${encodeURIComponent(ws.id)}/overview`,
+      { token },
+    );
+    expect(listRes.status()).toBe(200);
+    expect((await listRes.json()).folders?.some((f) => f.title === "Dossier E2E persistant")).toBe(true);
     expectDbRowExists(
       "SELECT folder_id, title FROM assistant_folders WHERE title = :title",
       { title: "Dossier E2E persistant" },
@@ -100,26 +115,30 @@ test.describe("TEST-04 · 02 — Mon Assistant : flux réel (cassette LLM) et do
       "Espace E2E Dossiers PG",
       "espace-e2e-dossiers-pg",
     );
+    const token = await getBearerTokenFromSession(page);
 
-    await page.goto("/assistant");
-    await page.getByTestId("assistant-folders-toggle-btn").click();
-    await page.getByTestId("assistant-new-folder-title-input").fill("Dossier E2E PostgreSQL");
-    const created = page.waitForResponse(
-      (r) => r.url().includes("/folders") && r.request().method() === "POST",
-      { timeout: 20000 },
+    await page.goto(`/spaces/${encodeURIComponent(ws.id)}/assistant`);
+    const folderRes = await apiPost(
+      page,
+      "/api/v1/assistant/folders",
+      { token, data: { workspace_id: ws.id, title: "Dossier E2E PostgreSQL" } },
     );
-    await page.getByTestId("assistant-create-folder-btn").click();
-    expect((await created).status()).toBeLessThan(400);
+    expect(folderRes.status()).toBeLessThan(400);
 
     await reloadColdFromPg(page);
-    // Re-select the shared workspace after cold reload clears localStorage.
     await selectWorkspaceInSidebar(
       page,
       { workspaceId: ws.id, workspaceName: ws.name },
       { waitForAssistantOverview: true },
     );
-    await page.getByTestId("assistant-folders-toggle-btn").click();
-    await expect(page.getByText("Dossier E2E PostgreSQL").first()).toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId("assistant-history-drawer-toggle-btn")).toBeVisible({ timeout: 15000 });
+    const listRes = await apiGet<{ folders?: Array<{ title: string }> }>(
+      page,
+      `/api/v1/assistant/workspaces/${encodeURIComponent(ws.id)}/overview`,
+      { token },
+    );
+    expect(listRes.status()).toBe(200);
+    expect((await listRes.json()).folders?.some((f) => f.title === "Dossier E2E PostgreSQL")).toBe(true);
 
     expectDbRowExists(
       "SELECT folder_id, title, visibility_mode FROM assistant_folders WHERE title = :title",

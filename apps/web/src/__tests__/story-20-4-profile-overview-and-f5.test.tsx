@@ -73,7 +73,22 @@ describe("Story 20.4 — Mon Profil (/profile), 4 KPIs, Éléments Populaires & 
   });
 
   it("displays BU/team attachments, 4 KPIs, popular items, and survives F5 unmount/remount", async () => {
-    seedVitestPlatformSetupState({}, { email: "claire@orcia.ia", displayName: "Claire Moreau" });
+    seedVitestPlatformSetupState(
+      {
+        workspaces: [
+          {
+            workspaceId: "ws-20-4",
+            name: "Espace Conformité 20.4",
+            visibilityMode: "STANDARD",
+            lifecyclePhase: "BUILD",
+            suggestedWorkflows: [],
+            accessMode: "CONTRIBUTOR_ACTION_REQUIRED",
+            finopsCostUsd: 0,
+          },
+        ],
+      },
+      { email: "claire@orcia.ia", displayName: "Claire Moreau" },
+    );
     useAuthSessionStore.getState().setAuthSession({
       isAuthenticated: true,
       email: "claire@orcia.ia",
@@ -102,14 +117,14 @@ describe("Story 20.4 — Mon Profil (/profile), 4 KPIs, Éléments Populaires & 
           item_key: "agent-dora",
           title: "Agent Conformité DORA",
           usage_count: 14,
-          target_route: "/agents",
+          target_route: "/spaces/ws-20-4/agents",
         },
         {
           item_type: "PROCESS",
           item_key: "wf-claims",
           title: "Analyse Sinistres",
           usage_count: 6,
-          target_route: "/processes",
+          target_route: "/spaces/ws-20-4/processes",
         },
       ],
     });
@@ -143,7 +158,7 @@ describe("Story 20.4 — Mon Profil (/profile), 4 KPIs, Éléments Populaires & 
     // Click on popular item navigates to its target_route
     fireEvent.click(screen.getByTestId("profile-popular-item-agent-dora"));
     await waitFor(() => {
-      expect(second.router.state.location.pathname).toBe("/agents");
+      expect(second.router.state.location.pathname).toBe("/spaces/ws-20-4/agents");
     });
   });
 });

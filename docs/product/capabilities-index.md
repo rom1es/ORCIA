@@ -2,12 +2,12 @@
 
 # ORCIA Capabilities Compact Index
 
-Total: **66** capabilities (**66** live, **65** runtime) — Grep `CAP-xxx` in `docs/product/capabilities.yaml` with bounded line read when editing.
+Total: **66** capabilities (**66** live, **66** runtime) — Grep `CAP-xxx` in `docs/product/capabilities.yaml` with bounded line read when editing.
 
 | ID | Title | Kind | Status | Verification | UJs | E2E Specs |
 | :--- | :--- | :--- | :--- | :--- | :--- | ---: |
 | `CAP-001` | Authentification exclusive gouvernée (LOCAL ou SSO OIDC), double fact… | feature | live | runtime | UJ-13 | 3 |
-| `CAP-002` | Catalogue fédéré multi-sources (db/git/nexus/confluence/jira) et surc… | feature | live | runtime | UJ-9, UJ-19 | 2 |
+| `CAP-002` | Catalogue fédéré multi-sources (db/git/nexus/confluence/jira) et surc… | feature | live | runtime | UJ-9, UJ-19 | 1 |
 | `CAP-003` | Exécution passthrough / service principal et Permission Broker (lien… | feature | live | runtime | UJ-7, UJ-16 | 1 |
 | `CAP-004` | Workflows système d'amorçage Jour 0 et onboarding d'équipe | feature | live | runtime | UJ-13 | 1 |
 | `CAP-005` | Persistance admin Jour 0 et réinitialisation BDD (pnpm db:reset) | feature | live | runtime | UJ-13 | 1 |
@@ -25,7 +25,7 @@ Total: **66** capabilities (**66** live, **65** runtime) — Grep `CAP-xxx` in `
 | `CAP-033` | Actions et transitions Jira multi-projets (staged aux gates) | feature | live | runtime | UJ-3, UJ-6 | 2 |
 | `CAP-040` | Centre de notifications unifié (individuel / équipe, prise en charge) | feature | live | runtime | UJ-4 | 1 |
 | `CAP-041` | Supervision multi-runs et sélecteur de périmètre / centre de pilotage | feature | live | runtime | UJ-4, UJ-8 | 1 |
-| `CAP-042` | Responsive 3 breakpoints et compagnon mobile | feature | live | failed_e2e | UJ-20 | 1 |
+| `CAP-042` | Responsive 3 breakpoints et compagnon mobile | feature | live | runtime | UJ-20 | 1 |
 | `CAP-043` | Centre de notifications d'équipes (org units) et boutons grisés expli… | feature | live | runtime | UJ-4, UJ-14 | 1 |
 | `CAP-050` | Modèle d'habilitations RBAC/ABAC à 6 verbes, matrice native des 7 rôl… | feature | live | runtime | UJ-14 | 1 |
 | `CAP-051` | Annuaire des comptes (anti-lockout), mot de passe temporaire 12 car.,… | feature | live | runtime | UJ-14 | 1 |

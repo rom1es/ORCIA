@@ -6,7 +6,10 @@ import { resetDay0 } from "./support/day0";
 import { createFirstAdminViaUi } from "./support/firstAdmin";
 import { createBuAndTeamViaUi, createWorkspaceViaUi } from "./support/orgAndWorkspace";
 import { apiGet, apiPost, reloadColdFromPg } from "./support/typedApiRequest";
-import { selectWorkspaceInSidebar } from "./support/workspaceAndCatalogHelpers";
+import {
+  resolveDefaultWorkspaceId,
+  selectWorkspaceInSidebar,
+} from "./support/workspaceAndCatalogHelpers";
 
 /**
  * TEST-05 · 06 — Gates tri-modales (UJ-6, Epic 4, FR-6/FR-18/FR-19).
@@ -42,11 +45,10 @@ test.describe("TEST-05 · 06 — Gates : briefing de revue et anti-rubber-stampi
         fallbackUuid404s.push(`${res.status()} ${res.url()}`);
       }
     });
-    await page.goto("/gates");
+    await page.goto(`/spaces/${encodeURIComponent(ws.id)}/reviews`);
     await expect(page.getByTestId("gates-adaptive-human-review-section")).toBeVisible({
       timeout: 30000,
     });
-    await selectWorkspaceInSidebar(page, { workspaceId: ws.id, workspaceName: ws.name });
 
     // 1. Préparer la revue humaine (4 blocs + sections > 1 000 mots + action Jira STAGED)
     await page.getByTestId("gates-open-human-review-btn").click();
@@ -149,13 +151,26 @@ test.describe("TEST-05 · 06 — Gates : briefing de revue et anti-rubber-stampi
 
     // 7. Survie au F5 à froid après éviction RAM + purge du stockage navigateur
     await reloadColdFromPg(page);
-    // Clearing localStorage resets activeScopeId to scope-global (personal workspace);
-    // verify personal-workspace isolation before re-selecting ws-gates-e2e.
     await expect(page.getByTestId("gates-adaptive-human-review-section")).toBeVisible({
       timeout: 30000,
     });
-    await expect(page.getByTestId("gates-human-evaluation-status-badge")).toHaveCount(0);
+    await expect(page.getByTestId("gates-human-evaluation-status-badge")).toHaveAttribute(
+      "data-status",
+      "PASS",
+      { timeout: 20000 },
+    );
+    // Verify personal-workspace isolation on /spaces/$personalWsId/reviews
+    const personalWsId = await resolveDefaultWorkspaceId(page);
+    if (personalWsId && personalWsId !== ws.id) {
+      await selectWorkspaceInSidebar(page, { workspaceId: personalWsId, workspaceName: "Mon espace" });
+      await page.goto(`/spaces/${encodeURIComponent(personalWsId)}/reviews`);
+      await expect(page.getByTestId("gates-adaptive-human-review-section")).toBeVisible({
+        timeout: 20000,
+      });
+      await expect(page.getByTestId("gates-human-evaluation-status-badge")).toHaveCount(0);
+    }
     await selectWorkspaceInSidebar(page, { workspaceId: ws.id, workspaceName: ws.name });
+    await page.goto(`/spaces/${encodeURIComponent(ws.id)}/reviews`);
     await expect(page.getByTestId("gates-human-evaluation-status-badge")).toHaveAttribute(
       "data-status",
       "PASS",

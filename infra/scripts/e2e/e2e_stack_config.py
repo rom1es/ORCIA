@@ -24,6 +24,7 @@ NO_ENV_FILE = REPO_ROOT / ".orcia-run" / "does-not-exist.env"
 # Secrets fixes de test (jamais utilisés hors pile éphémère) — non faibles au sens de `config.py`.
 E2E_JWT_SECRET = "orcia-e2e-jwt-signing-secret-ephemeral-0001"  # pragma: allowlist secret
 E2E_VAULT_KEY = "orcia-e2e-aes256gcm-master-key-ephemeral-0001"  # pragma: allowlist secret
+E2E_WEBHOOK_SECRET = "orcia-e2e-webhook-hmac-secret-ephemeral-0001"  # pragma: allowlist secret
 WEAK_E2E_SECRETS = frozenset({"", "change-me", "change-me-jwt-signing-secret"})
 
 
@@ -72,6 +73,7 @@ def build_api_env(
             "ORCIA_API_PORT": str(api_port),
             "ORCIA_JWT_SIGNING_SECRET": E2E_JWT_SECRET,
             "ORCIA_PASSTHROUGH_MASTER_KEY": E2E_VAULT_KEY,
+            "ORCIA_DEFAULT_WEBHOOK_SECRET": E2E_WEBHOOK_SECRET,
             "ORCIA_WORKER_STUB_BROKER": "1",
             "ORCIA_ENV": "e2e",
             "ORCIA_LLM_ALLOWED_PRIVATE_HOSTS": (

@@ -130,8 +130,7 @@ describe("Direction C 8-Item Shell, Mobile Companion (< 768px), Accostage & Dyna
     cockpitView.unmount();
 
     for (const desktopRoute of [
-      "/settings",
-      "/configuration",
+      "/admin",
       "/organization",
       "/processes/studio/demo",
     ]) {
@@ -261,7 +260,7 @@ describe("Direction C 8-Item Shell, Mobile Companion (< 768px), Accostage & Dyna
     });
 
     await act(async () => {
-      await router.navigate({ to: "/assistant" });
+      await router.navigate({ to: "/spaces/$workspaceId/assistant", params: { workspaceId: "ws-pay" } });
     });
     await waitFor(() => {
       expect(screen.getByTestId("contextual-help-hybrid-panel").textContent).toContain(

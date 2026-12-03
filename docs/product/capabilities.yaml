@@ -59,10 +59,10 @@ capabilities:
     kind: feature
     uj: [UJ-9, UJ-19]
     db_tables: [catalog_items, catalog_acl_entries, workspace_customization_overrides]
-    tests: [apps/web/e2e/11-screens-smoke-without-server-errors.spec.ts, apps/web/e2e/18-catalog-packs-wizards-and-mcp-bench.spec.ts, tests/unit/test_federated_catalog.py]
+    tests: [apps/web/e2e/18-catalog-packs-wizards-and-mcp-bench.spec.ts, apps/web/src/__tests__/story-33-2b-org-glossary-and-consolidations.test.tsx, tests/unit/test_federated_catalog.py]
     verification: runtime
-    verified_at: "2026-11-20"
-    surfaces: { route: /catalog, api: /api/v1 (catalog.py), ui: CatalogExplorerPanel }
+    verified_at: "2026-12-02"
+    surfaces: { route: "/admin, /spaces/$workspaceId/packs", api: /api/v1 (catalog.py), ui: "CatalogExplorerPanel + EmbeddedCatalogExplorerSection" }
   - id: CAP-003
     title: Exécution passthrough / service principal et Permission Broker (lien Jira pré-rempli)
     fr: [FR-22]
@@ -303,8 +303,8 @@ capabilities:
     db_tables: [task_notifications, resource_leases]
     tests: [apps/web/e2e/04-multi-actor-claim-sse.spec.ts, tests/unit/test_story_5_1_notifications_claim_and_resource_leases.py]
     verification: runtime
-    verified_at: "2026-11-20"
-    surfaces: { route: /inbox, api: "inbox_and_leases.py, workspace_leases.py" }
+    verified_at: "2026-12-02"
+    surfaces: { route: /spaces/$workspaceId/reviews, api: "inbox_and_leases.py, workspace_leases.py", ui: FourZoneNotificationsDrawer }
   - id: CAP-041
     title: Supervision multi-runs et sélecteur de périmètre / centre de pilotage
     fr: [FR-3]
@@ -322,14 +322,15 @@ capabilities:
     title: Responsive 3 breakpoints et compagnon mobile
     fr: [FR-1]
     origin: epic
-    origin_ref: 5-3
+    origin_ref: "5-3 + 33-5"
     status: live
     kind: feature
     uj: [UJ-20]
     read_only_surface: true
-    tests: [apps/web/e2e/05-mobile-companion-and-rgaa.spec.ts]
-    verification: failed_e2e
-    e2e_remediation_ref: "ACTION_ITEM-23.6"
+    tests: [apps/web/e2e/05-mobile-companion-and-rgaa.spec.ts, apps/web/src/__tests__/direction-c-shell-mobile-companion-and-dynamic-help.test.tsx]
+    verification: runtime
+    verified_at: "2026-12-02"
+    surfaces: { route: "/cockpit, /organization, /admin, /spaces/$workspaceId/assistant", ui: "FourZoneDirectionCShell + FourZoneMobileNavigationSlot" }
 
   # ───────────── Settings & gouvernance (Epic 8 + ad-hoc) ─────────────
   - id: CAP-050
@@ -719,8 +720,8 @@ capabilities:
     db_tables: [catalog_items, enterprise_connectors, audit_ledger, workspace_pack_slot_bindings]
     tests: [apps/web/e2e/18-catalog-packs-wizards-and-mcp-bench.spec.ts, apps/web/e2e/30-epic-30-ux-hardening-and-lifecycle.spec.ts, apps/web/e2e/31-epic-31-declarative-apm-packs-roundtrip.spec.ts, tests/security/test_story_31_7_packs_red_team_security.py, tests/security/test_story_31_7_packs_isolation_and_guards.py, apps/web/src/__tests__/story-29-5-core-screens-header-convergence.test.tsx, apps/web/src/__tests__/story-31-6-pack-registry-and-slots.test.tsx, packages/ui/src/__tests__/story-31-6-pack-ui-primitives.test.tsx, tests/unit/test_epic_11_story_11_3_test_bench_and_mcp_exposure.py, tests/unit/test_story_30_5_agents_lifecycle_and_mcp.py, tests/unit/packs/test_story_31_3_namespacing_and_flat_ontology.py, tests/unit/packs/test_story_31_4_slot_guard_and_errors.py, tests/unit/packs/test_story_31_4_workspace_packs_router.py, tests/unit/packs/test_story_31_5_export_scrubber.py, tests/integration/test_story_11_3_mcp_and_test_bench_postgres18_redis.py, tests/integration/api/test_story_30_5_agent_governance_and_lifecycle_pg18.py, tests/integration/test_story_31_3_qualified_namespacing_and_ontology_postgres18.py, tests/integration/test_story_31_4_workspace_pack_activation_slots_postgres18.py, tests/integration/test_story_31_5_pack_composer_and_export_postgres18.py, tests/unit/connectors/test_story_18_3_codegraph_mcp_tools_and_providers.py]
     verification: runtime
-    verified_at: "2026-11-26"
-    surfaces: { api: "mcp_and_test_bench.py + _mcp_assistant_ask_bridge.py + _pack_readiness_preflight.py + codegraph_mcp.py + _agents_lifecycle_guards.py + workspace_packs.py + _pack_export_scrubber.py", ui: "RemoteServiceTestBenchAndMcpExposureView + PackSlotBindingDrawer" }
+    verified_at: "2026-12-02"
+    surfaces: { route: "/spaces/$workspaceId/agents, /spaces/$workspaceId/packs, /admin", api: "mcp_and_test_bench.py + _mcp_assistant_ask_bridge.py + _pack_readiness_preflight.py + codegraph_mcp.py + _agents_lifecycle_guards.py + workspace_packs.py + _pack_export_scrubber.py", ui: "RemoteServiceTestBenchAndMcpExposureView + AdminMcpTestBenchCard + SpaceGovernedMcpExposureCard + PackSlotBindingDrawer" }
   - id: CAP-083
     title: Atelier orcia-pack-builder (processus 1-5, generate-and-attach, validate_help)
     fr: [FR-35]
@@ -791,8 +792,8 @@ capabilities:
     db_tables: [task_notifications, org_units]
     tests: [packages/ui/src/__tests__/inbox-and-cockpit-primitives.test.tsx, apps/web/e2e/15-organization-iam-secops-inbox-and-observer.spec.ts]
     verification: runtime
-    verified_at: "2026-11-20"
-    surfaces: { route: /inbox }
+    verified_at: "2026-12-02"
+    surfaces: { route: /spaces/$workspaceId/reviews, ui: FourZoneNotificationsDrawer }
   - id: CAP-067
     title: Organigramme hiérarchique multi-niveaux (BU / Sous-BU / Équipe), délégation Mon Organisation (/organization), modales d'édition/membres/facturation, espaces privés et sélecteur de contexte
     fr: [FR-3, FR-21, FR-22, FR-23, FR-34]

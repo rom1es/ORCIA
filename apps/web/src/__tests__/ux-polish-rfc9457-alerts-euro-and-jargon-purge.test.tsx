@@ -269,7 +269,9 @@ describe("UX Polish — Actionable RFC 9457 Banners, Euro & FR Dates, Modals & J
     });
 
     const queryClient = createOrciaQueryClient();
-    const history = createMemoryHistory({ initialEntries: ["/processes"] });
+    const history = createMemoryHistory({
+      initialEntries: ["/spaces/0195f000-0000-7000-8000-000000000091/processes"],
+    });
     const router = createOrciaRouter({ queryClient, history });
     await router.load();
 

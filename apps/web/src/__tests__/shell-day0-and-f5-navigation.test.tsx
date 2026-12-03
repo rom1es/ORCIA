@@ -111,7 +111,7 @@ describe("@orcia/web Day-0 empty-start, RGAA first-boot modal, and F5 navigation
   });
 
   it("survives full F5 page reload (unmount -> render): preserves Day-0 Admin, AI model, Workspace, and unlocked sidebar entries", async () => {
-    const firstRender = await renderOrciaRoute("/settings");
+    const firstRender = await renderOrciaRoute("/admin");
     await completeFirstBootAdminModal({
       name: "Romain Persistant",
       email: "romain.persist@orcia.fr",
@@ -163,7 +163,7 @@ describe("@orcia/web Day-0 empty-start, RGAA first-boot modal, and F5 navigation
   });
 
   it("displays Notification Center setup alerts, clears disabled-button alert badges after LLM configuration, and validates team member org modal", async () => {
-    await renderOrciaRoute("/settings");
+    await renderOrciaRoute("/admin");
     expect(screen.getByTestId("disabled-button-alert-icon-first-boot-admin-submit-btn")).toBeDefined();
     expect(screen.getByTestId("disabled-button-alert-tooltip-first-boot-admin-submit-btn").getAttribute("role")).toBe("tooltip");
     await completeFirstBootAdminModal({ name: "Romain Admin", email: "romain@orcia.fr", password: "Secret123456!" }); // pragma: allowlist secret

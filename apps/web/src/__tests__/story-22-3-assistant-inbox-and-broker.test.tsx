@@ -130,7 +130,7 @@ describe("Story 22.3 (Couche 1b) — Assistant Folders (REM-08), Inbox Claims (R
   it("/assistant garde l'API PG18 /overview intacte, retire l'UI Dossiers (D3) et nettoie orcia.assistant_active_folder_id.v1 à froid (F5)", async () => {
     seedAdminSessionAndWorkspace();
     writeSavedActiveFolderId("stale-folder-999");
-    const first = await mountAppAt("/assistant");
+    const first = await mountAppAt(`/spaces/${WS_ID}/assistant`);
 
     await waitFor(() => {
       expect(
@@ -165,7 +165,7 @@ describe("Story 22.3 (Couche 1b) — Assistant Folders (REM-08), Inbox Claims (R
     clearBrowserCache();
     writeSavedActiveFolderId("stale-folder-after-f5");
 
-    await mountAppAt("/assistant");
+    await mountAppAt(`/spaces/${WS_ID}/assistant`);
     await screen.findByTestId("assistant-history-drawer");
     await waitFor(() => {
       expect(
@@ -279,7 +279,7 @@ describe("Story 22.3 (Couche 1b) — Assistant Folders (REM-08), Inbox Claims (R
       },
     ]);
 
-    await mountAppAt("/assistant");
+    await mountAppAt(`/spaces/${WS_ID}/assistant`);
     const card = await screen.findByTestId("permission-broker-card");
     expect(card).toBeTruthy();
     const jiraLink = screen.getByTestId("permission-broker-jira-link") as HTMLAnchorElement;

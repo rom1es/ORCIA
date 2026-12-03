@@ -275,7 +275,7 @@ describe("Story 33.2a — Soft Pack Activation, Role Gating & ERR_PACK_SLOT_UNBO
       return origFetch(input, init);
     });
 
-    await mountPath("/assistant", "fr");
+    await mountPath(`/spaces/${TEAM_WS_ID}/assistant`, "fr");
     await screen.findByTestId("assistant-model-and-effort-picker-trigger");
     const input = (await screen.findByTestId("assistant-three-speed-input")) as HTMLInputElement;
     fireEvent.change(input, { target: { value: "Lance une revue SDLC" } });

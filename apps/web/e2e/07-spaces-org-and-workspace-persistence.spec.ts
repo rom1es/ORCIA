@@ -19,7 +19,12 @@ test.describe("TEST-05 · 07 — My Spaces: organization, workspace and real F5"
   }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-cockpit", "desktop input journey only");
     await createBuAndTeamViaUi(page);
-    await createWorkspaceViaUi(page, "Espace E2E Comptabilité", "espace-e2e-compta");
+    const createdWs = await createWorkspaceViaUi(
+      page,
+      "Espace E2E Comptabilité",
+      "espace-e2e-comptabilite",
+    );
+    expect(createdWs.id).toBeTruthy();
 
     // Verify server-side persistence in PostgreSQL (not only browser state).
     const adminToken = await getBearerTokenFromSession(page);
@@ -42,47 +47,43 @@ test.describe("TEST-05 · 07 — My Spaces: organization, workspace and real F5"
       )
       .toEqual({ orgUnits: 2, workspaces: 1 });
 
-    await page.goto("/spaces");
+    await page.goto(`/spaces/${encodeURIComponent(createdWs.id)}/settings`);
     await reloadColdFromPg(page);
-    await expect(page.getByTestId("workspaces-compact-header")).toBeVisible({ timeout: 20000 });
-    await expect(page.getByTestId("sidebar-unified-scope-selector").locator("select")).toHaveCount(1);
-    const scopeSelect = page.getByTestId("sidebar-workspace-selector");
-    await expect(scopeSelect).toBeVisible();
-    await expect(scopeSelect).toContainText("Espace E2E Comptabilité");
-    const comptaOptionValue = await scopeSelect
-      .locator("option")
-      .filter({ hasText: "Espace E2E Comptabilité" })
-      .first()
-      .getAttribute("value");
-    expect(comptaOptionValue).toBeTruthy();
-    await scopeSelect.selectOption(comptaOptionValue!);
-    await expect(scopeSelect).toHaveValue(comptaOptionValue!);
-    await page.getByTestId("eight-menu-item-finops").click();
+    await expect(page.getByTestId("space-settings-header")).toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId("sidebar-space-mode")).toBeVisible();
+    const switcher = page.getByTestId("sidebar-space-switcher-trigger");
+    await expect(switcher).toBeVisible();
+    await expect(switcher).toContainText("Espace E2E Comptabilité");
+    await page.getByTestId("sidebar-back-to-platform-btn").click();
+    await expect(page).toHaveURL(/\/cockpit$/);
+    await page.getByTestId("platform-nav-item-finops").click();
     await expect(page).toHaveURL(/\/finops$/);
-    await expect(page.getByTestId("sidebar-workspace-selector")).toHaveValue(comptaOptionValue!);
     // Real user F5 reload (evict server RAM cache while keeping active workspace in localStorage)
     await reloadColdFromPg(page, { clearBrowserStorage: false });
-    await expect(page.getByTestId("sidebar-workspace-selector")).toHaveValue(comptaOptionValue!, {
+    await expect(page.getByTestId(`sidebar-space-item-${createdWs.id}`)).toBeVisible({
       timeout: 20000,
     });
-    await page.getByTestId("eight-menu-item-spaces").click();
-    await expect(page).toHaveURL(/\/spaces$/);
-    await expect(page.getByTestId("sidebar-workspace-selector")).toHaveValue(comptaOptionValue!);
-    await expect(page.getByTestId("workspaces-compact-header")).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId("workspaces-active-title")).toHaveText("Espace E2E Comptabilité");
-    await expect(page.getByTestId("workspace-five-tabs-view")).toBeVisible({ timeout: 15000 });
-    await expect(page.getByTestId("workspace-five-tabs-view").locator('[role="tablist"]')).toHaveCount(1);
-    await expect(page.getByTestId("workspace-five-tabs-view").locator('[role="tab"]')).toHaveCount(5);
+    await page.getByTestId(`sidebar-space-item-${createdWs.id}`).click();
+    await expect(page).toHaveURL(new RegExp(`/spaces/${createdWs.id}/assistant$`));
+    await page.getByTestId("space-nav-item-settings").click();
+    await expect(page).toHaveURL(new RegExp(`/spaces/${createdWs.id}/settings$`));
+    await expect(page.getByTestId("space-settings-header")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("space-settings-badge")).toBeVisible();
+    await expect(page.getByTestId("space-settings-header-title")).toBeVisible();
+    await expect(page.getByTestId("space-nav-item-settings")).toBeVisible();
     await expect(page.getByTestId("dna-starlark-glossary-view")).toHaveCount(0);
-    await expect(page.getByTestId("workspace-tab-GLOSSARY_RULES")).toBeVisible();
-    await page.getByTestId("workspace-tab-GLOSSARY_RULES").click();
+    await expect(page.getByTestId("space-nav-item-glossary")).toBeVisible();
+    await page.getByTestId("space-nav-item-glossary").click();
+    await expect(page.getByTestId("space-glossary-route-view")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("space-glossary-header")).toBeVisible();
+    await expect(page.getByTestId("space-glossary-badge")).toBeVisible();
     await expect(page.getByTestId("dna-starlark-glossary-view")).toBeVisible({ timeout: 15000 });
 
-    // Bilingual English (en) verification on /spaces, then restore French (fr)
+    // Bilingual English (en) verification on /spaces/$wsId/settings & glossary, then restore French (fr)
     await switchUiLocaleViaUserSettings(page, "en");
-    await expect(page.getByTestId("toggle-create-workspace-form-btn")).toContainText("+ New space");
-    await expect(page.getByTestId("workspace-tab-OVERVIEW")).toContainText("Overview");
-    await expect(page.getByTestId("workspace-tab-GLOSSARY_RULES")).toContainText("Glossary");
+    await expect(page.getByTestId("space-nav-item-glossary")).toContainText("Glossary");
+    await page.getByTestId("space-nav-item-settings").click();
+    await expect(page.getByTestId("space-settings-header-title")).toContainText("Settings");
     await switchUiLocaleViaUserSettings(page, "fr");
 
     expectDbRowExists(
@@ -96,8 +97,8 @@ test.describe("TEST-05 · 07 — My Spaces: organization, workspace and real F5"
       "Team persisted in PG18 org_units",
     );
     expectDbRowExists(
-      "SELECT id, slug, name FROM workspaces WHERE slug = :slug",
-      { slug: "espace-e2e-compta" },
+      "SELECT id, slug, name FROM workspaces WHERE name = :name",
+      { name: "Espace E2E Comptabilité" },
       "Workspace persisted in PG18 workspaces",
     );
   });

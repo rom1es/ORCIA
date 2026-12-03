@@ -43,7 +43,9 @@ function mapTwoFactorStepFromResponse(res: AuthTokenResponse): LoginTwoFactorSte
 export function LoginScreenView({ onAuthenticated }: LoginScreenViewProps = {}) {
   const { dictionary, locale } = useI18n();
   const setup = useOptionalPlatformSetup();
-  const isDay0Unconfigured = setup !== null && setup.platformAdmin === null;
+  const isAdminConfigured =
+    setup === null || Boolean(setup.accostageCounts?.adminCreated || setup.platformAdmin !== null);
+  const isDay0Unconfigured = !isAdminConfigured;
   const { navigateTo } = useOrciaNavigation();
   const loginWithSession = useAuthSessionStore((s) => s.loginWithSession);
   const resetAuthSession = useAuthSessionStore((s) => s.resetAuthSession);

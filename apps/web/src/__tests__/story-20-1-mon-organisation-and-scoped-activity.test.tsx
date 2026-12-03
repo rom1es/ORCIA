@@ -162,7 +162,7 @@ describe("Story 20.1 — Menu Mon Organisation, Délégation BU/Team, Invitation
       roles: ["PLATFORM_ADMIN"],
       activeHat: "PLATFORM_ADMIN",
     });
-    const { router } = await renderAppAtRoute("/settings?tab=organization");
+    const { router } = await renderAppAtRoute("/organization");
     expect(await screen.findByTestId("organization-page")).toBeTruthy();
     await waitFor(() => {
       expect(router.state.location.pathname).toBe("/organization");

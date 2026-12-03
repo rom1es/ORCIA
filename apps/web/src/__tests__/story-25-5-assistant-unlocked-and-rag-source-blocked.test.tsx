@@ -117,7 +117,7 @@ describe("Story 25.5 — Assistant Unlocked with Chat-Only Model & RAG Datasourc
       },
     ]);
 
-    await renderAppAtRoute("/assistant");
+    await renderAppAtRoute(`/spaces/${TEST_WS_ID}/assistant`);
     dismissFirstBootAdminIfOpen();
 
     await waitFor(() => {
@@ -157,7 +157,7 @@ describe("Story 25.5 — Assistant Unlocked with Chat-Only Model & RAG Datasourc
       },
     ]);
 
-    await renderAppAtRoute("/assistant");
+    await renderAppAtRoute(`/spaces/${TEST_WS_ID}/assistant`);
     dismissFirstBootAdminIfOpen();
 
     await waitFor(() => {
@@ -209,7 +209,7 @@ describe("Story 25.5 — Assistant Unlocked with Chat-Only Model & RAG Datasourc
     };
 
     try {
-      await renderAppAtRoute(`/workspaces/${TEST_WS_ID}/sources`);
+      await renderAppAtRoute(`/spaces/${TEST_WS_ID}/sources`);
       dismissFirstBootAdminIfOpen();
 
       await waitFor(() => {
@@ -221,7 +221,7 @@ describe("Story 25.5 — Assistant Unlocked with Chat-Only Model & RAG Datasourc
         expect(screen.getByTestId("datasource-rag-embedding-required-notice")).toBeDefined();
       });
       expect(screen.getByTestId("datasource-configure-embedding-link").getAttribute("href")).toBe(
-        "/settings/ai-models",
+        "/admin?tab=models",
       );
 
       const natureSelect = screen.getByTestId("modal-source-nature-select") as HTMLSelectElement;
@@ -321,7 +321,7 @@ describe("Story 25.5 — Assistant Unlocked with Chat-Only Model & RAG Datasourc
       ]);
       seedVitestConnectorsInitialData({ connectors: [], datasources: [] });
 
-      const view = await renderAppAtRoute(`/workspaces/${TEST_WS_ID}/sources`);
+      const view = await renderAppAtRoute(`/spaces/${TEST_WS_ID}/sources`);
       dismissFirstBootAdminIfOpen();
 
       await waitFor(() => {

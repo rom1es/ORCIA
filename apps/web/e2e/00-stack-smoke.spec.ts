@@ -187,7 +187,15 @@ test.describe("Socle E2E bi-serveur (TEST-01 & Stories 16.1–16.2 Reflexive Har
     expect(sseText).toContain("event: loop_completed");
     await loginLocalViaUi(page, { email: E2E_ADMIN.email, password: E2E_ADMIN.password });
     await expect(page.getByTestId("four-zone-central-workspace")).toBeVisible({ timeout: 20000 });
-    await page.goto("/processes");
+    const wsListRes = await apiGet<{ workspaces?: Array<{ id?: string }> }>(
+      request,
+      "/api/v1/workspaces",
+      { token },
+    );
+    expect(wsListRes.status()).toBe(200);
+    const firstWsId = (await wsListRes.json()).workspaces?.[0]?.id ?? "";
+    expect(firstWsId).toBeTruthy();
+    await page.goto(`/spaces/${encodeURIComponent(firstWsId)}/processes`);
     await expect(page.getByTestId("four-zone-central-workspace")).toBeVisible({ timeout: 20000 });
     await expect(page.getByTestId("auth-hydrating-loader")).toBeHidden({ timeout: 10000 });
   });

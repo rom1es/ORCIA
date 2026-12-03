@@ -192,7 +192,7 @@ describe("Story 16.4 — Vertical Wiring Across 3 Surfaces, Surgical Line Inspec
     const mountProcessesRoute = async () => {
       Object.defineProperty(window, "innerWidth", { configurable: true, writable: true, value: 1440 });
       const queryClient = createOrciaQueryClient();
-      const history = createMemoryHistory({ initialEntries: ["/processes"] });
+      const history = createMemoryHistory({ initialEntries: ["/spaces/ws-16-4/processes"] });
       const router = createOrciaRouter({ queryClient, history });
       await router.load();
       return render(

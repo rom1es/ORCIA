@@ -238,7 +238,7 @@ describe("Exclusive Auth Policy (LOCAL vs SSO), Configurable 2FA, Settings Organ
       email: "admin@orcia.fr",
     });
 
-    const firstRender = await renderSettingsAtTab("/settings?tab=connectors");
+    const firstRender = await renderSettingsAtTab("/admin?tab=connectors");
     expect(screen.getByTestId("settings-tab-authentication").textContent).toBe("Authentification");
     expect(screen.getByTestId("settings-tab-connectors").textContent).toBe("Connecteurs");
     expect(document.body.textContent ?? "").not.toContain("Connecteurs & SSO");
@@ -260,7 +260,7 @@ describe("Exclusive Auth Policy (LOCAL vs SSO), Configurable 2FA, Settings Organ
     });
     firstRender.unmount();
 
-    const authRender = await renderSettingsAtTab("/settings?tab=authentication");
+    const authRender = await renderSettingsAtTab("/admin?tab=authentication");
     fireEvent.click(screen.getByTestId("settings-tab-authentication"));
     await waitFor(() => {
       expect(screen.getByTestId("two-factor-mode-option-EMAIL_OTP")).toBeDefined();
@@ -275,7 +275,7 @@ describe("Exclusive Auth Policy (LOCAL vs SSO), Configurable 2FA, Settings Organ
     });
     authRender.unmount();
 
-    const f5Local = await renderSettingsAtTab("/settings?tab=authentication");
+    const f5Local = await renderSettingsAtTab("/admin?tab=authentication");
     fireEvent.click(screen.getByTestId("settings-tab-authentication"));
     await waitFor(() => {
       expect(
@@ -302,7 +302,7 @@ describe("Exclusive Auth Policy (LOCAL vs SSO), Configurable 2FA, Settings Organ
     });
     f5Local.unmount();
 
-    await renderSettingsAtTab("/settings?tab=authentication");
+    await renderSettingsAtTab("/admin?tab=authentication");
     fireEvent.click(screen.getByTestId("settings-tab-authentication"));
     await waitFor(() => {
       expect(screen.getByTestId("auth-mode-option-SSO").getAttribute("aria-checked")).toBe("true");

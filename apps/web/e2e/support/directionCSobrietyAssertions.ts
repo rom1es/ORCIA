@@ -157,9 +157,15 @@ export async function assertZeroBulletPlaceholders(
   ).toBe(0);
 }
 
-export async function assertZone4ContextualHelpRoutesFidelity(page: Page): Promise<void> {
+export async function assertZone4ContextualHelpRoutesFidelity(
+  page: Page,
+  workspaceId?: string,
+): Promise<void> {
   const snapshots: string[] = [];
-  for (const route of ["/cockpit", "/assistant", "/spaces"]) {
+  const routes = workspaceId
+    ? ["/cockpit", `/spaces/${encodeURIComponent(workspaceId)}/assistant`, "/organization"]
+    : ["/cockpit", "/organization", "/admin"];
+  for (const route of routes) {
     await page.goto(route, { waitUntil: "domcontentloaded" });
     const helpColumn = page.getByTestId("four-zone-contextual-help-column");
     await expect(
@@ -179,6 +185,6 @@ export async function assertZone4ContextualHelpRoutesFidelity(page: Page): Promi
   const uniqueSnapshots = new Set(snapshots);
   expect(
     uniqueSnapshots.size,
-    "Zone 4 doit afficher un contenu contextuel distinct entre /cockpit, /assistant et /spaces",
+    `Zone 4 doit afficher un contenu contextuel distinct entre ${routes.join(", ")}`,
   ).toBeGreaterThanOrEqual(3);
 }

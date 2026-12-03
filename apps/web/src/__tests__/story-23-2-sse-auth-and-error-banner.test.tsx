@@ -285,7 +285,7 @@ describe("Story 23.2 — Authenticated SSE hooks & 401 vs AI unavailable UX bann
     }) as typeof fetch;
 
     const queryClient = createOrciaQueryClient();
-    const history = createMemoryHistory({ initialEntries: ["/assistant"] });
+    const history = createMemoryHistory({ initialEntries: ["/spaces/0195f000-0000-7000-8000-000000000301/assistant"] });
     const router = createOrciaRouter({ queryClient, history });
     await router.load();
 
@@ -341,7 +341,7 @@ describe("Story 23.2 — Authenticated SSE hooks & 401 vs AI unavailable UX bann
     }) as typeof fetch;
 
     const queryClient = createOrciaQueryClient();
-    const history = createMemoryHistory({ initialEntries: ["/assistant"] });
+    const history = createMemoryHistory({ initialEntries: ["/spaces/0195f000-0000-7000-8000-000000000301/assistant"] });
     const router = createOrciaRouter({ queryClient, history });
     await router.load();
 

@@ -80,7 +80,7 @@ describe("Story 31.6 — Pack Composer, Anti-Hostage Unlink Dialog & Qualified A
   });
 
   it("composes a CUSTOM draft pack, enforces 422 closure & PII leak alerts, and publishes with auto_include_dependencies", async () => {
-    await mountRoute("/settings/packs", "en");
+    await mountRoute("/admin?tab=packs", "en");
 
     await waitFor(() => {
       expect(screen.getByTestId("open-pack-composer-modal-btn")).toBeDefined();
@@ -147,7 +147,7 @@ describe("Story 31.6 — Pack Composer, Anti-Hostage Unlink Dialog & Qualified A
       entitySlug: "finops-helper",
     });
 
-    await mountRoute("/agents", "fr");
+    await mountRoute(`/spaces/${WS_ID}/agents`, "fr");
 
     const delBtn = await screen.findByTestId("delete-agent-btn-agent-finops-helper");
     fireEvent.click(delBtn);
@@ -212,7 +212,7 @@ describe("Story 31.6 — Pack Composer, Anti-Hostage Unlink Dialog & Qualified A
     ];
     writeCachedAgentsAndSkills({ agents: [], skills: [] });
 
-    await mountRoute("/assistant", "fr");
+    await mountRoute(`/spaces/${WS_ID}/assistant`, "fr");
     const promptInput = await screen.findByTestId("assistant-three-speed-input");
     await waitFor(() => {
       fireEvent.change(promptInput, { target: { value: "@rev" } });

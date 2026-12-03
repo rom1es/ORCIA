@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 import { reloadColdFromPg } from "./typedApiRequest";
 import {
   openCatalogOrAgentsPage,
+  resolveDefaultWorkspaceId,
   type CatalogAgentsTabKey,
 } from "./workspaceAndCatalogHelpers";
 
@@ -26,35 +27,44 @@ export async function openCockpitPage(page: Page): Promise<void> {
   await expect(page.getByTestId("four-zone-central-workspace")).not.toContainText("Contexte actif :");
 }
 
-/** Navigue vers `/gates` et attend la section de revue humaine adaptative. */
-export async function openGatesPage(page: Page): Promise<void> {
-  await page.goto("/gates");
+/** Navigue vers `/spaces/$wsId/reviews` et attend la section de revue humaine adaptative. */
+export async function openGatesPage(page: Page, workspaceId?: string): Promise<void> {
+  const wsId = workspaceId ?? (await resolveDefaultWorkspaceId(page));
+  await page.goto(`/spaces/${encodeURIComponent(wsId)}/reviews`);
   await expect(page.getByTestId("gates-active-scope-badge")).toBeVisible({ timeout: 30000 });
   await expect(page.getByTestId("gates-adaptive-human-review-section")).toBeVisible({
     timeout: 15000,
   });
 }
 
-/** Navigate to `/processes` and wait for the tabbed Process Studio v2 hub. */
-export async function openProcessesHubPage(page: Page): Promise<void> {
-  await page.goto("/processes");
+/** Navigate to `/spaces/$wsId/processes` and wait for the tabbed Process Studio v2 hub. */
+export async function openProcessesHubPage(page: Page, workspaceId?: string): Promise<void> {
+  const wsId = workspaceId ?? (await resolveDefaultWorkspaceId(page));
+  await page.goto(`/spaces/${encodeURIComponent(wsId)}/processes`);
   await expect(page.getByTestId("processes-hub-v2-page")).toBeVisible({ timeout: 30000 });
   await expect(page.getByTestId("processes-hub-tabs")).toBeVisible({ timeout: 15000 });
 }
 
-/** Navigue vers `/processes/vsm/$vsmId` et attend la carte de chaîne de valeur interactive. */
-export async function openVsmPage(page: Page, vsmId: string): Promise<void> {
-  await page.goto(`/processes/vsm/${vsmId}`);
+/** Navigate to `/processes/vsm/$vsmId` and wait for the interactive value stream view. */
+export async function openVsmPage(
+  page: Page,
+  vsmId: string,
+  workspaceId?: string,
+): Promise<void> {
+  const qs = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
+  await page.goto(`/processes/vsm/${vsmId}${qs}`);
   await expect(page.getByTestId("vsm-interactive-view")).toBeVisible({ timeout: 30000 });
 }
 
-/** Navigue vers `/processes/studio/$workflowId` et sélectionne éventuellement un mode d'affichage. */
+/** Navigate to `/processes/studio/$workflowId` and optionally select a view mode. */
 export async function openWorkflowStudioPage(
   page: Page,
   workflowId: string,
   mode?: StudioViewModeSlug,
+  workspaceId?: string,
 ): Promise<void> {
-  await page.goto(`/processes/studio/${workflowId}`);
+  const qs = workspaceId ? `?workspaceId=${encodeURIComponent(workspaceId)}` : "";
+  await page.goto(`/processes/studio/${workflowId}${qs}`);
   await expect(page.getByTestId("workflow-five-blocks-studio-page")).toBeVisible({
     timeout: 30000,
   });
@@ -81,21 +91,26 @@ export async function openAgentsPage(
   await openCatalogOrAgentsPage(page, { route: "/agents", tab });
 }
 
-/** Navigue vers `/assistant` et ouvre optionnellement le panneau Dossiers ou Gouvernance. */
+/** Navigue vers `/spaces/$wsId/assistant` et ouvre optionnellement le panneau Historique ou Gouvernance. */
 export async function openAssistantPage(
   page: Page,
-  options: { readonly openFolders?: boolean; readonly openGovernance?: boolean } = {},
+  options: {
+    readonly workspaceId?: string;
+    readonly openFolders?: boolean;
+    readonly openGovernance?: boolean;
+  } = {},
 ): Promise<void> {
-  await page.goto("/assistant");
+  const wsId = options.workspaceId ?? (await resolveDefaultWorkspaceId(page));
+  await page.goto(`/spaces/${encodeURIComponent(wsId)}/assistant`);
   await expect(page.getByTestId("inbox-feature-panel")).toBeVisible({ timeout: 30000 });
   await expect(page.getByTestId("assistant-speed-selector-and-stream")).toBeVisible({
     timeout: 15000,
   });
   if (options.openFolders) {
-    await page.getByTestId("assistant-folders-toggle-btn").click();
-    await expect(page.getByTestId("assistant-folders-and-collaborative-thread-view")).toBeVisible({
-      timeout: 10000,
-    });
+    const historyBtn = page.getByTestId("assistant-history-drawer-toggle-btn");
+    if ((await historyBtn.count()) > 0 && (await historyBtn.isVisible())) {
+      await historyBtn.click();
+    }
   }
   if (options.openGovernance) {
     await page.getByTestId("assistant-open-governance-btn").click();

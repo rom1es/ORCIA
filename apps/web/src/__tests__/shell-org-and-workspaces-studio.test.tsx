@@ -31,7 +31,7 @@ describe("@orcia/web Organization hierarchy, Workspaces studio, and F5 survival"
       },
       { email: "admin@orcia.fr", displayName: "Admin", roles: ["PLATFORM_ADMIN"] },
     );
-    const { router } = await renderOrciaRoute("/workspaces");
+    const { router } = await renderOrciaRoute("/cockpit");
 
     expect(await screen.findByTestId("cockpit-no-workspace-empty-state")).toBeDefined();
     expect((screen.getByTestId("platform-nav-item-finops") as HTMLButtonElement).disabled).toBe(true);
@@ -57,7 +57,7 @@ describe("@orcia/web Organization hierarchy, Workspaces studio, and F5 survival"
   });
 
   it("supports Day-0 1st Admin 2-step onboarding, multi-team membership, Space Switcher navigation, and orphan-safe Team deletion", async () => {
-    const { router } = await renderOrciaRoute("/settings");
+    const { router } = await renderOrciaRoute("/admin");
     await completeFirstBootAdminModal();
 
     fireEvent.click(screen.getByTestId("platform-nav-item-organization"));
@@ -141,7 +141,7 @@ describe("@orcia/web Organization hierarchy, Workspaces studio, and F5 survival"
   });
 
   it("delivers the redesigned Workspaces studio view under /spaces/$workspaceId/settings with UUIDv7 switcher, datasource attach, integrated Glossary promotion & F5 survival", async () => {
-    const { unmount, router } = await renderOrciaRoute("/settings");
+    const { unmount, router } = await renderOrciaRoute("/admin");
     expect(screen.queryByTestId("eight-menu-item-vocabulary")).toBeNull();
     await completeFirstBootAdminModal();
 

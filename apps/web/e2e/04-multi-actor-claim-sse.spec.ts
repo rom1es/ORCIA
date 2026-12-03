@@ -293,8 +293,10 @@ test.describe("TEST-04 · 04 — Multi-acteurs : Claim exclusif et diffusion SSE
       );
       await loginLocalViaUi(page, { email: E2E_ADMIN.email, password: E2E_ADMIN.password });
       await expect(page.getByTestId("four-zone-central-workspace")).toBeVisible({ timeout: 20000 });
-      await page.goto("/inbox");
-      await expect(page.getByTestId("inbox-notifications-center")).toBeVisible({ timeout: 20000 });
+      await page.goto(`/spaces/${encodeURIComponent(workspaceId)}/reviews`);
+      await expect(page.getByTestId("space-reviews-route-view")).toBeVisible({ timeout: 20000 });
+      await page.getByTestId("topbar-notifications-toggle").click();
+      await expect(page.getByTestId("topbar-notifications-drawer")).toBeVisible({ timeout: 15000 });
       await expect(page.getByTestId("auth-hydrating-loader")).toBeHidden({ timeout: 10000 });
     } finally {
       stream.abort();

@@ -17,19 +17,21 @@ import {
   assertZone4ContextualHelpRoutesFidelity,
 } from "./support/layoutGeometryAssertions";
 
-const SCREENS: ReadonlyArray<{ route: string; testId: string }> = [
+import { resolveDefaultWorkspaceId } from "./support/workspaceAndCatalogHelpers";
+
+const PLATFORM_SCREENS: ReadonlyArray<{ route: string; testId: string }> = [
   { route: "/cockpit", testId: "four-zone-central-workspace" },
   { route: "/organization", testId: "settings-organization-section" },
-  { route: "/configuration", testId: "settings-iam-section" },
-  { route: "/ontology", testId: "four-zone-central-workspace" },
-  { route: "/catalog", testId: "four-zone-central-workspace" },
+  { route: "/organization?tab=glossary", testId: "organization-glossary-tab-panel" },
+  { route: "/admin", testId: "settings-iam-section" },
+  { route: "/admin?tab=packs", testId: "catalog-explorer-panel" },
   { route: "/activity", testId: "four-zone-central-workspace" },
   { route: "/finops", testId: "four-zone-central-workspace" },
   { route: "/help", testId: "four-zone-central-workspace" },
   { route: "/profile", testId: "user-profile-overview-page" },
 ];
 
-test.describe("TEST-06 · 11 — Écrans Configuration, Ontologie, Catalogue, Activité, Coûts & /login : zéro 4xx/5xx", () => {
+test.describe("TEST-06 · 11 — Écrans Administration, Organisation, Glossaire, Activité, Coûts & /login : zéro 4xx/5xx", () => {
   test("chaque écran authentifié se charge au Jour 0 sans erreur HTTP 4xx/5xx ni bannière d'erreur", async ({
     page,
   }, testInfo) => {
@@ -37,7 +39,13 @@ test.describe("TEST-06 · 11 — Écrans Configuration, Ontologie, Catalogue, Ac
     const errors = watchUnexpectedPageAndApiErrors(page);
     resetDay0();
     await createFirstAdminViaUi(page);
-    for (const { route, testId } of SCREENS) {
+    const wsId = await resolveDefaultWorkspaceId(page);
+    const screens = [
+      ...PLATFORM_SCREENS,
+      { route: `/spaces/${encodeURIComponent(wsId)}/assistant`, testId: "four-zone-central-workspace" },
+      { route: `/spaces/${encodeURIComponent(wsId)}/processes`, testId: "four-zone-central-workspace" },
+    ];
+    for (const { route, testId } of screens) {
       await page.goto(route);
       await expect(page.getByTestId(testId).first(), `écran ${route}`).toBeAttached({
         timeout: 30000,
@@ -54,7 +62,7 @@ test.describe("TEST-06 · 11 — Écrans Configuration, Ontologie, Catalogue, Ac
         await assertCockpitSobrietyMaxThreeBlocks(page);
       }
     }
-    await assertZone4ContextualHelpRoutesFidelity(page);
+    await assertZone4ContextualHelpRoutesFidelity(page, wsId);
     expect(errors, errors.join("\n")).toEqual([]);
     expectDbRowExists(
       "SELECT id, email, platform_role FROM users WHERE email = :email AND platform_role = 'PLATFORM_ADMIN'",

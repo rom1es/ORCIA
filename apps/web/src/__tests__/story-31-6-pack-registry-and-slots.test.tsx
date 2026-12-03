@@ -93,7 +93,7 @@ describe("Story 31.6 — Unified Pack Registry, Import, Slot Drawer & Workspace 
   });
 
   it("handles executable hook 422 alert on import, imports valid zip, uninstalls custom bundle, and enforces observer disabled state", async () => {
-    await mountRoute("/settings/packs", "en");
+    await mountRoute("/admin?tab=packs", "en");
 
     await waitFor(() => {
       expect(screen.getByTestId("declarative-pack-card-sdlc")).toBeDefined();
@@ -155,7 +155,7 @@ describe("Story 31.6 — Unified Pack Registry, Import, Slot Drawer & Workspace 
   });
 
   it("blocks unbound activation with 422 drawer alert, binds slot, activates & reorders workspace packs, and survives F5", async () => {
-    const first = await mountRoute("/settings?tab=packs", "fr");
+    const first = await mountRoute("/admin?tab=packs", "fr");
 
     await waitFor(() => {
       expect(screen.getByTestId("workspace-pack-row-sdlc")).toBeDefined();
@@ -194,7 +194,7 @@ describe("Story 31.6 — Unified Pack Registry, Import, Slot Drawer & Workspace 
 
     // Simulate full F5 reload
     first.unmount();
-    await mountRoute("/settings?tab=packs", "fr");
+    await mountRoute("/admin?tab=packs", "fr");
     await waitFor(() => {
       expect(screen.getByTestId("workspace-pack-row-sdlc").textContent).toContain("Priorité #1");
     });

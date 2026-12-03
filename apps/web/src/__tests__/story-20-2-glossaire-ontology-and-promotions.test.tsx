@@ -88,7 +88,7 @@ describe("Story 20.2 — Menu Glossaire (/ontology), Séparation /help, ONTOLOGY
       expect(router.state.location.pathname).toBe("/spaces/ws-compta/glossary");
       expect(screen.getByTestId("space-glossary-route-view")).toBeDefined();
     });
-    await router.navigate({ to: "/ontology" });
+    await router.navigate({ to: "/organization", search: { tab: "glossary" } });
 
     await waitFor(() => {
       expect(screen.getByTestId("ontology-create-concept-card")).toBeDefined();
@@ -134,7 +134,7 @@ describe("Story 20.2 — Menu Glossaire (/ontology), Séparation /help, ONTOLOGY
     });
 
     const queryClient1 = createOrciaQueryClient();
-    const history1 = createMemoryHistory({ initialEntries: ["/ontology"] });
+    const history1 = createMemoryHistory({ initialEntries: ["/organization?tab=glossary"] });
     const router1 = createOrciaRouter({ queryClient: queryClient1, history: history1 });
     await router1.load();
 
@@ -185,7 +185,7 @@ describe("Story 20.2 — Menu Glossaire (/ontology), Séparation /help, ONTOLOGY
     firstView.unmount();
 
     const queryClient2 = createOrciaQueryClient();
-    const history2 = createMemoryHistory({ initialEntries: ["/ontology"] });
+    const history2 = createMemoryHistory({ initialEntries: ["/organization?tab=glossary"] });
     const router2 = createOrciaRouter({ queryClient: queryClient2, history: history2 });
     await router2.load();
 
