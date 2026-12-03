@@ -214,22 +214,18 @@ test.describe("Catalogue agents, chaîne de valeur, studio cinq blocs, autonomie
     });
     expect(quotaRes.status()).toBe(200);
 
-    await openFinopsPage(page);
+    // Budget modal and cold FinOps reload are canonically owned by 12-finops-and-audit-provenance.spec.ts;
+    // here verify the connector quota + remote services & cognitive governance tabs directly.
+    await openFinopsPage(page, "external-services");
     await page.getByTestId("finops-scope-global").click();
     await expect(page.getByTestId("finops-scope-global")).toHaveAttribute("aria-selected", "true");
-    await page.getByTestId("finops-configure-budget-btn").click();
-    await expect(page.getByTestId("finops-budget-modal")).toBeVisible();
-    await page.getByTestId("finops-budget-monthly-limit").fill("350");
-    await page.getByTestId("finops-budget-save-btn").click();
-    await expect(page.getByTestId("finops-success-banner")).toBeVisible({ timeout: 15000 });
-
-    await page.getByTestId("finops-tab-external-services").click();
     await expect(page.getByTestId("finops-remote-services-tab")).toBeVisible();
+    await expect(page.getByTestId("finops-remote-services-table")).toBeVisible();
+    await expect(page.getByTestId("finops-remote-row-jira-prod")).toBeVisible();
+    await expect(page.getByTestId("finops-remote-row-jira-prod")).toContainText("Jira Cloud Prod");
+    await expect(page.getByTestId("finops-circuit-badge-jira-prod")).toBeVisible();
     await page.getByTestId("finops-tab-cognitive-governance").click();
     await expect(page.getByTestId("finops-human-mastery-tab")).toBeVisible();
-
-    await reloadClearingStorage(page);
-    await expect(page.getByTestId("finops-governance-dashboard")).toBeVisible({ timeout: 30000 });
 
     expectDbRowExists(
       "SELECT id::text AS id, workflow_id, status FROM autonomy_contracts WHERE workflow_id = :workflow_id AND status = 'ACTIVE'",
@@ -246,11 +242,6 @@ test.describe("Catalogue agents, chaîne de valeur, studio cinq blocs, autonomie
       { tid: createdTrigger.id },
       1,
       "Déduplication d'alerte persistée dans trigger_webhook_deliveries PG18",
-    );
-    expectDbRowExists(
-      "SELECT id::text AS id, scope_type, monthly_budget_usd FROM finops_scope_budgets WHERE scope_type = 'GLOBAL' AND monthly_budget_usd >= 350",
-      undefined,
-      "Plafond FinOps persisté dans finops_scope_budgets PG18",
     );
     expectDbRowExists(
       "SELECT id::text AS id, connector_key FROM finops_connector_quotas WHERE connector_key = 'jira-prod'",

@@ -22,9 +22,22 @@ test.describe("Assistant conversationnel, citations déterministes, centre d'aid
     resetDay0();
   });
 
-  test("Création de dossier, réponse avec citations vérifiées, verrouillage d'écriture directe et audit en tâche de fond survivent à F5", async ({
+  test("Citations vérifiées, verrouillage V5, audit, centre d'aide contextuelle et vitrine produit survivent à F5 sans erreur serveur", async ({
     page,
   }) => {
+    const errors = watchUnexpectedPageAndApiErrors(page, {
+      allowedApiStatuses: [
+        { pathIncludes: "/api/v1/assistant/three-speed/turn", status: 404 },
+        { pathIncludes: "/api/v1/assistant/three-speed/turn", status: 405 },
+        { pathIncludes: "/api/v1/assistant/chat", status: 404 },
+        { pathIncludes: "/api/v1/assistant/chat", status: 405 },
+        { pathIncludes: "/api/v1/assistant/citations/verify-turn", status: 404 },
+        { pathIncludes: "/api/v1/assistant/citations/verify-turn", status: 405 },
+        { pathIncludes: "/api/v1/assistant/artifacts/action", status: 404 },
+        { pathIncludes: "/api/v1/assistant/artifacts/action", status: 405 },
+        { pathIncludes: "/approve", status: 422 },
+      ],
+    });
     await bootstrapAdminSession(page);
     const ws = await createOrgAndWorkspaceWithId(page, {
       name: "Espace Assistant Citations",
@@ -33,7 +46,6 @@ test.describe("Assistant conversationnel, citations déterministes, centre d'aid
     await configureActiveChatModelViaApi(page);
     await configureActiveEmbeddingModelViaApi(page);
     const token = await getBearerTokenFromSession(page);
-    const authHeaders = { Authorization: `Bearer ${token}` };
 
     await openAssistantPage(page, { workspaceId: ws.uiWorkspaceId });
     const folderRes = await apiPost(page, "/api/v1/assistant/folders", {
@@ -151,18 +163,8 @@ test.describe("Assistant conversationnel, citations déterministes, centre d'aid
       1,
       "Traces de provenance persistées dans audit_ledger PG18",
     );
-  });
 
-  test("Centre d'aide contextuelle, lien organisationnel, colonne latérale et vitrine produit survivent à F5 sans erreur serveur", async ({
-    page,
-  }) => {
-    const errors = watchUnexpectedPageAndApiErrors(page);
-    await bootstrapAdminSession(page);
-    const ws = await createOrgAndWorkspaceWithId(page, {
-      name: "Espace Aide Contextuelle",
-      slug: "ws-help-contextuelle",
-    });
-
+    // Continue on the same bootstrapped workspace to verify Help Center, Zone 4 help, and Showcase.
     await openHelpCenterPage(page);
     await expect(page.getByTestId("help-menu-center-view")).toBeVisible({ timeout: 15000 });
 

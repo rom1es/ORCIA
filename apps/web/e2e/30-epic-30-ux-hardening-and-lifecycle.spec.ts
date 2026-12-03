@@ -42,37 +42,33 @@ async function runEpic30BilingualJourney(
   await configureActiveChatModelViaApi(page);
 
   const token = await getBearerTokenFromSession(page);
-  const attachDsRes = await apiPost<{ id?: string }>(page, `/api/v1/workspaces/${ws.pgWorkspaceId}/datasources`, {
-    token,
-    data: {
-      alias: isFr ? "repo-epic30-fr" : "repo-epic30-en",
-      scheme: "git",
-      uri: `https://git.internal.orcia/epic30/${locale}.git`,
-      source_nature: "SOURCE_CODE",
-      target_scope: "main",
-      target_ref: "refs/heads/main",
-      sync_mode: "WEBHOOK_PUSH",
-      codegraph_enabled: true,
-    },
-  });
-  expect([200, 201]).toContain(attachDsRes.status());
-  const gitDsId = (await attachDsRes.json()).id ?? "";
+  let gitDsId = "";
+  if (isFr) {
+    const attachDsRes = await apiPost<{ id?: string }>(page, `/api/v1/workspaces/${ws.pgWorkspaceId}/datasources`, {
+      token,
+      data: {
+        alias: "repo-epic30-fr",
+        scheme: "git",
+        uri: "https://git.internal.orcia/epic30/fr.git",
+        source_nature: "SOURCE_CODE",
+        target_scope: "main",
+        target_ref: "refs/heads/main",
+        sync_mode: "WEBHOOK_PUSH",
+        codegraph_enabled: true,
+      },
+    });
+    expect([200, 201]).toContain(attachDsRes.status());
+    gitDsId = (await attachDsRes.json()).id ?? "";
+  }
 
   // 1. Assistant Governance Modal: empty personal instructions, explicit Save, clean Close/Escape, Cancel discard.
   await Promise.all([
     page.waitForResponse(
-      (r) =>
-        r.url().includes("/api/v1/assistant/workspaces/") &&
-        r.url().endsWith("/overview") &&
-        r.request().method() === "GET" &&
-        r.status() === 200,
+      (r) => r.url().includes("/api/v1/assistant/workspaces/") && r.url().endsWith("/overview") && r.request().method() === "GET" && r.status() === 200,
       { timeout: 30000 },
     ),
     page.waitForResponse(
-      (r) =>
-        r.url().includes("/api/v1/assistant/governance") &&
-        r.request().method() === "GET" &&
-        r.status() === 200,
+      (r) => r.url().includes("/api/v1/assistant/governance") && r.request().method() === "GET" && r.status() === 200,
       { timeout: 20000 },
     ),
     openAssistantPage(page, { workspaceId: ws.uiWorkspaceId }),
@@ -90,77 +86,65 @@ async function runEpic30BilingualJourney(
   await expect(page.getByTestId("assistant-gov-autosaved-badge")).toHaveCount(0);
   await Promise.all([
     page.waitForResponse(
-      (r) =>
-        r.url().endsWith("/api/v1/assistant/governance/mode-a/user") &&
-        r.request().method() === "PUT" &&
-        r.status() === 200,
+      (r) => r.url().endsWith("/api/v1/assistant/governance/mode-a/user") && r.request().method() === "PUT" && r.status() === 200,
       { timeout: 15000 },
     ),
     page.waitForResponse(
-      (r) =>
-        r.url().includes("/api/v1/assistant/governance") &&
-        !r.url().includes("/mode-a/") &&
-        r.request().method() === "GET" &&
-        r.status() === 200,
+      (r) => r.url().includes("/api/v1/assistant/governance") && !r.url().includes("/mode-a/") && r.request().method() === "GET" && r.status() === 200,
       { timeout: 15000 },
     ),
     savePrefsBtn.click(),
   ]);
   await expect(page.getByTestId("assistant-gov-autosaved-badge")).toBeVisible({ timeout: 10000 });
 
-  await personalInput.fill("");
-  await expect(savePrefsBtn).toBeEnabled();
-  await Promise.all([
-    page.waitForResponse(
-      (r) =>
-        r.url().endsWith("/api/v1/assistant/governance/mode-a/user") &&
-        r.request().method() === "PUT" &&
-        r.status() === 200,
-      { timeout: 15000 },
-    ),
-    page.waitForResponse(
-      (r) =>
-        r.url().includes("/api/v1/assistant/governance") &&
-        !r.url().includes("/mode-a/") &&
-        r.request().method() === "GET" &&
-        r.status() === 200,
-      { timeout: 15000 },
-    ),
-    savePrefsBtn.click(),
-  ]);
-  await expect(page.getByTestId("assistant-gov-autosaved-badge")).toBeVisible({ timeout: 10000 });
-  await expect(savePrefsBtn).toBeDisabled();
+  if (isFr) {
+    await personalInput.fill("");
+    await expect(savePrefsBtn).toBeEnabled();
+    await Promise.all([
+      page.waitForResponse(
+        (r) => r.url().endsWith("/api/v1/assistant/governance/mode-a/user") && r.request().method() === "PUT" && r.status() === 200,
+        { timeout: 15000 },
+      ),
+      page.waitForResponse(
+        (r) => r.url().includes("/api/v1/assistant/governance") && !r.url().includes("/mode-a/") && r.request().method() === "GET" && r.status() === 200,
+        { timeout: 15000 },
+      ),
+      savePrefsBtn.click(),
+    ]);
+    await expect(page.getByTestId("assistant-gov-autosaved-badge")).toBeVisible({ timeout: 10000 });
+    await expect(savePrefsBtn).toBeDisabled();
+  }
   await page.getByTestId("assistant-gov-cancel-btn").click();
   await expect(page.getByTestId("assistant-gov-unsaved-changes-alert")).toHaveCount(0);
   await expect(govModal).toBeHidden();
 
-  await page.getByTestId("assistant-open-governance-btn").click();
-  await expect(govModal).toBeVisible({ timeout: 10000 });
-  await page.getByTestId("assistant-gov-tab-WORKSPACE_SETTINGS").click();
-  await page.getByTestId("assistant-workspace-instructions-input").fill("ab");
-  await Promise.all([
-    page.waitForResponse(
-      (r) =>
-        r.url().endsWith("/api/v1/assistant/governance/mode-a/workspace") &&
-        r.request().method() === "PUT" &&
-        r.status() === 422,
-      { timeout: 15000 },
-    ),
-    savePrefsBtn.click(),
-  ]);
-  const govAlert = govModal.getByTestId("assistant-gov-error-banner");
-  await expect(govAlert).toBeVisible({ timeout: 10000 });
-  await expect(govAlert).toHaveAttribute("role", "alert");
+  if (isFr) {
+    // Run negative 422 validation + Escape discard checks once in the primary FR journey.
+    await page.getByTestId("assistant-open-governance-btn").click();
+    await expect(govModal).toBeVisible({ timeout: 10000 });
+    await page.getByTestId("assistant-gov-tab-WORKSPACE_SETTINGS").click();
+    await page.getByTestId("assistant-workspace-instructions-input").fill("ab");
+    await Promise.all([
+      page.waitForResponse(
+        (r) => r.url().endsWith("/api/v1/assistant/governance/mode-a/workspace") && r.request().method() === "PUT" && r.status() === 422,
+        { timeout: 15000 },
+      ),
+      savePrefsBtn.click(),
+    ]);
+    const govAlert = govModal.getByTestId("assistant-gov-error-banner");
+    await expect(govAlert).toBeVisible({ timeout: 10000 });
+    await expect(govAlert).toHaveAttribute("role", "alert");
 
-  await page.keyboard.press("Escape");
-  await expect(page.getByTestId("assistant-gov-unsaved-changes-alert")).toBeVisible();
-  await page.getByTestId("assistant-gov-unsaved-discard-btn").click();
-  await expect(govModal).toBeHidden();
+    await page.keyboard.press("Escape");
+    await expect(page.getByTestId("assistant-gov-unsaved-changes-alert")).toBeVisible();
+    await page.getByTestId("assistant-gov-unsaved-discard-btn").click();
+    await expect(govModal).toBeHidden();
 
-  await page.getByTestId("assistant-open-governance-btn").click();
-  await expect(personalInput).toHaveValue("");
-  await page.keyboard.press("Escape");
-  await expect(govModal).toBeHidden();
+    await page.getByTestId("assistant-open-governance-btn").click();
+    await expect(personalInput).toHaveValue("");
+    await page.keyboard.press("Escape");
+    await expect(govModal).toBeHidden();
+  }
 
   // 2. My Assistant: clean greeting without internal markers, orcia://, or unverified badges.
   await page.getByTestId("assistant-three-speed-input").fill(isFr ? "Bonjour !" : "Hello!");
@@ -195,7 +179,7 @@ async function runEpic30BilingualJourney(
     token,
     workspacePgId: ws.pgWorkspaceId,
     suffix: `e30-${locale}`,
-    existingGitDsId: gitDsId,
+    existingGitDsId: gitDsId || undefined,
   });
   await openProcessesHubPage(page, ws.uiWorkspaceId);
   await expect(page.getByTestId("processes-tab-catalog")).toHaveAttribute("aria-selected", "true");
@@ -204,10 +188,7 @@ async function runEpic30BilingualJourney(
 
   await Promise.all([
     page.waitForResponse(
-      (r) =>
-        r.url().includes("/api/v1/workflows/v2/wf-01-qualification-prd/runs") &&
-        r.request().method() === "POST" &&
-        r.status() === 200,
+      (r) => r.url().includes("/api/v1/workflows/v2/wf-01-qualification-prd/runs") && r.request().method() === "POST" && r.status() === 200,
       { timeout: 25000 },
     ),
     page.getByTestId("execute-workflow-btn-wf-01-qualification-prd").click(),
@@ -239,39 +220,34 @@ async function runEpic30BilingualJourney(
   await page.getByTestId("agent-instructions-input").fill("Verify controls cleanly.");
   await Promise.all([
     page.waitForResponse(
-      (r) =>
-        r.url().endsWith("/api/v1/agents-and-skills/agents") &&
-        r.request().method() === "POST" &&
-        r.status() === 200,
+      (r) => r.url().endsWith("/api/v1/agents-and-skills/agents") && r.request().method() === "POST" && r.status() === 200,
       { timeout: 20000 },
     ),
     page.getByTestId("create-agent-submit-btn").click(),
   ]);
-  await expect(page.getByTestId(`agent-lifecycle-badge-${agentId}`)).toContainText(
-    isFr ? "Brouillon" : "Draft",
-  );
-  await expect(page.getByTestId(`agent-test-bench-badge-${agentId}`)).toContainText(
-    isFr ? "À tester" : "To test",
-  );
+  await expect(page.getByTestId(`agent-lifecycle-badge-${agentId}`)).toContainText(isFr ? "Brouillon" : "Draft");
+  await expect(page.getByTestId(`agent-test-bench-badge-${agentId}`)).toContainText(isFr ? "À tester" : "To test");
 
-  // Backend 422 guards while DRAFT: @agent mention in Assistant and external MCP exposure
-  const draftMentionRes = await apiPost<{ error_code?: string }>(page, "/api/v1/assistant/turns", {
-    token,
-    data: {
-      workspace_id: ws.pgWorkspaceId,
-      user_prompt: `Please ask @${agentSlug} for status`,
-    },
-  });
-  expect(draftMentionRes.status()).toBe(422);
-  expect((await draftMentionRes.json()).error_code).toBe("ERR_DRAFT_AGENT_LIFECYCLE_BLOCKED");
+  if (isFr) {
+    // Backend 422 guards while DRAFT: @agent mention in Assistant and external MCP exposure.
+    const draftMentionRes = await apiPost<{ error_code?: string }>(page, "/api/v1/assistant/turns", {
+      token,
+      data: {
+        workspace_id: ws.pgWorkspaceId,
+        user_prompt: `Please ask @${agentSlug} for status`,
+      },
+    });
+    expect(draftMentionRes.status()).toBe(422);
+    expect((await draftMentionRes.json()).error_code).toBe("ERR_DRAFT_AGENT_LIFECYCLE_BLOCKED");
 
-  const draftMcpRes = await apiPatch<{ error_code?: string }>(
-    page,
-    `/api/v1/agents-and-skills/agents/${agentId}/governance`,
-    { token, data: { mcp_exposed: true } },
-  );
-  expect(draftMcpRes.status()).toBe(422);
-  expect((await draftMcpRes.json()).error_code).toBe("ERR_DRAFT_AGENT_LIFECYCLE_BLOCKED");
+    const draftMcpRes = await apiPatch<{ error_code?: string }>(
+      page,
+      `/api/v1/agents-and-skills/agents/${agentId}/governance`,
+      { token, data: { mcp_exposed: true } },
+    );
+    expect(draftMcpRes.status()).toBe(422);
+    expect((await draftMcpRes.json()).error_code).toBe("ERR_DRAFT_AGENT_LIFECYCLE_BLOCKED");
+  }
 
   // Modal guards: disabled MCP checkbox, explicit Save, Test Bench promotion -> ACTIVE
   await page.getByTestId(`open-agent-detail-modal-btn-${agentId}`).click();
@@ -283,35 +259,23 @@ async function runEpic30BilingualJourney(
   await page.getByTestId("edit-agent-role-input").fill(updatedRole);
   await Promise.all([
     page.waitForResponse(
-      (r) =>
-        r.url().endsWith("/api/v1/agents-and-skills/agents") &&
-        r.request().method() === "POST" &&
-        r.status() === 200,
+      (r) => r.url().endsWith("/api/v1/agents-and-skills/agents") && r.request().method() === "POST" && r.status() === 200,
       { timeout: 15000 },
     ),
     page.getByTestId(`save-agent-detail-modal-btn-${agentId}`).click(),
   ]);
-  await expect(page.getByTestId(`agent-modal-saved-badge-${agentId}`)).toBeVisible({
-    timeout: 10000,
-  });
+  await expect(page.getByTestId(`agent-modal-saved-badge-${agentId}`)).toBeVisible({ timeout: 10000 });
 
   await page.getByTestId(`agent-test-input-${agentId}`).fill("Run lifecycle verification");
   await Promise.all([
     page.waitForResponse(
-      (r) =>
-        r.url().includes(`/api/v1/agents-and-skills/agents/${agentId}/execute`) &&
-        r.request().method() === "POST" &&
-        r.status() === 200,
+      (r) => r.url().includes(`/api/v1/agents-and-skills/agents/${agentId}/execute`) && r.request().method() === "POST" && r.status() === 200,
       { timeout: 20000 },
     ),
     page.getByTestId(`run-agent-btn-${agentId}`).click(),
   ]);
-  await expect(page.getByTestId(`agent-execution-output-${agentId}`).first()).toBeVisible({
-    timeout: 15000,
-  });
-  await expect(page.getByTestId(`agent-modal-lifecycle-badge-${agentId}`)).toContainText(
-    isFr ? "Actif" : "Active",
-  );
+  await expect(page.getByTestId(`agent-execution-output-${agentId}`).first()).toBeVisible({ timeout: 15000 });
+  await expect(page.getByTestId(`agent-modal-lifecycle-badge-${agentId}`)).toContainText(isFr ? "Actif" : "Active");
   await expect(page.getByTestId(`agent-bench-status-badge-${agentId}`)).toContainText(
     isFr ? "Validé au Banc de Test" : "Verified in Test Bench",
   );

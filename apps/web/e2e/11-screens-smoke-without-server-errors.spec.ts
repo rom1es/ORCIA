@@ -32,7 +32,8 @@ const PLATFORM_SCREENS: ReadonlyArray<{ route: string; testId: string }> = [
 ];
 
 test.describe("TEST-06 · 11 — Écrans Administration, Organisation, Glossaire, Activité, Coûts & /login : zéro 4xx/5xx", () => {
-  test("chaque écran authentifié se charge au Jour 0 sans erreur HTTP 4xx/5xx ni bannière d'erreur", async ({
+  test("chaque écran authentifié et la mire /login se chargent au Jour 0 sans erreur HTTP 4xx/5xx ni bannière d'erreur", async ({
+    browser,
     page,
   }, testInfo) => {
     test.skip(testInfo.project.name !== "desktop-cockpit", "parcours bureau");
@@ -75,16 +76,8 @@ test.describe("TEST-06 · 11 — Écrans Administration, Organisation, Glossaire
       1,
       "packs déclaratifs synchronisés en base PG18",
     );
-  });
 
-  test("la mire /login s'ouvre sans erreur 404/401 ni bannière d'alerte après création admin et permet la reconnexion", async ({
-    browser,
-    page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-cockpit", "parcours bureau");
-    resetDay0();
-    await createFirstAdminViaUi(page);
-
+    // Reuse the already-bootstrapped admin to verify /login in an anonymous context without repeating Day-0 setup.
     const anonContext = await browser.newContext();
     const anonPage = await anonContext.newPage();
     const anonErrors = watchUnexpectedPageAndApiErrors(anonPage);

@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 46,
-    "techLeadReportsCount": 299,
+    "techLeadReportsCount": 300,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -580,6 +580,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-03-story-34-5b-ui-test-splits-tech-lead-report.md",
       "domain": "General",
       "summary": "Tech Lead Report — Story 34.5b: Split Monolithic @orcia/ui Test Files Under <= 400 Lines"
+    },
+    {
+      "date": "2026-12-03",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-03-story-34-5a-playwright-e2e-deduplication-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 34.5a: Playwright E2E Deduplication"
     },
     {
       "date": "2026-12-02",

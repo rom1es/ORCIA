@@ -107,10 +107,8 @@ test.describe("TEST-04 · 01 — Boot Jour 0, premier administrateur et vrai F5 
     await firstAdminMilestone.click();
     await expect(page).toHaveURL(/\/profile(?:\?|$)/, { timeout: 15000 });
     await expect(page.locator("body")).not.toContainText("Not Found");
-  });
 
-  test("après reset Jour 0, la modale revient (0 utilisateur en base)", async ({ page }) => {
-    await createFirstAdminViaUi(page);
+    // Verify Day-0 reset clears users and restores the mandatory first-admin modal without rebooting a second spec.
     resetDay0();
     await page.evaluate(() => window.localStorage.clear());
     await page.reload();

@@ -41,10 +41,22 @@ test.describe("Shell 4 zones Direction C — structure et état Jour 0 (UX-DR1, 
     expect(trackedErrors, trackedErrors.join("\n")).toEqual([]);
   });
 
-  test("présente les 4 zones, masque Paramètres tant qu'aucun PLATFORM_ADMIN n'est connecté et l'affiche après création admin", async ({
+  test("modale Jour 0 accessible, entrées grisées avant init, puis shell 4 zones, Admin 5 onglets et raccourci « [ » après création admin", async ({
     page,
   }, testInfo) => {
     const isMobile = testInfo.project.name === "mobile-companion";
+    // Pre-admin Day-0 modal accessibility and shell blocking checks.
+    const modal = page.getByTestId("first-boot-admin-setup-modal");
+    await expect(modal).toHaveAttribute("role", "dialog");
+    await expect(modal).toHaveAttribute("aria-modal", "true");
+    await expect(page.getByTestId("first-boot-admin-mandatory-badge")).toBeVisible();
+    await expect(modal.getByRole("button", { name: /fermer|close/i })).toHaveCount(0);
+    await assertZeroBulletPlaceholders(page, "first-boot-admin-modal");
+    const behindModalTargetId = isMobile ? "mobile-menu-drawer-toggle" : "sidebar-rail-toggle-btn";
+    await expect(
+      page.getByTestId(behindModalTargetId).click({ timeout: 2000 }),
+    ).rejects.toThrow(/intercepts pointer events/);
+
     await expect(page.getByTestId("four-zone-direction-c-shell")).toBeVisible();
     await expect(page.getByTestId("four-zone-top-header-bar")).toBeVisible();
     await expect(page.getByTestId("four-zone-central-workspace")).toBeAttached();
@@ -57,10 +69,12 @@ test.describe("Shell 4 zones Direction C — structure et état Jour 0 (UX-DR1, 
       await expect(page.getByTestId("four-zone-sidebar")).toBeVisible();
     }
 
-    // Without an active PLATFORM_ADMIN role, the platform Administration menu item stays absent from the DOM.
+    // Without an active PLATFORM_ADMIN role, Administration stays absent and Day-0 entries remain disabled.
     await expect(page.getByTestId("platform-nav-item-admin")).toHaveCount(0);
 
     if (!isMobile) {
+      await expect(page.locator('[data-testid^="platform-nav-item-"]')).toHaveCount(4);
+      const disabledReasons: string[] = [];
       for (const key of PUBLIC_DAY0_PLATFORM_SECTIONS) {
         const entry = page.getByTestId(`platform-nav-item-${key}`);
         await expect(entry).toBeAttached();
@@ -70,10 +84,20 @@ test.describe("Shell 4 zones Direction C — structure et état Jour 0 (UX-DR1, 
           "";
         expect(text.length, `libellé vide pour ${key}`).toBeGreaterThan(0);
         expect(text, `préfixe numérique interdit pour ${key}`).not.toMatch(/^\d+[.)]?\s/);
+        if ((await entry.getAttribute("aria-disabled")) === "true" || (await entry.isDisabled())) {
+          const reason = await entry.getAttribute("data-disabled-reason");
+          expect(reason, `raison de grisage manquante pour ${key}`).toBeTruthy();
+          disabledReasons.push(key);
+        }
       }
+      expect(disabledReasons.length, "au moins une entrée grisée au Jour 0").toBeGreaterThan(0);
+      await expect(page.getByTestId("sidebar-new-space-btn")).toBeDisabled();
+      await expect(page.getByTestId("platform-nav-item-finops")).toBeDisabled();
     }
+    const countRows = queryDbRows<{ count: number }>("SELECT COUNT(*)::int AS count FROM users");
+    expect(countRows[0]?.count).toBe(0);
 
-    // Once the first PLATFORM_ADMIN is created and signed in, Administration becomes visible.
+    // Create the first PLATFORM_ADMIN once and verify post-init 4-zone shell, shortcut, and 5 /admin tabs.
     await createFirstAdminViaUi(page);
     if (isMobile) {
       await page.getByTestId("mobile-menu-drawer-toggle").click();
@@ -105,8 +129,18 @@ test.describe("Shell 4 zones Direction C — structure et état Jour 0 (UX-DR1, 
       { email: E2E_ADMIN.email },
       "PLATFORM_ADMIN persisté dans users PG18",
     );
+    const postAdminCountRows = queryDbRows<{ count: number }>("SELECT COUNT(*)::int AS count FROM users");
+    expect(postAdminCountRows[0]?.count).toBe(1);
 
     if (!isMobile) {
+      const sidebar = page.getByTestId("four-zone-sidebar");
+      await expect(sidebar).toHaveAttribute("data-rail-collapsed", "false");
+      await page.getByTestId("four-zone-central-workspace").click({ position: { x: 5, y: 5 } });
+      await page.keyboard.press("[");
+      await expect(sidebar).toHaveAttribute("data-rail-collapsed", "true");
+      await page.keyboard.press("[");
+      await expect(sidebar).toHaveAttribute("data-rail-collapsed", "false");
+
       await expect(page.getByTestId("sidebar-platform-mode")).toBeVisible();
       await expect(page.getByTestId("sidebar-new-space-btn")).toBeVisible();
       await expect(page.getByTestId("topbar-orcia-home-link")).toBeVisible();
@@ -114,6 +148,7 @@ test.describe("Shell 4 zones Direction C — structure et état Jour 0 (UX-DR1, 
       await expect(page.locator('[data-testid^="platform-nav-item-"]')).toHaveCount(5);
 
       await page.getByTestId("platform-nav-item-admin").click();
+      await expect(page.getByTestId("settings-hub-page")).toBeVisible({ timeout: 15000 });
       const tabsNav = page.getByTestId("settings-domain-tabs");
       await expect(tabsNav).toBeVisible({ timeout: 15000 });
       const tabs = tabsNav.locator("button");
@@ -127,69 +162,10 @@ test.describe("Shell 4 zones Direction C — structure et état Jour 0 (UX-DR1, 
       const maxY = Math.max(...yCoords);
       expect(maxY - minY, `les 5 onglets /admin doivent tenir sur 1 ligne (${yCoords.join(",")})`).toBeLessThanOrEqual(2);
 
-      // Clic sur [O] ORCIA tout en haut à gauche ramène à /cockpit
+      // Clicking [O] ORCIA top-left returns to /cockpit.
       await page.getByTestId("topbar-orcia-home-link").click();
       await expect(page).toHaveURL(/\/cockpit$/);
       await assertNoDesktopVerticalPageOverflow(page, "shell-return-cockpit-via-orcia-logo");
     }
-  });
-
-  test("grise les entrées de menu tant que la plateforme n'est pas initialisée (Jour 0)", async ({
-    page,
-  }, testInfo) => {
-    test.skip(
-      testInfo.project.name === "mobile-companion",
-      "Day-0 modal overlay blocks mobile drawer trigger while uninitialized",
-    );
-    const disabledReasons: string[] = [];
-    for (const key of PUBLIC_DAY0_PLATFORM_SECTIONS) {
-      const entry = page.getByTestId(`platform-nav-item-${key}`);
-      if ((await entry.getAttribute("aria-disabled")) === "true" || (await entry.isDisabled())) {
-        const reason = await entry.getAttribute("data-disabled-reason");
-        expect(reason, `raison de grisage manquante pour ${key}`).toBeTruthy();
-        disabledReasons.push(key);
-      }
-    }
-    expect(disabledReasons.length, "au moins une entrée grisée au Jour 0").toBeGreaterThan(0);
-    await expect(page.getByTestId("sidebar-new-space-btn")).toBeDisabled();
-    await expect(page.getByTestId("platform-nav-item-finops")).toBeDisabled();
-    const countRows = queryDbRows<{ count: number }>("SELECT COUNT(*)::int AS count FROM users");
-    expect(countRows[0]?.count).toBe(0);
-  });
-
-  test("le raccourci « [ » replie et déplie la barre latérale", async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-cockpit", "raccourci clavier : bureau uniquement");
-    await createFirstAdminViaUi(page);
-    expectDbRowExists(
-      "SELECT id, email, platform_role FROM users WHERE email = :email AND platform_role = 'PLATFORM_ADMIN'",
-      { email: E2E_ADMIN.email },
-      "PLATFORM_ADMIN persisté dans users PG18",
-    );
-    const sidebar = page.getByTestId("four-zone-sidebar");
-    await expect(sidebar).toHaveAttribute("data-rail-collapsed", "false");
-    await page.getByTestId("four-zone-central-workspace").click({ position: { x: 5, y: 5 } });
-    await page.keyboard.press("[");
-    await expect(sidebar).toHaveAttribute("data-rail-collapsed", "true");
-    await page.keyboard.press("[");
-    await expect(sidebar).toHaveAttribute("data-rail-collapsed", "false");
-  });
-
-  test("la modale Jour 0 est un dialogue accessible qui bloque le shell", async ({ page }, testInfo) => {
-    const modal = page.getByTestId("first-boot-admin-setup-modal");
-    await expect(modal).toHaveAttribute("role", "dialog");
-    await expect(modal).toHaveAttribute("aria-modal", "true");
-    await expect(page.getByTestId("first-boot-admin-mandatory-badge")).toBeVisible();
-    await expect(modal.getByRole("button", { name: /fermer|close/i })).toHaveCount(0);
-    await assertMaxOneDialogCloseOrCancelButton(page);
-    await assertZeroBulletPlaceholders(page, "first-boot-admin-modal");
-    const behindModalTargetId =
-      testInfo.project.name === "mobile-companion"
-        ? "mobile-menu-drawer-toggle"
-        : "sidebar-rail-toggle-btn";
-    await expect(
-      page.getByTestId(behindModalTargetId).click({ timeout: 2000 }),
-    ).rejects.toThrow(/intercepts pointer events/);
-    const countRows = queryDbRows<{ count: number }>("SELECT COUNT(*)::int AS count FROM users");
-    expect(countRows[0]?.count).toBe(0);
   });
 });

@@ -11,20 +11,15 @@ test.describe("Socle E2E bi-serveur (TEST-01 & Stories 16.1–16.2 Reflexive Har
     resetDay0();
   });
 
-  test("l'API FastAPI répond via le proxy Vite (Navigateur → Vite → FastAPI)", async ({
+  test("l'API FastAPI répond via le proxy Vite et présente la modale Jour 0 à 0 utilisateur", async ({
+    page,
     request,
   }) => {
     const response = await apiGet<Record<string, unknown>>(request, "/api/v1/health");
     expect(response.status()).toBe(200);
+    expect(response.headers()["content-type"]).toContain("application/json");
     const body = await response.json();
     expect(JSON.stringify(body)).toContain("ok");
-    const countRows = queryDbRows<{ count: number }>("SELECT COUNT(*)::int AS count FROM users");
-    expect(countRows[0]?.count).toBe(0);
-  });
-
-  test("après reset Jour 0 la modale de premier administrateur est présentée", async ({
-    page,
-  }) => {
     await page.goto("/");
     await expect(page.getByTestId("first-boot-admin-setup-modal")).toBeVisible({
       timeout: 30000,
@@ -33,7 +28,7 @@ test.describe("Socle E2E bi-serveur (TEST-01 & Stories 16.1–16.2 Reflexive Har
     expect(countRows[0]?.count).toBe(0);
   });
 
-  test("Story 16.1 — l'inspection chirurgicale #L1-40 retourne 40 lignes badge Y et bloque ../ en RFC 9457", async ({
+  test("Stories 16.1–16.2 — inspection #L1-40, moteur réflexif asyncio, survie F5, WritePreviewCard et SSE", async ({
     page,
     request,
   }) => {
@@ -46,6 +41,21 @@ test.describe("Socle E2E bi-serveur (TEST-01 & Stories 16.1–16.2 Reflexive Har
     const anonProblem = await anonResp.json();
     expect(anonProblem.error_code).toBe("ERR_AUTH_REQUIRED");
 
+    const anonStartResp = await apiPost<{ error_code?: string }>(
+      request,
+      "/api/v1/executions/reflexive",
+      {
+        data: {
+          actor_slug: "assistant-agent",
+          objective: "Fail-closed check without bearer token",
+        },
+      },
+    );
+    expect(anonStartResp.status()).toBe(401);
+    expect(anonStartResp.headers()["content-type"]).toContain("application/problem+json");
+    expect((await anonStartResp.json()).error_code).toBe("ERR_AUTH_REQUIRED");
+
+    // Share one Day-0 admin bootstrap across Story 16.1 line inspection and Story 16.2 reflexive loop.
     const token = await createFirstAdminAndGetBearerToken(request);
 
     const sliceResp = await apiGet<{
@@ -88,30 +98,6 @@ test.describe("Socle E2E bi-serveur (TEST-01 & Stories 16.1–16.2 Reflexive Har
       1,
       "packs déclaratifs de référence présents dans declarative_pack_bundles PG18",
     );
-    await loginLocalViaUi(page, { email: E2E_ADMIN.email, password: E2E_ADMIN.password });
-    await expect(page.getByTestId("four-zone-central-workspace")).toBeVisible({ timeout: 20000 });
-    await expect(page.getByTestId("auth-hydrating-loader")).toBeHidden({ timeout: 10000 });
-  });
-
-  test("Story 16.2 — moteur réflexif asyncio, survie F5 WAITING_WRITE_PREVIEW, approbation WritePreviewCard et flux SSE", async ({
-    page,
-    request,
-  }) => {
-    const anonStartResp = await apiPost<{ error_code?: string }>(
-      request,
-      "/api/v1/executions/reflexive",
-      {
-        data: {
-          actor_slug: "assistant-agent",
-          objective: "Vérification fail-closed sans jeton",
-        },
-      },
-    );
-    expect(anonStartResp.status()).toBe(401);
-    expect(anonStartResp.headers()["content-type"]).toContain("application/problem+json");
-    expect((await anonStartResp.json()).error_code).toBe("ERR_AUTH_REQUIRED");
-
-    const token = await createFirstAdminAndGetBearerToken(request);
 
     const startResp = await apiPost<{
       execution_id: string;
@@ -185,8 +171,10 @@ test.describe("Socle E2E bi-serveur (TEST-01 & Stories 16.1–16.2 Reflexive Har
     expect(sseText).toContain("event: write_preview_requested");
     expect(sseText).toContain("event: answer_token_delta");
     expect(sseText).toContain("event: loop_completed");
+
     await loginLocalViaUi(page, { email: E2E_ADMIN.email, password: E2E_ADMIN.password });
     await expect(page.getByTestId("four-zone-central-workspace")).toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId("auth-hydrating-loader")).toBeHidden({ timeout: 10000 });
     const wsListRes = await apiGet<{ workspaces?: Array<{ id?: string }> }>(
       request,
       "/api/v1/workspaces",

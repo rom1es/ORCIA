@@ -71,21 +71,24 @@ test.describe("TEST-04 · 02 — Mon Assistant : flux réel (cassette LLM) et do
     );
   });
 
-  test("un dossier créé dans un espace est réhydraté depuis l'API après un vrai F5 (cache navigateur vidé)", async ({
+  test("un dossier créé dans un espace est réhydraté depuis PG18 après un vrai F5 à froid (cache navigateur vidé)", async ({
     page,
   }) => {
-    // Prérequis réel : un dossier appartient à un Espace de travail (aucun espace de repli fictif).
+    // A folder belongs to a real workspace (never a synthetic fallback space).
     await createBuAndTeamViaUi(page);
     const ws = await createWorkspaceViaUi(page, "Espace E2E Dossiers", "espace-e2e-dossiers");
     const token = await getBearerTokenFromSession(page);
 
     await page.goto(`/spaces/${encodeURIComponent(ws.id)}/assistant`);
-    const folderRes = await apiPost(
+    const folderRes = await apiPost<{ folder_id?: string; title?: string }>(
       page,
       "/api/v1/assistant/folders",
       { token, data: { workspace_id: ws.id, title: "Dossier E2E persistant" } },
     );
     expect(folderRes.status()).toBeLessThan(400);
+    const createdFolder = await folderRes.json();
+    expect(createdFolder.folder_id).toBeTruthy();
+    expect(createdFolder.title).toBe("Dossier E2E persistant");
 
     await reloadColdFromPg(page);
     await selectWorkspaceInSidebar(
@@ -94,56 +97,24 @@ test.describe("TEST-04 · 02 — Mon Assistant : flux réel (cassette LLM) et do
       { waitForAssistantOverview: true },
     );
     await expect(page.getByTestId("assistant-history-drawer-toggle-btn")).toBeVisible({ timeout: 15000 });
-    const listRes = await apiGet<{ folders?: Array<{ title: string }> }>(
+    const listRes = await apiGet<{
+      folders_count?: number;
+      folders?: Array<{ folder_id?: string; title: string }>;
+    }>(
       page,
       `/api/v1/assistant/workspaces/${encodeURIComponent(ws.id)}/overview`,
       { token },
     );
     expect(listRes.status()).toBe(200);
-    expect((await listRes.json()).folders?.some((f) => f.title === "Dossier E2E persistant")).toBe(true);
-    expectDbRowExists(
-      "SELECT folder_id, title FROM assistant_folders WHERE title = :title",
-      { title: "Dossier E2E persistant" },
-      "dossier Assistant persisté dans assistant_folders",
-    );
-  });
-
-  test("un dossier survit au redémarrage de l'API (persistance PostgreSQL)", async ({ page }) => {
-    await createBuAndTeamViaUi(page);
-    const ws = await createWorkspaceViaUi(
-      page,
-      "Espace E2E Dossiers PG",
-      "espace-e2e-dossiers-pg",
-    );
-    const token = await getBearerTokenFromSession(page);
-
-    await page.goto(`/spaces/${encodeURIComponent(ws.id)}/assistant`);
-    const folderRes = await apiPost(
-      page,
-      "/api/v1/assistant/folders",
-      { token, data: { workspace_id: ws.id, title: "Dossier E2E PostgreSQL" } },
-    );
-    expect(folderRes.status()).toBeLessThan(400);
-
-    await reloadColdFromPg(page);
-    await selectWorkspaceInSidebar(
-      page,
-      { workspaceId: ws.id, workspaceName: ws.name },
-      { waitForAssistantOverview: true },
-    );
-    await expect(page.getByTestId("assistant-history-drawer-toggle-btn")).toBeVisible({ timeout: 15000 });
-    const listRes = await apiGet<{ folders?: Array<{ title: string }> }>(
-      page,
-      `/api/v1/assistant/workspaces/${encodeURIComponent(ws.id)}/overview`,
-      { token },
-    );
-    expect(listRes.status()).toBe(200);
-    expect((await listRes.json()).folders?.some((f) => f.title === "Dossier E2E PostgreSQL")).toBe(true);
-
+    const overview = await listRes.json();
+    expect(overview.folders_count).toBeGreaterThanOrEqual(1);
+    const persistedFolder = overview.folders?.find((f) => f.title === "Dossier E2E persistant");
+    expect(persistedFolder).toBeDefined();
+    expect(persistedFolder?.folder_id).toBe(createdFolder.folder_id);
     expectDbRowExists(
       "SELECT folder_id, title, visibility_mode FROM assistant_folders WHERE title = :title",
-      { title: "Dossier E2E PostgreSQL" },
-      "persistance SQL réelle du dossier dans assistant_folders",
+      { title: "Dossier E2E persistant" },
+      "dossier Assistant persisté dans assistant_folders PG18",
     );
   });
 });
