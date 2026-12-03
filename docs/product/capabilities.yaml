@@ -820,7 +820,7 @@ capabilities:
       - apps/web/e2e/02-assistant-streaming-and-folders.spec.ts
       - apps/web/src/__tests__/story-25-5-assistant-unlocked-and-rag-source-blocked.test.tsx
       - apps/web/src/__tests__/story-29-3-assistant-sanitization-and-rbac-notices.test.tsx
-      - packages/ui/src/__tests__/assistant-workspace.test.tsx
+      - packages/ui/src/__tests__/assistant-workspace-core.test.tsx
       - tests/unit/test_story_26_3_turn_reliability_and_async_loop.py
       - tests/integration/api/test_story_26_3_redis_multi_worker_turns_postgres18.py
     verification: runtime
