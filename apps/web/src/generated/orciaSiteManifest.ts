@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 46,
-    "techLeadReportsCount": 298,
+    "techLeadReportsCount": 299,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -560,6 +560,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-03",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-03-story-34-7-perf-isolation-and-hot-path-sql-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — Story 34.7: Isolate @pytest.mark.perf & Fix Prompt Assembly Hot-Path SQL"
+    },
     {
       "date": "2026-12-03",
       "phaseOrStory": "Ad-hoc",

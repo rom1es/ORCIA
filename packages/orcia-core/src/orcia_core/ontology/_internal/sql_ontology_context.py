@@ -25,12 +25,26 @@ from orcia_core.ontology.models import OntologyAxiomEntity, OntologyRelationEnti
 
 _READY_ONTOLOGY_ENGINES: weakref.WeakSet[Any] = weakref.WeakSet()
 _FINGERPRINT_STMTS: dict[tuple[bool, bool, bool], sa.TextClause] = {}
+_ONTOLOGY_WATERMARK_EPOCH: int = 1
+
+
+def get_ontology_watermark_epoch() -> int:
+    """Return monotonic in-process ontology watermark epoch for cache invalidation."""
+    return _ONTOLOGY_WATERMARK_EPOCH
+
+
+def bump_ontology_watermark_epoch() -> int:
+    """Advance ontology watermark epoch to invalidate warm prompt caches."""
+    global _ONTOLOGY_WATERMARK_EPOCH
+    _ONTOLOGY_WATERMARK_EPOCH += 1
+    return _ONTOLOGY_WATERMARK_EPOCH
 
 
 def clear_ontology_readiness_caches() -> None:
     """Clear ontology and topology table-readiness WeakSets for E2E cache eviction."""
     _READY_ONTOLOGY_ENGINES.clear()
     clear_topology_readiness_caches()
+    bump_ontology_watermark_epoch()
 
 
 async def ensure_ontology_tables_ready(engine: AsyncEngine) -> tuple[bool, bool, bool]:
@@ -116,40 +130,29 @@ async def compute_ontology_pack_fingerprint_conn(
     wpa_ok: bool,
     workspace_id: str,
 ) -> tuple[int, int, int, int, int, int, int, int]:
-    """Compute a single-roundtrip PG18 content fingerprint across ontology + workspace packs."""
+    """Compute a lightweight PG18 watermark across ontology and workspace pack tables."""
     key = (r_ok, a_ok, wpa_ok)
     stmt = _FINGERPRINT_STMTS.get(key)
     if stmt is None:
         rel_sub = (
-            "(SELECT COALESCE(bit_xor(hashtextextended("
-            "r.id::text || '|' || COALESCE(r.relation_key, '') || '|' || "
-            "COALESCE(r.source_concept_id::text, '') || '|' || "
-            "COALESCE(r.target_concept_id::text, '') || '|' || "
-            "COALESCE(r.relation_type, '') || '|' || COALESCE(r.cardinality, '') || '|' || "
-            "COALESCE(r.pack_bundle_id::text, ''), 0)), 0)::bigint AS r_hash, "
-            "COUNT(*)::bigint AS r_cnt FROM ontology_relations r) r"
+            "(SELECT COALESCE(FLOOR(EXTRACT(EPOCH FROM MAX(r.created_at)) * 1000000), 0)::bigint "
+            "AS r_hash, COUNT(*)::bigint AS r_cnt FROM ontology_relations r "
+            "WHERE r.id IS NOT NULL) r"
             if r_ok
             else "(SELECT 0::bigint AS r_hash, 0::bigint AS r_cnt) r"
         )
         ax_sub = (
-            "(SELECT COALESCE(bit_xor(hashtextextended("
-            "a.id::text || '|' || COALESCE(a.axiom_key, '') || '|' || "
-            "COALESCE(a.concept_id::text, '') || '|' || COALESCE(a.level, '') || '|' || "
-            "COALESCE(a.scope_id, '') || '|' || COALESCE(a.rule_expression, '') || '|' || "
-            "COALESCE(a.immutable::text, '') || '|' || "
-            "COALESCE(a.pack_bundle_id::text, ''), 0)), 0)::bigint AS a_hash, "
-            "COUNT(*)::bigint AS a_cnt FROM ontology_axioms a) a"
+            "(SELECT COALESCE(FLOOR(EXTRACT(EPOCH FROM MAX(a.created_at)) * 1000000), 0)::bigint "
+            "AS a_hash, COUNT(*)::bigint AS a_cnt FROM ontology_axioms a "
+            "WHERE a.id IS NOT NULL) a"
             if a_ok
             else "(SELECT 0::bigint AS a_hash, 0::bigint AS a_cnt) a"
         )
         wpa_sub = (
-            "(SELECT COALESCE(bit_xor(hashtextextended("
-            "wpa.id::text || '|' || COALESCE(wpa.pack_bundle_id::text, '') || '|' || "
-            "COALESCE(dpb.slug, '') || '|' || COALESCE(dpb.bundle_kind, '') || '|' || "
-            "COALESCE(wpa.priority_order::text, ''), 0)), 0)::bigint AS w_hash, "
-            "COUNT(*)::bigint AS w_cnt "
+            "(SELECT (COALESCE(SUM(wpa.priority_order), 0)::bigint + "
+            "COALESCE(FLOOR(EXTRACT(EPOCH FROM MAX(wpa.activated_at)) * 1000000), 0)::bigint) "
+            "AS w_hash, COUNT(*)::bigint AS w_cnt "
             "FROM workspace_pack_activations wpa "
-            "JOIN declarative_pack_bundles dpb ON dpb.id = wpa.pack_bundle_id "
             "LEFT JOIN workspaces w ON w.id = wpa.workspace_id "
             "WHERE wpa.is_active = TRUE "
             "  AND (wpa.workspace_id::text = :ws OR LOWER(w.slug) = LOWER(:ws))) w"
@@ -159,22 +162,9 @@ async def compute_ontology_pack_fingerprint_conn(
         stmt = sa.text(
             "SELECT c.c_hash, c.c_cnt, r.r_hash, r.r_cnt, a.a_hash, a.a_cnt, w.w_hash, w.w_cnt "
             "FROM ("
-            "SELECT COALESCE(bit_xor(hashtextextended("
-            "c.id::text || '|' || COALESCE(c.concept_key, '') || '|' || "
-            "COALESCE(c.canonical_term, '') || '|' || COALESCE(c.level, '') || '|' || "
-            "COALESCE(c.scope_id, '') || '|' || COALESCE(c.parent_concept_id::text, '') || '|' || "
-            "COALESCE(c.definition_text, '') || '|' || "
-            "COALESCE(c.synonyms_jsonb::text, '') || '|' || "
-            "COALESCE(c.banned_terms_jsonb::text, '') || '|' || "
-            "COALESCE(c.profile_translations_jsonb::text, '') || '|' || "
-            "COALESCE(c.expected_schema_jsonb::text, '') || '|' || "
-            "COALESCE(c.introduced_in_snapshot_id, '') || '|' || "
-            "COALESCE(c.snapshot_branch_status, '') || '|' || "
-            "COALESCE(c.pack_bundle_id::text, '') || '|' || "
-            "COALESCE(dpb.slug, '') || '|' || COALESCE(dpb.bundle_kind, ''), 0)), 0)::bigint "
+            "SELECT COALESCE(FLOOR(EXTRACT(EPOCH FROM MAX(c.created_at)) * 1000000), 0)::bigint "
             "AS c_hash, COUNT(*)::bigint AS c_cnt "
             "FROM ontology_concepts c "
-            "LEFT JOIN declarative_pack_bundles dpb ON dpb.id = c.pack_bundle_id "
             "WHERE c.snapshot_branch_status = 'ACTIVE'"
             f") c, {rel_sub}, {ax_sub}, {wpa_sub}"
         )
@@ -184,9 +174,11 @@ async def compute_ontology_pack_fingerprint_conn(
 
 
 __all__ = [
+    "bump_ontology_watermark_epoch",
     "clear_ontology_readiness_caches",
     "compute_ontology_pack_fingerprint_conn",
     "ensure_ontology_tables_ready",
+    "get_ontology_watermark_epoch",
     "list_axioms_pg",
     "list_relations_pg",
     "load_ontology_governance_service_conn",

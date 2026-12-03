@@ -134,6 +134,7 @@ async def assemble_real_workspace_context_for_turn_async(
                     hat=hat,
                     embedding_port=embedding_port,
                     shared_conn=shared_conn,
+                    use_watermark_cache=True,
                 )
         return await fetch_ontology_and_rag_for_turn(
             request,
@@ -143,6 +144,7 @@ async def assemble_real_workspace_context_for_turn_async(
             hat=hat,
             embedding_port=embedding_port,
             shared_conn=None,
+            use_watermark_cache=True,
         )
 
     async def _fetch_blackboard() -> tuple[list[Any], float]:
@@ -212,7 +214,7 @@ async def assemble_real_workspace_context_for_turn_async(
     )
     total_ms = round((time.perf_counter() - t_total) * 1000.0, 3)
     has_evidence = bool(evidence_res.layer4_markdown.strip())
-    logger.info(
+    logger.debug(
         "assistant_prompt_assembly_benchmarked",
         workspace_id=workspace_id,
         assembly_latency_ms=total_ms,

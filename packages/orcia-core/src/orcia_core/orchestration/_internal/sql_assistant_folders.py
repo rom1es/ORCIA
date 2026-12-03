@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
+import weakref
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncEngine
@@ -30,20 +33,39 @@ from orcia_core.orchestration._internal._sql_assistant_folders_queries import (
 )
 from orcia_core.permissions.models import UserIdentity
 
+_READY_ASSISTANT_FOLDER_ENGINES: weakref.WeakSet[Any] = weakref.WeakSet()
+
+
+def clear_assistant_folders_readiness_caches() -> None:
+    """Clear `assistant_folders` table-readiness WeakSet for test cache eviction."""
+    _READY_ASSISTANT_FOLDER_ENGINES.clear()
+
 
 class SqlAssistantFoldersRepository:
     """Async SQLAlchemy repository for `assistant_folders`, `assistant_threads`, and shares."""
 
     def __init__(self, engine: AsyncEngine) -> None:
         self._engine = engine
+        self._tables_ready_verified = False
 
     async def pg_tables_ready(self) -> bool:
-        """Return `True` when `assistant_folders` exists in PG18."""
+        """Return `True` when `assistant_folders` exists in PG18 (cached per engine/repo)."""
+        if self._tables_ready_verified:
+            return True
+        with contextlib.suppress(TypeError):
+            if self._engine in _READY_ASSISTANT_FOLDER_ENGINES:
+                self._tables_ready_verified = True
+                return True
         async with self._engine.connect() as conn:
             reg = (
                 await conn.execute(sa.text("SELECT to_regclass('public.assistant_folders')"))
             ).scalar()
-            return reg is not None
+        if reg is not None:
+            self._tables_ready_verified = True
+            with contextlib.suppress(TypeError):
+                _READY_ASSISTANT_FOLDER_ENGINES.add(self._engine)
+            return True
+        return False
 
     async def upsert_folder(
         self, *, folder: AssistantFolderRecord, user: UserIdentity
@@ -173,4 +195,4 @@ class SqlAssistantFoldersRepository:
             return await fetch_workspace_folders_and_threads(conn, ws_uuid)
 
 
-__all__ = ["SqlAssistantFoldersRepository"]
+__all__ = ["SqlAssistantFoldersRepository", "clear_assistant_folders_readiness_caches"]

@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import time
+import weakref
 from typing import Any
 
 from fastapi import Request
@@ -46,6 +47,19 @@ from orcia_core.ports.embedding import EmbeddingPort
 from orcia_core.rag.errors import NoActiveEmbeddingModelError, RagReindexInProgressError
 
 logger = get_logger("orcia.assistant.context")
+_ONTOLOGY_WATERMARK_TTL_SECONDS = 30.0
+_TURN_CACHE_WATERMARKS: weakref.WeakKeyDictionary[
+    OntologyTurnLruCache, dict[tuple[int, str], tuple[int, float, tuple[int, ...], tuple[int, ...]]]
+] = weakref.WeakKeyDictionary()
+
+
+def _current_ontology_epoch() -> int:
+    fn_globals = getattr(ensure_ontology_tables_ready, "__globals__", None)
+    if isinstance(fn_globals, dict):
+        raw = fn_globals.get("_ONTOLOGY_WATERMARK_EPOCH", 1)
+        if isinstance(raw, int):
+            return raw
+    return 1
 
 
 async def _resolve_concept_embeddings_cached(
@@ -89,6 +103,7 @@ async def resolve_ranked_pg18_ontology_for_turn(
     embedding_port: EmbeddingPort | None = None,
     resolved_ws_uuid: str | None = None,
     conn: AsyncConnection | None = None,
+    use_watermark_cache: bool = False,
 ) -> tuple[
     tuple[RankedOntologyConcept, ...],
     tuple[Any, ...],
@@ -134,6 +149,31 @@ async def resolve_ranked_pg18_ontology_for_turn(
             if c_ok:
                 turn_cache = get_or_create_ontology_turn_cache(request)
                 eng_tok = turn_cache.engine_token(engine)
+                epoch = _current_ontology_epoch()
+                wm_bucket = _TURN_CACHE_WATERMARKS.setdefault(turn_cache, {})
+                wm_entry = wm_bucket.get((eng_tok, target_ws)) if use_watermark_cache else None
+                wm_hit = False
+                if (
+                    wm_entry is not None
+                    and wm_entry[0] == epoch
+                    and (time.monotonic() - wm_entry[1]) < _ONTOLOGY_WATERMARK_TTL_SECONDS
+                ):
+                    cached_global_fp, cached_wpa_fp = wm_entry[2], wm_entry[3]
+                    cached_svc = turn_cache.get_global(eng_tok, cached_global_fp)
+                    cached_prios = turn_cache.get_prios(eng_tok, target_ws, cached_wpa_fp)
+                    if cached_svc is not None and (
+                        not cached_svc.concepts or not wpa_ok or cached_prios is not None
+                    ):
+                        global_fp = cached_global_fp
+                        wpa_fp = cached_wpa_fp
+                        ont_svc = cached_svc
+                        active_pack_priorities = cached_prios or {}
+                        wm_hit = True
+                        logger.debug(
+                            "assistant_ontology_watermark_cache_hit",
+                            workspace_id=target_ws,
+                            epoch=epoch,
+                        )
 
                 async def _load_or_hit_cache(active_conn: AsyncConnection) -> None:
                     nonlocal ont_svc, active_pack_priorities, global_fp, wpa_fp
@@ -157,12 +197,19 @@ async def resolve_ranked_pg18_ontology_for_turn(
                             _,
                         ) = await load_workspace_active_pack_priorities_conn(active_conn, target_ws)
                         turn_cache.set_prios(eng_tok, target_ws, wpa_fp, active_pack_priorities)
+                    wm_bucket[(eng_tok, target_ws)] = (
+                        epoch,
+                        time.monotonic(),
+                        global_fp,
+                        wpa_fp,
+                    )
 
-                if conn is not None:
-                    await _load_or_hit_cache(conn)
-                else:
-                    async with engine.connect() as local_conn:
-                        await _load_or_hit_cache(local_conn)
+                if not wm_hit:
+                    if conn is not None:
+                        await _load_or_hit_cache(conn)
+                    else:
+                        async with engine.connect() as local_conn:
+                            await _load_or_hit_cache(local_conn)
                 pg_ontology_loaded = True
             else:
                 ont_svc = OntologyGovernanceService()
@@ -235,6 +282,7 @@ async def fetch_ontology_and_rag_for_turn(
     hat: str,
     embedding_port: EmbeddingPort | None,
     shared_conn: AsyncConnection | None,
+    use_watermark_cache: bool = False,
 ) -> tuple[tuple[Any, ...], tuple[Any, ...], float]:
     """Run PG18 ontology ranking and hybrid RAG search over a shared connection."""
     t1 = time.perf_counter()
@@ -247,6 +295,7 @@ async def fetch_ontology_and_rag_for_turn(
             embedding_port=embedding_port,
             resolved_ws_uuid=ws_uuid,
             conn=shared_conn,
+            use_watermark_cache=use_watermark_cache,
         )
     except Exception as exc:
         logger.warning(
