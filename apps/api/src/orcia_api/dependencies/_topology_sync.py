@@ -4,10 +4,8 @@ from __future__ import annotations
 
 import contextlib
 import json
-import time
-import weakref
 from collections.abc import Iterable, Mapping, Sequence
-from typing import Any, cast
+from typing import cast
 
 import sqlalchemy as sa
 from fastapi import Request
@@ -29,8 +27,6 @@ from orcia_core.permissions.models import (
 from orcia_core.permissions.service import AuthAndOrganizationService
 
 logger = get_logger("orcia.api.dependencies.topology_sync")
-_TOPOLOGY_SYNC_TTL_SECONDS = 30.0
-_TOPOLOGY_SYNC_META_ATTR = "_orcia_topology_sync_meta"
 
 _ORG_UNITS_BASE_COLS = (
     "id, slug, name, unit_type, parent_id, "
@@ -95,27 +91,6 @@ def _resolve_workspace_scope(request: Request, workspace_id: str | None) -> str 
     return None
 
 
-def _engine_matches_meta(meta: object, engine: Any) -> bool:
-    if not isinstance(meta, tuple) or len(meta) != 3:
-        return False
-    eng_ref, eng_id, synced_at = meta
-    if not isinstance(eng_id, int) or not isinstance(synced_at, float):
-        return False
-    if (time.monotonic() - synced_at) >= _TOPOLOGY_SYNC_TTL_SECONDS:
-        return False
-    if eng_ref is not None:
-        return eng_ref() is engine
-    return eng_id == id(engine)
-
-
-def _record_sync_meta(auth_svc: AuthAndOrganizationService, engine: Any) -> None:
-    eng_ref: weakref.ReferenceType[Any] | None = None
-    with contextlib.suppress(TypeError):
-        eng_ref = weakref.ref(engine)
-    with contextlib.suppress(AttributeError, TypeError):
-        setattr(auth_svc, _TOPOLOGY_SYNC_META_ATTR, (eng_ref, id(engine), time.monotonic()))
-
-
 def _parse_id_tuple(raw: object) -> tuple[str, ...]:
     items = json.loads(raw) if isinstance(raw, str) else raw
     if isinstance(items, Iterable) and not isinstance(items, (str, bytes)):
@@ -165,15 +140,6 @@ async def sync_evaluator_topology_from_pg(
     if engine is None:
         return
     ws_scope = _resolve_workspace_scope(request, workspace_id)
-    if (
-        not force
-        and _engine_matches_meta(getattr(auth_svc, _TOPOLOGY_SYNC_META_ATTR, None), engine)
-        and (ws_scope is None or auth_svc.evaluator.get_workspace(ws_scope) is not None)
-    ):
-        if req_state is not None:
-            req_state._orcia_topology_synced = True
-        logger.debug("topology_sync_fast_path_skipped", scoped_workspace=ws_scope)
-        return
     from orcia_api.dependencies.core_and_lifespan import should_seed_test_personas_in_memory
 
     authoritative_pg_only = not should_seed_test_personas_in_memory()
@@ -250,12 +216,21 @@ async def sync_evaluator_topology_from_pg(
                     invited_org_unit_id=_opt_str(m["invited_org_unit_id"]),
                 )
                 pg_memberships.append(mem_entity)
-                if scoped_mode or not authoritative_pg_only:
+                if not authoritative_pg_only:
                     auth_svc.evaluator.upsert_membership(mem_entity)
-            if authoritative_pg_only and not scoped_mode:
-                auth_svc.evaluator.replace_memberships(tuple(pg_memberships))
-        if not scoped_mode:
-            _record_sync_meta(auth_svc, engine)
+            if authoritative_pg_only:
+                if scoped_mode:
+                    scoped_ws_ids = {w.id for w in pg_workspaces} | (
+                        {ws_scope} if ws_scope else set()
+                    )
+                    kept = [
+                        m
+                        for m in auth_svc.evaluator.list_memberships()
+                        if m.workspace_id not in scoped_ws_ids
+                    ]
+                    auth_svc.evaluator.replace_memberships((*kept, *pg_memberships))
+                else:
+                    auth_svc.evaluator.replace_memberships(tuple(pg_memberships))
         if req_state is not None:
             req_state._orcia_topology_synced = True
         logger.debug(
