@@ -29,7 +29,7 @@
 # - Dev moves story to 'review', then runs code-review (fresh context, different LLM recommended)
 # - Retrospective appends its action items to action_items; the status view surfaces open ones
 generated: 10-25-2026 09:10
-last_updated: 12-03-2026 21:37
+last_updated: 12-03-2026 21:40
 project: ORCIA
 project_key: NOKEY
 tracking_system: file-system
@@ -41,38 +41,6 @@ development_status:
   13-1-registre-des-capacites-controle-ci-et-prd-v2: review # reste en review tant que CAP-ACT-1 / CAP-ACT-5 (passage en runtime) ne sont pas terminés
   epic-13-retrospective: optional
   # Epic 33 — Space-Centric UX Redesign (Alternative A, AD-14 A3)
-  # Epic 34 — Test Estate Rationalization, Speed, True Coverage & Anti-Padding Governance
-  # Execution Order: Wave 1 (34.1 -> 34.2a..d -> 34.3* + 34.4a..i -> 34.6a1, 34.6a2, 34.6b) BEFORE 33.3; then 33.3 -> 33.4 -> 33.5; then Wave 2 (34.6c & 34.7 after 33.3; 34.5a & 34.5b after 33.5).
-  epic-34: in-progress
-  # --- Wave 1 (Run before Epic 33.3) ---
-  34-1-ci-tooling-vitest-coverage-tier1-floors-mobile-m2-and-minio: review # links ACTION_ITEM-23.6 (Option M2)
-  34-2a-alembic-assertions-session-app-ast-scanners-and-xdist: review # hard prereq before 34.3* & 34.6*
-  34-2b-refactor-non-cov-hyper-mocked-tests: review
-  34-2c-fast-suite-bottlenecks-security-full-app-booters: review
-  34-2d-fast-suite-bottlenecks-unit-booters-and-xdist-lock: review
-  34-3a-mutmut-security-matrix-ssrf-codegraph-hmac: review
-  34-3b1-mutmut-inter-story-org-units-apm-and-zero-embedding: review
-  34-3b2-mutmut-inter-story-prompts-discovery-and-cognitive: review
-  34-3c-cov-padding-purge-batch-1-packs-and-epics-29-31: review
-  34-3d-cov-padding-purge-batch-2-epics-7-27-and-26-6b: review
-  34-4a-pg18-shared-topology-fixture-helpers: review
-  34-4b-pg18-shared-topology-overlaps-and-action-item-23-5: review # links ACTION_ITEM-23.5
-  34-4c-pg18-shared-topology-root-core-wiring-and-packs: review
-  34-4d-pg18-shared-topology-root-epics-22-24: review
-  34-4e-pg18-shared-topology-api-epics-6-7-and-auth: review
-  34-4f-pg18-shared-topology-api-epics-16-18: review
-  34-4g-pg18-shared-topology-api-epics-19-20: review
-  34-4h-pg18-shared-topology-api-epics-25-29: review
-  34-4i-pg18-shared-topology-test-07-stories-9-11-and-minio: review # links TEST-07
-  34-6a1-tier1-coverage-and-mutmut-auth-oidc-2fa-pg-iam: review
-  34-6a2-tier1-coverage-and-mutmut-destructive-ops-and-isolation: review
-  34-6b-tier1-coverage-and-mutmut-core-worker-sql-and-daemon: review
-  # --- Wave 2 (Run after Epic 33.3 / 33.5) ---
-  34-6c-tier1-coverage-and-mutmut-llm-safety-and-sanitization: done # depends on 33-3
-  34-7-perf-isolation-and-prompt-assembly-hot-path-sql: done # depends on 33-3; arbitrates ACTION_ITEM-26.3
-  34-5a-playwright-e2e-deduplication-post-epic-33: done # depends on 33-5
-  34-5b-split-monolithic-ui-test-files: done # depends on 33-5
-  epic-34-retrospective: optional
 action_items:
   - id: SEC-01
     title: "Chiffrement GitOps des secrets d'équipe via Mozilla SOPS + age (.env.secrets.enc)"
@@ -459,23 +427,6 @@ action_items:
     description: >
       Simplification R4 (docs/implementation-artifacts/epic-26-decisions-grill-2026-11-21.md). apps/web is the sole
       consumer and switches atomically with the API in 26.7; replaced routes are deleted immediately.
-  - id: ACTION_ITEM-26.3
-    title: "Redis assembled-prompt cache & Outbox invalidation - deferred under measure-first policy (R6)"
-    action: >
-      Implement a Redis assembled-prompt cache and Outbox invalidation consumer (GLOSSARY_PROMOTED, SETTINGS_CHANGED)
-      ONLY if measured SQL prompt-assembly p95 exceeds 50 ms on standard turns in 26.5/26.7 or threatens Speed 1 TTFT p95 < 1.2 s.
-    priority: P3
-    depends_on: ["26-7-unified-turn-engine-convergence-direct-cutover-and-citations"]
-    owner: "Amelia (Dev) / Winston (Architect)"
-    status: open
-    epic: epic-26
-    story_ref: "26-4a-redis-thread-locks-outbox-hub-invalidation-and-alembic-ddl"
-    ad_ref: "AD-15, AD-25"
-    description: >
-      Simplification R6 (Recommended Set). 26.4a removes InMemoryPromptCacheStore and forged outbox_event_id;
-      26.7 post-remediation PG18 measurements confirm warm non-embedding SQL prompt assembly holds 29.33-43.23 ms (<= 50 ms)
-      and active-embedding + RRF 5-turn warm assembly holds p50=65.945 ms / p95=66.798 ms (<= 100 ms), so Redis prompt
-      cache remains deferred (open, P3) without invalidation complexity. Amend FR-33 / Story 10.2 if cache remains unneeded.
   - id: ACTION_ITEM-26.4
     title: "Native Ollama /api/chat & Gemini /interactions tool-calling parsers - deferred (R7)"
     action: >
