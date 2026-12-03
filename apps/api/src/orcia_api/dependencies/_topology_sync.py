@@ -6,11 +6,13 @@ import contextlib
 import json
 import time
 import weakref
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any, cast
 
 import sqlalchemy as sa
 from fastapi import Request
+from sqlalchemy.engine import RowMapping
+from sqlalchemy.ext.asyncio import AsyncConnection
 
 from orcia_api.dependencies._core_providers import get_configured_db_engine, is_pg_runtime_active
 from orcia_core.kernel.errors import TransientInfraError
@@ -35,11 +37,11 @@ _ORG_UNITS_BASE_COLS = (
     "lead_user_id, lead_user_ids_jsonb, member_user_ids_jsonb, "
     "ontology_lead_user_ids_jsonb"
 )
-_SQL_ORG_UNITS_ALL_SCOPED = sa.text(
+_SQL_OU_ALL = sa.text(
     f"SELECT {_ORG_UNITS_BASE_COLS} FROM org_units "
     "WHERE unit_type IN ('ENTERPRISE', 'BU', 'TRIBE', 'TEAM', 'SUB_TEAM');"
 )
-_SQL_ORG_UNITS_BY_WORKSPACE = sa.text(
+_SQL_OU_SCOPED = sa.text(
     f"WITH RECURSIVE scoped_ous AS ("
     f"SELECT {_ORG_UNITS_BASE_COLS} FROM org_units "
     "WHERE unit_type = 'ENTERPRISE' OR id IN ("
@@ -53,32 +55,26 @@ _SQL_ORG_UNITS_BY_WORKSPACE = sa.text(
     "FROM org_units p JOIN scoped_ous s ON s.parent_id = p.id"
     f") SELECT {_ORG_UNITS_BASE_COLS} FROM scoped_ous;"
 )
-_SQL_WORKSPACES_ALL_SCOPED = sa.text(
-    "SELECT id, slug, name, owner_org_unit_id, visibility_mode, settings_jsonb "
-    "FROM workspaces "
-    "WHERE visibility_mode IN ('STANDARD', 'CONFIDENTIAL_RESTRICTED') "
-    "ORDER BY CASE WHEN COALESCE(settings_jsonb->>'ui_visibility_mode', "
-    "'STANDARD') = 'PRIVATE_USER' THEN 1 ELSE 0 END, "
-    "created_at ASC, slug ASC;"
+_WS_COLS = "id, slug, name, owner_org_unit_id, visibility_mode, settings_jsonb"
+_WS_ORDER = (
+    "ORDER BY CASE WHEN COALESCE(settings_jsonb->>'ui_visibility_mode', 'STANDARD') "
+    "= 'PRIVATE_USER' THEN 1 ELSE 0 END, created_at ASC, slug ASC;"
 )
-_SQL_WORKSPACES_BY_SCOPE = sa.text(
-    "SELECT id, slug, name, owner_org_unit_id, visibility_mode, settings_jsonb "
-    "FROM workspaces "
-    "WHERE id::text = :ws_scope OR LOWER(slug) = LOWER(:ws_scope) "
-    "ORDER BY CASE WHEN COALESCE(settings_jsonb->>'ui_visibility_mode', "
-    "'STANDARD') = 'PRIVATE_USER' THEN 1 ELSE 0 END, "
-    "created_at ASC, slug ASC;"
+_SQL_WS_ALL = sa.text(
+    f"SELECT {_WS_COLS} FROM workspaces "
+    f"WHERE visibility_mode IN ('STANDARD', 'CONFIDENTIAL_RESTRICTED') {_WS_ORDER}"
 )
-_SQL_MEMBERSHIPS_ALL_SCOPED = sa.text(
-    "SELECT id, workspace_id, user_id, invited_org_unit_id, role, access_mode "
-    "FROM workspace_memberships WHERE workspace_id IS NOT NULL;"
+_SQL_WS_SCOPED = sa.text(
+    f"SELECT {_WS_COLS} FROM workspaces "
+    f"WHERE id::text = :ws_scope OR LOWER(slug) = LOWER(:ws_scope) {_WS_ORDER}"
 )
-_SQL_MEMBERSHIPS_BY_WORKSPACE = sa.text(
-    "SELECT id, workspace_id, user_id, invited_org_unit_id, role, access_mode "
-    "FROM workspace_memberships "
-    "WHERE workspace_id IN ("
-    "SELECT id FROM workspaces WHERE id::text = :ws_scope OR LOWER(slug) = LOWER(:ws_scope)"
-    ");"
+_MEM_COLS = "id, workspace_id, user_id, invited_org_unit_id, role, access_mode"
+_SQL_MEM_ALL = sa.text(
+    f"SELECT {_MEM_COLS} FROM workspace_memberships WHERE workspace_id IS NOT NULL;"
+)
+_SQL_MEM_SCOPED = sa.text(
+    f"SELECT {_MEM_COLS} FROM workspace_memberships WHERE workspace_id IN ("
+    "SELECT id FROM workspaces WHERE id::text = :ws_scope OR LOWER(slug) = LOWER(:ws_scope));"
 )
 
 
@@ -120,6 +116,40 @@ def _record_sync_meta(auth_svc: AuthAndOrganizationService, engine: Any) -> None
         setattr(auth_svc, _TOPOLOGY_SYNC_META_ATTR, (eng_ref, id(engine), time.monotonic()))
 
 
+def _parse_id_tuple(raw: object) -> tuple[str, ...]:
+    items = json.loads(raw) if isinstance(raw, str) else raw
+    if isinstance(items, Iterable) and not isinstance(items, (str, bytes)):
+        return tuple(str(x) for x in items)
+    return ()
+
+
+def _opt_str(val: object) -> str | None:
+    return str(val).strip() if val else None
+
+
+def _decode_settings(raw_st: object) -> dict[str, object]:
+    if isinstance(raw_st, dict):
+        return raw_st
+    if isinstance(raw_st, str):
+        with contextlib.suppress(ValueError):
+            decoded = json.loads(raw_st)
+            if isinstance(decoded, dict):
+                return decoded
+    return {}
+
+
+async def _fetch_rows(
+    conn: AsyncConnection,
+    scoped_sql: sa.TextClause,
+    all_sql: sa.TextClause,
+    ws_scope: str | None,
+    scoped_mode: bool,
+) -> Sequence[RowMapping]:
+    if scoped_mode and ws_scope is not None:
+        return (await conn.execute(scoped_sql, {"ws_scope": ws_scope})).mappings().all()
+    return (await conn.execute(all_sql)).mappings().all()
+
+
 async def sync_evaluator_topology_from_pg(
     request: Request,
     auth_svc: AuthAndOrganizationService,
@@ -150,37 +180,19 @@ async def sync_evaluator_topology_from_pg(
     scoped_mode = ws_scope is not None and not force
     try:
         async with engine.connect() as conn:
-            if scoped_mode:
-                assert ws_scope is not None
-                ou_rows = (
-                    (await conn.execute(_SQL_ORG_UNITS_BY_WORKSPACE, {"ws_scope": ws_scope}))
-                    .mappings()
-                    .all()
-                )
-            else:
-                ou_rows = (await conn.execute(_SQL_ORG_UNITS_ALL_SCOPED)).mappings().all()
+            ou_rows = await _fetch_rows(conn, _SQL_OU_SCOPED, _SQL_OU_ALL, ws_scope, scoped_mode)
             pg_org_units: list[OrgUnitNode] = []
             for r in ou_rows:
-                ou_id = str(r["id"])
-                raw_leads = r.get("lead_user_ids_jsonb") or []
-                if isinstance(raw_leads, str):
-                    raw_leads = json.loads(raw_leads)
-                raw_members = r.get("member_user_ids_jsonb") or []
-                if isinstance(raw_members, str):
-                    raw_members = json.loads(raw_members)
-                raw_onto_leads = r.get("ontology_lead_user_ids_jsonb") or []
-                if isinstance(raw_onto_leads, str):
-                    raw_onto_leads = json.loads(raw_onto_leads)
                 node = OrgUnitNode(
-                    id=ou_id,
+                    id=str(r["id"]),
                     slug=str(r["slug"]),
                     name=str(r["name"]),
                     unit_type=cast(OrgUnitType, str(r["unit_type"])),
                     parent_id=str(r["parent_id"]) if r["parent_id"] else None,
                     lead_user_id=str(r["lead_user_id"]) if r["lead_user_id"] else None,
-                    lead_user_ids=tuple(str(x) for x in raw_leads),
-                    member_user_ids=tuple(str(x) for x in raw_members),
-                    ontology_lead_user_ids=tuple(str(x) for x in raw_onto_leads),
+                    lead_user_ids=_parse_id_tuple(r.get("lead_user_ids_jsonb")),
+                    member_user_ids=_parse_id_tuple(r.get("member_user_ids_jsonb")),
+                    ontology_lead_user_ids=_parse_id_tuple(r.get("ontology_lead_user_ids_jsonb")),
                 )
                 pg_org_units.append(node)
                 if scoped_mode or not authoritative_pg_only:
@@ -188,39 +200,13 @@ async def sync_evaluator_topology_from_pg(
             if authoritative_pg_only and not scoped_mode:
                 auth_svc.evaluator.replace_org_units(tuple(pg_org_units))
 
-            if scoped_mode:
-                assert ws_scope is not None
-                ws_rows = (
-                    (await conn.execute(_SQL_WORKSPACES_BY_SCOPE, {"ws_scope": ws_scope}))
-                    .mappings()
-                    .all()
-                )
-            else:
-                ws_rows = (await conn.execute(_SQL_WORKSPACES_ALL_SCOPED)).mappings().all()
+            ws_rows = await _fetch_rows(conn, _SQL_WS_SCOPED, _SQL_WS_ALL, ws_scope, scoped_mode)
             pg_workspaces: list[WorkspaceEntity] = []
             for w in ws_rows:
                 ws_id = str(w["id"])
-                raw_st = w.get("settings_jsonb")
-                st_dict: dict[str, object] = {}
-                if isinstance(raw_st, dict):
-                    st_dict = raw_st
-                elif isinstance(raw_st, str):
-                    try:
-                        decoded = json.loads(raw_st)
-                        if isinstance(decoded, dict):
-                            st_dict = decoded
-                    except ValueError:
-                        st_dict = {}
-                ui_vis = (
-                    str(st_dict["ui_visibility_mode"]).strip()
-                    if st_dict.get("ui_visibility_mode")
-                    else None
-                )
-                personal_owner = (
-                    str(st_dict["personal_owner_user_id"]).strip()
-                    if st_dict.get("personal_owner_user_id")
-                    else None
-                )
+                st_dict = _decode_settings(w.get("settings_jsonb"))
+                ui_vis = _opt_str(st_dict.get("ui_visibility_mode"))
+                personal_owner = _opt_str(st_dict.get("personal_owner_user_id"))
                 raw_phase = str(st_dict.get("lifecycle_phase") or "BUILD").strip().upper()
                 lifecycle_phase = (
                     raw_phase if raw_phase in ("BUILD", "RUN", "MIGRATION") else "BUILD"
@@ -252,15 +238,7 @@ async def sync_evaluator_topology_from_pg(
             if authoritative_pg_only and not scoped_mode:
                 auth_svc.evaluator.replace_workspaces(tuple(pg_workspaces))
 
-            if scoped_mode:
-                assert ws_scope is not None
-                mem_rows = (
-                    (await conn.execute(_SQL_MEMBERSHIPS_BY_WORKSPACE, {"ws_scope": ws_scope}))
-                    .mappings()
-                    .all()
-                )
-            else:
-                mem_rows = (await conn.execute(_SQL_MEMBERSHIPS_ALL_SCOPED)).mappings().all()
+            mem_rows = await _fetch_rows(conn, _SQL_MEM_SCOPED, _SQL_MEM_ALL, ws_scope, scoped_mode)
             pg_memberships: list[WorkspaceMembershipEntity] = []
             for m in mem_rows:
                 mem_entity = WorkspaceMembershipEntity(
@@ -268,10 +246,8 @@ async def sync_evaluator_topology_from_pg(
                     workspace_id=str(m["workspace_id"]),
                     role=cast(PlatformRole, str(m["role"])),
                     access_mode=cast(AccessMode, str(m["access_mode"])),
-                    user_id=str(m["user_id"]) if m["user_id"] else None,
-                    invited_org_unit_id=(
-                        str(m["invited_org_unit_id"]) if m["invited_org_unit_id"] else None
-                    ),
+                    user_id=_opt_str(m["user_id"]),
+                    invited_org_unit_id=_opt_str(m["invited_org_unit_id"]),
                 )
                 pg_memberships.append(mem_entity)
                 if scoped_mode or not authoritative_pg_only:
@@ -300,8 +276,7 @@ async def sync_evaluator_topology_from_pg(
         if authoritative_pg_only or is_pg_runtime_active():
             path = str(getattr(getattr(request, "url", None), "path", "/"))
             raise TransientInfraError(
-                detail_code="ERR_ORG_PG_UNAVAILABLE_TOPOLOGY",
-                instance=path,
+                detail_code="ERR_ORG_PG_UNAVAILABLE_TOPOLOGY", instance=path
             ) from exc
         return
 

@@ -72,6 +72,9 @@ class OntologyTurnLruCache:
             ResolvedOntologySnapshot,
         ] = OrderedDict()
         self.concept_embs: OrderedDict[tuple[str, str, str], list[float]] = OrderedDict()
+        self.watermarks: dict[
+            tuple[int, str], tuple[int, float, tuple[int, ...], tuple[int, ...]]
+        ] = {}
 
     def engine_token(self, engine: Any) -> int:
         """Return monotonic token tied to weakref identity so GC address reuse never collides."""
@@ -141,6 +144,22 @@ class OntologyTurnLruCache:
             self.concept_embs, (emb_key, concept_key, text_hash), vector, self._max_concept_embs
         )
 
+    def get_watermark(
+        self, eng_tok: int, target_ws: str
+    ) -> tuple[int, float, tuple[int, ...], tuple[int, ...]] | None:
+        return self.watermarks.get((eng_tok, target_ws))
+
+    def set_watermark(
+        self,
+        eng_tok: int,
+        target_ws: str,
+        epoch: int,
+        recorded_at: float,
+        global_fp: tuple[int, ...],
+        wpa_fp: tuple[int, ...],
+    ) -> None:
+        self.watermarks[(eng_tok, target_ws)] = (epoch, recorded_at, global_fp, wpa_fp)
+
 
 def get_or_create_ontology_turn_cache(request: Request) -> OntologyTurnLruCache:
     """Return bounded `OntologyTurnLruCache` attached to `request.app.state`."""
@@ -149,3 +168,36 @@ def get_or_create_ontology_turn_cache(request: Request) -> OntologyTurnLruCache:
         cache = OntologyTurnLruCache()
         request.app.state._ontology_turn_cache = cache
     return cache
+
+
+async def resolve_concept_embeddings_cached(
+    cache: OntologyTurnLruCache,
+    emb_key: str,
+    embedding_port: EmbeddingPort,
+    resolved_snap: Any,
+) -> dict[str, list[float]] | None:
+    """Return cached or freshly embedded vectors for active snapshot concepts."""
+    active_concepts = [
+        c for c in resolved_snap.concepts_by_term.values() if c.snapshot_branch_status == "ACTIVE"
+    ]
+    if not active_concepts:
+        return None
+    out: dict[str, list[float]] = {}
+    misses: list[tuple[Any, str, str]] = []
+    for concept in active_concepts:
+        text = f"{concept.canonical_term} {' '.join(concept.synonyms)} {concept.definition_text}"
+        text_hash = hash_concept_embedding_text(text)
+        vec = cache.get_concept_emb(emb_key, concept.concept_key, text_hash)
+        if vec is not None:
+            out[concept.concept_key] = vec
+        else:
+            misses.append((concept, text, text_hash))
+    if misses:
+        vecs = await embedding_port.embed([item[1] for item in misses])
+        if len(vecs) != len(misses):
+            return None
+        for (concept, _text, text_hash), vec in zip(misses, vecs, strict=True):
+            vec_list = list(vec)
+            cache.set_concept_emb(emb_key, concept.concept_key, text_hash, vec_list)
+            out[concept.concept_key] = vec_list
+    return out

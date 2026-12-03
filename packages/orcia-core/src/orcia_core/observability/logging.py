@@ -44,6 +44,7 @@ _UNIFIED_THIRD_PARTY_LOGGERS: tuple[str, ...] = (
     "dbos",
     "sqlalchemy",
 )
+_QUIET_SQL_LOGGERS: tuple[str, ...] = ("sqlalchemy.engine.Engine", "sqlalchemy.pool")
 _LOGGING_CONFIGURED = False
 
 
@@ -131,8 +132,10 @@ def configure_logging(
             or existing_name.startswith(("orcia.", "uvicorn", "dramatiq", "dbos", "sqlalchemy"))
         ):
             existing_obj.disabled = False
-            if existing_name not in _UNIFIED_THIRD_PARTY_LOGGERS and existing_name.startswith(
-                ("uvicorn.", "dramatiq.", "dbos.", "sqlalchemy.")
+            if (
+                existing_name not in _UNIFIED_THIRD_PARTY_LOGGERS
+                and existing_name not in _QUIET_SQL_LOGGERS
+                and existing_name.startswith(("uvicorn.", "dramatiq.", "dbos.", "sqlalchemy."))
             ):
                 existing_obj.setLevel(logging.NOTSET)
 
@@ -142,6 +145,12 @@ def configure_logging(
         third_party_logger.handlers = [handler]
         third_party_logger.setLevel(resolved_level)
         third_party_logger.propagate = False
+
+    sql_echo_level = logging.DEBUG if resolved_level <= logging.DEBUG else logging.WARNING
+    for sql_logger_name in _QUIET_SQL_LOGGERS:
+        sql_logger = logging.getLogger(sql_logger_name)
+        sql_logger.disabled = False
+        sql_logger.setLevel(sql_echo_level)
 
     _LOGGING_CONFIGURED = True
 
