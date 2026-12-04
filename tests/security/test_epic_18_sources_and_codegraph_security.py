@@ -328,12 +328,19 @@ async def test_zero_canary_secret_in_provider_http_error_log(
 ) -> None:
     import logging
 
-    provider = GitNexusMcpHttpProvider(
-        endpoint="http://127.0.0.1:59999/unreachable",
-        internal_token=CANARY_SECRET,
-    )
-    with caplog.at_level(logging.WARNING):
-        result = await provider._post_tool_call("test_tool", {"query": "foo"})
+    import httpx
+
+    def _raise_connect_error(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError("Connection refused", request=request)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(_raise_connect_error)) as client:
+        provider = GitNexusMcpHttpProvider(
+            endpoint="http://127.0.0.1:59999/unreachable",
+            http_client=client,
+            internal_token=CANARY_SECRET,
+        )
+        with caplog.at_level(logging.WARNING):
+            result = await provider._post_tool_call("test_tool", {"query": "foo"})
 
     assert result.get("status") == "unavailable"
     for record in caplog.records:

@@ -38,8 +38,10 @@ class HardenedCtx:
 
 async def build_hardened_ctx(monkeypatch: pytest.MonkeyPatch) -> HardenedCtx:
     """Initialize app with isolated tenants `ws_a` (STANDARD) & `ws_b` (CONFIDENTIAL_RESTRICTED)."""
+    monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("ORCIA_ENABLE_PG_SESSION_MAKER", raising=False)
     for k, v in (
-        ("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1"),
         ("ORCIA_USE_CASSETTE_LLM", "true"),
         ("ORCIA_JWT_SIGNING_SECRET", "sec-32-1-jwt-secret-key-0001"),
         ("ORCIA_JIRA_WEBHOOK_SECRET", JIRA_WH_SECRET),

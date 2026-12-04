@@ -1,0 +1,190 @@
+"""Deterministic tests for the fast-suite socket guard and PG18 leak prevention."""
+
+from __future__ import annotations
+
+import asyncio
+import hashlib
+import socket
+import uuid
+from typing import Any
+
+import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from tests._fast_suite_socket_guard import (
+    FastSuiteNetworkBlockedError,
+    fast_suite_socket_guard,
+    is_fast_suite_guarded,
+)
+
+from orcia_api.dependencies.core_and_lifespan import initialize_app_services
+from orcia_api.main import create_app
+from orcia_core.bootstrap._internal.sql_datasource_freshness import (
+    get_datasource_webhook_context_from_postgres18,
+    record_webhook_delivery_and_outbox,
+    update_datasource_freshness_state,
+)
+from orcia_core.permissions import OrgUnitNode, UserIdentity, WorkspaceEntity
+
+
+def test_fast_suite_blocks_pg18_and_outbound_tcp_sockets() -> None:
+    """Attempting TCP connect or connect_ex to PG18 or external hosts must fail fast."""
+    with pytest.raises(FastSuiteNetworkBlockedError, match=r"127\.0\.0\.1:5433"):
+        socket.create_connection(("127.0.0.1", 5433), timeout=0.1)
+
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        with pytest.raises(FastSuiteNetworkBlockedError, match=r"127\.0\.0\.1:5433"):
+            sock.connect_ex(("127.0.0.1", 5433))
+    finally:
+        sock.close()
+
+    with pytest.raises(FastSuiteNetworkBlockedError, match=r"93\.184\.216\.34:443"):
+        socket.create_connection(("93.184.216.34", 443), timeout=0.1)
+
+
+def test_fast_suite_allows_socketpair_asyncio_and_fastapi_testclient() -> None:
+    """socket.socketpair(), asyncio loops, and in-process FastAPI TestClient must work."""
+    left, right = socket.socketpair()
+    try:
+        left.sendall(b"ping")
+        assert right.recv(4) == b"ping"
+    finally:
+        left.close()
+        right.close()
+
+    async def _echo() -> str:
+        await asyncio.sleep(0)
+        return "ok"
+
+    assert asyncio.run(_echo()) == "ok"
+
+    mini_app = FastAPI()
+
+    @mini_app.get("/healthz")
+    def _health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    with TestClient(mini_app) as client:
+        resp = client.get("/healthz")
+    assert resp.status_code == 200
+    assert resp.json() == {"status": "ok"}
+
+
+@pytest.mark.parametrize(
+    ("node_path", "markers", "expected"),
+    [
+        ("tests/unit/test_example.py", set(), True),
+        ("tests/security/test_routes_scope_and_observer_hardening.py", set(), True),
+        ("tests/integration/api/test_routes_scope_hardening_postgres18.py", set(), False),
+        ("tests/unit/test_example.py", {"integration"}, False),
+        ("tests/unit/test_example.py", {"pg18"}, False),
+        ("tests/unit/test_example.py", {"e2e"}, False),
+        ("tests/unit/test_example.py", {"perf"}, False),
+        ("tests/contract/test_openapi.py", {"contract_fuzz"}, False),
+    ],
+)
+def test_is_fast_suite_guarded_respects_paths_and_markers(
+    node_path: str,
+    markers: set[str],
+    expected: bool,
+) -> None:
+    """Guard must cover fast suites while excluding integration paths and non-fast markers."""
+    assert is_fast_suite_guarded(node_path, markers) is expected
+
+
+def test_allow_local_socket_still_blocks_infra_ports_and_external_hosts() -> None:
+    """Even with allow_local_socket=True, PG18/Redis ports and external hosts stay blocked."""
+    with fast_suite_socket_guard(nodeid="unit::local", allow_local_socket=True):
+        for port in (5433, 6379):
+            with pytest.raises(FastSuiteNetworkBlockedError, match=f"127\\.0\\.0\\.1:{port}"):
+                socket.create_connection(("127.0.0.1", port), timeout=0.1)
+        with pytest.raises(FastSuiteNetworkBlockedError, match=r"93\.184\.216\.34:443"):
+            socket.create_connection(("93.184.216.34", 443), timeout=0.1)
+
+
+@pytest.mark.asyncio
+async def test_sql_datasource_freshness_helpers_fail_closed_when_engine_is_none() -> None:
+    """Null engine must fail closed cleanly without attempting a DB connection."""
+    ds_id = str(uuid.uuid4())
+    assert await get_datasource_webhook_context_from_postgres18(None, datasource_id=ds_id) is None
+    assert (
+        await record_webhook_delivery_and_outbox(
+            None,
+            delivery_id=str(uuid.uuid4()),
+            workspace_id=str(uuid.uuid4()),
+            datasource_id=ds_id,
+            delivery_key="deliv-1",
+            provider_event="push",
+            remote_fingerprint_sha256="a" * 64,
+            reconcile_outcome="DELTA_SYNC_REQUIRED",
+            outbox_event=None,
+        )
+        is False
+    )
+    await update_datasource_freshness_state(
+        None,
+        datasource_id=ds_id,
+        freshness_status="SYNCED",
+    )
+
+
+def test_datasource_webhooks_do_not_initialize_db_engine_without_pg_config(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Datasource webhook & staleness routes must not poison app.state.db_engine in fast runs."""
+    monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("ORCIA_ENABLE_PG_SESSION_MAKER", raising=False)
+    monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "hermetic-test-jwt-secret-0001")
+
+    app = create_app()
+    initialize_app_services(app)
+    auth = app.state.auth_service
+    ou_id = "0192c4e0-0000-7000-8000-000000000101"
+    ws_id = "0192c4e0-0000-7000-8000-000000000201"
+    auth.evaluator.replace_org_units(
+        (OrgUnitNode(id=ou_id, slug="global", name="Global", unit_type="ENTERPRISE"),)
+    )
+    auth.evaluator.upsert_workspace(
+        WorkspaceEntity(id=ws_id, slug="ws-hermetic", name="WS Hermetic", owner_org_unit_id=ou_id)
+    )
+    admin = UserIdentity(
+        id="0195f321-0000-7000-8000-000000000901",
+        email="adm-hermetic@sec.test",
+        display_name="PLATFORM_ADMIN",
+        auth_mode="LOCAL",
+        human_profile_archetype="PLATFORM_ADMIN",
+        platform_role="PLATFORM_ADMIN",
+        primary_org_unit_id=ou_id,
+        roles=("PLATFORM_ADMIN",),
+    )
+    auth.register_user(admin)
+    token = auth.jwt_manager.issue_token_pair(
+        user_id=admin.id,
+        email=admin.email,
+        role=admin.platform_role,
+        org_unit_id=admin.primary_org_unit_id,
+        archetype=admin.human_profile_archetype,
+        auth_mode=admin.auth_mode,
+    ).access_token
+
+    sig = hashlib.sha256(b"{}").hexdigest()
+    with TestClient(app) as client:
+        webhook_resp = client.post(
+            f"/api/v1/webhooks/datasources/{uuid.uuid4()}",
+            headers={"X-Orcia-Webhook-Signature": f"sha256={sig}"},
+            json={"delivery_key": "k-1", "remote_fingerprint_sha256": "b" * 64},
+        )
+        assert webhook_resp.status_code == 401
+
+        reconcile_resp = client.post(
+            f"/api/v1/workspaces/{ws_id}/datasources/reconcile-staleness",
+            headers={"Authorization": f"Bearer {token}"},
+        )
+        assert reconcile_resp.status_code == 200
+        payload: dict[str, Any] = reconcile_resp.json()
+        assert payload["evaluated_count"] == 0
+        assert payload["results"] == []
+
+    assert getattr(app.state, "db_engine", None) is None

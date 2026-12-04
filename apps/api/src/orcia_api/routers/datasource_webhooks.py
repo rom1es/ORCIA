@@ -13,7 +13,8 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Header, Path, Query, Request
 
-from orcia_api.dependencies import get_auth_service, get_or_create_shared_db_engine
+from orcia_api.dependencies import get_auth_service
+from orcia_api.dependencies._core_providers import get_configured_db_engine
 from orcia_api.routers._datasource_webhook_helpers import verify_workspace_datasource_webhook
 from orcia_api.routers._finops_auth_guards import enforce_observer_headers_guard
 from orcia_api.routers._finops_scope_guards import sync_evaluator_topology_from_pg
@@ -95,7 +96,7 @@ async def ingest_datasource_webhook(
         )
 
     sig_hdr = x_orcia_webhook_signature or x_hub_signature_256
-    engine = get_or_create_shared_db_engine(request)
+    engine = get_configured_db_engine(request)
     ctx = await verify_workspace_datasource_webhook(
         request,
         engine=engine,
@@ -214,9 +215,11 @@ async def reconcile_workspace_staleness(
         raise ObserverModeReadOnlyError(instance=str(request.url.path))
 
     trace_id = _trace(request)
-    engine = get_or_create_shared_db_engine(request)
-    datasources = await list_workspace_datasources_from_postgres18(
-        engine, workspace_id=workspace_id
+    engine = get_configured_db_engine(request)
+    datasources = (
+        await list_workspace_datasources_from_postgres18(engine, workspace_id=workspace_id)
+        if engine is not None
+        else []
     )
     now = datetime.now(UTC)
     results: list[ReconcileWorkspaceStalenessItem] = []

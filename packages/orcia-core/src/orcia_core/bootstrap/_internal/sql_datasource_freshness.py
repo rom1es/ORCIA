@@ -48,11 +48,13 @@ class DatasourceWebhookContext:
 
 
 async def get_datasource_webhook_context_from_postgres18(
-    engine: AsyncEngine,
+    engine: AsyncEngine | None,
     *,
     datasource_id: str,
 ) -> DatasourceWebhookContext | None:
     """Fetch webhook verification context for a workspace datasource."""
+    if engine is None:
+        return None
     try:
         ds_uuid = UUID(datasource_id.strip())
     except (ValueError, AttributeError):
@@ -108,7 +110,7 @@ async def get_datasource_webhook_context_from_postgres18(
 
 
 async def record_webhook_delivery_and_outbox(
-    engine: AsyncEngine,
+    engine: AsyncEngine | None,
     *,
     delivery_id: str,
     workspace_id: str,
@@ -125,6 +127,8 @@ async def record_webhook_delivery_and_outbox(
         True if delivery was newly inserted.
         False if delivery_key was already processed (idempotent no-op).
     """
+    if engine is None:
+        return False
     insert_delivery_sql = sa.text(
         """
         INSERT INTO datasource_webhook_deliveries (
@@ -195,7 +199,7 @@ async def record_webhook_delivery_and_outbox(
 
 
 async def update_datasource_freshness_state(
-    engine: AsyncEngine,
+    engine: AsyncEngine | None,
     *,
     datasource_id: str,
     freshness_status: str | None = None,
@@ -207,6 +211,8 @@ async def update_datasource_freshness_state(
     codegraph_last_indexed_at: datetime | None = None,
 ) -> None:
     """Update freshness and codegraph governance attributes in PostgreSQL 18."""
+    if engine is None:
+        return
     clauses: list[str] = []
     params: dict[str, Any] = {"datasource_id": datasource_id}
 

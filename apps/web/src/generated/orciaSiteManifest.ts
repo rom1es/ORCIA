@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 46,
-    "techLeadReportsCount": 301,
+    "techLeadReportsCount": 302,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -560,6 +560,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-04",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-04-fix-test-hermeticity-defects-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — P0 Test Hermeticity: Fast-Suite Socket Isolation, Vitest Worker Caps & Unstaged Deletion Resilience"
+    },
     {
       "date": "2026-12-04",
       "phaseOrStory": "Ad-hoc",

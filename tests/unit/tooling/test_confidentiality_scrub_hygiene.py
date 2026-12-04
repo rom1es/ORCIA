@@ -17,28 +17,47 @@ FORBIDDEN_TOKENS = (
 FORBIDDEN_RE = re.compile("|".join(re.escape(tok) for tok in FORBIDDEN_TOKENS), re.IGNORECASE)
 
 
-def _tracked_files() -> list[str]:
-    out = subprocess.check_output(["git", "ls-files", "-z"], cwd=REPO_ROOT)
-    return [p.decode("utf-8", errors="surrogateescape") for p in out.split(b"\x00") if p]
+def _tracked_files(repo_root: Path = REPO_ROOT, *, existing_only: bool = False) -> list[str]:
+    out = subprocess.check_output(["git", "ls-files", "-z"], cwd=repo_root)
+    paths = [p.decode("utf-8", errors="surrogateescape") for p in out.split(b"\x00") if p]
+    if existing_only:
+        return [rel for rel in paths if (repo_root / rel).is_file()]
+    return paths
 
 
-def test_tracked_filenames_contain_zero_forbidden_legacy_tokens() -> None:
-    """Every tracked filename in git must be free of legacy confidential tokens."""
-    violations = [rel for rel in _tracked_files() if FORBIDDEN_RE.search(rel)]
-    assert violations == [], f"Forbidden token in tracked filenames: {violations[:20]}"
+def find_forbidden_filename_violations(repo_root: Path = REPO_ROOT) -> list[str]:
+    """Return tracked existing filenames matching any legacy confidential token."""
+    return [
+        rel for rel in _tracked_files(repo_root, existing_only=True) if FORBIDDEN_RE.search(rel)
+    ]
 
 
-def test_tracked_text_files_contain_zero_forbidden_legacy_tokens() -> None:
-    """Every tracked text file must contain zero matches for legacy confidential tokens."""
+def find_forbidden_content_violations(repo_root: Path = REPO_ROOT) -> list[str]:
+    """Return `<rel>:<lineno>` hits in existing tracked text files."""
     violations: list[str] = []
-    for rel in _tracked_files():
-        raw = (REPO_ROOT / rel).read_bytes()
+    for rel in _tracked_files(repo_root, existing_only=True):
+        target = repo_root / rel
+        if not target.is_file():
+            continue
+        raw = target.read_bytes()
         if b"\x00" in raw:
             continue
         text = raw.decode("utf-8", errors="ignore")
         for lineno, line in enumerate(text.splitlines(), 1):
             if FORBIDDEN_RE.search(line):
                 violations.append(f"{rel}:{lineno}")
+    return violations
+
+
+def test_tracked_filenames_contain_zero_forbidden_legacy_tokens() -> None:
+    """Every tracked filename in git must be free of legacy confidential tokens."""
+    violations = find_forbidden_filename_violations(REPO_ROOT)
+    assert violations == [], f"Forbidden token in tracked filenames: {violations[:20]}"
+
+
+def test_tracked_text_files_contain_zero_forbidden_legacy_tokens() -> None:
+    """Every tracked text file must contain zero matches for legacy confidential tokens."""
+    violations = find_forbidden_content_violations(REPO_ROOT)
     assert violations == [], f"Forbidden token hits ({len(violations)}): {violations[:20]}"
 
 
@@ -47,3 +66,61 @@ def test_generic_french_my_account_ui_label_is_preserved() -> None:
     labels_path = REPO_ROOT / "apps/web/src/i18n/locales/shell_and_search_labels_fr.ts"
     content = labels_path.read_text(encoding="utf-8")
     assert 'myAccountLabel: "Mon Compte"' in content
+
+
+def _init_git_repo_with_files(repo_root: Path, files: dict[str, str]) -> None:
+    subprocess.run(["git", "init"], cwd=repo_root, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "config", "user.email", "test@orcia.local"],
+        cwd=repo_root,
+        check=True,
+        capture_output=True,
+    )
+    subprocess.run(
+        ["git", "config", "user.name", "ORCIA Test"],
+        cwd=repo_root,
+        check=True,
+        capture_output=True,
+    )
+    for rel, content in files.items():
+        target = repo_root / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo_root, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "commit", "-m", "initial"],
+        cwd=repo_root,
+        check=True,
+        capture_output=True,
+    )
+
+
+def test_confidentiality_scrub_skips_unstaged_deleted_tracked_files(tmp_path: Path) -> None:
+    """Unstaged deleted tracked files must not raise FileNotFoundError."""
+    _init_git_repo_with_files(
+        tmp_path,
+        {
+            "src/keep.ts": "export const ok = true;\n",
+            "src/LegacyFlatRouteShims.tsx": "export const legacy = 1;\n",
+        },
+    )
+    (tmp_path / "src/LegacyFlatRouteShims.tsx").unlink()
+
+    assert find_forbidden_filename_violations(tmp_path) == []
+    assert find_forbidden_content_violations(tmp_path) == []
+
+
+def test_confidentiality_scrub_still_detects_violation_in_remaining_tracked_file(
+    tmp_path: Path,
+) -> None:
+    """Unstaged deletions must not mask confidentiality violations in remaining tracked files."""
+    _init_git_repo_with_files(
+        tmp_path,
+        {
+            "deleted.txt": "clean file\n",
+            "remaining.txt": f"leak={FORBIDDEN_TOKENS[0]}\n",
+        },
+    )
+    (tmp_path / "deleted.txt").unlink()
+
+    assert find_forbidden_content_violations(tmp_path) == ["remaining.txt:1"]

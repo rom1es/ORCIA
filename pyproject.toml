@@ -265,6 +265,7 @@ markers = [
     "perf: latency and SLA benchmarks excluded from fast runs and coverage",
     "contract_fuzz: slow Schemathesis OpenAPI property fuzzing excluded from default fast runs",
     "story: story traceability tag for domain-named tests",
+    "allow_local_socket: allow ephemeral loopback TCP sockets on non-infra ports in fast-suite tests",
 ]
 
 [tool.coverage.run]

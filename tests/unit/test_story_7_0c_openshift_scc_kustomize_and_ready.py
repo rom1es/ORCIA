@@ -68,6 +68,7 @@ def test_ready_probes_respond_under_100ms_without_sql_and_handle_uninitialized(
     assert err["trace_id"] == trace_id
 
 
+@pytest.mark.allow_local_socket
 @pytest.mark.asyncio
 async def test_sandbox_daemon_http_auth_tmp_isolation_and_roles_cli(
     tmp_path: pathlib.Path,
