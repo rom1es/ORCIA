@@ -145,9 +145,7 @@ async def test_story_9_2_postgres18_exclusive_users_table_lock_under_concurrency
             first_admin_initialized=True,
             first_admin_email=persisted_admin.email,
             first_admin_display_name=persisted_admin.display_name,
-            org_units=[
-                {"id": "org-1", "name": "BU Paiements", "slug": "bu-pay", "level": "BU"}
-            ],
+            org_units=[{"id": "org-1", "name": "BU Paiements", "slug": "bu-pay", "level": "BU"}],
             rbac_grants=[{"id": "grant-1", "subjectId": "Chef1", "verb": "read"}],
             llm_tiers=[
                 {
@@ -168,9 +166,7 @@ async def test_story_9_2_postgres18_exclusive_users_table_lock_under_concurrency
                     "lifecyclePhase": "BUILD",
                 }
             ],
-            datasources=[
-                {"id": "ds-1", "alias": "git-sepa", "scheme": "git", "uri": "git://sepa"}
-            ],
+            datasources=[{"id": "ds-1", "alias": "git-sepa", "scheme": "git", "uri": "git://sepa"}],
             packs=[{"packKey": "orcia-pack-sdlc", "version": "1.0.0", "status": "PUBLISHED"}],
             workflows=[{"workflowKey": "wf-sepa", "title": "Audit SEPA", "version": "1.0.0"}],
             runs=[{"runId": "run-1", "title": "Run SEPA", "status": "RUNNING"}],
@@ -178,9 +174,7 @@ async def test_story_9_2_postgres18_exclusive_users_table_lock_under_concurrency
             ontology_concepts=[{"conceptKey": "sepa-1", "canonicalTerm": "MandatSEPA"}],
             audit_events=[{"id": "evt-1", "eventType": "WorkspaceCreated", "summary": "ok"}],
         )
-        await save_platform_setup_state_to_postgres18(
-            engine, snapshot_in, orcia_env="production"
-        )
+        await save_platform_setup_state_to_postgres18(engine, snapshot_in, orcia_env="production")
         loaded_snap = await load_platform_setup_state_from_postgres18(
             engine, orcia_env="production"
         )

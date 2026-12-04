@@ -67,9 +67,7 @@ def _extract_docstring_node(node: ast.AST) -> ast.Constant | None:
     return None
 
 
-def _scan_python_literals(
-    src: str, rel: str, *, tree: ast.AST | None = None
-) -> tuple[int, int]:
+def _scan_python_literals(src: str, rel: str, *, tree: ast.AST | None = None) -> tuple[int, int]:
     parsed = tree if tree is not None else ast.parse(src, filename=rel)
     docstring_ids: set[int] = set()
     prompt_count, french_count = 0, 0
@@ -117,12 +115,43 @@ def _find_french_in_python_comments(
     return issues
 
 
+def _extract_ts_comment_segments(line: str) -> list[str]:
+    stripped = line.lstrip()
+    if stripped.startswith("*"):
+        return [stripped]
+    segments: list[str] = []
+    in_quote: str | None = None
+    i = 0
+    while i < len(line):
+        ch = line[i]
+        if in_quote is not None:
+            i += 2 if ch == "\\" else 1
+            if ch != "\\" and ch == in_quote:
+                in_quote = None
+        elif ch in ('"', "'", "`"):
+            in_quote = ch
+            i += 1
+        elif line.startswith("//", i):
+            segments.append(line[i:])
+            break
+        elif line.startswith("/*", i):
+            end = line.find("*/", i + 2)
+            segments.append(line[i:] if end == -1 else line[i : end + 2])
+            if end == -1:
+                break
+            i = end + 2
+        else:
+            i += 1
+    return segments
+
+
 def _find_french_in_ts_comments(added_lines: list[tuple[int, str]]) -> list[str]:
     issues: list[str] = []
     for ln, line in added_lines:
-        stripped = line.strip()
-        if stripped.startswith(("//", "/*", "*")) and _has_french_prose(stripped):
-            issues.append(f"L{ln} ts-comment: {stripped[:60]}")
+        for seg in _extract_ts_comment_segments(line):
+            if _has_french_prose(seg):
+                issues.append(f"L{ln} ts-comment: {seg.strip()[:60]}")
+                break
     return issues
 
 
@@ -262,6 +291,13 @@ def test_english_only_comments_and_docstrings_on_diff_against_main() -> None:
     en_py = '# Verify input payload\ndef f():\n    """Return normalized string."""\n    pass\n'
     assert _find_french_in_python_comments(fr_py)
     assert _find_french_in_ts_comments([(1, "// Vérifie l'état utilisateur")])
+    assert _find_french_in_ts_comments([(2, "await expect(x).toBeVisible(); // Vérifie l'état")])
+    url_lines = [
+        (3, 'const u = "https://example.fr/vérifie"; // Verify URL'),
+        (4, "const s = 'https://example.fr/vérifie'; // Verify single"),
+        (5, "const t = `https://example.fr/vérifie`; // Verify template"),
+    ]
+    assert _find_french_in_ts_comments(url_lines) == []
     assert _find_french_in_python_comments(en_py) == []
 
     base_ref = _resolve_base_ref()

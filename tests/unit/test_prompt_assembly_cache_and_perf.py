@@ -279,9 +279,7 @@ async def test_load_ontology_governance_service_pg_single_conn(
         await ont_mod.load_ontology_governance_service_pg(eng_missing)  # type: ignore[arg-type]
     ).concepts == ()
 
-    conn_pop = _ConnStub(
-        [_SeqRowsResult(rows=(("c1",),)), _SeqRowsResult(), _SeqRowsResult()]
-    )
+    conn_pop = _ConnStub([_SeqRowsResult(rows=(("c1",),)), _SeqRowsResult(), _SeqRowsResult()])
     concept = OntologyConceptEntity(
         id="c1",
         concept_key="c-1",

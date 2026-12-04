@@ -6,7 +6,7 @@ import json
 from contextlib import asynccontextmanager
 from dataclasses import dataclass
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
 import pytest
@@ -302,7 +302,9 @@ async def test_dependencies_and_pending_runs_edge_branches(
         raise RuntimeError("pg down")
         yield
 
-    strict_store = SqlWorkflowV2RunsStore(session_maker=_broken_session_ctx, strict_sql=True)
+    strict_store = SqlWorkflowV2RunsStore(
+        session_maker=cast(Any, _broken_session_ctx), strict_sql=True
+    )
     with pytest.raises(RuntimeError, match="pg down"):
         await strict_store.upsert_run(
             run_id="r-fail",

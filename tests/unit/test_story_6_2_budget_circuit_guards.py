@@ -197,11 +197,13 @@ def _install_budget_queries(
 
     monkeypatch.setattr(bg_mod, "fetch_run_finops_state_sql", _fetch_run)
     if scope_budgets is not None:
+
         async def _list_scopes(*_a: Any, **_kw: Any) -> list[Any]:
             return scope_budgets
 
         monkeypatch.setattr(bg_mod, "list_scope_budgets_sql", _list_scopes)
     if monthly_spend is not None:
+
         async def _fetch_monthly(*_a: Any, **_kw: Any) -> dict[str, Any]:
             return monthly_spend
 

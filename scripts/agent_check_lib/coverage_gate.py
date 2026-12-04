@@ -369,9 +369,12 @@ def evaluate_tier1_coverage_xml(
     enforce_domains: frozenset[str] = frozenset(),
     target_percent: float = TIER1_TARGET_BRANCH_PERCENT,
     ratchet_floors: dict[str, tuple[float, str]] | None = None,
+    fail_on_missing: bool = False,
 ) -> tuple[int, str]:
     """Report Tier-1 per-module branch coverage; fail on `enforce_domains` floor violations."""
     if not xml_path.is_file():
+        if fail_on_missing:
+            return 1, f"[tier1-coverage] failed: missing coverage XML at {xml_path}"
         return 0, f"[tier1-coverage] skipped: missing coverage XML at {xml_path}"
 
     active_floors = TIER1_MODULE_RATCHET_FLOORS if ratchet_floors is None else ratchet_floors
@@ -507,6 +510,11 @@ def main(argv: list[str] | None = None) -> int:
         default=TIER1_TARGET_BRANCH_PERCENT,
         help="Minimum branch coverage percent (default: 80.0).",
     )
+    parser.add_argument(
+        "--fail-on-missing",
+        action="store_true",
+        help="Exit non-zero if the coverage XML file does not exist.",
+    )
     args = parser.parse_args(argv)
     enforced = (
         frozenset(args.enforce_domain)
@@ -514,7 +522,10 @@ def main(argv: list[str] | None = None) -> int:
         else (TIER1_ENFORCED_DOMAINS if args.mode == "enforce" else frozenset())
     )
     rc, report = evaluate_tier1_coverage_xml(
-        args.xml, enforce_domains=enforced, target_percent=args.target
+        args.xml,
+        enforce_domains=enforced,
+        target_percent=args.target,
+        fail_on_missing=bool(args.fail_on_missing),
     )
     print(report)
     return rc

@@ -182,3 +182,72 @@ def test_lint_tests_cli_flags_on_mini_repo(tmp_path: Path, monkeypatch: pytest.M
     rc_strict, _ = run_ratchet(repo, ratchet, strict=True, diff_text="")
     assert rc_strict == 1
     assert lint_tests_main(["--ratchet-file", str(ratchet)]) in (0, 1)
+
+
+def _single_file_diff(rel_path: str, body_lines: list[str]) -> str:
+    return "\n".join(
+        [
+            f"diff --git a/{rel_path} b/{rel_path}",
+            f"--- a/{rel_path}",
+            f"+++ b/{rel_path}",
+            "@@ -10,1 +10,0 @@",
+            *body_lines,
+        ]
+    )
+
+
+@pytest.mark.parametrize(
+    ("rel_path", "removed_line"),
+    [
+        ("apps/web/e2e/sample.spec.ts", "    await expect(locator).toBeVisible()"),
+        ("apps/web/e2e/sample.spec.ts", "    await expect.soft(loc).toHaveText('x')"),
+        ("apps/web/e2e/sample.spec.ts", "    await expect.poll(() => n).toBeGreaterThan(0)"),
+        ("apps/web/e2e/sample.spec.ts", "    expect.soft(x).toBe(1)"),
+        ("apps/web/e2e/sample.spec.ts", "    expect.poll(() => n).toBe(1)"),
+        ("apps/web/e2e/sample.spec.ts", "    return expect(x).toBe(1)"),
+        ("apps/web/e2e/sample.spec.ts", "    return await expect(loc).toBeVisible()"),
+        ("apps/web/e2e/sample.spec.ts", "    return expect.soft(x).toBe(1)"),
+        ("apps/web/e2e/sample.spec.ts", "    return expect.poll(() => n).toBe(1)"),
+        ("tests/unit/test_existing.py", "    with pytest.raises(ValueError):"),
+        ("tests/unit/test_existing.py", "    with pytest.warns(UserWarning):"),
+        ("tests/unit/test_existing.py", "    pytest.raises(ValueError)"),
+        ("tests/unit/test_existing.py", "    pytest.warns(UserWarning)"),
+    ],
+)
+def test_removed_assertions_catches_playwright_async_and_pytest_guards(
+    rel_path: str, removed_line: str
+) -> None:
+    diff_text = _single_file_diff(rel_path, [f"-{removed_line}"])
+    violations = check_removed_assertions(diff_text, redundancy_audit_allowlist=set())
+    assert len(violations) == 1
+    assert rel_path in violations[0]
+
+
+def test_removed_assertions_allows_playwright_refactor_replacement() -> None:
+    diff_text = _single_file_diff(
+        "apps/web/e2e/sample.spec.ts",
+        [
+            "-    await expect(loc).toBeVisible()",
+            "+    await expect.poll(() => ok).toBe(true)",
+        ],
+    )
+    assert check_removed_assertions(diff_text, redundancy_audit_allowlist=set()) == []
+
+
+@pytest.mark.parametrize(
+    ("rel_path", "removed_line"),
+    [
+        ("apps/web/e2e/sample.spec.ts", "    // await expect(x).toBe(1)"),
+        ("apps/web/e2e/sample.spec.ts", "    /* expect(x).toBe(1) */"),
+        ("apps/web/e2e/sample.spec.ts", "    * expect(x).toBe(1)"),
+        ("tests/unit/test_existing.py", "    # assert x == 1"),
+        ("tests/unit/test_existing.py", "    # with pytest.raises(ValueError):"),
+        ("apps/web/e2e/sample.spec.ts", "    const expected = expectValue()"),
+        ("apps/web/e2e/sample.spec.ts", "    expectHelper(x)"),
+    ],
+)
+def test_removed_assertions_ignores_comments_and_non_assertions(
+    rel_path: str, removed_line: str
+) -> None:
+    diff_text = _single_file_diff(rel_path, [f"-{removed_line}"])
+    assert check_removed_assertions(diff_text, redundancy_audit_allowlist=set()) == []

@@ -414,9 +414,7 @@ async def test_execute_change_password_fallback_to_refresh_cookie(
     monkeypatch.setattr(
         _auth_pg_helpers, "load_local_auth_candidate_from_postgres18", _load_candidate
     )
-    monkeypatch.setattr(
-        _auth_password_helpers, "update_user_password_on_postgres18", _noop_update
-    )
+    monkeypatch.setattr(_auth_password_helpers, "update_user_password_on_postgres18", _noop_update)
     res = await execute_change_password(
         request=req,
         current_password=current_pwd,

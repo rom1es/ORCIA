@@ -330,11 +330,15 @@ async def test_destructive_delete_routes_entity_tx_and_personal_sync_pg18(
         assert await ensure_user_personal_workspace_from_pg(engine, lead_u, evaluator=ev)  # type: ignore[arg-type]
         assert await ensure_user_personal_workspace_from_pg(engine, missing_u) is None  # type: ignore[arg-type]
         assert await ensure_email_personal_workspace_from_pg(
-            engine, email="LeadA@orcia.test", display_name="Lead A"  # type: ignore[arg-type]
+            engine,
+            email="LeadA@orcia.test",
+            display_name="Lead A",  # type: ignore[arg-type]
         )
         assert (
             await ensure_email_personal_workspace_from_pg(
-                engine, email="nobody@orcia.test", display_name="Nobody"  # type: ignore[arg-type]
+                engine,
+                email="nobody@orcia.test",
+                display_name="Nobody",  # type: ignore[arg-type]
             )
             is None
         )

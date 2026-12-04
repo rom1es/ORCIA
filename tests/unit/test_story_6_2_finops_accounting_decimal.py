@@ -190,16 +190,19 @@ def _install_finops_query_stubs(
     monkeypatch.setattr(fa_mod, "list_workflow_baselines_sql", _empty_list)
 
     if budget is not None:
+
         async def _upsert_budget(*_a: Any, **_kw: Any) -> Any:
             return budget
 
         monkeypatch.setattr(fa_mod, "upsert_scope_budget_sql", _upsert_budget)
     if baseline is not None:
+
         async def _upsert_baseline(*_a: Any, **_kw: Any) -> Any:
             return baseline
 
         monkeypatch.setattr(fa_mod, "upsert_workflow_baseline_sql", _upsert_baseline)
     if override is not None:
+
         async def _insert_override(*_a: Any, **_kw: Any) -> Any:
             return override
 

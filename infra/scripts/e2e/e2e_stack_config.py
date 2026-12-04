@@ -84,18 +84,27 @@ def build_api_env(
     return env
 
 
+def resolve_state_file(env: Mapping[str, str] | None = None) -> Path:
+    """Resolve the E2E stack state file path from `ORCIA_E2E_STATE_FILE` or default."""
+    source = os.environ if env is None else env
+    raw = source.get("ORCIA_E2E_STATE_FILE", "").strip()
+    if not raw:
+        return STATE_FILE
+    candidate = Path(raw).expanduser()
+    return candidate if candidate.is_absolute() else (REPO_ROOT / candidate)
+
+
 def write_state(path: Path, *, database_url: str, redis_url: str, api_port: int) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {"database_url": database_url, "redis_url": redis_url, "api_port": api_port}
     path.write_text(json.dumps(payload), encoding="utf-8")
 
 
-def read_state(path: Path = STATE_FILE) -> dict[str, Any]:
-    if not path.is_file():
-        raise FileNotFoundError(
-            f"État de la pile E2E absent ({path}) : lancer e2e_stack.py d'abord."
-        )
-    state: dict[str, Any] = json.loads(path.read_text(encoding="utf-8"))
+def read_state(path: Path | None = None) -> dict[str, Any]:
+    target = resolve_state_file() if path is None else path
+    if not target.is_file():
+        raise FileNotFoundError(f"Missing E2E stack state ({target}): run e2e_stack.py first.")
+    state: dict[str, Any] = json.loads(target.read_text(encoding="utf-8"))
     return state
 
 

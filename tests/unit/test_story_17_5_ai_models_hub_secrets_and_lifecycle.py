@@ -82,8 +82,7 @@ def test_ssrf_guard_entrypoint_wiring() -> None:
         validate_safe_llm_endpoint_url("http://169.254.169.254/latest/meta-data")
     assert exc_info.value.error_code == "ERR_UNSAFE_LLM_ENDPOINT_URL"
     assert (
-        validate_safe_llm_endpoint_url("https://api.openai.com/v1")
-        == "https://api.openai.com/v1"
+        validate_safe_llm_endpoint_url("https://api.openai.com/v1") == "https://api.openai.com/v1"
     )
 
 

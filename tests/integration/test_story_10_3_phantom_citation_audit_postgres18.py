@@ -199,8 +199,7 @@ async def test_story_10_3_citations_and_phantom_audit_postgres18(
                 (
                     await conn.execute(
                         sa.text(
-                            "SELECT COUNT(*) FROM domain_events_outbox "
-                            "WHERE aggregate_id = :agg_id"
+                            "SELECT COUNT(*) FROM domain_events_outbox WHERE aggregate_id = :agg_id"
                         ),
                         {"agg_id": ws_id},
                     )

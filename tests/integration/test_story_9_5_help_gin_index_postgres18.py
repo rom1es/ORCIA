@@ -175,8 +175,7 @@ async def test_story_9_5_alembic_0023_gin_index_and_help_article_upsert_postgres
             )
             assert r_res.status_code == 200, r_res.text
             assert (
-                r_res.json()["active_article"]["resource_id"]
-                == "help-pack-sdlc-spaces-sources-fr"
+                r_res.json()["active_article"]["resource_id"] == "help-pack-sdlc-spaces-sources-fr"
             )
 
         async with engine.connect() as conn:

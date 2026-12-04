@@ -94,3 +94,30 @@ def test_state_roundtrip(tmp_path: Path) -> None:
 def test_read_state_missing_file_is_explicit(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError, match="e2e_stack"):
         _load().read_state(tmp_path / "absent.json")
+
+
+def test_resolve_state_file_defaults_and_honors_env_override(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    mod = _load()
+    assert mod.resolve_state_file({}) == mod.STATE_FILE
+    assert mod.resolve_state_file({"ORCIA_E2E_STATE_FILE": "   "}) == mod.STATE_FILE
+
+    abs_state = tmp_path / "custom-shard-state.json"
+    assert mod.resolve_state_file({"ORCIA_E2E_STATE_FILE": str(abs_state)}) == abs_state
+
+    rel_state = ".orcia-run/e2e-stack-state-shard-2.json"
+    assert mod.resolve_state_file({"ORCIA_E2E_STATE_FILE": rel_state}) == (
+        mod.REPO_ROOT / rel_state
+    )
+
+    mod.write_state(
+        abs_state,
+        database_url=PG_URL,
+        redis_url="redis://127.0.0.1:49322/0",
+        api_port=8102,
+    )
+    monkeypatch.setenv("ORCIA_E2E_STATE_FILE", str(abs_state))
+    loaded = mod.read_state()
+    assert loaded["api_port"] == 8102
+    assert loaded["database_url"] == PG_URL

@@ -32,6 +32,7 @@ from e2e_stack_config import (  # noqa: E402
     REPO_ROOT,
     is_isolated_e2e_database_url,
     read_state,
+    resolve_state_file,
 )
 
 for _rel_pkg in ("packages/orcia-kernel/src", "packages/orcia-core/src"):
@@ -243,7 +244,9 @@ def reset_day0_environment(
 ) -> dict[str, Any]:
     """Réinitialise la base `orcia_e2e`, Redis 7.4 et les caches mémoire de l'API E2E."""
     resolved_state: Mapping[str, Any] = (
-        state if state is not None else (read_state() if database_url is None else {})
+        state
+        if state is not None
+        else (read_state(resolve_state_file()) if database_url is None else {})
     )
 
     db_url = str(

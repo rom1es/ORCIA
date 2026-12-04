@@ -7,7 +7,13 @@ import re
 import subprocess
 from pathlib import Path
 
-ASSERT_LINE_RE = re.compile(r"^\s*(?:assert\b|expect\s*\()")
+ASSERT_LINE_RE = re.compile(
+    r"^\s*(?:"
+    r"assert\b"
+    r"|(?:with\s+)?pytest\.(?:raises|warns)\s*\("
+    r"|(?:return\s+)?(?:await\s+)?expect(?:\.(?:soft|poll))?\s*\("
+    r")"
+)
 TEST_FILE_PATTERNS = ("tests/", "/__tests__/", "/e2e/")
 
 ROUTE_GUARD_TOKENS: tuple[str, ...] = (

@@ -4,8 +4,10 @@
 from __future__ import annotations
 
 import argparse
+import json
 import sys
 from pathlib import Path
+from typing import Any
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
@@ -14,6 +16,8 @@ if str(_REPO_ROOT) not in sys.path:
 from scripts.agent_check_lib.budgets import run_stage_budget  # noqa: E402
 from scripts.agent_check_lib.changes import normalize_file_args  # noqa: E402
 from scripts.agent_check_lib.env import resolve_toolchain_env  # noqa: E402
+from scripts.agent_check_lib.gate_runner import run_deterministic_gates  # noqa: E402
+from scripts.agent_check_lib.playwright_shards import run_playwright_shards  # noqa: E402
 from scripts.agent_check_lib.stages import run_with_bounce  # noqa: E402
 
 
@@ -21,12 +25,13 @@ def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="agent_check.py",
         description=(
-            "ORCIA token-first staged check runner (static | impact | full | all | fuzz | budget)."
+            "ORCIA token-first staged check runner "
+            "(static | impact | full | all | fuzz | budget | gate | e2e-shards)."
         ),
     )
     parser.add_argument(
         "stage",
-        choices=("static", "impact", "full", "all", "fuzz", "budget"),
+        choices=("static", "impact", "full", "all", "fuzz", "budget", "gate", "e2e-shards"),
         help="Execution stage to run.",
     )
     parser.add_argument(
@@ -56,7 +61,71 @@ def _build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Also verify raw `--no-cov` wall-time and per-unit-test `<= 1.0 s` budgets.",
     )
+    parser.add_argument(
+        "--profile",
+        choices=("post-worker", "post-fixer", "pre-merge"),
+        default="post-worker",
+        help="Deterministic gate profile when `stage == gate`.",
+    )
+    parser.add_argument(
+        "--worker-finish",
+        type=Path,
+        default=None,
+        help="Optional worker finish JSON path for contradiction telemetry.",
+    )
+    parser.add_argument(
+        "--verdict-out",
+        type=Path,
+        default=None,
+        help="Output path for deterministic gate verdict JSON.",
+    )
+    parser.add_argument(
+        "--coverage-xml",
+        type=Path,
+        default=None,
+        help="Cobertura coverage XML path for `pre-merge` gate enforcement.",
+    )
+    parser.add_argument(
+        "--timeout-s",
+        type=int,
+        default=120,
+        help="Per-check timeout in seconds for `gate` execution.",
+    )
+    parser.add_argument(
+        "--spec-scope",
+        nargs="+",
+        default=None,
+        help="Optional Playwright spec files, directories, or globs for `e2e-shards`.",
+    )
+    parser.add_argument(
+        "--shards",
+        type=int,
+        default=4,
+        help="Number of Playwright shards for `e2e-shards`.",
+    )
+    parser.add_argument(
+        "--concurrency",
+        type=int,
+        default=1,
+        help="Maximum concurrent Playwright shards for `e2e-shards`.",
+    )
+    parser.add_argument(
+        "--shard-timeout-s",
+        type=int,
+        default=600,
+        help="Per-shard hard timeout in seconds for `e2e-shards`.",
+    )
     return parser
+
+
+def _load_worker_finish(path: Path | None) -> dict[str, Any] | None:
+    if path is None or not path.is_file():
+        return None
+    try:
+        parsed = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return None
+    return parsed if isinstance(parsed, dict) else None
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -69,7 +138,40 @@ def main(argv: list[str] | None = None) -> int:
     env_info = resolve_toolchain_env(_REPO_ROOT)
     if args.stage == "budget":
         return run_stage_budget(env_info)
+    if args.stage == "e2e-shards":
+        sh_verdict = run_playwright_shards(
+            env_info,
+            scopes=args.spec_scope,
+            shard_count=args.shards,
+            concurrency=args.concurrency,
+            shard_timeout_s=args.shard_timeout_s,
+            verdict_path=args.verdict_out,
+        )
+        sh_status = "PASS" if sh_verdict.passed else "FAIL"
+        print(
+            f"{sh_status} [e2e-shards]: "
+            f"{len(sh_verdict.executed_specs)}/{len(sh_verdict.expected_specs)} specs "
+            f"across {sh_verdict.shard_count} shard(s) -> {sh_verdict.verdict_path}"
+        )
+        return 0 if sh_verdict.passed else 1
     touched = normalize_file_args(env_info.repo_root, args.files)
+    if args.stage == "gate":
+        verdict = run_deterministic_gates(
+            env_info,
+            profile=args.profile,
+            touched_files=touched,
+            worker_finish=_load_worker_finish(args.worker_finish),
+            verdict_path=args.verdict_out,
+            coverage_xml_path=args.coverage_xml,
+            timeout_s=args.timeout_s,
+        )
+        status = "PASS" if verdict.passed else "FAIL"
+        print(
+            f"{status} [gate:{verdict.profile}]: "
+            f"{sum(1 for c in verdict.checks if c.passed)}/{len(verdict.checks)} checks -> "
+            f"{verdict.verdict_path}"
+        )
+        return 0 if verdict.passed else 1
     rc = run_with_bounce(
         env_info,
         stage=args.stage,

@@ -70,22 +70,30 @@ async def _inspect_26_4a_schema(pg_url: str) -> tuple[set[str], set[str], str]:
     try:
         async with engine.connect() as conn:
             tbl_rows = (
-                await conn.execute(
-                    sa.text(
-                        "SELECT table_name FROM information_schema.tables "
-                        "WHERE table_schema = 'public'"
+                (
+                    await conn.execute(
+                        sa.text(
+                            "SELECT table_name FROM information_schema.tables "
+                            "WHERE table_schema = 'public'"
+                        )
                     )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             idx_rows = (
-                await conn.execute(
-                    sa.text(
-                        "SELECT indexname FROM pg_indexes "
-                        "WHERE schemaname = 'public' "
-                        "AND tablename = 'workspace_llm_tier_mappings'"
+                (
+                    await conn.execute(
+                        sa.text(
+                            "SELECT indexname FROM pg_indexes "
+                            "WHERE schemaname = 'public' "
+                            "AND tablename = 'workspace_llm_tier_mappings'"
+                        )
                     )
                 )
-            ).scalars().all()
+                .scalars()
+                .all()
+            )
             check_def = (
                 await conn.execute(
                     sa.text(

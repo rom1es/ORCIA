@@ -8,6 +8,7 @@ from pathlib import Path
 
 from scripts.agent_check_lib.changes import hash_file_bytes
 from scripts.agent_check_lib.env import ToolchainEnv
+from scripts.agent_check_lib.gate_runner import should_trigger_site_check
 from scripts.agent_check_lib.runner_exec import CommandResult, run_cmd
 
 TS_PACKAGE_FILTERS: tuple[tuple[str, str], ...] = (
@@ -26,7 +27,6 @@ def resolve_mypy_targets(repo_root: Path, touched_files: list[str]) -> list[str]
         return [
             p
             for p in (
-                "packages/orcia-kernel",
                 "packages/orcia-core",
                 "packages/orcia-connectors",
                 "apps/api",
@@ -36,7 +36,6 @@ def resolve_mypy_targets(repo_root: Path, touched_files: list[str]) -> list[str]
         ]
     targets: set[str] = set()
     pkg_roots = (
-        "packages/orcia-kernel",
         "packages/orcia-core",
         "packages/orcia-connectors",
         "apps/api",
@@ -76,6 +75,17 @@ def resolve_ts_packages(repo_root: Path, touched_files: list[str], *, force_all:
         ):
             selected.append(pkg_name)
     return selected
+
+
+def _has_root_package_script(repo_root: Path, script_name: str) -> bool:
+    pkg_json = repo_root / "package.json"
+    if not pkg_json.is_file():
+        return False
+    try:
+        scripts = json.loads(pkg_json.read_text(encoding="utf-8")).get("scripts", {})
+    except (OSError, json.JSONDecodeError):
+        return False
+    return isinstance(scripts, dict) and script_name in scripts
 
 
 def build_static_gates(
@@ -140,6 +150,9 @@ def build_static_gates(
                 [str(env_info.python_bin), SPINE_SCRIPT_REL, "--workspace", SPINE_WORKSPACE_REL],
             )
         )
+
+    if should_trigger_site_check(touched_files) and _has_root_package_script(root, "site:check"):
+        gates.append(("site-check", [env_info.pnpm_bin, "site:check"]))
 
     existing_touched = [f for f in touched_files if (root / f).is_file()]
     if existing_touched:

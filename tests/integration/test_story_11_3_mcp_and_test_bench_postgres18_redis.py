@@ -76,8 +76,7 @@ async def test_story_11_3_mcp_and_test_bench_pg18_redis(
                     "ev_id": ev_id,
                     "ws_id": ws_id,
                     "payload": (
-                        '{"actor_type":"MCP_IDE_CLIENT",'
-                        '"history_badge":"💻 Appelé via MCP (IDE)"}'
+                        '{"actor_type":"MCP_IDE_CLIENT","history_badge":"💻 Appelé via MCP (IDE)"}'
                     ),
                 },
             )

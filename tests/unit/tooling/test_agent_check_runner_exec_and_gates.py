@@ -216,3 +216,31 @@ def test_static_gates_mypy_ts_spine_secrets_and_autofix(tmp_path: Path) -> None:
     assert warnings == []
 
     assert autofix_touched_python(env_info, [], {}) == []
+
+
+def test_build_static_gates_conditional_site_check(tmp_path: Path) -> None:
+    (tmp_path / "package.json").write_text(
+        json.dumps({"scripts": {"site:check": "echo ok"}}), encoding="utf-8"
+    )
+    env_info = _env_for(tmp_path)
+
+    gates_route, _ = build_static_gates(
+        env_info,
+        touched_files=["apps/web/src/routes/login.tsx"],
+        no_skip=False,
+    )
+    assert ("site-check", ["pnpm", "site:check"]) in gates_route
+
+    gates_cap, _ = build_static_gates(
+        env_info,
+        touched_files=["docs/product/capabilities.yaml"],
+        no_skip=False,
+    )
+    assert ("site-check", ["pnpm", "site:check"]) in gates_cap
+
+    gates_unrelated, _ = build_static_gates(
+        env_info,
+        touched_files=["apps/web/src/App.tsx"],
+        no_skip=False,
+    )
+    assert all(name != "site-check" for name, _ in gates_unrelated)

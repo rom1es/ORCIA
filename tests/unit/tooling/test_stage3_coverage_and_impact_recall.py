@@ -258,10 +258,7 @@ def test_coverage_gate_tier1_hard_enforcement_and_module_ratchet_floors(
     assert len(TIER1_WAVE1_HARDENED_MODULES) == 18
     assert not (TIER1_WAVE1_HARDENED_MODULES & set(TIER1_MODULE_RATCHET_FLOORS.keys()))
     assert "orcia_api/routers/_iam_accounts_audit.py" not in TIER1_MODULE_RATCHET_FLOORS
-    assert (
-        "orcia_core/bootstrap/_internal/sql_iam_accounts.py"
-        not in TIER1_MODULE_RATCHET_FLOORS
-    )
+    assert "orcia_core/bootstrap/_internal/sql_iam_accounts.py" not in TIER1_MODULE_RATCHET_FLOORS
     assert (
         TIER1_MODULE_RATCHET_FLOORS["orcia_core/orchestration/assistant_folders_and_sharing.py"][1]
         == "post-33.3"
@@ -313,8 +310,7 @@ def test_coverage_gate_tier1_hard_enforcement_and_module_ratchet_floors(
     assert "gap to 80.0%" in rep_pass
     assert "[RATCHET:pending-hardening] orcia_api/routers/_auth_passthrough_routes.py" in rep_pass
     assert (
-        "[RATCHET:post-33.3] orcia_core/orchestration/assistant_folders_and_sharing.py"
-        in rep_pass
+        "[RATCHET:post-33.3] orcia_core/orchestration/assistant_folders_and_sharing.py" in rep_pass
     )
 
     # 3. Unhardened ratcheted module dropping below its floor fails enforcement.

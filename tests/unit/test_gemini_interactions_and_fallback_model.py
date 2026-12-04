@@ -514,7 +514,10 @@ async def test_resolve_configured_llm_endpoint_sources_and_ai_helpers(
         assert got_rec.id == "map-1" and got_key == expected_key
 
     _, got_env_hub = await ai_helpers.resolve_mapping_decrypted_key(
-        _make_ai_request(), "map-1", fake_auth, fake_hub  # type: ignore[arg-type]
+        _make_ai_request(),
+        "map-1",
+        fake_auth,
+        fake_hub,  # type: ignore[arg-type]
     )
     assert got_env_hub == "env-secret-123"
     os.environ.pop("ORCIA_TEST_ENV_API_KEY", None)

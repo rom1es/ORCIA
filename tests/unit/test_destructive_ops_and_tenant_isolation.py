@@ -200,15 +200,18 @@ def test_broker_access_channel_urls_locales_and_registry(monkeypatch: pytest.Mon
     custom = _CustomAccessChannel()
     monkeypatch.setattr(connector_ports, "_ACCESS_REQUEST_CHANNEL", custom)
     assert resolve_active_access_request_channel() is custom
-    assert build_prefilled_jira_request_url(
-        "https://snow.internal",
-        target_uri="git://x",
-        required_role="DEV",
-        approver_team="t",
-        requester_email="a@b.c",
-        step_key="k1",
-        execution_identity="a@b.c",
-    ) == "https://snow.internal?uri=git://x&role=DEV&step=k1"
+    assert (
+        build_prefilled_jira_request_url(
+            "https://snow.internal",
+            target_uri="git://x",
+            required_role="DEV",
+            approver_team="t",
+            requester_email="a@b.c",
+            step_key="k1",
+            execution_identity="a@b.c",
+        )
+        == "https://snow.internal?uri=git://x&role=DEV&step=k1"
+    )
 
 
 def test_hierarchical_rbac_grants_conditions_revocation_and_lockout() -> None:
@@ -283,11 +286,14 @@ def test_hierarchical_rbac_grants_conditions_revocation_and_lockout() -> None:
         scope_path="org/bu-1/ws-1",
         context={"resource_kind": "WORKFLOW", "env": "staging"},
     ) == {"execute"}
-    assert svc.resolve_effective_verbs(
-        user=contrib,
-        scope_path="org/bu-1/ws-1",
-        context={"resource_kind": "WORKFLOW", "env": "prod"},
-    ) == set()
+    assert (
+        svc.resolve_effective_verbs(
+            user=contrib,
+            scope_path="org/bu-1/ws-1",
+            context={"resource_kind": "WORKFLOW", "env": "prod"},
+        )
+        == set()
+    )
     assert svc.resolve_effective_verbs(
         user=contrib,
         scope_path="org/bu-1/ws-1",
@@ -603,26 +609,30 @@ async def test_delete_routes_entity_tx_and_personal_sync_unit_guards(
     )
 
     assert (
+        await ensure_email_personal_workspace_from_pg(None, email="a@orcia.test", display_name="A")
+        is None
+    )
+    assert (
         await ensure_email_personal_workspace_from_pg(
-            None, email="a@orcia.test", display_name="A"
+            object(),
+            email="   ",
+            display_name="A",  # type: ignore[arg-type]
         )
         is None
     )
     assert (
         await ensure_email_personal_workspace_from_pg(
-            object(), email="   ", display_name="A"  # type: ignore[arg-type]
+            _AsyncBeginStub(),
+            email="a@orcia.test",
+            display_name="A",  # type: ignore[arg-type]
         )
         is None
     )
     assert (
         await ensure_email_personal_workspace_from_pg(
-            _AsyncBeginStub(), email="a@orcia.test", display_name="A"  # type: ignore[arg-type]
-        )
-        is None
-    )
-    assert (
-        await ensure_email_personal_workspace_from_pg(
-            _BrokenBeginStub(), email="a@orcia.test", display_name="A"  # type: ignore[arg-type]
+            _BrokenBeginStub(),
+            email="a@orcia.test",
+            display_name="A",  # type: ignore[arg-type]
         )
         is None
     )

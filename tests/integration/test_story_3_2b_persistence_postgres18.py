@@ -67,9 +67,7 @@ async def test_story_3_2b_sql_persistence_dbos_crash_recovery_rag_rrf_and_otel(
         ):
             mod = _load_script_module(f"bf_3_2b_{idx}", script)
             fn_name = next(
-                name
-                for name in dir(mod)
-                if name.startswith(("verify_database_", "backfill_"))
+                name for name in dir(mod) if name.startswith(("verify_database_", "backfill_"))
             )
             await getattr(mod, fn_name)(setup_engine, apply_changes=True)
     finally:
@@ -92,9 +90,7 @@ async def test_story_3_2b_sql_persistence_dbos_crash_recovery_rag_rrf_and_otel(
     async with engine.uow.session_scope() as s:
         wf_def_id = str(
             (
-                await s.execute(
-                    sa.text("SELECT id::text FROM workflow_definitions LIMIT 1;")
-                )
+                await s.execute(sa.text("SELECT id::text FROM workflow_definitions LIMIT 1;"))
             ).scalar_one()
         )
     run_id = new_uuid7_str()
@@ -200,9 +196,7 @@ async def test_story_3_2b_sql_persistence_dbos_crash_recovery_rag_rrf_and_otel(
 
         # 6. Verify OpenTelemetry SQL spans carry the W3C trace_id
         assert len(otel_instrumenter.recorded_spans) > 0
-        assert any(
-            s.trace_id == trace_ctx.trace_id for s in otel_instrumenter.recorded_spans
-        )
+        assert any(s.trace_id == trace_ctx.trace_id for s in otel_instrumenter.recorded_spans)
         assert all(len(s.trace_id) == 32 for s in otel_instrumenter.recorded_spans)
     finally:
         await engine_restarted.shutdown()

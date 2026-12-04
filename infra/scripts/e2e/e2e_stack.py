@@ -21,9 +21,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from e2e_stack_config import (  # noqa: E402
     E2E_DB_NAME,
     REPO_ROOT,
-    STATE_FILE,
     build_api_env,
     process_env,
+    resolve_state_file,
     write_state,
 )
 from testcontainers.core.wait_strategies import LogMessageWaitStrategy  # noqa: E402
@@ -51,6 +51,7 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Pile E2E ORCIA isolée.")
     parser.add_argument("--api-port", type=int, default=8100)
     args = parser.parse_args(argv)
+    state_file = resolve_state_file()
 
     stop = threading.Event()
     for sig in (signal.SIGTERM, signal.SIGINT):
@@ -93,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
             check=True,
         )
         write_state(
-            STATE_FILE, database_url=database_url, redis_url=redis_url, api_port=args.api_port
+            state_file, database_url=database_url, redis_url=redis_url, api_port=args.api_port
         )
 
         _log(f"démarrage FastAPI sur 127.0.0.1:{args.api_port} (cassette LLM, base {E2E_DB_NAME})")
@@ -133,7 +134,7 @@ def main(argv: list[str] | None = None) -> int:
                 container.stop()
             except Exception as exc:  # teardown best-effort : on journalise sans masquer
                 _log(f"arrêt conteneur en échec : {exc}")
-        STATE_FILE.unlink(missing_ok=True)
+        state_file.unlink(missing_ok=True)
 
 
 if __name__ == "__main__":

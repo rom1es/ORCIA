@@ -12,6 +12,7 @@ from scripts.agent_check_lib.env import load_pyproject_pythonpath
 
 DEFAULT_ALWAYS_RUN_AUDITS: tuple[str, ...] = (
     "tests/unit/test_integration_no_manual_app_state_audit.py",
+    "tests/unit/test_i18n_backend_catalog_and_english_dev_audit.py",
     "tests/unit/test_capabilities_registry.py",
     "tests/unit/test_e2e_stack_config.py",
     "tests/unit/test_e2e_sql_coverage_audit.py",

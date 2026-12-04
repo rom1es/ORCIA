@@ -41,7 +41,7 @@ jobs:
           .venv/bin/ruff format --check .
 
       - name: Mypy strict
-        run: .venv/bin/mypy --strict packages/orcia-kernel packages/orcia-core packages/orcia-connectors apps/api apps/worker
+        run: .venv/bin/mypy --strict packages/orcia-core packages/orcia-connectors apps/api apps/worker
 
       - name: Import-Linter (AD-19)
         run: .venv/bin/lint-imports

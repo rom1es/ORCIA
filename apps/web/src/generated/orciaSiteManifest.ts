@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-03",
+  "lastSyncedDate": "2026-12-04",
   "stats": {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 142,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 46,
-    "techLeadReportsCount": 300,
+    "techLeadReportsCount": 301,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -560,6 +560,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-04",
+      "phaseOrStory": "Ad-hoc",
+      "reportFile": "2026-12-04-fix-false-security-gates-tech-lead-report.md",
+      "domain": "General",
+      "summary": "Tech Lead Report — P0 Reliable Gates: Closing Four \"False Sense of Security\" Gate Failures"
+    },
     {
       "date": "2026-12-03",
       "phaseOrStory": "Ad-hoc",

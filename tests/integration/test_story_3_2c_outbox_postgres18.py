@@ -78,9 +78,7 @@ async def test_story_3_2c_transactional_outbox_crash_recovery_and_zero_duplicate
         ):
             mod = _load_script_module(f"bf_3_2c_{idx}", script)
             fn_name = next(
-                name
-                for name in dir(mod)
-                if name.startswith(("verify_database_", "backfill_"))
+                name for name in dir(mod) if name.startswith(("verify_database_", "backfill_"))
             )
             await getattr(mod, fn_name)(setup_engine, apply_changes=True)
     finally:
@@ -98,9 +96,7 @@ async def test_story_3_2c_transactional_outbox_crash_recovery_and_zero_duplicate
     async with uow_writer.session_scope() as s:
         wf_def_id = str(
             (
-                await s.execute(
-                    sa.text("SELECT id::text FROM workflow_definitions LIMIT 1;")
-                )
+                await s.execute(sa.text("SELECT id::text FROM workflow_definitions LIMIT 1;"))
             ).scalar_one()
         )
     run_id = new_uuid7_str()

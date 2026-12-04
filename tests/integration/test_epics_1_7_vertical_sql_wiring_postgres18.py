@@ -66,9 +66,7 @@ async def test_epics_1_7_vertical_http_to_postgres18_persistence_and_outbox_rela
         ):
             mod = _load_script_module(f"bf_ep17_{idx}", script)
             fn_name = next(
-                name
-                for name in dir(mod)
-                if name.startswith(("verify_database_", "backfill_"))
+                name for name in dir(mod) if name.startswith(("verify_database_", "backfill_"))
             )
             await getattr(mod, fn_name)(setup_engine, apply_changes=True)
 
@@ -161,17 +159,14 @@ async def test_epics_1_7_vertical_http_to_postgres18_persistence_and_outbox_rela
         async with uow.session_scope() as session:
             run_count = (
                 await session.execute(
-                    sa.text(
-                        "SELECT count(*) FROM workflow_runs WHERE id = CAST(:id AS uuid)"
-                    ),
+                    sa.text("SELECT count(*) FROM workflow_runs WHERE id = CAST(:id AS uuid)"),
                     {"id": run_id},
                 )
             ).scalar_one()
             snap_count = (
                 await session.execute(
                     sa.text(
-                        "SELECT count(*) FROM blackboard_snapshots "
-                        "WHERE run_id = CAST(:id AS uuid)"
+                        "SELECT count(*) FROM blackboard_snapshots WHERE run_id = CAST(:id AS uuid)"
                     ),
                     {"id": run_id},
                 )

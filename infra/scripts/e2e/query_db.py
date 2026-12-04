@@ -17,7 +17,7 @@ from typing import Any
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from e2e_stack_config import STATE_FILE, is_isolated_e2e_database_url, read_state  # noqa: E402
+from e2e_stack_config import is_isolated_e2e_database_url, read_state, resolve_state_file  # noqa: E402
 from sqlalchemy import text  # noqa: E402
 from sqlalchemy.ext.asyncio import create_async_engine  # noqa: E402
 
@@ -152,13 +152,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Exécuteur SQL lecture seule E2E (orcia_e2e).")
     parser.add_argument("--sql", required=True, help="Requête SELECT ou WITH à exécuter.")
     parser.add_argument("--params", default="{}", help="Paramètres nommés au format JSON dict.")
-    parser.add_argument("--state-file", type=Path, default=STATE_FILE)
+    parser.add_argument("--state-file", type=Path, default=None)
     args = parser.parse_args(argv)
     try:
         raw_params = json.loads(args.params)
         if not isinstance(raw_params, dict):
             raise ValueError("--params doit être un objet JSON.")
-        state = read_state(args.state_file)
+        state = read_state(args.state_file if args.state_file is not None else resolve_state_file())
         rows = asyncio.run(
             execute_readonly_query(str(state.get("database_url", "")), args.sql, raw_params)
         )
