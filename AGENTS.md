@@ -9,7 +9,7 @@ Hybrid TS (pnpm/Turborepo, Vite/TanStack Router, React, Tailwind) + Python (uv: 
 
 - **[R-CORE-01]** Use `.venv/bin/*` (`python`, `pytest`, `ruff`, `mypy`, `alembic`, `lint-imports`); never global/system tools.
 - **[R-CORE-02]** Strict TDD, scoped `AD-17` (impacted layers; explicit `N/A`), executable `diff-cover >=80%` + Tier-1 targets, zero padding (extend canonical matrices; no `*_cov.py`/no-assertion/mock-only tests), vertical wiring (`web->api-client->api->core->PG18`).
-- **[R-CORE-03]** Never mock PG18/Redis in integration (`SharedIntegrationTopology` + `DeterministicCassetteLLM`, `$0`); never use `pytest --cov` with `testcontainers` (`coverage run --parallel-mode` + `--no-cov` in Stage 3/CI; never trace `@pytest.mark.perf`).
+- **[R-CORE-03]** Never mock PG18/Redis in integration (`SharedIntegrationTopology` + `DeterministicCassetteLLM`, `$0`); keep fast unit suites (`L1a`) socket/DB-hermetic; never use `pytest --cov` with `testcontainers` (`coverage run --parallel-mode` + `--no-cov` in Stage 3/CI; never trace `@pytest.mark.perf`).
 - **[R-CORE-04]** Modular DAG (`lint-imports`): `orcia_kernel<-orcia_core<-orcia_connectors<-orcia_api/orcia_worker`; no cycles, cross-domain `_internal`, or SDKs in kernel/domain/ports; DTOs in `orcia_api/schemas/`, errors in `<domain>/errors.py`, Composition Root DI, `InMemory*` in `tests/unit/fakes/`, side effects via `domain_events_outbox`.
 - **[R-CORE-06]** No deps outside `ARCHITECTURE-SPINE.md` without updating it (`lint_spine.py` = `0`).
 - **[R-CORE-07]** No orphan `TODO`/`FIXME`; every `TODO(key)` cites an active story or `action_items` in `sprint-status.yaml`.
@@ -20,7 +20,7 @@ Hybrid TS (pnpm/Turborepo, Vite/TanStack Router, React, Tailwind) + Python (uv: 
 ## Read Discipline
 
 - **[R-READ-01]** Read by symbol or bounded lines (`<=150` L if `>200` L); never re-read unchanged context.
-- **[R-READ-02]** Never full-read `packages/api-client/src/generated/`, `openapi.json`, lockfiles, `epics.md`, `architecture.md`, `docs/testing-strategy.md`, `tech-lead-reports/README.md`, or `docs/implementation-artifacts/archive/sprint-status-epics-01-32-archive.yaml`.
+- **[R-READ-02]** Never full-read `apps/web/dist/`, `packages/api-client/src/generated/`, `openapi.json`, lockfiles, `epics.md`, `architecture.md`, `docs/testing-strategy.md`, `tech-lead-reports/README.md`, or `docs/implementation-artifacts/archive/sprint-status-epics-01-32-archive.yaml`.
 - **[R-READ-03]** Check `tests/README.md` before searching `tests/`.
 - **[R-READ-04]** On edited files, `grep -n` + bounded read target symbols before editing.
 
@@ -34,4 +34,4 @@ Hybrid TS (pnpm/Turborepo, Vite/TanStack Router, React, Tailwind) + Python (uv: 
 
 ## On-Demand Playbooks
 
-Load only your role/layer: `docs/agent-playbooks/{coder,fixer,verifier,architect,orchestrator}.md`, `layers/{backend,frontend}.md`.
+Load only your role/layer: `docs/agent-playbooks/{GOVERNANCE-SSOT,orchestrator,coder,fixer,architect}.md`, `layers/{backend,frontend}.md`.

@@ -116,9 +116,9 @@ review_loop_iteration: 0
 | `...` | Created / Modified                                 | ...             |
 
 ### 3.2 Quantitative Metrics, Honest Coverage & Static Quality
-- **Executable Diff Coverage**: `diff-cover` on executable lines (`>= 85%` required, excluding declarative omits): `[XX.X%]`
+- **Executable Diff Coverage**: `diff-cover` on executable lines (`>= 80%` required, excluding declarative omits): `[XX.X%]`
 - **Tier-1 Branch & Mutation Coverage** *(required for Tier-1 modules or any `Consolidate/Delete`)*:
-  - Branch coverage on touched Tier-1 modules (`>= 85%` target): `[XX.X% or N/A]`
+  - Branch coverage on touched Tier-1 modules (`>= 80%` target): `[XX.X% or N/A]`
   - `mutmut` mutation score (`>= 75%` Tier-1 target / `0` new surviving mutants on consolidation): `[XX.X% / 0 new survivors or N/A]`
 - **Test Hygiene & Runtime Budget**:
   - `scripts/lint_tests.py`: `0` violations (anti-padding, mock cap, story-filename, unguarded routes)

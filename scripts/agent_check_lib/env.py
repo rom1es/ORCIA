@@ -25,9 +25,15 @@ class ToolchainEnv:
     pythonpath: str
 
     def subprocess_env(self) -> dict[str, str]:
-        """Return an environment mapping with resolved PYTHONPATH and venv PATH."""
+        """Return an environment mapping with worktree PYTHONPATH prepended and venv PATH."""
         env = dict(os.environ)
-        env["PYTHONPATH"] = self.pythonpath
+        merged: list[str] = []
+        for raw in (self.pythonpath, env.get("PYTHONPATH", "")):
+            for part in raw.split(os.pathsep):
+                cleaned = part.strip()
+                if cleaned and cleaned not in merged:
+                    merged.append(cleaned)
+        env["PYTHONPATH"] = os.pathsep.join(merged)
         venv_bin = str(self.venv_dir / "bin")
         current_path = env.get("PATH", "")
         env["PATH"] = f"{venv_bin}{os.pathsep}{current_path}" if current_path else venv_bin
@@ -54,21 +60,36 @@ def resolve_repo_root(start: Path | None = None) -> Path:
 
 
 def load_pyproject_pythonpath(repo_root: Path) -> list[Path]:
-    """Read `[tool.pytest.ini_options].pythonpath` from `pyproject.toml`."""
+    """Combine pytest, setuptools, and uv workspace source roots from `pyproject.toml`."""
     pyproject = repo_root / "pyproject.toml"
     if not pyproject.is_file():
         return [repo_root]
     data = tomllib.loads(pyproject.read_text(encoding="utf-8"))
-    raw_paths = (
-        data.get("tool", {}).get("pytest", {}).get("ini_options", {}).get("pythonpath", ["."])
+    tool_tbl = data.get("tool", {})
+    pytest_paths = tool_tbl.get("pytest", {}).get("ini_options", {}).get("pythonpath", [])
+    setuptools_where = (
+        tool_tbl.get("setuptools", {}).get("packages", {}).get("find", {}).get("where", [])
     )
+    uv_members = tool_tbl.get("uv", {}).get("workspace", {}).get("members", [])
+
+    candidates: list[Path] = []
+    for entry in pytest_paths:
+        candidates.append((repo_root / str(entry)).resolve())
+    for entry in setuptools_where:
+        candidates.append((repo_root / str(entry)).resolve())
+    for member in uv_members:
+        member_dir = repo_root / str(member)
+        src_dir = member_dir / "src"
+        if src_dir.is_dir():
+            candidates.append(src_dir.resolve())
+        elif member_dir.is_dir():
+            candidates.append(member_dir.resolve())
+    candidates.append(repo_root.resolve())
+
     resolved: list[Path] = []
-    for entry in raw_paths:
-        target = (repo_root / str(entry)).resolve()
+    for target in candidates:
         if target not in resolved:
             resolved.append(target)
-    if repo_root.resolve() not in resolved:
-        resolved.append(repo_root.resolve())
     return resolved
 
 

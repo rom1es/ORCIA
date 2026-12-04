@@ -67,6 +67,15 @@ def test_build_api_env_isolates_from_dev_dotenv_and_forces_cassette() -> None:
     # secrets non faibles (sinon le démarrage les remplace / refuse)
     assert env["ORCIA_JWT_SIGNING_SECRET"] not in mod.WEAK_E2E_SECRETS
     assert env["ORCIA_PASSTHROUGH_MASTER_KEY"] not in mod.WEAK_E2E_SECRETS
+    assert env["LOG_LEVEL"] == "WARNING"
+
+    env_echo = mod.build_api_env(
+        base_env={"ORCIA_SQL_ECHO": "1"},
+        database_url=PG_URL,
+        redis_url="redis://127.0.0.1:49322/0",
+        api_port=8100,
+    )
+    assert "LOG_LEVEL" not in env_echo
 
 
 def test_build_api_env_refuses_non_isolated_database() -> None:

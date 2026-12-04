@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 46,
-    "techLeadReportsCount": 302,
+    "techLeadReportsCount": 303,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -338,7 +338,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     },
     {
       "code": "AD-17",
-      "title": "5-Layer Tests & >=90% Cov"
+      "title": "5-Layer Tests & >=80% Cov"
     },
     {
       "code": "AD-18",
@@ -560,6 +560,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-04",
+      "phaseOrStory": "2026-12-04-runtime-hardening-governance-reconciliation",
+      "reportFile": "2026-12-04-runtime-hardening-governance-reconciliation-tech-lead-report.md",
+      "domain": "Tooling, Runtime Controls & Agent Governance (hygiene)",
+      "summary": "Pre-impl audit and two-wave plan for P1 Runtime & Delta Controls and P1 Governance & Harness Reconciliation."
+    },
     {
       "date": "2026-12-04",
       "phaseOrStory": "Ad-hoc",

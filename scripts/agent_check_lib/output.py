@@ -8,6 +8,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
+from scripts.agent_check_lib.bounded_exec import (
+    MAX_STDOUT_COLS,
+    MAX_STDOUT_LINES,
+    bound_lines,
+    filter_noise_lines,
+)
+
 MAX_TRACEBACKS = 3
 MAX_TB_LINES = 14
 
@@ -35,7 +42,7 @@ def format_skip_line(stage: str, digest: str) -> str:
 
 
 def _compact_traceback(raw_text: str) -> str:
-    lines = [ln.rstrip() for ln in raw_text.strip().splitlines() if ln.strip()]
+    lines = [ln.rstrip() for ln in filter_noise_lines(raw_text.strip()) if ln.strip()]
     if len(lines) > MAX_TB_LINES:
         lines = [*lines[:4], "...", *lines[-(MAX_TB_LINES - 5) :]]
     return "\n".join(lines)
@@ -116,14 +123,23 @@ def write_stage_log(repo_root: Path, stage: str, content: str) -> Path:
 
 
 def format_failure_digest(digest: FailureDigest) -> str:
-    """Render failure header, every failing ID (one per line), <= 3 tracebacks, and log path."""
+    """Render failure header, failing IDs, <= 3 tracebacks, and log path bounded to <= 80x200."""
     lines: list[str] = [f"FAIL [{digest.stage}]: {digest.summary} in {digest.elapsed_s:.2f}s"]
-    for fid in digest.failing_ids:
-        lines.append(f"  - {fid}")
+    for fid in filter_noise_lines(digest.failing_ids):
+        if fid.strip():
+            lines.append(f"  - {fid}")
     capped_tbs = digest.tracebacks[:MAX_TRACEBACKS]
     total_tb = len(capped_tbs)
     for idx, tb in enumerate(capped_tbs, start=1):
+        cleaned_tb = "\n".join(filter_noise_lines(tb))
+        if not cleaned_tb.strip():
+            continue
         lines.append(f"--- Traceback {idx}/{total_tb} ---")
-        lines.append(tb)
-    lines.append(f"LOG: {digest.log_path.as_posix()}")
-    return "\n".join(lines)
+        lines.extend(cleaned_tb.splitlines())
+    bounded = bound_lines(
+        lines,
+        max_lines=MAX_STDOUT_LINES,
+        max_cols=MAX_STDOUT_COLS,
+        footer_lines=[f"LOG: {digest.log_path.as_posix()}"],
+    )
+    return "\n".join(bounded)

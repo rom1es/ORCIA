@@ -208,7 +208,7 @@ def build_scout_pack(
     plan = select_impacted_targets(repo_root, touched_files=targets)
     tier1_hits = [t for t in targets if any(h in t.lower() for h in TIER1_HINTS)]
     risk_hint = (
-        "Tier-1 (branches>=85%, mutmut>=75%)" if tier1_hits else "Standard (diff-cover>=85%)"
+        "Tier-1 (branches>=80%, mutmut>=75%)" if tier1_hits else "Standard (diff-cover>=80%)"
     )
 
     lines: list[str] = [

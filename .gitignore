@@ -15,6 +15,7 @@ dist/
 build/
 *.egg-info/
 .orcia-run/
+.tmp/
 mutants/
 audit-artifacts/
 

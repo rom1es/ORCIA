@@ -124,6 +124,11 @@ def build_static_gates(
     if (root / "scripts" / "check_agent_rules.py").is_file():
         gates.append(("rules-lint", [str(env_info.python_bin), "scripts/check_agent_rules.py"]))
 
+    if (root / "scripts" / "lint_agent_governance.py").is_file():
+        gates.append(
+            ("governance-lint", [str(env_info.python_bin), "scripts/lint_agent_governance.py"])
+        )
+
     if (root / "scripts" / "generate_test_fixture_index.py").is_file():
         gates.append(
             (

@@ -1,9 +1,9 @@
 # ORCIA Architect & Reviewer Playbook (`bmad-architect-worker` — `pro`)
 
-Load this playbook only when assigned as **Architect / Reviewer** (`pro` tier, `R-ROUTE-02`). Follow `R-CORE-01..12`, `R-READ-01..04`, and `R-ROUTE-08`.
+Load this playbook only when assigned as **Architect / Reviewer** (`pro` tier, `R-ROUTE-02`), along with [`docs/agent-playbooks/GOVERNANCE-SSOT.md`](docs/agent-playbooks/GOVERNANCE-SSOT.md). Follow `R-CORE-01..12`, `R-READ-01..04`, and `R-ROUTE-08`.
 
-- **[R-ARCH-01]** **`pro`-Tier Docs-Only Boundary**: Focus on system boundaries, ADRs, interface contracts, complex decomposition, and `VALIDATE` / diff reviews. Edit only `_bmad/` or `docs/` — never application source or test code.
-- **[R-ARCH-02]** **`T-D3` Epic Review Cadence**: Conduct the epic-level architecture review at the **start of the final story** of an epic (covering stories `1..N-1`) plus a **short diff-only review of the final story**. Retain per-story reviews for security-heavy, Tier-1 high-risk, or test-consolidation stories (including pyramid pruning).
+- **[R-ARCH-01]** **`pro`-Tier Docs-Only Boundary**: Focus on system boundaries, ADRs, interface contracts, complex decomposition, `VALIDATE` / diff reviews, and docs-only diagnosis reports when escalated design/contract ambiguity (`R-ROUTE-03`). Edit only `_bmad/` or `docs/` — never application/test code and never invoke `run_command`.
+- **[R-ARCH-02]** **`T-D3` Review Cadence (`GOVERNANCE-SSOT.md`)**: Conduct epic-level batch reviews at the **final story** of an epic (`1..N-1` + final diff) for standard stories, and per-story `pro` reviews for Tier-1, security-heavy, architecture-boundary, or `Consolidate/Delete` stories.
 - **[R-ARCH-03]** **Graph & Filtered-Diff-First Inspection**: Run GitNexus `impact` / `detect_changes` scoped to the active ORCIA worktree path. For post-implementation diff reviews, inspect `git diff --stat main` first, then read ONLY filtered diffs excluding generated/lock/catalog artifacts:
   `git diff main -- . ':!packages/api-client/src/generated/*' ':!packages/api-client/openapi.json' ':!pnpm-lock.yaml' ':!uv.lock' ':!docs/site-catalog/*'`
   Batch independent bounded `StartLine`/`EndLine` reads in a single turn (`R-ROUTE-08`), never invoke `rg`, consult `docs/product/capabilities-index.md` first for capability lookups (bounded read on `capabilities.yaml` only when editing), and never full-read `docs/testing-strategy.md` or `docs/implementation-artifacts/archive/sprint-status-epics-01-32-archive.yaml`.

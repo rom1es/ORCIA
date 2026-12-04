@@ -10,11 +10,11 @@ persistent_facts = []
 implementation_handoff = """
 Invoke subagent `bmad-dev-worker` (`model: flash`, no prior conversation context) with this prompt:
 
-> Read `{spec_file}` (the story's Tech Lead Report §1–§2) and implement it — frozen §1 and §2 tasks (including the scoped §2.5 Test Delta & Reuse Plan) are the sole source of truth. Load `docs/agent-playbooks/coder.md` and only needed layer playbooks (`docs/agent-playbooks/layers/{backend,frontend}.md`) in bounded line ranges (never full-read `docs/testing-strategy.md`). Write `.agent_check/story_intent.md` (< 500 tokens) strictly for `bmad-fixer-worker`.
+> Read `{spec_file}` (the story's Tech Lead Report §1–§2) and `.agent_check/story_intent.md` (authored by Orchestrator in Phase 0; strictly read-only) and implement the assigned lot — frozen §1 and §2 tasks (including the scoped §2.5 Test Delta & Reuse Plan) are the sole source of truth. Load `docs/agent-playbooks/GOVERNANCE-SSOT.md` and `docs/agent-playbooks/coder.md` plus only needed layer playbooks (`docs/agent-playbooks/layers/{backend,frontend}.md`) in bounded line ranges (never full-read `docs/testing-strategy.md`).
 >
-> Test Sobriety (`R-CODE-08`): skip layers marked `N/A` in §2.5; extend canonical domain matrices before creating files; enforce `<= 5` mocks (`> 10` forbidden), zero per-test `create_app()`, `SharedIntegrationTopology` in L2, and zero coverage-padding (`*_cov.py`, no-assertion, mock-only).
+> Test Sobriety (`R-CODE-08`): skip layers marked `N/A` in §2.5; extend canonical domain matrices before creating files; enforce `GOVERNANCE-SSOT.md` targets (`<= 5` mocks, `> 10` forbidden, zero per-test `create_app()`, `SharedIntegrationTopology` in L2, zero coverage-padding).
 >
-> Fail-Fast rule (`R-ROUTE-03`): if compilation, linter, typechecker, or tests fail twice in a row on the same root cause, stop immediately and return a 3-point diagnostic for `pro` escalation.
+> Fail-Fast rule (`R-ROUTE-03`): if compilation, linter, typechecker, or tests fail twice in a row on the same root cause, stop immediately and return a 3-point diagnostic to the Orchestrator for valid routing per `GOVERNANCE-SSOT.md` (design ambiguity -> `bmad-architect-worker`; runtime/code blockers -> human/parent turn).
 >
-> When done, clean any `.coverage*`/`mutants/` artifacts and report modified file paths, Test Delta (`extended`/`created`/`consolidated`), exact verification commands/results, and open risks.
+> When done, clean any `.coverage*`/`mutants/` artifacts and report modified file paths, Test Delta (`extended`/`created`/`consolidated`), exact verification commands/results, and open risks so the Orchestrator can run `scripts/agent_check.py gate`.
 """

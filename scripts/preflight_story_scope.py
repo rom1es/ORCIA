@@ -1,0 +1,213 @@
+#!/usr/bin/env python3
+"""Preflight story scope sizing & spec path integrity gate."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import re
+from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+_KNOWN_PREFIXES = (
+    "apps/",
+    "packages/",
+    "scripts/",
+    "tests/",
+    "docs/",
+    "infra/",
+    ".agents/",
+    "_bmad/",
+    ".github/",
+    "src/",
+    "lib/",
+)
+_ROOT_FILES = frozenset(
+    {
+        "AGENTS.md",
+        "GEMINI.md",
+        "README.md",
+        "pyproject.toml",
+        "package.json",
+        "pnpm-lock.yaml",
+        "uv.lock",
+        "turbo.json",
+        ".gitignore",
+        ".rgignore",
+        ".secrets.baseline",
+    }
+)
+_MIME_PREFIXES = ("application/", "text/", "image/", "multipart/", "audio/", "video/")
+_BACKTICK_RE = re.compile(r"`([^`]+)`")
+_BARE_PATH_RE = re.compile(r"(?<![A-Za-z0-9_./~$-])([A-Za-z0-9_.\-{}*,/]+/[A-Za-z0-9_.\-{}*,/?]+)")
+_NEW_ANNOT_RE = re.compile(r"\b(?:new|create|created|to\s+create|add|added)\b", re.I)
+_LINE_SUFFIX_RE = re.compile(r"(:\d+(?:-\d+)?|#L\d+(?:-L\d+)?)$")
+_EXT_RE = re.compile(r"\.[A-Za-z0-9]{1,10}$")
+
+
+def expand_braces(pattern: str) -> list[str]:
+    """Recursively expand shell-style `{a,b}` brace groups containing commas."""
+    depth, start, parts, part_start = 0, -1, [], 0
+    for idx, ch in enumerate(pattern):
+        if ch == "{":
+            if depth == 0:
+                start, part_start = idx, idx + 1
+            depth += 1
+        elif ch == "}":
+            depth -= 1
+            if depth == 0 and start != -1:
+                parts.append(pattern[part_start:idx])
+                if len(parts) > 1:
+                    prefix, suffix = pattern[:start], pattern[idx + 1 :]
+                    return [sub for opt in parts for sub in expand_braces(f"{prefix}{opt}{suffix}")]
+                start, parts = -1, []
+        elif ch == "," and depth == 1:
+            parts.append(pattern[part_start:idx])
+            part_start = idx + 1
+    return [pattern]
+
+
+def _normalize_candidate(raw: str) -> str | None:
+    token = _LINE_SUFFIX_RE.sub("", raw.strip().strip("'\"()[]"))
+    if token.startswith("./"):
+        token = token[2:]
+    if not token or any(ch in token for ch in (" ", "\t", "=", "<", ">", "|", ";")):
+        return None
+    if token.startswith(("/", "http://", "https://", "file://", "mailto:", "$", "~", "@", "-")):
+        return None
+    if "->" in token or "=>" in token or "::" in token or token.startswith(_MIME_PREFIXES):
+        return None
+    if token in _ROOT_FILES:
+        return token
+    if "/" not in token:
+        return None
+    if token.endswith("/") or "{" in token or token.startswith(_KNOWN_PREFIXES):
+        return token
+    return token if _EXT_RE.search(token.rsplit("/", 1)[-1]) else None
+
+
+def extract_story_paths(story_text: str) -> tuple[set[str], set[str]]:
+    """Return `(all_expanded_paths, required_existing_paths)` extracted from Markdown."""
+    all_paths: set[str] = set()
+    required_existing: set[str] = set()
+    for line in story_text.splitlines():
+        raw_hits = [m.group(1) for m in _BACKTICK_RE.finditer(line)]
+        masked = _BACKTICK_RE.sub(" ", line)
+        raw_hits.extend(m.group(1).rstrip(".,;:)") for m in _BARE_PATH_RE.finditer(masked))
+        is_new_line = bool(_NEW_ANNOT_RE.search(_BARE_PATH_RE.sub(" ", masked)))
+        for raw_hit in raw_hits:
+            norm = _normalize_candidate(raw_hit)
+            if norm is None:
+                continue
+            for expanded in expand_braces(norm):
+                clean = expanded.strip()
+                if not clean:
+                    continue
+                all_paths.add(clean)
+                if not is_new_line and "*" not in clean and "?" not in clean:
+                    required_existing.add(clean)
+    return all_paths, required_existing
+
+
+def load_impact_json(impact_path: Path) -> set[str]:
+    """Load paths from `--impact-json` (list of paths or dict with files/impacted_files/nodes)."""
+    data = json.loads(impact_path.read_text(encoding="utf-8"))
+    if isinstance(data, list):
+        items: list[object] = data
+    elif isinstance(data, dict):
+        raw = data.get("files") or data.get("impacted_files") or data.get("nodes") or []
+        items = raw if isinstance(raw, list) else []
+    else:
+        raise ValueError("impact JSON must be a list or dict")
+    paths: set[str] = set()
+    for item in items:
+        if isinstance(item, str):
+            val: object = item
+        elif isinstance(item, dict):
+            val = item.get("file") or item.get("path")
+        else:
+            val = None
+        if isinstance(val, str) and val.strip():
+            paths.add(val.strip().lstrip("./"))
+    return paths
+
+
+def _verdict(passed: bool, est: int, missing: list[str], reason: str) -> dict[str, object]:
+    return {"passed": passed, "estimated_files": est, "missing_paths": missing, "reason": reason}
+
+
+def evaluate_story_scope(
+    *,
+    story_path: Path,
+    repo_root: Path,
+    impact_json: Path | None = None,
+    impact_files: list[str] | None = None,
+    max_files: int = 15,
+    allow_oversize: bool = False,
+    reason: str = "",
+) -> dict[str, object]:
+    """Validate spec path existence and scope ceiling, returning structured verdict dict."""
+    if not story_path.is_file():
+        return _verdict(False, 0, [], f"Story file not found: {story_path}")
+    spec_paths, required = extract_story_paths(story_path.read_text(encoding="utf-8"))
+    missing = sorted(p for p in required if not (repo_root / p).exists())
+    merged = set(spec_paths)
+    if impact_json is not None:
+        if not impact_json.is_file():
+            return _verdict(False, len(merged), missing, f"Impact JSON not found: {impact_json}")
+        try:
+            merged.update(load_impact_json(impact_json))
+        except (OSError, json.JSONDecodeError, ValueError) as exc:
+            return _verdict(False, len(merged), missing, f"Invalid --impact-json: {exc}")
+    merged.update(x.strip().lstrip("./") for x in (impact_files or []) if x.strip())
+
+    est, clean_reason = len(merged), reason.strip()
+    if missing:
+        return _verdict(
+            False, est, missing, f"Missing {len(missing)} path(s): {', '.join(missing[:5])}"
+        )
+    if est > max_files:
+        if allow_oversize and clean_reason:
+            return _verdict(
+                True, est, [], f"Oversize override ({est} > {max_files}): {clean_reason}"
+            )
+        return _verdict(
+            False, est, [], f"Scope {est} > {max_files}; pass --allow-oversize --reason"
+        )
+    return _verdict(True, est, [], clean_reason or f"OK ({est} <= {max_files} files)")
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entrypoint emitting compact JSON verdict and exiting 0 if passed else 1."""
+    p = argparse.ArgumentParser(description="Preflight story scope sizing & spec path gate.")
+    p.add_argument("--story", type=Path, required=True, help="Story Markdown path.")
+    p.add_argument("--impact-json", type=Path, default=None, help="Optional impact JSON.")
+    p.add_argument("--impact-files", nargs="+", default=None, help="Additional impacted paths.")
+    p.add_argument("--max-files", type=int, default=15, help="Max files before fail-closed.")
+    p.add_argument("--allow-oversize", action="store_true", help="Allow > max-files w/ reason.")
+    p.add_argument("--reason", default="", help="Override rationale for --allow-oversize.")
+    p.add_argument("--root", type=Path, default=_REPO_ROOT, help="Repository root path.")
+    args = p.parse_args(argv)
+
+    root = args.root.resolve()
+    story = args.story if args.story.is_absolute() else (root / args.story)
+    imp = (
+        None
+        if args.impact_json is None
+        else (args.impact_json if args.impact_json.is_absolute() else (root / args.impact_json))
+    )
+    verdict = evaluate_story_scope(
+        story_path=story,
+        repo_root=root,
+        impact_json=imp,
+        impact_files=args.impact_files,
+        max_files=args.max_files,
+        allow_oversize=bool(args.allow_oversize),
+        reason=args.reason,
+    )
+    print(json.dumps(verdict, separators=(",", ":")))
+    return 0 if bool(verdict["passed"]) else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

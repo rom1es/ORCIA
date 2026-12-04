@@ -361,3 +361,27 @@ def test_ecs_formatter_edge_cases_otel_fallback_and_filter(
     logging_mod._LOGGING_CONFIGURED = False
     ensure_logging_configured(service="worker")
     assert logging_mod._LOGGING_CONFIGURED is True
+
+
+def test_sql_echo_quiet_by_default_and_opt_in_with_orcia_sql_echo(
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify SQL loggers default to WARNING and opt in via ORCIA_SQL_ECHO=1."""
+    monkeypatch.delenv("ORCIA_SQL_ECHO", raising=False)
+    configure_logging(service="api", log_level="INFO")
+    assert logging.getLogger("sqlalchemy.engine.Engine").level == logging.WARNING
+    assert logging.getLogger("sqlalchemy.pool").level == logging.WARNING
+    logging.getLogger("sqlalchemy.engine.Engine").info("noisy select")
+    logging.getLogger("sqlalchemy.pool").info("noisy pool")
+    logging.getLogger("sqlalchemy.engine.Engine").warning("real sql warning")
+    recs = _parse_single_json_lines(capsys.readouterr().out)
+    assert [r["message"] for r in recs] == ["real sql warning"]
+
+    monkeypatch.setenv("ORCIA_SQL_ECHO", "1")
+    configure_logging(service="api", log_level="INFO")
+    assert logging.getLogger("sqlalchemy.engine.Engine").level == logging.INFO
+    assert logging.getLogger("sqlalchemy.pool").level == logging.INFO
+    logging.getLogger("sqlalchemy.engine.Engine").info("echoed select")
+    recs_echo = _parse_single_json_lines(capsys.readouterr().out)
+    assert [r["message"] for r in recs_echo] == ["echoed select"]

@@ -61,6 +61,7 @@ def test_env_fallbacks_without_git_pyproject_or_venv(
 
     # Missing both .venv and ORCIA_VENV -> RuntimeError
     monkeypatch.delenv("ORCIA_VENV", raising=False)
+    monkeypatch.delenv("PYTHONPATH", raising=False)
     with pytest.raises(RuntimeError, match="ORCIA_VENV"):
         resolve_venv_dir(sub)
 

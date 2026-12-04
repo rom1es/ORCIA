@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import sys
 from typing import Any
 
@@ -46,6 +47,10 @@ _UNIFIED_THIRD_PARTY_LOGGERS: tuple[str, ...] = (
 )
 _QUIET_SQL_LOGGERS: tuple[str, ...] = ("sqlalchemy.engine.Engine", "sqlalchemy.pool")
 _LOGGING_CONFIGURED = False
+
+
+def _is_sql_echo_enabled() -> bool:
+    return os.environ.get("ORCIA_SQL_ECHO", "").strip().lower() in {"1", "true", "yes"}
 
 
 class _DynamicStdoutStream:
@@ -146,7 +151,10 @@ def configure_logging(
         third_party_logger.setLevel(resolved_level)
         third_party_logger.propagate = False
 
-    sql_echo_level = logging.DEBUG if resolved_level <= logging.DEBUG else logging.WARNING
+    if _is_sql_echo_enabled():
+        sql_echo_level = logging.DEBUG if resolved_level <= logging.DEBUG else logging.INFO
+    else:
+        sql_echo_level = logging.DEBUG if resolved_level <= logging.DEBUG else logging.WARNING
     for sql_logger_name in _QUIET_SQL_LOGGERS:
         sql_logger = logging.getLogger(sql_logger_name)
         sql_logger.disabled = False

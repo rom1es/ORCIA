@@ -2,12 +2,16 @@
 
 from __future__ import annotations
 
-import subprocess
 import tempfile
 import time
 from dataclasses import dataclass
 from pathlib import Path
 
+from scripts.agent_check_lib.bounded_exec import (
+    DEFAULT_KILL_GRACE_S,
+    filter_noise_lines,
+    run_bounded_command,
+)
 from scripts.agent_check_lib.env import ToolchainEnv
 from scripts.agent_check_lib.output import (
     FailureDigest,
@@ -36,12 +40,29 @@ class CommandResult:
     returncode: int
     stdout: str
     stderr: str
+    timed_out: bool = False
+    log_path: Path | None = None
 
 
 def run_cmd(cmd: list[str], cwd: Path, env: dict[str, str]) -> CommandResult:
-    """Run a command synchronously and capture stdout/stderr."""
-    proc = subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, check=False)
-    return CommandResult(returncode=proc.returncode, stdout=proc.stdout, stderr=proc.stderr)
+    """Run a command synchronously via bounded execution (`timeout=300s`, `grace=10s`)."""
+    label = Path(cmd[0]).name if cmd else "cmd"
+    res = run_bounded_command(
+        cmd,
+        cwd,
+        env,
+        label=label,
+        timeout_s=300.0,
+        kill_grace_s=DEFAULT_KILL_GRACE_S,
+        repo_root=cwd,
+    )
+    return CommandResult(
+        returncode=res.returncode,
+        stdout=res.stdout,
+        stderr=res.stderr,
+        timed_out=res.timed_out,
+        log_path=res.log_path,
+    )
 
 
 def run_pytest_suite(
@@ -158,7 +179,7 @@ def emit_check_failure(
 ) -> int:
     """Emit a bounded failure digest and record failure state for a non-pytest gate."""
     combined = f"{res.stdout}\n{res.stderr}".strip()
-    lines = [ln.strip() for ln in combined.splitlines() if ln.strip()]
+    lines = [ln.strip() for ln in filter_noise_lines(combined) if ln.strip()]
     failing_ids = [f"{gate_name}: {ln}" for ln in lines[:20]] or [gate_name]
     tracebacks = ["\n".join(lines[:12])] if lines else []
     log_path = write_stage_log(root, f"{stage}-{gate_name}", combined)

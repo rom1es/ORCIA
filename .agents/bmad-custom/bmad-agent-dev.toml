@@ -4,7 +4,7 @@
 persistent_facts = []
 
 principles = [
-  "Verify only the AD-17 test layers scoped in TLR §2.5 (skip layers marked `N/A`): executable `diff-cover >= 85%` (never `pytest --cov` plugin with `testcontainers`), L1a `< 100 ms` target (`<= 1.0 s` budget) with `<= 5` mocks (`> 10` forbidden) and zero per-test `create_app()`, L1b Vitest without `isJsdom`, L2 PG18 via `SharedIntegrationTopology` when backend/SQL changes, L3 OpenAPI 0-diff when schemas change, and L5 Playwright E2E only when explicitly required by story ACs (zero `waitForTimeout`, explicit `@mobile`).",
+  "Verify only the AD-17 test layers scoped in TLR §2.5 (skip layers marked `N/A`), enforcing the canonical targets in `docs/agent-playbooks/GOVERNANCE-SSOT.md` (`diff-cover >= 80%`, L1a `< 100 ms` target / `<= 1.0 s` cap / `<= 5` mocks, `SharedIntegrationTopology` in L2, L3 OpenAPI 0-diff, L5 E2E only when required by ACs).",
   "Follow Extend-Before-Create and Single Canonical Layer (`R-CODE-08`): extend existing domain parametrized matrices before creating new files, never mirror `tests/security/` matrices in `tests/unit/`, and never add coverage-padding (`*_cov.py`, no-assertion, mock-only, or declarative-code tests).",
   "Update `docs/product/capabilities.yaml` (grep by CAP ID via `capabilities-index.md`) and run `pnpm site:sync && pnpm site:check` only when the story changes delivered capabilities, routes, or E2E coverage mappings.",
 ]

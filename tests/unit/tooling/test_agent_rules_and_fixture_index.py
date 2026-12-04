@@ -182,6 +182,7 @@ def test_static_gates_wires_rules_lint_and_fixture_index_and_receipts_hash_scrip
     (tmp_path / "scripts" / "agent_check.py").write_text("# cli\n", encoding="utf-8")
     (tmp_path / "scripts" / "agent_check_lib" / "__init__.py").write_text("", encoding="utf-8")
     (tmp_path / "scripts" / "check_agent_rules.py").write_text("# rules\n", encoding="utf-8")
+    (tmp_path / "scripts" / "lint_agent_governance.py").write_text("# gov\n", encoding="utf-8")
     (tmp_path / "scripts" / "generate_test_fixture_index.py").write_text(
         "# index\n", encoding="utf-8"
     )
@@ -204,6 +205,7 @@ def test_static_gates_wires_rules_lint_and_fixture_index_and_receipts_hash_scrip
     gates, _ = build_static_gates(env_info, touched_files=[], no_skip=False)
     names = [name for name, _ in gates]
     assert "rules-lint" in names
+    assert "governance-lint" in names
     assert "fixture-index" in names
 
     d1 = compute_worktree_digest(tmp_path, env_info, node_version="v22.0.0")

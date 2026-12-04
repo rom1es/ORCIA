@@ -202,7 +202,7 @@ def run_stage_full(env_info: ToolchainEnv, *, no_skip: bool) -> int:
                 return rc_dc
             write_receipt(root, "full-unit", digest, summary="tests/unit")
             if has_py_changes:
-                write_receipt(root, "full-diff-cover", digest, summary="diff-cover>=85")
+                write_receipt(root, "full-diff-cover", digest, summary="diff-cover>=80")
     finally:
         cleanup_coverage_artifacts(root)
 

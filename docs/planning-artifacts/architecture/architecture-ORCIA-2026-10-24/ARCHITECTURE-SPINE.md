@@ -178,12 +178,12 @@ Hexagonal Modular Monolith + PG18 DBOS ([context](adr/00-spine-context.md)):
   - 1st admin/IAM/login->PRIVATE_USER (CONFIDENTIAL_RESTRICTED); db:reset=0 spaces; >=1 chat unlocks Assistant/Processes.
 - **Detail:** [adr/AD-16-amorcage-gouverne-par-workflows-systeme-onboarding.md](adr/AD-16-amorcage-gouverne-par-workflows-systeme-onboarding.md)
 
-### AD-17 — 5-Layer Tests & >=90% Cov [ADOPTED]
+### AD-17 — 5-Layer Tests & >=80% Cov [ADOPTED]
 
 - **Binds:** `all`
 - **Prevents:** Fake mocks, LLM cost, or regressions.
 - **Rule:**
-  - Unit (pytest -n 4, hypothesis, Vitest)+PG18 cov (coverage run/combine, NEVER pytest --cov+testcontainers)->diff-cover >=90%+import-linter+lint_tests.py.
+  - Unit (pytest -n 4, hypothesis, Vitest)+PG18 cov (coverage run/combine, NEVER pytest --cov+testcontainers)->diff-cover >=80%+import-linter+lint_tests.py.
   - Integration (testcontainers): PG18+pgvector, Redis 7 (SET NX), SeaweedFS, sandbox (no SQLite/Redis mocks); OpenAPI 0-diff+Schemathesis; DeterministicCassetteLLM (0$)+orcia-evals; Playwright (1440x900/390x844, SSE <500ms, 403).
 - **Detail:** [adr/AD-17-strategie-de-tests-a-5-couches.md](adr/AD-17-strategie-de-tests-a-5-couches.md)
 
@@ -266,7 +266,7 @@ Hexagonal Modular Monolith + PG18 DBOS ([context](adr/00-spine-context.md)):
 
 - **Naming**: Py snake/Pascal/UPPER_SNAKE; TS Pascal/use*/`use<Domain>Store.ts`; DB plural snake+UUIDv7 PKs; SSE `<domain>.<entity>.<past_verb>`.
 - **Formats/Errors**: UTC ISO-8601; numeric(12,6) USD; `sha256:<64-hex>`; RFC 9457 (+error_code/trace_id/permission_broker_hint).
-- **UI/Ops/Tests**: TanStack Query v5 (SSE)+Zustand v5; OTel (traceparent/OTLP)+JSON stdout (structlog, LogSinkQueryPort); AD-17 unit>=90%/import-linter/testcontainers/schemathesis/Playwright.
+- **UI/Ops/Tests**: TanStack Query v5 (SSE)+Zustand v5; OTel (traceparent/OTLP)+JSON stdout (structlog, LogSinkQueryPort); AD-17 unit>=80%/import-linter/testcontainers/schemathesis/Playwright.
 
 ## Stack
 

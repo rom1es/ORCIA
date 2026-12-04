@@ -13,12 +13,18 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from scripts.agent_check_lib.bounded_exec import (  # noqa: E402
+    DEFAULT_KILL_GRACE_S,
+    run_bounded_command,
+)
 from scripts.agent_check_lib.budgets import run_stage_budget  # noqa: E402
 from scripts.agent_check_lib.changes import normalize_file_args  # noqa: E402
 from scripts.agent_check_lib.env import resolve_toolchain_env  # noqa: E402
 from scripts.agent_check_lib.gate_runner import run_deterministic_gates  # noqa: E402
 from scripts.agent_check_lib.playwright_shards import run_playwright_shards  # noqa: E402
 from scripts.agent_check_lib.stages import run_with_bounce  # noqa: E402
+from scripts.agent_search import main as agent_search_main  # noqa: E402
+from scripts.preflight_story_scope import main as preflight_main  # noqa: E402
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -26,41 +32,29 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="agent_check.py",
         description=(
             "ORCIA token-first staged check runner "
-            "(static | impact | full | all | fuzz | budget | gate | e2e-shards)."
+            "(static|impact|full|all|fuzz|budget|gate|e2e-shards|preflight|run|search)."
         ),
     )
     parser.add_argument(
         "stage",
-        choices=("static", "impact", "full", "all", "fuzz", "budget", "gate", "e2e-shards"),
+        choices=(
+            "static",
+            "impact",
+            "full",
+            "all",
+            "fuzz",
+            "budget",
+            "gate",
+            "e2e-shards",
+            "preflight",
+        ),
         help="Execution stage to run.",
     )
-    parser.add_argument(
-        "--files",
-        nargs="+",
-        default=None,
-        help="Explicit touched file paths (defaults to git diff vs HEAD + untracked).",
-    )
-    parser.add_argument(
-        "--no-skip",
-        action="store_true",
-        help="Ignore deterministic receipts and force execution.",
-    )
-    parser.add_argument(
-        "--maxfail",
-        type=int,
-        default=None,
-        help="Abort Stage 2 (impact) after N failures (rejected for `full`).",
-    )
-    parser.add_argument(
-        "--explain",
-        action="store_true",
-        help="Print why each test was selected in Stage 2 (impact).",
-    )
-    parser.add_argument(
-        "--budget",
-        action="store_true",
-        help="Also verify raw `--no-cov` wall-time and per-unit-test `<= 1.0 s` budgets.",
-    )
+    parser.add_argument("--files", nargs="+", default=None, help="Explicit touched file paths.")
+    parser.add_argument("--no-skip", action="store_true", help="Ignore receipts; force execution.")
+    parser.add_argument("--maxfail", type=int, default=None, help="Abort impact after N fails.")
+    parser.add_argument("--explain", action="store_true", help="Explain impact test selection.")
+    parser.add_argument("--budget", action="store_true", help="Also verify runtime budgets.")
     parser.add_argument(
         "--profile",
         choices=("post-worker", "post-fixer", "pre-merge"),
@@ -97,24 +91,16 @@ def _build_parser() -> argparse.ArgumentParser:
         default=None,
         help="Optional Playwright spec files, directories, or globs for `e2e-shards`.",
     )
-    parser.add_argument(
-        "--shards",
-        type=int,
-        default=4,
-        help="Number of Playwright shards for `e2e-shards`.",
-    )
-    parser.add_argument(
-        "--concurrency",
-        type=int,
-        default=1,
-        help="Maximum concurrent Playwright shards for `e2e-shards`.",
-    )
-    parser.add_argument(
-        "--shard-timeout-s",
-        type=int,
-        default=600,
-        help="Per-shard hard timeout in seconds for `e2e-shards`.",
-    )
+    parser.add_argument("--shards", type=int, default=4, help="Playwright shards for `e2e-shards`.")
+    parser.add_argument("--concurrency", type=int, default=1, help="Max concurrent shards.")
+    parser.add_argument("--shard-timeout-s", type=int, default=600, help="Per-shard timeout (s).")
+    parser.add_argument("--story", type=Path, default=None, help="Story Markdown for `preflight`.")
+    parser.add_argument("--impact-json", type=Path, default=None, help="Impact JSON path.")
+    parser.add_argument("--impact-files", nargs="+", default=None, help="Extra impacted paths.")
+    parser.add_argument("--max-files", type=int, default=15, help="Scope ceiling for `preflight`.")
+    parser.add_argument("--allow-oversize", action="store_true", help="Allow > max-files.")
+    parser.add_argument("--reason", default="", help="Override rationale for --allow-oversize.")
+    parser.add_argument("--root", type=Path, default=None, help="Repo root for `preflight`.")
     return parser
 
 
@@ -128,12 +114,69 @@ def _load_worker_finish(path: Path | None) -> dict[str, Any] | None:
     return parsed if isinstance(parsed, dict) else None
 
 
+def _dispatch_subcommand(argv: list[str]) -> int | None:
+    if not argv:
+        return None
+    if argv[0] == "run":
+        run_parser = argparse.ArgumentParser(prog="agent_check.py run")
+        run_parser.add_argument("--timeout-s", type=float, default=300.0)
+        run_parser.add_argument("--kill-grace-s", type=float, default=float(DEFAULT_KILL_GRACE_S))
+        run_parser.add_argument("--label", default="run")
+        run_parser.add_argument("cmd", nargs=argparse.REMAINDER)
+        run_args = run_parser.parse_args(argv[1:])
+        target_cmd = list(run_args.cmd)
+        if target_cmd and target_cmd[0] == "--":
+            target_cmd = target_cmd[1:]
+        if not target_cmd:
+            run_parser.error("Expected a command after `run`.")
+        env_info = resolve_toolchain_env(_REPO_ROOT)
+        try:
+            res = run_bounded_command(
+                target_cmd,
+                _REPO_ROOT,
+                env_info.subprocess_env(),
+                label=run_args.label,
+                timeout_s=run_args.timeout_s,
+                kill_grace_s=run_args.kill_grace_s,
+                repo_root=_REPO_ROOT,
+            )
+        except FileNotFoundError as exc:
+            print(f"FAIL [run]: {exc}")
+            return 127
+        if res.excerpt:
+            print(res.excerpt)
+        return res.returncode
+    if argv[0] == "search":
+        rest = argv[1:]
+        search_argv = rest if "--root" in rest else ["--root", str(_REPO_ROOT), *rest]
+        return agent_search_main(search_argv)
+    return None
+
+
 def main(argv: list[str] | None = None) -> int:
     """CLI entrypoint."""
+    raw_argv = list(sys.argv[1:] if argv is None else argv)
+    if (sub_rc := _dispatch_subcommand(raw_argv)) is not None:
+        return sub_rc
+
     parser = _build_parser()
-    args = parser.parse_args(argv)
+    args = parser.parse_args(raw_argv)
     if args.maxfail is not None and args.stage == "full":
         parser.error("--maxfail is only supported on Stage 2 (`impact`), never `full`.")
+    if args.stage == "preflight":
+        if args.story is None:
+            parser.error("--story is required when `stage == preflight`.")
+        pf_argv = ["--story", str(args.story), "--max-files", str(args.max_files)]
+        pf_argv.extend(["--root", str(args.root or _REPO_ROOT)])
+        if args.impact_json is not None:
+            pf_argv.extend(["--impact-json", str(args.impact_json)])
+        if args.impact_files:
+            pf_argv.extend(["--impact-files", *args.impact_files])
+        if args.allow_oversize:
+            pf_argv.append("--allow-oversize")
+        if args.reason:
+            pf_argv.extend(["--reason", args.reason])
+        return preflight_main(pf_argv)
 
     env_info = resolve_toolchain_env(_REPO_ROOT)
     if args.stage == "budget":

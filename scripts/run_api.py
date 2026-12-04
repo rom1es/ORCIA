@@ -10,8 +10,10 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parents[1]
 if __name__ == "__main__" and os.environ.get("ORCIA_SKIP_VENV_REEXEC") != "1":
     _venv_dir = (REPO_ROOT / ".venv").resolve()
+    _pyvenv_cfg = _venv_dir / "pyvenv.cfg"
+    _effective_venv = _pyvenv_cfg.resolve().parent if _pyvenv_cfg.is_symlink() else _venv_dir
     _venv_python = _venv_dir / "bin" / "python"
-    if _venv_python.is_file() and Path(sys.prefix).resolve() != _venv_dir:
+    if _venv_python.is_file() and Path(sys.prefix).resolve() not in {_venv_dir, _effective_venv}:
         os.execv(
             str(_venv_python),
             [str(_venv_python), str(Path(__file__).resolve()), *sys.argv[1:]],

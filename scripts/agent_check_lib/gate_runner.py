@@ -2,10 +2,8 @@
 
 from __future__ import annotations
 
-import contextlib
 import json
 import os
-import signal
 import subprocess
 import tempfile
 import time
@@ -14,6 +12,7 @@ from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
+from scripts.agent_check_lib.bounded_exec import DEFAULT_KILL_GRACE_S, run_bounded_command
 from scripts.agent_check_lib.changes import detect_changed_files
 from scripts.agent_check_lib.env import ToolchainEnv
 from scripts.agent_check_lib.runner_exec import CommandResult
@@ -186,22 +185,24 @@ def build_gate_plan(
 def _run_subprocess_with_timeout(
     cmd: list[str], cwd: Path, env: dict[str, str], timeout_s: int
 ) -> CommandResult:
-    pipe = subprocess.PIPE
-    proc = subprocess.Popen(
-        cmd, cwd=cwd, env=env, stdout=pipe, stderr=pipe, text=True, start_new_session=True
+    res = run_bounded_command(
+        cmd,
+        cwd,
+        env,
+        label=Path(cmd[0]).name if cmd else "gate",
+        timeout_s=timeout_s,
+        kill_grace_s=DEFAULT_KILL_GRACE_S,
+        repo_root=cwd,
     )
-    try:
-        stdout, stderr = proc.communicate(timeout=timeout_s)
-    except subprocess.TimeoutExpired as exc:
-        try:
-            os.killpg(proc.pid, signal.SIGTERM)
-            stdout, stderr = proc.communicate(timeout=2)
-        except (ProcessLookupError, subprocess.TimeoutExpired):
-            with contextlib.suppress(ProcessLookupError):
-                os.killpg(proc.pid, signal.SIGKILL)
-            stdout, stderr = proc.communicate()
-        raise subprocess.TimeoutExpired(cmd, timeout_s, output=stdout, stderr=stderr) from exc
-    return CommandResult(returncode=proc.returncode or 0, stdout=stdout, stderr=stderr)
+    if res.timed_out:
+        raise subprocess.TimeoutExpired(cmd, timeout_s, output=res.stdout, stderr=res.stderr)
+    return CommandResult(
+        returncode=res.returncode,
+        stdout=res.stdout,
+        stderr=res.stderr,
+        timed_out=res.timed_out,
+        log_path=res.log_path,
+    )
 
 
 def _format_excerpt(stdout: str | bytes | None, stderr: str | bytes | None) -> str:

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from collections.abc import Iterator
 from typing import TYPE_CHECKING, Any
@@ -16,6 +17,9 @@ if TYPE_CHECKING:
     from fastapi import FastAPI
 
 os.environ.setdefault("ORCIA_ENV", "test")
+if os.environ.get("ORCIA_SQL_ECHO", "").strip().lower() not in {"1", "true", "yes"}:
+    for _sql_logger_name in ("sqlalchemy.engine.Engine", "sqlalchemy.pool"):
+        logging.getLogger(_sql_logger_name).setLevel(logging.WARNING)
 
 
 @pytest.fixture(autouse=True)
