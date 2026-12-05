@@ -74,7 +74,7 @@ export const FEATURE_COCKPIT_GATES_EN: FeatureCockpitGatesDictionary = {
       statusPassed: "Passed",
       jiraStaged: "Prepared (pending)",
       jiraExecuted: "Executed",
-      prepareReviewBtn: "Prepare Human Review (4 blocks + Jira)",
+      pendingQueueLabel: "Pending review queue",
     },
     humanReview: {
       defaultExecutiveSummary: "Executive summary of the step awaiting human review.",
@@ -84,8 +84,6 @@ export const FEATURE_COCKPIT_GATES_EN: FeatureCockpitGatesDictionary = {
       totalVolumeTemplate: "Total volume: {count} words",
       loadErrorFallback: "Gate load error",
       loadErrorBannerTemplate: "Unable to load human gate reviews ({msg}).",
-      openReviewSuccess: "4-block review briefing and section chunks ready for validation.",
-      openReviewErrorFallback: "Review open error",
       inspectHypothesesSuccess: "Block 4 (Retained Assumptions) marked as inspected.",
       inspectHypothesesErrorFallback: "Inspection error",
       chunkStatusLabels: {
@@ -100,21 +98,6 @@ export const FEATURE_COCKPIT_GATES_EN: FeatureCockpitGatesDictionary = {
       finalizeErrorFallback: "Gate finalization error",
       finalizeJiraCommitErrorTemplate: "Gate finalized (PASS), but Jira action commit failed: {msg}",
       defaultChallengeReason: "Clarification requested on upstream alignment.",
-      seedPhrase:
-        "Cross-checked architectural compliance verification, snapshot lock traceability, and L1-L4 ontology axiom validation.",
-      seedDecisions: [
-        "Service contract validation and secure persistence.",
-        "Deferred execution of Jira transitions after human approval.",
-      ],
-      seedHypotheses: [
-        "H1: PAYBUILD-101 Jira transitions stay pending until final approval.",
-        "H2: Review fingerprint covers any human section modification.",
-      ],
-      seedSec1Title: "Section 1 — Architecture & Hexagonal Boundaries",
-      seedSec1Prefix: "Section 1: Modular architecture and port separation",
-      seedSec2Title: "Section 2 — Security & Pre-Validated Jira Actions",
-      seedSec2Prefix: "Section 2: Access control and conditional Jira execution",
-      seedJiraSummary: "Submit PAYBUILD-101 for review upon human gate approval",
     },
     challengeModal: {
       defaultSummary:

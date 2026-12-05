@@ -10,7 +10,7 @@ import {
   openGatesPage,
   reloadClearingStorage,
 } from "./support/processAndAssistantHelpers";
-import { apiPost } from "./support/typedApiRequest";
+import { apiGet, apiPost } from "./support/typedApiRequest";
 
 test.describe("Orchestration durable, contestation amont avec simulation d'impact, reprise et validations croisées", () => {
   test.beforeEach(() => {
@@ -132,8 +132,31 @@ test.describe("Orchestration durable, contestation amont avec simulation d'impac
     });
     const token = await getBearerTokenFromSession(page);
 
-    const runId = "0195f100-0000-7000-8000-000000000101";
-    const stepExecId = "0195f100-0000-7000-8000-000000000201";
+    const instantiateRes = await apiPost<{ run: { id: string } }>(
+      page,
+      "/api/v1/orchestration/runs/instantiate",
+      {
+        token,
+        data: {
+          workflow_uri: "orcia://workflows/claims-engineering-delivery",
+          workspace_id: ws.pgWorkspaceId,
+        },
+      },
+    );
+    expect(instantiateRes.status()).toBeLessThan(400);
+    const runId = (await instantiateRes.json()).run.id;
+    expect(runId).toBeTruthy();
+
+    const bbRes = await apiGet<{
+      step_executions: Array<{ id: string; step_key: string }>;
+    }>(page, `/api/v1/orchestration/runs/${encodeURIComponent(runId)}/blackboard`, {
+      token,
+    });
+    expect(bbRes.status()).toBe(200);
+    const realStep = (await bbRes.json()).step_executions[0];
+    expect(realStep?.id).toBeTruthy();
+    const stepExecId = realStep?.id ?? "";
+    const stepKey = realStep?.step_key ?? "frame-architecture-intent";
 
     const detRes = await apiPost<{
       evaluation: { gate_type: string; status: string };
@@ -143,7 +166,7 @@ test.describe("Orchestration durable, contestation amont avec simulation d'impac
         workspace_id: ws.pgWorkspaceId,
         run_id: runId,
         step_execution_id: stepExecId,
-        step_key: "step-architecture-gate",
+        step_key: stepKey,
         artifact_payload: { artifact: "Contrat OpenAPI 3.1 et schéma PG18 validés." },
         required_sections: ["artifact"],
       },
@@ -162,7 +185,7 @@ test.describe("Orchestration durable, contestation amont avec simulation d'impac
         workspace_id: ws.pgWorkspaceId,
         run_id: runId,
         step_execution_id: stepExecId,
-        step_key: "step-architecture-gate",
+        step_key: stepKey,
         executor_model_family: "openai",
         evaluator_model_family: "anthropic",
         evaluator_model_id: "claude-3-5-sonnet",
@@ -174,8 +197,67 @@ test.describe("Orchestration durable, contestation amont avec simulation d'impac
     expect(agenticBody.routed_model_family).not.toBe("openai");
     expect(agenticBody.evaluation.gate_type).toBe("AGENTIC");
 
-    await openGatesPage(page);
-    await page.getByTestId("gates-open-human-review-btn").click();
+    const longArchSection = Array.from({ length: 600 }, (_, i) => `architecture_${i}`).join(" ");
+    const longSecSection = Array.from({ length: 600 }, (_, i) => `security_${i}`).join(" ");
+    const humanEvalRes = await apiPost<{ evaluation: { id: string; status: string } }>(
+      page,
+      "/api/v1/gates/human/evaluate",
+      {
+        token,
+        data: {
+          workspace_id: ws.pgWorkspaceId,
+          run_id: runId,
+          step_execution_id: stepExecId,
+          step_key: stepKey,
+          policy: "mandatory_full",
+          deterministic_status: "PASS",
+          agentic_score: 0.94,
+          ontology_conflicts: 0,
+          stale_warnings: 0,
+          artifact_payload: {
+            sections: [
+              {
+                chunk_key: "sec-architecture",
+                title: "Section 1 — Architecture & Frontières",
+                content: longArchSection,
+              },
+              {
+                chunk_key: "sec-security-jira",
+                title: "Section 2 — Sécurité & Actions Jira",
+                content: longSecSection,
+              },
+            ],
+          },
+        },
+      },
+    );
+    expect(humanEvalRes.status()).toBe(200);
+
+    const jiraStageRes = await apiPost<{ staged_action: { staged_action_id: string } }>(
+      page,
+      "/api/v1/jira/actions/stage",
+      {
+        token,
+        data: {
+          workspace_id: ws.pgWorkspaceId,
+          run_id: runId,
+          step_execution_id: stepExecId,
+          project_alias: "jira:product",
+          action_type: "transition_issue",
+          issue_key: "PAYBUILD-403",
+          target_transition: "IN_REVIEW",
+          summary: "Transition revue orthogonale sur exécution réelle",
+          fields_payload: { pr_url: "https://git.local/pr/403" },
+        },
+      },
+    );
+    expect(jiraStageRes.status()).toBe(200);
+
+    await openGatesPage(page, ws.uiWorkspaceId);
+    const removedDemoBtnTestId = ["gates", "open", "human", "review", "btn"].join("-");
+    await expect(page.getByTestId(removedDemoBtnTestId)).toHaveCount(0);
+    await expect(page.getByTestId("gates-empty-state-panel")).toHaveCount(0);
+    await expect(page.getByTestId("gates-pending-review-queue")).toBeVisible();
     await expect(page.getByTestId("review-briefing-grid")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("chunk-validation-workspace")).toBeVisible({ timeout: 15000 });
 
@@ -214,6 +296,7 @@ test.describe("Orchestration durable, contestation amont avec simulation d'impac
       "EXECUTED",
     );
     await expect(page.getByTestId("gates-staged-jira-status-badge")).toContainText("Exécutée");
+    await expect(page.getByTestId("gates-empty-state-panel")).toBeVisible();
 
     await reloadClearingStorage(page);
     await expect(page.getByTestId("gates-human-evaluation-status-badge")).toHaveAttribute(
@@ -227,6 +310,7 @@ test.describe("Orchestration durable, contestation amont avec simulation d'impac
       "EXECUTED",
     );
     await expect(page.getByTestId("gates-staged-jira-status-badge")).toContainText("Exécutée");
+    await expect(page.getByTestId("gates-empty-state-panel")).toBeVisible();
 
     expectDbRowCount(
       "SELECT COUNT(*)::int AS count FROM gate_evaluations WHERE gate_type IN ('DETERMINISTIC', 'AGENTIC', 'HUMAN')",

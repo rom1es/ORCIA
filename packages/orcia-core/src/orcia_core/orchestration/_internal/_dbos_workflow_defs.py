@@ -14,6 +14,7 @@ from orcia_core.orchestration._internal._sql_dbos_launch_helpers import (
     get_run_execution_context_sql,
     has_human_anchor_signature_sql,
 )
+from orcia_core.orchestration.human_gate_bridge import trigger_human_gate_for_waiting_step_async
 from orcia_kernel.events import HumanArbitrationRequested, RunTerminated
 from orcia_kernel.ids import new_uuid7_str
 
@@ -130,8 +131,19 @@ async def _prepare_human_anchor_wait_step(
         return False
     await ensure_step_waiting_anchor_sql(engine.uow, run_id=run_id, step_key=step_key)
     await engine.repository.update_run_status(run_id, "WAITING_FOR_HUMAN_ARBITRATION")
+    ws_id, _, _ = await get_run_execution_context_sql(engine.uow, run_id)
+    steps = await engine.repository.list_step_executions(run_id)
+    waiting_step = next((s for s in steps if s.step_key == step_key), None)
+    if waiting_step is not None:
+        await trigger_human_gate_for_waiting_step_async(
+            workspace_id=ws_id,
+            run_id=run_id,
+            step_exec=waiting_step,
+            db_engine=engine.uow.engine,
+            trigger_status="WAITING_FOR_HUMAN_ANCHOR",
+            trace_id=trace_id,
+        )
     if emit_outbox:
-        ws_id, _, _ = await get_run_execution_context_sql(engine.uow, run_id)
         await enqueue_outbox_event_sql(
             engine.uow,
             HumanArbitrationRequested.create(
@@ -144,6 +156,29 @@ async def _prepare_human_anchor_wait_step(
             ),
         )
     return True
+
+
+@DBOS.step()
+async def _prepare_arbitration_pause_step(
+    run_id: str,
+    step_key: str,
+    trace_id: str,
+) -> None:
+    """Persist arbitration wait status and trigger human gate inside a deterministic DBOS step."""
+    engine = _require_bound_runtime()
+    await engine.repository.update_run_status(run_id, "WAITING_FOR_HUMAN_ARBITRATION")
+    ws_id, _, _ = await get_run_execution_context_sql(engine.uow, run_id)
+    run_steps = await engine.repository.list_step_executions(run_id)
+    paused_step = next((s for s in run_steps if s.step_key == step_key), None)
+    if paused_step is not None:
+        await trigger_human_gate_for_waiting_step_async(
+            workspace_id=ws_id,
+            run_id=run_id,
+            step_exec=paused_step,
+            db_engine=engine.uow.engine,
+            trigger_status="WAITING_FOR_HUMAN_ARBITRATION",
+            trace_id=trace_id,
+        )
 
 
 @DBOS.step()
@@ -230,7 +265,7 @@ async def _orcia_durable_run_workflow(
         parent_snap_id = snap_id
 
         if pause_for_arbitration_after_step == step_key:
-            await engine.repository.update_run_status(run_id, "WAITING_FOR_HUMAN_ARBITRATION")
+            await _prepare_arbitration_pause_step(run_id, step_key, trace_id)
             signal_run_state_reached(run_id)
             raw_decision = await DBOS.recv_async(
                 topic=ARBITRATION_TOPIC, timeout_seconds=timeout_seconds

@@ -12,8 +12,11 @@ from orcia_api.routers._finops_scope_guards import (
     resolve_run_workspace_server_side,
     sync_evaluator_topology_from_pg,
 )
+from orcia_api.routers._orchestration_sql_hydration import (
+    hydrate_run_from_sql_if_missing,
+    resolve_optional_sql_orchestration_repo,
+)
 from orcia_api.routers.auth import resolve_request_user
-from orcia_api.routers.orchestration_sql_wiring import hydrate_run_from_sql_if_missing
 from orcia_core.permissions.errors import (
     ObserverModeReadOnlyError,
     ResourceNotFoundError,
@@ -24,14 +27,23 @@ from orcia_core.permissions.models import UserIdentity, WorkspaceAccessSummary, 
 _OBSERVER_ROLES: frozenset[str] = frozenset({"OBSERVER", "READ_ONLY_OBSERVER", "BU_DIRECTOR"})
 
 
-def _is_valid_uuid(value: str | None) -> bool:
+def _parse_optional_uuid(value: str | None) -> UUID | None:
     if not value or not value.strip():
-        return False
+        return None
     try:
-        UUID(value.strip())
+        return UUID(value.strip())
     except (ValueError, TypeError, AttributeError):
-        return False
-    return True
+        return None
+
+
+def _is_valid_uuid(value: str | None) -> bool:
+    return _parse_optional_uuid(value) is not None
+
+
+def _same_identifier(candidate: str, expected_str: str, expected_uuid: UUID | None) -> bool:
+    if expected_uuid is not None:
+        return _parse_optional_uuid(candidate) == expected_uuid
+    return candidate.strip() == expected_str
 
 
 def _is_private_workspace_forbidden(ws: WorkspaceEntity, user: UserIdentity) -> bool:
@@ -104,17 +116,23 @@ async def enforce_workspace_write_access(
 
 async def resolve_optional_run_workspace(request: Request, run_id: str) -> str | None:
     """Resolve `run_id -> workspace_id` server-side from PG18 or hydrated engine memory."""
-    if _is_valid_uuid(run_id):
-        pg_ws = await resolve_run_workspace_server_side(request, run_id.strip())
+    cleaned_run = (run_id or "").strip()
+    run_uuid = _parse_optional_uuid(cleaned_run)
+    if run_uuid is not None:
+        pg_ws = await resolve_run_workspace_server_side(request, str(run_uuid))
         if pg_ws is not None:
             return pg_ws
     orch_svc = get_orchestration_service(request)
-    mem_run = next((r for r in orch_svc.runs if r.id == run_id), None)
+    mem_run = next(
+        (r for r in orch_svc.runs if _same_identifier(r.id, cleaned_run, run_uuid)), None
+    )
     if mem_run is not None:
         return str(mem_run.workspace_id)
-    if _is_valid_uuid(run_id) and getattr(request.app.state, "db_engine", None) is not None:
-        await hydrate_run_from_sql_if_missing(request, orch_svc, run_id)
-        hydrated_run = next((r for r in orch_svc.runs if r.id == run_id), None)
+    if run_uuid is not None and getattr(request.app.state, "db_engine", None) is not None:
+        await hydrate_run_from_sql_if_missing(request, orch_svc, str(run_uuid))
+        hydrated_run = next(
+            (r for r in orch_svc.runs if _same_identifier(r.id, cleaned_run, run_uuid)), None
+        )
         if hydrated_run is not None:
             return str(hydrated_run.workspace_id)
     return None
@@ -145,10 +163,13 @@ async def enforce_run_workspace_consistency(
     *,
     run_id: str,
     expected_workspace_id: str,
+    require_existing: bool = False,
 ) -> None:
-    """Reject cross-workspace `run_id` mismatches (`403 ScopeAccessDeniedError`) when run exists."""
+    """Reject cross-workspace `run_id` mismatches (`403`) and missing runs if required (`404`)."""
     resolved_ws_id = await resolve_optional_run_workspace(request, run_id)
     if resolved_ws_id is None:
+        if require_existing:
+            raise ResourceNotFoundError(instance=str(request.url.path))
         return
     auth_svc = get_auth_service(request)
     await sync_evaluator_topology_from_pg(request, auth_svc)
@@ -156,6 +177,44 @@ async def enforce_run_workspace_consistency(
     canonical_expected = exp_ws.id if exp_ws is not None else expected_workspace_id
     if str(resolved_ws_id) != str(canonical_expected):
         raise ScopeAccessDeniedError(instance=str(request.url.path))
+
+
+async def enforce_step_execution_exists(
+    request: Request,
+    *,
+    run_id: str,
+    step_execution_id: str,
+) -> None:
+    """Verify `(run_id, step_execution_id)` exists in PG18 or L1a blackboard memory (`404`)."""
+    path = str(request.url.path)
+    cleaned_run = (run_id or "").strip()
+    cleaned_step = (step_execution_id or "").strip()
+    if not cleaned_run or not cleaned_step:
+        raise ResourceNotFoundError(instance=path)
+    run_uuid = _parse_optional_uuid(cleaned_run)
+    step_uuid = _parse_optional_uuid(cleaned_step)
+    sql_repo = resolve_optional_sql_orchestration_repo(request)
+    if sql_repo is not None:
+        if run_uuid is None or step_uuid is None:
+            raise ResourceNotFoundError(instance=path)
+        sql_steps = await sql_repo.list_step_executions(str(run_uuid))
+        if any(
+            _same_identifier(s.id, cleaned_step, step_uuid)
+            and _same_identifier(s.run_id, cleaned_run, run_uuid)
+            for s in sql_steps
+        ):
+            return
+        raise ResourceNotFoundError(instance=path)
+    orch_svc = get_orchestration_service(request)
+    lookup_run = str(run_uuid) if run_uuid is not None else cleaned_run
+    mem_steps = orch_svc.engine.blackboard.list_step_executions(lookup_run)
+    if any(
+        _same_identifier(s.id, cleaned_step, step_uuid)
+        and _same_identifier(s.run_id, cleaned_run, run_uuid)
+        for s in mem_steps
+    ):
+        return
+    raise ResourceNotFoundError(instance=path)
 
 
 async def resolve_authorized_workspace_ids(

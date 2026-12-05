@@ -84,7 +84,8 @@ describe("@orcia/web Mon Assistant, Mes Agents, Mes Processus, and Help", () => 
     await act(async () => { await router.navigate({ to: "/spaces/$workspaceId/reviews", params: { workspaceId: WS_ALPHA_ID } }); });
     expect(await screen.findByTestId("gates-dedicated-review-page")).toBeDefined();
     expect(screen.getByTestId("gates-adaptive-human-review-section")).toBeDefined();
-    expect(screen.getByTestId("gates-open-human-review-btn")).toBeDefined();
+    expect(screen.getByTestId("gates-empty-state-panel")).toBeDefined();
+    expect(screen.queryByTestId("gates-open-human-review-btn")).toBeNull();
     expect(screen.queryByTestId("settings-workflows-section")).toBeNull();
     expect(screen.queryByTestId("pack-builder-studio-view")).toBeNull();
 

@@ -8,11 +8,21 @@ from uuid import UUID, uuid5
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from orcia_kernel.errors import ResourceNotFoundError, ScopeAccessDeniedError
 from orcia_kernel.ids import new_uuid7_str
 
 _GATE_NS = UUID("0195f000-0000-7000-8000-00000000e000")
-_DEFAULT_ORG_UNIT_ID = UUID("0192c4e0-0000-7000-8000-000000000101")
-_DEFAULT_WF_DEF_ID = UUID("0195f000-0000-7000-8000-000000000602")
+
+
+def _parse_strict_uuid(raw_id: str | None, field_name: str) -> UUID:
+    if not raw_id or not raw_id.strip():
+        raise ResourceNotFoundError(detail_override=f"Missing or invalid UUID for '{field_name}'.")
+    try:
+        return UUID(raw_id.strip())
+    except (ValueError, TypeError, AttributeError) as err:
+        raise ResourceNotFoundError(
+            detail_override=f"Invalid UUID format for '{field_name}': {raw_id!r}."
+        ) from err
 
 
 def coerce_gate_uuid(raw_id: str | None) -> UUID:
@@ -42,156 +52,67 @@ async def resolve_gate_user_id(conn: AsyncConnection, user_id: str | None) -> st
     return str(row[0]) if row is not None else None
 
 
-async def _resolve_or_ensure_org_unit(conn: AsyncConnection) -> UUID:
-    any_org = (
-        await conn.execute(sa.text("SELECT id FROM org_units ORDER BY created_at ASC LIMIT 1"))
-    ).scalar_one_or_none()
-    if any_org is not None:
-        return UUID(str(any_org))
-    await conn.execute(
-        sa.text(
-            "INSERT INTO org_units (id, slug, name, unit_type, parent_id) VALUES ("
-            "CAST(:id AS uuid), 'orcia-enterprise', 'Entreprise ORCIA', 'ENTERPRISE', NULL"
-            ") ON CONFLICT (slug) DO NOTHING"
-        ),
-        {"id": str(_DEFAULT_ORG_UNIT_ID)},
-    )
-    resolved = (
-        await conn.execute(sa.text("SELECT id FROM org_units ORDER BY created_at ASC LIMIT 1"))
-    ).scalar_one()
-    return UUID(str(resolved))
-
-
-async def ensure_gate_parents(
+async def resolve_existing_gate_parents(
     conn: AsyncConnection,
     *,
     workspace_id: str,
     run_id: str,
     step_execution_id: str,
-    step_key: str,
 ) -> tuple[str, str, str]:
-    """Ensure parent `workspaces`, `workflow_runs`, and `step_executions` rows exist in PG18."""
-    ws_uuid = coerce_gate_uuid(workspace_id)
-    run_uuid = coerce_gate_uuid(run_id)
-    step_uuid = coerce_gate_uuid(step_execution_id)
-
-    ws_row = (
-        await conn.execute(
-            sa.text(
-                "SELECT id FROM workspaces WHERE id = CAST(:ws AS uuid) OR slug = :raw LIMIT 1"
-            ),
-            {"ws": str(ws_uuid), "raw": workspace_id.strip()},
-        )
-    ).first()
-    if ws_row is not None:
-        ws_uuid = UUID(str(ws_row[0]))
-    else:
-        org_uuid = await _resolve_or_ensure_org_unit(conn)
-        await conn.execute(
-            sa.text(
-                "INSERT INTO workspaces (id, slug, name, owner_org_unit_id, visibility_mode) "
-                "VALUES (CAST(:id AS uuid), :slug, :name, CAST(:org_id AS uuid), 'STANDARD') "
-                "ON CONFLICT (slug) DO NOTHING"
-            ),
-            {
-                "id": str(ws_uuid),
-                "slug": f"ws-gate-{str(ws_uuid)[-12:]}",
-                "name": "Espace Validation Gates",
-                "org_id": str(org_uuid),
-            },
-        )
-        ws_check = (
+    """Fail-closed lookup of existing `workspaces`, `workflow_runs`, and `step_executions`."""
+    cleaned_ws = (workspace_id or "").strip()
+    if not cleaned_ws:
+        raise ResourceNotFoundError(detail_override="Missing workspace_id for gate persistence.")
+    try:
+        parsed_ws = UUID(cleaned_ws)
+    except (ValueError, TypeError, AttributeError):
+        ws_row = (
             await conn.execute(
-                sa.text("SELECT id FROM workspaces WHERE id = CAST(:ws AS uuid) LIMIT 1"),
-                {"ws": str(ws_uuid)},
+                sa.text("SELECT id FROM workspaces WHERE slug = :raw LIMIT 1"),
+                {"raw": cleaned_ws},
             )
         ).first()
-        if ws_check is None:
-            fallback_ws = (
-                await conn.execute(
-                    sa.text("SELECT id FROM workspaces ORDER BY created_at ASC LIMIT 1")
-                )
-            ).first()
-            if fallback_ws is not None:
-                ws_uuid = UUID(str(fallback_ws[0]))
-
-    wf_def_row = (
-        await conn.execute(
-            sa.text("SELECT id FROM workflow_definitions ORDER BY created_at ASC LIMIT 1")
-        )
-    ).first()
-    if wf_def_row is not None:
-        wf_def_uuid = UUID(str(wf_def_row[0]))
     else:
+        ws_row = (
+            await conn.execute(
+                sa.text("SELECT id FROM workspaces WHERE id = CAST(:ws AS uuid) LIMIT 1"),
+                {"ws": str(parsed_ws)},
+            )
+        ).first()
+    if ws_row is None:
+        raise ResourceNotFoundError(detail_override=f"Workspace '{cleaned_ws}' not found.")
+    ws_uuid = UUID(str(ws_row[0]))
+
+    run_uuid = _parse_strict_uuid(run_id, "run_id")
+    step_uuid = _parse_strict_uuid(step_execution_id, "step_execution_id")
+
+    run_row = (
         await conn.execute(
             sa.text(
-                "INSERT INTO workflow_definitions ("
-                "id, workspace_id, uri, version, source_format, steps_schema_jsonb, sha256"
-                ") VALUES (CAST(:id AS uuid), CAST(:ws AS uuid), "
-                "'orcia://system/workflows/gate-evaluation-parent', '1.0.0', 'ORCIA', "
-                "'{}'::jsonb, :sha256) ON CONFLICT (uri) DO NOTHING"
+                "SELECT workspace_id FROM workflow_runs WHERE id = CAST(:run_id AS uuid) LIMIT 1"
             ),
-            {"id": str(_DEFAULT_WF_DEF_ID), "ws": str(ws_uuid), "sha256": "0" * 64},
+            {"run_id": str(run_uuid)},
         )
-        wf_def_uuid = UUID(
-            str(
-                (
-                    await conn.execute(
-                        sa.text(
-                            "SELECT id FROM workflow_definitions ORDER BY created_at ASC LIMIT 1"
-                        )
-                    )
-                ).scalar_one()
-            )
+    ).first()
+    if run_row is None:
+        raise ResourceNotFoundError(detail_override=f"Workflow run '{run_uuid}' not found.")
+    if UUID(str(run_row[0])) != ws_uuid:
+        raise ScopeAccessDeniedError(
+            detail_override=f"Workflow run '{run_uuid}' does not belong to workspace '{ws_uuid}'."
         )
 
-    await conn.execute(
-        sa.text(
-            "INSERT INTO workflow_runs ("
-            "id, run_key, workspace_id, workflow_def_id, root_run_id, status"
-            ") VALUES (CAST(:id AS uuid), :run_key, CAST(:ws AS uuid), "
-            "CAST(:wf_def_id AS uuid), CAST(:id AS uuid), 'WAITING_FOR_HUMAN_GATE') "
-            "ON CONFLICT (id) DO NOTHING"
-        ),
-        {
-            "id": str(run_uuid),
-            "run_key": f"run-gate-{str(run_uuid)}",
-            "ws": str(ws_uuid),
-            "wf_def_id": str(wf_def_uuid),
-        },
-    )
-    await conn.execute(
-        sa.text(
-            "INSERT INTO step_executions ("
-            "id, step_execution_key, run_id, step_key, step_index, status"
-            ") VALUES (CAST(:id AS uuid), :step_exec_key, CAST(:run_id AS uuid), "
-            ":step_key, 0, 'WAITING_FOR_HUMAN_GATE') ON CONFLICT DO NOTHING"
-        ),
-        {
-            "id": str(step_uuid),
-            "step_exec_key": f"step-gate-{str(step_uuid)}",
-            "run_id": str(run_uuid),
-            "step_key": (step_key or "step-gate")[:128],
-        },
-    )
-    existing_step = (
+    step_row = (
         await conn.execute(
-            sa.text("SELECT id::text FROM step_executions WHERE id = CAST(:id AS uuid) LIMIT 1"),
-            {"id": str(step_uuid)},
+            sa.text("SELECT run_id FROM step_executions WHERE id = CAST(:step_id AS uuid) LIMIT 1"),
+            {"step_id": str(step_uuid)},
         )
-    ).scalar_one_or_none()
-    if existing_step is None:
-        fallback_step = (
-            await conn.execute(
-                sa.text(
-                    "SELECT id::text FROM step_executions "
-                    "WHERE run_id = CAST(:run_id AS uuid) LIMIT 1"
-                ),
-                {"run_id": str(run_uuid)},
+    ).first()
+    if step_row is None or UUID(str(step_row[0])) != run_uuid:
+        raise ResourceNotFoundError(
+            detail_override=(
+                f"Step execution '{step_uuid}' not found for workflow run '{run_uuid}'."
             )
-        ).scalar_one_or_none()
-        if fallback_step is not None:
-            step_uuid = UUID(str(fallback_step))
+        )
     return str(ws_uuid), str(run_uuid), str(step_uuid)
 
 

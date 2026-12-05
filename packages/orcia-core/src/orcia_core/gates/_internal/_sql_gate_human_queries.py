@@ -15,7 +15,7 @@ from orcia_core.gates._internal._sql_gate_mappers import (
 from orcia_core.gates._internal._sql_gate_parents import (
     coerce_gate_uuid,
     ensure_chunk_anchor_signature,
-    ensure_gate_parents,
+    resolve_existing_gate_parents,
 )
 from orcia_core.gates.human import ChunkApprovalRecord, HumanGateEvaluationRecord
 
@@ -108,12 +108,11 @@ async def save_human_evaluation_sql(engine: AsyncEngine, record: HumanGateEvalua
         },
     }
     async with engine.begin() as conn:
-        ws_id, run_id, step_id = await ensure_gate_parents(
+        ws_id, run_id, step_id = await resolve_existing_gate_parents(
             conn,
             workspace_id=record.workspace_id,
             run_id=record.run_id,
             step_execution_id=record.step_execution_id,
-            step_key=record.step_key,
         )
         await conn.execute(
             sa.text(

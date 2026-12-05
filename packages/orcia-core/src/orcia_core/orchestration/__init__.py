@@ -437,6 +437,12 @@ if TYPE_CHECKING:
     from orcia_core.orchestration.human_anchors_and_arbitration import (
         validate_human_anchor_submission as validate_human_anchor_submission,
     )
+    from orcia_core.orchestration.human_gate_bridge import (
+        HITL_WAITING_STATUSES as HITL_WAITING_STATUSES,
+    )
+    from orcia_core.orchestration.human_gate_bridge import (
+        trigger_human_gate_for_waiting_step_async as trigger_human_gate_for_waiting_step_async,
+    )
     from orcia_core.orchestration.mcp_server import (
         GOVERNED_MCP_TOOLS as GOVERNED_MCP_TOOLS,
     )

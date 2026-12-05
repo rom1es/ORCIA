@@ -3,7 +3,7 @@ import {
   CognitiveReviewBriefingGrid,
   type UiChunkValidationItem,
 } from "@orcia/ui";
-import React from "react";
+import React, { useEffect, useRef } from "react";
 import { formatI18nTemplate, useI18n } from "../../i18n";
 import type { AlertFeedbackInput } from "../shared/alertFeedback";
 import { GatesAdaptiveReviewHeaderCard } from "./GatesAdaptiveReviewHeaderCard";
@@ -16,6 +16,7 @@ export interface GatesAdaptiveHumanReviewSectionProps {
   isWorkspaceHydrating?: boolean;
   isFr: boolean;
   onFeedback: (message: AlertFeedbackInput) => void;
+  onPendingCountChange?: (count: number) => void;
 }
 
 export function GatesAdaptiveHumanReviewSection({
@@ -24,19 +25,23 @@ export function GatesAdaptiveHumanReviewSection({
   isWorkspaceHydrating = false,
   isFr,
   onFeedback,
+  onPendingCountChange,
 }: GatesAdaptiveHumanReviewSectionProps) {
   const { dictionary } = useI18n();
   const reviewCopy = dictionary.featureCockpitGates.gates.humanReview;
   const {
     evaluation,
     stagedJira,
+    pendingQueue,
+    selectedRunId,
+    setSelectedRunId,
+    selectedEvaluationId,
     loading,
     isReadOnlyObserver,
-    canOpenReview,
     challengeModalOpen,
     challengedSectionKey,
+    challengedRunId,
     setChallengeModalOpen,
-    handleOpenHumanReview,
     handleInspectHypotheses,
     handleDecideChunk,
     handleFinalizeGate,
@@ -47,6 +52,13 @@ export function GatesAdaptiveHumanReviewSection({
     isFr,
     onFeedback,
   });
+
+  const onPendingCountChangeRef = useRef(onPendingCountChange);
+  onPendingCountChangeRef.current = onPendingCountChange;
+
+  useEffect(() => {
+    onPendingCountChangeRef.current?.(pendingQueue.length);
+  }, [pendingQueue.length]);
 
   const briefingJson = (evaluation?.briefing_4blocks_jsonb ?? {}) as Record<
     string,
@@ -81,14 +93,18 @@ export function GatesAdaptiveHumanReviewSection({
       <GatesAdaptiveReviewHeaderCard
         isFr={isFr}
         loading={loading}
-        canOpenReview={canOpenReview}
-        readOnly={isReadOnlyObserver}
         evaluation={evaluation}
         stagedJira={stagedJira}
-        onOpenHumanReview={() => void handleOpenHumanReview()}
+        pendingQueue={pendingQueue}
+        selectedRunId={selectedRunId}
+        selectedEvaluationId={selectedEvaluationId}
+        onSelectRun={(runId) => setSelectedRunId(runId)}
       />
 
-      {evaluation ? (
+      {evaluation ? (() => {
+        const isEvaluationReadOnly =
+          isReadOnlyObserver || evaluation.status !== "PENDING_HUMAN_REVIEW";
+        return (
         <>
           <CognitiveReviewBriefingGrid
             executiveSummary={executiveSummary}
@@ -106,17 +122,18 @@ export function GatesAdaptiveHumanReviewSection({
             decisionsTaken={decisionsTaken}
             retainedHypotheses={retainedHypotheses}
             hypothesesInspected={evaluation.hypotheses_block_inspected}
-            readOnly={isReadOnlyObserver}
+            readOnly={isEvaluationReadOnly}
             onInspectHypotheses={() => void handleInspectHypotheses()}
             labels={dictionary.humanGates.briefing}
           />
           <ChunkValidationCard
+            key={`chunks-${evaluation.id}`}
             chunks={uiChunks}
             totalWordCount={evaluation.total_word_count}
             reviewDurationMs={evaluation.review_duration_ms || 2500}
             hypothesesInspected={evaluation.hypotheses_block_inspected}
             retainedHypotheses={retainedHypotheses}
-            readOnly={isReadOnlyObserver}
+            readOnly={isEvaluationReadOnly}
             onDecideChunk={(chunkKey, action, coEditedContent) =>
               void handleDecideChunk(chunkKey, action, coEditedContent)
             }
@@ -124,15 +141,17 @@ export function GatesAdaptiveHumanReviewSection({
             labels={dictionary.humanGates.chunkValidation}
           />
           <GatesChallengeModalSection
+            key={`challenge-${evaluation.id}`}
             isOpen={challengeModalOpen}
-            runId={evaluation.run_id}
+            runId={challengedRunId ?? evaluation.run_id}
             sectionKey={challengedSectionKey}
             isFr={isFr}
             onClose={() => setChallengeModalOpen(false)}
             onFeedback={onFeedback}
           />
         </>
-      ) : null}
+        );
+      })() : null}
     </section>
   );
 }

@@ -109,8 +109,47 @@ def test_jira_multi_project_staged_actions_gate_commit_and_webhook() -> None:
     outbox = InMemoryOutboxRelay()
     svc = MultiProjectJiraStagedActionService(outbox_relay=outbox)
 
-    # 1. Multi-project JQL routing
-    prod_issues = svc.search_jql(
+    # 1. Runtime default returns [] (no hardcoded PAYBUILD-101 / PAYSEC-204 seeds)
+    assert (
+        svc.search_jql(
+            workspace_id="ws-pay",
+            project_alias="jira:product",
+            jql="project = PAYBUILD ORDER BY created DESC",
+        )
+        == []
+    )
+    assert (
+        svc.search_jql(
+            workspace_id="ws-pay",
+            project_alias="jira:secops",
+            jql="project = PAYSEC AND status = OPEN",
+        )
+        == []
+    )
+    with pytest.raises(ValidationDomainError):
+        svc.search_jql(workspace_id="ws-pay", project_alias="jira:product", jql="   ")
+
+    # Test-local seeded_issues injection for JQL filtering coverage
+    jql_svc = MultiProjectJiraStagedActionService(
+        outbox_relay=outbox,
+        seeded_issues=[
+            {
+                "issue_key": "PAYBUILD-101",
+                "project_key": "PAYBUILD",
+                "alias": "jira:product",
+                "status": "IN_PROGRESS",
+                "summary": "Implement idempotent checkout connector",
+            },
+            {
+                "issue_key": "PAYSEC-204",
+                "project_key": "PAYSEC",
+                "alias": "jira:secops",
+                "status": "OPEN",
+                "summary": "Audit OAuth scope rotation",
+            },
+        ],
+    )
+    prod_issues = jql_svc.search_jql(
         workspace_id="ws-pay",
         project_alias="jira:product",
         jql="project = PAYBUILD ORDER BY created DESC",
@@ -118,7 +157,7 @@ def test_jira_multi_project_staged_actions_gate_commit_and_webhook() -> None:
     assert len(prod_issues) == 1
     assert prod_issues[0]["project_key"] == "PAYBUILD"
 
-    sec_issues = svc.search_jql(
+    sec_issues = jql_svc.search_jql(
         workspace_id="ws-pay",
         project_alias="jira:secops",
         jql="project = PAYSEC AND status = OPEN",
@@ -305,6 +344,7 @@ def test_governed_mcp_server_and_fastapi_routes(monkeypatch: pytest.MonkeyPatch)
     )
     assert jql_res.status_code == 200
     assert jql_res.json()["project_key"] == "PAYBUILD"
+    assert jql_res.json()["issues"] == []
 
     stage_res = client.post(
         "/api/v1/jira/actions/stage?persona_key=marc",

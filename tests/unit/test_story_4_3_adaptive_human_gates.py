@@ -2,14 +2,24 @@
 
 from __future__ import annotations
 
+import asyncio
 import importlib.util
 from pathlib import Path
 from unittest.mock import MagicMock
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from starlette.requests import Request
 
+from orcia_api.dependencies import get_bootstrap_service
 from orcia_api.main import create_app
+from orcia_api.routers.orchestration_sql_wiring import (
+    sync_arbitration_request_to_sql,
+    sync_instantiated_run_to_sql,
+    sync_step_execution_and_snapshot_to_sql,
+)
+from orcia_core.blackboard.models import StepExecutionEntity
 from orcia_core.gates import (
     AdaptiveHumanGateService,
     HumanGateNotFoundError,
@@ -17,6 +27,14 @@ from orcia_core.gates import (
     UnapprovedChunksRemainingError,
     compute_sampling_bucket,
 )
+from orcia_core.orchestration import (
+    ArbitrationOptionItem,
+    HumanArbitrationRequestEntity,
+    build_default_orchestration_setup_service,
+    trigger_human_gate_for_waiting_step_async,
+)
+from orcia_core.permissions import build_default_auth_and_org_service
+from orcia_kernel.ids import new_uuid7_str
 
 
 def test_adaptive_human_gate_policies_auto_pass_and_exceptions() -> None:
@@ -180,15 +198,71 @@ def test_api_human_gates_endpoints_and_alembic_0018() -> None:
     app = create_app()
     client = TestClient(app)
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
+    other_ws_id = "0192c4e0-0000-7000-8000-000000000202"
     words_600 = " ".join(["validation"] * 600)
 
-    eval_resp = client.post(
+    inst_resp = client.post(
+        "/api/v1/orchestration/runs/instantiate?persona_key=marc",
+        json={
+            "workflow_uri": "orcia://workflows/claims-engineering-delivery",
+            "workspace_id": ws_id,
+        },
+    )
+    assert inst_resp.status_code == 200, inst_resp.text
+    run_id = inst_resp.json()["run"]["id"]
+    bb_resp = client.get(f"/api/v1/orchestration/runs/{run_id}/blackboard?persona_key=marc")
+    assert bb_resp.status_code == 200, bb_resp.text
+    step_execution_id = bb_resp.json()["step_executions"][0]["id"]
+    step_key = bb_resp.json()["step_executions"][0]["step_key"]
+
+    unknown_run_resp = client.post(
         "/api/v1/gates/human/evaluate?persona_key=marc",
         json={
             "workspace_id": ws_id,
             "run_id": "run-api-4-3",
             "step_execution_id": "step-api-4-3",
-            "step_key": "step-prd",
+            "step_key": step_key,
+            "policy": "mandatory_full",
+            "artifact_payload": {"summary": "unknown run"},
+        },
+    )
+    assert unknown_run_resp.status_code == 404
+    assert unknown_run_resp.json()["error_code"] == "ERR_RESOURCE_NOT_FOUND"
+
+    missing_step_resp = client.post(
+        "/api/v1/gates/human/evaluate?persona_key=marc",
+        json={
+            "workspace_id": ws_id,
+            "run_id": run_id,
+            "step_execution_id": new_uuid7_str(),
+            "step_key": step_key,
+            "policy": "mandatory_full",
+            "artifact_payload": {"summary": "missing step"},
+        },
+    )
+    assert missing_step_resp.status_code == 404
+
+    cross_ws_resp = client.post(
+        "/api/v1/gates/human/evaluate?persona_key=marc",
+        json={
+            "workspace_id": other_ws_id,
+            "run_id": run_id,
+            "step_execution_id": step_execution_id,
+            "step_key": step_key,
+            "policy": "mandatory_full",
+            "artifact_payload": {"summary": "cross workspace"},
+        },
+    )
+    assert cross_ws_resp.status_code == 403
+    assert cross_ws_resp.json()["error_code"] == "ERR_SCOPE_ACCESS_DENIED"
+
+    eval_resp = client.post(
+        "/api/v1/gates/human/evaluate?persona_key=marc",
+        json={
+            "workspace_id": ws_id,
+            "run_id": run_id,
+            "step_execution_id": step_execution_id,
+            "step_key": step_key,
             "policy": "mandatory_full",
             "artifact_payload": {
                 "sections": [
@@ -270,7 +344,241 @@ def test_api_human_gates_endpoints_and_alembic_0018() -> None:
     assert mig_mod.revision == "0018_story_4_3"
     assert mig_mod.down_revision == "0017_story_4_1"
     mock_op = MagicMock()
-    mig_mod.op = mock_op
+    mig_mod.op = mock_op  # type: ignore[attr-defined]
     mig_mod.upgrade()
     mig_mod.downgrade()
     assert mock_op.execute.call_count == 4
+
+
+def test_hitl_bridge_triggers_idempotently_and_independently_of_uow() -> None:
+    """Verify `trigger_human_gate_for_waiting_step_async` and SQL wiring when `uow is None`."""
+    ws_id = "0192c4e0-0000-7000-8000-000000000201"
+    run_id = new_uuid7_str()
+    step_anchor_id = new_uuid7_str()
+    step_arb_id = new_uuid7_str()
+    human_service = AdaptiveHumanGateService()
+
+    pending_step = StepExecutionEntity(
+        id=new_uuid7_str(),
+        step_execution_key=f"sek-{run_id[-6:]}-pending",
+        run_id=run_id,
+        step_key="step-pending",
+        step_index=0,
+        step_type="AGENT",
+        execution_mode="INTERACTIVE_COACHING",
+        status="PENDING",
+    )
+    skipped = asyncio.run(
+        trigger_human_gate_for_waiting_step_async(
+            workspace_id=ws_id,
+            run_id=run_id,
+            step_exec=pending_step,
+            human_service=human_service,
+        )
+    )
+    assert skipped is None
+    assert human_service.list_evaluations(workspace_id=ws_id) == []
+
+    anchor_step = StepExecutionEntity(
+        id=step_anchor_id,
+        step_execution_key=f"sek-{run_id[-6:]}-anchor",
+        run_id=run_id,
+        step_key="frame-architecture-intent",
+        step_index=0,
+        step_type="AGENT",
+        execution_mode="INTERACTIVE_COACHING",
+        status="WAITING_FOR_HUMAN_ANCHOR",
+        draft_artifact={"summary": "Real step draft waiting for anchor"},
+    )
+    first_rec = asyncio.run(
+        trigger_human_gate_for_waiting_step_async(
+            workspace_id=ws_id,
+            run_id=run_id,
+            step_exec=anchor_step,
+            human_service=human_service,
+        )
+    )
+    second_rec = asyncio.run(
+        trigger_human_gate_for_waiting_step_async(
+            workspace_id=ws_id,
+            run_id=run_id,
+            step_exec=anchor_step,
+            human_service=human_service,
+        )
+    )
+    assert first_rec is not None
+    assert second_rec is not None
+    assert first_rec.id == second_rec.id
+    assert first_rec.status == "PENDING_HUMAN_REVIEW"
+    assert len(human_service.list_evaluations(workspace_id=ws_id)) == 1
+
+    # API SQL wiring invokes the HITL bridge even when `uow is None`
+    app = FastAPI()
+    req = Request({"type": "http", "path": "/api/v1/orchestration/runs", "app": app, "headers": []})
+    marc = build_default_auth_and_org_service().resolve_user(persona_key="marc")
+    orch_svc = build_default_orchestration_setup_service()
+    run = orch_svc.instantiate_workflow_run(
+        marc,
+        workflow_uri="orcia://workflows/claims-engineering-delivery",
+        workspace_id=ws_id,
+    )
+    anchor_step_uow = StepExecutionEntity(
+        id=new_uuid7_str(),
+        step_execution_key=f"sek-{run.id[-6:]}-anchor",
+        run_id=run.id,
+        step_key="frame-architecture-intent",
+        step_index=0,
+        step_type="AGENT",
+        execution_mode="INTERACTIVE_COACHING",
+        status="WAITING_FOR_HUMAN_ANCHOR",
+        draft_artifact={"summary": "Real step draft waiting for anchor"},
+    )
+    arb_step = StepExecutionEntity(
+        id=step_arb_id,
+        step_execution_key=f"sek-{run.id[-6:]}-arb",
+        run_id=run.id,
+        step_key="step-arbitration",
+        step_index=1,
+        step_type="AGENT",
+        execution_mode="INTERACTIVE_COACHING",
+        status="WAITING_FOR_HUMAN_ARBITRATION",
+        draft_artifact={"content": "## Arbitration\nReal draft content for human gate."},
+    )
+    asyncio.run(
+        sync_instantiated_run_to_sql(req, run, initial_steps=(anchor_step_uow, pending_step))
+    )
+    asyncio.run(
+        sync_step_execution_and_snapshot_to_sql(
+            req,
+            run=run,
+            step_exec=arb_step,
+            snapshot=None,
+            trace_id="0" * 32,
+        )
+    )
+    wired_evals = [
+        e
+        for e in get_bootstrap_service(req).gate_service.human_service.list_evaluations(
+            workspace_id=ws_id
+        )
+        if e.run_id == run.id
+    ]
+    assert len(wired_evals) == 2
+    assert {e.step_execution_id for e in wired_evals} == {anchor_step_uow.id, step_arb_id}
+    assert all(e.status == "PENDING_HUMAN_REVIEW" for e in wired_evals)
+
+    # Rejects (None, None) for human_service and db_engine
+    with pytest.raises(ValueError, match="human_service or db_engine is required"):
+        asyncio.run(
+            trigger_human_gate_for_waiting_step_async(
+                workspace_id=ws_id,
+                run_id=run_id,
+                step_exec=anchor_step,
+            )
+        )
+
+    # Whitespace-only trigger_status falls back to step_exec.status (WAITING_FOR_HUMAN_GATE)
+    gate_wait_step = StepExecutionEntity(
+        id=new_uuid7_str(),
+        step_execution_key=f"sek-{run_id[-6:]}-gate",
+        run_id=run_id,
+        step_key="step-gate-wait",
+        step_index=2,
+        step_type="AGENT",
+        execution_mode="INTERACTIVE_COACHING",
+        status="WAITING_FOR_HUMAN_GATE",
+        draft_artifact={"artifact": "Normalized artifact payload for human review"},
+    )
+    fallback_rec = asyncio.run(
+        trigger_human_gate_for_waiting_step_async(
+            workspace_id=ws_id,
+            run_id=run_id,
+            step_exec=gate_wait_step,
+            human_service=human_service,
+            trigger_status="   ",
+        )
+    )
+    assert fallback_rec is not None
+    assert fallback_rec.status == "PENDING_HUMAN_REVIEW"
+    assert "Normalized artifact payload" in fallback_rec.chunks[0].content_markdown
+
+    # Deduplicates DBOS replay even after gate has already transitioned to PASS
+    human_service.inspect_briefing_hypotheses(fallback_rec.id, reviewer_user_id="marc")
+    human_service.decide_chunk(
+        fallback_rec.id,
+        fallback_rec.chunks[0].chunk_key,
+        action="APPROVE",
+        reviewer_user_id="marc",
+    )
+    passed_rec = human_service.finalize_human_gate(
+        fallback_rec.id,
+        reviewer_user_id="marc",
+        review_duration_ms=20000,
+    )
+    assert passed_rec.status == "PASS"
+    replayed_rec = asyncio.run(
+        trigger_human_gate_for_waiting_step_async(
+            workspace_id=ws_id,
+            run_id=run_id,
+            step_exec=gate_wait_step,
+            human_service=human_service,
+        )
+    )
+    assert replayed_rec is not None
+    assert replayed_rec.id == passed_rec.id
+    assert replayed_rec.status == "PASS"
+
+    # sync_arbitration_request_to_sql triggers PENDING_HUMAN_REVIEW with arbitration_context_summary
+    arb_req_step = StepExecutionEntity(
+        id=new_uuid7_str(),
+        step_execution_key=f"sek-{run.id[-6:]}-arb-req",
+        run_id=run.id,
+        step_key="step-arb-req",
+        step_index=2,
+        step_type="AGENT",
+        execution_mode="INTERACTIVE_COACHING",
+        status="WAITING_FOR_HUMAN_ARBITRATION",
+        draft_artifact={"arbitration_context_summary": "Arbitration between 15m and 48h"},
+    )
+    arb_entity = HumanArbitrationRequestEntity(
+        id=new_uuid7_str(),
+        arbitration_key=f"arb-{run.id[-6:]}",
+        workspace_id=ws_id,
+        run_id=run.id,
+        step_execution_id=arb_req_step.id,
+        step_key=arb_req_step.step_key,
+        tie_break_policy="PAUSE_AND_ESCALATE",
+        status="PENDING",
+        question_title="Window choice",
+        context_summary="Arbitration between 15m and 48h",
+        options_matrix=(
+            ArbitrationOptionItem(
+                option_key="OPT_A",
+                title="15m",
+                pros=("Compliant",),
+                cons=("Tight",),
+                si_impact="Low",
+                finops_impact="0.01 USD",
+                recommended=True,
+            ),
+        ),
+    )
+    asyncio.run(
+        sync_arbitration_request_to_sql(
+            req,
+            run=run,
+            arb=arb_entity,
+            step_exec=arb_req_step,
+            trace_id="0" * 32,
+        )
+    )
+    arb_evals = [
+        e
+        for e in get_bootstrap_service(req).gate_service.human_service.list_evaluations(
+            workspace_id=ws_id
+        )
+        if e.run_id == run.id and e.step_execution_id == arb_req_step.id
+    ]
+    assert len(arb_evals) == 1
+    assert arb_evals[0].status == "PENDING_HUMAN_REVIEW"
+    assert "Arbitration between 15m and 48h" in arb_evals[0].chunks[0].content_markdown

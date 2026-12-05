@@ -193,6 +193,10 @@ SUBMODULE_EXPORTS: dict[str, tuple[str, ...]] = {
         "HumanArbitrationStatus",
         "validate_human_anchor_submission",
     ),
+    "orcia_core.orchestration.human_gate_bridge": (
+        "HITL_WAITING_STATUSES",
+        "trigger_human_gate_for_waiting_step_async",
+    ),
     "orcia_core.orchestration.mcp_server": (
         "GOVERNED_MCP_TOOLS",
         "GovernedMcpServerService",
