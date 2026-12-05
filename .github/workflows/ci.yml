@@ -51,7 +51,7 @@ jobs:
           .venv/bin/python -c '
           import json, subprocess, sys
           proc = subprocess.run(
-              [".venv/bin/python", ".agent/skills/bmad-architecture/scripts/lint_spine.py", "--workspace", "docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24"],
+              [".venv/bin/python", "scripts/lint_spine.py", "--workspace", "docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24"],
               capture_output=True, text=True, check=False,
           )
           print(proc.stdout)

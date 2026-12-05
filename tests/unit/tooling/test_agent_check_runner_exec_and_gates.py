@@ -180,7 +180,7 @@ def test_static_gates_mypy_ts_spine_secrets_and_autofix(tmp_path: Path) -> None:
     (tmp_path / "apps" / "web" / "package.json").write_text("{}", encoding="utf-8")
     (tmp_path / "packages" / "ui").mkdir(parents=True)
     (tmp_path / "packages" / "ui" / "package.json").write_text("{}", encoding="utf-8")
-    (tmp_path / SPINE_SCRIPT_REL).parent.mkdir(parents=True)
+    (tmp_path / SPINE_SCRIPT_REL).parent.mkdir(parents=True, exist_ok=True)
     (tmp_path / SPINE_SCRIPT_REL).write_text("# spine\n", encoding="utf-8")
     (tmp_path / SPINE_WORKSPACE_REL).mkdir(parents=True)
     (tmp_path / ".secrets.baseline").write_text("{}", encoding="utf-8")

@@ -6,7 +6,7 @@ import json
 
 from scripts.agent_check_lib.runner_exec import CommandResult
 
-SPINE_SCRIPT_REL = ".agent/skills/bmad-architecture/scripts/lint_spine.py"
+SPINE_SCRIPT_REL = "scripts/lint_spine.py"
 SPINE_WORKSPACE_REL = "docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24"
 
 
