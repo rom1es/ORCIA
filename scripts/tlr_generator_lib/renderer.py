@@ -186,12 +186,16 @@ def _format_token_kpis(
     has_weighted = "weighted_cost_units" in token_report
     if has_weighted:
         total_units = float(token_report.get("weighted_cost_units", 0.0))
-        pro_units = float((token_report.get("weighted_cost_by_tier") or {}).get("pro", 0.0))
+        by_tier = token_report.get("weighted_cost_by_tier") or {}
+        pro_units = float(by_tier.get("deep", by_tier.get("pro", 0.0)))
         pro_pct = (pro_units / total_units * 100.0) if total_units > 0 else 0.0
         lines.insert(
             3,
             f"| Weighted Cost / Pro Share | `{total_units:,.2f}` units / `{pro_pct:.1f}%` |",
         )
+    if unrec := token_report.get("unrecognized_models"):
+        rendered_unrec = ", ".join(f"`{m}`" for m in unrec)
+        lines.append(f"| Unrecognized Models (`unknown` tier) | {_sanitize_cell(rendered_unrec)} |")
     if models := token_report.get("model_breakdown"):
         if has_weighted:
             lines.extend(

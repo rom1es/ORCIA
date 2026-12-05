@@ -1,27 +1,14 @@
-# ORCIA bmad-build workflow customization (T-D3 tiered orchestration)
+# ORCIA bmad-build workflow customization (T-D3 tiered orchestration; shared handoff/lenses in rules.toml)
 
 [workflow]
 route = "full"
 review = "quick"
 open_plan = ""
 
-activation_steps_append = [
-  "Phase 0 Preflight (0 tokens): Run `.venv/bin/python scripts/preflight_story_scope.py --story <story_or_plan> --max-files 15` and `.venv/bin/python scripts/scout_pack.py` before any LLM scout. Only launch a bounded TypeName=\"research\", Model=\"flash\" scout (<=10 turns) if call-graph ambiguity remains.",
-  "Phase 0 Intent Lock: Write `.agent_check/story_intent.md` (<500 tokens, strictly read-only for workers). Ensure `<leaf-stem>-plan.md` includes `### AD-17 Test Delta` inside `## Verification`.",
-  "T-D3 Upgrade Rule: Upgrade `review` from `quick` to `thorough` if plan `risk == \"high\"`, `scout_pack.py` flags any `TIER1_DOMAIN_SPECS` module, the diff touches security/spine boundaries or `Consolidate/Delete`, or this is the final story of an epic.",
-  "Step 3 Gate Hook: Immediately after `implementation_handoff` returns, run `.venv/bin/python scripts/agent_check.py gate --profile post-worker` (0 tokens). Repair failures sequentially with stateless `TypeName=\"self\", Model=\"flash\"` (1 attempt/call) + `--profile post-fixer` within max_consecutive_failures=2 / max_fixer_calls_per_story=3.",
-  "Q-08 Checkpoint 1 Rotation: On any route=\"full\" or multi-lot story (planning context > 3k tokens), explicitly recommend \"Approve and stop\" (NOT \"Approve and continue\") at Checkpoint 1 so execution resumes in a fresh conversation without carrying planning history across the Plan -> Execute model switch.",
+persistent_facts = [
+  "ORCIA Precedence — Tiered Reviewer Model Routing (SUPERSEDES upstream step-04-review.md and step-oneshot.md rule \"All review subagents must run at the same model capability as the current session\" / \"same model level as this session\"): ALWAYS honor the explicit Model=\"flash\" and Model=\"pro\" assignments in ORCIA's quick_lenses and thorough_lenses (sole pro lens: arch-orcia; flash for quick, edge-case-hunter, verification-gap).",
+  "Q-08 Checkpoint 1 Rotation & Warm Cache: On any route=\"full\" or multi-lot story (planning context W_plan > 3k tokens; Plan -> Execute resets cache to 0%), explicitly recommend \"Approve and stop\" (NOT \"Approve and continue\") at Checkpoint 1 so execution resumes in a fresh conversation without carrying planning history across the Plan -> Execute model switch. Do NOT rotate mid-execution for stories <= 25 turns (hard coordinator ceiling <= 45 turns).",
 ]
-
-implementation_handoff = """
-Launch `invoke_subagent` with `TypeName="self"` and `Model="flash"` (zero prior conversation context), with this prompt:
-
-> Read `{plan_file}` and `.agent_check/story_intent.md` (strictly read-only). Load every file in frontmatter `context:` plus the relevant layer playbook (`docs/agent-playbooks/layers/backend.md` or `frontend.md`).
->
-> Stay strictly within your assigned lot (`<= 12` files, `<= 50` turns) and the scoped `### AD-17 Test Delta`. Do not invoke `bmad-build*` or `bmad-agent-dev`. Use `.venv/bin/python scripts/agent_check.py impact --files ...` for targeted checks. Batch independent file reads in a single turn and never re-read an unchanged file or line range already in context (target duplicate_read_rate < 5%).
->
-> Return modified paths, exact commands run, and any incomplete items. Never claim PASS if a check failed.
-"""
 
 on_complete = """
 Completion Guard: Execute this closure sequence ONLY when the run reached final status `built` or `done` AND `{plan_file}` is resolved, non-empty, and exists on disk with YAML frontmatter `status: built` or `status: done`. On any HALT (`blocked`, `dropped`, abort, or upstream failure), SKIP all steps below (do not run `full`, `pre-merge`, `budget`, `agent_token_report.py`, `generate_story_tlr.py`, `site:sync`, or any commit).
@@ -32,7 +19,7 @@ Run these steps sequentially (one command at a time, never chained):
 1. `.venv/bin/python scripts/agent_check.py full --base-rev <baseline_rev>` (omit `--base-rev` only on user-confirmed fallback; generates `.agent_check/coverage.xml` when Python sources changed).
 2. `.venv/bin/python scripts/agent_check.py gate --profile pre-merge --base-rev <baseline_rev>` (omit `--base-rev` only on user-confirmed fallback; auto-resolves `.agent_check/coverage.xml`).
 3. `.venv/bin/python scripts/agent_check.py budget`
-4. `.venv/bin/python scripts/agent_token_report.py --transcripts-dir "${ORCIA_TRANSCRIPTS_DIR:-$HOME/.gemini/antigravity/brain}" --conv <root_conv_uuid> --format json > .agent_check/token_report.json` (always pass `--transcripts-dir "${ORCIA_TRANSCRIPTS_DIR:-$HOME/.gemini/antigravity/brain}"` so telemetry is never skipped silently when `ORCIA_TRANSCRIPTS_DIR` is unset).
+4. `.venv/bin/python scripts/agent_token_report.py --transcripts-dir "${ORCIA_TRANSCRIPTS_DIR:-$HOME/.gemini/antigravity/brain}" --conv <root_conv_uuid> --format json --output .agent_check/token_report.json` (always pass `--transcripts-dir "${ORCIA_TRANSCRIPTS_DIR:-$HOME/.gemini/antigravity/brain}"` and `--output` — never shell `>` redirection — so missing transcripts emit `SKIP:` to `stderr` without corrupting `.agent_check/token_report.json`).
 5. `.venv/bin/python scripts/generate_story_tlr.py --plan "{plan_file}" --domain "<Domain (feature|fix|chore)>" --gate-verdict .agent_check/gate_verdict.json --token-report-json .agent_check/token_report.json --sync-index` (always pass explicit `--domain`).
 6. `pnpm site:sync`
 7. `.venv/bin/python scripts/check_implementation_docs.py`
@@ -43,51 +30,3 @@ Run these steps sequentially (one command at a time, never chained):
 
 Remind the human to finalize with `tickets.py mark <container-dir> <ref> done` (passing the ticket container directory such as `backlog`, `initiative-<slug>`, or `epic-<slug>` under `docs/implementation-artifacts/bmad`).
 """
-
-[[workflow.quick_lenses]]
-id = "quick"
-name = "ORCIA Quick Review (flash)"
-instruction = """
-Launch `invoke_subagent` with `TypeName="research"` and `Model="flash"`:
-
-Read `{plan_file}`, `AGENTS.md`, touched layer playbooks (`docs/agent-playbooks/layers/backend.md` or `frontend.md`), and the filtered unified diff staged in `.agent_check/tmp/` at `{diff_file}`.
-Report unmet ACs/invariants, broken ORCIA rules (`R-CORE-*`), and concrete bugs (location, bad outcome, code evidence). Inspection only; return Markdown findings list only. Hard ceiling <= 15 turns; batch independent reads and return compact findings immediately.
-"""
-
-[[workflow.thorough_lenses]]
-id = "blind-hunter"
-name = "Blind Hunter"
-instruction = ""
-
-[[workflow.thorough_lenses]]
-id = "arch-orcia"
-name = "ORCIA Architecture & Security Review (pro)"
-instruction = """
-Launch `invoke_subagent` with `TypeName="research"` and `Model="pro"`:
-
-Read `{plan_file}`, `docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24/ARCHITECTURE-SPINE.md` (relevant ADs), and the filtered unified diff staged in `.agent_check/tmp/` at `{diff_file}`.
-Audit hexagonal DAG (`orcia_kernel <- orcia_core <- orcia_connectors <- orcia_api/orcia_worker`), tenant/RBAC guards, SSRF/LLM safety, SQL/migration reversibility, and `Consolidate/Delete` safety. Inspection only; return findings only. Hard ceiling <= 20 turns; batch independent reads and return compact findings immediately.
-"""
-
-[[workflow.thorough_lenses]]
-id = "edge-case-hunter"
-name = "Edge Case Hunter (flash)"
-instruction = """
-Launch `invoke_subagent` with `TypeName="research"` and `Model="flash"`:
-
-Read `{skill-root}/review-prompts/edge-case-hunter.md`, leave `{claims_file}` (staged in `.agent_check/tmp/`) unread until instructed, and inspect `{diff_file}` (staged in `.agent_check/tmp/`). Inspection only; return Markdown findings only. Hard ceiling <= 20 turns; batch independent reads and return compact findings immediately.
-"""
-
-[[workflow.thorough_lenses]]
-id = "verification-gap"
-name = "Verification Gap Reviewer (flash)"
-instruction = """
-Launch `invoke_subagent` with `TypeName="research"` and `Model="flash"`:
-
-Read `{skill-root}/review-prompts/verification-gap.md`, inspect `{verbatim_intent}` and `{diff_file}` (staged in `.agent_check/tmp/`). Focus on semantic AC-to-test and Alembic SQL-catalog gaps (do not duplicate deterministic `lint_tests.py` checks). Inspection only. Hard ceiling <= 20 turns; batch independent reads and return compact findings immediately.
-"""
-
-[[workflow.thorough_lenses]]
-id = "intent-alignment"
-name = "Intent Alignment Auditor"
-instruction = ""

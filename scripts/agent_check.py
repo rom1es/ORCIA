@@ -22,6 +22,7 @@ from scripts.agent_check_lib.changes import normalize_file_args  # noqa: E402
 from scripts.agent_check_lib.env import resolve_toolchain_env  # noqa: E402
 from scripts.agent_check_lib.gate_runner import run_deterministic_gates  # noqa: E402
 from scripts.agent_check_lib.playwright_shards import run_playwright_shards  # noqa: E402
+from scripts.agent_check_lib.stage_diff import main as stage_diff_main  # noqa: E402
 from scripts.agent_check_lib.stages import run_with_bounce  # noqa: E402
 from scripts.agent_search import main as agent_search_main  # noqa: E402
 from scripts.preflight_story_scope import main as preflight_main  # noqa: E402
@@ -32,7 +33,7 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="agent_check.py",
         description=(
             "ORCIA token-first staged check runner "
-            "(static|impact|full|all|fuzz|budget|gate|e2e-shards|preflight|run|search)."
+            "(static|impact|full|all|fuzz|budget|gate|e2e-shards|preflight|run|search|stage-diff)."
         ),
     )
     parser.add_argument(
@@ -155,6 +156,10 @@ def _dispatch_subcommand(argv: list[str]) -> int | None:
         rest = argv[1:]
         search_argv = rest if "--root" in rest else ["--root", str(_REPO_ROOT), *rest]
         return agent_search_main(search_argv)
+    if argv[0] == "stage-diff":
+        rest = argv[1:]
+        sd_argv = rest if "--root" in rest else ["--root", str(_REPO_ROOT), *rest]
+        return stage_diff_main(sd_argv)
     return None
 
 

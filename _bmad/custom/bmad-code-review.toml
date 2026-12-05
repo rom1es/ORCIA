@@ -4,6 +4,9 @@
 review = "thorough"
 interactive = false
 fixes = "handoff"
+persistent_facts = [
+  "ORCIA Precedence — Tiered Reviewer Model Routing (SUPERSEDES upstream step-02-review.md rule \"All review subagents must run at the same model capability as the current session\"): ALWAYS honor the explicit Model=\"flash\" and Model=\"pro\" assignments in ORCIA's quick_lenses and thorough_lenses (sole pro lens: arch-orcia; flash for quick, edge-case-hunter, verification-gap, intent-alignment).",
+]
 
 [[workflow.quick_lenses]]
 id = "quick"

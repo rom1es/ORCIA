@@ -3,16 +3,11 @@
 [[rules]]
 id = "orcia-global-workflow-discipline"
 match = [
-  "bmad-advanced-elicitation",
-  "bmad-brainstorming",
   "bmad-build",
   "bmad-build-auto",
   "bmad-code-review",
   "bmad-deep-recon",
   "bmad-facilitate",
-  "bmad-forge-idea",
-  "bmad-ingest",
-  "bmad-party-mode",
   "bmad-project-context",
   "bmad-qa-generate-e2e-tests",
   "bmad-retrospective",
@@ -45,28 +40,85 @@ persistent_facts = [
 ]
 
 [[rules]]
-id = "orcia-filtered-diff-and-loop-cap"
+id = "orcia-filtered-diff-staging"
 match = ["bmad-build", "bmad-build-auto", "bmad-code-review", "bmad-review"]
 surface = "workflow"
 
 [rules.workflow]
 persistent_facts = [
-  "Q-02 Loop Cap: Override step-04-review.md's limit of 5. If review_loop_iteration exceeds 2 consecutive passes on the same root cause, HALT and escalate immediately.",
-  "Q-08 KV-Cache Policy: Always rotate at Checkpoint 1 (Approve and stop) when W_plan > 3k tokens (N_seuil = 1; Plan -> Execute resets cache to 0%). Do NOT rotate mid-execution for stories <= 25 turns (stay in warm execution cache; hard coordinator ceiling <= 45 turns).",
-  "Deterministic Retry Cap: Parent tracks max_consecutive_failures=2 (same root cause) and max_fixer_calls_per_story=3 across post-worker/post-fixer gates.",
-  "Workspace-Local Diff Staging: Stage {diff_file} and {claims_file} inside {project-root}/.agent_check/tmp/ (gitignored, workspace-local) rather than system /tmp/, so sandboxed TypeName=\"research\" subagents can read them reliably.",
-]
-activation_steps_append = [
-  "Stage {diff_file} and {claims_file} inside {project-root}/.agent_check/tmp/ (create directory if needed; never use system /tmp/) so sandboxed TypeName=\"research\" subagents can read them. Exclude generated and lockfile noise via pathspecs: `:(exclude)packages/api-client/src/generated` `:(exclude)packages/api-client/openapi.json` `:(exclude)pnpm-lock.yaml` `:(exclude)uv.lock` `:(exclude)apps/web/dist`.",
-  "Enforce Q-02: treat review_loop_iteration > 2 (same root cause) as an immediate HALT condition overriding step-04-review.md's default ceiling of 5.",
+  "ORCIA Precedence — Workspace-Local Diff & Claims Staging (SUPERSEDES upstream system /tmp/ and \"outside the repository\" instructions in step-01/step-03/step-04/step-oneshot/bmad-review): ALWAYS stage {diff_file} inside {project-root}/.agent_check/tmp/ via `.venv/bin/python scripts/agent_check.py stage-diff --base <baseline_revision>` (which reads diff_excludes from guardrails_config.py / _bmad/custom/eng-guardrails.toml and prints the staged path) and stage any standalone {claims_file} under {project-root}/.agent_check/tmp/ (never /tmp/), so sandboxed TypeName=\"research\" subagents can read them reliably.",
 ]
 
 [[rules]]
-id = "orcia-q08-checkpoint1-rotation"
-match = "bmad-build"
+id = "orcia-build-shared-orchestration"
+match = ["bmad-build", "bmad-build-auto"]
 surface = "workflow"
 
 [rules.workflow]
 persistent_facts = [
-  "Q-08 Checkpoint 1 Rotation: On any route=\"full\" or multi-lot story (planning context > 3k tokens), explicitly recommend \"Approve and stop\" (NOT \"Approve and continue\") at Checkpoint 1 so execution resumes in a fresh conversation without carrying planning history across the Plan -> Execute model switch.",
+  "ORCIA Precedence — Q-02 Review Loop Cap (SUPERSEDES upstream step-04-review.md cap of 5): If review_loop_iteration > 2 (more than 2 consecutive passes on the same root cause), HALT and escalate immediately. Never allow iterations 3..5.",
+  "Deterministic Retry Cap: Parent tracks max_consecutive_failures=2 (same root cause) and max_fixer_calls_per_story=3 across post-worker/post-fixer gates.",
 ]
+activation_steps_append = [
+  "Phase 0 Preflight (0 tokens): Run `.venv/bin/python scripts/preflight_story_scope.py --story <story_or_plan> --max-files 15` and `.venv/bin/python scripts/scout_pack.py` before any LLM scout. Only launch a bounded TypeName=\"research\", Model=\"flash\" scout (<=10 turns) if call-graph ambiguity remains.",
+  "Phase 0 Intent Lock: Write `.agent_check/story_intent.md` (<500 tokens, strictly read-only for workers). Ensure `<leaf-stem>-plan.md` includes `### AD-17 Test Delta` inside `## Verification`.",
+  "T-D3 Upgrade Rule: Upgrade `review` from `quick` to `thorough` if plan `risk == \"high\"`, `scout_pack.py` flags any `TIER1_DOMAIN_SPECS` module, the diff touches security/spine boundaries or `Consolidate/Delete`, or this is the final story of an epic.",
+  "Step 3 Gate Hook: Immediately after `implementation_handoff` returns, run `.venv/bin/python scripts/agent_check.py gate --profile post-worker` (0 tokens). Repair failures sequentially with stateless `TypeName=\"self\", Model=\"flash\"` (1 attempt/call) + `--profile post-fixer` within max_consecutive_failures=2 / max_fixer_calls_per_story=3.",
+]
+implementation_handoff = """
+Launch `invoke_subagent` with `TypeName="self"` and `Model="flash"` (zero prior conversation context), with this prompt:
+
+> Read `{plan_file}` and `.agent_check/story_intent.md` (strictly read-only). Load every file in frontmatter `context:` plus the relevant layer playbook (`docs/agent-playbooks/layers/backend.md` or `frontend.md`).
+>
+> Stay strictly within your assigned lot (`<= 12` files, `<= 50` turns) and the scoped `### AD-17 Test Delta`. Do not invoke `bmad-build*` or `bmad-agent-dev`. Use `.venv/bin/python scripts/agent_check.py impact --files ...` for targeted checks. Batch independent file reads in a single turn and never re-read an unchanged file or line range already in context (target duplicate_read_rate < 5%).
+>
+> Return modified paths, exact commands run, and any incomplete items. Never claim PASS if a check failed.
+"""
+
+[[rules.workflow.quick_lenses]]
+id = "quick"
+name = "ORCIA Quick Review (flash)"
+instruction = """
+Launch `invoke_subagent` with `TypeName="research"` and `Model="flash"`:
+
+Read `{plan_file}`, `AGENTS.md`, touched layer playbooks (`docs/agent-playbooks/layers/backend.md` or `frontend.md`), and the filtered unified diff staged in `.agent_check/tmp/` at `{diff_file}` via `.venv/bin/python scripts/agent_check.py stage-diff --base <baseline_revision>`.
+Report unmet ACs/invariants, broken ORCIA rules (`R-CORE-*`), and concrete bugs (location, bad outcome, code evidence). Inspection only; return Markdown findings list only. Hard ceiling <= 15 turns; batch independent reads and return compact findings immediately.
+"""
+
+[[rules.workflow.thorough_lenses]]
+id = "blind-hunter"
+name = "Blind Hunter"
+instruction = ""
+
+[[rules.workflow.thorough_lenses]]
+id = "arch-orcia"
+name = "ORCIA Architecture & Security Review (pro)"
+instruction = """
+Launch `invoke_subagent` with `TypeName="research"` and `Model="pro"`:
+
+Read `{plan_file}`, `docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24/ARCHITECTURE-SPINE.md` (relevant ADs), and the filtered unified diff staged in `.agent_check/tmp/` at `{diff_file}` via `.venv/bin/python scripts/agent_check.py stage-diff --base <baseline_revision>`.
+Audit hexagonal DAG (`orcia_kernel <- orcia_core <- orcia_connectors <- orcia_api/orcia_worker`), tenant/RBAC guards, SSRF/LLM safety, SQL/migration reversibility, and `Consolidate/Delete` safety. Inspection only; return findings only. Hard ceiling <= 20 turns; batch independent reads and return compact findings immediately.
+"""
+
+[[rules.workflow.thorough_lenses]]
+id = "edge-case-hunter"
+name = "Edge Case Hunter (flash)"
+instruction = """
+Launch `invoke_subagent` with `TypeName="research"` and `Model="flash"`:
+
+Read `{skill-root}/review-prompts/edge-case-hunter.md`, leave `{claims_file}` (staged in `.agent_check/tmp/`) unread until instructed, and inspect `{diff_file}` (staged in `.agent_check/tmp/`). Inspection only; return Markdown findings only. Hard ceiling <= 20 turns; batch independent reads and return compact findings immediately.
+"""
+
+[[rules.workflow.thorough_lenses]]
+id = "verification-gap"
+name = "Verification Gap Reviewer (flash)"
+instruction = """
+Launch `invoke_subagent` with `TypeName="research"` and `Model="flash"`:
+
+Read `{skill-root}/review-prompts/verification-gap.md`, inspect `{verbatim_intent}` and `{diff_file}` (staged in `.agent_check/tmp/`). Focus on semantic AC-to-test and Alembic SQL-catalog gaps (do not duplicate deterministic `lint_tests.py` checks). Inspection only. Hard ceiling <= 20 turns; batch independent reads and return compact findings immediately.
+"""
+
+[[rules.workflow.thorough_lenses]]
+id = "intent-alignment"
+name = "Intent Alignment Auditor"
+instruction = ""

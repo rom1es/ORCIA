@@ -27,6 +27,7 @@ Canonical parameter authority for AD-17 quality targets, model routing, review c
 
 - **Per-Story `thorough` Review**: Required for Tier-1, security-heavy, architecture-boundary, or `Consolidate/Delete` stories (`arch-orcia` (`pro`, sole `pro` lens) + `edge-case-hunter` (`flash`) + `verification-gap` (`flash`) on filtered `git diff`; `bmad-code-review` also runs `intent-alignment` (`flash`)).
 - **Standard-Story `quick` & Epic-Level Batch Review**: Standard stories run `quick` (`flash`) per story and receive a `thorough` epic batch review at the final story (`1..N-1` + final diff).
+- **Workspace-Local Filtered Diff Staging**: Stage `{diff_file}` under `.agent_check/tmp/` via `.venv/bin/python scripts/agent_check.py stage-diff --base <baseline_revision>` (reads `diff_excludes` from `guardrails_config.py` / `_bmad/custom/eng-guardrails.toml` and prints the exact path).
 - **Deterministic Zero-Trust Gate (Every Story)**: `scripts/agent_check.py gate --profile <post-worker|post-fixer|pre-merge>` replaces the retired LLM verifier.
 
 | Review Lens | Tier | Turn Ceiling | Scope |

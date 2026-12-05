@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import pytest
@@ -16,7 +17,11 @@ def _write_jsonl(path: Path, records: list[dict[str, object]]) -> None:
 
 
 def _planner(
-    model: str, fresh: int, cached: int, out: int, calls: list[dict[str, object]] | None = None
+    model: str,
+    fresh: int,
+    cached: int,
+    out: int,
+    calls: Sequence[Mapping[str, object]] | None = None,
 ) -> dict[str, object]:
     rec: dict[str, object] = {
         "type": "PLANNER_RESPONSE",
@@ -26,7 +31,7 @@ def _planner(
         "output_tokens": out,
     }
     if calls is not None:
-        rec["tool_calls"] = calls
+        rec["tool_calls"] = list(calls)
     return rec
 
 
@@ -35,11 +40,15 @@ def test_token_report_graceful_skip_when_env_unset_or_missing_dir(
 ) -> None:
     monkeypatch.delenv("ORCIA_TRANSCRIPTS_DIR", raising=False)
     assert report_main([]) == 0
-    assert "SKIP: ORCIA_TRANSCRIPTS_DIR not set" in capsys.readouterr().out
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "SKIP: ORCIA_TRANSCRIPTS_DIR not set" in captured.err
 
     missing = tmp_path / "no_such_dir"
     assert report_main(["--transcripts-dir", str(missing)]) == 0
-    assert "SKIP: transcripts directory not found" in capsys.readouterr().out
+    captured = capsys.readouterr()
+    assert captured.out == ""
+    assert "SKIP: transcripts directory not found" in captured.err
 
 
 def test_token_report_handles_edge_records_and_secondary_activities(
@@ -227,30 +236,13 @@ def test_token_report_antigravity_planner_response_cache_read_and_multi_conv(
         tdir / "aaaa1111-conv" / ".system_generated" / "logs" / "chunks" / "001.jsonl",
         [{"type": "PLANNER_RESPONSE", "input_tokens": 999999, "cache_read_tokens": 0}],
     )
+    b_calls = [{"name": "read_file", "args": {"Path": "apps/api/src/a.py"}}]
     _write_jsonl(
         tdir / "bbbb2222-conv" / ".system_generated" / "logs" / "transcript.jsonl",
-        [
-            {
-                "type": "PLANNER_RESPONSE",
-                "input_tokens": 5000,
-                "cache_read_tokens": 95000,
-                "output_tokens": 300,
-                "tool_calls": [{"name": "read_file", "args": {"Path": "apps/api/src/a.py"}}],
-            }
-        ],
+        [_planner("flash", 5000, 95000, 300, b_calls)],
     )
-    rc = report_main(
-        [
-            "--transcripts-dir",
-            str(tdir),
-            "--conv",
-            "aaaa1111",
-            "--conv",
-            "bbbb2222",
-            "--format",
-            "json",
-        ]
-    )
+    argv = ["--transcripts-dir", str(tdir), "--conv", "aaaa1111", "--conv", "bbbb2222"]
+    rc = report_main([*argv, "--format", "json"])
     assert rc == 0
     data = json.loads(capsys.readouterr().out)
     assert data["conversations_matched"] == 2
@@ -286,14 +278,8 @@ def test_token_parser_classifies_agent_check_subcommands_and_governance_scripts(
     tmp_path: Path, cmd: str, expected_act: str
 ) -> None:
     path = tmp_path / "conv" / "transcript.jsonl"
-    _write_jsonl(
-        path,
-        [
-            _planner(
-                "flash", 100, 0, 10, [{"name": "run_command", "arguments": {"CommandLine": cmd}}]
-            )
-        ],
-    )
+    call = [{"name": "run_command", "arguments": {"CommandLine": cmd}}]
+    _write_jsonl(path, [_planner("flash", 100, 0, 10, call)])
     assert analyze_transcript(path).activity_turns[expected_act] == 1
 
 
@@ -310,10 +296,8 @@ def test_token_parser_counts_r_read_02_full_reads(
     tmp_path: Path, read_path: str, expect_gen: int
 ) -> None:
     path = tmp_path / "conv" / "transcript.jsonl"
-    _write_jsonl(
-        path,
-        [_planner("flash", 100, 0, 10, [{"name": "read_file", "arguments": {"Path": read_path}}])],
-    )
+    call = [{"name": "read_file", "arguments": {"Path": read_path}}]
+    _write_jsonl(path, [_planner("flash", 100, 0, 10, call)])
     stats = analyze_transcript(path)
     assert stats.r_read_02_full_read_count == 1
     assert stats.generated_full_read_count == expect_gen
@@ -345,28 +329,40 @@ def test_token_report_weighted_cost_model_across_tiers_and_markdown(
         [
             _planner("gemini-4-hydrogen-tiered-high", 1000, 2000, 100),
             _planner("gemini-4-hydrogen-high", 1000, 2000, 100),
-            _planner("gemini-4-hydrogen-tiered-xhigh", 1000, 2000, 100),
             _planner("gemini-4-neon-high", 500, 1000, 50),
+            _planner("gemini-4-carbon-high", 1000, 2000, 100),
         ],
     )
     assert report_main(["--transcripts-dir", str(tdir), "--format", "json"]) == 0
     data = json.loads(capsys.readouterr().out)
-    assert data["weighted_cost_units"] == pytest.approx(11200.0)
-    assert data["weighted_cost_by_tier"] == {"flash": 1600.0, "standard": 2400.0, "pro": 7200.0}
+    assert data["weighted_cost_units"] == pytest.approx(9200.0)
+    expected_tiers = {
+        "router": 0.0,
+        "quick": 3200.0,
+        "standard": 1200.0,
+        "deep": 4800.0,
+        "unknown": 0.0,
+    }
+    assert data["weighted_cost_by_tier"] == expected_tiers
     models = data["model_breakdown"]
-    assert models["gemini-4-hydrogen-tiered-high"]["weighted_cost_units"] == pytest.approx(1600.0)
-    assert models["gemini-4-hydrogen-high"]["weighted_cost_units"] == pytest.approx(2400.0)
-    assert models["gemini-4-hydrogen-tiered-xhigh"]["weighted_cost_units"] == pytest.approx(4800.0)
-    assert models["gemini-4-neon-high"]["weighted_cost_units"] == pytest.approx(2400.0)
+    for m_name, exp_tier, exp_units in (
+        ("gemini-4-hydrogen-tiered-high", "quick", 1600.0),
+        ("gemini-4-hydrogen-high", "quick", 1600.0),
+        ("gemini-4-neon-high", "standard", 1200.0),
+        ("gemini-4-carbon-high", "deep", 4800.0),
+    ):
+        assert models[m_name]["tier"] == exp_tier
+        assert models[m_name]["weighted_cost_units"] == pytest.approx(exp_units)
     assert sum(m["cost_share_pct"] for m in models.values()) == pytest.approx(100.0, abs=0.05)
 
     assert report_main(["--transcripts-dir", str(tdir), "--format", "markdown"]) == 0
     md = capsys.readouterr().out
-    assert "Weighted Cost: `11,200.00` units (pro share `64.3%`)" in md
+    assert "Weighted Cost: `9,200.00` units (deep/pro share `52.2%`)" in md
     assert (
-        "| Model | Turns | Billed Input | Cache Hit | Output | Weighted Units | Cost Share |" in md
+        "| Model | Tier | Turns | Billed Input | Cache Hit | Output | Weighted Units | Cost Share |"
+        in md
     )
-    assert "| `gemini-4-hydrogen-tiered-xhigh` | 1 | 3,000 | 66.7% | 100 | 4,800.00 | 42.9% |" in md
+    assert "| `gemini-4-carbon-high` | `deep` | 1 | 3,000 | 66.7% | 100 | 4,800.00 | 52.2% |" in md
 
 
 def test_token_report_custom_cost_config_override(
@@ -374,19 +370,24 @@ def test_token_report_custom_cost_config_override(
 ) -> None:
     tdir = tmp_path / "transcripts"
     _write_jsonl(
-        tdir / "conv-custom" / "transcript.jsonl", [_planner("gemini-4-neon-high", 100, 400, 50)]
+        tdir / "conv-custom" / "transcript.jsonl",
+        [
+            _planner("gemini-4-neon-high", 100, 400, 50),
+            _planner("gemini-4-carbon-high", 100, 400, 50),
+        ],
     )
     cfg = tmp_path / "cost_cfg.json"
-    cfg.write_text(
-        json.dumps(
-            {"cached_input_weight": 0.25, "output_weight": 2.0, "tier_multipliers": {"pro": 5.0}}
-        ),
-        encoding="utf-8",
-    )
+    cfg_data = {
+        "cached_input_weight": 0.25,
+        "output_weight": 2.0,
+        "tier_multipliers": {"standard": 2.0, "pro": 5.0},
+    }
+    cfg.write_text(json.dumps(cfg_data), encoding="utf-8")
     rc = report_main(
         ["--transcripts-dir", str(tdir), "--cost-config", str(cfg), "--format", "json"]
     )
     assert rc == 0
     data = json.loads(capsys.readouterr().out)
-    assert data["weighted_cost_units"] == pytest.approx(1500.0)
-    assert data["weighted_cost_by_tier"] == {"flash": 0.0, "standard": 0.0, "pro": 1500.0}
+    assert data["weighted_cost_units"] == pytest.approx(2100.0)
+    expected = {"router": 0.0, "quick": 0.0, "standard": 600.0, "deep": 1500.0, "unknown": 0.0}
+    assert data["weighted_cost_by_tier"] == expected

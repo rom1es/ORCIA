@@ -1,0 +1,243 @@
+"""Unit tests for `agent_check.py stage-diff` and BMAD v7.2 custom rule/override contracts."""
+
+from __future__ import annotations
+
+import fnmatch
+import json
+import subprocess
+import sys
+import tomllib
+from pathlib import Path
+
+import pytest
+from scripts.agent_check import main as agent_check_main
+from scripts.agent_check_lib.stage_diff import stage_filtered_diff
+
+REPO_ROOT = Path(__file__).resolve().parents[3]
+RESOLVE_CUSTOMIZATION = REPO_ROOT / "_bmad" / "scripts" / "resolve_customization.py"
+
+
+def _git(repo: Path, *args: str) -> str:
+    proc = subprocess.run(
+        ["git", "-C", str(repo), *args],
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return proc.stdout.strip()
+
+
+def _seed_stage_diff_repo(tmp_path: Path) -> tuple[Path, str]:
+    repo = tmp_path / "sd_repo"
+    repo.mkdir()
+    _git(repo, "init", "-b", "main")
+    _git(repo, "config", "user.email", "test@orcia.local")
+    _git(repo, "config", "user.name", "StageDiff Test")
+
+    (repo / "_bmad" / "custom").mkdir(parents=True)
+    (repo / "_bmad" / "custom" / "eng-guardrails.toml").write_text(
+        "diff_excludes = [\n"
+        '  "packages/api-client/src/generated/**",\n'
+        '  "packages/api-client/openapi.json",\n'
+        '  "pnpm-lock.yaml",\n'
+        '  "uv.lock",\n'
+        '  "apps/web/dist/**",\n'
+        "]\n",
+        encoding="utf-8",
+    )
+    for rel, content in (
+        ("src/app.py", "def run() -> int:\n    return 1\n"),
+        ("packages/api-client/src/generated/client.ts", "export const v = 1;\n"),
+        ("packages/api-client/openapi.json", '{"version": 1}\n'),
+        ("pnpm-lock.yaml", "lockfileVersion: 1\n"),
+        ("uv.lock", "version = 1\n"),
+        ("apps/web/dist/bundle.js", "console.log(1);\n"),
+    ):
+        target = repo / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "baseline")
+    base_sha = _git(repo, "rev-parse", "HEAD")
+
+    # Committed change after baseline
+    (repo / "src" / "app.py").write_text("def run() -> int:\n    return 2\n", encoding="utf-8")
+    (repo / "pnpm-lock.yaml").write_text("lockfileVersion: 2\n", encoding="utf-8")
+    (repo / "packages" / "api-client" / "openapi.json").write_text(
+        '{"version": 2}\n', encoding="utf-8"
+    )
+    _git(repo, "add", "src/app.py", "pnpm-lock.yaml", "packages/api-client/openapi.json")
+    _git(repo, "commit", "-q", "-m", "feat: bump app and lockfile")
+
+    # Staged + unstaged tracked changes
+    (repo / "src" / "staged.py").write_text("S = 1\n", encoding="utf-8")
+    _git(repo, "add", "src/staged.py")
+    (repo / "src" / "app.py").write_text("def run() -> int:\n    return 3\n", encoding="utf-8")
+    (repo / "packages" / "api-client" / "src" / "generated" / "client.ts").write_text(
+        "export const v = 2;\n", encoding="utf-8"
+    )
+    (repo / "apps" / "web" / "dist" / "bundle.js").write_text("console.log(2);\n", encoding="utf-8")
+
+    # Untracked non-excluded and excluded files
+    (repo / "src" / "new_helper.py").write_text(
+        "def helper() -> str:\n    return 'ok'\n", encoding="utf-8"
+    )
+    nested_extra = repo / "packages" / "api-client" / "src" / "generated" / "nested" / "extra.ts"
+    nested_extra.parent.mkdir(parents=True, exist_ok=True)
+    nested_extra.write_text("export const extra = true;\n", encoding="utf-8")
+    (repo / "uv.lock").write_text("version = 2\n", encoding="utf-8")
+    return repo, base_sha
+
+
+def test_stage_diff_writes_under_agent_check_tmp_and_applies_guardrails_excludes(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, base_sha = _seed_stage_diff_repo(tmp_path)
+    status_before = _git(repo, "status", "--porcelain")
+
+    rc = agent_check_main(["stage-diff", "--root", str(repo), "--base", base_sha])
+    assert rc == 0
+    captured = capsys.readouterr()
+    assert captured.err == ""
+    staged_path = Path(captured.out.strip())
+
+    assert staged_path.is_file()
+    assert staged_path.parent == (repo / ".agent_check" / "tmp").resolve()
+    assert staged_path.name == f"diff-{base_sha[:12]}.diff"
+
+    diff_text = staged_path.read_text(encoding="utf-8")
+    # Non-excluded committed, staged, unstaged, and untracked changes are included
+    assert "src/app.py" in diff_text
+    assert "+    return 3" in diff_text
+    assert "src/staged.py" in diff_text
+    assert "src/new_helper.py" in diff_text
+    assert "+def helper() -> str:" in diff_text
+
+    # Guardrails diff_excludes (exact files, wildcards, and untracked matches) are excluded
+    for excluded in (
+        "packages/api-client/src/generated/client.ts",
+        "packages/api-client/src/generated/nested/extra.ts",
+        "packages/api-client/openapi.json",
+        "pnpm-lock.yaml",
+        "uv.lock",
+        "apps/web/dist/bundle.js",
+    ):
+        assert excluded not in diff_text
+
+    # Stage-diff must never mutate git index (no `git add`)
+    assert _git(repo, "diff", "--cached", "--name-only") == "src/staged.py"
+    status_after = [
+        ln
+        for ln in _git(repo, "status", "--porcelain").splitlines()
+        if not ln.startswith("?? .agent_check/")
+    ]
+    assert status_after == status_before.splitlines()
+
+
+def test_stage_diff_custom_out_empty_untracked_and_invalid_base_fail_closed(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, base_sha = _seed_stage_diff_repo(tmp_path)
+    (repo / "src" / "empty.py").write_text("", encoding="utf-8")
+    custom_out = Path(".agent_check/tmp/custom-review.diff")
+
+    res = stage_filtered_diff(repo, base_rev=base_sha, out_path=custom_out)
+    assert res.out_path == (repo / custom_out).resolve()
+    assert "src/empty.py" in res.untracked_files
+    assert "diff --git a/src/empty.py b/src/empty.py" in res.out_path.read_text(encoding="utf-8")
+
+    for bad_base in ("", "NO_VCS", "deadbeef9999"):
+        rc = agent_check_main(["stage-diff", "--root", str(repo), "--base", bad_base])
+        assert rc == 1
+        err = capsys.readouterr().err
+        assert "FAIL [stage-diff]:" in err
+
+
+def _resolve_skill(skill: str, *, check: bool = False) -> dict[str, object]:
+    cmd = [
+        sys.executable,
+        str(RESOLVE_CUSTOMIZATION),
+        "--project-root",
+        str(REPO_ROOT),
+        "--no-workspace",
+        "--skill",
+        str(REPO_ROOT / ".agents" / "skills" / skill),
+    ]
+    if check:
+        cmd.append("--check")
+    proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
+    parsed = json.loads(proc.stdout)
+    assert isinstance(parsed, dict)
+    return {str(k): v for k, v in parsed.items()}
+
+
+@pytest.mark.parametrize(
+    "skill",
+    ["bmad-build", "bmad-build-auto", "bmad-code-review", "bmad-review"],
+)
+def test_bmad_custom_overrides_pass_schema_check(skill: str) -> None:
+    report = _resolve_skill(skill, check=True)
+    assert report["ok"] is True
+    assert report["errors"] == []
+    assert report["warnings"] == []
+
+
+@pytest.mark.parametrize("skill", ["bmad-build", "bmad-build-auto", "bmad-code-review"])
+def test_bmad_custom_persistent_facts_explicitly_supersede_upstream_defaults(skill: str) -> None:
+    merged = _resolve_skill(skill)
+    wf = merged["workflow"]
+    assert isinstance(wf, dict)
+    facts_text = "\n".join(wf["persistent_facts"])
+
+    assert "SUPERSEDES" in facts_text
+    assert 'Model="flash"' in facts_text
+    assert 'Model="pro"' in facts_text
+    assert "stage-diff" in facts_text
+    assert ".agent_check/tmp/" in facts_text
+    if skill in ("bmad-build", "bmad-build-auto"):
+        assert "review_loop_iteration > 2" in facts_text
+        assert "implementation_handoff" in wf
+        assert len(wf["quick_lenses"]) >= 1
+        assert any(lens["id"] == "arch-orcia" for lens in wf["thorough_lenses"])
+        assert "--output .agent_check/token_report.json" in wf["on_complete"]
+        assert "> .agent_check/token_report.json" not in wf["on_complete"]
+
+
+def test_rules_toml_deduplication_and_non_code_skill_scoping() -> None:
+    rules_raw = (REPO_ROOT / "_bmad" / "custom" / "rules.toml").read_text(encoding="utf-8")
+    rules_data = tomllib.loads(rules_raw)
+    rule_ids = [r["id"] for r in rules_data["rules"]]
+    assert "orcia-q08-checkpoint1-rotation" not in rule_ids
+
+    build_wf = _resolve_skill("bmad-build")["workflow"]
+    assert isinstance(build_wf, dict)
+    q08_hits = [
+        item
+        for item in [*build_wf["persistent_facts"], *build_wf["activation_steps_append"]]
+        if "Approve and stop" in item
+    ]
+    assert len(q08_hits) == 1
+
+    excluded_non_code = (
+        "bmad-brainstorming",
+        "bmad-party-mode",
+        "bmad-forge-idea",
+        "bmad-ingest",
+        "bmad-shard-pro",
+        "bmad-advanced-elicitation",
+    )
+    for skill in excluded_non_code:
+        for rule in rules_data["rules"]:
+            raw_match = rule["match"]
+            patterns = [raw_match] if isinstance(raw_match, str) else list(raw_match)
+            assert not any(fnmatch.fnmatchcase(skill, pat) for pat in patterns), (
+                f"{skill} unexpectedly matched rule {rule['id']}"
+            )
+        if not (REPO_ROOT / ".agents" / "skills" / skill / "customize.toml").is_file():
+            continue
+        wf = _resolve_skill(skill)["workflow"]
+        assert isinstance(wf, dict)
+        facts_text = "\n".join(wf.get("persistent_facts", []))
+        for forbidden in ("GOVERNANCE-SSOT.md", "DEBUG_PRINT_LIMIT", "R-CORE-01", "Q-07"):
+            assert forbidden not in facts_text

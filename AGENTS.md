@@ -11,7 +11,7 @@ Hybrid TS (pnpm/Turborepo, Vite/TanStack Router, React, Tailwind) + Python (uv: 
 - **[R-CORE-06]** No deps outside `ARCHITECTURE-SPINE.md` without updating it (`lint_spine.py` = `0`).
 - **[R-CORE-07]** No orphan `TODO`/`FIXME`; every `TODO(key)` cites an active story or `action_items` in `sprint-status.yaml`.
 - **[R-CORE-11]** Sole committed story artifact: TLR (`docs/implementation-artifacts/tech-lead-reports/<YYYY-MM-DD>-{story-<id>-<slug>|<slug>}-tech-lead-report.md`); §1-§2 pre-edit, §3 at closure (docs/config/hygiene exempt). Never read/edit its `README.md`; check `capabilities-index.md` before `capabilities.yaml`; `pnpm site:sync && pnpm site:check` on cap/spine/route changes. Files `<=300-400` L (split tests by subdomain, not story).
-- **[R-CORE-12]** Run `.venv/bin/python scripts/agent_check.py {static|impact|full|budget|all|fuzz|gate|e2e-shards|preflight|run|search}` (`timeout -k 10s`; no `&&` chains, `manage_task` polling, or weaker assertions/timeouts); use local 0-token code-intel (`scripts/scout_pack.py`, `agent_check.py impact`, `scripts/agent_search.py`).
+- **[R-CORE-12]** Run `.venv/bin/python scripts/agent_check.py {static|impact|full|budget|all|fuzz|gate|e2e-shards|preflight|run|search|stage-diff}` (`timeout -k 10s`; no `&&` chains, `manage_task` polling, or weaker assertions/timeouts); use local 0-token code-intel (`scripts/scout_pack.py`, `agent_check.py impact`, `scripts/agent_search.py`).
 - **Bootstrap**: Missing `.venv` or `.secrets.baseline` -> `bash scripts/init_worktree.sh` once.
 
 ## Read Discipline
