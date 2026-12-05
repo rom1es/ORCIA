@@ -193,12 +193,12 @@ context:
 
 ### AD-17 Test Delta
 
-| Layer | Action | Target Files & Scope |
-|-------|--------|----------------------|
-| L1a Unit (Python) | Extend | `tests/unit/test_story_4_3_adaptive_human_gates.py`, `tests/unit/test_story_4_4_jira_staged_actions_and_mcp.py` (real run instantiation, `404`/`403` guard checks, HITL bridge trigger, empty runtime Jira default). |
-| L1b Frontend Unit (Vitest) | Extend & Consolidate/Delete | Migrate 5 Vitest files (`gates-human-review-mutations-and-panel.test.tsx`, `use-gates-adaptive-human-review-hydration.test.tsx`, `orchestration-rewind-modal-and-gates-view.test.tsx`, `shell-assistant-agents-and-processes.test.tsx`, `story-33-2a-space-core-views-and-waivers.test.tsx`); re-run `story-24-1-gates-jira-and-vsm-v2-hydration.test.tsx` & i18n parity (`0` `removed-assert`). |
-| L2 Integration (PG18 + Redis) | Extend | `tests/integration/test_orchestration_anchors_challenges_gates_postgres18.py` (`SharedIntegrationTopology`: real `WAITING_FOR_HUMAN_ARBITRATION` -> PG18 `gate_evaluations`, `404`/`403` rejection, zero fake parent rows), `tests/integration/test_story_22_1_workspaces_permissions_pg18.py` (real run/step before PG18 deterministic gate). |
-| L3 Contract / OpenAPI | N/A | No OpenAPI schema changes; verify `0`-diff via `export_openapi.py --check` and `generate_vitest_openapi_mocks.py --check`. |
-| L4 Security | Extend | Migrate & extend canonical matrix in `tests/security/test_orchestration_and_gates_security_guards.py` (real `step_execution_id`, `AD-21` cross-workspace `403`, unknown `run_id` `404`, `READ_ONLY_OBSERVER` `403`; Single Canonical Layer). |
-| L5 Playwright E2E | Extend | Migrate `apps/web/e2e/06-gates-review-and-anti-rubber-stamping.spec.ts` and `apps/web/e2e/19-orchestration-whatif-replay-and-gates.spec.ts` (`--project=desktop-cockpit`, zero demo CTA, real workflow run + PG18 assertions). |
-| L6 Perf / Fuzz / Mutation | Extend (Mutation) & N/A (Perf/Fuzz) | `Perf/Fuzz: N/A` (no hotpath/new endpoint). Run scoped `mutmut` on replaced/deleted parent integrity & router guards (`_sql_gate_parents.py`, `human_gates.py`) to confirm `0` new survivors on `Consolidate/Delete`. |
+| Layer | Action | Targets | Justification / Invariant |
+|-------|--------|---------|---------------------------|
+| L1a Unit (Python) | Extend | `tests/unit/test_story_4_3_adaptive_human_gates.py`, `tests/unit/test_story_4_4_jira_staged_actions_and_mcp.py` | `AD-11`, `AD-21`, `R-CORE-10`: real workflow run instantiation, `404`/`403` parent guards, HITL bridge trigger, empty runtime Jira default. |
+| L1b Frontend Unit (Vitest) | Extend | `apps/web/src/__tests__/gates-human-review-mutations-and-panel.test.tsx`, `use-gates-adaptive-human-review-hydration.test.tsx`, `orchestration-rewind-modal-and-gates-view.test.tsx`, `shell-assistant-agents-and-processes.test.tsx`, `story-33-2a-space-core-views-and-waivers.test.tsx` | `CAP-032`, `AD-11`, `R-CORE-10`: `PENDING_HUMAN_REVIEW` queue keyed by `run_id`, `run_id` Jira pairing, empty-state gating, demo CTA removal (`0` `removed-assert`). |
+| L2 Integration (PG18 + Redis) | Extend | `tests/integration/test_orchestration_anchors_challenges_gates_postgres18.py`, `tests/integration/test_story_22_1_workspaces_permissions_pg18.py` | `AD-11`, `AD-21`: real `WAITING_FOR_HUMAN_ARBITRATION`/`ANCHOR` -> PG18 `gate_evaluations`, `404`/`403` rejection, zero synthetic parent rows on `SharedIntegrationTopology`. |
+| L3 Contract / OpenAPI | N/A | `scripts/export_openapi.py --check`, `scripts/generate_vitest_openapi_mocks.py --check` | No OpenAPI schema changes; verified `0`-diff OpenAPI schema and 302 Vitest mocks. |
+| L4 Evals / Fuzz / Perf | N/A | None | No LLM prompt/agentic rubric or hotpath latency changes; existing evals/contract suites verified clean. |
+| Security | Extend | `tests/security/test_orchestration_and_gates_security_guards.py` | `AD-21`, `AD-17` Single Canonical Layer: real `step_execution_id`, cross-workspace `403`, unknown `run_id` `404`, `READ_ONLY_OBSERVER` `403`. |
+| L5 Playwright E2E | Extend | `apps/web/e2e/06-gates-review-and-anti-rubber-stamping.spec.ts`, `apps/web/e2e/19-orchestration-whatif-replay-and-gates.spec.ts` | `CAP-032`, `AD-11`, `AD-14`: `desktop-cockpit` E2E migrated to real instantiated workflow runs with zero demo CTA and PG18 persistence assertions. |
