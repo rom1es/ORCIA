@@ -260,6 +260,7 @@ def run_combined_diff_cover(
         enforce_domains=TIER1_DEFAULT_ENFORCED_DOMAINS,
         target_percent=cfg.tier1_branch_min,
         domain_specs=cfg.tier1_domain_specs,
+        touched_files=_resolve_branch_touched_files(root) if (root / ".git").exists() else None,
     )
     if tier1_report:
         print(tier1_report)
@@ -275,17 +276,21 @@ def run_combined_diff_cover(
     return 0, format_pass_line("full-diff-cover", cov_line, elapsed)
 
 
-def resolve_impacted_pg18_tests(repo_root: Path) -> list[str]:
-    """Return impacted `tests/integration/` files for changed worktree or branch files."""
+def _resolve_branch_touched_files(repo_root: Path) -> list[str]:
+    """Return deduplicated changed worktree and committed branch files vs merge-base."""
     if not (repo_root / ".git").exists():
         return []
-    touched = detect_changed_files(repo_root)
-    if not touched:
-        diff_range = _committed_branch_diff_range(repo_root)
-        if diff_range:
-            rc_cmp, cmp_out = _git_output(repo_root, ["diff", "--name-only", diff_range])
-            if rc_cmp == 0 and cmp_out.strip():
-                touched = [ln.strip() for ln in cmp_out.splitlines() if ln.strip()]
+    touched = set(detect_changed_files(repo_root))
+    if diff_range := _committed_branch_diff_range(repo_root):
+        rc_cmp, cmp_out = _git_output(repo_root, ["diff", "--name-only", diff_range])
+        if rc_cmp == 0 and cmp_out.strip():
+            touched.update(ln.strip() for ln in cmp_out.splitlines() if ln.strip())
+    return sorted(touched)
+
+
+def resolve_impacted_pg18_tests(repo_root: Path) -> list[str]:
+    """Return impacted `tests/integration/` files for changed worktree or branch files."""
+    touched = _resolve_branch_touched_files(repo_root)
     if not touched:
         return []
     return select_impacted_targets(repo_root, touched_files=touched).integration_tests
@@ -320,6 +325,17 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Exit non-zero if the coverage XML file does not exist.",
     )
+    parser.add_argument(
+        "--touched-files",
+        nargs="*",
+        default=None,
+        help="Optional repo-relative files; enforce Tier-1 floors strictly on touched modules.",
+    )
+    parser.add_argument(
+        "--touched-only",
+        action="store_true",
+        help="Auto-detect changed branch/worktree files and enforce Tier-1 floors on those only.",
+    )
     args = parser.parse_args(argv)
     cfg = (
         load_guardrails_config(args.repo_root or Path.cwd(), config_path=args.config)
@@ -334,12 +350,19 @@ def main(argv: list[str] | None = None) -> int:
         if args.mode == "enforce" and args.enforce_domain
         else (frozenset(cfg.tier1_domain_specs) if args.mode == "enforce" else frozenset())
     )
+    touched: list[str] | None = None
+    if args.touched_only or args.touched_files is not None:
+        merged_touched: list[str] = list(args.touched_files or [])
+        if args.touched_only:
+            merged_touched.extend(_resolve_branch_touched_files(args.repo_root or Path.cwd()))
+        touched = sorted(set(merged_touched))
     rc, report = evaluate_tier1_coverage_xml(
         args.xml,
         enforce_domains=enforced,
         target_percent=cfg.tier1_branch_min if args.target is None else args.target,
         domain_specs=cfg.tier1_domain_specs,
         fail_on_missing=bool(args.fail_on_missing),
+        touched_files=touched,
     )
     print(report)
     return rc

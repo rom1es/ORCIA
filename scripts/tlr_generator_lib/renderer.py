@@ -7,27 +7,17 @@ from dataclasses import dataclass
 from typing import Any
 
 from scripts.tlr_generator_lib.lineage import GitLineage
-from scripts.tlr_generator_lib.parsers import PlanDocument
+from scripts.tlr_generator_lib.parsers import (
+    PlanDocument,
+    demote_embedded_headings,
+    extract_acceptance_block,
+)
+from scripts.tlr_generator_lib.parsers import (
+    route_execution_tasks as route_execution_tasks,
+)
 
 _FILENAME_RE = re.compile(r"^[\w\-]+-tech-lead-report\.md$", re.UNICODE)
-_BACKTICK_PATH_RE = re.compile(r"`([^`\s]+)`")
 _PCT_EXCERPT_RE = re.compile(r"(\d+(?:\.\d+)?)\s*%")
-
-_ROUTE_PREFIXES: tuple[tuple[str, tuple[str, ...]], ...] = (
-    ("2.1", ("infra/migrations/",)),
-    (
-        "2.2",
-        (
-            "packages/orcia-core/",
-            "packages/orcia-kernel/",
-            "packages/orcia-connectors/",
-            "apps/worker/",
-            "infra/sandbox/",
-        ),
-    ),
-    ("2.3", ("apps/api/", "packages/api-client/")),
-    ("2.4", ("apps/web/", "packages/ui/")),
-)
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,45 +69,6 @@ def _sanitize_cell(value: str, *, max_len: int | None = None) -> str:
     if max_len is not None and len(cleaned) > max_len:
         cleaned = cleaned[: max_len - 1].rstrip() + "…"
     return cleaned or "—"
-
-
-def route_execution_tasks(tasks_section: str) -> dict[str, list[str]]:
-    """Route `**Execution:**` bullets into TLR `§2.1–§2.4` by repo path prefix."""
-    buckets: dict[str, list[str]] = {"2.1": [], "2.2": [], "2.3": [], "2.4": []}
-    in_exec = False
-    for line in tasks_section.splitlines():
-        s = line.strip()
-        if s.startswith("**Execution:**"):
-            in_exec = True
-            continue
-        if in_exec and s.startswith("**Acceptance Criteria:**"):
-            break
-        if in_exec and re.match(r"^-\s+\[[ xX]\]\s+", s):
-            m = _BACKTICK_PATH_RE.search(s)
-            path = m.group(1) if m else ""
-            target = "2.2"
-            for sec_key, prefixes in _ROUTE_PREFIXES:
-                if path.startswith(prefixes):
-                    target = sec_key
-                    break
-            buckets[target].append(s)
-    return buckets
-
-
-def _extract_acceptance_block(tasks_section: str) -> str:
-    lines = tasks_section.splitlines()
-    out: list[str] = []
-    in_ac = False
-    for line in lines:
-        s = line.strip()
-        if s.startswith("**Acceptance Criteria:**"):
-            in_ac = True
-            continue
-        if in_ac:
-            if s.startswith("## "):
-                break
-            out.append(line)
-    return "\n".join(out).strip()
 
 
 def _format_gate_metrics(verdict: dict[str, Any] | None) -> list[str]:
@@ -232,20 +183,44 @@ def _format_token_kpis(
         f"| Matched Conversations | `{_sanitize_cell(convs, max_len=140)}` |",
         f"| Always-On Rule Bytes | {rules_val} |",
     ]
-    if models := token_report.get("model_breakdown"):
-        lines.extend(
-            [
-                "",
-                "| Model | Turns | Billed Input | Cache Hit | Output |",
-                "| :--- | ---: | ---: | ---: | ---: |",
-            ]
+    has_weighted = "weighted_cost_units" in token_report
+    if has_weighted:
+        total_units = float(token_report.get("weighted_cost_units", 0.0))
+        pro_units = float((token_report.get("weighted_cost_by_tier") or {}).get("pro", 0.0))
+        pro_pct = (pro_units / total_units * 100.0) if total_units > 0 else 0.0
+        lines.insert(
+            3,
+            f"| Weighted Cost / Pro Share | `{total_units:,.2f}` units / `{pro_pct:.1f}%` |",
         )
+    if models := token_report.get("model_breakdown"):
+        if has_weighted:
+            lines.extend(
+                [
+                    "",
+                    "| Model | Turns | Billed Input | Cache Hit | Output | "
+                    "Weighted Units | Cost Share |",
+                    "| :--- | ---: | ---: | ---: | ---: | ---: | ---: |",
+                ]
+            )
+        else:
+            lines.extend(
+                [
+                    "",
+                    "| Model | Turns | Billed Input | Cache Hit | Output |",
+                    "| :--- | ---: | ---: | ---: | ---: |",
+                ]
+            )
         for name, mv in sorted(models.items()):
             hit = f"{float(mv.get('cache_hit_rate', 0.0)) * 100:.1f}%"
-            lines.append(
+            row = (
                 f"| `{name}` | {mv.get('turns', 0)} | {int(mv.get('total_input_tokens', 0)):,} | "
                 f"{hit} | {int(mv.get('output_tokens', 0)):,} |"
             )
+            if has_weighted:
+                m_units = float(mv.get("weighted_cost_units", 0.0))
+                m_share = float(mv.get("cost_share_pct", 0.0))
+                row += f" {m_units:,.2f} | {m_share:.1f}% |"
+            lines.append(row)
     if acts := token_report.get("activity_breakdown"):
         lines.extend(["", "| Activity | Turns | Input Tokens |", "| :--- | ---: | ---: |"])
         for act_name, av in sorted(acts.items()):
@@ -286,12 +261,12 @@ def render_tlr_markdown(inputs: TlrInputs) -> str:
     sec = inputs.plan.sections
     intent_txt = sec.get("Intent", "").strip() or "_No intent section recorded._"
     boundaries_txt = sec.get("Boundaries & Constraints", "").strip()
-    ac_txt = _extract_acceptance_block(sec.get("Tasks & Acceptance", ""))
+    ac_txt = extract_acceptance_block(sec.get("Tasks & Acceptance", ""))
     verify_txt = str(entry.get("verify") or "").strip()
     io_txt = sec.get("I/O & Edge-Case Matrix", "").strip()
     design_txt = sec.get("Design Notes", "").strip()
     scout_txt = (
-        inputs.scout_pack_text.strip()
+        demote_embedded_headings(inputs.scout_pack_text.strip())
         if inputs.scout_pack_text
         else "_No `.agent_check/scout_pack.md` artifact present._"
     )
@@ -320,7 +295,7 @@ def render_tlr_markdown(inputs: TlrInputs) -> str:
         f'summary: "{summary}"',
         f"status: {status}",
         f"route: {tlr_route}",
-        f'baseline_commit: "{inputs.base_rev}"',
+        f'baseline_commit: "{inputs.base_rev}" # pragma: allowlist secret',
         f"review_loop_iteration: {review_iter}",
         "---",
         "",

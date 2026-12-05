@@ -61,7 +61,9 @@ def build_tlr_from_args(args: argparse.Namespace) -> tuple[Path, str]:
     if errors:
         raise TlrValidationError("\n".join(errors))
 
-    lineage = collect_git_lineage(repo_root, base_rev, allow_partial=args.allow_partial)
+    lineage = collect_git_lineage(
+        repo_root, base_rev, allow_partial=args.allow_partial, head_rev=args.head_rev
+    )
     scout_path = _resolve_path(repo_root, args.scout_pack)
     scout_text = scout_path.read_text(encoding="utf-8") if scout_path.is_file() else None
     token_report = load_optional_json(_resolve_path(repo_root, args.token_report_json))
@@ -124,6 +126,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     p.add_argument("--token-report-json", type=Path, default=DEFAULT_TOKEN_REPORT)
     p.add_argument("--rules-bytes-json", type=Path, default=DEFAULT_RULES_BYTES)
     p.add_argument("--base-rev", default=None, help="Override `baseline_revision` SHA.")
+    p.add_argument("--head-rev", default="HEAD", help="Target end revision (default: HEAD).")
     p.add_argument(
         "--date",
         default=datetime.now(UTC).strftime("%Y-%m-%d"),

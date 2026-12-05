@@ -78,9 +78,12 @@ def _run_git(repo_root: Path, args: list[str]) -> str:
     return proc.stdout if proc.returncode == 0 else ""
 
 
-def collect_git_lineage(repo_root: Path, base_rev: str, *, allow_partial: bool) -> GitLineage:
-    """Collect commits and file change stats between `base_rev` and `HEAD`."""
+def collect_git_lineage(
+    repo_root: Path, base_rev: str, *, allow_partial: bool, head_rev: str = "HEAD"
+) -> GitLineage:
+    """Collect commits and file change stats between `base_rev` and `head_rev`."""
     rev = base_rev.strip()
+    head = head_rev.strip() or "HEAD"
     if not rev or rev.upper() == "NO_VCS":
         if not allow_partial:
             raise TlrValidationError("Missing valid `baseline_revision` (got empty or NO_VCS).")
@@ -93,13 +96,14 @@ def collect_git_lineage(repo_root: Path, base_rev: str, *, allow_partial: bool) 
             commits=(), files=(), test_diff_stat="", test_files_added=0, test_files_removed=0
         )
 
+    rev_range = f"{rev}..{head}"
     commits = tuple(
         ln.strip()
-        for ln in _run_git(repo_root, ["log", "--format=%h", f"{rev}..HEAD"]).splitlines()
+        for ln in _run_git(repo_root, ["log", "--format=%h", rev_range]).splitlines()
         if ln.strip()
     )
     numstat: dict[str, tuple[int, int]] = {}
-    for ln in _run_git(repo_root, ["diff", "--numstat", f"{rev}..HEAD"]).splitlines():
+    for ln in _run_git(repo_root, ["diff", "--numstat", rev_range]).splitlines():
         parts = ln.split("\t")
         if len(parts) >= 3:
             add_n = int(parts[0]) if parts[0].isdigit() else 0
@@ -110,7 +114,7 @@ def collect_git_lineage(repo_root: Path, base_rev: str, *, allow_partial: bool) 
     files: list[FileChange] = []
     added_tests = 0
     removed_tests = 0
-    for ln in _run_git(repo_root, ["diff", "--name-status", f"{rev}..HEAD"]).splitlines():
+    for ln in _run_git(repo_root, ["diff", "--name-status", rev_range]).splitlines():
         parts = ln.split("\t")
         if len(parts) < 2:
             continue
@@ -126,7 +130,7 @@ def collect_git_lineage(repo_root: Path, base_rev: str, *, allow_partial: bool) 
                 removed_tests += 1
 
     test_stat = _run_git(
-        repo_root, ["diff", "--stat", f"{rev}..HEAD", "--", "tests/", "apps/web/e2e/"]
+        repo_root, ["diff", "--stat", rev_range, "--", "tests/", "apps/web/e2e/"]
     ).strip()
     return GitLineage(
         commits=commits,

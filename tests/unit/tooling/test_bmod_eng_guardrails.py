@@ -184,3 +184,91 @@ def test_eng_guardrails_cli_lists_all_subcommands(capsys: pytest.CaptureFixture[
     }
     listed = {line.split(":", 1)[0].strip() for line in out.splitlines() if ":" in line}
     assert listed == expected
+
+
+def test_coverage_gate_touched_only_and_gate_runner_scope(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from scripts.agent_check_lib.env import ToolchainEnv
+    from scripts.agent_check_lib.gate_runner import build_gate_plan
+
+    xml_path = tmp_path / "cov.xml"
+    xml_path.write_text(
+        "<coverage><packages><package><classes>\n"
+        '  <class filename="orcia_api/routers/auth.py" line-rate="0.65" branch-rate="0.65"/>\n'
+        "</classes></package></packages></coverage>\n",
+        encoding="utf-8",
+    )
+    # 1. Global mode (CI) still fails on auth.py < 80%.
+    assert (
+        coverage_gate_main(
+            ["--xml", str(xml_path), "--mode", "enforce", "--enforce-domain", "auth_iam"]
+        )
+        == 1
+    )
+    capsys.readouterr()
+
+    # 2. Scoped --touched-files skips untouched auth.py and passes.
+    rc_untouched = coverage_gate_main(
+        [
+            "--xml",
+            str(xml_path),
+            "--mode",
+            "enforce",
+            "--enforce-domain",
+            "auth_iam",
+            "--touched-files",
+            "apps/api/src/orcia_api/routers/human_gates.py",
+        ]
+    )
+    out_untouched = capsys.readouterr().out
+    assert rc_untouched == 0
+    assert "scope=touched-only, touched_tier1=0" in out_untouched
+
+    # 3. Scoped --touched-files enforces touched auth.py and fails.
+    assert (
+        coverage_gate_main(
+            [
+                "--xml",
+                str(xml_path),
+                "--mode",
+                "enforce",
+                "--enforce-domain",
+                "auth_iam",
+                "--touched-files",
+                "apps/api/src/orcia_api/routers/auth.py",
+            ]
+        )
+        == 1
+    )
+    capsys.readouterr()
+
+    # 4. gate_runner pre-merge passes --touched-files on non-git repo.
+    repo = tmp_path / "repo"
+    (repo / ".venv" / "bin").mkdir(parents=True)
+    for b in ("ruff", "mypy", "lint-imports"):
+        (repo / ".venv" / "bin" / b).write_text("#!/bin/sh\n", encoding="utf-8")
+    (repo / "scripts" / "agent_check_lib").mkdir(parents=True)
+    (repo / "scripts" / "agent_check_lib" / "coverage_gate.py").write_text("#\n", encoding="utf-8")
+    (repo / "apps" / "api" / "src").mkdir(parents=True)
+    (repo / "apps" / "api" / "src" / "x.py").write_text("x=1\n", encoding="utf-8")
+    env_info = ToolchainEnv(
+        repo_root=repo,
+        venv_dir=repo / ".venv",
+        python_bin=Path("python"),
+        ruff_bin=repo / ".venv" / "bin" / "ruff",
+        mypy_bin=repo / ".venv" / "bin" / "mypy",
+        lint_imports_bin=repo / ".venv" / "bin" / "lint-imports",
+        pnpm_bin="pnpm",
+        node_bin="node",
+        pythonpath=str(repo),
+    )
+    plan = build_gate_plan(
+        env_info,
+        profile="pre-merge",
+        touched_files=["apps/api/src/x.py"],
+        coverage_xml_path=xml_path,
+    )
+    cov_spec = next(s for s in plan if s.name == "coverage-gate")
+    assert "--touched-files" in cov_spec.command
+    assert "apps/api/src/x.py" in cov_spec.command

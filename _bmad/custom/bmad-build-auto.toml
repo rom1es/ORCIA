@@ -26,8 +26,8 @@ Run these commands sequentially (one at a time, never chained):
 1. `.venv/bin/python scripts/agent_check.py full` (generates `.agent_check/coverage.xml` when Python sources changed).
 2. `.venv/bin/python scripts/agent_check.py gate --profile pre-merge` (auto-resolves `.agent_check/coverage.xml`).
 3. `.venv/bin/python scripts/agent_check.py budget` (plus `pnpm site:sync` and `pnpm site:check` when spine, capabilities, or routes changed).
-4. `.venv/bin/python scripts/agent_token_report.py --format json` (capture telemetry when `ORCIA_TRANSCRIPTS_DIR` is set).
-5. `.venv/bin/python scripts/generate_story_tlr.py --plan "{plan_file}" --gate-verdict .agent_check/gate_verdict.json --sync-index`
+4. `.venv/bin/python scripts/agent_token_report.py --transcripts-dir "${ORCIA_TRANSCRIPTS_DIR:-$HOME/.gemini/antigravity/brain}" --conv <root_conv_uuid> --format json > .agent_check/token_report.json` (always pass `--transcripts-dir "${ORCIA_TRANSCRIPTS_DIR:-$HOME/.gemini/antigravity/brain}"` so telemetry is never skipped silently when `ORCIA_TRANSCRIPTS_DIR` is unset).
+5. `.venv/bin/python scripts/generate_story_tlr.py --plan "{plan_file}" --domain "<Domain (feature|fix|chore)>" --gate-verdict .agent_check/gate_verdict.json --token-report-json .agent_check/token_report.json --sync-index` (always pass explicit `--domain`).
 6. `.venv/bin/python scripts/check_implementation_docs.py`
 
 Emit an unattended HALT terminal summary without interactive prompts: state `status: built` (or `status: blocked` with a concise 3-point diagnostic on any failure or Q-02 loop breach), modified paths, and generated TLR path. Do not run `git push`.

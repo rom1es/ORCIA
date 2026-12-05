@@ -105,6 +105,21 @@ def _seed_story_repo(tmp_path: Path, *, ad17_table: str = _FULL_AD17_TABLE) -> d
         "### GitNexus Impact\n- `verify_pkce`: LOW risk\n", encoding="utf-8"
     )
     verdict_path = ac_dir / "gate_verdict.json"
+    checks = [
+        {
+            "name": name,
+            "command": cmd,
+            "exit_code": 0,
+            "passed": True,
+            "duration_s": dur,
+            "excerpt": exc,
+        }
+        for name, cmd, dur, exc in (
+            ("diff-cover", ["python", "-m", "diff_cover"], 1.25, "Coverage: 92%"),
+            ("ruff-check", ["ruff", "check", "."], 0.4, ""),
+            ("lint-tests", ["python", "scripts/lint_tests.py"], 0.3, ""),
+        )
+    ]
     verdict_path.write_text(
         json.dumps(
             {
@@ -113,32 +128,7 @@ def _seed_story_repo(tmp_path: Path, *, ad17_table: str = _FULL_AD17_TABLE) -> d
                 "passed": True,
                 "worker_claim_passed": True,
                 "worker_claim_contradicted": False,
-                "checks": [
-                    {
-                        "name": "diff-cover",
-                        "command": ["python", "-m", "diff_cover"],
-                        "exit_code": 0,
-                        "passed": True,
-                        "duration_s": 1.25,
-                        "excerpt": "Coverage: 92%",
-                    },
-                    {
-                        "name": "ruff-check",
-                        "command": ["ruff", "check", "."],
-                        "exit_code": 0,
-                        "passed": True,
-                        "duration_s": 0.4,
-                        "excerpt": "",
-                    },
-                    {
-                        "name": "lint-tests",
-                        "command": ["python", "scripts/lint_tests.py"],
-                        "exit_code": 0,
-                        "passed": True,
-                        "duration_s": 0.3,
-                        "excerpt": "",
-                    },
-                ],
+                "checks": checks,
             }
         ),
         encoding="utf-8",
@@ -228,39 +218,22 @@ def test_generate_story_tlr_happy_path_ticket_dir_and_downstream_compat(tmp_path
     assert "|" not in entries[0].summary
 
     # --check exits 0 when unchanged, 1 on drift or missing output
-    rc_ok = generate_story_tlr.main(
-        [
-            "--repo-root",
-            str(repo),
-            "--plan",
-            str(paths["plan"]),
-            "--date",
-            "2026-12-05",
-            "--domain",
-            "IAM | Security (feature)",
-            "--out",
-            str(expected_tlr),
-            "--check",
-        ]
-    )
-    assert rc_ok == 0
+    check_args = [
+        "--repo-root",
+        str(repo),
+        "--plan",
+        str(paths["plan"]),
+        "--date",
+        "2026-12-05",
+        "--domain",
+        "IAM | Security (feature)",
+        "--out",
+        str(expected_tlr),
+        "--check",
+    ]
+    assert generate_story_tlr.main(check_args) == 0
     expected_tlr.write_text(content + "\n<!-- drift -->\n", encoding="utf-8")
-    rc_drift = generate_story_tlr.main(
-        [
-            "--repo-root",
-            str(repo),
-            "--plan",
-            str(paths["plan"]),
-            "--date",
-            "2026-12-05",
-            "--domain",
-            "IAM | Security (feature)",
-            "--out",
-            str(expected_tlr),
-            "--check",
-        ]
-    )
-    assert rc_drift == 1
+    assert generate_story_tlr.main(check_args) == 1
 
 
 @pytest.mark.parametrize(
@@ -348,21 +321,74 @@ def test_generate_story_tlr_allow_partial_and_missing_token_fallback(tmp_path: P
 
 
 def test_derive_tlr_filename_story_vs_backlog() -> None:
+    s_args = {"date": "2026-12-05", "story_ref": "35.1", "title": "OIDC PKCE"}
     assert (
-        derive_tlr_filename(
-            date="2026-12-05",
-            story_ref="35.1",
-            title="OIDC PKCE",
-            plan_stem="story-1-oidc-pkce-plan",
-        )
+        derive_tlr_filename(**s_args, plan_stem="story-1-oidc-pkce-plan")
         == "2026-12-05-story-35-1-oidc-pkce-tech-lead-report.md"
     )
+    b_args = {"date": "2026-12-05", "story_ref": "", "title": "Fix Cache Bug"}
     assert (
-        derive_tlr_filename(
-            date="2026-12-05",
-            story_ref="",
-            title="Fix Cache Bug",
-            plan_stem="bug-fix-cache-bug-plan",
-        )
+        derive_tlr_filename(**b_args, plan_stem="bug-fix-cache-bug-plan")
         == "2026-12-05-fix-cache-bug-tech-lead-report.md"
     )
+
+
+def test_recalibrated_multilot_demotion_pragma_weighted_and_head_rev(tmp_path: Path) -> None:
+    paths = _seed_story_repo(tmp_path)
+    repo = paths["repo"]
+    base_rev = _git(repo, "rev-parse", "HEAD~1")
+    feat_rev = _git(repo, "rev-parse", "HEAD")
+    # Extra commit after feat_rev that --head-rev=feat_rev must exclude.
+    (repo / "packages" / "orcia-core" / "extra.py").write_text("z = 9\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "chore: later commit")
+
+    plan_txt = paths["plan"].read_text(encoding="utf-8")
+    multi_lot = "**Execution (2-Lot Sequential Plan):**\n\n### Lot 1a — Core\n### Lot 1b — API"
+    paths["plan"].write_text(plan_txt.replace("**Execution:**", multi_lot), encoding="utf-8")
+    (repo / ".agent_check" / "scout_pack.md").write_text(
+        "# Deterministic Scout Pack\n## 1. Symbols\n### GitNexus Impact\n"
+        "```markdown\n# keep inside fence\n```\n",
+        encoding="utf-8",
+    )
+    token_data = json.loads(paths["token"].read_text(encoding="utf-8"))
+    token_data.update(
+        {
+            "weighted_cost_units": 123456.78,
+            "weighted_cost_by_tier": {"flash": 60000.0, "pro": 63456.78},
+        }
+    )
+    token_data["model_breakdown"]["flash"].update(
+        {"weighted_cost_units": 60000.0, "cost_share_pct": 48.6}
+    )
+    paths["token"].write_text(json.dumps(token_data), encoding="utf-8")
+
+    out_file = repo / "docs" / "implementation-artifacts" / "tech-lead-reports" / "recal-tlr.md"
+    rc = generate_story_tlr.main(
+        [
+            "--repo-root",
+            str(repo),
+            "--plan",
+            str(paths["plan"]),  # fmt: skip
+            "--base-rev",
+            base_rev,
+            "--head-rev",
+            feat_rev,
+            "--date",
+            "2026-12-05",
+            "--out",
+            str(out_file),
+        ]
+    )
+    assert rc == 0
+    rendered = out_file.read_text(encoding="utf-8")
+    assert f'baseline_commit: "{base_rev}" # pragma: allowlist secret' in rendered
+    assert "#### Deterministic Scout Pack" in rendered
+    assert "#### 1. Symbols" in rendered
+    assert "##### GitNexus Impact" in rendered
+    assert "\n# keep inside fence\n" in rendered
+    assert "## 2. Implementation Plan" in rendered
+    assert rendered.split("### 2.2")[1].split("### 2.3")[0].count("- [x]") == 1
+    assert rendered.split("### 2.3")[1].split("### 2.4")[0].count("- [x]") == 1
+    assert "123,456.78` units / `51.4%`" in rendered
+    assert "packages/orcia-core/extra.py" not in rendered

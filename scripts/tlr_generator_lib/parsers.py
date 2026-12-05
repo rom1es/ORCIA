@@ -171,6 +171,84 @@ def parse_and_validate_ad17_table(verification_text: str) -> tuple[str, list[str
     return "\n".join(table_lines), errors
 
 
+_BACKTICK_PATH_RE = re.compile(r"`([^`\s]+)`")
+_EXEC_HEADING_RE = re.compile(r"^\*\*Execution\b[^*]*:\*\*$", re.IGNORECASE)
+_FENCE_RE = re.compile(r"^\s*(?:```|~~~)")
+_HEADING_DEMOTE_RE = re.compile(r"^(#{1,3})\s+(.*)$")
+_ROUTE_PREFIXES: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("2.1", ("infra/migrations/",)),
+    (
+        "2.2",
+        (
+            "packages/orcia-core/",
+            "packages/orcia-kernel/",
+            "packages/orcia-connectors/",
+            "apps/worker/",
+            "infra/sandbox/",
+        ),
+    ),
+    ("2.3", ("apps/api/", "packages/api-client/")),
+    ("2.4", ("apps/web/", "packages/ui/")),
+)
+
+
+def route_execution_tasks(tasks_section: str) -> dict[str, list[str]]:
+    """Route `**Execution...:**` bullets (with `### Lot ...` subsections) into TLR `§2.1–§2.4`."""
+    buckets: dict[str, list[str]] = {"2.1": [], "2.2": [], "2.3": [], "2.4": []}
+    in_exec = False
+    for line in tasks_section.splitlines():
+        s = line.strip()
+        if _EXEC_HEADING_RE.match(s):
+            in_exec = True
+            continue
+        if in_exec and (s.startswith("**Acceptance Criteria:**") or s.startswith("## ")):
+            break
+        if in_exec and re.match(r"^-\s+\[[ xX]\]\s+", s):
+            m = _BACKTICK_PATH_RE.search(s)
+            path = m.group(1) if m else ""
+            target = "2.2"
+            for sec_key, prefixes in _ROUTE_PREFIXES:
+                if path.startswith(prefixes):
+                    target = sec_key
+                    break
+            buckets[target].append(s)
+    return buckets
+
+
+def extract_acceptance_block(tasks_section: str) -> str:
+    """Extract the `**Acceptance Criteria:**` block from `## Tasks & Acceptance`."""
+    out: list[str] = []
+    in_ac = False
+    for line in tasks_section.splitlines():
+        s = line.strip()
+        if s.startswith("**Acceptance Criteria:**"):
+            in_ac = True
+            continue
+        if in_ac:
+            if s.startswith("## "):
+                break
+            out.append(line)
+    return "\n".join(out).strip()
+
+
+def demote_embedded_headings(text: str) -> str:
+    """Demote `#`/`##` -> `####` and `###` -> `#####` outside code fences inside TLR `§1.2`."""
+    out: list[str] = []
+    in_fence = False
+    for line in text.splitlines():
+        if _FENCE_RE.match(line):
+            in_fence = not in_fence
+            out.append(line)
+            continue
+        if not in_fence and (m := _HEADING_DEMOTE_RE.match(line)):
+            hashes, rest = m.group(1), m.group(2)
+            new_level = "#####" if len(hashes) == 3 else "####"
+            out.append(f"{new_level} {rest}")
+        else:
+            out.append(line)
+    return "\n".join(out)
+
+
 def parse_plan_document(plan_path: Path) -> PlanDocument:
     """Read and parse `<leaf-stem>-plan.md`."""
     if not plan_path.is_file():
