@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-import importlib.util
+import json
 import os
 import shutil
 import subprocess
@@ -122,6 +122,7 @@ def test_ai_lint_get_git_diff_exclusions_and_fail_closed(
         ":!pnpm-lock.yaml",
         ":!uv.lock",
         ":!docs/site-catalog/*",
+        ":!apps/web/dist/*",
     ):
         assert excluded in expected_tail
     assert recorded_cmds[0] == ["git", "diff", "--cached", *expected_tail]
@@ -180,29 +181,54 @@ def test_ai_lint_gemini_model_override_in_ask_gemini_and_main(
     assert (tmp_path / "IA_REVIEW.md").is_file()
 
 
-def test_bmad_agent_dev_customization_overrides_archived_skills() -> None:
-    spec = importlib.util.spec_from_file_location(
-        "bmad_config_utils", REPO_ROOT / "_bmad" / "scripts" / "config_utils.py"
+def test_bmad_v7_scripts_hygiene_and_zero_retired_v6_references() -> None:
+    cfg_proc = subprocess.run(
+        [
+            sys.executable,
+            str(REPO_ROOT / "_bmad" / "scripts" / "resolve_config.py"),
+            "--project-root",
+            str(REPO_ROOT),
+            "--no-workspace",
+            "--check",
+        ],
+        cwd=REPO_ROOT,
+        capture_output=True,
+        text=True,
+        check=False,
     )
-    assert spec is not None and spec.loader is not None
-    config_utils = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(config_utils)
+    assert cfg_proc.returncode == 0, cfg_proc.stderr
+    cfg_data = json.loads(cfg_proc.stdout)
+    assert cfg_data["ok"] is True
+    assert cfg_data["errors"] == []
 
-    merged = config_utils.load_customization(
-        REPO_ROOT, REPO_ROOT / ".agent" / "skills" / "bmad-agent-dev"
-    )
-    agent = merged["agent"]
-    by_code = {item["code"]: item for item in agent["menu"]}
+    for skill_name in ("bmad-build", "bmad-agent-dev"):
+        cust_proc = subprocess.run(
+            [
+                sys.executable,
+                str(REPO_ROOT / "_bmad" / "scripts" / "resolve_customization.py"),
+                "--project-root",
+                str(REPO_ROOT),
+                "--no-workspace",
+                "--skill",
+                str(REPO_ROOT / ".agents" / "skills" / skill_name),
+                "--check",
+            ],
+            cwd=REPO_ROOT,
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert cust_proc.returncode == 0, cust_proc.stderr
+        cust_data = json.loads(cust_proc.stdout)
+        assert cust_data["ok"] is True
+        assert cust_data["skill"] == skill_name
+        assert cust_data["errors"] == []
 
-    assert {"BD", "QA", "CR", "SP", "ER"} <= set(by_code)
-    for code, archived_name in (("QA", "bmad-qa-generate-e2e-tests"), ("ER", "bmad-retrospective")):
-        item = by_code[code]
-        assert "skill" not in item
-        assert item["description"]
-        assert ".bmad-archive/skills/" in item["prompt"]
-        assert archived_name in item["prompt"]
-        assert "git mv" in item["prompt"]
+    init_sh = (REPO_ROOT / "scripts" / "init_worktree.sh").read_text(encoding="utf-8")
+    assert ".agents/bmad-custom" not in init_sh
+    assert 'MAIN_ROOT/_bmad/"*' not in init_sh
 
-    for active_code in ("BD", "CR", "SP"):
-        assert "skill" in by_code[active_code]
-    assert len(agent["principles"]) >= 6
+    gov_py = (REPO_ROOT / "scripts" / "lint_agent_governance.py").read_text(encoding="utf-8")
+    assert "bmad-architect-worker" not in gov_py
+    assert "docs/agent-playbooks/coder.md" not in gov_py
+    assert "check_bmad_v7_customizations" in gov_py

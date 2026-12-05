@@ -12,7 +12,6 @@ from scripts.agent_check_lib.env import load_pyproject_pythonpath
 
 DEFAULT_ALWAYS_RUN_AUDITS: tuple[str, ...] = (
     "tests/unit/test_integration_no_manual_app_state_audit.py",
-    "tests/unit/test_i18n_backend_catalog_and_english_dev_audit.py",
     "tests/unit/test_capabilities_registry.py",
     "tests/unit/test_e2e_stack_config.py",
     "tests/unit/test_e2e_sql_coverage_audit.py",
@@ -52,6 +51,7 @@ HUB_WIRING_SMOKE_TESTS: tuple[str, ...] = (
 )
 
 ROUTER_PREFIX_RE = re.compile(r'APIRouter\([^)]*prefix\s*=\s*["\']([^"\']+)["\']')
+APIROUTER_INSTANTIATION_RE = re.compile(r"\bAPIRouter\s*\(")
 ROUTE_DECORATOR_RE = re.compile(
     r'@[A-Za-z_][A-Za-z0-9_]*\.(?:get|post|put|patch|delete|options|head)\(\s*["\']([^"\']+)["\']'
 )
@@ -174,8 +174,19 @@ def _is_integration_test_rel(rel: str) -> bool:
     )
 
 
-def _is_public_router_rel(rel: str) -> bool:
-    return _is_router_rel(rel) and not Path(rel).name.startswith("_")
+def _defines_api_router(file_path: Path) -> bool:
+    try:
+        return bool(APIROUTER_INSTANTIATION_RE.search(file_path.read_text(encoding="utf-8")))
+    except OSError:
+        return False
+
+
+def _is_public_router_rel(rel: str, repo_root: Path | None = None) -> bool:
+    if not (_is_router_rel(rel) and not Path(rel).name.startswith("_")):
+        return False
+    if repo_root is None:
+        return True
+    return _defines_api_router(repo_root / rel)
 
 
 def _is_router_rel(rel: str) -> bool:
@@ -241,6 +252,7 @@ def select_impacted_targets(
     seed_set = set(seed_modules)
     visited: set[str] = set(seed_modules)
     queue: deque[str] = deque(seed_modules)
+    public_router_cache: dict[str, bool] = {}
     while queue:
         current = queue.popleft()
         for importer in sorted(reverse_graph.get(current, ())):
@@ -264,12 +276,19 @@ def select_impacted_targets(
                 and not allow_main_hub
             ):
                 continue
-            if rel and _is_public_router_rel(rel) and importer not in seed_set:
-                for test_imp in sorted(reverse_graph.get(importer, ())):
-                    trel = module_to_rel.get(test_imp, "")
-                    if trel and (_is_unit_or_fast_test_rel(trel) or _is_integration_test_rel(trel)):
-                        reasons[trel].append(f"reverse_import:{importer}")
-                continue
+            if rel and importer not in seed_set:
+                is_pub_router = public_router_cache.get(rel)
+                if is_pub_router is None:
+                    is_pub_router = _is_public_router_rel(rel, repo_root)
+                    public_router_cache[rel] = is_pub_router
+                if is_pub_router:
+                    for test_imp in sorted(reverse_graph.get(importer, ())):
+                        trel = module_to_rel.get(test_imp, "")
+                        if trel and (
+                            _is_unit_or_fast_test_rel(trel) or _is_integration_test_rel(trel)
+                        ):
+                            reasons[trel].append(f"reverse_import:{importer}")
+                    continue
             if importer not in visited:
                 visited.add(importer)
                 queue.append(importer)

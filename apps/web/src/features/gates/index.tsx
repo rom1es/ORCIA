@@ -37,6 +37,8 @@ export function GatesFeaturePanel({ workspaceId }: GatesFeaturePanelProps = {}) 
     : "/processes";
 
   const [actionFeedback, setActionFeedbackRaw] = useState<AlertFeedback | null>(null);
+  const [pendingReviewsCount, setPendingReviewsCount] = useState<number>(0);
+  const hasPendingReviews = pendingReviewsCount > 0;
   const setActionFeedback = useCallback((next: AlertFeedbackInput) => {
     setActionFeedbackRaw(normalizeAlertFeedback(next));
   }, []);
@@ -80,48 +82,51 @@ export function GatesFeaturePanel({ workspaceId }: GatesFeaturePanelProps = {}) 
         isWorkspaceHydrating={isInitialLoading}
         isFr={isFr}
         onFeedback={setActionFeedback}
+        onPendingCountChange={setPendingReviewsCount}
       />
 
-      <div
-        data-testid="gates-empty-state-panel"
-        className="orcia-bento-card"
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: "12px",
-        }}
-      >
-        <div>
-          <strong>{gatesPanel.emptyTitle}</strong>
-          <p
-            style={{
-              margin: "4px 0 0 0",
-              fontSize: "13px",
-              color: "var(--color-muted-foreground)",
-            }}
-          >
-            {gatesPanel.emptyDescription}
-          </p>
-        </div>
-        <button
-          type="button"
-          data-testid="gates-open-settings-btn"
-          onClick={() => navigateToRoute(processesTargetRoute)}
+      {!hasPendingReviews ? (
+        <div
+          data-testid="gates-empty-state-panel"
+          className="orcia-bento-card"
           style={{
-            padding: "7px 14px",
-            borderRadius: "var(--radius-sm)",
-            border: "none",
-            backgroundColor: "var(--color-primary-cobalt)",
-            color: "var(--color-primary-foreground)",
-            fontWeight: 600,
-            cursor: "pointer",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "12px",
           }}
         >
-          {gatesPanel.openProcessesBtn}
-        </button>
-      </div>
+          <div>
+            <strong>{gatesPanel.emptyTitle}</strong>
+            <p
+              style={{
+                margin: "4px 0 0 0",
+                fontSize: "13px",
+                color: "var(--color-muted-foreground)",
+              }}
+            >
+              {gatesPanel.emptyDescription}
+            </p>
+          </div>
+          <button
+            type="button"
+            data-testid="gates-open-settings-btn"
+            onClick={() => navigateToRoute(processesTargetRoute)}
+            style={{
+              padding: "7px 14px",
+              borderRadius: "var(--radius-sm)",
+              border: "none",
+              backgroundColor: "var(--color-primary-cobalt)",
+              color: "var(--color-primary-foreground)",
+              fontWeight: 600,
+              cursor: "pointer",
+            }}
+          >
+            {gatesPanel.openProcessesBtn}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }

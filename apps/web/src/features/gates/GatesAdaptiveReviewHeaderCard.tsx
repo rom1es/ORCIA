@@ -8,24 +8,42 @@ import type {
 export interface GatesAdaptiveReviewHeaderCardProps {
   readonly isFr: boolean;
   readonly loading: boolean;
-  readonly canOpenReview?: boolean;
-  readonly readOnly?: boolean;
   readonly evaluation: HumanGateEvaluationItem | null;
   readonly stagedJira: StagedJiraActionItem | null;
-  readonly onOpenHumanReview: () => void;
+  readonly pendingQueue?: readonly HumanGateEvaluationItem[];
+  readonly selectedRunId?: string | null;
+  readonly selectedEvaluationId?: string | null;
+  readonly onSelectRun?: (runId: string) => void;
 }
 
 export function GatesAdaptiveReviewHeaderCard({
   isFr,
   loading,
-  canOpenReview = true,
-  readOnly = false,
   evaluation,
   stagedJira,
-  onOpenHumanReview,
+  pendingQueue = [],
+  selectedRunId = null,
+  selectedEvaluationId = null,
+  onSelectRun,
 }: GatesAdaptiveReviewHeaderCardProps): React.ReactElement {
   const hdrCopy = resolveDictionaryForFlag(isFr).featureCockpitGates.gates.headerCard;
-  const isOpenDisabled = loading || !canOpenReview || readOnly;
+  const seenRunIds = new Set<string>();
+  let hasDuplicateRunId = false;
+  for (const item of pendingQueue) {
+    if (seenRunIds.has(item.run_id)) {
+      hasDuplicateRunId = true;
+      break;
+    }
+    seenRunIds.add(item.run_id);
+  }
+  const activeInQueue = evaluation
+    ? pendingQueue.some((item) => item.id === evaluation.id)
+    : false;
+  const selectValue = activeInQueue
+    ? hasDuplicateRunId
+      ? (selectedEvaluationId ?? evaluation?.id ?? pendingQueue[0]?.id ?? "")
+      : (selectedRunId ?? evaluation?.run_id ?? pendingQueue[0]?.run_id ?? "")
+    : "";
   return (
     <div
       className="orcia-bento-card"
@@ -72,24 +90,40 @@ export function GatesAdaptiveReviewHeaderCard({
           </div>
         ) : null}
       </div>
-      <button
-        type="button"
-        data-testid="gates-open-human-review-btn"
-        disabled={isOpenDisabled}
-        onClick={onOpenHumanReview}
-        style={{
-          padding: "7px 14px",
-          borderRadius: "var(--radius-sm)",
-          border: "none",
-          backgroundColor: "var(--color-primary-cobalt)",
-          color: "var(--color-primary-foreground)",
-          fontWeight: 600,
-          opacity: isOpenDisabled ? 0.6 : 1,
-          cursor: isOpenDisabled ? "not-allowed" : "pointer",
-        }}
-      >
-        {hdrCopy.prepareReviewBtn}
-      </button>
+      {pendingQueue.length > 0 ? (
+        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+          <label
+            htmlFor="gates-pending-review-queue-select"
+            style={{
+              fontSize: "12px",
+              fontWeight: 600,
+              color: "var(--color-text-secondary)",
+            }}
+          >
+            {hdrCopy.pendingQueueLabel} ({pendingQueue.length})
+          </label>
+          <select
+            id="gates-pending-review-queue-select"
+            data-testid="gates-pending-review-queue"
+            aria-label={hdrCopy.pendingQueueLabel}
+            className="orcia-ds-select"
+            disabled={loading}
+            value={selectValue}
+            onChange={(e) => onSelectRun?.(e.target.value)}
+          >
+            {!activeInQueue ? (
+              <option value="" disabled>
+                {`${hdrCopy.pendingQueueLabel} (${pendingQueue.length})`}
+              </option>
+            ) : null}
+            {pendingQueue.map((item) => (
+              <option key={item.id} value={hasDuplicateRunId ? item.id : item.run_id}>
+                {`${item.step_key} · ${item.run_id.slice(0, 8)}…${item.run_id.slice(-4)}`}
+              </option>
+            ))}
+          </select>
+        </div>
+      ) : null}
     </div>
   );
 }

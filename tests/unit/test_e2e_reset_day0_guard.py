@@ -236,24 +236,27 @@ def test_reset_day0_environment_reads_state_when_omitted(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     mod = _load_module("test_mod_reset_day0_read_state", RESET_DAY0_PATH)
-    monkeypatch.setattr(
-        mod,
-        "read_state",
-        lambda: {
+    seen_paths: list[Path | None] = []
+
+    def _fake_read_state(state_file: Path | None = None) -> dict[str, Any]:
+        seen_paths.append(state_file)
+        return {
             "database_url": (
                 "postgresql+asyncpg://orcia:pw"  # pragma: allowlist secret
                 "@127.0.0.1:49321/orcia_e2e"
             ),
             "redis_url": "",
             "api_port": None,
-        },
-    )
+        }
+
+    monkeypatch.setattr(mod, "read_state", _fake_read_state)
 
     async def _fake_reset_pg(_url: str) -> tuple[list[str], list[str], int]:
         return ["users"], [], 0
 
     monkeypatch.setattr(mod, "_reset_postgres_e2e", _fake_reset_pg)
     res = mod.reset_day0_environment()
+    assert seen_paths == [mod.resolve_state_file()]
     assert res["remaining_users_count"] == 0
     assert res["api_caches_evicted"] is False
 

@@ -230,6 +230,15 @@ async def test_orchestration_anchors_challenges_gates_and_kill_switch_persist_in
             )
             assert r_arb_req.status_code == 200, r_arb_req.text
             arb_id = r_arb_req.json()["arbitration"]["id"]
+            arb_gate_rows = [
+                e
+                for e in await app1.state.gate_repository.list_human_evaluations(workspace_id=ws_id)
+                if e.run_id == run_id and e.step_execution_id == step_exec_id
+            ]
+            assert len(arb_gate_rows) == 1
+            assert arb_gate_rows[0].status == "PENDING_HUMAN_REVIEW"
+            assert arb_gate_rows[0].step_key == "frame-architecture-intent"
+            assert len(arb_gate_rows[0].chunks) >= 1
 
             r_arb_res = await client1.post(
                 f"/api/v1/orchestration/runs/{run_id}/steps/frame-architecture-intent/arbitration/resolve",
@@ -312,24 +321,195 @@ async def test_orchestration_anchors_challenges_gates_and_kill_switch_persist_in
             assert r_fin.json()["evaluation"]["status"] == "PASS"
             assert r_fin.json()["evaluation"]["fast_approval_warning"] is True
 
-            # 7b. Gate evaluation on synthetic run_id/step_id exercises auto-parent creation in PG18
+            # 7b. AD-21 fail-closed 404/403 checks, zero fake parents, & real worker HITL pause
+            from orcia_core.gates import GateEvaluationEntity, HumanGateEvaluationRecord
+            from orcia_core.orchestration import trigger_human_gate_for_waiting_step_async
+            from orcia_kernel.errors import ResourceNotFoundError, ScopeAccessDeniedError
             from orcia_kernel.ids import new_uuid7_str
+            from orcia_worker.dbos_workflow_runner import execute_durable_sql_workflow
 
             synth_run_id = new_uuid7_str()
             synth_step_id = new_uuid7_str()
-            r_synth_gate = await client1.post(
-                "/api/v1/gates/human/evaluate",
+            for bad_run_id, bad_step_id in (
+                (synth_run_id, synth_step_id),
+                ("not-a-uuid", synth_step_id),
+                (run_id, synth_step_id),
+            ):
+                for missing_path, missing_body in (
+                    (
+                        "/api/v1/gates/human/evaluate",
+                        {
+                            "workspace_id": ws_id,
+                            "run_id": bad_run_id,
+                            "step_execution_id": bad_step_id,
+                            "step_key": "step-synth-gate",
+                            "policy": "mandatory_full",
+                            "artifact_payload": {"summary": "Synthétique PG18"},
+                        },
+                    ),
+                    (
+                        "/api/v1/gates/deterministic/evaluate",
+                        {
+                            "workspace_id": ws_id,
+                            "run_id": bad_run_id,
+                            "step_execution_id": bad_step_id,
+                            "step_key": "step-synth-gate",
+                            "artifact_payload": {"artifact": "Synthétique PG18"},
+                            "required_sections": ["artifact"],
+                        },
+                    ),
+                    (
+                        "/api/v1/gates/agentic/evaluate",
+                        {
+                            "workspace_id": ws_id,
+                            "run_id": bad_run_id,
+                            "step_execution_id": bad_step_id,
+                            "step_key": "step-synth-gate",
+                            "executor_model_family": "anthropic",
+                            "evaluator_model_family": "openai",
+                            "evaluator_model_id": "gpt-4o",
+                            "candidate_artifact": {"summary": "Synthétique PG18"},
+                        },
+                    ),
+                ):
+                    r_missing_gate = await client1.post(
+                        missing_path, headers=auth_headers, json=missing_body
+                    )
+                    assert r_missing_gate.status_code == 404, r_missing_gate.text
+                    assert r_missing_gate.headers["content-type"].startswith(
+                        "application/problem+json"
+                    )
+                    assert r_missing_gate.json()["trace_id"]
+
+            r_ws2 = await client1.post(
+                "/api/v1/workspaces",
                 headers=auth_headers,
                 json={
-                    "workspace_id": ws_id,
-                    "run_id": synth_run_id,
-                    "step_execution_id": synth_step_id,
-                    "step_key": "step-synth-gate",
-                    "policy": "mandatory_full",
-                    "artifact_payload": {"summary": "Synthétique PG18"},
+                    "name": "Espace Isolation AD-21",
+                    "slug": "espace-isolation-ad21",
+                    "visibility_mode": "STANDARD",
+                    "lifecycle_phase": "BUILD",
                 },
             )
-            assert r_synth_gate.status_code == 200, r_synth_gate.text
+            assert r_ws2.status_code == 201, r_ws2.text
+            ws2_id = r_ws2.json()["id"]
+
+            # Direct repository save_human_evaluation & save_gate_evaluation fail-closed checks
+            with pytest.raises(ResourceNotFoundError):
+                await app1.state.gate_repository.save_human_evaluation(
+                    HumanGateEvaluationRecord(
+                        id=new_uuid7_str(),
+                        workspace_id=ws_id,
+                        run_id=synth_run_id,
+                        step_execution_id=synth_step_id,
+                        step_key="step-missing",
+                        policy="mandatory_full",
+                        status="PENDING_HUMAN_REVIEW",
+                        auto_passed=False,
+                        deterministic_status="PASS",
+                        agentic_score=0.95,
+                        ontology_conflicts=0,
+                        stale_warnings=0,
+                        total_word_count=1,
+                        briefing_4blocks_jsonb={},
+                    )
+                )
+            with pytest.raises(ScopeAccessDeniedError):
+                await app1.state.gate_repository.save_human_evaluation(
+                    HumanGateEvaluationRecord(
+                        id=new_uuid7_str(),
+                        workspace_id=ws2_id,
+                        run_id=run_id,
+                        step_execution_id=step_exec_id,
+                        step_key="frame-architecture-intent",
+                        policy="mandatory_full",
+                        status="PENDING_HUMAN_REVIEW",
+                        auto_passed=False,
+                        deterministic_status="PASS",
+                        agentic_score=0.95,
+                        ontology_conflicts=0,
+                        stale_warnings=0,
+                        total_word_count=1,
+                        briefing_4blocks_jsonb={},
+                    )
+                )
+            with pytest.raises(ResourceNotFoundError):
+                await app1.state.gate_repository.save_gate_evaluation(
+                    GateEvaluationEntity(
+                        id=new_uuid7_str(),
+                        workspace_id=ws_id,
+                        run_id=synth_run_id,
+                        step_execution_id=synth_step_id,
+                        step_key="step-missing",
+                        gate_type="DETERMINISTIC",
+                        sandbox_tier="TIER_1_WASM",
+                        status="PASS",
+                        score=1.0,
+                        schema_validation_passed=True,
+                        ontology_axioms_passed=True,
+                        pattern_drift_passed=True,
+                    )
+                )
+            with pytest.raises(ScopeAccessDeniedError):
+                await app1.state.gate_repository.save_gate_evaluation(
+                    GateEvaluationEntity(
+                        id=new_uuid7_str(),
+                        workspace_id=ws2_id,
+                        run_id=run_id,
+                        step_execution_id=step_exec_id,
+                        step_key="frame-architecture-intent",
+                        gate_type="DETERMINISTIC",
+                        sandbox_tier="TIER_1_WASM",
+                        status="PASS",
+                        score=1.0,
+                        schema_validation_passed=True,
+                        ontology_axioms_passed=True,
+                        pattern_drift_passed=True,
+                    )
+                )
+
+            for gate_path, gate_body in (
+                (
+                    "/api/v1/gates/human/evaluate",
+                    {
+                        "workspace_id": ws2_id,
+                        "run_id": run_id,
+                        "step_execution_id": step_exec_id,
+                        "step_key": "frame-architecture-intent",
+                        "policy": "mandatory_full",
+                        "artifact_payload": {"summary": "Cross workspace human"},
+                    },
+                ),
+                (
+                    "/api/v1/gates/deterministic/evaluate",
+                    {
+                        "workspace_id": ws2_id,
+                        "run_id": run_id,
+                        "step_execution_id": step_exec_id,
+                        "step_key": "frame-architecture-intent",
+                        "artifact_payload": {"artifact": "Cross workspace det"},
+                        "required_sections": ["artifact"],
+                    },
+                ),
+                (
+                    "/api/v1/gates/agentic/evaluate",
+                    {
+                        "workspace_id": ws2_id,
+                        "run_id": run_id,
+                        "step_execution_id": step_exec_id,
+                        "step_key": "frame-architecture-intent",
+                        "executor_model_family": "anthropic",
+                        "evaluator_model_family": "openai",
+                        "evaluator_model_id": "gpt-4o",
+                        "candidate_artifact": {"summary": "Cross workspace agentic"},
+                    },
+                ),
+            ):
+                r_cross = await client1.post(gate_path, headers=auth_headers, json=gate_body)
+                assert r_cross.status_code == 403, f"Expected 403 on {gate_path}: {r_cross.text}"
+                assert r_cross.json()["error_code"] == "ERR_SCOPE_ACCESS_DENIED"
+                assert r_cross.json()["trace_id"]
+
             assert await app1.state.gate_repository.get_human_evaluation(new_uuid7_str()) is None
             assert (
                 len(
@@ -339,6 +519,153 @@ async def test_orchestration_anchors_challenges_gates_and_kill_switch_persist_in
                 )
                 >= 2
             )
+
+            # Verify zero synthetic gate-evaluation-parent definitions/runs/steps in PG18
+            async with engine.connect() as chk_conn:
+                fake_def_cnt = (
+                    await chk_conn.execute(
+                        sa.text(
+                            "SELECT count(*) FROM workflow_definitions "
+                            "WHERE uri = 'orcia://system/workflows/gate-evaluation-parent'"
+                        )
+                    )
+                ).scalar_one()
+                assert int(fake_def_cnt) == 0
+                fake_run_cnt = (
+                    await chk_conn.execute(
+                        sa.text("SELECT count(*) FROM workflow_runs WHERE id = CAST(:id AS uuid)"),
+                        {"id": synth_run_id},
+                    )
+                ).scalar_one()
+                assert int(fake_run_cnt) == 0
+                fake_step_cnt = (
+                    await chk_conn.execute(
+                        sa.text(
+                            "SELECT count(*) FROM step_executions WHERE id = CAST(:id AS uuid)"
+                        ),
+                        {"id": synth_step_id},
+                    )
+                ).scalar_one()
+                assert int(fake_step_cnt) == 0
+                ws2_gate_cnt = (
+                    await chk_conn.execute(
+                        sa.text(
+                            "SELECT count(*) FROM gate_evaluations "
+                            "WHERE workspace_id = CAST(:ws AS uuid)"
+                        ),
+                        {"ws": ws2_id},
+                    )
+                ).scalar_one()
+                assert int(ws2_gate_cnt) == 0
+
+            # 7c. Real worker WAITING_FOR_HUMAN_ARBITRATION pause -> PG18 PENDING_HUMAN_REVIEW
+            async with engine.connect() as meta_conn:
+                run_meta = (
+                    (
+                        await meta_conn.execute(
+                            sa.text(
+                                "SELECT workflow_def_id::text, initiated_by_user_id::text "
+                                "FROM workflow_runs WHERE id = CAST(:id AS uuid)"
+                            ),
+                            {"id": run_id},
+                        )
+                    )
+                    .mappings()
+                    .one()
+                )
+            hitl_run_id = new_uuid7_str()
+            hitl_summary = await execute_durable_sql_workflow(
+                app1.state.dbos_uow,
+                run_id=hitl_run_id,
+                run_key=f"hitl-worker-{hitl_run_id[-6:]}",
+                workspace_id=ws_id,
+                workflow_def_id=str(run_meta["workflow_def_id"]),
+                initiated_by_user_id=str(run_meta["initiated_by_user_id"]),
+                step_keys=("step-hitl-pause", "step-after-pause"),
+                pause_on_step_key="step-hitl-pause",
+            )
+            assert hitl_summary.final_status == "WAITING_FOR_HUMAN_ARBITRATION"
+            from orcia_core.orchestration import SqlOrchestrationRepository
+
+            hitl_step_execs = await SqlOrchestrationRepository(
+                app1.state.dbos_uow
+            ).list_step_executions(hitl_run_id)
+            paused_step_exec = next(s for s in hitl_step_execs if s.step_key == "step-hitl-pause")
+            # Re-triggering bridge on the same paused step is idempotent (still 1 row)
+            dedup_rec = await trigger_human_gate_for_waiting_step_async(
+                workspace_id=ws_id,
+                run_id=hitl_run_id,
+                step_exec=paused_step_exec,
+                db_engine=app1.state.dbos_uow.engine,
+                trigger_status="WAITING_FOR_HUMAN_ARBITRATION",
+            )
+            assert dedup_rec is not None
+            assert dedup_rec.status == "PENDING_HUMAN_REVIEW"
+            async with engine.connect() as hitl_conn:
+                hitl_gate_rows = (
+                    (
+                        await hitl_conn.execute(
+                            sa.text(
+                                "SELECT id::text, status, step_key, step_execution_id::text "
+                                "FROM gate_evaluations "
+                                "WHERE run_id = CAST(:id AS uuid) AND gate_type = 'HUMAN'"
+                            ),
+                            {"id": hitl_run_id},
+                        )
+                    )
+                    .mappings()
+                    .all()
+                )
+            assert len(hitl_gate_rows) == 1
+            assert str(hitl_gate_rows[0]["id"]) == dedup_rec.id
+            assert str(hitl_gate_rows[0]["status"]) == "PENDING_HUMAN_REVIEW"
+            assert str(hitl_gate_rows[0]["step_key"]) == "step-hitl-pause"
+            assert str(hitl_gate_rows[0]["step_execution_id"]) == paused_step_exec.id
+
+            # 7d. DBOS _prepare_human_anchor_wait_step persists PENDING_HUMAN_REVIEW in PG18
+            from orcia_core.orchestration._internal._dbos_workflow_defs import (
+                _prepare_human_anchor_wait_step,
+            )
+
+            r_anchor_inst = await client1.post(
+                "/api/v1/orchestration/runs/instantiate",
+                headers=auth_headers,
+                json={
+                    "workflow_uri": "orcia://workflows/claims-engineering-delivery",
+                    "workspace_id": ws_id,
+                },
+            )
+            assert r_anchor_inst.status_code == 200, r_anchor_inst.text
+            anchor_run_id = r_anchor_inst.json()["run"]["id"]
+            anchor_steps = await SqlOrchestrationRepository(
+                app1.state.dbos_uow
+            ).list_step_executions(anchor_run_id)
+            anchor_step_exec = next(
+                s for s in anchor_steps if s.step_key == "frame-architecture-intent"
+            )
+            needs_wait = await _prepare_human_anchor_wait_step(
+                anchor_run_id, "frame-architecture-intent", False, "0" * 32
+            )
+            assert needs_wait is True
+            async with engine.connect() as anchor_conn:
+                anchor_gate_rows = (
+                    (
+                        await anchor_conn.execute(
+                            sa.text(
+                                "SELECT id::text, status, step_key, step_execution_id::text "
+                                "FROM gate_evaluations "
+                                "WHERE run_id = CAST(:id AS uuid) AND gate_type = 'HUMAN'"
+                            ),
+                            {"id": anchor_run_id},
+                        )
+                    )
+                    .mappings()
+                    .all()
+                )
+            assert len(anchor_gate_rows) == 1
+            assert str(anchor_gate_rows[0]["status"]) == "PENDING_HUMAN_REVIEW"
+            assert str(anchor_gate_rows[0]["step_key"]) == "frame-architecture-intent"
+            assert str(anchor_gate_rows[0]["step_execution_id"]) == anchor_step_exec.id
 
             # 8. Autonomous run -> emergency-stop -> invalidate-and-restore keeps kill-switch state
             r_sp = await client1.post(
@@ -519,7 +846,7 @@ async def test_orchestration_anchors_challenges_gates_and_kill_switch_persist_in
             assert any(
                 r["gate_type"] == "DETERMINISTIC" and r["status"] == "FAIL" for r in gate_rows
             )
-            human_row = next(r for r in gate_rows if r["gate_type"] == "HUMAN")
+            human_row = next(r for r in gate_rows if r["id"] == human_eval_id)
             assert human_row["status"] == "PASS"
             assert human_row["fast_approval_warning"] is True
 

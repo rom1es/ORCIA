@@ -141,10 +141,81 @@ describe("Story 33.2a — Dedicated Space Core Views, Personal Cleanup & Waiver 
 
   it("blocks review mutations and passes readOnly to header, briefing, and chunks for READ_ONLY_OBSERVER", async () => {
     seedSpaceViewsFixture({ readOnlyObserver: true, accessMode: "READ_ONLY_OBSERVER" });
+    const originalFetch = globalThis.fetch;
+    vi.spyOn(globalThis, "fetch").mockImplementation(async (input, init) => {
+      const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+      const path = new URL(url, "http://localhost").pathname;
+      const method = (init?.method ?? "GET").toUpperCase();
+      if (path === "/api/v1/gates/human/evaluations" && method === "GET") {
+        return new Response(
+          JSON.stringify({
+            evaluations: [
+              {
+                id: "0195f332-0000-7000-8000-00000000e101",
+                workspace_id: TEAM_WS_ID,
+                run_id: "0195f332-0000-7000-8000-00000000r101",
+                step_execution_id: "0195f332-0000-7000-8000-00000000s101",
+                step_key: "frame-architecture-intent",
+                gate_type: "HUMAN",
+                status: "PENDING_HUMAN_REVIEW",
+                policy: "mandatory_full",
+                total_word_count: 1200,
+                review_duration_ms: 0,
+                hypotheses_block_inspected: false,
+                explicit_hypotheses_confirmation: false,
+                ontology_conflicts: 0,
+                stale_warnings: 0,
+                briefing_4blocks_jsonb: {
+                  block_1_executive_summary: { summary: "Synthèse lecture seule." },
+                  block_3_decisions_taken: { decisions: ["Décision D1"] },
+                  block_4_retained_hypotheses: { hypotheses: ["Hypothèse H1"] },
+                },
+                chunks: [
+                  {
+                    id: "0195f332-0000-7000-8000-00000000c101",
+                    gate_evaluation_id: "0195f332-0000-7000-8000-00000000e101",
+                    workspace_id: TEAM_WS_ID,
+                    run_id: "0195f332-0000-7000-8000-00000000r101",
+                    step_execution_id: "0195f332-0000-7000-8000-00000000s101",
+                    chunk_key: "sec-architecture",
+                    section_title: "Architecture",
+                    section_index: 0,
+                    content_markdown: "Contenu lecture seule",
+                    word_count: 1200,
+                    human_authored_required: false,
+                    status: "PENDING",
+                    reviewer_user_id: null,
+                    human_anchor_signature_id: null,
+                    human_anchor_sha256: null,
+                    challenge_reason: null,
+                    reviewed_at: null,
+                  },
+                ],
+              },
+            ],
+            trace_id: "0195f000000070008000000000000111",
+          }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      if (path === "/api/v1/jira/actions/staged" && method === "GET") {
+        return new Response(
+          JSON.stringify({ actions: [], trace_id: "0195f000000070008000000000000111" }),
+          { status: 200, headers: { "Content-Type": "application/json" } },
+        );
+      }
+      return originalFetch(input, init);
+    });
+
     await mountSpaceRoute(`/spaces/${TEAM_WS_ID}/reviews`, "fr");
 
-    const openBtn = (await screen.findByTestId("gates-open-human-review-btn")) as HTMLButtonElement;
-    expect(openBtn.disabled).toBe(true);
+    const inspectBtn = (await screen.findByTestId("inspect-hypotheses-btn")) as HTMLButtonElement;
+    const finalizeBtn = screen.getByTestId("finalize-human-gate-btn") as HTMLButtonElement;
+    const approveBtn = screen.getByTestId("chunk-approve-btn-sec-architecture") as HTMLButtonElement;
+    expect(screen.queryByTestId("gates-open-human-review-btn")).toBeNull();
+    expect(inspectBtn.disabled).toBe(true);
+    expect(finalizeBtn.disabled).toBe(true);
+    expect(approveBtn.disabled).toBe(true);
   });
 
   it("omits 3_TEAM ('Équipe ()') on Personal Space Glossary and renders 'Proposer L4 → L3' on Team Space", async () => {

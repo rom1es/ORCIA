@@ -34,18 +34,24 @@ def find_forbidden_filename_violations(repo_root: Path = REPO_ROOT) -> list[str]
 
 def find_forbidden_content_violations(repo_root: Path = REPO_ROOT) -> list[str]:
     """Return `<rel>:<lineno>` hits in existing tracked text files."""
+    pattern = "|".join(re.escape(tok) for tok in FORBIDDEN_TOKENS)
+    proc = subprocess.run(
+        ["git", "grep", "-n", "-I", "-i", "-E", "--no-color", pattern],
+        cwd=repo_root,
+        capture_output=True,
+        text=True,
+        errors="ignore",
+        check=False,
+    )
+    if proc.returncode not in (0, 1):
+        raise RuntimeError(f"git grep failed ({proc.returncode}): {proc.stderr.strip()}")
     violations: list[str] = []
-    for rel in _tracked_files(repo_root, existing_only=True):
-        target = repo_root / rel
-        if not target.is_file():
+    for line in proc.stdout.splitlines():
+        if not line:
             continue
-        raw = target.read_bytes()
-        if b"\x00" in raw:
-            continue
-        text = raw.decode("utf-8", errors="ignore")
-        for lineno, line in enumerate(text.splitlines(), 1):
-            if FORBIDDEN_RE.search(line):
-                violations.append(f"{rel}:{lineno}")
+        parts = line.split(":", 2)
+        if len(parts) >= 2 and (repo_root / parts[0]).is_file():
+            violations.append(f"{parts[0]}:{parts[1]}")
     return violations
 
 

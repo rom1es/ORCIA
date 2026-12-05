@@ -44,15 +44,17 @@ class CommandResult:
     log_path: Path | None = None
 
 
-def run_cmd(cmd: list[str], cwd: Path, env: dict[str, str]) -> CommandResult:
-    """Run a command synchronously via bounded execution (`timeout=300s`, `grace=10s`)."""
+def run_cmd(
+    cmd: list[str], cwd: Path, env: dict[str, str], *, timeout_s: float = 300.0
+) -> CommandResult:
+    """Run a command synchronously via bounded execution (`timeout=300s` default, `grace=10s`)."""
     label = Path(cmd[0]).name if cmd else "cmd"
     res = run_bounded_command(
         cmd,
         cwd,
         env,
         label=label,
-        timeout_s=300.0,
+        timeout_s=timeout_s,
         kill_grace_s=DEFAULT_KILL_GRACE_S,
         repo_root=cwd,
     )
@@ -75,6 +77,7 @@ def run_pytest_suite(
     maxfail: int | None = None,
     coverage_parallel: bool = False,
     env_override: dict[str, str] | None = None,
+    timeout_s: float = 300.0,
 ) -> tuple[int, str]:
     """Execute pytest with JUnit XML parsing and bounded failure digest."""
     root = env_info.repo_root
@@ -99,7 +102,11 @@ def run_pytest_suite(
         ]
         if maxfail is not None and maxfail > 0:
             cmd.append(f"--maxfail={maxfail}")
-        res = run_cmd(cmd, root, sub_env)
+        res = (
+            run_cmd(cmd, root, sub_env, timeout_s=timeout_s)
+            if timeout_s != 300.0
+            else run_cmd(cmd, root, sub_env)
+        )
         elapsed = time.monotonic() - t0
         if res.returncode in (0, 5):
             summary = f"{len(targets)} target(s)" if res.returncode == 0 else "0 tests collected"

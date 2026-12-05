@@ -7,6 +7,9 @@ import { useAuthSessionStore } from "../stores/authSessionStore";
 const FORBIDDEN_FALLBACK_UUID = "0192c4e0-0000-7000-8000-000000000201";
 const HYDRATED_WS_ID = "0195f000-0000-7000-8000-000000000999";
 const SECOND_WS_ID = "0195f000-0000-7000-8000-000000000888";
+const RUN_1 = "0195f000-0000-7000-8000-000000000a11";
+const RUN_2 = "0195f000-0000-7000-8000-000000000b22";
+const RUN_PASS = "0195f000-0000-7000-8000-000000000c33";
 
 function jsonResponse(payload: unknown, status = 200): Response {
   return new Response(JSON.stringify(payload), {
@@ -15,15 +18,22 @@ function jsonResponse(payload: unknown, status = 200): Response {
   });
 }
 
-function makeEvaluation(workspaceId: string, evalId: string) {
+function makeEvaluation(
+  workspaceId: string,
+  evalId: string,
+  options: {
+    readonly runId?: string;
+    readonly status?: "PASS" | "FAIL" | "PENDING_HUMAN_REVIEW";
+  } = {},
+) {
   return {
     id: evalId,
     workspace_id: workspaceId,
-    run_id: "0195f000-0000-7000-8000-000000000701",
+    run_id: options.runId ?? RUN_1,
     step_execution_id: "0195f000-0000-7000-8000-000000000801",
-    step_key: "step-architecture-gate",
+    step_key: "frame-architecture-intent",
     gate_type: "HUMAN",
-    status: "PASS",
+    status: options.status ?? "PASS",
     policy: "mandatory_full",
     total_word_count: 1450,
     review_duration_ms: 19200,
@@ -36,21 +46,29 @@ function makeEvaluation(workspaceId: string, evalId: string) {
   };
 }
 
-function makeStagedJira(workspaceId: string, actionId: string) {
+function makeStagedJira(
+  workspaceId: string,
+  actionId: string,
+  options: {
+    readonly runId?: string;
+    readonly issueKey?: string;
+    readonly status?: "STAGED" | "EXECUTED";
+  } = {},
+) {
   return {
     staged_action_id: actionId,
     workspace_id: workspaceId,
-    run_id: "0195f000-0000-7000-8000-000000000701",
+    run_id: options.runId ?? RUN_1,
     step_execution_id: "0195f000-0000-7000-8000-000000000801",
     project_alias: "jira:product",
     action_type: "transition_issue",
-    issue_key: "PAYBUILD-101",
+    issue_key: options.issueKey ?? "ORCIA-101",
     target_transition: "Submit for Review",
-    status: "EXECUTED",
+    status: options.status ?? "EXECUTED",
   };
 }
 
-describe("useGatesAdaptiveHumanReview pre-hydration and auth/scope guards", () => {
+describe("useGatesAdaptiveHumanReview pre-hydration, pendingQueue, selectedRunId, and strict run_id Jira pairing", () => {
   afterEach(() => {
     vi.restoreAllMocks();
     cleanup();
@@ -93,11 +111,18 @@ describe("useGatesAdaptiveHumanReview pre-hydration and auth/scope guards", () =
       },
     );
 
-    expect(result.current.canOpenReview).toBe(false);
+    expect(result.current.pendingQueue).toEqual([]);
+    expect(result.current.selectedRunId).toBeNull();
+    expect(result.current.hasPendingReviews).toBe(false);
     expect(fetchSpy).not.toHaveBeenCalled();
 
     await act(async () => {
-      await result.current.handleOpenHumanReview();
+      await result.current.handleInspectHypotheses();
+      await result.current.handleDecideChunk("sec-architecture", "APPROVE");
+      await result.current.handleFinalizeGate({
+        explicitHypothesesConfirmation: true,
+        fastApprovalWarning: false,
+      });
     });
     expect(fetchSpy).not.toHaveBeenCalled();
 
@@ -106,7 +131,7 @@ describe("useGatesAdaptiveHumanReview pre-hydration and auth/scope guards", () =
       useAuthSessionStore.setState({ isHydrating: false, isAuthenticated: false, accessToken: null });
     });
     rerender({ activeWorkspaceId: HYDRATED_WS_ID, isWorkspaceHydrating: false });
-    expect(result.current.canOpenReview).toBe(false);
+    expect(result.current.hasPendingReviews).toBe(false);
     expect(fetchSpy).not.toHaveBeenCalled();
 
     // 3. Authenticated, but workspace hydration still active -> blocked.
@@ -114,12 +139,13 @@ describe("useGatesAdaptiveHumanReview pre-hydration and auth/scope guards", () =
     act(() => {
       useAuthSessionStore.setState({ isHydrating: false, isAuthenticated: true, accessToken: "tok-1" });
     });
-    expect(result.current.canOpenReview).toBe(false);
+    expect(result.current.hasPendingReviews).toBe(false);
     expect(fetchSpy).not.toHaveBeenCalled();
 
     // 4. Workspace hydration complete, but blank workspace ID -> blocked.
     rerender({ activeWorkspaceId: "   ", isWorkspaceHydrating: false });
-    expect(result.current.canOpenReview).toBe(false);
+    expect(result.current.hasPendingReviews).toBe(false);
+    expect(result.current.selectedRunId).toBeNull();
     expect(fetchSpy).not.toHaveBeenCalled();
   });
 
@@ -181,6 +207,7 @@ describe("useGatesAdaptiveHumanReview pre-hydration and auth/scope guards", () =
     await waitFor(() => {
       expect(result.current.evaluation?.id).toBe("eval-ws-1");
       expect(result.current.stagedJira?.staged_action_id).toBe("jira-ws-1");
+      expect(result.current.hasPendingReviews).toBe(false);
     });
 
     const fetchCountAfterWs1 = requestedUrls.length;
@@ -198,6 +225,7 @@ describe("useGatesAdaptiveHumanReview pre-hydration and auth/scope guards", () =
     rerender({ activeWorkspaceId: SECOND_WS_ID, cb: onFeedback });
     expect(result.current.evaluation).toBeNull();
     expect(result.current.stagedJira).toBeNull();
+    expect(result.current.selectedRunId).toBeNull();
 
     // If ws-2 fails, ws-1 data stays cleared and error banner appears.
     await act(async () => {
@@ -212,7 +240,72 @@ describe("useGatesAdaptiveHumanReview pre-hydration and auth/scope guards", () =
 
     // Unhydrating clears state without issuing fallback-UUID requests.
     rerender({ activeWorkspaceId: undefined, cb: onFeedback });
-    expect(result.current.canOpenReview).toBe(false);
+    expect(result.current.pendingQueue).toEqual([]);
+    expect(result.current.hasPendingReviews).toBe(false);
     expect(requestedUrls.some((u) => u.includes(FORBIDDEN_FALLBACK_UUID))).toBe(false);
+  });
+
+  it("builds pendingQueue keyed by run_id, updates selectedRunId, and pairs stagedJira strictly on action.run_id === evaluation.run_id", async () => {
+    useAuthSessionStore.setState({
+      isAuthenticated: true,
+      isHydrating: false,
+      accessToken: "tok-1",
+      email: "lead@orcia.local",
+    });
+
+    vi.spyOn(globalThis, "fetch").mockImplementation((input) => {
+      const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+      if (url.includes("/evaluations")) {
+        return Promise.resolve(
+          jsonResponse({
+            evaluations: [
+              makeEvaluation(HYDRATED_WS_ID, "eval-pass-only", { runId: RUN_PASS, status: "PASS" }),
+              makeEvaluation(HYDRATED_WS_ID, "eval-pending-1", { runId: RUN_1, status: "PENDING_HUMAN_REVIEW" }),
+              makeEvaluation(HYDRATED_WS_ID, "eval-pending-2", { runId: RUN_2, status: "PENDING_HUMAN_REVIEW" }),
+            ],
+          }),
+        );
+      }
+      if (url.includes("/staged")) {
+        return Promise.resolve(
+          jsonResponse({
+            actions: [
+              makeStagedJira(HYDRATED_WS_ID, "jira-pass", { runId: RUN_PASS, issueKey: "ORCIA-300", status: "EXECUTED" }),
+              makeStagedJira(HYDRATED_WS_ID, "jira-2", { runId: RUN_2, issueKey: "ORCIA-200", status: "STAGED" }),
+            ],
+          }),
+        );
+      }
+      return Promise.resolve(jsonResponse({}));
+    });
+
+    const onFeedback = vi.fn();
+    const { result } = renderHook(() =>
+      useGatesAdaptiveHumanReview({
+        activeWorkspaceId: HYDRATED_WS_ID,
+        isWorkspaceHydrating: false,
+        isFr: false,
+        onFeedback,
+      }),
+    );
+
+    await waitFor(() => {
+      expect(result.current.hasPendingReviews).toBe(true);
+      expect(result.current.pendingQueue.map((e) => e.run_id)).toEqual([RUN_1, RUN_2]);
+    });
+
+    // RUN_1 is selected by default and has no matching Jira action -> stagedJira must be null (no cross-run leak).
+    expect(result.current.selectedRunId).toBe(RUN_1);
+    expect(result.current.evaluation?.id).toBe("eval-pending-1");
+    expect(result.current.stagedJira).toBeNull();
+
+    // Selecting RUN_2 switches evaluation and pairs strictly with RUN_2's staged Jira action.
+    act(() => {
+      result.current.setSelectedRunId(RUN_2);
+    });
+    expect(result.current.selectedRunId).toBe(RUN_2);
+    expect(result.current.evaluation?.id).toBe("eval-pending-2");
+    expect(result.current.stagedJira?.staged_action_id).toBe("jira-2");
+    expect(result.current.stagedJira?.issue_key).toBe("ORCIA-200");
   });
 });

@@ -29,7 +29,7 @@ class JiraActionsSyncMixin:
     _project_aliases: dict[str, str]
     _strict_sql: bool
     _memory_staged: dict[str, StagedJiraActionItem]
-    _SeededIssues: list[dict[str, Any]]
+    _seeded_issues: list[dict[str, Any]]
 
     def resolve_project_key(self, project_alias_or_key: str) -> str:
         """Resolve a workspace Jira alias (`jira:product`, `jira:secops`) to a `project_key`."""
@@ -51,14 +51,16 @@ class JiraActionsSyncMixin:
         q_lower = jql.lower()
         return [
             dict(issue)
-            for issue in self._SeededIssues
-            if issue["project_key"] == project_key
+            for issue in self._seeded_issues
+            if str(issue.get("project_key") or "") == project_key
             and (
                 project_key.lower() in q_lower
-                or issue["status"].lower() in q_lower
+                or str(issue.get("status") or "").lower() in q_lower
                 or "order by" in q_lower
             )
-        ] or [i for i in self._SeededIssues if i["project_key"] == project_key]
+        ] or [
+            dict(i) for i in self._seeded_issues if str(i.get("project_key") or "") == project_key
+        ]
 
     def get_issue_transitions(self, project_key: str, issue_key: str) -> list[JiraTransitionSpec]:
         """Return legal Jira transitions (`GET /rest/api/3/issue/{key}/transitions`)."""

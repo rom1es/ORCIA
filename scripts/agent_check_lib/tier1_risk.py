@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import xml.etree.ElementTree as ET
+from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -133,10 +134,13 @@ class Tier1ModuleCoverage:
     line_percent: float
 
 
-def match_tier1_domain(path_str: str) -> str | None:
+def match_tier1_domain(
+    path_str: str, *, domain_specs: dict[str, tuple[str, ...]] | None = None
+) -> str | None:
     """Return the Tier-1 domain key matching `path_str`, or `None` if standard risk."""
+    specs = TIER1_DOMAIN_SPECS if domain_specs is None else domain_specs
     normalized = path_str.replace("\\", "/").lstrip("./")
-    for domain, patterns in TIER1_DOMAIN_SPECS.items():
+    for domain, patterns in specs.items():
         if any(pattern in normalized for pattern in patterns):
             return domain
     return None
@@ -165,13 +169,19 @@ def _resolve_module_floor(
     return target_percent, None
 
 
+def _is_touched_module(module_filename: str, touched_norm: frozenset[str]) -> bool:
+    return any(t == module_filename or t.endswith(f"/{module_filename}") for t in touched_norm)
+
+
 def evaluate_tier1_coverage_xml(
     xml_path: Path,
     *,
     enforce_domains: frozenset[str] = frozenset(),
     target_percent: float = TIER1_TARGET_BRANCH_PERCENT,
     ratchet_floors: dict[str, tuple[float, str]] | None = None,
+    domain_specs: dict[str, tuple[str, ...]] | None = None,
     fail_on_missing: bool = False,
+    touched_files: Sequence[str] | None = None,
 ) -> tuple[int, str]:
     """Report Tier-1 per-module branch coverage; fail on `enforce_domains` floor violations."""
     if not xml_path.is_file():
@@ -179,18 +189,17 @@ def evaluate_tier1_coverage_xml(
             return 1, f"[tier1-coverage] failed: missing coverage XML at {xml_path}"
         return 0, f"[tier1-coverage] skipped: missing coverage XML at {xml_path}"
 
+    specs = TIER1_DOMAIN_SPECS if domain_specs is None else domain_specs
     active_floors = TIER1_MODULE_RATCHET_FLOORS if ratchet_floors is None else ratchet_floors
     tree = ET.parse(xml_path)
     root = tree.getroot()
-    by_domain: dict[str, dict[str, Tier1ModuleCoverage]] = {
-        domain: {} for domain in TIER1_DOMAIN_SPECS
-    }
+    by_domain: dict[str, dict[str, Tier1ModuleCoverage]] = {domain: {} for domain in specs}
 
     for cls_elem in root.findall(".//class"):
         filename = cls_elem.attrib.get("filename", "")
         if not filename:
             continue
-        domain = match_tier1_domain(filename)
+        domain = match_tier1_domain(filename, domain_specs=specs)
         if domain is None:
             continue
         normalized = filename.replace("\\", "/")
@@ -203,12 +212,33 @@ def evaluate_tier1_coverage_xml(
             line_percent=line_pct,
         )
 
+    touched_norm: frozenset[str] | None = (
+        frozenset(p.replace("\\", "/").lstrip("./") for p in touched_files if p.strip())
+        if touched_files is not None
+        else None
+    )
+    touched_tier1_count = (
+        sum(
+            1
+            for domain_mods in by_domain.values()
+            for mod in domain_mods.values()
+            if _is_touched_module(mod.filename, touched_norm)
+        )
+        if touched_norm is not None
+        else 0
+    )
+    scope_note = (
+        f", scope=touched-only, touched_tier1={touched_tier1_count}"
+        if touched_norm is not None
+        else ""
+    )
+
     lines: list[str] = [
         f"[tier1-coverage] target>={target_percent:.1f}% "
-        f"(enforce={','.join(sorted(enforce_domains)) or 'none (report-only)'})"
+        f"(enforce={','.join(sorted(enforce_domains)) or 'none (report-only)'}{scope_note})"
     ]
     failed = False
-    for domain in TIER1_DOMAIN_SPECS:
+    for domain in specs:
         modules = sorted(by_domain[domain].values(), key=lambda m: m.filename)
         enforced = domain in enforce_domains
         mode_tag = "ENFORCE" if enforced else "REPORT-ONLY"
@@ -230,6 +260,8 @@ def evaluate_tier1_coverage_xml(
             if mod.branch_percent < target_percent:
                 below_target_count += 1
             if enforced:
+                if touched_norm is not None and not _is_touched_module(mod.filename, touched_norm):
+                    continue
                 if mod.branch_percent < req_floor:
                     hard_failures.append((mod, req_floor, note))
                 elif note is not None and mod.branch_percent < target_percent:

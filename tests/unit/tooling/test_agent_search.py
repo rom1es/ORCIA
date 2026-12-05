@@ -1,0 +1,51 @@
+"""Unit tests for noise-directory exclusions in `scripts/agent_search.py`."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+from scripts.agent_search import search_repo
+
+
+def test_agent_search_skips_runtime_build_and_audit_noise_dirs(tmp_path: Path) -> None:
+    """Exclude local runtime/build/audit noise dirs at root and nested paths."""
+    noise_files = [
+        ".orcia-run/web.log",
+        "apps/web/.next/static/chunks/main.js",
+        ".next/server.js",
+        "mutants/foo.py",
+        "audit-artifacts/out.log",
+        ".turbo/cache.log",
+        "playwright-report/index.html",
+        "test-results/junit.xml",
+        "coverage/lcov.info",
+        ".hypothesis/constants/a.txt",
+    ]
+    spam = "\n".join(f"ROUTER_TOKEN noise_{i}" for i in range(15)) + "\n"
+    for rel in noise_files:
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(spam, encoding="utf-8")
+
+    real_file = tmp_path / "apps" / "web" / "src" / "router.tsx"
+    real_file.parent.mkdir(parents=True, exist_ok=True)
+    real_file.write_text(
+        "export const routeTag = 'ROUTER_TOKEN_REAL';\n"
+        "export const routeSecondary = 'ROUTER_TOKEN_SECOND';\n",
+        encoding="utf-8",
+    )
+
+    hits = search_repo(pattern="ROUTER_TOKEN", root=tmp_path, max_lines=5)
+    assert hits == [
+        "apps/web/src/router.tsx:1:export const routeTag = 'ROUTER_TOKEN_REAL';",
+        "apps/web/src/router.tsx:2:export const routeSecondary = 'ROUTER_TOKEN_SECOND';",
+    ]
+    assert (
+        search_repo(
+            pattern="ROUTER_TOKEN",
+            root=tmp_path,
+            paths=["apps/web/.next/static/chunks/main.js"],
+        )
+        == []
+    )
+    assert search_repo(pattern="ROUTER_TOKEN", root=tmp_path, paths=[".orcia-run"]) == []

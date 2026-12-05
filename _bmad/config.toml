@@ -1,0 +1,19 @@
+[core]
+project_name = "ORCIA"
+output_folder = "{project-root}/_bmad-output"
+
+[modules.core-tools]
+design_system = ""
+
+[modules.method]
+repo_topology = "monorepo"
+
+[modules.eng-guardrails]
+tier1_branch_min = 80.0
+max_mocks_per_test = 10
+max_agents_bytes = 4096
+max_always_on_bytes = 20480
+stack = "python-ts"
+diff_cover_min = "80"
+max_story_files = "15"
+unit_test_budget_s = "1.0"

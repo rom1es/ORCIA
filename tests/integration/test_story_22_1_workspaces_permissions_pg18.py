@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from uuid import UUID
 
 import pytest
 import sqlalchemy as sa
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
 from tests.integration._shared_topology_fixture import SharedIntegrationTopology
@@ -15,14 +17,14 @@ from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 def app_client_factory(
     isolated_worker_pg18_env: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
-):  # type: ignore[no-untyped-def]
+) -> Callable[[], tuple[FastAPI, AsyncClient]]:
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-story-22-1-jwt-secret-0001")
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", "orcia-story-22-1-vault-key-0001")
 
     from orcia_api.dependencies.core_and_lifespan import initialize_app_services
     from orcia_api.main import create_app
 
-    def _build_app_and_client():  # type: ignore[no-untyped-def]
+    def _build_app_and_client() -> tuple[FastAPI, AsyncClient]:
         app = create_app()
         initialize_app_services(app)
         return app, AsyncClient(transport=ASGITransport(app=app), base_url="http://test")
@@ -33,7 +35,7 @@ def app_client_factory(
 @pytest.mark.asyncio
 async def test_story_22_1_workspaces_datasources_gates_and_reflexive_pg18(
     isolated_worker_pg18_env: SharedIntegrationTopology,
-    app_client_factory,  # type: ignore[no-untyped-def]
+    app_client_factory: Callable[[], tuple[FastAPI, AsyncClient]],
 ) -> None:
     """Verify full vertical HTTP -> PostgreSQL 18 wiring for REM-01 & REM-02."""
     from orcia_core.permissions import UserIdentity
@@ -188,15 +190,37 @@ async def test_story_22_1_workspaces_datasources_gates_and_reflexive_pg18(
                 assert ds_row is not None
                 assert ds_row[0] == "Repo Compta Git"
 
-            # 5. Evaluate Deterministic Gate & Reflexive Execution as PLATFORM_ADMIN (no 403!)
+            # 5. Instantiate real workflow run, then evaluate Gate & Reflexive Execution
+            r_inst = await client.post(
+                "/api/v1/orchestration/runs/instantiate",
+                headers=admin_headers,
+                params=admin_params,
+                json={
+                    "workflow_uri": "orcia://workflows/claims-engineering-delivery",
+                    "workspace_id": ws_uuid,
+                },
+            )
+            assert r_inst.status_code == 200, r_inst.text
+            run_id = r_inst.json()["run"]["id"]
+
+            r_bb = await client.get(
+                f"/api/v1/orchestration/runs/{run_id}/blackboard",
+                headers=admin_headers,
+                params=admin_params,
+            )
+            assert r_bb.status_code == 200, r_bb.text
+            step_executions = r_bb.json()["step_executions"]
+            assert step_executions
+            step_exec_id = step_executions[0]["id"]
+
             r_gate = await client.post(
                 "/api/v1/gates/deterministic/evaluate",
                 headers=admin_headers,
                 params=admin_params,
                 json={
                     "workspace_id": ws_uuid,
-                    "run_id": "0195f000-0000-7000-8000-000000009001",
-                    "step_execution_id": "0195f000-0000-7000-8000-000000009002",
+                    "run_id": run_id,
+                    "step_execution_id": step_exec_id,
                     "step_key": "validate-ledger",
                     "artifact_payload": {"artifact": "ok", "summary": "valid"},
                     "required_sections": ["artifact"],
@@ -222,8 +246,8 @@ async def test_story_22_1_workspaces_datasources_gates_and_reflexive_pg18(
                 params=admin_params,
                 json={
                     "workspace_id": ws_uuid,
-                    "run_id": "0195f000-0000-7000-8000-000000009001",
-                    "step_execution_id": "0195f000-0000-7000-8000-000000009002",
+                    "run_id": run_id,
+                    "step_execution_id": step_exec_id,
                     "step_key": "validate-ledger",
                     "artifact_payload": {"artifact": "ok"},
                 },
@@ -247,8 +271,8 @@ async def test_story_22_1_workspaces_datasources_gates_and_reflexive_pg18(
                 headers=obs_headers,
                 json={
                     "workspace_id": ws_uuid,
-                    "run_id": "0195f000-0000-7000-8000-000000009001",
-                    "step_execution_id": "0195f000-0000-7000-8000-000000009002",
+                    "run_id": run_id,
+                    "step_execution_id": step_exec_id,
                     "step_key": "validate-ledger",
                     "artifact_payload": {"artifact": "ok"},
                 },

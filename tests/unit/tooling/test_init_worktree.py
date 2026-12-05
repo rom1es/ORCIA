@@ -22,50 +22,46 @@ def _git(cwd: Path, *args: str) -> str:
     return res.stdout.strip()
 
 
-def _seed_main_repo(tmp_path: Path, *, with_bmad_custom: bool = True) -> Path:
+def _seed_main_repo(tmp_path: Path, *, with_user_override: bool = True) -> Path:
     main = tmp_path / "main-repo"
     main.mkdir(parents=True)
     _git(main, "init", "-b", "main")
     _git(main, "config", "user.email", "test@example.com")
     _git(main, "config", "user.name", "Test")
     (main / ".gitignore").write_text(
-        ".venv/\n/.venv\n.secrets.baseline\n_bmad/\n.agents/bmad-custom/*.user.toml\n",
+        ".venv/\n/.venv\n.secrets.baseline\n_bmad/custom/*.user.toml\n",
         encoding="utf-8",
     )
-    if with_bmad_custom:
-        (main / ".agents" / "bmad-custom").mkdir(parents=True)
-        (main / ".agents" / "bmad-custom" / "config.toml").write_text(
-            "[workflow]\npersistent_facts = []\n", encoding="utf-8"
-        )
+    # In BMAD v7.2, _bmad/ is Git-tracked while _bmad/custom/*.user.toml is gitignored
+    (main / "_bmad" / "scripts").mkdir(parents=True)
+    (main / "_bmad" / "config.toml").write_text(
+        '[core]\nproject_name = "ORCIA"\n', encoding="utf-8"
+    )
+    (main / "_bmad" / "scripts" / "resolve_config.py").write_text("# r\n", encoding="utf-8")
+    (main / "_bmad" / "custom").mkdir(parents=True)
+    (main / "_bmad" / "custom" / "config.toml").write_text("[core]\n", encoding="utf-8")
     _git(main, "add", ".")
     _git(main, "commit", "-q", "-m", "init")
 
-    # Ignored local tools in main checkout
+    # Ignored local tools & personal *.user.toml in main checkout
     (main / ".venv" / "bin").mkdir(parents=True)
     (main / ".venv" / "bin" / "python").write_text("#!/bin/sh\n", encoding="utf-8")
     (main / ".secrets.baseline").write_text("{}\n", encoding="utf-8")
-    (main / "_bmad" / "scripts").mkdir(parents=True)
-    (main / "_bmad" / "config.toml").write_text("[core]\n", encoding="utf-8")
-    (main / "_bmad" / "scripts" / "resolve_config.py").write_text("# r\n", encoding="utf-8")
-    (main / "_bmad" / "custom").mkdir(parents=True)
-    (main / "_bmad" / "custom" / "config.toml").write_text("[workflow]\n", encoding="utf-8")
-    (main / "_bmad" / "custom" / "config.user.toml").write_text(
-        "[core]\nuser_name = 'Tester'\n", encoding="utf-8"
-    )
+    if with_user_override:
+        (main / "_bmad" / "custom" / "config.user.toml").write_text(
+            "[core]\nuser_name = 'Tester'\n", encoding="utf-8"
+        )
     return main
 
 
 def test_worktree_bootstrap_links_idempotency_and_main_isolation(tmp_path: Path) -> None:
     assert INIT_SCRIPT.is_file(), f"Missing {INIT_SCRIPT}"
-    main = _seed_main_repo(tmp_path, with_bmad_custom=True)
+    main = _seed_main_repo(tmp_path, with_user_override=True)
     wt = tmp_path / "wt-feature"
     _git(main, "worktree", "add", "-q", "-b", "feat", str(wt))
 
-    env = {**os.environ, "ORCIA_BMAD_BACKUP_DIR": str(tmp_path / "bak1")}
     for _ in range(2):
-        res = subprocess.run(
-            ["bash", str(INIT_SCRIPT)], cwd=wt, env=env, capture_output=True, text=True
-        )
+        res = subprocess.run(["bash", str(INIT_SCRIPT)], cwd=wt, capture_output=True, text=True)
         assert res.returncode == 0, res.stderr
 
     assert (wt / ".venv").is_dir() and not (wt / ".venv").is_symlink()
@@ -77,60 +73,49 @@ def test_worktree_bootstrap_links_idempotency_and_main_isolation(tmp_path: Path)
     assert not (main / ".venv" / ".orcia-worktree-venv").exists()
     assert (wt / ".secrets.baseline").is_symlink()
     assert (wt / ".secrets.baseline").resolve() == (main / ".secrets.baseline").resolve()
+
+    # Git-tracked _bmad/ stays real/tracked (never symlinked), only untracked *.user.toml links
     assert (wt / "_bmad").is_dir() and not (wt / "_bmad").is_symlink()
-    assert (wt / "_bmad" / "config.toml").is_symlink()
-    assert (wt / "_bmad" / "scripts").is_symlink()
-    assert (wt / "_bmad" / "custom").is_symlink()
-    assert os.readlink(wt / "_bmad" / "custom") == "../.agents/bmad-custom"
-    assert (wt / ".agents" / "bmad-custom" / "config.user.toml").is_symlink()
+    assert (wt / "_bmad" / "config.toml").is_file()
+    assert not (wt / "_bmad" / "config.toml").is_symlink()
+    assert not (wt / "_bmad" / "scripts").is_symlink()
+    assert (wt / "_bmad" / "custom").is_dir() and not (wt / "_bmad" / "custom").is_symlink()
+    assert not (wt / "_bmad" / "custom" / "config.toml").is_symlink()
+    assert not (wt / ".agents" / "bmad-custom").exists()
+    assert (wt / "_bmad" / "custom" / "config.user.toml").is_symlink()
+    assert (wt / "_bmad" / "custom" / "config.user.toml").resolve() == (
+        main / "_bmad" / "custom" / "config.user.toml"
+    ).resolve()
 
     # Main checkout must remain completely untouched
-    assert (main / "_bmad" / "custom").is_dir()
-    assert not (main / "_bmad" / "custom").is_symlink()
+    assert (main / "_bmad" / "custom").is_dir() and not (main / "_bmad" / "custom").is_symlink()
+    assert not (main / "_bmad" / "custom" / "config.user.toml").is_symlink()
     assert _git(wt, "status", "--porcelain") == ""
 
     # Existing real file is never overwritten
     (wt / ".secrets.baseline").unlink()
     (wt / ".secrets.baseline").write_text('{"local": true}\n', encoding="utf-8")
-    res_skip = subprocess.run(
-        ["bash", str(INIT_SCRIPT)], cwd=wt, env=env, capture_output=True, text=True
-    )
+    res_skip = subprocess.run(["bash", str(INIT_SCRIPT)], cwd=wt, capture_output=True, text=True)
     assert res_skip.returncode == 0
     assert not (wt / ".secrets.baseline").is_symlink()
     assert '{"local": true}' in (wt / ".secrets.baseline").read_text(encoding="utf-8")
 
 
-def test_main_checkout_pre_merge_noop_and_post_merge_switchover(tmp_path: Path) -> None:
+def test_main_checkout_is_noop_for_git_tracked_bmad_v7(tmp_path: Path) -> None:
     assert INIT_SCRIPT.is_file(), f"Missing {INIT_SCRIPT}"
-    main_pre = _seed_main_repo(tmp_path / "pre", with_bmad_custom=False)
-    (tmp_path / "pre").mkdir(exist_ok=True)
-    res_pre = subprocess.run(
-        ["bash", str(INIT_SCRIPT)], cwd=main_pre, capture_output=True, text=True
-    )
-    assert res_pre.returncode == 0
-    assert not (main_pre / "_bmad" / "custom").is_symlink()
-
-    backup_dir = tmp_path / "bak-main"
-    main_post = _seed_main_repo(tmp_path / "post", with_bmad_custom=True)
-    res_post = subprocess.run(
-        ["bash", str(INIT_SCRIPT)],
-        cwd=main_post,
-        env={**os.environ, "ORCIA_BMAD_BACKUP_DIR": str(backup_dir)},
-        capture_output=True,
-        text=True,
-    )
-    assert res_post.returncode == 0, res_post.stderr
-    assert (main_post / "_bmad" / "custom").is_symlink()
-    assert os.readlink(main_post / "_bmad" / "custom") == "../.agents/bmad-custom"
-    assert (main_post / ".agents" / "bmad-custom" / "config.user.toml").is_file()
-    assert (backup_dir / "config.toml").is_file()
-    assert _git(main_post, "status", "--porcelain") == ""
+    main_repo = _seed_main_repo(tmp_path / "main", with_user_override=True)
+    res = subprocess.run(["bash", str(INIT_SCRIPT)], cwd=main_repo, capture_output=True, text=True)
+    assert res.returncode == 0, res.stderr
+    assert (main_repo / "_bmad" / "custom").is_dir()
+    assert not (main_repo / "_bmad" / "custom").is_symlink()
+    assert (main_repo / "_bmad" / "custom" / "config.user.toml").is_file()
+    assert _git(main_repo, "status", "--porcelain") == ""
 
 
 def test_worktree_venv_shadows_main_site_packages_and_preserves_custom_venv(
     tmp_path: Path,
 ) -> None:
-    main = _seed_main_repo(tmp_path, with_bmad_custom=False)
+    main = _seed_main_repo(tmp_path, with_user_override=False)
     (main / "pyproject.toml").write_text(
         '[tool.uv.workspace]\nmembers = ["packages/demo"]\n', encoding="utf-8"
     )

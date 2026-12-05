@@ -1,0 +1,3 @@
+[core]
+standalone = true
+output_folder = "{project-root}/docs/implementation-artifacts/tickets"

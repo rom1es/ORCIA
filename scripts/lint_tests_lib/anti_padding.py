@@ -7,8 +7,33 @@ import re
 from pathlib import Path
 
 MAX_MOCKS_PER_TEST = 10
+MIN_TAUTOLOGICAL_MOCKS = 3
 MOCK_CLASS_NAMES: frozenset[str] = frozenset(
     {"Mock", "MagicMock", "AsyncMock", "PropertyMock", "patch"}
+)
+TAUTOLOGICAL_MOCK_CREATORS: frozenset[str] = MOCK_CLASS_NAMES | frozenset(
+    {"NonCallableMock", "create_autospec"}
+)
+MOCK_ASSERT_METHODS: frozenset[str] = frozenset(
+    {
+        "assert_called",
+        "assert_called_once",
+        "assert_called_with",
+        "assert_called_once_with",
+        "assert_any_call",
+        "assert_has_calls",
+        "assert_not_called",
+        "assert_awaited",
+        "assert_awaited_once",
+        "assert_awaited_with",
+        "assert_awaited_once_with",
+        "assert_any_await",
+        "assert_has_awaits",
+        "assert_not_awaited",
+    }
+)
+MOCK_ATTR_PROBES: frozenset[str] = frozenset(
+    {"call_count", "called", "await_count", "call_args", "call_args_list"}
 )
 ASSERT_CALL_NAMES: frozenset[str] = frozenset({"raises", "warns", "fail", "xfail"})
 COV_PADDING_FILE_RE = re.compile(r"_(?:cov|coverage)\.py$")
@@ -251,3 +276,114 @@ def find_e2e_untracked_skip_files(repo_root: Path) -> list[str]:
 def check_e2e_untracked_skips(repo_root: Path, skip_allowlist: set[str]) -> list[str]:
     """Fail on any non-allowlisted `apps/web/e2e/**/*.ts` with untracked `.skip`/`.fixme`."""
     return [rel for rel in find_e2e_untracked_skip_files(repo_root) if rel not in skip_allowlist]
+
+
+def _dotted_name(node: ast.AST) -> str:
+    parts: list[str] = []
+    cur = node
+    while isinstance(cur, ast.Attribute):
+        parts.append(cur.attr)
+        cur = cur.value
+    if isinstance(cur, ast.Name):
+        parts.append(cur.id)
+    return ".".join(reversed(parts))
+
+
+def _contains_mock_probe(expr: ast.AST) -> bool:
+    return any(
+        isinstance(sub, ast.Attribute) and sub.attr in MOCK_ATTR_PROBES for sub in ast.walk(expr)
+    )
+
+
+def _is_weak_assert(expr: ast.AST) -> bool:
+    if isinstance(expr, ast.Constant) and bool(expr.value):
+        return True
+    if isinstance(expr, ast.Name):
+        return True
+    if isinstance(expr, ast.Compare) and len(expr.ops) == 1:
+        op, comp = expr.ops[0], expr.comparators[0]
+        if isinstance(op, ast.IsNot) and isinstance(comp, ast.Constant) and comp.value is None:
+            return True
+    return isinstance(expr, ast.Call) and _dotted_name(expr.func) == "isinstance"
+
+
+def _is_tautological_mock_setup(call: ast.Call) -> bool:
+    dotted = _dotted_name(call.func)
+    if not dotted:
+        return False
+    tail = dotted.split(".")[-1]
+    if tail in TAUTOLOGICAL_MOCK_CREATORS or ".patch." in dotted or dotted.startswith("patch."):
+        return True
+    return dotted in {"monkeypatch.setattr", "monkeypatch.delattr"}
+
+
+def _count_tautological_signals(
+    fn: ast.FunctionDef | ast.AsyncFunctionDef,
+    helpers: dict[str, ast.FunctionDef | ast.AsyncFunctionDef],
+) -> tuple[int, int, int]:
+    mock_setups = 0
+    for dec in fn.decorator_list:
+        if (
+            (isinstance(dec, ast.Call) and _is_tautological_mock_setup(dec))
+            or _dotted_name(dec).endswith(".patch")
+            or _dotted_name(dec) == "patch"
+        ):
+            mock_setups += 1
+    real_asserts = 0
+    mock_asserts = 0
+    for sub in ast.walk(fn):
+        if isinstance(sub, ast.Assert):
+            if _contains_mock_probe(sub.test):
+                mock_asserts += 1
+            elif not _is_weak_assert(sub.test):
+                real_asserts += 1
+        elif isinstance(sub, ast.Call):
+            dotted = _dotted_name(sub.func)
+            tail = dotted.split(".")[-1] if dotted else ""
+            if _is_tautological_mock_setup(sub):
+                mock_setups += 1
+            elif tail in MOCK_ASSERT_METHODS:
+                mock_asserts += 1
+            elif (
+                tail in ASSERT_CALL_NAMES
+                or tail in {"assertRaises", "assertWarns"}
+                or tail.startswith(("assert", "_assert", "verify_", "check_"))
+                or tail == "expect"
+            ):
+                real_asserts += 1
+    if real_asserts == 0:
+        for name in _called_local_names(fn):
+            if name in helpers and _has_direct_assertion(helpers[name]):
+                real_asserts += 1
+                break
+    return mock_setups, real_asserts, mock_asserts
+
+
+def find_tautological_mock_tests(
+    repo_root: Path, *, min_mocks: int = MIN_TAUTOLOGICAL_MOCKS
+) -> list[str]:
+    """Return sorted `<rel>::<test_fn>` with `>= min_mocks` setups and mock-only assertions."""
+    flagged: list[str] = []
+    for path in _iter_python_test_files(repo_root):
+        try:
+            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
+        except SyntaxError:
+            continue
+        rel = path.relative_to(repo_root).as_posix()
+        tests, helpers = _iter_test_functions(tree)
+        for fn in tests:
+            setups, real_asserts, mock_asserts = _count_tautological_signals(fn, helpers)
+            if setups >= min_mocks and real_asserts == 0 and mock_asserts > 0:
+                flagged.append(f"{rel}::{fn.name}")
+    return sorted(set(flagged))
+
+
+def check_tautological_mock_tests(
+    repo_root: Path, allowlist: set[str], *, min_mocks: int = MIN_TAUTOLOGICAL_MOCKS
+) -> list[str]:
+    """Fail on any non-allowlisted tautological mock-only Python test."""
+    return [
+        entry
+        for entry in find_tautological_mock_tests(repo_root, min_mocks=min_mocks)
+        if entry not in allowlist
+    ]

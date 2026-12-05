@@ -37,6 +37,7 @@ DIFF_PATHSPECS: tuple[str, ...] = (
     ":!pnpm-lock.yaml",
     ":!uv.lock",
     ":!docs/site-catalog/*",
+    ":!apps/web/dist/*",
 )
 
 

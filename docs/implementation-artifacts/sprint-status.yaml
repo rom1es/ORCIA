@@ -42,6 +42,45 @@ development_status:
   epic-13-retrospective: optional
   # Epic 33 — Space-Centric UX Redesign (Alternative A, AD-14 A3)
 action_items:
+  - id: ACTION_ITEM-33.2
+    title: "Purger le scaffolding démo de Revues (PAYBUILD-101 / step-architecture-gate) et raccorder les revues humaines aux vrais runs de processus"
+    action: >
+      (1) Frontend (`apps/web/src/features/gates/`): supprimer le bouton démo inconditionnel "Préparer une revue humaine (4 blocs + Jira)"
+      (`gates-open-human-review-btn` dans `GatesAdaptiveReviewHeaderCard.tsx`), le module de payloads synthétiques
+      `gatesHumanReviewSeedPayloads.ts` (`PAYBUILD-101`, `step-architecture-gate`, `runId` fixe `0195f000-0000-7000-8000-000000000701`,
+      texte répété de 2680 mots) et les chaînes `seed*` associées dans `feature_cockpit_gates_labels_{fr,en}.ts`; remplacer la sélection
+      naïve du dernier élément (`useGatesAdaptiveHumanReview.ts`) par une vraie file filtrée sur `PENDING_HUMAN_REVIEW` couplée par `run_id`,
+      et conditionner `gates-empty-state-panel` dans `gates/index.tsx` à l'absence réelle de revue en attente;
+      (2) API & Intégrité PG18 (`apps/api/src/orcia_api/routers/human_gates.py`, `packages/orcia-core/src/orcia_core/gates/_internal/_sql_gate_parents.py`):
+      exiger l'existence d'un `workflow_runs` + `step_executions` réel appartenant au `workspace_id` autorisé (`enforce_run_workspace_consistency`),
+      supprimer la fabrication silencieuse de parents factices (`ensure_gate_parents()` créant `orcia://system/workflows/gate-evaluation-parent`
+      et `WAITING_FOR_HUMAN_GATE`) hors mode test dédié, et rejeter les `run_id` inconnus ou hors-espace (`404`/`403`);
+      (3) Orchestration réelle (`packages/orcia-core/src/orcia_core/orchestration/`, `apps/worker/`, `packages/orcia-connectors/src/orcia_connectors/jira_actions.py`):
+      déclencher `AdaptiveHumanGateService.evaluate_human_gate` depuis les vraies étapes HITL des processus (`WAITING_FOR_HUMAN_ANCHOR` /
+      `WAITING_FOR_HUMAN_ARBITRATION`, aligné avec le deep-link Cockpit) et retirer les issues Jira codées en dur (`_SeededIssues`: `PAYBUILD-101`,
+      `PAYSEC-204`) du chemin runtime;
+      (4) Tests canoniques & E2E: migrer les tests unitaires/Vitest (`story-33-2a-space-core-views-and-waivers.test.tsx`,
+      `gates-human-review-mutations-and-panel.test.tsx`, `orchestration-rewind-modal-and-gates-view.test.tsx`,
+      `shell-assistant-agents-and-processes.test.tsx`, `test_story_4_3_adaptive_human_gates.py`) et E2E Playwright
+      (`06-gates-review-and-anti-rubber-stamping.spec.ts`, `19-orchestration-whatif-replay-and-gates.spec.ts`) pour créer les revues
+      humaines via un véritable run de processus (ou une fixture serveur dédiée) au lieu du bouton démo UI.
+    priority: P1
+    depends_on: []
+    owner: "Amelia (Dev) / Winston (Architect)"
+    status: open
+    epic: epic-33
+    story_ref: "33-2a"
+    ad_ref: "AD-11, AD-14, AD-21"
+    description: >
+      Constat utilisateur sur `/spaces/<workspaceId>/reviews` : une revue humaine en attente (`step-architecture-gate`,
+      `Jira PAYBUILD-101`, 2680 mots de texte répété) apparaît alors qu'aucun processus n'a été lancé.
+      Cause racine double : (a) reliquat de Story 4.3/4.4 non purgé lors de Story 25.3 (sobriété Cockpit), le bouton
+      "Préparer une revue humaine (4 blocs + Jira)" persiste en PG18 une évaluation synthétique et une action Jira factice
+      (qui réapparaissent à chaque visite via `GET /api/v1/gates/human/evaluations`), et (b) le backend `ensure_gate_parents()`
+      fabrique silencieusement des lignes `workflow_definitions`/`workflow_runs`/`step_executions` factices avec un `run_id`
+      global codé en dur (`0195f000-0000-7000-8000-000000000701`), provoquant en outre une dérive inter-espaces sur le second espace.
+      Par ailleurs, l'orchestration réelle (`orcia_core.orchestration` / `apps/worker`) n'appelle jamais `AdaptiveHumanGateService`.
+      Complète `ACTION_ITEM-24.2` (`UX24-06` / `UX24-07`) sur `CAP-032`.
   - id: SEC-01
     title: "Chiffrement GitOps des secrets d'équipe via Mozilla SOPS + age (.env.secrets.enc)"
     status: open

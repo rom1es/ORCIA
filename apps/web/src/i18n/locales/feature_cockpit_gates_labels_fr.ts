@@ -74,7 +74,7 @@ export const FEATURE_COCKPIT_GATES_FR: FeatureCockpitGatesDictionary = {
       statusPassed: "Validé",
       jiraStaged: "Préparée (en attente)",
       jiraExecuted: "Exécutée",
-      prepareReviewBtn: "Préparer une revue humaine (4 blocs + Jira)",
+      pendingQueueLabel: "File des revues en attente",
     },
     humanReview: {
       defaultExecutiveSummary: "Synthèse exécutive de l'étape soumise à validation humaine.",
@@ -84,8 +84,6 @@ export const FEATURE_COCKPIT_GATES_FR: FeatureCockpitGatesDictionary = {
       totalVolumeTemplate: "Volume total : {count} mots",
       loadErrorFallback: "Erreur de chargement des validations",
       loadErrorBannerTemplate: "Impossible de charger les revues humaines ({msg}).",
-      openReviewSuccess: "Briefing de revue 4 blocs et découpage par sections prêts pour validation.",
-      openReviewErrorFallback: "Erreur d'ouverture de revue",
       inspectHypothesesSuccess: "Point 4 (Hypothèses Retenues) marqué comme relu.",
       inspectHypothesesErrorFallback: "Erreur d'inspection",
       chunkStatusLabels: {
@@ -101,21 +99,6 @@ export const FEATURE_COCKPIT_GATES_FR: FeatureCockpitGatesDictionary = {
       finalizeJiraCommitErrorTemplate:
         "Validation finalisée (PASS), mais l'exécution de l'action Jira a échoué : {msg}",
       defaultChallengeReason: "Demande de précision sur l'alignement amont.",
-      seedPhrase:
-        "Vérification croisée de conformité architecturale, traçabilité du verrouillage et validation des axiomes ontologiques L1-L4.",
-      seedDecisions: [
-        "Validation du contrat de service et enregistrement sécurisé.",
-        "Exécution différée des transitions Jira après validation humaine.",
-      ],
-      seedHypotheses: [
-        "H1 : Les transitions Jira PAYBUILD-101 restent en attente jusqu'à la validation finale.",
-        "H2 : L'empreinte de validation couvre toute modification humaine de section.",
-      ],
-      seedSec1Title: "Section 1 — Architecture & Frontières Hexagonales",
-      seedSec1Prefix: "Section 1 : Architecture modulaire et séparation des ports",
-      seedSec2Title: "Section 2 — Sécurité & Actions Jira Pré-Validées",
-      seedSec2Prefix: "Section 2 : Contrôle d'accès et exécution Jira conditionnelle",
-      seedJiraSummary: "Soumettre PAYBUILD-101 en revue dès validation de la revue humaine",
     },
     challengeModal: {
       defaultSummary:

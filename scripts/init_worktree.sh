@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
-# Idempotently wire a git worktree (or post-merge main checkout) to .venv,
-# .secrets.baseline, and .agents/bmad-custom overrides. Never mutates main from a worktree.
+# Idempotently wire a git worktree to .venv proxy shims, .secrets.baseline, and
+# optional untracked _bmad/custom/*.user.toml overrides. Never mutates main checkout.
+# In BMAD v7.2, _bmad/ is Git-tracked and never symlinked wholesale.
 set -euo pipefail
 shopt -s nullglob
 
@@ -21,23 +22,7 @@ link_safe() {
 }
 
 if [[ "$GIT_DIR" == "$GIT_COMMON" ]]; then
-  # Main checkout mode (post-merge switchover only)
-  if [[ ! -d "$ROOT/.agents/bmad-custom" ]]; then
-    echo "skip: .agents/bmad-custom not present yet (pre-merge main); no-op."
-    exit 0
-  fi
-  if [[ -d "$ROOT/_bmad/custom" && ! -L "$ROOT/_bmad/custom" ]]; then
-    BAK="${ORCIA_BMAD_BACKUP_DIR:-/tmp/orcia-bmad-custom.bak-$(date +%F)}"
-    mkdir -p "$(dirname "$BAK")"
-    [[ -e "$BAK" ]] || cp -a "$ROOT/_bmad/custom" "$BAK"
-    for uf in "$ROOT/_bmad/custom/"*.user.toml; do
-      mv "$uf" "$ROOT/.agents/bmad-custom/"
-    done
-    rm -rf "$ROOT/_bmad/custom"
-  fi
-  if [[ -d "$ROOT/_bmad" ]]; then
-    link_safe "../.agents/bmad-custom" "$ROOT/_bmad/custom"
-  fi
+  # Main checkout mode: Git-tracked _bmad/ requires no switchover.
   exit 0
 fi
 
@@ -145,21 +130,9 @@ SHIM
 setup_worktree_venv
 [[ -e "$MAIN_ROOT/.secrets.baseline" ]] && link_safe "$MAIN_ROOT/.secrets.baseline" "$ROOT/.secrets.baseline"
 
-if [[ -d "$MAIN_ROOT/_bmad" ]]; then
-  if [[ -L "$ROOT/_bmad" ]]; then
-    echo "warn: skipping symlinked $ROOT/_bmad" >&2
-    exit 0
-  fi
-  mkdir -p "$ROOT/_bmad"
-  for entry in "$MAIN_ROOT/_bmad/"*; do
-    name="$(basename "$entry")"
-    [[ "$name" == "custom" ]] && continue
-    link_safe "$entry" "$ROOT/_bmad/$name"
+# Optional: symlink untracked personal *.user.toml overrides if absent in worktree
+if [[ -d "$MAIN_ROOT/_bmad/custom" && -d "$ROOT/_bmad/custom" && ! -L "$ROOT/_bmad/custom" ]]; then
+  for uf in "$MAIN_ROOT/_bmad/custom/"*.user.toml; do
+    link_safe "$uf" "$ROOT/_bmad/custom/$(basename "$uf")"
   done
-  if [[ -d "$ROOT/.agents/bmad-custom" ]]; then
-    link_safe "../.agents/bmad-custom" "$ROOT/_bmad/custom"
-    for uf in "$MAIN_ROOT/_bmad/custom/"*.user.toml; do
-      link_safe "$uf" "$ROOT/.agents/bmad-custom/$(basename "$uf")"
-    done
-  fi
 fi

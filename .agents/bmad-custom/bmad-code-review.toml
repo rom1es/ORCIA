@@ -1,7 +1,0 @@
-# Team overrides for bmad-code-review — ORCIA Scoped AD-17 & Anti-Padding Code Review Enforcement
-
-[workflow]
-persistent_facts = [
-  "MANDATORY SCOPED REVIEW: Verify only the AD-17 layers scoped in TLR §2.5 (confirm unimpacted layers are explicitly `N/A`) against `docs/agent-playbooks/GOVERNANCE-SSOT.md` (`diff-cover >= 80%`, Tier-1 branch/mutation targets when applicable, `scripts/lint_tests.py` `0` violations, `scripts/agent_check.py budget`). Block any coverage-padding (`*_cov.py`, no-assertion, mock-only, no-throw), `unit/` vs `security/` mirror duplication, L1a `> 10` mocks or per-test `create_app()`, unapproved standalone containers, Playwright `waitForTimeout`/`.only`, or unverified assertion removals; verify `capabilities.yaml` `tests:` if applicable and completed TLR §3.",
-  "Review delegation: delegate extra codebase exploration to `bmad-scout` (`flash`) and architecture/Anti-Bloat `VALIDATE` sign-off to `bmad-architect-worker` (`pro`).",
-]

@@ -23,67 +23,26 @@ def _make_files(root: Path, rels: list[str]) -> None:
 
 def _seed_clean_governance_repo(tmp_path: Path) -> Path:
     repo = tmp_path / "gov_repo"
-    (repo / ".agents" / "agents").mkdir(parents=True)
-    (repo / ".agents" / "rules").mkdir(parents=True)
-    (repo / ".agents" / "bmad-custom").mkdir(parents=True)
+    (repo / ".agents" / "skills").mkdir(parents=True)
+    (repo / "_bmad" / "custom").mkdir(parents=True)
     (repo / "docs" / "agent-playbooks" / "layers").mkdir(parents=True)
     (repo / "docs" / "implementation-artifacts").mkdir(parents=True)
     (repo / "scripts" / "agent_check_lib").mkdir(parents=True)
 
     (repo / "AGENTS.md").write_text(
-        "# ORCIA\n\n## On-Demand Playbooks\n"
-        "Load: `docs/agent-playbooks/{GOVERNANCE-SSOT,orchestrator,coder,fixer,architect}.md`, "
-        "`layers/{backend,frontend}.md`.\n",
+        "# ORCIA\n\n- [R-CORE-02] diff-cover >= 80%\n",
         encoding="utf-8",
     )
     (repo / "docs" / "agent-playbooks" / "GOVERNANCE-SSOT.md").write_text(
-        "# SSOT\ndiff-cover >= 80%, Tier-1 branch >= 80%, mutmut >= 75%.\n",
+        "# SSOT\ndiff-cover >= 80%, Tier-1 branch >= 80%, mutmut >= 75%.\n"
+        "Overrides live in `_bmad/custom/*.toml`.\n",
         encoding="utf-8",
-    )
-    (repo / "docs" / "agent-playbooks" / "orchestrator.md").write_text(
-        "# Orchestrator\nLoad `docs/agent-playbooks/GOVERNANCE-SSOT.md` and "
-        "`docs/agent-playbooks/layers/{backend,frontend}.md`.\n"
-        "Route design ambiguity to `bmad-architect-worker`; "
-        "escalate code blockers to human operator (never assign code edits to docs-only).\n",
-        encoding="utf-8",
-    )
-    (repo / "docs" / "agent-playbooks" / "coder.md").write_text(
-        "# Coder\nLoad `docs/agent-playbooks/layers/{backend,frontend}.md`.\n",
-        encoding="utf-8",
-    )
-    (repo / "docs" / "agent-playbooks" / "fixer.md").write_text(
-        "# Fixer\nLoad `docs/agent-playbooks/layers/{backend,frontend}.md`.\n",
-        encoding="utf-8",
-    )
-    (repo / "docs" / "agent-playbooks" / "architect.md").write_text(
-        "# Architect\nDocs-only.\n", encoding="utf-8"
     )
     (repo / "docs" / "agent-playbooks" / "layers" / "backend.md").write_text(
         "# Backend\nUse `--fail-under=80`.\n", encoding="utf-8"
     )
     (repo / "docs" / "agent-playbooks" / "layers" / "frontend.md").write_text(
         "# Frontend\n", encoding="utf-8"
-    )
-    (repo / ".agents" / "rules" / "bmad-model-routing.md").write_text(
-        "# Routing\nPlaybooks: `docs/agent-playbooks/{orchestrator,coder,fixer,architect}.md`.\n"
-        "Route design ambiguity to `bmad-architect-worker` (`docs-only`); "
-        "escalate code/runtime blockers to human operator.\n",
-        encoding="utf-8",
-    )
-    (repo / ".agents" / "agents" / "bmad-architect-worker.md").write_text(
-        "---\nname: bmad-architect-worker\nmodel: pro\n"
-        "tools: [view_file, grep_search, write_to_file]\n---\nDocs-only.\n",
-        encoding="utf-8",
-    )
-    (repo / ".agents" / "agents" / "bmad-dev-worker.md").write_text(
-        "---\nname: bmad-dev-worker\nmodel: flash\npermissionMode: acceptEdits\n"
-        "tools: [view_file, write_to_file, run_command]\n---\nFollow `coder.md`.\n",
-        encoding="utf-8",
-    )
-    (repo / ".agents" / "agents" / "bmad-fixer-worker.md").write_text(
-        "---\nname: bmad-fixer-worker\nmodel: flash\npermissionMode: acceptEdits\n"
-        "tools: [view_file, replace_file_content, run_command]\n---\nFollow `fixer.md`.\n",
-        encoding="utf-8",
     )
     (repo / "docs" / "implementation-artifacts" / "TECH-LEAD-REPORT-TEMPLATE.md").write_text(
         "diff-cover >= 80%\n", encoding="utf-8"
@@ -237,15 +196,15 @@ def test_governance_lint_passes_real_repo_and_flags_drift_fixtures(
     assert gov_main(["--root", str(repo)]) == 1
     assert "FAIL [governance-lint]" in capsys.readouterr().out
 
-    # (b) Unwired / missing playbook & retired verifier.md
-    (repo / "AGENTS.md").write_text(
-        orig_agents.replace("architect}.md`", "architect,orphan}.md`"), encoding="utf-8"
-    )
-    assert any("orphan.md" in err for err in lint_agent_governance(repo))
-    (repo / "docs" / "agent-playbooks" / "orphan.md").write_text("# Orphan\n", encoding="utf-8")
-    assert any("not wired" in err for err in lint_agent_governance(repo))
-    (repo / "AGENTS.md").write_text(orig_agents + "Use `verifier.md`.\n", encoding="utf-8")
-    assert any("verifier.md" in err for err in lint_agent_governance(repo))
+    # (b) Retired v6 artifact references
+    for token in (
+        "verifier.md",
+        "orchestrator.md",
+        ".agents/bmad-custom",
+        "[[workflow.review_layers]]",
+    ):
+        (repo / "AGENTS.md").write_text(orig_agents + f"Ref `{token}`.\n", encoding="utf-8")
+        assert any(token in err for err in lint_agent_governance(repo))
     (repo / "AGENTS.md").write_text(orig_agents, encoding="utf-8")
 
     # (c) 85% diff-cover contradiction
@@ -253,21 +212,47 @@ def test_governance_lint_passes_real_repo_and_flags_drift_fixtures(
         "# Backend\ndiff-cover >= 85%, --fail-under=85, branches>=85%\n", encoding="utf-8"
     )
     drift_errs = lint_agent_governance(repo)
-    assert any("85%" in err for err in drift_errs)
+    assert len(drift_errs) == 4
+    assert any("85%" in err and "backend.md" in err for err in drift_errs)
     (repo / "docs" / "agent-playbooks" / "layers" / "backend.md").write_text(
         "# Backend\nUse `--fail-under=80`.\n", encoding="utf-8"
     )
 
-    # (d) Invalid escalation targeting nonexistent or docs-only agent for code execution
-    (repo / ".agents" / "rules" / "bmad-model-routing.md").write_text(
-        "# Routing\n`docs/agent-playbooks/{orchestrator,coder,fixer,architect}.md`\n"
-        "Escalate code/test failures to `bmad-architect-worker`; "
-        "route blockers to `bmad-ghost-worker`.\n",
-        encoding="utf-8",
+
+def test_governance_lint_validates_bmad_v7_custom_tomls(tmp_path: Path) -> None:
+    repo = _seed_clean_governance_repo(tmp_path)
+    (repo / "_bmad" / "scripts").symlink_to(REPO_ROOT / "_bmad" / "scripts")
+    (repo / "_bmad" / "config.toml").write_text(
+        '[core]\nproject_name = "ORCIA"\n', encoding="utf-8"
     )
-    esc_errs = lint_agent_governance(repo)
-    assert any("docs-only agent 'bmad-architect-worker'" in err for err in esc_errs)
-    assert any("unknown agent 'bmad-ghost-worker'" in err for err in esc_errs)
+    (repo / ".agents" / "skills" / "bmad-build").symlink_to(
+        REPO_ROOT / ".agents" / "skills" / "bmad-build"
+    )
+
+    # Valid team overrides + ignored *.user.toml pass cleanly
+    (repo / "_bmad" / "custom" / "config.toml").write_text(
+        '[core]\nproject_name = "ORCIA"\n', encoding="utf-8"
+    )
+    (repo / "_bmad" / "custom" / "bmad-build.toml").write_text(
+        '[workflow]\nroute = "full"\n', encoding="utf-8"
+    )
+    (repo / "_bmad" / "custom" / "unmatched-skill.user.toml").write_text(
+        "[workflow]\nroute = 'full'\n", encoding="utf-8"
+    )
+    assert lint_agent_governance(repo) == []
+
+    # Invalid TOML syntax or unknown customization key fails closed
+    (repo / "_bmad" / "custom" / "bmad-build.toml").write_text(
+        "[workflow]\nnonexistent_v7_key = 1\n", encoding="utf-8"
+    )
+    errs = lint_agent_governance(repo)
+    assert any("bmad-build" in err and "nonexistent_v7_key" in err for err in errs)
+
+    (repo / "_bmad" / "custom" / "bmad-build.toml").write_text(
+        "[workflow\nbroken", encoding="utf-8"
+    )
+    assert any("invalid TOML syntax" in err for err in lint_agent_governance(repo))
+    assert gov_main(["--root", str(repo)]) == 1
 
 
 @pytest.mark.parametrize(
@@ -275,10 +260,10 @@ def test_governance_lint_passes_real_repo_and_flags_drift_fixtures(
     [
         ("AGENTS.md", "- [R-CORE-02] Enforce `--fail-under=85`.\n"),
         (".github/workflows/ci.yml", "      - run: diff-cover coverage.xml --fail-under=85\n"),
-        (".agents/threshold.yaml", "fail_under: --fail-under=85\n"),
+        ("_bmad/custom/rules.toml", '[[rule]]\nprepend = "diff-cover >= 85%"\n'),
     ],
 )
-def test_governance_lint_flags_threshold_drift_in_agents_yml_and_yaml(
+def test_governance_lint_flags_threshold_drift_in_agents_yml_and_custom_toml(
     tmp_path: Path, rel_path: str, bad_line: str
 ) -> None:
     repo = _seed_clean_governance_repo(tmp_path)

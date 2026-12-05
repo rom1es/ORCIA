@@ -68,7 +68,7 @@ export interface FeatureCockpitGatesDictionary {
       readonly statusPassed: string;
       readonly jiraStaged: string;
       readonly jiraExecuted: string;
-      readonly prepareReviewBtn: string;
+      readonly pendingQueueLabel: string;
     };
     readonly humanReview: {
       readonly defaultExecutiveSummary: string;
@@ -78,8 +78,6 @@ export interface FeatureCockpitGatesDictionary {
       readonly totalVolumeTemplate: string;
       readonly loadErrorFallback: string;
       readonly loadErrorBannerTemplate: string;
-      readonly openReviewSuccess: string;
-      readonly openReviewErrorFallback: string;
       readonly inspectHypothesesSuccess: string;
       readonly inspectHypothesesErrorFallback: string;
       readonly chunkStatusLabels: Readonly<Record<string, string>>;
@@ -89,14 +87,6 @@ export interface FeatureCockpitGatesDictionary {
       readonly finalizeErrorFallback: string;
       readonly finalizeJiraCommitErrorTemplate: string;
       readonly defaultChallengeReason: string;
-      readonly seedPhrase: string;
-      readonly seedDecisions: readonly string[];
-      readonly seedHypotheses: readonly string[];
-      readonly seedSec1Title: string;
-      readonly seedSec1Prefix: string;
-      readonly seedSec2Title: string;
-      readonly seedSec2Prefix: string;
-      readonly seedJiraSummary: string;
     };
     readonly challengeModal: {
       readonly defaultSummary: string;

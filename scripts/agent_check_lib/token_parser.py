@@ -80,7 +80,15 @@ def _first_val(mapping: dict[str, Any], *keys: str) -> Any:
 
 
 def _conv_id_from_path(jsonl_path: Path) -> str:
-    return jsonl_path.parent.name if jsonl_path.stem.startswith("transcript") else jsonl_path.stem
+    if jsonl_path.stem.startswith("transcript"):
+        if (
+            jsonl_path.parent.name == "logs"
+            and len(jsonl_path.parents) >= 3
+            and jsonl_path.parents[1].name == ".system_generated"
+        ):
+            return jsonl_path.parents[2].name
+        return jsonl_path.parent.name
+    return jsonl_path.stem
 
 
 def _read_head_lines(path: Path, max_lines: int = 5) -> list[str]:
@@ -333,7 +341,7 @@ def _matches(path: Path, *, story: str | None, convs: list[str]) -> bool:
     posix_low = posix.lower()
     if low in posix_low or norm_story in posix_low.replace(".", "-"):
         return True
-    head_low = "\n".join(_read_head_lines(path, max_lines=30)).lower()
+    head_low = "\n".join(_read_head_lines(path, max_lines=50)).lower()
     return low in head_low or norm_story in head_low.replace(".", "-")
 
 

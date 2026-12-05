@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from scripts.agent_check_lib.env import ToolchainEnv
+from scripts.agent_check_lib.guardrails_config import load_guardrails_config
 from scripts.agent_check_lib.output import (
     FailureDigest,
     format_failure_digest,
@@ -33,22 +34,28 @@ class BudgetConfig:
     slow_unit_allowlist: frozenset[str]
 
 
-def load_budget_config(repo_root: Path) -> BudgetConfig:
-    """Load `scripts/test_budgets.json` if present, else return defaults."""
+def load_budget_config(repo_root: Path, *, config_path: Path | None = None) -> BudgetConfig:
+    """Load `scripts/test_budgets.json` and project guardrails overrides, else defaults."""
+    guardrails = load_guardrails_config(repo_root, config_path=config_path)
     cfg_path = repo_root / "scripts" / "test_budgets.json"
     if not cfg_path.is_file():
         return BudgetConfig(
             unit_budget_s=DEFAULT_UNIT_BUDGET_S,
             esc_budget_s=DEFAULT_ESC_BUDGET_S,
-            max_unit_test_s=DEFAULT_MAX_UNIT_TEST_S,
+            max_unit_test_s=guardrails.max_unit_test_s,
             slow_unit_allowlist=frozenset(),
         )
     raw = json.loads(cfg_path.read_text(encoding="utf-8"))
     suites = raw.get("raw_suite_budgets_s", {})
+    max_unit_s = (
+        guardrails.max_unit_test_s
+        if config_path is not None
+        else float(raw.get("max_unit_test_duration_s", guardrails.max_unit_test_s))
+    )
     return BudgetConfig(
         unit_budget_s=float(suites.get("tests/unit", DEFAULT_UNIT_BUDGET_S)),
         esc_budget_s=float(suites.get("evals_security_contract", DEFAULT_ESC_BUDGET_S)),
-        max_unit_test_s=float(raw.get("max_unit_test_duration_s", DEFAULT_MAX_UNIT_TEST_S)),
+        max_unit_test_s=max_unit_s,
         slow_unit_allowlist=frozenset(str(x) for x in raw.get("slow_unit_test_allowlist", [])),
     )
 

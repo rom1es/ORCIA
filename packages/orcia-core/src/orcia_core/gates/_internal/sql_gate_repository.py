@@ -17,7 +17,10 @@ from orcia_core.gates._internal._sql_gate_mappers import (
     row_to_gate_entity,
     row_to_human_record,
 )
-from orcia_core.gates._internal._sql_gate_parents import coerce_gate_uuid, ensure_gate_parents
+from orcia_core.gates._internal._sql_gate_parents import (
+    coerce_gate_uuid,
+    resolve_existing_gate_parents,
+)
 from orcia_core.gates.human import HumanGateEvaluationRecord
 from orcia_core.gates.models import GateEvaluationEntity, GateType
 
@@ -46,12 +49,11 @@ class SqlGateEvaluationRepository:
             }
 
         async with self._engine.begin() as conn:
-            ws_id, run_id, step_id = await ensure_gate_parents(
+            ws_id, run_id, step_id = await resolve_existing_gate_parents(
                 conn,
                 workspace_id=entity.workspace_id,
                 run_id=entity.run_id,
                 step_execution_id=entity.step_execution_id,
-                step_key=entity.step_key,
             )
             await conn.execute(
                 sa.text(

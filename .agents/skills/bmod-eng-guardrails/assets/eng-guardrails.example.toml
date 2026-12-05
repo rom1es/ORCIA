@@ -1,0 +1,34 @@
+# Example project adapter config for `bmod-eng-guardrails`
+# Place at `_bmad/custom/eng-guardrails.toml` (or under `[modules.eng-guardrails]` in `_bmad/custom/config.toml`).
+
+# Example 1: TypeScript + React monorepo
+stack = "ts-react"
+diff_cover_min = 80
+tier1_branch_min = 80.0
+max_story_files = 12
+max_unit_test_s = 0.5
+max_mocks_per_test = 8
+max_agents_bytes = 4096
+max_always_on_bytes = 20480
+diff_excludes = ["dist/**", "src/generated/**"]
+barrel_hub_modules = ["src/index", "packages/ui/src/index"]
+
+[tier1_domain_specs]
+auth = ["src/auth/", "src/session/"]
+billing = ["src/billing/"]
+
+# Example 2: Java / Quarkus service (commented)
+# stack = "java-quarkus"
+# diff_cover_min = 80
+# tier1_branch_min = 80.0
+# max_story_files = 15
+# max_unit_test_s = 1.5
+# diff_excludes = ["target/**"]
+
+# Example 3: Go service (commented)
+# stack = "go"
+# diff_cover_min = 80
+# tier1_branch_min = 80.0
+# max_story_files = 10
+# max_unit_test_s = 0.5
+# diff_excludes = ["vendor/**"]

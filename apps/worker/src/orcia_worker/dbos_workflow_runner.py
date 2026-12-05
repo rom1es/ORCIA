@@ -23,6 +23,7 @@ from orcia_core.orchestration import (
     DurableWorkflowRunSummary,
     WorkflowOrchestrationSetupService,
     build_default_orchestration_setup_service,
+    trigger_human_gate_for_waiting_step_async,
 )
 from orcia_core.permissions.models import UserIdentity
 
@@ -190,7 +191,7 @@ async def execute_durable_sql_workflow(
         trigger_idempotency_key=run_key,
         status="RUNNING",
         initiated_by_user_id=initiated_by_user_id,
-        execution_identity_mode="USER_DELEGATED",
+        execution_identity_mode="passthrough",
         budget_max_usd=10.0,
     )
     engine = DbosDurableWorkflowEngine(
@@ -212,6 +213,16 @@ async def execute_durable_sql_workflow(
         parent_id = snap.id
         if pause_on_step_key == sk:
             await sql_repo.update_run_status(run_id, "WAITING_FOR_HUMAN_ARBITRATION")
+            steps = await sql_repo.list_step_executions(run_id)
+            paused_step = next((s for s in steps if s.id == snap.step_execution_id), None)
+            if paused_step is not None:
+                await trigger_human_gate_for_waiting_step_async(
+                    workspace_id=workspace_id,
+                    run_id=run_id,
+                    step_exec=paused_step,
+                    db_engine=uow.engine,
+                    trigger_status="WAITING_FOR_HUMAN_ARBITRATION",
+                )
             return DurableWorkflowRunSummary(
                 workflow_id=f"wf-{run_id}",
                 run_id=run_id,

@@ -63,10 +63,18 @@ def _make_gate_repo(tmp_path: Path, *, create_binaries: bool = True) -> tuple[Pa
     return repo, env_info
 
 
-def test_english_dev_audit_is_in_always_run_audits() -> None:
-    assert "tests/unit/test_i18n_backend_catalog_and_english_dev_audit.py" in (
+def test_english_dev_audit_excluded_from_impact_but_enforced_in_gate_runner(
+    tmp_path: Path,
+) -> None:
+    assert "tests/unit/test_i18n_backend_catalog_and_english_dev_audit.py" not in (
         DEFAULT_ALWAYS_RUN_AUDITS
     )
+    _repo, env_info = _make_gate_repo(tmp_path)
+    for profile in ("post-worker", "post-fixer", "pre-merge"):
+        check_names = [
+            spec.name for spec in build_gate_plan(env_info, profile=profile, touched_files=[])
+        ]
+        assert "english-dev-audit" in check_names
 
 
 @pytest.mark.parametrize(

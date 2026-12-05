@@ -169,6 +169,7 @@ def test_repo_ratchet_passes_live() -> None:
     assert any(
         "PASS [lint-tests]: 0 strict violations" in ln
         and "consolidations=0" in ln
+        and "tautological_mock=0" in ln
         and "e2e_skip=12" in ln
         for ln in lines
     )
@@ -336,3 +337,32 @@ def test_cleared_consolidations_block_removed_assert_on_former_exempt_file(
     joined = "\n".join(lines)
     assert "[removed-assert]" in joined
     assert "tests/security/test_api_security_baseline.py" in joined
+
+
+def test_tautological_mock_test_blocks_mock_only_and_allows_real_assertion(tmp_path: Path) -> None:
+    repo, ratchet = _init_mini_repo(tmp_path)
+    bad_file = repo / "tests" / "unit" / "test_tautological.py"
+    bad_file.write_text(
+        "from unittest.mock import MagicMock\n\n"
+        "def test_mock_only():\n"
+        "    a, b, c = MagicMock(), MagicMock(), MagicMock()\n"
+        "    a.run()\n"
+        "    a.run.assert_called_once()\n\n"
+        "def test_with_real_assert():\n"
+        "    a, b, c = MagicMock(), MagicMock(), MagicMock()\n"
+        "    assert len([a, b, c]) == 3\n",
+        encoding="utf-8",
+    )
+    rc, lines = run_ratchet(repo, ratchet, strict=True, diff_text="")
+    assert rc == 1
+    joined = "\n".join(lines)
+    assert "[tautological-mock]" in joined
+    assert "test_tautological.py::test_mock_only" in joined
+    assert "test_with_real_assert" not in joined
+
+    payload = generate_baseline(repo, ratchet)
+    assert payload["tautological_mock_tests_allowlist"] == [
+        "tests/unit/test_tautological.py::test_mock_only"
+    ]
+    rc_ok, ok_lines = run_ratchet(repo, ratchet, strict=False, diff_text="")
+    assert rc_ok == 0, "\n".join(ok_lines)

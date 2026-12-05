@@ -11,9 +11,11 @@ from orcia_api.middleware.trace_and_error import register_exception_handlers
 from orcia_api.routers.autonomous_supervision import router as autonomous_supervision_router
 from orcia_api.routers.blackboard_and_engine import router as blackboard_and_engine_router
 from orcia_api.routers.challenge_and_replay import router as challenge_and_replay_router
+from orcia_api.routers.gates import router as gates_router
 from orcia_api.routers.human_gates import router as human_gates_router
 from orcia_api.routers.orchestration import router as orchestration_router
 from orcia_core.permissions import UserIdentity
+from orcia_kernel.ids import new_uuid7_str
 
 
 @pytest.mark.asyncio
@@ -28,6 +30,7 @@ async def test_agent_identity_rejected_on_human_anchor_and_observer_blocked_on_m
     for rtr in (
         orchestration_router,
         blackboard_and_engine_router,
+        gates_router,
         human_gates_router,
         autonomous_supervision_router,
         challenge_and_replay_router,
@@ -81,6 +84,12 @@ async def test_agent_identity_rejected_on_human_anchor_and_observer_blocked_on_m
         )
         assert r_inst.status_code == 200, r_inst.text
         run_id = r_inst.json()["run"]["id"]
+        r_bb = await client.get(
+            f"/api/v1/orchestration/runs/{run_id}/blackboard",
+            params={"persona_key": "karim"},
+        )
+        assert r_bb.status_code == 200, r_bb.text
+        step_exec_id = r_bb.json()["step_executions"][0]["id"]
 
         r_gate_eval = await client.post(
             "/api/v1/gates/human/evaluate",
@@ -88,7 +97,7 @@ async def test_agent_identity_rejected_on_human_anchor_and_observer_blocked_on_m
             json={
                 "workspace_id": ws_id,
                 "run_id": run_id,
-                "step_execution_id": "0195f000-0000-7000-8000-000000008801",
+                "step_execution_id": step_exec_id,
                 "step_key": "frame-architecture-intent",
                 "policy": "mandatory_full",
                 "deterministic_status": "PASS",
@@ -159,7 +168,7 @@ async def test_agent_identity_rejected_on_human_anchor_and_observer_blocked_on_m
                 {
                     "workspace_id": ws_id,
                     "run_id": run_id,
-                    "step_execution_id": "0195f000-0000-7000-8000-000000008802",
+                    "step_execution_id": step_exec_id,
                     "step_key": "frame-architecture-intent",
                     "policy": "mandatory_full",
                     "artifact_payload": {"summary": "test"},
@@ -195,3 +204,72 @@ async def test_agent_identity_rejected_on_human_anchor_and_observer_blocked_on_m
                 )
                 assert res.headers["content-type"].startswith("application/problem+json")
                 assert res.json()["error_code"] == "ERR_OBSERVER_MODE_READ_ONLY"
+
+        # 3. AD-21 fail-closed parent checks: 404 unknown/non-UUID run_id or missing step
+        for bad_run_id, bad_step_id in (
+            (new_uuid7_str(), step_exec_id),
+            ("not-a-uuid", step_exec_id),
+            (run_id, new_uuid7_str()),
+        ):
+            r_missing = await client.post(
+                "/api/v1/gates/human/evaluate",
+                params={"persona_key": "karim"},
+                json={
+                    "workspace_id": ws_id,
+                    "run_id": bad_run_id,
+                    "step_execution_id": bad_step_id,
+                    "step_key": "frame-architecture-intent",
+                    "policy": "mandatory_full",
+                    "artifact_payload": {"summary": "missing parent"},
+                },
+            )
+            assert r_missing.status_code == 404
+            assert r_missing.headers["content-type"].startswith("application/problem+json")
+            assert r_missing.json()["error_code"] == "ERR_RESOURCE_NOT_FOUND"
+            assert r_missing.json()["trace_id"]
+
+        # 4. AD-21 cross-workspace run_id mismatch -> 403 ScopeAccessDeniedError across all gates
+        other_ws_id = "0192c4e0-0000-7000-8000-000000000202"
+        cross_ws_cases: list[tuple[str, dict[str, object]]] = [
+            (
+                "/api/v1/gates/human/evaluate",
+                {
+                    "workspace_id": other_ws_id,
+                    "run_id": run_id,
+                    "step_execution_id": step_exec_id,
+                    "step_key": "frame-architecture-intent",
+                    "policy": "mandatory_full",
+                    "artifact_payload": {"summary": "cross workspace human"},
+                },
+            ),
+            (
+                "/api/v1/gates/deterministic/evaluate",
+                {
+                    "workspace_id": other_ws_id,
+                    "run_id": run_id,
+                    "step_execution_id": step_exec_id,
+                    "step_key": "frame-architecture-intent",
+                    "artifact_payload": {"artifact": "cross workspace deterministic"},
+                    "required_sections": ["artifact"],
+                },
+            ),
+            (
+                "/api/v1/gates/agentic/evaluate",
+                {
+                    "workspace_id": other_ws_id,
+                    "run_id": run_id,
+                    "step_execution_id": step_exec_id,
+                    "step_key": "frame-architecture-intent",
+                    "executor_model_family": "anthropic",
+                    "evaluator_model_family": "openai",
+                    "evaluator_model_id": "gpt-4o",
+                    "candidate_artifact": {"summary": "cross workspace agentic"},
+                },
+            ),
+        ]
+        for path, body in cross_ws_cases:
+            r_cross = await client.post(path, params={"persona_key": "karim"}, json=body)
+            assert r_cross.status_code == 403, f"Expected 403 on {path}: {r_cross.text}"
+            assert r_cross.headers["content-type"].startswith("application/problem+json")
+            assert r_cross.json()["error_code"] == "ERR_SCOPE_ACCESS_DENIED"
+            assert r_cross.json()["trace_id"]

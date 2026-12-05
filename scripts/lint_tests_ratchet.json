@@ -243,5 +243,6 @@
   "no_assertion_tests_allowlist": [],
   "over_mocked_tests_allowlist": [],
   "redundancy_audit_exempt_files": [],
+  "tautological_mock_tests_allowlist": [],
   "unguarded_routes_allowlist": []
 }

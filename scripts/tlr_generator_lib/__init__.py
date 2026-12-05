@@ -1,0 +1,41 @@
+"""Deterministic 0-token Tech Lead Report (TLR) generator library."""
+
+from __future__ import annotations
+
+from scripts.tlr_generator_lib.lineage import (
+    GitLineage,
+    TlrValidationError,
+    collect_git_lineage,
+    load_and_validate_gate_verdict,
+    load_optional_json,
+)
+from scripts.tlr_generator_lib.parsers import (
+    PlanDocument,
+    parse_and_validate_ad17_table,
+    parse_plan_document,
+    parse_yaml_frontmatter,
+    resolve_plan_and_ticket,
+)
+from scripts.tlr_generator_lib.renderer import (
+    TlrInputs,
+    derive_tlr_filename,
+    render_tlr_markdown,
+    route_execution_tasks,
+)
+
+__all__ = [
+    "GitLineage",
+    "PlanDocument",
+    "TlrInputs",
+    "TlrValidationError",
+    "collect_git_lineage",
+    "derive_tlr_filename",
+    "load_and_validate_gate_verdict",
+    "load_optional_json",
+    "parse_and_validate_ad17_table",
+    "parse_plan_document",
+    "parse_yaml_frontmatter",
+    "render_tlr_markdown",
+    "resolve_plan_and_ticket",
+    "route_execution_tasks",
+]

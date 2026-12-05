@@ -190,6 +190,7 @@ def run_stage_full(env_info: ToolchainEnv, *, no_skip: bool) -> int:
                     env_info, stage="full-pg18", check_key="pytest:tests/integration",
                     targets=impacted_pg18, extra_args=pg18_extra,
                     coverage_parallel=True, env_override=cov_env,
+                    timeout_s=600.0 if len(impacted_pg18) >= 30 else 300.0,
                 )  # fmt: skip
                 print(msg_pg)
                 if rc_pg != 0:

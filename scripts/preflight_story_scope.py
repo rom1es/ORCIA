@@ -6,9 +6,15 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from scripts.agent_check_lib.guardrails_config import load_guardrails_config  # noqa: E402
+
 _KNOWN_PREFIXES = (
     "apps/",
     "packages/",
@@ -142,11 +148,17 @@ def evaluate_story_scope(
     repo_root: Path,
     impact_json: Path | None = None,
     impact_files: list[str] | None = None,
-    max_files: int = 15,
+    max_files: int | None = None,
     allow_oversize: bool = False,
     reason: str = "",
+    config_path: Path | None = None,
 ) -> dict[str, object]:
     """Validate spec path existence and scope ceiling, returning structured verdict dict."""
+    effective_max = (
+        max_files
+        if max_files is not None
+        else load_guardrails_config(repo_root, config_path=config_path).max_story_files
+    )
     if not story_path.is_file():
         return _verdict(False, 0, [], f"Story file not found: {story_path}")
     spec_paths, required = extract_story_paths(story_path.read_text(encoding="utf-8"))
@@ -166,15 +178,15 @@ def evaluate_story_scope(
         return _verdict(
             False, est, missing, f"Missing {len(missing)} path(s): {', '.join(missing[:5])}"
         )
-    if est > max_files:
+    if est > effective_max:
         if allow_oversize and clean_reason:
             return _verdict(
-                True, est, [], f"Oversize override ({est} > {max_files}): {clean_reason}"
+                True, est, [], f"Oversize override ({est} > {effective_max}): {clean_reason}"
             )
         return _verdict(
-            False, est, [], f"Scope {est} > {max_files}; pass --allow-oversize --reason"
+            False, est, [], f"Scope {est} > {effective_max}; pass --allow-oversize --reason"
         )
-    return _verdict(True, est, [], clean_reason or f"OK ({est} <= {max_files} files)")
+    return _verdict(True, est, [], clean_reason or f"OK ({est} <= {effective_max} files)")
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -183,7 +195,8 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--story", type=Path, required=True, help="Story Markdown path.")
     p.add_argument("--impact-json", type=Path, default=None, help="Optional impact JSON.")
     p.add_argument("--impact-files", nargs="+", default=None, help="Additional impacted paths.")
-    p.add_argument("--max-files", type=int, default=15, help="Max files before fail-closed.")
+    p.add_argument("--max-files", type=int, default=None, help="Max files before fail-closed.")
+    p.add_argument("--config", type=Path, default=None, help="Optional guardrails TOML path.")
     p.add_argument("--allow-oversize", action="store_true", help="Allow > max-files w/ reason.")
     p.add_argument("--reason", default="", help="Override rationale for --allow-oversize.")
     p.add_argument("--root", type=Path, default=_REPO_ROOT, help="Repository root path.")
@@ -204,6 +217,7 @@ def main(argv: list[str] | None = None) -> int:
         max_files=args.max_files,
         allow_oversize=bool(args.allow_oversize),
         reason=args.reason,
+        config_path=args.config,
     )
     print(json.dumps(verdict, separators=(",", ":")))
     return 0 if bool(verdict["passed"]) else 1

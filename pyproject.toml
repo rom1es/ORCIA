@@ -198,6 +198,7 @@ src = [
 ]
 extend-exclude = [
     ".agent",
+    ".agents",
     ".bmad-archive",
     "_bmad",
     ".venv",

@@ -17,6 +17,14 @@ from orcia_api.routers._gates_helpers import (
     serialize_gate_catalog_item,
     serialize_gate_evaluation,
 )
+from orcia_api.routers._orchestration_sql_hydration import (
+    resolve_optional_sql_orchestration_repo,
+)
+from orcia_api.routers._route_security_guards import (
+    enforce_run_workspace_consistency,
+    enforce_step_execution_exists,
+    enforce_workspace_write_access,
+)
 from orcia_api.routers.auth import PROBLEM_RESPONSES, resolve_request_user
 from orcia_api.schemas.bootstrap import SystemBootstrapRunItem
 from orcia_api.schemas.gates import (
@@ -40,12 +48,41 @@ from orcia_core.gates.tier2_sandbox import (
     list_deployment_role_specs,
 )
 from orcia_core.observability.logging import get_current_trace_id
+from orcia_core.permissions.models import UserIdentity
 
 router = APIRouter(tags=["gates"])
 
 
 def _trace(request: Request) -> str:
     return str(getattr(request.state, "trace_id", None) or get_current_trace_id())
+
+
+async def _enforce_gate_eval_guards(
+    request: Request,
+    user: UserIdentity,
+    *,
+    workspace_id: str,
+    run_id: str,
+    step_execution_id: str,
+) -> tuple[str, str, str]:
+    access = await enforce_workspace_write_access(request, user, workspace_id)
+    canonical_ws_id = access.workspace.id
+    cleaned_run = run_id.strip()
+    cleaned_step = step_execution_id.strip()
+    pg_active = resolve_optional_sql_orchestration_repo(request) is not None
+    await enforce_run_workspace_consistency(
+        request,
+        run_id=cleaned_run,
+        expected_workspace_id=canonical_ws_id,
+        require_existing=pg_active,
+    )
+    if pg_active:
+        await enforce_step_execution_exists(
+            request,
+            run_id=cleaned_run,
+            step_execution_id=cleaned_step,
+        )
+    return canonical_ws_id, cleaned_run, cleaned_step
 
 
 @router.post(
@@ -60,14 +97,23 @@ async def evaluate_deterministic_gate_endpoint(
     persona_key: str | None = Query(default=None, min_length=1, max_length=64),
 ) -> DeterministicGateEvaluateResponse:
     user = resolve_request_user(request, persona_key=persona_key)
-    enforce_observer_headers_guard(request, user)
     bootstrap_svc = get_bootstrap_service(request)
-    await sync_evaluator_topology_from_pg(request, bootstrap_svc.auth_service)
-    bootstrap_svc.auth_service.evaluator.enforce_scope_mutation_guard(
-        user, payload.workspace_id, instance=str(request.url.path)
+    canonical_ws_id, cleaned_run, cleaned_step = await _enforce_gate_eval_guards(
+        request,
+        user,
+        workspace_id=payload.workspace_id,
+        run_id=payload.run_id,
+        step_execution_id=payload.step_execution_id,
+    )
+    normalized_payload = payload.model_copy(
+        update={
+            "workspace_id": canonical_ws_id,
+            "run_id": cleaned_run,
+            "step_execution_id": cleaned_step,
+        }
     )
     gate_eval = await bootstrap_svc.gate_service.evaluate_deterministic_gate_async(
-        build_deterministic_gate_input(payload),
+        build_deterministic_gate_input(normalized_payload),
         raise_on_failure=payload.raise_on_failure,
     )
     return DeterministicGateEvaluateResponse(
@@ -260,14 +306,23 @@ async def evaluate_agentic_gate_endpoint(
     persona_key: str | None = Query(default=None, min_length=1, max_length=64),
 ) -> AgenticGateEvaluateResponse:
     user = resolve_request_user(request, persona_key=persona_key)
-    enforce_observer_headers_guard(request, user)
     bootstrap_svc = get_bootstrap_service(request)
-    await sync_evaluator_topology_from_pg(request, bootstrap_svc.auth_service)
-    bootstrap_svc.auth_service.evaluator.enforce_scope_mutation_guard(
-        user, payload.workspace_id, instance=str(request.url.path)
+    canonical_ws_id, cleaned_run, cleaned_step = await _enforce_gate_eval_guards(
+        request,
+        user,
+        workspace_id=payload.workspace_id,
+        run_id=payload.run_id,
+        step_execution_id=payload.step_execution_id,
+    )
+    normalized_payload = payload.model_copy(
+        update={
+            "workspace_id": canonical_ws_id,
+            "run_id": cleaned_run,
+            "step_execution_id": cleaned_step,
+        }
     )
     res = await bootstrap_svc.gate_service.evaluate_agentic_gate_async(
-        build_agentic_gate_input(payload)
+        build_agentic_gate_input(normalized_payload)
     )
     return AgenticGateEvaluateResponse(
         evaluation=serialize_gate_evaluation(res.evaluation),

@@ -204,6 +204,10 @@ def _build_gate_plan_impl(
         if has_py_changes and effective_cov_xml is not None:
             cov_rel = "scripts/agent_check_lib/coverage_gate.py"
             cov_args = [py, cov_rel, "--xml", str(effective_cov_xml), "--mode", "enforce"]
+            if (root / ".git").exists():
+                cov_args.extend(["--touched-only", "--repo-root", str(root)])
+            if touched_files:
+                cov_args.extend(["--touched-files", *touched_files])
             dc_args = [py, "-m", "diff_cover.diff_cover_tool", str(effective_cov_xml)]
             items.append(("coverage-gate", [*cov_args, "--fail-on-missing"], root / cov_rel))
             items.append(

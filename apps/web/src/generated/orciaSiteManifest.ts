@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 46,
-    "techLeadReportsCount": 304,
+    "techLeadReportsCount": 305,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -560,6 +560,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-05",
+      "phaseOrStory": "6",
+      "reportFile": "2026-12-05-story-6-purge-demo-reviews-scaffolding-paybuild-101-step-architecture-ga-tech-lead-report.md",
+      "domain": "Gates & Orchestration / Human Reviews (feature)",
+      "summary": "Purge synthetic demo Reviews UI/payloads and silent fake PG18 parent fabrication, enforce real workflow_runs + step_executions workspace isolation (HTTP 404/403), trigger AdaptiveHumanGateService fro…"
+    },
     {
       "date": "2026-12-05",
       "phaseOrStory": "2026-12-05-governance-tooling-telemetry-remediation",
