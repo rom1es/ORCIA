@@ -2,8 +2,8 @@
 date: 2026-12-05
 story: "2026-12-05-governance-tooling-telemetry-remediation"
 domain: "Agentic Governance, Deterministic Tooling & Telemetry (hygiene)"
-summary: "Verified 4-story remediation plan (ready-for-dev) with confirmed overrides, lint-spine fail-closed fix, committed-branch diff-cover fix, token/governance hardening, and E2E skip ratchet."
-status: in-progress
+summary: "Completed 4-story remediation (Stories 1–4): Tier-1 SSOT & unified diff-cover, token/governance hardening, Playwright E2E skip ratchet, and operational script hygiene."
+status: done
 route: dispatch
 baseline_commit: "8de2b763"
 review_loop_iteration: 1
@@ -14,8 +14,8 @@ review_loop_iteration: 1
 - **Date**: 2026-12-05
 - **Story / Sprint Key**: `2026-12-05-governance-tooling-telemetry-remediation` (`Cross-Cutting Adjustment` — 4 sequential stories)
 - **Capability(ies)**: `none (hygiene/NFR)` — classification: `hygiene`
-- **Author / Context**: Pre-implementation read-only verification audit on HEAD `8de2b763` + Story 1 (`§2.2`, `a2c7422a` merged to `main`), Story 2 (`§2.3`, `bfdf97e5` merged to `main`), and Story 3 (`§2.4`) executed and verified sequentially in dedicated conversations. Story 4 remains `pending` for its fresh conversation.
-- **Associated Commits**: `a2c7422a (Story 1 on main); bfdf97e5 (Story 2 on main); Story 3 local commit on test_linter_completeness_ratchet -> main (Story 4 pending)`
+- **Author / Context**: Pre-implementation read-only verification audit on HEAD `8de2b763` + Stories 1–4 (`§2.2`–`§2.5`) executed and verified sequentially in dedicated conversations, followed by epic-level batch `T-D3` Architect review (`APPROVED`).
+- **Associated Commits**: `a2c7422a (Story 1 on main); bfdf97e5 (Story 2 on main); 8092fa9b (Story 3 on main); Story 4 + final closure on operational_script_hygiene -> main`
 
 ---
 
@@ -145,11 +145,11 @@ Every bug described across Stories 1–4 of the Remediation Brief was **CONFIRME
 - [x] `tests/unit/tooling/test_lint_tests_ratchet.py`: Add tests for `[e2e-skip]` (untracked `.skip`/`.fixme` including `testInfo.project.name !==` vs `TODO`/`ACTION_ITEM` vs allowlist) and verify `[removed-assert]` triggers on a formerly exempted consolidation file.
 
 ### 2.5 Story 4 — Operational Script Hygiene & Archived-Skill Override Cleanup (`<= 7` files)
-- [ ] `scripts/run_test_audit.py`: Remove the duplicate `out_dir = (REPO_ROOT / args.out_dir).resolve()` overwrite (`L301-302`); harden `_update_latest_symlink()` against non-symlink directory `latest`; fix positional `"utf-8"` at `L257` (`encoding="utf-8"`).
-- [ ] `scripts/generate_db_docs.py`: Remove hardcoded `/home/romain/.../tbls` (`L27`); resolve `os.environ.get("TBLS_BIN")` first (if executable), then `.venv/bin/tbls`, `~/.local/bin/tbls`, `/usr/local/bin/tbls`, and `shutil.which("tbls")`.
-- [ ] `scripts/ai_lint.py`: Add `R-ARCH-03` pathspec exclusions (`--`, `.`, `:!packages/api-client/src/generated/*`, `:!packages/api-client/openapi.json`, `:!pnpm-lock.yaml`, `:!uv.lock`, `:!docs/site-catalog/*`) to both `git diff` calls in `get_git_diff()`; fail closed on git errors instead of returning `"Git Error: ..."`; replace hardcoded `model_id = "gemini-2.0-flash"` in **both** `ask_gemini()` (`L85`) and `main()` (`L106`) with `os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")`.
-- [ ] `.agents/bmad-custom/bmad-agent-dev.toml`: Override `[[agent.menu]]` entries `code = "QA"` and `code = "ER"` in place (keeping `code`, omitting `skill`, setting `description` + concise `prompt` noting `.bmad-archive/skills/` and `git mv` restoration) without editing `.agent/skills/bmad-agent-dev/customize.toml`.
-- [ ] `tests/unit/tooling/test_operational_scripts_hygiene.py`: Add bounded `L1a` unit tests covering `run_test_audit.py` output routing, `generate_db_docs.py` `find_tbls_binary()`, and `ai_lint.py` `get_git_diff()` + `GEMINI_MODEL`.
+- [x] `scripts/run_test_audit.py`: Remove the duplicate `out_dir = (REPO_ROOT / args.out_dir).resolve()` overwrite (`L301-302`); harden `_update_latest_symlink()` against non-symlink directory `latest`; fix positional `"utf-8"` at `L257` (`encoding="utf-8"`).
+- [x] `scripts/generate_db_docs.py`: Remove hardcoded `/home/romain/.../tbls` (`L27`); resolve `os.environ.get("TBLS_BIN")` first (if executable), then `.venv/bin/tbls`, `~/.local/bin/tbls`, `/usr/local/bin/tbls`, and `shutil.which("tbls")`.
+- [x] `scripts/ai_lint.py`: Add `R-ARCH-03` pathspec exclusions (`--`, `.`, `:!packages/api-client/src/generated/*`, `:!packages/api-client/openapi.json`, `:!pnpm-lock.yaml`, `:!uv.lock`, `:!docs/site-catalog/*`) to both `git diff` calls in `get_git_diff()`; fail closed on git errors instead of returning `"Git Error: ..."`; replace hardcoded `model_id = "gemini-2.0-flash"` in **both** `ask_gemini()` (`L85`) and `main()` (`L106`) with `os.environ.get("GEMINI_MODEL", "gemini-2.5-flash")`.
+- [x] `.agents/bmad-custom/bmad-agent-dev.toml`: Override `[[agent.menu]]` entries `code = "QA"` and `code = "ER"` in place (keeping `code`, omitting `skill`, setting `description` + concise `prompt` noting `.bmad-archive/skills/` and `git mv` restoration) without editing `.agent/skills/bmad-agent-dev/customize.toml`.
+- [x] `tests/unit/tooling/test_operational_scripts_hygiene.py`: Add bounded `L1a` unit tests covering `run_test_audit.py` output routing, `generate_db_docs.py` `find_tbls_binary()`, and `ai_lint.py` `get_git_diff()` + `GEMINI_MODEL`.
 
 ### 2.6 Test Delta & Reuse Plan (`AD-17` Scoped — Mandatory)
 | AD-17 Layer | Status | Target File(s) / Matrix | Locked Invariant / `N/A` Justification | Hard Constraints Applied |
@@ -162,7 +162,7 @@ Every bug described across Stories 1–4 of the Remediation Brief was **CONFIRME
 | **Security / Red-Team** | `N/A` | `N/A` | `N/A: hygiene — zero auth/RBAC/tenant boundary changes` | `—` |
 | **L5 — Playwright E2E** | `N/A` | `N/A` | `N/A: hygiene — zero Playwright runtime flows changed (only static lint over `apps/web/e2e/`)` | `—` |
 
-- [ ] Verification per story (in each story's fresh conversation after `.venv` bootstrap): `.venv/bin/pytest -q --tb=short --no-cov tests/unit/tooling/<target_files>` + `.venv/bin/python scripts/agent_check.py static` + `.venv/bin/python scripts/agent_check.py gate --profile pre-merge --coverage-xml .agent_check/coverage.xml` + `pnpm site:sync && pnpm site:check` (at closure).
+- [x] Verification per story (in each story's fresh conversation after `.venv` bootstrap): `.venv/bin/pytest -q --tb=short --no-cov tests/unit/tooling/<target_files>` + `.venv/bin/python scripts/agent_check.py static` + `.venv/bin/python scripts/agent_check.py gate --profile pre-merge --coverage-xml .agent_check/coverage.xml` + `pnpm site:sync && pnpm site:check` (at closure).
 
 ---
 
@@ -179,7 +179,10 @@ Every bug described across Stories 1–4 of the Remediation Brief was **CONFIRME
 - **Story 3 (Completed — 4 story files + TLR + `pnpm site:sync` outputs)**:
   - Modified: `scripts/lint_tests_lib/anti_padding.py` (`253` L), `scripts/lint_tests.py` (`227` L), `scripts/lint_tests_ratchet.json` (`247` L; `mutmut_verified_consolidations: []`, `e2e_untracked_skip_allowlist`: 12 existing specs), `tests/unit/tooling/test_lint_tests_ratchet.py` (`338` L)
   - Generated (`pnpm site:sync`): `docs/product/capabilities-index.md`, `apps/web/src/generated/orciaSiteManifest.ts`, `docs/site-catalog/index.html`
-- *Story 4: Pending fresh conversation.*
+- **Story 4 (Completed — 5 story files + TLR + `pnpm site:sync` outputs)**:
+  - Created: `tests/unit/tooling/test_operational_scripts_hygiene.py` (`208` L)
+  - Modified: `scripts/run_test_audit.py` (`415` L), `scripts/generate_db_docs.py` (`118` L), `scripts/ai_lint.py` (`162` L), `.agents/bmad-custom/bmad-agent-dev.toml` (`20` L)
+  - Generated (`pnpm site:sync`): `docs/implementation-artifacts/tech-lead-reports/README.md`, `docs/product/capabilities-index.md`, `apps/web/src/generated/orciaSiteManifest.ts`, `docs/site-catalog/index.html`
 
 ### 3.2 Quantitative Metrics, Honest Coverage & Static Quality
 - **Story 1**:
@@ -200,6 +203,12 @@ Every bug described across Stories 1–4 of the Remediation Brief was **CONFIRME
   - Standalone `diff-cover`: **`90%`** across `origin/main...HEAD` + worktree (`314` lines, `30` missing, `>= 80%`) and **`100%`** on Story 3 modified source files (`scripts/lint_tests.py` `100%`, `scripts/lint_tests_lib/anti_padding.py` `100%`)
   - `scripts/lint_tests.py`: `PASS (0 strict violations; allowlists: consolidations=0, e2e_skip=12, fake_sql=0, story_files=221, no_assert=0, over_mocked=0, cov_padding=0, e2e_sleep=0, unguarded_routes=0)` | `ruff check/format --check`: `PASS` | `mypy --strict`: `PASS (0 issues across 2 source files)`
   - `agent_check.py budget`: Exited `1` (`115.61s`) solely on the same **pre-existing unrelated** test in `tests/unit/test_e2e_reset_day0_guard.py:256` (`0` Story 3 failures).
+- **Story 4**:
+  - `agent_check.py gate --profile post-worker`: `PASS 6/6`
+  - `agent_check.py gate --profile pre-merge --coverage-xml .agent_check/coverage.xml`: `PASS 17/17` (`.agent_check/coverage.xml` generated cleanly via `coverage run --parallel-mode --branch --source=scripts -m pytest -q --tb=short --no-cov tests/unit/tooling/` + `combine` + `xml`, after `agent_check.py full` exited `1` at `289.47s` solely on the pre-existing unrelated `tests/unit/test_e2e_reset_day0_guard.py:256` failure)
+  - Standalone `diff-cover`: **`90%`** across `origin/main...HEAD` + worktree (`343` lines, `32` missing, `>= 80%`) and **`93%`** on Story 4 `HEAD` delta (`29` lines, `2` missing: `generate_db_docs.py` `100%`, `ai_lint.py` `93.3%`, `run_test_audit.py` `88.9%`)
+  - `scripts/lint_tests.py`: `PASS (0 strict violations; allowlists: fake_sql=0, consolidations=0, story_files=221, no_assert=0, over_mocked=0, cov_padding=0, e2e_sleep=0, e2e_skip=12, unguarded_routes=0)` | `scripts/check_agent_rules.py`: `PASS (AGENTS.md=3685 B <= 4096 B, always-on=9080 B <= 20480 B)` | `scripts/lint_agent_governance.py`: `PASS (AGENTS.md=3685 B <= 4096 B, 0 drift)` | `_bmad/scripts/resolve_customization.py`: `PASS (QA/ER overridden without skill; BD/CR/SP/principles intact)` | `ruff check/format --check`: `PASS` | `mypy --strict`: `PASS`
+  - `agent_check.py budget`: Exited `1` (`90.64s`) solely on the same **pre-existing unrelated** test in `tests/unit/test_e2e_reset_day0_guard.py:256` (`0` Story 4 failures).
 
 ### 3.3 Scoped AD-17 Verification & Test Delta
 - **Story 1 (`L1a` Python Unit — all other AD-17 layers `N/A`)**:
@@ -212,17 +221,20 @@ Every bug described across Stories 1–4 of the Remediation Brief was **CONFIRME
 - **Story 3 (`L1a` Python Unit — all other AD-17 layers `N/A`)**:
   - `tests/unit/tooling/test_lint_tests_ratchet.py` (`Extend`, `338` L, `0` mocks): `45 passed` (`14s`; new/mini-repo tests `0.01s` `<= 1.0 s` cap; live repo ratchet check `9.59s`).
   - Full `tests/unit/tooling/` suite: `225 passed` (`0` failures).
+- **Story 4 (`L1a` Python Unit — all other AD-17 layers `N/A`)**:
+  - `tests/unit/tooling/test_operational_scripts_hygiene.py` (`Create`, `208` L, `<= 5` mocks/test): `6 passed`, slowest call `0.01s` (`<= 1.0 s` cap).
+  - Full `tests/unit/tooling/` suite: `231 passed` (`0` failures).
 
 ### 3.4 Token, Test-Efficiency KPIs & Flake Log (`T-D9` / Epic 32 Instrumentation)
 *(Keep per-story telemetry isolated via dedicated per-story TLRs or distinct per-story closure rows so `--conv <id>` never mixes stories.)*
 
-| KPI | Baseline | Target | Measured (Pre-Impl) | Story 1 (`conv 19cb61fc`) | Story 2 (`conv d2c85274`) | Story 3 (`conv 04dcc96b`) |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| Billed input tokens / story | median 66.6 M | `<= 40 M` (-40%) | — | `13,786,857` (`119` turns across 1 root + 3 subagents; `91.1%` cache hit; `192,568` output) | `3,940,375` (`52` turns across 1 root + 1 subagent; `87.3%` cache hit; `62,699` output) | `10,558,578` (`158` turns across 1 root + 4 subagents; `86.4%` cache hit; `136,717` output) |
-| Test-related tokens / story | median 27.4 M | `<= 14 M` (-50%) | — | `5,021,420` (`36.4%` of billed input) | `2,029,335` (`51.5%` of billed input) | `4,636,101` (`43.9%` of billed input) |
-| Always-on rules bytes / truncation | `36,416 B` (`12,464 B` trunc.) | `AGENTS.md <= 4,096 B`, cumulative `<= 20,480 B`, `0` truncated | `9,022 B` unique live (`AGENTS.md` `3,627 B`, `CLAUDE.md` `956 B`, `bmad-model-routing.md` `4,439 B`) | `AGENTS.md` `3,664 B` (`+37 B`, `<= 4,096 B`), `0` `R-READ-02` / `generated/` full reads, `4.3%` (`8/186`) dup reads | `AGENTS.md` `3,685 B` (`+21 B`, `<= 4,096 B`), cumulative `9,080 B` (`<= 20,480 B`), `0` `R-READ-02` / `generated/` full reads, `3.5%` (`1/29`) dup reads | `AGENTS.md` `3,685 B` (`<= 4,096 B`), cumulative `9,080 B` (`<= 20,480 B`), `0` `R-READ-02` / `generated/` full reads, `17.0%` (`16/94`) dup reads |
-| Test reuse ratio (extended vs new files) | Story-per-file sprawl | Prefer extending canonical matrices (`0` duplicate mirrors) | — | `2` extended (`test_deterministic_gate_runner.py`, `test_runner_budgets_and_hardening.py`) : `1` new (`test_scout_pack.py`) | `3` extended (`test_agent_token_report.py`, `test_agent_rules_and_fixture_index.py`, `test_preflight_and_governance_lint.py`) : `0` new | `1` extended (`test_lint_tests_ratchet.py`) : `0` new |
-| Added suite runtime (`L1a` / `L2`) & standalone containers | Fast `24m`, PG18 `>40m`, `57+` standalone | `L1a < 100ms`/test (`<= 1.0s` cap), `0` new standalone containers | — | `L1a` max `0.13s` (`<= 1.0 s`), `0` new standalone containers | `L1a` max `0.25s` (`<= 1.0 s`), `0` new standalone containers | `L1a` new tests `0.01s` (`<= 1.0 s`), `0` new standalone containers |
+| KPI | Baseline | Target | Measured (Pre-Impl) | Story 1 (`conv 19cb61fc`) | Story 2 (`conv d2c85274`) | Story 3 (`conv 04dcc96b`) | Story 4 (`conv 05799f82`) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Billed input tokens / story | median 66.6 M | `<= 40 M` (-40%) | — | `13,786,857` (`119` turns across 1 root + 3 subagents; `91.1%` cache hit; `192,568` output) | `3,940,375` (`52` turns across 1 root + 1 subagent; `87.3%` cache hit; `62,699` output) | `10,558,578` (`158` turns across 1 root + 4 subagents; `86.4%` cache hit; `136,717` output) | `5,051,977` (`58` turns across 1 root + 2 subagents; `88.5%` cache hit; `71,535` output) |
+| Test-related tokens / story | median 27.4 M | `<= 14 M` (-50%) | — | `5,021,420` (`36.4%` of billed input) | `2,029,335` (`51.5%` of billed input) | `4,636,101` (`43.9%` of billed input) | `1,696,283` (`33.6%` of billed input) |
+| Always-on rules bytes / truncation | `36,416 B` (`12,464 B` trunc.) | `AGENTS.md <= 4,096 B`, cumulative `<= 20,480 B`, `0` truncated | `9,022 B` unique live (`AGENTS.md` `3,627 B`, `CLAUDE.md` `956 B`, `bmad-model-routing.md` `4,439 B`) | `AGENTS.md` `3,664 B` (`+37 B`, `<= 4,096 B`), `0` `R-READ-02` / `generated/` full reads, `4.3%` (`8/186`) dup reads | `AGENTS.md` `3,685 B` (`+21 B`, `<= 4,096 B`), cumulative `9,080 B` (`<= 20,480 B`), `0` `R-READ-02` / `generated/` full reads, `3.5%` (`1/29`) dup reads | `AGENTS.md` `3,685 B` (`<= 4,096 B`), cumulative `9,080 B` (`<= 20,480 B`), `0` `R-READ-02` / `generated/` full reads, `17.0%` (`16/94`) dup reads | `AGENTS.md` `3,685 B` (`<= 4,096 B`), cumulative `9,080 B` (`<= 20,480 B`), `0` `R-READ-02` / `generated/` full reads, `7.0%` (`8/115`) dup reads |
+| Test reuse ratio (extended vs new files) | Story-per-file sprawl | Prefer extending canonical matrices (`0` duplicate mirrors) | — | `2` extended (`test_deterministic_gate_runner.py`, `test_runner_budgets_and_hardening.py`) : `1` new (`test_scout_pack.py`) | `3` extended (`test_agent_token_report.py`, `test_agent_rules_and_fixture_index.py`, `test_preflight_and_governance_lint.py`) : `0` new | `1` extended (`test_lint_tests_ratchet.py`) : `0` new | `0` extended : `1` new (`test_operational_scripts_hygiene.py`) |
+| Added suite runtime (`L1a` / `L2`) & standalone containers | Fast `24m`, PG18 `>40m`, `57+` standalone | `L1a < 100ms`/test (`<= 1.0s` cap), `0` new standalone containers | — | `L1a` max `0.13s` (`<= 1.0 s`), `0` new standalone containers | `L1a` max `0.25s` (`<= 1.0 s`), `0` new standalone containers | `L1a` new tests `0.01s` (`<= 1.0 s`), `0` new standalone containers | `L1a` max `0.01s` (`<= 1.0 s`), `0` new standalone containers |
 
 ### 3.5 Spec Change Log & Review Triage *(optional)*
 - **Spec changes (pre-freeze)**:
@@ -237,3 +249,4 @@ Every bug described across Stories 1–4 of the Remediation Brief was **CONFIRME
   - **Story 1 Post-Impl `T-D3` Architect Review (`bmad-architect-worker`, `pro`, `afe5fa99`)**: **`APPROVED`** (`0` blockers, `0` majors; 3 non-blocking minors noted: `test_scout_pack.py` covers 17 explicit patterns + structural iteration over all 30 `TIER1_DOMAIN_SPECS`, `build_gate_plan(..., profile="pre-merge")` writes `.agent_check/diff_cover.patch` in `.git` repos, and pre-existing no-op `.replace()` in `_extract_untracked_py_diff()`).
   - **Story 2 `T-D3` Cadence**: Standard `hygiene` story; epic-level batch `pro` review deferred to Story 4 (`§1–§2` frozen/approved from Story 1).
   - **Story 3 `T-D3` Cadence**: Standard `hygiene` story; epic-level batch `pro` review deferred to Story 4 (`§1–§2` frozen/approved from Story 1).
+  - **Story 4 / Epic-Level Batch `T-D3` Architect Review (`bmad-architect-worker`, `pro`, `7a239369`)**: **`APPROVED`** (`0` blockers, `0` majors, `4` non-blocking minors across `8de2b763..HEAD` + Story 4 working tree filtered `2,965`-line patch covering `AC1`–`AC12`, `GOVERNANCE-SSOT.md`, and `R-ARCH-04`).

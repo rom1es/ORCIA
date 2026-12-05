@@ -7,6 +7,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import subprocess
 import time
 from collections import Counter
@@ -254,17 +255,23 @@ def _write_summary_and_dump(out_dir: Path, steps: list[StepResult]) -> None:
         if path.exists():
             tail = "\n".join(path.read_text(encoding="utf-8").splitlines()[-tail_n:])
             sections.append(f"=== {log_name} (tail {tail_n}) ===\n{tail}")
-    (out_dir / "orcia-full-audit-dump.txt").write_text("\n\n".join(sections) + "\n", "utf-8")
+    (out_dir / "orcia-full-audit-dump.txt").write_text(
+        "\n\n".join(sections) + "\n", encoding="utf-8"
+    )
 
 
 def _update_latest_symlink(base_dir: Path, run_dir: Path) -> None:
     latest = base_dir / "latest"
-    if latest.is_symlink() or latest.exists():
+    if latest.is_symlink():
+        latest.unlink()
+    elif latest.is_dir():
+        shutil.rmtree(latest)
+    elif latest.exists():
         latest.unlink()
     latest.symlink_to(run_dir.name)
 
 
-def main() -> int:
+def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description="Relance tous les outils d'audit de tests ORCIA.")
     parser.add_argument(
         "--out-dir",
@@ -286,7 +293,7 @@ def main() -> int:
     parser.add_argument("--skip-vitest", action="store_true")
     parser.add_argument("--skip-playwright", action="store_true")
     parser.add_argument("--with-mutmut", action="store_true")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
 
     base_dir = (
         args.out_dir.resolve()
@@ -298,8 +305,6 @@ def main() -> int:
     out_dir.mkdir(parents=True, exist_ok=True)
     _update_latest_symlink(base_dir, out_dir)
     print(f"[INFO] Dossier de sortie : {out_dir}", flush=True)
-    out_dir = (REPO_ROOT / args.out_dir).resolve()
-    out_dir.mkdir(parents=True, exist_ok=True)
     py = _venv("python")
     steps: list[StepResult] = []
 

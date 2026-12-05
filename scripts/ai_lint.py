@@ -9,10 +9,12 @@ Controlled via environment variable:
 
 from __future__ import annotations
 
+import importlib
 import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import requests
 from dotenv import load_dotenv
@@ -26,13 +28,28 @@ OLLAMA_MODEL = os.environ.get("OLLAMA_MODEL", "gemma-security")
 OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "127.0.0.1")
 OLLAMA_PORT = os.environ.get("OLLAMA_PORT", "11434")
 OLLAMA_URL = os.environ.get("OLLAMA_URL", f"http://{OLLAMA_HOST}:{OLLAMA_PORT}/api/generate")
+DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
+DIFF_PATHSPECS: tuple[str, ...] = (
+    "--",
+    ".",
+    ":!packages/api-client/src/generated/*",
+    ":!packages/api-client/openapi.json",
+    ":!pnpm-lock.yaml",
+    ":!uv.lock",
+    ":!docs/site-catalog/*",
+)
 
 
-def get_git_diff() -> str:
+def get_gemini_model() -> str:
+    """Resolve the Gemini model identifier dynamically from GEMINI_MODEL."""
+    return os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
+
+
+def get_git_diff() -> str | None:
     """Retrieve staged changes (or unstaged changes as fallback) for review."""
     try:
         diff = subprocess.check_output(
-            ["git", "diff", "--cached"],
+            ["git", "diff", "--cached", *DIFF_PATHSPECS],
             cwd=BASE_DIR,
             text=True,
             encoding="utf-8",
@@ -41,7 +58,7 @@ def get_git_diff() -> str:
         )
         if not diff.strip():
             diff = subprocess.check_output(
-                ["git", "diff"],
+                ["git", "diff", *DIFF_PATHSPECS],
                 cwd=BASE_DIR,
                 text=True,
                 encoding="utf-8",
@@ -49,8 +66,9 @@ def get_git_diff() -> str:
                 timeout=15,
             )
         return diff
-    except Exception as exc:
-        return f"Git Error: {exc}"
+    except (subprocess.SubprocessError, OSError) as exc:
+        print(f"Git diff error: {exc}", file=sys.stderr)
+        return None
 
 
 def estimate_tokens(text: str) -> int:
@@ -60,7 +78,7 @@ def estimate_tokens(text: str) -> int:
 def ask_ollama(diff: str, prompt: str) -> str:
     """Query local Ollama instance."""
     url = OLLAMA_URL
-    payload = {
+    payload: dict[str, Any] = {
         "model": OLLAMA_MODEL,
         "prompt": f"{prompt}\n\nDIFF TO ANALYZE:\n{diff}",
         "stream": False,
@@ -79,10 +97,10 @@ def ask_gemini(diff: str, prompt: str) -> str:
     if not GEMINI_API_KEY:
         return "Error: GEMINI_API_KEY environment variable is not set."
     try:
-        from google import genai  # type: ignore[import-not-found]
+        genai: Any = importlib.import_module("google.genai")
 
         client = genai.Client(api_key=GEMINI_API_KEY)
-        model_id = "gemini-2.0-flash"
+        model_id = get_gemini_model()
         response = client.models.generate_content(
             model=model_id,
             contents=f"{prompt}\n\nDIFF TO ANALYZE:\n{diff}",
@@ -98,12 +116,14 @@ def main() -> int:
         return 0
 
     diff_content = get_git_diff()
+    if diff_content is None:
+        return 1
     if not diff_content or len(diff_content.strip()) < 10:
         print("No significant changes to review.")
         return 0
 
     tokens = estimate_tokens(diff_content)
-    model_name = OLLAMA_MODEL if AI_MODE == "OLLAMA" else "gemini-2.0-flash"
+    model_name = OLLAMA_MODEL if AI_MODE == "OLLAMA" else get_gemini_model()
 
     print(f"\n[IA] Mode: {AI_MODE}")
     print(f"[IA] Model: {model_name}")

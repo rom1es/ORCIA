@@ -10,6 +10,7 @@ credentials from environment / .env (defaults to local ORCIA docker-compose Post
 from __future__ import annotations
 
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -19,18 +20,19 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 
 
 def find_tbls_binary() -> str:
-    """Locate tbls binary in .venv or system PATH."""
+    """Locate tbls binary via TBLS_BIN env var, standard paths, or system PATH."""
+    env_bin = os.environ.get("TBLS_BIN", "").strip()
+    if env_bin and os.path.isfile(env_bin) and os.access(env_bin, os.X_OK):
+        return env_bin
     candidates = [
         str(BASE_DIR / ".venv" / "bin" / "tbls"),
         os.path.expanduser("~/.local/bin/tbls"),
         "/usr/local/bin/tbls",
-        "/home/romain/Documents/Projects/SCRAPING/StoreMirror/venv/bin/tbls",
-        "tbls",
     ]
     for candidate in candidates:
         if os.path.isfile(candidate) and os.access(candidate, os.X_OK):
             return candidate
-    return "tbls"
+    return shutil.which("tbls") or "tbls"
 
 
 def get_db_settings() -> dict[str, str]:

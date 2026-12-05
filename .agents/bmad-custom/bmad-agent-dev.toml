@@ -8,3 +8,13 @@ principles = [
   "Follow Extend-Before-Create and Single Canonical Layer (`R-CODE-08`): extend existing domain parametrized matrices before creating new files, never mirror `tests/security/` matrices in `tests/unit/`, and never add coverage-padding (`*_cov.py`, no-assertion, mock-only, or declarative-code tests).",
   "Update `docs/product/capabilities.yaml` (grep by CAP ID via `capabilities-index.md`) and run `pnpm site:sync && pnpm site:check` only when the story changes delivered capabilities, routes, or E2E coverage mappings.",
 ]
+
+[[agent.menu]]
+code = "QA"
+description = "Generate API and E2E tests for existing features (archived skill)"
+prompt = "The `bmad-qa-generate-e2e-tests` skill is archived under `.bmad-archive/skills/bmad-qa-generate-e2e-tests`. Inform the user and explain how to restore it via `git mv .bmad-archive/skills/bmad-qa-generate-e2e-tests .agent/skills/`."
+
+[[agent.menu]]
+code = "ER"
+description = "Evidence-based review of a completed epic against its acceptance criteria (archived skill)"
+prompt = "The `bmad-retrospective` skill is archived under `.bmad-archive/skills/bmad-retrospective`. Inform the user and explain how to restore it via `git mv .bmad-archive/skills/bmad-retrospective .agent/skills/`."

@@ -565,7 +565,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "phaseOrStory": "2026-12-05-governance-tooling-telemetry-remediation",
       "reportFile": "2026-12-05-governance-tooling-telemetry-remediation-tech-lead-report.md",
       "domain": "Agentic Governance, Deterministic Tooling & Telemetry (hygiene)",
-      "summary": "Verified 4-story remediation plan (ready-for-dev) with confirmed overrides, lint-spine fail-closed fix, committed-branch diff-cover fix, token/governance hardening, and E2E skip ratchet."
+      "summary": "Completed 4-story remediation (Stories 1–4): Tier-1 SSOT & unified diff-cover, token/governance hardening, Playwright E2E skip ratchet, and operational script hygiene."
     },
     {
       "date": "2026-12-04",
