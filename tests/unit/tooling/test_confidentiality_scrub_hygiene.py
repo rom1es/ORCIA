@@ -43,6 +43,8 @@ def find_forbidden_content_violations(repo_root: Path = REPO_ROOT) -> list[str]:
         if b"\x00" in raw:
             continue
         text = raw.decode("utf-8", errors="ignore")
+        if not FORBIDDEN_RE.search(text):
+            continue
         for lineno, line in enumerate(text.splitlines(), 1):
             if FORBIDDEN_RE.search(line):
                 violations.append(f"{rel}:{lineno}")

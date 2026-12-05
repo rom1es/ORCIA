@@ -1,6 +1,6 @@
 [bmod]
 code = "eng-guardrails"
-version = "0.1.0"
+version = "7.2.0"
 update_source = "file:./.agents/skills"
 skills = []
 required_skills = [
