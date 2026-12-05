@@ -11,12 +11,16 @@ from pathlib import Path
 from typing import Any
 
 TEST_CMD_RE = re.compile(
-    r"\b(agent_check\.py|pytest|vitest|ruff|mypy|lint-imports|playwright|turbo|"
-    r"site:check|coverage|lint_spine\.py|lint_tests\.py|mutmut)\b"
+    r"\b(?:agent_check\.py\s+(?:static|impact|full|all|fuzz|budget|gate|e2e-shards)|"
+    r"pytest|vitest|ruff|mypy|lint-imports|playwright|turbo|"
+    r"site:check|coverage|lint_spine\.py|lint_tests\.py|mutmut|"
+    r"check_agent_rules\.py|lint_agent_governance\.py|check_implementation_docs\.py|"
+    r"generate_test_fixture_index\.py|export_openapi\.py|generate_vitest_openapi_mocks\.py)\b"
 )
 GEN_PATH_RE = re.compile(r"(?:^|/)(?:generated/|openapi\.json$|pnpm-lock\.yaml$|uv\.lock$)")
 R_READ_02_PATH_RE = re.compile(
-    r"(?:^|/)(?:generated/|openapi\.json$|pnpm-lock\.yaml$|uv\.lock$|"
+    r"(?:^|/)(?:generated/|(?:apps/web|packages/[^/]+)/dist/|"
+    r"openapi\.json$|pnpm-lock\.yaml$|uv\.lock$|"
     r"epics\.md$|architecture\.md$|docs/testing-strategy\.md$|"
     r"tech-lead-reports/README\.md$|sprint-status-epics-01-32-archive\.yaml$|"
     r"capabilities\.yaml$)"
@@ -325,10 +329,12 @@ def _matches(path: Path, *, story: str | None, convs: list[str]) -> bool:
     if not story:
         return True
     low = story.lower()
-    if low in posix.lower():
+    norm_story = low.replace(".", "-")
+    posix_low = posix.lower()
+    if low in posix_low or norm_story in posix_low.replace(".", "-"):
         return True
-    head = "\n".join(_read_head_lines(path, max_lines=5))
-    return low in head.lower()
+    head_low = "\n".join(_read_head_lines(path, max_lines=30)).lower()
+    return low in head_low or norm_story in head_low.replace(".", "-")
 
 
 def discover_transcript_files(

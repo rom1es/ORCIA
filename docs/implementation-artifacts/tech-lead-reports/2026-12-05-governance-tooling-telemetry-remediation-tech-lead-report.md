@@ -14,8 +14,8 @@ review_loop_iteration: 1
 - **Date**: 2026-12-05
 - **Story / Sprint Key**: `2026-12-05-governance-tooling-telemetry-remediation` (`Cross-Cutting Adjustment` — 4 sequential stories)
 - **Capability(ies)**: `none (hygiene/NFR)` — classification: `hygiene`
-- **Author / Context**: Pre-implementation read-only verification audit on HEAD `8de2b763` + Story 1 (`§2.2`) executed and verified in dedicated branch `tier1_risk_ssot_story1`. Stories 2–4 remain `pending` for fresh sequential conversations.
-- **Associated Commits**: `Story 1 local commit on tier1_risk_ssot_story1 (Stories 2–4 pending)`
+- **Author / Context**: Pre-implementation read-only verification audit on HEAD `8de2b763` + Story 1 (`§2.2`, `a2c7422a` merged to `main`) and Story 2 (`§2.3`) executed and verified sequentially in dedicated conversations. Stories 3–4 remain `pending` for fresh sequential conversations.
+- **Associated Commits**: `a2c7422a (Story 1 on main); Story 2 local commit on token_telemetry_linter_hardening -> main (Stories 3–4 pending)`
 
 ---
 
@@ -132,11 +132,11 @@ Every bug described across Stories 1–4 of the Remediation Brief was **CONFIRME
 - [x] `tests/unit/tooling/`: Extend `test_deterministic_gate_runner.py` (`<= 360` L: update passing fake runners for `lint-spine` JSON; add `lint-spine` exit-0 `ok: false` test, clean `.git` worktree committed-`.py` `pre-merge` test, default `.agent_check/coverage.xml` vs explicit missing `--coverage-xml` fail-closed tests, script-existence OpenAPI check test, and non-git fallback check), extend `test_runner_budgets_and_hardening.py` (`<= 360` L, canonical owner of `build_diff_cover_patch` tests: dirty `.ts` + committed `.py`, dirty `.py` + committed `.py`, clean committed `.py`, `merge_base == head_sha` / 1-commit `HEAD~1` guard), and create `test_scout_pack.py` (`<= 150` L).
 
 ### 2.3 Story 2 — Token Telemetry Accuracy & Governance Linter Hardening (`<= 7` files)
-- [ ] `scripts/agent_check_lib/token_parser.py`: Restrict `agent_check\.py` in `TEST_CMD_RE` to `agent_check\.py\s+(?:static|impact|full|all|fuzz|budget|gate|e2e-shards)\b` (routing `search`/`preflight` to `shell_explore`) and add standalone governance/check scripts; add `(?:apps/web|packages/[^/]+)/dist/` to `R_READ_02_PATH_RE` while **retaining** `capabilities\.yaml$` and `(?:^|/)generated/`; expand `_matches(..., story=...)` head scan from `max_lines=5` to `max_lines=30` (supporting `.` / `-` story forms).
-- [ ] `AGENTS.md`: Align `[R-READ-02]` (`L23`) by adding `capabilities.yaml` explicitly while keeping `AGENTS.md <= 4,096 B`.
-- [ ] `scripts/check_agent_rules.py` & `docs/implementation-artifacts/TECH-LEAD-REPORT-TEMPLATE.md`: Include `CLAUDE.md` in `discover_always_on_rule_files()`; expand bare `@AGENTS.md` includes while deduplicating resolved paths for Rule IDs and cumulative byte count; enforce cumulative always-on cap **`<= 20,480 B`**; emit a structured lint error on broken `GEMINI.md` symlinks; align `(3.5 KiB)` / `3.5 KB` / `3,584` labels to **`4,096 B` (`4.0 KiB`)**.
-- [ ] `scripts/lint_agent_governance.py`: Add `AGENTS.md` and `.github/workflows/ci.yml` to `_SCAN_ROOTS` (`L20-26`) and add **both `".yml"` and `".yaml"`** to `exts` in `_check_threshold_drift()` (`L145-150`).
-- [ ] `tests/unit/tooling/`: Extend `test_agent_token_report.py`, `test_agent_rules_and_fixture_index.py` (update `"3,584"` to `"4,096"` / `"4.0 KiB"` and add cumulative cap + `CLAUDE.md` `@AGENTS.md` + broken symlink tests), and `test_preflight_and_governance_lint.py` (add `.yml`/`.yaml` + `AGENTS.md` drift tests).
+- [x] `scripts/agent_check_lib/token_parser.py`: Restrict `agent_check\.py` in `TEST_CMD_RE` to `agent_check\.py\s+(?:static|impact|full|all|fuzz|budget|gate|e2e-shards)\b` (routing `search`/`preflight` to `shell_explore`) and add standalone governance/check scripts; add `(?:apps/web|packages/[^/]+)/dist/` to `R_READ_02_PATH_RE` while **retaining** `capabilities\.yaml$` and `(?:^|/)generated/`; expand `_matches(..., story=...)` head scan from `max_lines=5` to `max_lines=30` (supporting `.` / `-` story forms).
+- [x] `AGENTS.md`: Align `[R-READ-02]` (`L23`) by adding `capabilities.yaml` explicitly while keeping `AGENTS.md <= 4,096 B`.
+- [x] `scripts/check_agent_rules.py` & `docs/implementation-artifacts/TECH-LEAD-REPORT-TEMPLATE.md`: Include `CLAUDE.md` in `discover_always_on_rule_files()`; expand bare `@AGENTS.md` includes while deduplicating resolved paths for Rule IDs and cumulative byte count; enforce cumulative always-on cap **`<= 20,480 B`**; emit a structured lint error on broken `GEMINI.md` symlinks; align `(3.5 KiB)` / `3.5 KB` / `3,584` labels to **`4,096 B` (`4.0 KiB`)**.
+- [x] `scripts/lint_agent_governance.py`: Add `AGENTS.md` and `.github/workflows/ci.yml` to `_SCAN_ROOTS` (`L20-26`) and add **both `".yml"` and `".yaml"`** to `exts` in `_check_threshold_drift()` (`L145-150`).
+- [x] `tests/unit/tooling/`: Extend `test_agent_token_report.py`, `test_agent_rules_and_fixture_index.py` (update `"3,584"` to `"4,096"` / `"4.0 KiB"` and add cumulative cap + `CLAUDE.md` `@AGENTS.md` + broken symlink tests), and `test_preflight_and_governance_lint.py` (add `.yml`/`.yaml` + `AGENTS.md` drift tests).
 
 ### 2.4 Story 3 — Test Linter Completeness (E2E `.skip`/`.fixme`) & Consolidation Ratchet Cleanup (`<= 5` files)
 - [ ] `scripts/lint_tests_lib/anti_padding.py`: Detect `test.skip(`, `test.fixme(`, `describe.skip(`, and `describe.fixme(` across `apps/web/e2e/**/*.ts` (ignoring `^\s*//` comments and allowing calls whose same or immediately preceding line contains `TODO(<key>)` or `ACTION_ITEM-<id>`, with **no exemption** for `test.skip(testInfo.project.name !== ...)`).
@@ -173,7 +173,10 @@ Every bug described across Stories 1–4 of the Remediation Brief was **CONFIRME
   - Created: `scripts/agent_check_lib/tier1_risk.py` (`274` L), `scripts/agent_check_lib/gate_contracts.py` (`49` L), `tests/unit/tooling/test_scout_pack.py` (`67` L)
   - Modified: `scripts/agent_check_lib/coverage_gate.py` (`333` L), `scripts/scout_pack.py` (`343` L), `scripts/agent_check_lib/static_gates.py` (`203` L), `scripts/agent_check_lib/gate_runner.py` (`352` L), `docs/agent-playbooks/orchestrator.md` (`54` L), `AGENTS.md` (`37` L / `3,664` B), `tests/unit/tooling/test_deterministic_gate_runner.py` (`386` L), `tests/unit/tooling/test_runner_budgets_and_hardening.py` (`371` L)
   - Generated (`pnpm site:sync`): `docs/implementation-artifacts/tech-lead-reports/README.md`, `apps/web/src/generated/orciaSiteManifest.ts`, `docs/site-catalog/index.html`
-- *Stories 2–4: Pending fresh sequential conversations.*
+- **Story 2 (Completed — 8 story files + TLR + `pnpm site:sync` outputs)**:
+  - Modified: `scripts/agent_check_lib/token_parser.py` (`370` L), `AGENTS.md` (`37` L / `3,685` B), `scripts/check_agent_rules.py` (`226` L), `docs/implementation-artifacts/TECH-LEAD-REPORT-TEMPLATE.md` (`159` L), `scripts/lint_agent_governance.py` (`222` L), `tests/unit/tooling/test_agent_token_report.py` (`395` L), `tests/unit/tooling/test_agent_rules_and_fixture_index.py` (`256` L), `tests/unit/tooling/test_preflight_and_governance_lint.py` (`290` L)
+  - Generated (`pnpm site:sync`): `docs/product/capabilities-index.md`, `apps/web/src/generated/orciaSiteManifest.ts`, `docs/site-catalog/index.html`
+- *Stories 3–4: Pending fresh sequential conversations.*
 
 ### 3.2 Quantitative Metrics, Honest Coverage & Static Quality
 - **Story 1**:
@@ -182,23 +185,32 @@ Every bug described across Stories 1–4 of the Remediation Brief was **CONFIRME
   - Standalone `diff-cover` (`.agent_check/coverage.xml` across `tests/unit/tooling/` + `.agent_check/diff_cover.patch`): **`90%`** (`223` lines, `22` missing, `>= 80%`)
   - `scripts/lint_tests.py`: `PASS (0 strict violations)` | `ruff check/format --check`: `PASS` | `mypy --strict`: `PASS (0 issues across 6 source files)` | `check_agent_rules.py`: `PASS (AGENTS.md = 3,664 B <= 4,096 B)` | `lint_agent_governance.py`: `PASS (0 drift)` | GitNexus `detect-changes`: `PASS (8 files, 43 symbols, risk low)`
   - `agent_check.py budget`: Exited `1` (`98.28s`) solely on 1 **pre-existing unrelated** test in `tests/unit/test_e2e_reset_day0_guard.py:256` (`test_reset_day0_environment_reads_state_when_omitted` -> `TypeError` on `infra/scripts/e2e/reset_day0.py:249`, last modified in `3a83a5f5`; `0` Story 1 failures).
+- **Story 2**:
+  - `agent_check.py gate --profile post-worker`: `PASS 6/6`
+  - `agent_check.py gate --profile pre-merge --coverage-xml .agent_check/coverage.xml`: `PASS 17/17` (`.agent_check/coverage.xml` generated cleanly via `coverage run --parallel-mode --branch --source=scripts -m pytest -q --tb=short --no-cov tests/unit/tooling/` + `combine` + `xml`, after `agent_check.py full` exited `1` at `275.81s` solely on the pre-existing unrelated `tests/unit/test_e2e_reset_day0_guard.py:256` failure)
+  - Standalone `diff-cover`: **`89%`** across branch+worktree (`281` lines, `30` missing, `>= 80%`) and **`86%`** on Story 2 `HEAD` delta (`58` lines, `8` missing: `token_parser.py` `100%`, `lint_agent_governance.py` `100%`, `check_agent_rules.py` `84.6%`)
+  - `scripts/check_agent_rules.py`: `PASS (AGENTS.md=3685 B <= 4096 B, always-on=9080 B <= 20480 B)` | `scripts/lint_agent_governance.py`: `PASS (AGENTS.md=3685 B, 0 drift)` | `scripts/lint_tests.py`: `PASS (0 strict violations)` | `ruff check/format --check`: `PASS` | `mypy --strict`: `PASS (0 issues across 3 source files)` | `git diff --stat HEAD`: `8 files changed, 259 insertions(+), 34 deletions(-)` (worktree not separately indexed in GitNexus)
+  - `agent_check.py budget`: Exited `1` (`96.92s`) solely on the same **pre-existing unrelated** test in `tests/unit/test_e2e_reset_day0_guard.py:256` (`0` Story 2 failures).
 
 ### 3.3 Scoped AD-17 Verification & Test Delta
 - **Story 1 (`L1a` Python Unit — all other AD-17 layers `N/A`)**:
   - `tests/unit/tooling/test_scout_pack.py` (`Create`, `67` L, `0` mocks) + `test_deterministic_gate_runner.py` (`Extend`, `386` L) + `test_runner_budgets_and_hardening.py` (`Extend`, `371` L): `61 passed`, slowest call `0.13s` (`<= 1.0 s` cap).
   - Combined targeted Story 1 + adjacent tooling regression run (including `test_stage3_coverage_and_impact_recall.py`, `test_agent_check_runner_exec_and_gates.py`): `72 passed` (`0` failures).
   - Full `tests/unit/tooling/` suite: `187 passed` (`0` failures).
+- **Story 2 (`L1a` Python Unit — all other AD-17 layers `N/A`)**:
+  - `tests/unit/tooling/test_agent_token_report.py` (`Extend`, `395` L) + `test_agent_rules_and_fixture_index.py` (`Extend`, `256` L) + `test_preflight_and_governance_lint.py` (`Extend`, `290` L): `32 passed`, slowest call `0.25s` (`<= 1.0 s` cap).
+  - Full `tests/unit/tooling/` suite: `209 passed` (`0` failures).
 
 ### 3.4 Token, Test-Efficiency KPIs & Flake Log (`T-D9` / Epic 32 Instrumentation)
 *(Keep per-story telemetry isolated via dedicated per-story TLRs or distinct per-story closure rows so `--conv <id>` never mixes stories.)*
 
-| KPI | Baseline | Target | Measured (Pre-Impl) | Story 1 (`conv 19cb61fc`) |
-| :--- | :--- | :--- | :--- | :--- |
-| Billed input tokens / story | median 66.6 M | `<= 40 M` (-40%) | — | `13,786,857` (`119` turns across 1 root + 3 subagents; `91.1%` cache hit; `192,568` output) |
-| Test-related tokens / story | median 27.4 M | `<= 14 M` (-50%) | — | `5,021,420` (`36.4%` of billed input) |
-| Always-on rules bytes / truncation | `36,416 B` (`12,464 B` trunc.) | `AGENTS.md <= 4,096 B`, cumulative `<= 20,480 B`, `0` truncated | `9,022 B` unique live (`AGENTS.md` `3,627 B`, `CLAUDE.md` `956 B`, `bmad-model-routing.md` `4,439 B`) | `AGENTS.md` `3,664 B` (`+37 B`, `<= 4,096 B`), `0` `R-READ-02` / `generated/` full reads, `4.3%` (`8/186`) dup reads |
-| Test reuse ratio (extended vs new files) | Story-per-file sprawl | Prefer extending canonical matrices (`0` duplicate mirrors) | — | `2` extended (`test_deterministic_gate_runner.py`, `test_runner_budgets_and_hardening.py`) : `1` new (`test_scout_pack.py`) |
-| Added suite runtime (`L1a` / `L2`) & standalone containers | Fast `24m`, PG18 `>40m`, `57+` standalone | `L1a < 100ms`/test (`<= 1.0s` cap), `0` new standalone containers | — | `L1a` max `0.13s` (`<= 1.0 s`), `0` new standalone containers |
+| KPI | Baseline | Target | Measured (Pre-Impl) | Story 1 (`conv 19cb61fc`) | Story 2 (`conv d2c85274`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Billed input tokens / story | median 66.6 M | `<= 40 M` (-40%) | — | `13,786,857` (`119` turns across 1 root + 3 subagents; `91.1%` cache hit; `192,568` output) | `3,940,375` (`52` turns across 1 root + 1 subagent; `87.3%` cache hit; `62,699` output) |
+| Test-related tokens / story | median 27.4 M | `<= 14 M` (-50%) | — | `5,021,420` (`36.4%` of billed input) | `2,029,335` (`51.5%` of billed input) |
+| Always-on rules bytes / truncation | `36,416 B` (`12,464 B` trunc.) | `AGENTS.md <= 4,096 B`, cumulative `<= 20,480 B`, `0` truncated | `9,022 B` unique live (`AGENTS.md` `3,627 B`, `CLAUDE.md` `956 B`, `bmad-model-routing.md` `4,439 B`) | `AGENTS.md` `3,664 B` (`+37 B`, `<= 4,096 B`), `0` `R-READ-02` / `generated/` full reads, `4.3%` (`8/186`) dup reads | `AGENTS.md` `3,685 B` (`+21 B`, `<= 4,096 B`), cumulative `9,080 B` (`<= 20,480 B`), `0` `R-READ-02` / `generated/` full reads, `3.5%` (`1/29`) dup reads |
+| Test reuse ratio (extended vs new files) | Story-per-file sprawl | Prefer extending canonical matrices (`0` duplicate mirrors) | — | `2` extended (`test_deterministic_gate_runner.py`, `test_runner_budgets_and_hardening.py`) : `1` new (`test_scout_pack.py`) | `3` extended (`test_agent_token_report.py`, `test_agent_rules_and_fixture_index.py`, `test_preflight_and_governance_lint.py`) : `0` new |
+| Added suite runtime (`L1a` / `L2`) & standalone containers | Fast `24m`, PG18 `>40m`, `57+` standalone | `L1a < 100ms`/test (`<= 1.0s` cap), `0` new standalone containers | — | `L1a` max `0.13s` (`<= 1.0 s`), `0` new standalone containers | `L1a` max `0.25s` (`<= 1.0 s`), `0` new standalone containers |
 
 ### 3.5 Spec Change Log & Review Triage *(optional)*
 - **Spec changes (pre-freeze)**:
@@ -211,3 +223,4 @@ Every bug described across Stories 1–4 of the Remediation Brief was **CONFIRME
 - **Review findings**:
   - **Story 1 Pre-Impl Architect Review (`bmad-architect-worker`, `pro`, `0d2ef4e3`)**: `CHANGES_REQUIRED` (split `tier1_risk.py` leaf for `<= 400` L ceiling, move `pnpm site:sync` before `agent_check.py full`, create `gate_contracts.py` leaf + `pre-merge` parity + `merge_base != head_sha` / `HEAD~1` guards) -> resolved in `§2.2` -> **`APPROVED`**.
   - **Story 1 Post-Impl `T-D3` Architect Review (`bmad-architect-worker`, `pro`, `afe5fa99`)**: **`APPROVED`** (`0` blockers, `0` majors; 3 non-blocking minors noted: `test_scout_pack.py` covers 17 explicit patterns + structural iteration over all 30 `TIER1_DOMAIN_SPECS`, `build_gate_plan(..., profile="pre-merge")` writes `.agent_check/diff_cover.patch` in `.git` repos, and pre-existing no-op `.replace()` in `_extract_untracked_py_diff()`).
+  - **Story 2 `T-D3` Cadence**: Standard `hygiene` story; epic-level batch `pro` review deferred to Story 4 (`§1–§2` frozen/approved from Story 1).

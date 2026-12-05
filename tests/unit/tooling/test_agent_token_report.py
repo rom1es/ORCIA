@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 
 import pytest
+from scripts.agent_check_lib.token_parser import analyze_transcript
 from scripts.agent_token_report import main as report_main
 
 
@@ -299,3 +300,96 @@ def test_token_report_antigravity_planner_response_cache_read_and_multi_conv(
     assert data["output_tokens"] == 1200
     assert data["activity_breakdown"]["run_test_or_check"]["turns"] == 1
     assert data["activity_breakdown"]["read_src"]["turns"] == 1
+
+
+@pytest.mark.parametrize(
+    ("cmd", "expected_act"),
+    [
+        (".venv/bin/python scripts/agent_check.py search foo", "shell_explore"),
+        (".venv/bin/python scripts/agent_check.py preflight --story s.md", "shell_explore"),
+        (".venv/bin/python scripts/agent_check.py run -- ls -la", "shell_explore"),
+        (".venv/bin/python scripts/agent_check.py run -- pytest -q", "run_test_or_check"),
+        (".venv/bin/python scripts/agent_check.py gate --profile pre-merge", "run_test_or_check"),
+        (".venv/bin/python scripts/agent_check.py full", "run_test_or_check"),
+        (".venv/bin/python scripts/check_agent_rules.py", "run_test_or_check"),
+        (".venv/bin/python scripts/lint_agent_governance.py", "run_test_or_check"),
+        (".venv/bin/python scripts/check_implementation_docs.py", "run_test_or_check"),
+        (".venv/bin/python scripts/generate_test_fixture_index.py --check", "run_test_or_check"),
+        (".venv/bin/python scripts/export_openapi.py --check", "run_test_or_check"),
+        (".venv/bin/python scripts/generate_vitest_openapi_mocks.py --check", "run_test_or_check"),
+    ],
+)
+def test_token_parser_classifies_agent_check_subcommands_and_governance_scripts(
+    tmp_path: Path, cmd: str, expected_act: str
+) -> None:
+    path = tmp_path / "conv" / "transcript.jsonl"
+    _write_jsonl(
+        path,
+        [
+            {
+                "type": "PLANNER_RESPONSE",
+                "input_tokens": 100,
+                "cache_read_tokens": 0,
+                "output_tokens": 10,
+                "tool_calls": [{"name": "run_command", "arguments": {"CommandLine": cmd}}],
+            }
+        ],
+    )
+    stats = analyze_transcript(path)
+    assert stats.activity_turns[expected_act] == 1
+
+
+@pytest.mark.parametrize(
+    ("read_path", "expect_gen"),
+    [
+        ("apps/web/dist/index.js", 0),
+        ("packages/api-client/dist/index.js", 0),
+        ("docs/product/capabilities.yaml", 0),
+        ("apps/web/src/generated/x.ts", 1),
+    ],
+)
+def test_token_parser_counts_r_read_02_full_reads(
+    tmp_path: Path, read_path: str, expect_gen: int
+) -> None:
+    path = tmp_path / "conv" / "transcript.jsonl"
+    _write_jsonl(
+        path,
+        [
+            {
+                "type": "PLANNER_RESPONSE",
+                "input_tokens": 100,
+                "cache_read_tokens": 0,
+                "output_tokens": 10,
+                "tool_calls": [{"name": "read_file", "arguments": {"Path": read_path}}],
+            }
+        ],
+    )
+    stats = analyze_transcript(path)
+    assert stats.r_read_02_full_read_count == 1
+    assert stats.generated_full_read_count == expect_gen
+
+
+@pytest.mark.parametrize(("header_tag", "query_story"), [("33-2b", "33.2b"), ("33.2b", "33-2b")])
+def test_token_report_story_scan_checks_30_lines_and_normalizes_separators(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], header_tag: str, query_story: str
+) -> None:
+    tdir = tmp_path / "transcripts"
+    records: list[dict[str, object]] = [
+        {"type": "GENERIC", "content": f"pad-{i}"} for i in range(14)
+    ]
+    records.append(
+        {
+            "type": "PLANNER_RESPONSE",
+            "input_tokens": 250,
+            "cache_read_tokens": 0,
+            "output_tokens": 25,
+            "content": f"Story {header_tag} run",
+            "tool_calls": [],
+        }
+    )
+    _write_jsonl(tdir / "conv-a" / "transcript.jsonl", records)
+    rc = report_main(["--transcripts-dir", str(tdir), "--story", query_story, "--format", "json"])
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["conversations_matched"] == 1
+    assert payload["turns"] == 1

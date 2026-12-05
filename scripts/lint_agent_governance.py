@@ -18,6 +18,8 @@ from scripts.preflight_story_scope import expand_braces  # noqa: E402
 MAX_AGENTS_BYTES = 4096
 _EDIT_TOOLS = frozenset({"write_to_file", "replace_file_content", "multi_replace_file_content"})
 _SCAN_ROOTS = (
+    "AGENTS.md",
+    ".github/workflows/ci.yml",
     ".agents",
     "docs/agent-playbooks",
     "docs/implementation-artifacts/TECH-LEAD-REPORT-TEMPLATE.md",
@@ -142,7 +144,7 @@ def _check_playbooks(root: Path, agents_text: str, agents: dict[str, AgentDef]) 
 
 def _check_threshold_drift(root: Path) -> list[str]:
     errors: list[str] = []
-    exts = {".md", ".toml", ".py"}
+    exts = {".md", ".toml", ".py", ".yml", ".yaml"}
     for rel in _SCAN_ROOTS:
         t = root / rel
         paths = [t] if t.is_file() else sorted(t.rglob("*")) if t.is_dir() else []

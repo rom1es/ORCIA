@@ -10,8 +10,10 @@ from scripts.agent_check_lib.receipts import compute_worktree_digest
 from scripts.agent_check_lib.static_gates import build_static_gates
 from scripts.check_agent_rules import (
     MAX_AGENTS_CORE_BYTES,
+    MAX_ALWAYS_ON_TOTAL_BYTES,
     MAX_RULE_FILE_BYTES,
     RuleLintError,
+    discover_always_on_rule_files,
     expand_rule_includes,
     lint_agent_rules,
 )
@@ -61,7 +63,7 @@ def test_rules_lint_passes_valid_and_detects_oversize_includes_cycles_and_dupes(
         encoding="utf-8",
     )
     errors = lint_agent_rules(repo)
-    assert any("3,584" in e or "AGENTS.md" in e for e in errors)
+    assert any("4,096" in e and "4.0 KiB" in e and "AGENTS.md" in e for e in errors)
 
     # Always-on rule file > 20,480 B margin (< 24,000 B cap)
     (repo / "AGENTS.md").write_text("# Core\n- [R-CORE-01] Rule.\n", encoding="utf-8")
@@ -212,3 +214,43 @@ def test_static_gates_wires_rules_lint_and_fixture_index_and_receipts_hash_scrip
     (tmp_path / "scripts" / "check_agent_rules.py").write_text("# rules v2\n", encoding="utf-8")
     d2 = compute_worktree_digest(tmp_path, env_info, node_version="v22.0.0")
     assert d1 != d2
+
+
+def test_rules_lint_claude_dedup_cumulative_cap_and_broken_symlink(tmp_path: Path) -> None:
+    repo = _seed_rules_repo(tmp_path)
+    # Bare @AGENTS.md in CLAUDE.md + email must not collide; AGENTS.md counted once for IDs & bytes
+    (repo / "AGENTS.md").write_text(
+        "# Core\n- [R-CORE-01] Rule.\n" + ("a" * 2950) + "\n", encoding="utf-8"
+    )
+    (repo / "CLAUDE.md").write_text(
+        "@AGENTS.md\n# Claude\nContact dev@AGENTS.md\n- [R-CLAUDE-01] Ok.\n" + ("c" * 8900) + "\n",
+        encoding="utf-8",
+    )
+    (repo / ".agents" / "rules" / "extra.md").write_text(
+        "- [R-EXTRA-01] Ok.\n" + ("e" * 7950) + "\n", encoding="utf-8"
+    )
+    discovered_names = [p.name for p in discover_always_on_rule_files(repo)]
+    assert "CLAUDE.md" in discovered_names
+    # Unique sum ~19,950 B <= 20,480 B (un-deduped would be ~22,950 B)
+    assert lint_agent_rules(repo) == []
+
+    # Duplicate Rule ID in CLAUDE.md is still caught
+    (repo / "CLAUDE.md").write_text("@AGENTS.md\n- [R-CORE-01] Dupe.\n", encoding="utf-8")
+    assert any("R-CORE-01" in e and "CLAUDE.md" in e for e in lint_agent_rules(repo))
+
+    # Cumulative always-on size > MAX_ALWAYS_ON_TOTAL_BYTES (20,480 B) fails cleanly
+    (repo / "CLAUDE.md").write_text(
+        "@AGENTS.md\n- [R-CLAUDE-01] Big.\n" + ("c" * 10000) + "\n", encoding="utf-8"
+    )
+    assert any(
+        f"{MAX_ALWAYS_ON_TOTAL_BYTES:,}" in e or "cumulative" in e.lower()
+        for e in lint_agent_rules(repo)
+    )
+
+    # Broken GEMINI.md symlink emits structured error (never FileNotFoundError)
+    (repo / "CLAUDE.md").write_text("@AGENTS.md\n- [R-CLAUDE-01] Small.\n", encoding="utf-8")
+    (repo / ".agents" / "rules" / "extra.md").unlink()
+    (repo / "GEMINI.md").symlink_to("DOES_NOT_EXIST.md")
+    assert (repo / "GEMINI.md") in discover_always_on_rule_files(repo)
+    errs = lint_agent_rules(repo)
+    assert any("GEMINI.md" in e and "symlink" in e.lower() for e in errs)

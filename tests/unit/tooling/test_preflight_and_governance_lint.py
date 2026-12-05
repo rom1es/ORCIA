@@ -268,3 +268,23 @@ def test_governance_lint_passes_real_repo_and_flags_drift_fixtures(
     esc_errs = lint_agent_governance(repo)
     assert any("docs-only agent 'bmad-architect-worker'" in err for err in esc_errs)
     assert any("unknown agent 'bmad-ghost-worker'" in err for err in esc_errs)
+
+
+@pytest.mark.parametrize(
+    ("rel_path", "bad_line"),
+    [
+        ("AGENTS.md", "- [R-CORE-02] Enforce `--fail-under=85`.\n"),
+        (".github/workflows/ci.yml", "      - run: diff-cover coverage.xml --fail-under=85\n"),
+        (".agents/threshold.yaml", "fail_under: --fail-under=85\n"),
+    ],
+)
+def test_governance_lint_flags_threshold_drift_in_agents_yml_and_yaml(
+    tmp_path: Path, rel_path: str, bad_line: str
+) -> None:
+    repo = _seed_clean_governance_repo(tmp_path)
+    target = repo / rel_path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    base = target.read_text(encoding="utf-8") if target.is_file() else ""
+    target.write_text(base + bad_line, encoding="utf-8")
+    errs = lint_agent_governance(repo)
+    assert any(rel_path in err and "85%" in err for err in errs)

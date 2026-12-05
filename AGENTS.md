@@ -20,7 +20,7 @@ Hybrid TS (pnpm/Turborepo, Vite/TanStack Router, React, Tailwind) + Python (uv: 
 ## Read Discipline
 
 - **[R-READ-01]** Read by symbol or bounded lines (`<=150` L if `>200` L); never re-read unchanged context.
-- **[R-READ-02]** Never full-read `apps/web/dist/`, `packages/api-client/src/generated/`, `openapi.json`, lockfiles, `epics.md`, `architecture.md`, `docs/testing-strategy.md`, `tech-lead-reports/README.md`, or `docs/implementation-artifacts/archive/sprint-status-epics-01-32-archive.yaml`.
+- **[R-READ-02]** Never full-read `apps/web/dist/`, `packages/api-client/src/generated/`, `openapi.json`, lockfiles, `capabilities.yaml`, `epics.md`, `architecture.md`, `docs/testing-strategy.md`, `tech-lead-reports/README.md`, or `docs/implementation-artifacts/archive/sprint-status-epics-01-32-archive.yaml`.
 - **[R-READ-03]** Check `tests/README.md` before searching `tests/`.
 - **[R-READ-04]** On edited files, `grep -n` + bounded read target symbols before editing.
 

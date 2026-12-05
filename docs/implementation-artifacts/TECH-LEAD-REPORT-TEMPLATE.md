@@ -144,7 +144,7 @@ review_loop_iteration: 0
 | :--------------------------------------------------------- | :---------------------------------------- | :---------------------------------------------------------------- | :-------------------- |
 | Billed input tokens / story                                | median 66.6 M                             | `<= 40 M` (-40%)                                                  | —                     |
 | Test-related tokens / story                                | median 27.4 M                             | `<= 14 M` (-50%)                                                  | —                     |
-| Always-on rules bytes / truncation                         | `36,416 B` (`12,464 B` trunc.)            | `AGENTS.md <= 3.5 KB`, `0` truncated                              | —                     |
+| Always-on rules bytes / truncation                         | `36,416 B` (`12,464 B` trunc.)            | `AGENTS.md <= 4,096 B` (`4.0 KiB`), cumulative `<= 20,480 B`, `0` truncated | —                     |
 | Test reuse ratio (extended vs new files)                   | Story-per-file sprawl                     | Prefer extending canonical matrices (`0` duplicate mirrors)       | —                     |
 | Added suite runtime (`L1a` / `L2`) & standalone containers | Fast `24m`, PG18 `>40m`, `57+` standalone | `L1a < 100ms`/test (`<= 1.0s` cap), `0` new standalone containers | —                     |
 
