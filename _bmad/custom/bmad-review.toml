@@ -11,13 +11,13 @@ instruction = ""
 
 [[workflow.lenses]]
 code = "edge-case-hunter"
-name = "Edge-Case Hunter (pro)"
+name = "Edge-Case Hunter (flash)"
 applies_to = "any"
 when = "Content with behavior to trace: code, diffs, and the tickets, plans, and requirements that define behavior. Skip for prose documents with no behavioral surface."
 instruction = """
-Launch `invoke_subagent` with `TypeName="research"` and `Model="pro"`:
+Launch `invoke_subagent` with `TypeName="research"` and `Model="flash"`:
 
-Load `{skill-root}/references/lens-edge-case-hunter.md` and follow it against the target content (or workspace-local filtered diff staged in `.agent_check/tmp/`). Inspection only; return findings only.
+Load `{skill-root}/references/lens-edge-case-hunter.md` and follow it against the target content (or workspace-local filtered diff staged in `.agent_check/tmp/`). Inspection only; return findings only. Hard ceiling <= 20 turns; batch independent reads and return compact findings immediately.
 """
 
 [[workflow.lenses]]
@@ -28,5 +28,5 @@ when = "Reviewed inside a repo where tests can be searched and read."
 instruction = """
 Launch `invoke_subagent` with `TypeName="research"` and `Model="flash"`:
 
-Load `{skill-root}/references/lens-verification-gap.md` and follow it against the target code (or workspace-local filtered diff staged in `.agent_check/tmp/`). Inspection only; return findings only.
+Load `{skill-root}/references/lens-verification-gap.md` and follow it against the target code (or workspace-local filtered diff staged in `.agent_check/tmp/`). Inspection only; return findings only. Hard ceiling <= 20 turns; batch independent reads and return compact findings immediately.
 """

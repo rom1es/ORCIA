@@ -10,6 +10,7 @@ activation_steps_append = [
   "Phase 0 Intent Lock: Write `.agent_check/story_intent.md` (<500 tokens, strictly read-only for workers). Ensure `<leaf-stem>-plan.md` includes `### AD-17 Test Delta` inside `## Verification`.",
   "T-D3 Upgrade Rule: Upgrade `review` from `quick` to `thorough` if plan `risk == \"high\"`, `scout_pack.py` flags any `TIER1_DOMAIN_SPECS` module, the diff touches security/spine boundaries or `Consolidate/Delete`, or this is the final story of an epic.",
   "Step 3 Gate Hook: Immediately after `implementation_handoff` returns, run `.venv/bin/python scripts/agent_check.py gate --profile post-worker` (0 tokens). Repair failures sequentially with stateless `TypeName=\"self\", Model=\"flash\"` (1 attempt/call) + `--profile post-fixer` within max_consecutive_failures=2 / max_fixer_calls_per_story=3.",
+  "Q-08 Checkpoint 1 Rotation: On any route=\"full\" or multi-lot story (planning context > 3k tokens), explicitly recommend \"Approve and stop\" (NOT \"Approve and continue\") at Checkpoint 1 so execution resumes in a fresh conversation without carrying planning history across the Plan -> Execute model switch.",
 ]
 
 implementation_handoff = """
@@ -17,7 +18,7 @@ Launch `invoke_subagent` with `TypeName="self"` and `Model="flash"` (zero prior 
 
 > Read `{plan_file}` and `.agent_check/story_intent.md` (strictly read-only). Load every file in frontmatter `context:` plus the relevant layer playbook (`docs/agent-playbooks/layers/backend.md` or `frontend.md`).
 >
-> Stay strictly within your assigned lot (`<= 12` files, `<= 50` turns) and the scoped `### AD-17 Test Delta`. Do not invoke `bmad-build*` or `bmad-agent-dev`. Use `.venv/bin/python scripts/agent_check.py impact --files ...` for targeted checks.
+> Stay strictly within your assigned lot (`<= 12` files, `<= 50` turns) and the scoped `### AD-17 Test Delta`. Do not invoke `bmad-build*` or `bmad-agent-dev`. Use `.venv/bin/python scripts/agent_check.py impact --files ...` for targeted checks. Batch independent file reads in a single turn and never re-read an unchanged file or line range already in context (target duplicate_read_rate < 5%).
 >
 > Return modified paths, exact commands run, and any incomplete items. Never claim PASS if a check failed.
 """
@@ -41,7 +42,7 @@ instruction = """
 Launch `invoke_subagent` with `TypeName="research"` and `Model="flash"`:
 
 Read `{plan_file}`, `AGENTS.md`, touched layer playbooks (`docs/agent-playbooks/layers/backend.md` or `frontend.md`), and the filtered unified diff staged in `.agent_check/tmp/` at `{diff_file}`.
-Report unmet ACs/invariants, broken ORCIA rules (`R-CORE-*`), and concrete bugs (location, bad outcome, code evidence). Inspection only; return Markdown findings list only.
+Report unmet ACs/invariants, broken ORCIA rules (`R-CORE-*`), and concrete bugs (location, bad outcome, code evidence). Inspection only; return Markdown findings list only. Hard ceiling <= 15 turns; batch independent reads and return compact findings immediately.
 """
 
 [[workflow.thorough_lenses]]
@@ -56,16 +57,16 @@ instruction = """
 Launch `invoke_subagent` with `TypeName="research"` and `Model="pro"`:
 
 Read `{plan_file}`, `docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24/ARCHITECTURE-SPINE.md` (relevant ADs), and the filtered unified diff staged in `.agent_check/tmp/` at `{diff_file}`.
-Audit hexagonal DAG (`orcia_kernel <- orcia_core <- orcia_connectors <- orcia_api/orcia_worker`), tenant/RBAC guards, SSRF/LLM safety, SQL/migration reversibility, and `Consolidate/Delete` safety. Inspection only; return findings only.
+Audit hexagonal DAG (`orcia_kernel <- orcia_core <- orcia_connectors <- orcia_api/orcia_worker`), tenant/RBAC guards, SSRF/LLM safety, SQL/migration reversibility, and `Consolidate/Delete` safety. Inspection only; return findings only. Hard ceiling <= 20 turns; batch independent reads and return compact findings immediately.
 """
 
 [[workflow.thorough_lenses]]
 id = "edge-case-hunter"
-name = "Edge Case Hunter (pro)"
+name = "Edge Case Hunter (flash)"
 instruction = """
-Launch `invoke_subagent` with `TypeName="research"` and `Model="pro"`:
+Launch `invoke_subagent` with `TypeName="research"` and `Model="flash"`:
 
-Read `{skill-root}/review-prompts/edge-case-hunter.md`, leave `{claims_file}` (staged in `.agent_check/tmp/`) unread until instructed, and inspect `{diff_file}` (staged in `.agent_check/tmp/`). Inspection only; return Markdown findings only.
+Read `{skill-root}/review-prompts/edge-case-hunter.md`, leave `{claims_file}` (staged in `.agent_check/tmp/`) unread until instructed, and inspect `{diff_file}` (staged in `.agent_check/tmp/`). Inspection only; return Markdown findings only. Hard ceiling <= 20 turns; batch independent reads and return compact findings immediately.
 """
 
 [[workflow.thorough_lenses]]
@@ -74,7 +75,7 @@ name = "Verification Gap Reviewer (flash)"
 instruction = """
 Launch `invoke_subagent` with `TypeName="research"` and `Model="flash"`:
 
-Read `{skill-root}/review-prompts/verification-gap.md`, inspect `{verbatim_intent}` and `{diff_file}` (staged in `.agent_check/tmp/`). Focus on semantic AC-to-test and Alembic SQL-catalog gaps (do not duplicate deterministic `lint_tests.py` checks). Inspection only.
+Read `{skill-root}/review-prompts/verification-gap.md`, inspect `{verbatim_intent}` and `{diff_file}` (staged in `.agent_check/tmp/`). Focus on semantic AC-to-test and Alembic SQL-catalog gaps (do not duplicate deterministic `lint_tests.py` checks). Inspection only. Hard ceiling <= 20 turns; batch independent reads and return compact findings immediately.
 """
 
 [[workflow.thorough_lenses]]

@@ -62,3 +62,13 @@ activation_steps_append = [
   "Stage {diff_file} and {claims_file} inside {project-root}/.agent_check/tmp/ (create directory if needed; never use system /tmp/) so sandboxed TypeName=\"research\" subagents can read them. Exclude generated and lockfile noise via pathspecs: `:(exclude)packages/api-client/src/generated` `:(exclude)packages/api-client/openapi.json` `:(exclude)pnpm-lock.yaml` `:(exclude)uv.lock` `:(exclude)apps/web/dist`.",
   "Enforce Q-02: treat review_loop_iteration > 2 (same root cause) as an immediate HALT condition overriding step-04-review.md's default ceiling of 5.",
 ]
+
+[[rules]]
+id = "orcia-q08-checkpoint1-rotation"
+match = "bmad-build"
+surface = "workflow"
+
+[rules.workflow]
+persistent_facts = [
+  "Q-08 Checkpoint 1 Rotation: On any route=\"full\" or multi-lot story (planning context > 3k tokens), explicitly recommend \"Approve and stop\" (NOT \"Approve and continue\") at Checkpoint 1 so execution resumes in a fresh conversation without carrying planning history across the Plan -> Execute model switch.",
+]

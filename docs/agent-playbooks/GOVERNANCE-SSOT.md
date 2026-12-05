@@ -18,16 +18,24 @@ Canonical parameter authority for AD-17 quality targets, model routing, review c
 | Role / Agent | Tier & Mode | Ceiling | Scope Boundary |
 | :--- | :--- | :--- | :--- |
 | Parent Orchestrator | Coordinator | `<= 45` turns | Rotate to fresh conversation at `> 45` turns; zero direct edits under `apps/`/`packages/`/`tests/` or debug loops (`R-ROUTE-01`, `R-ROUTE-06`). |
-| `bmad-dev-worker` | `flash` (edit) | `<= 50` turns, `<= 12` files/lot | Implements assigned lot & scoped TLR `§2.5` Test Delta only (`R-ROUTE-02`). |
+| `bmad-dev-worker` | `flash` (edit) | `<= 50` turns, `<= 12` files/lot | Implements assigned lot & scoped TLR `§2.5` Test Delta only (`R-ROUTE-02`); batch independent reads (`duplicate_read_rate < 5%`). |
 | `bmad-architect-worker` | `pro` (docs-only) | `<= 20` turns | Edits `docs/` and `_bmad/` only; zero source/test edits and zero `run_command` (`R-ARCH-01`). |
 | `bmad-scout` | `flash` (read-only) | `<= 10` turns | Dispatched only after `scripts/scout_pack.py` when call-graph or prototype ambiguity remains (`R-ROUTE-02`). |
 | `bmad-fixer-worker` | `flash` (stateless edit) | `1` focused attempt / call | Sequential (`1` active at a time); executes 1 attempt from minimal digest and returns structured status. |
 
 ## 3. Review Cadence (`T-D3`) & Deterministic Gates
 
-- **Per-Story `pro` Review**: Required for Tier-1, security-heavy, architecture-boundary, or `Consolidate/Delete` stories (`bmad-architect-worker` pre-impl TLR gate + post-impl filtered `git diff`).
-- **Epic-Level `pro` Batch Review**: Standard stories skip per-story post-impl `pro` review and are reviewed as an epic batch at the final story (`1..N-1` + final diff).
+- **Per-Story `thorough` Review**: Required for Tier-1, security-heavy, architecture-boundary, or `Consolidate/Delete` stories (`arch-orcia` (`pro`, sole `pro` lens) + `edge-case-hunter` (`flash`) + `verification-gap` (`flash`) on filtered `git diff`; `bmad-code-review` also runs `intent-alignment` (`flash`)).
+- **Standard-Story `quick` & Epic-Level Batch Review**: Standard stories run `quick` (`flash`) per story and receive a `thorough` epic batch review at the final story (`1..N-1` + final diff).
 - **Deterministic Zero-Trust Gate (Every Story)**: `scripts/agent_check.py gate --profile <post-worker|post-fixer|pre-merge>` replaces the retired LLM verifier.
+
+| Review Lens | Tier | Turn Ceiling | Scope |
+| :--- | :--- | :--- | :--- |
+| `arch-orcia` | `pro` (sole `pro` lens) | `<= 20` turns | Architecture DAG, tenant/RBAC, SSRF/LLM, SQL/migration & `Consolidate/Delete` safety. |
+| `edge-case-hunter` | `flash` | `<= 20` turns | Behavioral edge cases against staged filtered diff (batch reads, compact findings). |
+| `verification-gap` | `flash` | `<= 20` turns | Semantic AC-to-test and Alembic SQL-catalog gaps against staged filtered diff. |
+| `quick` | `flash` | `<= 15` turns | Unmet ACs, `R-CORE-*` violations, and concrete bugs in standard-story review. |
+| `intent-alignment` | `flash` | `<= 15` turns | Verbatim-intent vs. diff surface alignment (`bmad-code-review` only). |
 
 ## 4. Artifact Ownership, Retry & Escalation (`R-ROUTE-03`)
 
@@ -39,6 +47,6 @@ Canonical parameter authority for AD-17 quality targets, model routing, review c
 
 ## 5. KV-Cache Phase-Boundary Session Rotation (Q-08)
 
-- **Checkpoint 1 Rotation (`Approve and stop`)**: Always rotate to a fresh session at Checkpoint 1 whenever planning context exceeds ~3k tokens (`W_plan > 3k`, `N_seuil = 1`, since `Plan -> Execute` resets KV-cache to `0%`).
+- **Checkpoint 1 Rotation (`Approve and stop`)**: On any `route="full"` or multi-lot story (`W_plan > 3k` tokens, `N_seuil = 1`, since `Plan -> Execute` resets KV-cache to `0%`), explicitly recommend `"Approve and stop"` (NOT `"Approve and continue"`) at Checkpoint 1 so execution resumes in a fresh conversation without carrying planning history across the `Plan -> Execute` model switch.
 - **Warm Execution Cache**: Do NOT rotate mid-execution for stories `<= 25` turns (stay in the warm execution cache; hard coordinator ceiling remains `<= 45` turns).
 - **Story/Wave Boundaries**: Close and start a fresh conversation between individual stories, multi-lot waves, and after idle gaps. Rely on disk handoffs (TLR, `.agent_check/story_intent.md`, `.agent_check/scout_pack.md`, review reports) rather than stale conversation context.
