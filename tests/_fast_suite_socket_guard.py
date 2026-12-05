@@ -2,11 +2,24 @@
 
 from __future__ import annotations
 
+import os
 import socket
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping, MutableMapping
 from collections.abc import Set as AbstractSet
 from contextlib import contextmanager
 from typing import Any
+
+FAST_SUITE_NEUTRALIZED_ENV_FILE: str = "/nonexistent/.env"
+FAST_SUITE_NEUTRALIZED_INFRA_ENV_VARS: tuple[str, ...] = (
+    "REDIS_URL",
+    "REDIS_HOST",
+    "REDIS_PORT",
+    "REDIS_DB",
+    "DATABASE_URL",
+    "ORCIA_SEAWEEDFS_ENDPOINT_URL",
+    "SEAWEEDFS_ENDPOINT_URL",
+    "S3_ENDPOINT_URL",
+)
 
 BLOCKED_INFRA_PORTS: frozenset[int] = frozenset(
     {
@@ -34,6 +47,53 @@ def is_fast_suite_guarded(node_path: str, marker_names: AbstractSet[str]) -> boo
     if norm.startswith("tests/integration/") or "/tests/integration/" in f"/{norm}":
         return False
     return not (marker_names & EXEMPT_MARKERS)
+
+
+def neutralize_fast_suite_infra_env(
+    environ: MutableMapping[str, str] | None = None,
+    *,
+    neutralize_env_file: bool = True,
+) -> dict[str, str | None]:
+    """Set infra env vars to `""` so `load_dotenv(override=False)` cannot inject `.env` values."""
+    target: MutableMapping[str, str] = os.environ if environ is None else environ
+    previous: dict[str, str | None] = {}
+    for var in FAST_SUITE_NEUTRALIZED_INFRA_ENV_VARS:
+        previous[var] = target.get(var)
+        target[var] = ""
+    if neutralize_env_file:
+        previous["ORCIA_ENV_FILE"] = target.get("ORCIA_ENV_FILE")
+        target["ORCIA_ENV_FILE"] = FAST_SUITE_NEUTRALIZED_ENV_FILE
+    return previous
+
+
+def restore_fast_suite_infra_env(
+    snapshot: Mapping[str, str | None],
+    environ: MutableMapping[str, str] | None = None,
+) -> None:
+    """Restore environment keys from a snapshot captured by `neutralize_fast_suite_infra_env`."""
+    target: MutableMapping[str, str] = os.environ if environ is None else environ
+    for var, value in snapshot.items():
+        if value is None:
+            target.pop(var, None)
+        else:
+            target[var] = value
+
+
+@contextmanager
+def fast_suite_infra_env_guard(
+    environ: MutableMapping[str, str] | None = None,
+    *,
+    neutralize_env_file: bool = True,
+) -> Iterator[None]:
+    """Neutralize `.env`/shell infra variables for fast-suite scope and restore on exit."""
+    snapshot = neutralize_fast_suite_infra_env(
+        environ,
+        neutralize_env_file=neutralize_env_file,
+    )
+    try:
+        yield
+    finally:
+        restore_fast_suite_infra_env(snapshot, environ)
 
 
 def _extract_host_port(address: Any) -> tuple[str, int] | None:

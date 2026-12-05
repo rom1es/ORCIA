@@ -150,7 +150,8 @@ def run_stage_full(
     digest = compute_worktree_digest(root, env_info)
     patch_path = root / ".agent_check" / "diff_cover.patch"
     has_py_changes = build_diff_cover_patch(root, out_path=patch_path, base_rev=base_rev)
-    coverage_xml_exists = (root / ".agent_check" / "coverage.xml").is_file()
+    coverage_xml_path = root / ".agent_check" / "coverage.xml"
+    coverage_xml_exists = coverage_xml_path.is_file()
     can_skip_unit = (
         not no_skip
         and not base_rev
@@ -183,6 +184,7 @@ def run_stage_full(
             )  # fmt: skip
             print(msg)
             if rc != 0:
+                coverage_xml_path.unlink(missing_ok=True)
                 return rc
 
         esc_env = cov_env if not can_skip_unit else None
@@ -194,6 +196,7 @@ def run_stage_full(
         )  # fmt: skip
         print(msg2)
         if rc2 != 0:
+            coverage_xml_path.unlink(missing_ok=True)
             return rc2
 
         if impacted_pg18:
@@ -214,6 +217,7 @@ def run_stage_full(
                 )  # fmt: skip
                 print(msg_pg)
                 if rc_pg != 0:
+                    coverage_xml_path.unlink(missing_ok=True)
                     return rc_pg
                 write_receipt(root, "full-pg18", digest, summary=f"{len(impacted_pg18)} pg18")
 

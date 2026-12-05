@@ -9,6 +9,7 @@ from typing import TYPE_CHECKING, Any
 
 import pytest
 from tests._fast_suite_socket_guard import (
+    fast_suite_infra_env_guard,
     fast_suite_socket_guard,
     is_fast_suite_guarded,
 )
@@ -22,16 +23,31 @@ if os.environ.get("ORCIA_SQL_ECHO", "").strip().lower() not in {"1", "true", "ye
         logging.getLogger(_sql_logger_name).setLevel(logging.WARNING)
 
 
+@pytest.fixture(scope="module", autouse=True)
+def _enforce_fast_suite_module_env_hermeticity(
+    request: pytest.FixtureRequest,
+) -> Iterator[None]:
+    """Neutralize `.env` / shell infra vars for module-scoped fast-suite fixtures."""
+    if not is_fast_suite_guarded(str(request.path), set()):
+        yield
+        return
+    with fast_suite_infra_env_guard():
+        yield
+
+
 @pytest.fixture(autouse=True)
 def _enforce_fast_suite_socket_hermeticity(request: pytest.FixtureRequest) -> Iterator[None]:
-    """Block outbound and infra TCP sockets during fast-suite pytest runs."""
+    """Block outbound/infra TCP sockets and neutralize infra env during fast-suite pytest runs."""
     marker_names = {m.name for m in request.node.iter_markers()}
     if not is_fast_suite_guarded(str(request.node.path), marker_names):
         yield
         return
-    with fast_suite_socket_guard(
-        nodeid=request.node.nodeid,
-        allow_local_socket="allow_local_socket" in marker_names,
+    with (
+        fast_suite_infra_env_guard(),
+        fast_suite_socket_guard(
+            nodeid=request.node.nodeid,
+            allow_local_socket="allow_local_socket" in marker_names,
+        ),
     ):
         yield
 
@@ -46,9 +62,10 @@ def shared_readonly_fastapi_app() -> FastAPI:
     mp.delenv("DATABASE_URL", raising=False)
     mp.delenv("ORCIA_ENABLE_PG_SESSION_MAKER", raising=False)
     try:
-        app = create_app()
-        app.openapi()
-        return app
+        with fast_suite_infra_env_guard():
+            app = create_app()
+            app.openapi()
+            return app
     finally:
         mp.undo()
 

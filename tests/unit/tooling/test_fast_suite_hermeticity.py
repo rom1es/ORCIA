@@ -4,19 +4,26 @@ from __future__ import annotations
 
 import asyncio
 import hashlib
+import os
 import socket
 import uuid
+from pathlib import Path
 from typing import Any
 
+import dotenv
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests._fast_suite_socket_guard import (
+    FAST_SUITE_NEUTRALIZED_ENV_FILE,
+    FAST_SUITE_NEUTRALIZED_INFRA_ENV_VARS,
     FastSuiteNetworkBlockedError,
+    fast_suite_infra_env_guard,
     fast_suite_socket_guard,
     is_fast_suite_guarded,
 )
 
+from orcia_api.dependencies._core_providers import should_auto_init_infra
 from orcia_api.dependencies.core_and_lifespan import initialize_app_services
 from orcia_api.main import create_app
 from orcia_core.bootstrap._internal.sql_datasource_freshness import (
@@ -24,6 +31,7 @@ from orcia_core.bootstrap._internal.sql_datasource_freshness import (
     record_webhook_delivery_and_outbox,
     update_datasource_freshness_state,
 )
+from orcia_core.config import load_orcia_env
 from orcia_core.permissions import OrgUnitNode, UserIdentity, WorkspaceEntity
 
 
@@ -188,3 +196,57 @@ def test_datasource_webhooks_do_not_initialize_db_engine_without_pg_config(
         assert payload["results"] == []
 
     assert getattr(app.state, "db_engine", None) is None
+
+
+def test_fast_suite_neutralizes_dotenv_infra_vars_and_preserves_monkeypatch(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Fast-suite neutralizes `.env` infra vars while keeping `monkeypatch.setenv` working."""
+    for var in FAST_SUITE_NEUTRALIZED_INFRA_ENV_VARS:
+        assert os.environ.get(var) == ""
+
+    dot_env = tmp_path / ".env"
+    dot_env.write_text(
+        "REDIS_HOST=127.0.0.1\n"
+        "REDIS_PORT=6380\n"
+        "REDIS_DB=0\n"
+        "REDIS_URL=redis://127.0.0.1:6380/0\n"
+        "DATABASE_URL=postgresql+asyncpg://orcia:orcia_dev_secret"  # pragma: allowlist secret
+        "@127.0.0.1:5433/orcia\n"
+        "SEAWEEDFS_ENDPOINT_URL=http://127.0.0.1:8333\n",
+        encoding="utf-8",
+    )
+    dotenv.load_dotenv(dotenv_path=dot_env, override=False)
+    load_orcia_env(env_file=dot_env, override=False)
+
+    for var in (
+        "REDIS_URL",
+        "REDIS_HOST",
+        "REDIS_PORT",
+        "REDIS_DB",
+        "DATABASE_URL",
+        "SEAWEEDFS_ENDPOINT_URL",
+    ):
+        assert os.environ.get(var) == ""
+    assert should_auto_init_infra("REDIS_URL") is False
+    assert should_auto_init_infra("DATABASE_URL") is False
+
+    monkeypatch.setenv("REDIS_URL", "redis://127.0.0.1:49322/0")
+    assert os.environ.get("REDIS_URL") == "redis://127.0.0.1:49322/0"
+    assert should_auto_init_infra("REDIS_URL") is True
+
+    sim_env = {
+        "REDIS_URL": "redis://127.0.0.1:6380/0",
+        "REDIS_HOST": "127.0.0.1",
+        "REDIS_PORT": "6380",
+    }
+    with fast_suite_infra_env_guard(sim_env):
+        assert sim_env["ORCIA_ENV_FILE"] == FAST_SUITE_NEUTRALIZED_ENV_FILE
+        for var in FAST_SUITE_NEUTRALIZED_INFRA_ENV_VARS:
+            assert sim_env[var] == ""
+    assert sim_env == {
+        "REDIS_URL": "redis://127.0.0.1:6380/0",
+        "REDIS_HOST": "127.0.0.1",
+        "REDIS_PORT": "6380",
+    }

@@ -7,8 +7,14 @@ from collections.abc import Iterator
 from typing import Any
 
 import pytest
-from fastapi import FastAPI
-from tests.unit.fakes.test_app_helpers import (
+from tests._fast_suite_socket_guard import neutralize_fast_suite_infra_env
+
+# Neutralize `.env` / shell infra vars before importing `orcia_api.main` or `orcia_worker.broker`
+# (many unit modules trigger `load_orcia_env()` at import time).
+neutralize_fast_suite_infra_env()
+
+from fastapi import FastAPI  # noqa: E402
+from tests.unit.fakes.test_app_helpers import (  # noqa: E402
     RepoSourceIndex,
     create_seeded_test_app,
     get_repo_source_index,

@@ -130,3 +130,36 @@ def test_stage_full_runs_unit_esc_vitest_docs_and_site_check_and_skips_unit_vite
         # Non-skippable evals+security+contract and docs/site still execute
         assert any("tests/evals" in c for c in cmds)
         assert any("site:check" in c for c in cmds)
+
+
+def test_stage_full_removes_coverage_xml_on_full_unit_and_pytest_failure(tmp_path: Path) -> None:
+    """Remove `.agent_check/coverage.xml` fail-closed whenever Stage 3 pytest fails."""
+    repo = _make_fake_repo(tmp_path)
+    env_info = _fake_env(repo)
+    cov_xml = repo / ".agent_check" / "coverage.xml"
+    cov_xml.parent.mkdir(parents=True, exist_ok=True)
+    cov_xml.write_text("<coverage/>\n", encoding="utf-8")
+
+    def failing_unit(*_args: object, **_kwargs: object) -> tuple[int, str]:
+        cov_xml.write_text("<coverage partial='1'/>\n", encoding="utf-8")
+        return 1, "FAIL [full-unit]: 1 failed"
+
+    with patch("scripts.agent_check_lib.stages.run_pytest_suite", side_effect=failing_unit):
+        rc_unit = run_stage_full(env_info, no_skip=True)
+    assert rc_unit == 1
+    assert not cov_xml.exists()
+
+    cov_xml.write_text("<coverage/>\n", encoding="utf-8")
+    with (
+        patch(
+            "scripts.agent_check_lib.stages.resolve_impacted_pg18_tests",
+            return_value=["tests/integration/api/test_pg.py"],
+        ),
+        patch(
+            "scripts.agent_check_lib.stages.run_pytest_suite",
+            side_effect=[(0, "PASS unit"), (0, "PASS esc"), (1, "FAIL pg18")],
+        ),
+    ):
+        rc_pg = run_stage_full(env_info, no_skip=True)
+    assert rc_pg == 1
+    assert not cov_xml.exists()
