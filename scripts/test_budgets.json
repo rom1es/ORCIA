@@ -66,6 +66,7 @@
     "tests.unit.test_story_25_3_cockpit_zero_demo_run::test_blackboard_endpoint_exposes_real_pending_arbitrations_and_human_anchors",
     "tests.unit.test_story_25_3_cockpit_zero_demo_run::test_build_default_orchestration_setup_service_starts_with_zero_runs",
     "tests.unit.test_story_25_5_assistant_without_embedding_and_datasource_guard::test_live_assistant_rejects_422_when_zero_active_chat_model_even_if_embedding_exists",
+    "tests.unit.test_story_26_10_epic_26_closure_ast_and_routes_audit::test_every_assistant_route_has_auth_scope_and_observer_guards",
     "tests.unit.test_story_26_10_epic_26_closure_ast_and_routes_audit::test_zero_legacy_routes_zero_require_rag_and_zero_story26_overrides",
     "tests.unit.test_story_26_10_epic_26_closure_ast_and_routes_audit::test_zero_testclient_or_blocking_sync_io_in_src_and_assistant_core",
     "tests.unit.test_story_26_10_epic_26_closure_ast_and_routes_audit::test_zero_uncalled_assistant_routes_and_mcp_ask_exposure",
