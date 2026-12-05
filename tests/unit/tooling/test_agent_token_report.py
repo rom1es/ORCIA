@@ -292,6 +292,7 @@ def test_token_report_antigravity_planner_response_cache_read_and_multi_conv(
     assert rc == 0
     data = json.loads(capsys.readouterr().out)
     assert data["conversations_matched"] == 2
+    assert data["matched_conv_ids"] == ["aaaa1111-conv", "bbbb2222-conv"]
     assert data["turns"] == 2
     assert data["fresh_input_tokens"] == 25000
     assert data["cached_input_tokens"] == 325000
@@ -370,12 +371,12 @@ def test_token_parser_counts_r_read_02_full_reads(
 
 
 @pytest.mark.parametrize(("header_tag", "query_story"), [("33-2b", "33.2b"), ("33.2b", "33-2b")])
-def test_token_report_story_scan_checks_30_lines_and_normalizes_separators(
+def test_token_report_story_scan_checks_50_lines_and_normalizes_separators(
     tmp_path: Path, capsys: pytest.CaptureFixture[str], header_tag: str, query_story: str
 ) -> None:
     tdir = tmp_path / "transcripts"
     records: list[dict[str, object]] = [
-        {"type": "GENERIC", "content": f"pad-{i}"} for i in range(14)
+        {"type": "GENERIC", "content": f"pad-{i}"} for i in range(44)
     ]
     records.append(
         {

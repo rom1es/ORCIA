@@ -1,6 +1,6 @@
 # ORCIA Agent Governance — Single Source of Truth (SSOT)
 
-Canonical parameter authority for AD-17 quality targets, model routing, review cadence, retry tracking, and session lifecycle. Secondary playbooks, agent definitions, and `.agents/bmad-custom/*.toml` cross-reference this file rather than duplicating thresholds.
+Canonical parameter authority for AD-17 quality targets, model routing, review cadence, retry tracking, and session lifecycle. Secondary playbooks, agent definitions, and `_bmad/custom/*.toml` cross-reference this file rather than duplicating thresholds.
 
 ## 1. AD-17 Quality & Verification Targets
 

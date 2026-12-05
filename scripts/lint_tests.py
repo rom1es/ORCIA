@@ -20,16 +20,19 @@ if str(_REPO_ROOT) not in sys.path:
 
 from scripts.lint_tests_lib.anti_padding import (  # noqa: E402
     MAX_MOCKS_PER_TEST,
+    MIN_TAUTOLOGICAL_MOCKS,
     check_coverage_padding_entries,
     check_e2e_hygiene,
     check_e2e_untracked_skips,
     check_no_assertion_tests,
     check_over_mocked_tests,
+    check_tautological_mock_tests,
     find_coverage_padding_entries,
     find_e2e_hygiene_violations,
     find_e2e_untracked_skip_files,
     find_no_assertion_tests,
     find_over_mocked_tests,
+    find_tautological_mock_tests,
 )
 from scripts.lint_tests_lib.checks import (  # noqa: E402
     check_fake_sql_engines,
@@ -61,6 +64,7 @@ def load_ratchet_config(ratchet_path: Path) -> dict[str, list[str]]:
         "coverage_padding_allowlist",
         "e2e_wait_for_timeout_allowlist",
         "e2e_untracked_skip_allowlist",
+        "tautological_mock_tests_allowlist",
     )
     if not ratchet_path.is_file():
         return {k: [] for k in keys}
@@ -83,6 +87,7 @@ def generate_baseline(repo_root: Path, ratchet_path: Path) -> dict[str, list[str
         "coverage_padding_allowlist": find_coverage_padding_entries(repo_root),
         "e2e_wait_for_timeout_allowlist": wait_hits,
         "e2e_untracked_skip_allowlist": find_e2e_untracked_skip_files(repo_root),
+        "tautological_mock_tests_allowlist": find_tautological_mock_tests(repo_root),
     }
     ratchet_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return payload
@@ -131,6 +136,14 @@ def run_ratchet(
     for entry in check_over_mocked_tests(repo_root, set(cfg["over_mocked_tests_allowlist"])):
         failures.append(f"[over-mocked] Python test exceeds {MAX_MOCKS_PER_TEST} mocks: {entry}")
 
+    for entry in check_tautological_mock_tests(
+        repo_root, set(cfg["tautological_mock_tests_allowlist"])
+    ):
+        failures.append(
+            f"[tautological-mock] Python test mocks >= {MIN_TAUTOLOGICAL_MOCKS} deps "
+            f"with mock-only assertions: {entry}"
+        )
+
     for entry in check_coverage_padding_entries(repo_root, set(cfg["coverage_padding_allowlist"])):
         failures.append(f"[coverage-padding] Coverage-padding test/file forbidden: {entry}")
 
@@ -163,6 +176,7 @@ def run_ratchet(
         f"story_files={len(cfg['legacy_story_test_files'])}, "
         f"no_assert={len(cfg['no_assertion_tests_allowlist'])}, "
         f"over_mocked={len(cfg['over_mocked_tests_allowlist'])}, "
+        f"tautological_mock={len(cfg['tautological_mock_tests_allowlist'])}, "
         f"cov_padding={len(cfg['coverage_padding_allowlist'])}, "
         f"e2e_sleep={len(cfg['e2e_wait_for_timeout_allowlist'])}, "
         f"e2e_skip={len(cfg['e2e_untracked_skip_allowlist'])}, "
@@ -209,6 +223,7 @@ def main(argv: list[str] | None = None) -> int:
             f"story_files={len(payload['legacy_story_test_files'])} "
             f"no_assert={len(payload['no_assertion_tests_allowlist'])} "
             f"over_mocked={len(payload['over_mocked_tests_allowlist'])} "
+            f"tautological_mock={len(payload['tautological_mock_tests_allowlist'])} "
             f"cov_padding={len(payload['coverage_padding_allowlist'])} "
             f"e2e_sleep={len(payload['e2e_wait_for_timeout_allowlist'])} "
             f"e2e_skip={len(payload['e2e_untracked_skip_allowlist'])} "
