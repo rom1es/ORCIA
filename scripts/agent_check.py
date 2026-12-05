@@ -80,6 +80,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Cobertura coverage XML path for `pre-merge` gate enforcement.",
     )
     parser.add_argument(
+        "--base-rev",
+        default=None,
+        help="Explicit base Git revision for diff-cover and Tier-1 coverage.",
+    )
+    parser.add_argument(
         "--timeout-s",
         type=int,
         default=120,
@@ -199,15 +204,20 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if sh_verdict.passed else 1
     touched = normalize_file_args(env_info.repo_root, args.files)
     if args.stage == "gate":
-        verdict = run_deterministic_gates(
-            env_info,
-            profile=args.profile,
-            touched_files=touched,
-            worker_finish=_load_worker_finish(args.worker_finish),
-            verdict_path=args.verdict_out,
-            coverage_xml_path=args.coverage_xml,
-            timeout_s=args.timeout_s,
-        )
+        try:
+            verdict = run_deterministic_gates(
+                env_info,
+                profile=args.profile,
+                touched_files=touched,
+                worker_finish=_load_worker_finish(args.worker_finish),
+                verdict_path=args.verdict_out,
+                coverage_xml_path=args.coverage_xml,
+                timeout_s=args.timeout_s,
+                base_rev=args.base_rev,
+            )
+        except ValueError as exc:
+            print(f"FAIL [agent_check]: {exc}", file=sys.stderr)
+            return 1
         status = "PASS" if verdict.passed else "FAIL"
         print(
             f"{status} [gate:{verdict.profile}]: "
@@ -215,15 +225,20 @@ def main(argv: list[str] | None = None) -> int:
             f"{verdict.verdict_path}"
         )
         return 0 if verdict.passed else 1
-    rc = run_with_bounce(
-        env_info,
-        stage=args.stage,
-        touched_files=touched,
-        no_skip=bool(args.no_skip),
-        maxfail=args.maxfail,
-        explain=bool(args.explain),
-        scoped_files=bool(args.files),
-    )
+    try:
+        rc = run_with_bounce(
+            env_info,
+            stage=args.stage,
+            touched_files=touched,
+            no_skip=bool(args.no_skip),
+            maxfail=args.maxfail,
+            explain=bool(args.explain),
+            scoped_files=bool(args.files),
+            base_rev=args.base_rev,
+        )
+    except ValueError as exc:
+        print(f"FAIL [agent_check]: {exc}", file=sys.stderr)
+        return 1
     if rc == 0 and args.budget:
         return run_stage_budget(env_info)
     return rc

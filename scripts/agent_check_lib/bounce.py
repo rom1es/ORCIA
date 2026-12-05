@@ -54,6 +54,7 @@ def _run_failed_check_target(
     run_full_fn: Callable[..., int],
     run_pytest_fn: Callable[..., tuple[int, str]] = run_pytest_suite,
     run_vitest_fn: Callable[..., tuple[int, str | None]] = run_vitest_suite,
+    base_rev: str | None = None,
 ) -> int:
     root = env_info.repo_root
     failed_check = bounce.failed_check or ""
@@ -104,7 +105,11 @@ def _run_failed_check_target(
         return rc
 
     if failed_check == "pytest:tests/integration":
-        impacted_pg18 = resolve_impacted_pg18_tests(root)
+        impacted_pg18 = (
+            resolve_impacted_pg18_tests(root, base_rev=base_rev)
+            if base_rev is not None
+            else resolve_impacted_pg18_tests(root)
+        )
         if not impacted_pg18 and bounce.failed_tests:
             impacted_pg18 = sorted(
                 {
@@ -150,6 +155,8 @@ def _run_failed_check_target(
             env_info, touched_files=touched_files, no_skip=no_skip, scoped_files=scoped_files
         )
 
+    if base_rev is not None:
+        return run_full_fn(env_info, no_skip=no_skip, base_rev=base_rev)
     return run_full_fn(env_info, no_skip=no_skip)
 
 
@@ -167,6 +174,7 @@ def execute_bounce_plan(
     run_full_fn: Callable[..., int],
     run_pytest_fn: Callable[..., tuple[int, str]] = run_pytest_suite,
     run_vitest_fn: Callable[..., tuple[int, str | None]] = run_vitest_suite,
+    base_rev: str | None = None,
 ) -> int:
     """Execute `ONLY_FAILED_CHECK` or `STAGE1_STAGE2_AND_FAILED` bounce strategy."""
     root = env_info.repo_root
@@ -183,6 +191,7 @@ def execute_bounce_plan(
             run_full_fn=run_full_fn,
             run_pytest_fn=run_pytest_fn,
             run_vitest_fn=run_vitest_fn,
+            base_rev=base_rev,
         )
 
     rc1 = run_static_fn(
@@ -211,6 +220,7 @@ def execute_bounce_plan(
         run_full_fn=run_full_fn,
         run_pytest_fn=run_pytest_fn,
         run_vitest_fn=run_vitest_fn,
+        base_rev=base_rev,
     )
 
 

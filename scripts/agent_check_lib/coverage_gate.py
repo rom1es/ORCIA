@@ -143,45 +143,49 @@ def _committed_branch_diff_range(repo_root: Path) -> str | None:
     return None
 
 
-def build_diff_cover_patch(repo_root: Path, *, out_path: Path) -> bool:
+def _resolve_base_rev(repo_root: Path, base_rev: str) -> str:
+    rev = base_rev.strip()
+    rc, out = _git_output(repo_root, ["rev-parse", "--verify", f"{rev}^{{commit}}"])
+    if rc != 0 or not out.strip():
+        raise ValueError(f"Invalid --base-rev: {base_rev!r}")
+    return out.strip()
+
+
+def _git_diff_cov(repo_root: Path, *git_args: str) -> str:
+    rc, out = _git_output(repo_root, ["diff", *git_args, "--", *COV_SOURCE_DIRS])
+    return out if rc == 0 and out else ""
+
+
+def build_diff_cover_patch(repo_root: Path, *, out_path: Path, base_rev: str | None = None) -> bool:
     """Write unified diff for changed `.py` files under `packages/`, `apps/`, `scripts/`."""
     if not (repo_root / ".git").exists():
         return False
-    rc_head, head_out = _git_output(repo_root, ["rev-parse", "--verify", "HEAD"])
-    head_sha = head_out.strip() if rc_head == 0 else ""
-    merge_base = _find_merge_base(repo_root) if head_sha else None
     rc_status, status_out = _git_output(
         repo_root, ["status", "--porcelain", "-uall", "--", *COV_SOURCE_DIRS]
     )
     is_dirty = rc_status == 0 and bool(status_out.strip())
 
     chunks: list[str] = []
-    if merge_base and head_sha and merge_base != head_sha:
-        rc_diff, diff_out = _git_output(repo_root, ["diff", merge_base, "--", *COV_SOURCE_DIRS])
-        if rc_diff == 0 and diff_out:
-            chunks.append(diff_out)
-    elif is_dirty:
-        if head_sha:
-            rc_diff, diff_out = _git_output(repo_root, ["diff", "HEAD", "--", *COV_SOURCE_DIRS])
-            if rc_diff == 0 and diff_out:
-                chunks.append(diff_out)
-        else:
-            rc_cached, cached_out = _git_output(
-                repo_root, ["diff", "--cached", "--", *COV_SOURCE_DIRS]
-            )
-            if rc_cached == 0 and cached_out:
-                chunks.append(cached_out)
-            rc_unstaged, unstaged_out = _git_output(repo_root, ["diff", "--", *COV_SOURCE_DIRS])
-            if rc_unstaged == 0 and unstaged_out:
-                chunks.append(unstaged_out)
-    elif merge_base is None and head_sha:
-        rc_prev, _ = _git_output(repo_root, ["rev-parse", "--verify", "HEAD~1"])
-        if rc_prev == 0:
-            rc_cmp, cmp_out = _git_output(
-                repo_root, ["diff", "HEAD~1..HEAD", "--", *COV_SOURCE_DIRS]
-            )
-            if rc_cmp == 0 and cmp_out:
-                chunks.append(cmp_out)
+    if base_rev is not None and base_rev.strip():
+        chunks.append(_git_diff_cov(repo_root, _resolve_base_rev(repo_root, base_rev)))
+    else:
+        rc_head, head_out = _git_output(repo_root, ["rev-parse", "--verify", "HEAD"])
+        head_sha = head_out.strip() if rc_head == 0 else ""
+        merge_base = _find_merge_base(repo_root) if head_sha else None
+        if merge_base and head_sha and merge_base != head_sha:
+            chunks.append(_git_diff_cov(repo_root, merge_base))
+        elif is_dirty:
+            if head_sha:
+                chunks.append(_git_diff_cov(repo_root, "HEAD"))
+            else:
+                chunks.append(_git_diff_cov(repo_root, "--cached"))
+                chunks.append(_git_diff_cov(repo_root))
+        elif (
+            merge_base is None
+            and head_sha
+            and _git_output(repo_root, ["rev-parse", "--verify", "HEAD~1"])[0] == 0
+        ):
+            chunks.append(_git_diff_cov(repo_root, "HEAD~1..HEAD"))
 
     if is_dirty:
         for line in status_out.splitlines():
@@ -206,13 +210,14 @@ def run_combined_diff_cover(
     run_cmd_fn: Callable[[list[str], Path, dict[str, str]], CommandResult],
     cov_env: dict[str, str],
     guardrails: GuardrailsConfig | None = None,
+    base_rev: str | None = None,
 ) -> tuple[int, str]:
     """Combine parallel `.coverage.*` files, emit XML, and run `diff-cover`."""
     root = env_info.repo_root
     cfg = guardrails if guardrails is not None else load_guardrails_config(root)
     t0 = time.monotonic()
     patch_path = root / ".agent_check" / "diff_cover.patch"
-    if not build_diff_cover_patch(root, out_path=patch_path):
+    if not build_diff_cover_patch(root, out_path=patch_path, base_rev=base_rev):
         return 0, format_pass_line("full-diff-cover", "0 Python source lines changed", 0.0)
 
     combine_res = run_cmd_fn([str(env_info.python_bin), "-m", "coverage", "combine"], root, cov_env)
@@ -260,7 +265,11 @@ def run_combined_diff_cover(
         enforce_domains=TIER1_DEFAULT_ENFORCED_DOMAINS,
         target_percent=cfg.tier1_branch_min,
         domain_specs=cfg.tier1_domain_specs,
-        touched_files=_resolve_branch_touched_files(root) if (root / ".git").exists() else None,
+        touched_files=(
+            _resolve_branch_touched_files(root, base_rev=base_rev)
+            if (root / ".git").exists()
+            else None
+        ),
     )
     if tier1_report:
         print(tier1_report)
@@ -276,21 +285,26 @@ def run_combined_diff_cover(
     return 0, format_pass_line("full-diff-cover", cov_line, elapsed)
 
 
-def _resolve_branch_touched_files(repo_root: Path) -> list[str]:
-    """Return deduplicated changed worktree and committed branch files vs merge-base."""
+def _resolve_branch_touched_files(repo_root: Path, *, base_rev: str | None = None) -> list[str]:
+    """Return deduplicated changed worktree and committed branch files vs base or merge-base."""
     if not (repo_root / ".git").exists():
         return []
     touched = set(detect_changed_files(repo_root))
-    if diff_range := _committed_branch_diff_range(repo_root):
+    if base_rev is not None and base_rev.strip():
+        resolved_base = _resolve_base_rev(repo_root, base_rev)
+        rc_cmp, cmp_out = _git_output(repo_root, ["diff", "--name-only", resolved_base])
+        if rc_cmp == 0 and cmp_out.strip():
+            touched.update(ln.strip() for ln in cmp_out.splitlines() if ln.strip())
+    elif diff_range := _committed_branch_diff_range(repo_root):
         rc_cmp, cmp_out = _git_output(repo_root, ["diff", "--name-only", diff_range])
         if rc_cmp == 0 and cmp_out.strip():
             touched.update(ln.strip() for ln in cmp_out.splitlines() if ln.strip())
     return sorted(touched)
 
 
-def resolve_impacted_pg18_tests(repo_root: Path) -> list[str]:
+def resolve_impacted_pg18_tests(repo_root: Path, *, base_rev: str | None = None) -> list[str]:
     """Return impacted `tests/integration/` files for changed worktree or branch files."""
-    touched = _resolve_branch_touched_files(repo_root)
+    touched = _resolve_branch_touched_files(repo_root, base_rev=base_rev)
     if not touched:
         return []
     return select_impacted_targets(repo_root, touched_files=touched).integration_tests
@@ -336,6 +350,11 @@ def main(argv: list[str] | None = None) -> int:
         action="store_true",
         help="Auto-detect changed branch/worktree files and enforce Tier-1 floors on those only.",
     )
+    parser.add_argument(
+        "--base-rev",
+        default=None,
+        help="Explicit base Git revision for --touched-only diff resolution.",
+    )
     args = parser.parse_args(argv)
     cfg = (
         load_guardrails_config(args.repo_root or Path.cwd(), config_path=args.config)
@@ -354,7 +373,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.touched_only or args.touched_files is not None:
         merged_touched: list[str] = list(args.touched_files or [])
         if args.touched_only:
-            merged_touched.extend(_resolve_branch_touched_files(args.repo_root or Path.cwd()))
+            merged_touched.extend(
+                _resolve_branch_touched_files(args.repo_root or Path.cwd(), base_rev=args.base_rev)
+            )
         touched = sorted(set(merged_touched))
     rc, report = evaluate_tier1_coverage_xml(
         args.xml,

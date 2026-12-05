@@ -14,7 +14,7 @@ ORCIA retires its custom v6 orchestrator playbook (`orchestrator.md`) and adopts
 All ORCIA-specific invariants, model tiering, retry limits, diff filtering, and closure automation are injected exclusively through two supported v7.2 mechanisms:
 
 1. **Validated customization layers** under `_bmad/custom/`:
-   - `_bmad/custom/config.toml` (central `[core]` + `[modules.*]`, setting `standalone = true` and Git-tracked `output_folder = "{project-root}/docs/implementation-artifacts/tickets"`)
+   - `_bmad/custom/config.toml` (central `[core]` + `[modules.*]`, setting `standalone = true` and Git-tracked `output_folder = "{project-root}/docs/implementation-artifacts/bmad"`)
    - `_bmad/custom/rules.toml` (cross-skill `[[rules]]` for `bmad-build`, `bmad-build-auto`, `bmad-code-review`, `bmad-review`, and universal read/runtime discipline)
    - Per-skill overrides `_bmad/custom/bmad-build.toml`, `_bmad/custom/bmad-build-auto.toml`, `_bmad/custom/bmad-code-review.toml`, and `_bmad/custom/bmad-review.toml`
    - All overrides must pass `.venv/bin/python _bmad/scripts/resolve_customization.py --check` and `.venv/bin/python _bmad/scripts/resolve_config.py --check`.

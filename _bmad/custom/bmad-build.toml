@@ -24,15 +24,24 @@ Launch `invoke_subagent` with `TypeName="self"` and `Model="flash"` (zero prior 
 """
 
 on_complete = """
-Run these commands sequentially (one at a time, never chained):
-1. `.venv/bin/python scripts/agent_check.py full` (generates `.agent_check/coverage.xml` when Python sources changed).
-2. `.venv/bin/python scripts/agent_check.py gate --profile pre-merge` (auto-resolves `.agent_check/coverage.xml`).
-3. `.venv/bin/python scripts/agent_check.py budget` (plus `pnpm site:sync` and `pnpm site:check` when spine, capabilities, or routes changed).
+Completion Guard: Execute this closure sequence ONLY when the run reached final status `built` or `done` AND `{plan_file}` is resolved, non-empty, and exists on disk with YAML frontmatter `status: built` or `status: done`. On any HALT (`blocked`, `dropped`, abort, or upstream failure), SKIP all steps below (do not run `full`, `pre-merge`, `budget`, `agent_token_report.py`, `generate_story_tlr.py`, `site:sync`, or any commit).
+
+Baseline Revision Guard: Read `baseline_revision` from `{plan_file}` YAML frontmatter as `<baseline_rev>`. NEVER pass `--base-rev ""`, `--base-rev NO_VCS`, or an unresolved `<baseline_rev>` placeholder to `agent_check.py`. If `baseline_revision` is missing, empty, or `NO_VCS` (e.g., legacy or oneshot plan without a VCS baseline), fail closed with a clear diagnostic before invoking `agent_check.py` unless the user explicitly confirms fallback—in which case omit `--base-rev` entirely from steps 1–2 and pass an explicit `--base-rev <sha>` (or `--allow-partial`) to `generate_story_tlr.py`.
+
+Run these steps sequentially (one command at a time, never chained):
+1. `.venv/bin/python scripts/agent_check.py full --base-rev <baseline_rev>` (omit `--base-rev` only on user-confirmed fallback; generates `.agent_check/coverage.xml` when Python sources changed).
+2. `.venv/bin/python scripts/agent_check.py gate --profile pre-merge --base-rev <baseline_rev>` (omit `--base-rev` only on user-confirmed fallback; auto-resolves `.agent_check/coverage.xml`).
+3. `.venv/bin/python scripts/agent_check.py budget`
 4. `.venv/bin/python scripts/agent_token_report.py --transcripts-dir "${ORCIA_TRANSCRIPTS_DIR:-$HOME/.gemini/antigravity/brain}" --conv <root_conv_uuid> --format json > .agent_check/token_report.json` (always pass `--transcripts-dir "${ORCIA_TRANSCRIPTS_DIR:-$HOME/.gemini/antigravity/brain}"` so telemetry is never skipped silently when `ORCIA_TRANSCRIPTS_DIR` is unset).
 5. `.venv/bin/python scripts/generate_story_tlr.py --plan "{plan_file}" --domain "<Domain (feature|fix|chore)>" --gate-verdict .agent_check/gate_verdict.json --token-report-json .agent_check/token_report.json --sync-index` (always pass explicit `--domain`).
-6. `.venv/bin/python scripts/check_implementation_docs.py`
+6. `pnpm site:sync`
+7. `.venv/bin/python scripts/check_implementation_docs.py`
+8. `pnpm site:check`
+9. Closure Commit & Cleanliness Check:
+   - If the story itself was committed in Step 5 / `step-oneshot`: stage ONLY the generated closure artifacts (`<generated_tlr_path>`, `docs/implementation-artifacts/tech-lead-reports/README.md`, and any modified files among `apps/web/src/generated/orciaSiteManifest.ts`, `docs/site-catalog/index.html`, `docs/product/capabilities-index.md`). Check `git diff --cached --quiet` first—if exit `0` (nothing staged / idempotent re-run), skip `git commit`; if exit `1`, create a dedicated local commit (`docs(tlr): add tech lead report and sync catalog for <story>`), never running `git push`. Then verify `git status --porcelain` is empty (report a dirty-tree error if non-empty).
+   - If the user intentionally deferred/skipped committing the story (or Git is unavailable): leave the generated TLR and synced index/site files on disk without creating a closure commit and without failing on uncommitted user changes; report the generated paths in the summary.
 
-Remind the human to finalize with `tickets.py mark <child-dir> <ref> done` (always passing the child container directory such as `backlog`, `initiative-<slug>`, or `epic-<slug>`, never `docs/implementation-artifacts/tickets`).
+Remind the human to finalize with `tickets.py mark <container-dir> <ref> done` (passing the ticket container directory such as `backlog`, `initiative-<slug>`, or `epic-<slug>` under `docs/implementation-artifacts/bmad`).
 """
 
 [[workflow.quick_lenses]]

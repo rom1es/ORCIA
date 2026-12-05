@@ -28,7 +28,6 @@ persistent_facts = [
   "Q-07 Local Code-Intel Only: No GitNexus MCP. Use local 0-token scripts (`scripts/scout_pack.py`, `scripts/agent_check.py impact`, `scripts/agent_search.py`).",
   "Set DEBUG_PRINT_LIMIT=1000 on Vitest/RTL commands. Never poll manage_task in a loop; use run_command WaitMsBeforeAsync=10000 with NotificationTimeoutSeconds>=120 (or >=60000 ms where supported).",
   "R-ROUTE-03 Escalation: design/contract/spec ambiguity routes to Model=\"pro\" (TypeName=\"research\") docs-only diagnosis (zero code edits, zero run_command); code/runtime/env blockers HALT to human/parent with 3-point diagnostic.",
-  "tickets.py container_of() caveat: never pass docs/implementation-artifacts/tickets itself as <dir> to tickets.py; always pass a child container directory (backlog, initiative-<slug>, or epic-<slug>).",
 ]
 
 [[rules]]
@@ -43,7 +42,6 @@ persistent_facts = [
   "Q-07 Local Code-Intel Only: No GitNexus MCP. Use local 0-token scripts (`scripts/scout_pack.py`, `scripts/agent_check.py impact`, `scripts/agent_search.py`).",
   "Set DEBUG_PRINT_LIMIT=1000 on Vitest/RTL commands. Never poll manage_task in a loop; use run_command WaitMsBeforeAsync=10000 with NotificationTimeoutSeconds>=120 (or >=60000 ms where supported).",
   "R-ROUTE-03 Escalation: design/contract/spec ambiguity routes to Model=\"pro\" (TypeName=\"research\") docs-only diagnosis (zero code edits, zero run_command); code/runtime/env blockers HALT to human/parent with 3-point diagnostic.",
-  "tickets.py container_of() caveat: never pass docs/implementation-artifacts/tickets itself as <dir> to tickets.py; always pass a child container directory (backlog, initiative-<slug>, or epic-<slug>).",
 ]
 
 [[rules]]

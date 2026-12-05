@@ -11,13 +11,13 @@
 
 ### 1.1 Directory Convention & Git Tracking
 
-Because `.gitignore` (line 43) ignores `_bmad-output/` for transient runtime artifacts, ORCIA's Git-tracked ticket store lives under `docs/implementation-artifacts/tickets/` via `_bmad/custom/config.toml` (`[core] output_folder = "{project-root}/docs/implementation-artifacts/tickets"`), keeping all `304` historical TLRs under `docs/implementation-artifacts/tech-lead-reports/` completely untouched.
+Because `.gitignore` (line 43) ignores `_bmad-output/` for transient runtime artifacts, ORCIA's Git-tracked ticket store lives under `docs/implementation-artifacts/bmad/` via `_bmad/custom/config.toml` (`[core] output_folder = "{project-root}/docs/implementation-artifacts/bmad"`), keeping all `304` historical TLRs under `docs/implementation-artifacts/tech-lead-reports/` completely untouched.
 
 ```text
 docs/implementation-artifacts/
   sprint-status.yaml                     # Legacy status tracker (frozen / retained for historical epics)
   tech-lead-reports/                     # 304 historical TLRs + newly generated v7 TLRs + generated README.md
-  tickets/                               # BMAD v7.2 active ticket store ([core] output_folder)
+  bmad/                                  # BMAD v7.2 active output & ticket store ([core] output_folder)
     backlog/                             # Standalone bugs/spikes/ad-hoc fixes (no container .md)
       bug-<slug>.md
       bug-<slug>-plan.md

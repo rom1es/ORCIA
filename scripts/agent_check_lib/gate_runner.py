@@ -15,7 +15,10 @@ from typing import Any
 from scripts.agent_check_lib import gate_contracts as _gate_contracts
 from scripts.agent_check_lib.bounded_exec import DEFAULT_KILL_GRACE_S, run_bounded_command
 from scripts.agent_check_lib.changes import detect_changed_files
-from scripts.agent_check_lib.coverage_gate import build_diff_cover_patch
+from scripts.agent_check_lib.coverage_gate import (
+    _resolve_branch_touched_files,
+    build_diff_cover_patch,
+)
 from scripts.agent_check_lib.env import ToolchainEnv
 from scripts.agent_check_lib.runner_exec import CommandResult
 
@@ -146,12 +149,16 @@ def _resolve_gate_mypy_targets(
 
 
 def _resolve_pre_merge_coverage_inputs(
-    root: Path, touched_files: list[str], coverage_xml_path: Path | None
+    root: Path,
+    touched_files: list[str],
+    coverage_xml_path: Path | None,
+    *,
+    base_rev: str | None = None,
 ) -> tuple[bool, Path | None, Path]:
     """Resolve `(has_py_changes, effective_cov_xml, patch_path)` identically for plan & run."""
     patch = root / ".agent_check" / "diff_cover.patch"
     has_py = (
-        build_diff_cover_patch(root, out_path=patch)
+        build_diff_cover_patch(root, out_path=patch, base_rev=base_rev)
         if (root / ".git").exists()
         else _has_changed_python_sources(touched_files)
     )
@@ -170,6 +177,7 @@ def _build_gate_plan_impl(
     coverage_xml_path: Path | None = None,
     extra_mypy_targets: list[str] | None = None,
     timeout_s: int = 120,
+    base_rev: str | None = None,
 ) -> tuple[list[GateCheckSpec], bool, Path | None]:
     if profile not in VALID_GATE_PROFILES:
         raise ValueError(f"Unsupported gate profile: {profile!r}")
@@ -199,13 +207,15 @@ def _build_gate_plan_impl(
             if (script_path := root / script_rel).is_file():
                 items.append((gate_name, [py, script_rel, *extra], script_path))
         has_py_changes, effective_cov_xml, patch_path = _resolve_pre_merge_coverage_inputs(
-            root, touched_files, coverage_xml_path
+            root, touched_files, coverage_xml_path, base_rev=base_rev
         )
         if has_py_changes and effective_cov_xml is not None:
             cov_rel = "scripts/agent_check_lib/coverage_gate.py"
             cov_args = [py, cov_rel, "--xml", str(effective_cov_xml), "--mode", "enforce"]
             if (root / ".git").exists():
                 cov_args.extend(["--touched-only", "--repo-root", str(root)])
+                if base_rev is not None and base_rev.strip():
+                    cov_args.extend(["--base-rev", base_rev.strip()])
             if touched_files:
                 cov_args.extend(["--touched-files", *touched_files])
             dc_args = [py, "-m", "diff_cover.diff_cover_tool", str(effective_cov_xml)]
@@ -225,6 +235,7 @@ def build_gate_plan(
     coverage_xml_path: Path | None = None,
     extra_mypy_targets: list[str] | None = None,
     timeout_s: int = 120,
+    base_rev: str | None = None,
 ) -> list[GateCheckSpec]:
     """Build deterministic gate execution plan for `post-worker`, `post-fixer`, or `pre-merge`."""
     specs, _has_py, _eff_xml = _build_gate_plan_impl(
@@ -234,6 +245,7 @@ def build_gate_plan(
         coverage_xml_path=coverage_xml_path,
         extra_mypy_targets=extra_mypy_targets,
         timeout_s=timeout_s,
+        base_rev=base_rev,
     )
     return specs
 
@@ -314,11 +326,17 @@ def run_deterministic_gates(
     extra_mypy_targets: list[str] | None = None,
     timeout_s: int = 120,
     runner: GateRunnerFn | None = None,
+    base_rev: str | None = None,
 ) -> GateVerdict:
     """Execute deterministic gate checks independently of worker claims and write verdict JSON."""
     root = env_info.repo_root
     target_verdict = verdict_path if verdict_path is not None else (root / DEFAULT_VERDICT_REL)
-    files = touched_files if touched_files is not None else detect_changed_files(root)
+    if touched_files is not None:
+        files = touched_files
+    elif base_rev is not None and base_rev.strip() and (root / ".git").exists():
+        files = _resolve_branch_touched_files(root, base_rev=base_rev)
+    else:
+        files = detect_changed_files(root)
     specs, has_py_changes, effective_cov_xml = _build_gate_plan_impl(
         env_info,
         profile=profile,
@@ -326,6 +344,7 @@ def run_deterministic_gates(
         coverage_xml_path=coverage_xml_path,
         extra_mypy_targets=extra_mypy_targets,
         timeout_s=timeout_s,
+        base_rev=base_rev,
     )
     sub_env, active_runner = env_info.subprocess_env(), runner or _run_subprocess_with_timeout
     results = [_execute_spec(spec, root, sub_env, active_runner) for spec in specs]

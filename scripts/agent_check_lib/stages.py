@@ -136,15 +136,16 @@ def run_stage_impact(
     return 0
 
 
-def run_stage_full(env_info: ToolchainEnv, *, no_skip: bool) -> int:
+def run_stage_full(env_info: ToolchainEnv, *, no_skip: bool, base_rev: str | None = None) -> int:
     """Run Stage 3 (`full`): unit(-n 4)+PG18+ESC under coverage, `diff-cover`, Vitest, docs."""
     root = env_info.repo_root
     sub_env = env_info.subprocess_env()
     digest = compute_worktree_digest(root, env_info)
     patch_path = root / ".agent_check" / "diff_cover.patch"
-    has_py_changes = build_diff_cover_patch(root, out_path=patch_path)
+    has_py_changes = build_diff_cover_patch(root, out_path=patch_path, base_rev=base_rev)
     can_skip_unit = (
         not no_skip
+        and not base_rev
         and has_matching_receipt(root, "full-unit", digest)
         and (not has_py_changes or has_matching_receipt(root, "full-diff-cover", digest))
     )
@@ -179,7 +180,7 @@ def run_stage_full(env_info: ToolchainEnv, *, no_skip: bool) -> int:
             return rc2
 
         if not can_skip_unit:
-            impacted_pg18 = resolve_impacted_pg18_tests(root)
+            impacted_pg18 = resolve_impacted_pg18_tests(root, base_rev=base_rev)
             if impacted_pg18:
                 pg18_extra = (
                     ["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz and not perf"]
@@ -196,7 +197,9 @@ def run_stage_full(env_info: ToolchainEnv, *, no_skip: bool) -> int:
                 if rc_pg != 0:
                     return rc_pg
 
-            rc_dc, msg_dc = run_combined_diff_cover(env_info, run_cmd_fn=_run_cmd, cov_env=cov_env)
+            rc_dc, msg_dc = run_combined_diff_cover(
+                env_info, run_cmd_fn=_run_cmd, cov_env=cov_env, base_rev=base_rev
+            )
             if msg_dc:
                 print(msg_dc)
             if rc_dc != 0:
@@ -244,6 +247,7 @@ def run_with_bounce(
     maxfail: int | None,
     explain: bool,
     scoped_files: bool = False,
+    base_rev: str | None = None,
 ) -> int:
     """Apply bounce rule when an active failure exists, else execute requested stage."""
     root = env_info.repo_root
@@ -262,6 +266,7 @@ def run_with_bounce(
             run_full_fn=run_stage_full,
             run_pytest_fn=run_pytest_suite,
             run_vitest_fn=run_vitest_suite,
+            base_rev=base_rev,
         )
 
     if stage == "static":
@@ -273,7 +278,7 @@ def run_with_bounce(
             env_info, touched_files=touched_files, maxfail=maxfail, explain=explain
         )
     if stage == "full":
-        return run_stage_full(env_info, no_skip=no_skip)
+        return run_stage_full(env_info, no_skip=no_skip, base_rev=base_rev)
     if stage == "all":
         rc1 = run_stage_static(
             env_info, touched_files=touched_files, no_skip=no_skip, scoped_files=scoped_files
@@ -285,5 +290,5 @@ def run_with_bounce(
         )
         if rc2 != 0:
             return rc2
-        return run_stage_full(env_info, no_skip=no_skip)
+        return run_stage_full(env_info, no_skip=no_skip, base_rev=base_rev)
     return run_stage_fuzz(env_info)

@@ -22,15 +22,22 @@ Launch `invoke_subagent` with `TypeName="self"` and `Model="flash"` (zero prior 
 """
 
 on_complete = """
-Run these commands sequentially (one at a time, never chained):
-1. `.venv/bin/python scripts/agent_check.py full` (generates `.agent_check/coverage.xml` when Python sources changed).
-2. `.venv/bin/python scripts/agent_check.py gate --profile pre-merge` (auto-resolves `.agent_check/coverage.xml`).
-3. `.venv/bin/python scripts/agent_check.py budget` (plus `pnpm site:sync` and `pnpm site:check` when spine, capabilities, or routes changed).
+Completion Guard: Execute this closure sequence ONLY when the run reached final status `built` or `done` AND `{plan_file}` is resolved, non-empty, and exists on disk with YAML frontmatter `status: built` or `status: done`. On any HALT with `status: blocked` (including `unclear intent`, `ticket not resolved`, `dirty tree`, `intent gap`, loop cap, or upstream failure), SKIP all steps below (do not run `full`, `pre-merge`, `budget`, `agent_token_report.py`, `generate_story_tlr.py`, `site:sync`, or any commit) and emit only the concise unattended HALT summary (`status: blocked` + 3-point diagnostic). Never run `git push`.
+
+Baseline Revision Guard: Read `baseline_revision` from `{plan_file}` YAML frontmatter as `<baseline_rev>`. NEVER pass `--base-rev ""`, `--base-rev NO_VCS`, or an unresolved `<baseline_rev>` placeholder to `agent_check.py`. If `baseline_revision` is missing, empty, or `NO_VCS`, fail closed BEFORE invoking `agent_check.py` and emit a `status: blocked` 3-point diagnostic (`Missing/empty/NO_VCS baseline_revision in {plan_file}`).
+
+Run these steps sequentially (one command at a time, never chained):
+1. `.venv/bin/python scripts/agent_check.py full --base-rev <baseline_rev>` (generates `.agent_check/coverage.xml` when Python sources changed).
+2. `.venv/bin/python scripts/agent_check.py gate --profile pre-merge --base-rev <baseline_rev>` (auto-resolves `.agent_check/coverage.xml`).
+3. `.venv/bin/python scripts/agent_check.py budget`
 4. `.venv/bin/python scripts/agent_token_report.py --transcripts-dir "${ORCIA_TRANSCRIPTS_DIR:-$HOME/.gemini/antigravity/brain}" --conv <root_conv_uuid> --format json > .agent_check/token_report.json` (always pass `--transcripts-dir "${ORCIA_TRANSCRIPTS_DIR:-$HOME/.gemini/antigravity/brain}"` so telemetry is never skipped silently when `ORCIA_TRANSCRIPTS_DIR` is unset).
 5. `.venv/bin/python scripts/generate_story_tlr.py --plan "{plan_file}" --domain "<Domain (feature|fix|chore)>" --gate-verdict .agent_check/gate_verdict.json --token-report-json .agent_check/token_report.json --sync-index` (always pass explicit `--domain`).
-6. `.venv/bin/python scripts/check_implementation_docs.py`
+6. `pnpm site:sync`
+7. `.venv/bin/python scripts/check_implementation_docs.py`
+8. `pnpm site:check`
+9. Stage ONLY the generated closure artifacts (`<generated_tlr_path>`, `docs/implementation-artifacts/tech-lead-reports/README.md`, and any modified files among `apps/web/src/generated/orciaSiteManifest.ts`, `docs/site-catalog/index.html`, `docs/product/capabilities-index.md`). Check `git diff --cached --quiet` first—if exit `0` (nothing staged / idempotent re-run), skip `git commit`; if exit `1`, create a dedicated local commit (`docs(tlr): add tech lead report and sync catalog for <story>`), never running `git push`. Then verify `git status --porcelain` is empty (if non-empty, report `status: blocked` with dirty-tree diagnostic).
 
-Emit an unattended HALT terminal summary without interactive prompts: state `status: built` (or `status: blocked` with a concise 3-point diagnostic on any failure or Q-02 loop breach), modified paths, and generated TLR path. Do not run `git push`.
+Emit an unattended HALT terminal summary without interactive prompts: state `status: built` or `status: done` (or `status: blocked` with a concise 3-point diagnostic on any failure or Q-02 loop breach), modified paths, and generated TLR path. Do not run `git push`.
 """
 
 [[workflow.quick_lenses]]
