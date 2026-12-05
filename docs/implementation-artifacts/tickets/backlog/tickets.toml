@@ -52,3 +52,18 @@ verify = "Both files are <= 400 L, public exports remain unchanged, and frontend
 risk = "low"
 references = ["sprint-status — docs/implementation-artifacts/sprint-status.yaml (ACTION_ITEM-23.4)"]
 refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "Purge demo Reviews scaffolding (PAYBUILD-101 / step-architecture-gate) and wire human reviews to real workflow runs (ACTION_ITEM-33.2, completes ACTION_ITEM-24.2 UX24-06/UX24-07 on CAP-032)"
+description = "Purge synthetic demo Reviews UI/payloads and silent fake PG18 parent fabrication, enforce real workflow_runs + step_executions workspace isolation (HTTP 404/403), trigger AdaptiveHumanGateService from real HITL orchestration/worker pauses (WAITING_FOR_HUMAN_ANCHOR / WAITING_FOR_HUMAN_ARBITRATION), purge hardcoded Jira _SeededIssues from runtime, and migrate unit/Vitest/PG18/Playwright suites."
+verify = "Zero demo CTA/seed payloads in apps/web/src/features/gates; human_gates.py + _sql_gate_parents.py reject unknown/cross-workspace run_id with HTTP 404/403 without creating fake parents; real HITL pauses trigger AdaptiveHumanGateService in PG18; MultiProjectJiraStagedActionService has zero hardcoded PAYBUILD-101/PAYSEC-204 in runtime; scoped L1a/L1b/L2/L4/L5 suites and AD-17/lint-imports/diff-cover >=80% gates pass."
+covers = ["CAP-032"]
+invariants = ["AD-11", "AD-14", "AD-21", "R-CORE-08", "R-CORE-10"]
+risk = "high"
+references = ["sprint-status — docs/implementation-artifacts/sprint-status.yaml (ACTION_ITEM-33.2)", "spine — docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24/ARCHITECTURE-SPINE.md", "capabilities — docs/product/capabilities-index.md (CAP-032)"]
+notes = ["Phase 5B.1 Pilot (Full-Stack High Risk): 2-Lot Sequential Plan (Lot 1 Backend <=12 files; Lot 2a Frontend/Vitest <=12 files; Lot 2b Playwright E2E <=12 files)."]
+refine = false
+plan_checkpoint = true
+done_checkpoint = true
