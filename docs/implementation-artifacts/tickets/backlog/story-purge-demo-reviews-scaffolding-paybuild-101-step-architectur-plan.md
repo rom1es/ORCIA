@@ -3,7 +3,7 @@ title: 'ACTION_ITEM-33.2: Purge demo Reviews scaffolding and wire human reviews 
 type: feature
 ticket: '6'
 created: '2026-12-05'
-status: built
+status: done
 baseline_revision: 'e060c76e5260bf7fd94c04a85f78a901527c568c' # pragma: allowlist secret
 route: full
 route_source: pinned

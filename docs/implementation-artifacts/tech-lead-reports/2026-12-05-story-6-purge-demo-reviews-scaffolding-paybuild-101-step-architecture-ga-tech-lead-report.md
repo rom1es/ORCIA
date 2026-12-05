@@ -1,9 +1,9 @@
 ---
 date: 2026-12-05
 story: "6"
-domain: "General (feature)"
+domain: "Gates & Orchestration / Human Reviews (feature)"
 summary: "Purge synthetic demo Reviews UI/payloads and silent fake PG18 parent fabrication, enforce real workflow_runs + step_executions workspace isolation (HTTP 404/403), trigger AdaptiveHumanGateService fro…"
-status: built
+status: done
 route: dispatch
 baseline_commit: "e060c76e5260bf7fd94c04a85f78a901527c568c" # pragma: allowlist secret
 review_loop_iteration: 0
@@ -31,12 +31,12 @@ review_loop_iteration: 0
 **Approach:** Purge all demo Reviews UI/i18n/seed scaffolding and hardcoded Jira `_SeededIssues` from runtime, enforce fail-closed PG18/API run-workspace integrity (`HTTP 404`/`HTTP 403`), wire real `WAITING_FOR_HUMAN_ANCHOR`/`WAITING_FOR_HUMAN_ARBITRATION` pauses in API orchestration and DBOS worker to `AdaptiveHumanGateService`, replace naive last-item UI selection with a `PENDING_HUMAN_REVIEW` queue keyed by `run_id`, and migrate canonical unit/security/Vitest/PG18/Playwright suites.
 
 ### 1.2 Exploration, GitNexus Impact Analysis, Test Reuse Inventory & Technical Debt
-# Deterministic Scout Pack (Phase 0 — 0 Token Pre-Pass)
+#### Deterministic Scout Pack (Phase 0 — 0 Token Pre-Pass)
 
 - **Targets**: `7` | **Query tokens**: `adaptive, gates, human, jira, review, run, workflow`
 - **Risk Tier Hint**: `Standard (diff-cover>=80%)`
 
-## 1. Target Symbols & Line Ranges
+#### 1. Target Symbols & Line Ranges
 - `apps/api/src/orcia_api/routers/human_gates.py` (`250` L, bounded-read required (>200 L)): def `_trace` (L31-L32), async def `_enforce_human_gate_mutation_guard` (L35-L46), def `_serialize_chunk` (L49-L68), def `_serialize_human_gate` (L71-L94), async def `list_human_gate_evaluations_endpoint` (L103-L120), async def `evaluate_human_gate_endpoint` (L131-L162), async def `inspect_human_gate_hypotheses_endpoint` (L171-L186), async def `decide_human_gate_chunk_endpoint` (L195-L218), async def `finalize_human_gate_endpoint` (L229-L250)
 - `apps/web/src/features/gates/GatesAdaptiveReviewHeaderCard.tsx` (`95` L, compact): export `GatesAdaptiveReviewHeaderCardProps` (L8), export `GatesAdaptiveReviewHeaderCard` (L18)
 - `apps/web/src/features/gates/gatesHumanReviewSeedPayloads.ts` (`64` L, compact): export `buildOpenHumanReviewPayloads` (L13)
@@ -45,9 +45,9 @@ review_loop_iteration: 0
 - `packages/orcia-connectors/src/orcia_connectors/jira_actions.py` (`205` L, bounded-read required (>200 L)): class `MultiProjectJiraStagedActionService` (L44-L205)
 - `packages/orcia-core/src/orcia_core/gates/_internal/_sql_gate_parents.py` (`282` L, bounded-read required (>200 L)): def `coerce_gate_uuid` (L18-L26), async def `resolve_gate_user_id` (L29-L42), async def `_resolve_or_ensure_org_unit` (L45-L62), async def `ensure_gate_parents` (L65-L195), async def `ensure_chunk_anchor_signature` (L198-L282)
 
-## 2. Existing Test Estate & Reuse Inventory (for TLR §1.2 / §2.5)
+#### 2. Existing Test Estate & Reuse Inventory (for TLR §1.2 / §2.5)
 - **Overlap Watch**: Both `tests/unit/` and `tests/security/` matched — enforce Single Canonical Layer (no mirror duplication).
-### Security (`tests/security/`)
+##### Security (`tests/security/`)
 - `tests/security/test_orchestration_and_gates_security_guards.py` [canonical] *(via reverse_import:orcia_api.middleware, reverse_import:orcia_api.middleware.trace_and_error)*
 - `tests/security/test_story_26_1_review_hardening.py` [legacy-story-file] *(via reverse_import:orcia_api.dependencies._assistant_guards, reverse_import:orcia_api.routers.assistant_llm_prompts)*
 - `tests/security/test_epic_18_sources_and_codegraph_security.py` [canonical; parametrize: `test_webhook_hmac_constant_time_verification`:L95, `test_can_manage_workspace_codegraph_matrix`:L212, `test_codegraph_read_span_anti_path_traversal`:L245, `test_codegraph_read_span_bounds_validation`:L262 (+1)] *(via reverse_import:orcia_api.routers.datasource_webhooks, reverse_import:orcia_worker)*
@@ -57,7 +57,7 @@ review_loop_iteration: 0
 - `tests/security/test_story_26_1_assistant_security_hardening.py` [legacy-story-file; parametrize: `test_cross_workspace_idor_rejected_for_uuid_and_slug`:L146] *(via reverse_import:orcia_api.middleware, reverse_import:orcia_api.middleware.trace_and_error)*
 - `tests/security/test_story_29_2_confidential_isolation.py` [legacy-story-file] *(via reverse_import:orcia_api.middleware, reverse_import:orcia_api.middleware.trace_and_error)*
 - *(+20 more)*
-### Unit (`tests/unit/`)
+##### Unit (`tests/unit/`)
 - `tests/unit/test_story_4_3_adaptive_human_gates.py` [legacy-story-file] *(via reverse_import:orcia_core.gates, router_prefix:apps/api/src/orcia_api/routers/catalog.py)*
 - `tests/unit/workflows/test_bounded_workflow_run_workspace_id.py` [canonical] *(via reverse_import:orcia_api.dependencies._process_llm_bridge, reverse_import:orcia_api.routers._workflows_helpers)*
 - `tests/unit/test_workflow_as_code_and_run_lock.py` [canonical] *(via router_prefix:apps/api/src/orcia_api/routers/blackboard_and_engine.py, router_prefix:apps/api/src/orcia_api/routers/catalog.py)*
@@ -67,13 +67,13 @@ review_loop_iteration: 0
 - `tests/unit/test_orchestration_governance_gates_and_kill_switch_guard.py` [canonical] *(via reverse_import:orcia_api.routers._orchestration_sql_hydration, reverse_import:orcia_connectors.jira_actions)*
 - `tests/unit/test_platform_auth_policy_2fa_and_runtime_isolation.py` [canonical; parametrize: `test_demo_backfill_and_uat_scripts_require_explicit_confirm_flag_on_apply`:L209] *(via reverse_import:orcia_api.middleware, reverse_import:orcia_api.middleware.trace_and_error)*
 - *(+167 more)*
-### Contract & Evals
+##### Contract & Evals
 - `tests/evals/test_assistant_and_ontology_evals.py` [canonical; parametrize: `test_golden_assistant_and_ontology_case`:L73] *(via reverse_import:orcia_core.gates, reverse_import:orcia_core.gates.errors)*
 - `tests/evals/test_citations_golden_dataset.py` [canonical; parametrize: `test_golden_case_keeps_valid_and_strips_phantom_citations`:L72] *(via reverse_import:orcia_core.orchestration.assistant_turn_engine)*
 - `tests/evals/test_story_26_10_assistant_golden_evals.py` [legacy-story-file; parametrize: `test_golden_assistant_tool_loop_and_citations_zero_cost`:L49, `test_golden_assistant_anchor_and_v5_halts`:L152] *(via reverse_import:orcia_api.routers._assistant_turn_producer_tool_loop, reverse_import:orcia_core.orchestration.assistant_process_launcher)*
 - `tests/evals/test_story_30_6_assistant_clean_prompt_golden.py` [legacy-story-file; parametrize: `test_golden_empty_evidence_prompt_and_post_stream_scrub_zero_cost`:L79] *(via reverse_import:orcia_api.routers.assistant_llm_prompts, reverse_import:orcia_core.orchestration.assistant_governance)*
 - `tests/contract/test_openapi_contract.py` [canonical] *(via router_prefix:apps/api/src/orcia_api/routers/_packs_export_legacy_route.py)*
-### PG18 Integration (`tests/integration/`)
+##### PG18 Integration (`tests/integration/`)
 - `tests/integration/test_story_3_2f_real_api_run_and_restart_postgres18.py` [legacy-story-file; standalone-container] *(via reverse_import:orcia_core.orchestration._internal, reverse_import:orcia_core.orchestration._internal.dbos_engine)*
 - `tests/integration/api/test_story_16_2_reflexive_runtime_and_sse_postgres18.py` [legacy-story-file; shared-topology] *(via router_prefix:apps/api/src/orcia_api/routers/catalog.py, router_prefix:apps/api/src/orcia_api/routers/enterprise_connectors.py)*
 - `tests/integration/api/test_story_29_1_autonomous_runs_and_finops_pg18.py` [legacy-story-file; shared-topology] *(via router_prefix:apps/api/src/orcia_api/routers/autonomous_supervision.py, router_prefix:apps/api/src/orcia_api/routers/catalog.py)*
@@ -83,7 +83,7 @@ review_loop_iteration: 0
 - `tests/integration/api/test_platform_auth_modes_2fa_and_local_isolation_postgres18.py` [canonical; shared-topology] *(via reverse_import:orcia_api.routers._auth_pg_helpers, router_prefix:apps/api/src/orcia_api/routers/auth.py)*
 - `tests/integration/api/test_story_19_7_reindexing_and_blocking_postgres18.py` [legacy-story-file; shared-topology] *(via reverse_import:orcia_worker, reverse_import:orcia_worker.rag_reindexer)*
 - *(+83 more)*
-### Frontend (`Vitest` / `Playwright`)
+##### Frontend (`Vitest` / `Playwright`)
 - Vitest related `apps/web`: `src/features/gates/GatesAdaptiveReviewHeaderCard.tsx`, `src/features/gates/gatesHumanReviewSeedPayloads.ts`, `src/features/gates/index.tsx`, `src/features/gates/useGatesAdaptiveHumanReview.ts`
 - `apps/web/e2e/06-gates-review-and-anti-rubber-stamping.spec.ts` *(query-match)*
 - `apps/web/src/__tests__/gates-human-review-mutations-and-panel.test.tsx` *(query-match)*
@@ -91,7 +91,7 @@ review_loop_iteration: 0
 - `apps/web/src/__tests__/use-gates-adaptive-human-review-hydration.test.tsx` *(query-match)*
 - `packages/ui/src/__tests__/human-gates.test.tsx` *(query-match)*
 
-## 3. Candidate Capabilities (`docs/product/capabilities-index.md`)
+#### 3. Candidate Capabilities (`docs/product/capabilities-index.md`)
 | `CAP-033` | Actions et transitions Jira multi-projets (staged aux gates) | feature | live | runtime | UJ-3, UJ-6 | 2 |
 | `CAP-002` | Catalogue fédéré multi-sources (db/git/nexus/confluence/jira) et surc… | feature | live | runtime | UJ-9, UJ-19 | 1 |
 | `CAP-004` | Workflows système d'amorçage Jour 0 et onboarding d'équipe | feature | live | runtime | UJ-13 | 1 |
@@ -101,7 +101,7 @@ review_loop_iteration: 0
 | `CAP-032` | Gates humaines adaptatives, briefing 4 blocs, validation par découpage | feature | live | runtime | UJ-6 | 2 |
 | `CAP-054` | Hub Connecteurs (Git, Jira, Confluence, SMTP_MAIL) et gestion des sec… | feature | live | runtime | UJ-15 | 1 |
 
-## 4. Reusable Fixtures & Fakes (`tests/README.md`)
+#### 4. Reusable Fixtures & Fakes (`tests/README.md`)
 | `apps/web/src/__tests__/setup/autonomyTriggersAndWorkflowsV2Handlers.ts` | Vitest setup/mock helper module. | `handleAutonomyTriggersAndWorkflowsV2Route` |
 | `apps/web/src/__tests__/setup/finopsAndGatesMockHandlers.ts` | Vitest setup/mock helper module. | `handleFinopsAndGatesRoute` |
 | `apps/web/src/__tests__/setup/mockBackendState.ts` | Vitest setup/mock helper module. | `MockBackendState`, `MockOrganizationalUnit`, `RecordedVitestApiCall`, `backendState`, `buildInitialWorkflowsV2Map`, `buildSseStreamResponse`, `getRecordedVitestApiCalls`, `jsonResponse`, `parseJsonBody`, `problemResponse`, +7 more |
@@ -151,13 +151,45 @@ review_loop_iteration: 0
 - _None._
 
 ### 2.2 Hexagonal Core, Orchestration, Workers & Tooling
-- _None._
+- [x] `packages/orcia-core/src/orcia_core/gates/_internal/_sql_gate_parents.py` -- Replace runtime `ensure_gate_parents()` synthetic creation with fail-closed `resolve_existing_gate_parents()` validating UUID syntax on `run_id`/`step_execution_id`, raising `ResourceNotFoundError` (`404`) when workspace/run/step is missing and `ScopeAccessDeniedError` (`403`) on cross-workspace mismatch.
+- [x] `packages/orcia-core/src/orcia_core/gates/_internal/_sql_gate_human_queries.py` -- Switch `save_human_evaluation_sql` to `resolve_existing_gate_parents`.
+- [x] `packages/orcia-core/src/orcia_core/gates/_internal/sql_gate_repository.py` -- Switch `save_gate_evaluation` to `resolve_existing_gate_parents`.
+- [x] `packages/orcia-core/src/orcia_core/gates/deterministic.py` -- Guard L331-336 failure persistence so `ResourceNotFoundError`/`ScopeAccessDeniedError` never masks `DeterministicGateFailedError`/`PatternDriftDetectedError`.
+- [x] `tests/integration/test_story_22_1_workspaces_permissions_pg18.py` -- Instantiate a real workflow run + `step_execution_id` for `ws_uuid` before posting to `/api/v1/gates/deterministic/evaluate` in PG18 (replacing synthetic `0195f000-...-9001` / `9002`, preserving all assertions).
+- [x] `packages/orcia-core/src/orcia_core/orchestration/human_gate_bridge.py` -- Create public module implementing idempotent `trigger_human_gate_for_waiting_step_async` importing public `AdaptiveHumanGateService` / `SqlGateEvaluationRepository` from `orcia_core.gates`, deduplicating active `PENDING_HUMAN_REVIEW` per `(run_id, step_execution_id)`.
+- [x] `packages/orcia-core/src/orcia_core/orchestration/_lazy_exports.py` -- Export `trigger_human_gate_for_waiting_step_async` from `orcia_core.orchestration.human_gate_bridge`.
+- [x] `packages/orcia-core/src/orcia_core/orchestration/__init__.py` -- Add `TYPE_CHECKING` export for `trigger_human_gate_for_waiting_step_async` (`AD-19` Rule 2).
+- [x] `packages/orcia-core/src/orcia_core/orchestration/_internal/_dbos_workflow_defs.py` -- Wire `trigger_human_gate_for_waiting_step_async` on `_prepare_human_anchor_wait_step` (`WAITING_FOR_HUMAN_ANCHOR`) and `pause_for_arbitration_after_step` (`WAITING_FOR_HUMAN_ARBITRATION`).
+- [x] `apps/worker/src/orcia_worker/dbos_workflow_runner.py` -- In `execute_durable_sql_workflow` (`pause_on_step_key == sk`), invoke bridge with explicit `trigger_status="WAITING_FOR_HUMAN_ARBITRATION"` backed by `SqlGateEvaluationRepository(uow.engine)`.
+- [x] `packages/orcia-connectors/src/orcia_connectors/jira_actions.py` -- Remove hardcoded `_SeededIssues` (`PAYBUILD-101`, `PAYSEC-204`); accept optional `seeded_issues: list[dict[str, Any]] | None = None` defaulting to `[]`.
+- [x] `packages/orcia-connectors/src/orcia_connectors/_jira_sync_mixin.py` -- Rename `_SeededIssues` -> `_seeded_issues` cleanly across mixin.
+- [x] `tests/unit/test_story_4_3_adaptive_human_gates.py` -- Instantiate real workflow run in API test, add `404`/`403` run-workspace checks and real HITL bridge trigger assertions (net assertions >= baseline).
+- [x] `tests/unit/test_story_4_4_jira_staged_actions_and_mcp.py` -- Assert runtime default `search_jql` returns `[]` and inject test-local `seeded_issues` for JQL coverage (net assertions >= baseline).
+- [x] `tests/security/test_orchestration_and_gates_security_guards.py` -- Replace L91 hardcoded `step_execution_id` with real step from `r_inst` and add `AD-21` cross-workspace `403` + unknown `run_id` `404` checks to canonical matrix.
+- [x] `tests/integration/test_orchestration_anchors_challenges_gates_postgres18.py` -- Migrate Step 7b to `404` unknown `run_id` + `403` cross-workspace `run_id`, assert zero `orcia://system/workflows/gate-evaluation-parent` rows, verify real `WAITING_FOR_HUMAN_ARBITRATION` -> PG18 `gate_evaluations`, and match Phase 2 row by `human_eval_id`.
 
 ### 2.3 Backend API, Security & Contracts
-- _None._
+- [x] `apps/api/src/orcia_api/routers/_route_security_guards.py` -- Add `require_existing: bool = False` to `enforce_run_workspace_consistency` (`404` when missing, `403` on cross-workspace mismatch).
+- [x] `apps/api/src/orcia_api/routers/human_gates.py` -- Enforce `enforce_workspace_write_access`, `enforce_run_workspace_consistency(..., require_existing=True)`, and `step_executions` existence check for `(run_id, step_execution_id)` across PG18 & L1a blackboard memory.
+- [x] `apps/api/src/orcia_api/routers/gates.py` -- Enforce `enforce_run_workspace_consistency(..., require_existing=False)` in `evaluate_deterministic_gate_endpoint` and `evaluate_agentic_gate_endpoint`.
+- [x] `apps/api/src/orcia_api/routers/orchestration_sql_wiring.py` -- Invoke `trigger_human_gate_for_waiting_step_async` in `sync_instantiated_run_to_sql` & `sync_step_execution_and_snapshot_to_sql` independently of `uow is None` early-return, using `get_bootstrap_service(request).gate_service.human_service`.
 
 ### 2.4 User Interface & Experience
-- _None._
+- [x] `apps/web/src/features/gates/gatesHumanReviewSeedPayloads.ts` -- Delete module entirely.
+- [x] `apps/web/src/features/gates/GatesAdaptiveReviewHeaderCard.tsx` -- Remove `gates-open-human-review-btn`, `onOpenHumanReview`, and `canOpenReview`; render `gates-pending-review-queue` switcher when `pendingQueue.length > 0`.
+- [x] `apps/web/src/features/gates/useGatesAdaptiveHumanReview.ts` -- Remove `handleOpenHumanReview` and seed import; build `PENDING_HUMAN_REVIEW` queue keyed by `run_id`, strict `run_id` Jira pairing, `selectedRunId`, and `hasPendingReviews` (retaining completed real-run inspection across `F5` when queue is empty).
+- [x] `apps/web/src/features/gates/GatesAdaptiveHumanReviewSection.tsx` -- Wire queue props and `onPendingCountChange` callback.
+- [x] `apps/web/src/features/gates/index.tsx` -- Gate `gates-empty-state-panel` strictly on `!hasPendingReviews` while keeping `GatesAdaptiveHumanReviewSection` mounted above it for cold `F5` auditability of finalized real-run reviews.
+- [x] `apps/web/src/i18n/locales/feature_cockpit_gates_labels.ts` -- Remove `prepareReviewBtn`, `openReviewSuccess`, `openReviewErrorFallback`, and `seed*` fields; add bilingual queue selector label.
+- [x] `apps/web/src/i18n/locales/feature_cockpit_gates_labels_fr.ts` -- Sync FR removal + queue label (100% parity).
+- [x] `apps/web/src/i18n/locales/feature_cockpit_gates_labels_en.ts` -- Sync EN removal + queue label (100% parity).
+- [x] `apps/web/src/__tests__/gates-human-review-mutations-and-panel.test.tsx` -- Migrate to pending-queue hydration, `run_id` Jira pairing, workspace-switch race guard on `handleInspectHypotheses`/`handleFinalizeGate`, and `gates-empty-state-panel` gating (net assertions >= baseline).
+- [x] `apps/web/src/__tests__/use-gates-adaptive-human-review-hydration.test.tsx` -- Migrate `handleOpenHumanReview` / `canOpenReview` tests to `pendingQueue`, `selectedRunId`, `hasPendingReviews`, and strict `run_id` Jira pairing (net assertions >= baseline).
+- [x] `apps/web/src/__tests__/orchestration-rewind-modal-and-gates-view.test.tsx` -- Migrate `/spaces/:ws/reviews` assertions (`gates-empty-state-panel` visible, `gates-open-human-review-btn` null) and hydrate real `PENDING_HUMAN_REVIEW` for HTTP 422 `[role="alert"]` via `inspect-hypotheses-btn` (net assertions >= baseline).
+- [x] `apps/web/src/__tests__/shell-assistant-agents-and-processes.test.tsx` -- Replace `gates-open-human-review-btn` check with `gates-empty-state-panel` present and `gates-open-human-review-btn` null (net assertions >= baseline).
+- [x] `apps/web/src/__tests__/story-33-2a-space-core-views-and-waivers.test.tsx` -- Hydrate `PENDING_HUMAN_REVIEW` for `READ_ONLY_OBSERVER` and assert `inspect-hypotheses-btn` / `finalize-human-gate-btn` disabled + `gates-open-human-review-btn` null (net assertions >= baseline).
+- [x] `apps/web/e2e/06-gates-review-and-anti-rubber-stamping.spec.ts` -- Instantiate real workflow run, retrieve real `step_execution_id` from blackboard, seed real-run `evaluate` (>1,000 words) + `jira/actions/stage` via API, verify zero `gates-open-human-review-btn` and hidden `gates-empty-state-panel`, complete Block 4 + chunks + `<15s` guard + `PASS` + `EXECUTED` + cold `F5` + personal workspace isolation.
+- [x] `apps/web/e2e/19-orchestration-whatif-replay-and-gates.spec.ts` -- Replace hardcoded `runId`/`stepExecId` in Test 2 with real instantiated workflow run + real `step_execution_id` from blackboard, run deterministic + agentic + human gate evaluations + staged Jira on that real run, finalize to `PASS`, cold reload, and assert PG18 `gate_evaluations` (=3) & `chunk_approvals` (=2).
 
 ### 2.5 Test Delta & Reuse Plan (`AD-17` Scoped)
 | Layer | Action | Targets | Justification / Invariant |
@@ -262,10 +294,34 @@ review_loop_iteration: 0
 ### 3.4 Token, Test-Efficiency KPIs & Flake Log
 | Metric | Value |
 | :--- | :--- |
-| Billed Input / Test-Related Tokens | — (ORCIA_TRANSCRIPTS_DIR unset) |
-| Cache Hit / Duplicate `read_file` Rate | — (ORCIA_TRANSCRIPTS_DIR unset) |
-| `R-READ-02` Full Reads / Matched Convs | — (ORCIA_TRANSCRIPTS_DIR unset) |
+| Billed Input / Test-Related Tokens | `138,646,404` / `45,596,382` |
+| Weighted Cost / Pro Share | `40,463,442.35` units / `51.0%` |
+| Cache Hit / Duplicate `read_file` Rate | `94.8%` / `13.9%` |
+| `R-READ-02` Full Reads | `0` |
+| Matched Conversations | `0327a375-5a72-4d61-9fe7-23b1875a7b0b, 05a25b7b-ddeb-4c5e-8872-3714dee7df88, 1a7133ee-a83b-423b-af8c-78dc410c6f12, 3cd8b2f9-88ed-433a-9afc-f…` |
 | Always-On Rule Bytes | `AGENTS.md=3418 B`, `always-on=3429 B` |
+
+| Model | Turns | Billed Input | Cache Hit | Output | Weighted Units | Cost Share |
+| :--- | ---: | ---: | ---: | ---: | ---: | ---: |
+| `gemini-4-hydrogen-high` | 167 | 41,835,577 | 94.3% | 126,943 | 10,234,237.35 | 25.3% |
+| `gemini-4-hydrogen-tiered-high` | 327 | 58,263,300 | 95.3% | 330,407 | 9,606,615.80 | 23.7% |
+| `gemini-4-hydrogen-tiered-xhigh` | 130 | 30,433,072 | 95.0% | 191,163 | 15,563,633.70 | 38.5% |
+| `gemini-4-neon-high` | 58 | 8,114,455 | 92.0% | 72,007 | 5,058,955.50 | 12.5% |
+
+| Activity | Turns | Input Tokens |
+| :--- | ---: | ---: |
+| `code_intel` | 1 | 39,281 |
+| `no_tool_turn` | 69 | 18,133,873 |
+| `other_tool` | 43 | 11,444,950 |
+| `poll_task` | 2 | 255,766 |
+| `read_docs` | 13 | 1,507,097 |
+| `read_src` | 225 | 38,781,900 |
+| `read_test` | 110 | 24,954,972 |
+| `run_test_or_check` | 87 | 16,092,656 |
+| `shell_explore` | 86 | 16,846,826 |
+| `write_docs` | 11 | 3,209,336 |
+| `write_src` | 15 | 2,830,993 |
+| `write_test` | 20 | 4,548,754 |
 
 ### 3.5 Spec Change Log & Review Triage
 - **Lenses Ran**: `edge-case-hunter`, `verification-gap`, `arch-orcia`
