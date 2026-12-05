@@ -1,9 +1,9 @@
-# ORCIA engineering guardrails adapter (loaded by scripts/agent_check_lib/guardrails_config.py)
+# ORCIA engineering guardrails adapter SSOT (loaded by scripts/agent_check_lib/guardrails_config.py)
 stack = "python-ts"
 diff_cover_min = 80
 tier1_branch_min = 80.0
 max_story_files = 15
-max_unit_test_s = 1.0
+unit_test_budget_s = 1.0
 max_mocks_per_test = 10
 max_agents_bytes = 4096
 max_always_on_bytes = 20480
@@ -12,5 +12,21 @@ diff_excludes = [
   "packages/api-client/openapi.json",
   "pnpm-lock.yaml",
   "uv.lock",
+  "docs/site-catalog/**",
   "apps/web/dist/**",
+]
+barrel_hub_modules = [
+  "orcia_kernel",
+  "orcia_core",
+  "orcia_connectors",
+  "orcia_api",
+  "orcia_api.main",
+  "orcia_api._router_registry",
+  "orcia_api.routers",
+  "orcia_api.dependencies",
+  "orcia_api.dependencies._lazy_exports",
+  "orcia_core.bootstrap",
+  "orcia_core.bootstrap._lazy_exports",
+  "orcia_core.orchestration",
+  "orcia_core.orchestration._lazy_exports",
 ]

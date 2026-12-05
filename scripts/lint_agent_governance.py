@@ -15,11 +15,20 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from scripts.agent_check_lib.guardrails_config import (  # noqa: E402
+    GuardrailsConfig,
+    load_guardrails_config,
+)
+from scripts.check_agent_rules import (  # noqa: E402
+    _collect_always_on_total_bytes,
+    discover_always_on_rule_files,
+)
+
 MAX_AGENTS_BYTES = 4096
 _SCAN_ROOTS = (
     "AGENTS.md",
     ".github/workflows/ci.yml",
-    ".agents",
+    ".agents/rules",
     "docs/agent-playbooks",
     "docs/implementation-artifacts/TECH-LEAD-REPORT-TEMPLATE.md",
     "_bmad/custom",
@@ -40,13 +49,19 @@ _RETIRED_V6_TOKENS = (
     ".agents/bmad-custom",
     "[[workflow.review_layers]]",
 )
-_PCT_PATTERNS = tuple(
+_DIFF_COVER_PCT_PATTERNS = tuple(
     re.compile(p, re.I)
     for p in (
         r"\bdiff[-_ ]?cover\b[^\n]{0,35}?(?:>=|<=|==|=|:|\s)\s*(\d+(?:\.\d+)?)\s*%",
         r"\bdiff[-_ ]?cover\b[^\n]{0,20}?(?:>=|<=|==|=)\s*(\d+(?:\.\d+)?)\b",
         r"--fail-under(?:=|\s+)(\d+(?:\.\d+)?)\b",
-        r"\b(?:DIFF_COVER_MIN_PERCENT|TIER1_TARGET_BRANCH_PERCENT)\s*=\s*(\d+(?:\.\d+)?)",
+        r"\bDIFF_COVER_MIN_PERCENT\s*=\s*(\d+(?:\.\d+)?)",
+    )
+)
+_TIER1_PCT_PATTERNS = tuple(
+    re.compile(p, re.I)
+    for p in (
+        r"\bTIER1_TARGET_BRANCH_PERCENT\s*=\s*(\d+(?:\.\d+)?)",
         r"\bTier-1[^\n]{0,40}?branch(?:es)?[^\n]{0,20}?(?:>=|==|=|:|\s)\s*(\d+(?:\.\d+)?)\s*%",
         r"\bbranches\s*(?:>=|==|=)\s*(\d+(?:\.\d+)?)\s*%?",
         r"\bBranch coverage[^\n]{0,40}?Tier-1[^\n]{0,30}?(\d+(?:\.\d+)?)\s*%",
@@ -78,16 +93,23 @@ def _check_retired_v6_references(root: Path) -> list[str]:
     return errors
 
 
-def _check_threshold_drift(root: Path) -> list[str]:
+def _check_threshold_drift(root: Path, cfg: GuardrailsConfig) -> list[str]:
     errors: list[str] = []
     exts = {".md", ".toml", ".py", ".yml", ".yaml"}
+    pattern_groups: tuple[tuple[tuple[re.Pattern[str], ...], float], ...] = (
+        (_DIFF_COVER_PCT_PATTERNS, float(cfg.diff_cover_min)),
+        (_TIER1_PCT_PATTERNS, float(cfg.tier1_branch_min)),
+    )
     for path in _iter_files(root, _SCAN_ROOTS, exts):
         rel_path = path.relative_to(root).as_posix()
         for lineno, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
-            for pat in _PCT_PATTERNS:
-                for m in pat.finditer(line):
-                    if float(m.group(1)) != 80.0:
-                        errors.append(f"{rel_path}:{lineno}: {m.group(1)}% contradicts 80%")
+            for patterns, expected in pattern_groups:
+                for pat in patterns:
+                    for m in pat.finditer(line):
+                        if float(m.group(1)) != expected:
+                            errors.append(
+                                f"{rel_path}:{lineno}: {m.group(1)}% contradicts {expected:g}%"
+                            )
     return errors
 
 
@@ -147,8 +169,11 @@ def _check_bmad_v7_customizations(root: Path) -> list[str]:
             "--project-root",
             str(root),
             "--no-workspace",
-            "--check",
         ]
+        skills_dir = root / ".agents" / "skills"
+        if skills_dir.is_dir():
+            cfg_cmd.extend(["--root", str(skills_dir)])
+        cfg_cmd.append("--check")
         errors.extend(_run_bmad_checker(cfg_cmd, root, "_bmad/custom/config.toml"))
 
     resolve_cust = scripts_dir / "resolve_customization.py"
@@ -191,17 +216,24 @@ def _check_bmad_v7_customizations(root: Path) -> list[str]:
     return errors
 
 
-def lint_agent_governance(repo_root: Path) -> list[str]:
+def lint_agent_governance(repo_root: Path, *, config_path: Path | None = None) -> list[str]:
     """Run all BMAD v7.2 governance drift checks and return a list of violation strings."""
     root = repo_root.resolve()
     agents_md = root / "AGENTS.md"
     if not agents_md.is_file():
         return ["Missing AGENTS.md at repository root."]
+    cfg = load_guardrails_config(root, config_path=config_path)
     errors: list[str] = []
-    if (size := len(agents_md.read_bytes())) > MAX_AGENTS_BYTES:
-        errors.append(f"AGENTS.md byte size {size} B exceeds {MAX_AGENTS_BYTES} B cap.")
+    if (size := len(agents_md.read_bytes())) > cfg.max_agents_bytes:
+        errors.append(f"AGENTS.md byte size {size} B exceeds {cfg.max_agents_bytes} B cap.")
+    always_on_files = discover_always_on_rule_files(root)
+    always_on_bytes = _collect_always_on_total_bytes(always_on_files, root)
+    if always_on_bytes > cfg.max_always_on_bytes:
+        errors.append(
+            f"always-on rules size {always_on_bytes} B exceeds {cfg.max_always_on_bytes} B cap."
+        )
     errors.extend(_check_retired_v6_references(root))
-    errors.extend(_check_threshold_drift(root))
+    errors.extend(_check_threshold_drift(root, cfg))
     errors.extend(_check_bmad_v7_customizations(root))
     return errors
 
@@ -210,13 +242,16 @@ def main(argv: list[str] | None = None) -> int:
     """CLI entrypoint returning 0 with PASS summary or 1 with FAIL lines."""
     p = argparse.ArgumentParser(description="Lint ORCIA agent governance consistency.")
     p.add_argument("--root", type=Path, default=_REPO_ROOT, help="Repository root path.")
-    root = p.parse_args(argv).root.resolve()
-    errors = lint_agent_governance(root)
+    p.add_argument("--config", type=Path, default=None, help="Optional guardrails TOML path.")
+    parsed = p.parse_args(argv)
+    root = parsed.root.resolve()
+    errors = lint_agent_governance(root, config_path=parsed.config)
     if errors:
         print("\n".join(f"FAIL [governance-lint]: {err}" for err in errors))
         return 1
+    cfg = load_guardrails_config(root, config_path=parsed.config)
     sz = len((root / "AGENTS.md").read_bytes())
-    print(f"PASS [governance-lint]: AGENTS.md={sz} B (<= {MAX_AGENTS_BYTES} B), 0 drift")
+    print(f"PASS [governance-lint]: AGENTS.md={sz} B (<= {cfg.max_agents_bytes} B), 0 drift")
     return 0
 
 

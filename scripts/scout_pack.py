@@ -17,6 +17,7 @@ if str(_REPO_ROOT) not in sys.path:
 
 from scripts.agent_check_lib.changes import normalize_file_args  # noqa: E402
 from scripts.agent_check_lib.env import resolve_repo_root  # noqa: E402
+from scripts.agent_check_lib.guardrails_config import load_guardrails_config  # noqa: E402
 from scripts.agent_check_lib.impact import select_impacted_targets  # noqa: E402
 from scripts.agent_check_lib.tier1_risk import match_tier1_domain  # noqa: E402
 
@@ -188,19 +189,32 @@ def build_scout_pack(
     targets: list[str],
     queries: list[str],
     max_tests: int = 20,
+    max_files: int | None = None,
+    config_path: Path | None = None,
 ) -> str:
     """Build compact Markdown scout pack for TLR §1.2 and §2.5."""
+    cfg = load_guardrails_config(repo_root, config_path=config_path)
+    effective_max_files = max_files if max_files is not None else cfg.max_story_files
     tokens = _tokenize(queries, targets)
-    plan = select_impacted_targets(repo_root, touched_files=targets)
-    tier1_hits = [t for t in targets if match_tier1_domain(t) is not None]
-    risk_hint = (
-        "Tier-1 (branches>=80%, mutmut>=75%)" if tier1_hits else "Standard (diff-cover>=80%)"
+    plan = select_impacted_targets(
+        repo_root, touched_files=targets, barrel_hub_modules=cfg.barrel_hub_modules
     )
+    tier1_hits = [
+        t for t in targets if match_tier1_domain(t, domain_specs=cfg.tier1_domain_specs) is not None
+    ]
+    mutmut_hint = "mutmut>=75%"
+    risk_hint = (
+        f"Tier-1 (branches>={cfg.tier1_branch_min:g}%, {mutmut_hint})"
+        if tier1_hits
+        else f"Standard (diff-cover>={cfg.diff_cover_min}%)"
+    )
+    scope_suffix = " (OVER CEILING)" if len(targets) > effective_max_files else ""
 
     lines: list[str] = [
         "# Deterministic Scout Pack (Phase 0 — 0 Token Pre-Pass)",
         "",
         f"- **Targets**: `{len(targets)}` | **Query tokens**: `{', '.join(tokens) or 'none'}`",
+        f"- **Scope Ceiling**: `{len(targets)}/{effective_max_files}` files{scope_suffix}",
         f"- **Risk Tier Hint**: `{risk_hint}`",
     ]
     if tier1_hits:
@@ -312,13 +326,25 @@ def main(argv: list[str] | None = None) -> int:
         help="Output Markdown path (use '-' for stdout).",
     )
     parser.add_argument("--max-tests", type=int, default=8, help="Max tests listed per layer.")
+    parser.add_argument(
+        "--max-files",
+        type=int,
+        default=None,
+        help="Scope ceiling override (defaults to `max_story_files` in guardrails config).",
+    )
+    parser.add_argument("--config", type=Path, default=None, help="Optional guardrails TOML path.")
     args = parser.parse_args(argv)
 
     t0 = time.monotonic()
     repo_root = resolve_repo_root(_REPO_ROOT)
     targets = normalize_file_args(repo_root, args.targets)
     pack = build_scout_pack(
-        repo_root, targets=targets, queries=args.query, max_tests=max(1, args.max_tests)
+        repo_root,
+        targets=targets,
+        queries=args.query,
+        max_tests=max(1, args.max_tests),
+        max_files=args.max_files,
+        config_path=args.config,
     )
     if args.out == "-":
         print(pack, end="")

@@ -55,6 +55,7 @@ def _run_failed_check_target(
     run_pytest_fn: Callable[..., tuple[int, str]] = run_pytest_suite,
     run_vitest_fn: Callable[..., tuple[int, str | None]] = run_vitest_suite,
     base_rev: str | None = None,
+    skip_docs_site: bool = False,
 ) -> int:
     root = env_info.repo_root
     failed_check = bounce.failed_check or ""
@@ -155,9 +156,12 @@ def _run_failed_check_target(
             env_info, touched_files=touched_files, no_skip=no_skip, scoped_files=scoped_files
         )
 
+    full_kwargs: dict[str, object] = {}
     if base_rev is not None:
-        return run_full_fn(env_info, no_skip=no_skip, base_rev=base_rev)
-    return run_full_fn(env_info, no_skip=no_skip)
+        full_kwargs["base_rev"] = base_rev
+    if skip_docs_site:
+        full_kwargs["skip_docs_site"] = True
+    return run_full_fn(env_info, no_skip=no_skip, **full_kwargs)
 
 
 def execute_bounce_plan(
@@ -175,6 +179,7 @@ def execute_bounce_plan(
     run_pytest_fn: Callable[..., tuple[int, str]] = run_pytest_suite,
     run_vitest_fn: Callable[..., tuple[int, str | None]] = run_vitest_suite,
     base_rev: str | None = None,
+    skip_docs_site: bool = False,
 ) -> int:
     """Execute `ONLY_FAILED_CHECK` or `STAGE1_STAGE2_AND_FAILED` bounce strategy."""
     root = env_info.repo_root
@@ -192,6 +197,7 @@ def execute_bounce_plan(
             run_pytest_fn=run_pytest_fn,
             run_vitest_fn=run_vitest_fn,
             base_rev=base_rev,
+            skip_docs_site=skip_docs_site,
         )
 
     rc1 = run_static_fn(
@@ -221,6 +227,7 @@ def execute_bounce_plan(
         run_pytest_fn=run_pytest_fn,
         run_vitest_fn=run_vitest_fn,
         base_rev=base_rev,
+        skip_docs_site=skip_docs_site,
     )
 
 
@@ -243,6 +250,7 @@ def run_full_vitest_and_docs(
     sub_env: dict[str, str],
     run_cmd_fn: Callable[[list[str], Path, dict[str, str]], CommandResult],
     run_vitest_fn: Callable[..., tuple[int, str | None]] = run_vitest_suite,
+    skip_docs_site: bool = False,
 ) -> int:
     """Execute full Vitest packages (`full-vitest`) and docs/site closure checks."""
     root = env_info.repo_root
@@ -265,6 +273,8 @@ def run_full_vitest_and_docs(
                     "full-vitest", f"{len(ts_pkgs)} pkg(s)", time.monotonic() - t_vitest
                 )
             )
+    if skip_docs_site:
+        return 0
     closure_checks: list[tuple[str, list[str]]] = []
     if (root / "scripts" / "check_implementation_docs.py").is_file():
         closure_checks.append(

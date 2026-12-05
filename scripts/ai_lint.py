@@ -20,7 +20,11 @@ import requests
 from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parent.parent
+if str(BASE_DIR) not in sys.path:
+    sys.path.insert(0, str(BASE_DIR))
 load_dotenv(dotenv_path=BASE_DIR / ".env", override=False)
+
+from scripts.agent_check_lib.guardrails_config import load_guardrails_config  # noqa: E402
 
 AI_MODE = os.environ.get("AI_MODE", "OFF").upper()
 GEMINI_API_KEY = os.environ.get("GEMINI_API_KEY")
@@ -29,16 +33,27 @@ OLLAMA_HOST = os.environ.get("OLLAMA_HOST", "127.0.0.1")
 OLLAMA_PORT = os.environ.get("OLLAMA_PORT", "11434")
 OLLAMA_URL = os.environ.get("OLLAMA_URL", f"http://{OLLAMA_HOST}:{OLLAMA_PORT}/api/generate")
 DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
-DIFF_PATHSPECS: tuple[str, ...] = (
-    "--",
-    ".",
-    ":!packages/api-client/src/generated/*",
-    ":!packages/api-client/openapi.json",
-    ":!pnpm-lock.yaml",
-    ":!uv.lock",
-    ":!docs/site-catalog/*",
-    ":!apps/web/dist/*",
-)
+
+
+def _to_git_exclude_pathspec(pattern: str) -> str:
+    cleaned = pattern.strip()
+    if cleaned.startswith(":!"):
+        return cleaned
+    if cleaned.endswith("/**"):
+        return f":!{cleaned[:-2]}*"
+    return f":!{cleaned}"
+
+
+def resolve_diff_pathspecs(
+    repo_root: Path | None = None, *, config_path: Path | None = None
+) -> tuple[str, ...]:
+    """Resolve git diff exclusion pathspecs from guardrails configuration SSOT."""
+    root = repo_root or BASE_DIR
+    cfg = load_guardrails_config(root, config_path=config_path)
+    return ("--", ".", *(_to_git_exclude_pathspec(p) for p in cfg.diff_excludes))
+
+
+DIFF_PATHSPECS: tuple[str, ...] = resolve_diff_pathspecs(BASE_DIR)
 
 
 def get_gemini_model() -> str:
@@ -46,12 +61,14 @@ def get_gemini_model() -> str:
     return os.environ.get("GEMINI_MODEL", DEFAULT_GEMINI_MODEL).strip() or DEFAULT_GEMINI_MODEL
 
 
-def get_git_diff() -> str | None:
+def get_git_diff(repo_root: Path | None = None, *, config_path: Path | None = None) -> str | None:
     """Retrieve staged changes (or unstaged changes as fallback) for review."""
+    root = repo_root or BASE_DIR
+    pathspecs = resolve_diff_pathspecs(root, config_path=config_path)
     try:
         diff = subprocess.check_output(
-            ["git", "diff", "--cached", *DIFF_PATHSPECS],
-            cwd=BASE_DIR,
+            ["git", "diff", "--cached", *pathspecs],
+            cwd=root,
             text=True,
             encoding="utf-8",
             errors="replace",
@@ -59,8 +76,8 @@ def get_git_diff() -> str | None:
         )
         if not diff.strip():
             diff = subprocess.check_output(
-                ["git", "diff", *DIFF_PATHSPECS],
-                cwd=BASE_DIR,
+                ["git", "diff", *pathspecs],
+                cwd=root,
                 text=True,
                 encoding="utf-8",
                 errors="replace",

@@ -19,6 +19,7 @@ from scripts.agent_check_lib.coverage_gate import (
     run_combined_diff_cover,
 )
 from scripts.agent_check_lib.env import ToolchainEnv
+from scripts.agent_check_lib.guardrails_config import load_guardrails_config
 from scripts.agent_check_lib.impact import select_impacted_targets
 from scripts.agent_check_lib.output import format_pass_line, format_skip_line
 from scripts.agent_check_lib.receipts import (
@@ -136,18 +137,34 @@ def run_stage_impact(
     return 0
 
 
-def run_stage_full(env_info: ToolchainEnv, *, no_skip: bool, base_rev: str | None = None) -> int:
+def run_stage_full(
+    env_info: ToolchainEnv,
+    *,
+    no_skip: bool,
+    base_rev: str | None = None,
+    skip_docs_site: bool = False,
+) -> int:
     """Run Stage 3 (`full`): unit(-n 4)+PG18+ESC under coverage, `diff-cover`, Vitest, docs."""
     root = env_info.repo_root
     sub_env = env_info.subprocess_env()
     digest = compute_worktree_digest(root, env_info)
     patch_path = root / ".agent_check" / "diff_cover.patch"
     has_py_changes = build_diff_cover_patch(root, out_path=patch_path, base_rev=base_rev)
+    coverage_xml_exists = (root / ".agent_check" / "coverage.xml").is_file()
     can_skip_unit = (
         not no_skip
         and not base_rev
         and has_matching_receipt(root, "full-unit", digest)
-        and (not has_py_changes or has_matching_receipt(root, "full-diff-cover", digest))
+        and (
+            not has_py_changes
+            or (has_matching_receipt(root, "full-diff-cover", digest) and coverage_xml_exists)
+        )
+    )
+    impacted_pg18 = resolve_impacted_pg18_tests(root, base_rev=base_rev)
+    can_skip_pg18 = (
+        not no_skip
+        and not base_rev
+        and (not impacted_pg18 or has_matching_receipt(root, "full-pg18", digest))
     )
 
     cleanup_coverage_artifacts(root)
@@ -179,9 +196,10 @@ def run_stage_full(env_info: ToolchainEnv, *, no_skip: bool, base_rev: str | Non
         if rc2 != 0:
             return rc2
 
-        if not can_skip_unit:
-            impacted_pg18 = resolve_impacted_pg18_tests(root, base_rev=base_rev)
-            if impacted_pg18:
+        if impacted_pg18:
+            if can_skip_unit and can_skip_pg18:
+                print(format_skip_line("full-pg18", digest))
+            else:
                 pg18_extra = (
                     ["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz and not perf"]
                     if len(impacted_pg18) > 1
@@ -190,13 +208,16 @@ def run_stage_full(env_info: ToolchainEnv, *, no_skip: bool, base_rev: str | Non
                 rc_pg, msg_pg = run_pytest_suite(
                     env_info, stage="full-pg18", check_key="pytest:tests/integration",
                     targets=impacted_pg18, extra_args=pg18_extra,
-                    coverage_parallel=True, env_override=cov_env,
+                    coverage_parallel=not can_skip_unit,
+                    env_override=cov_env if not can_skip_unit else None,
                     timeout_s=600.0 if len(impacted_pg18) >= 30 else 300.0,
                 )  # fmt: skip
                 print(msg_pg)
                 if rc_pg != 0:
                     return rc_pg
+                write_receipt(root, "full-pg18", digest, summary=f"{len(impacted_pg18)} pg18")
 
+        if not can_skip_unit:
             rc_dc, msg_dc = run_combined_diff_cover(
                 env_info, run_cmd_fn=_run_cmd, cov_env=cov_env, base_rev=base_rev
             )
@@ -206,7 +227,8 @@ def run_stage_full(env_info: ToolchainEnv, *, no_skip: bool, base_rev: str | Non
                 return rc_dc
             write_receipt(root, "full-unit", digest, summary="tests/unit")
             if has_py_changes:
-                write_receipt(root, "full-diff-cover", digest, summary="diff-cover>=80")
+                diff_min = load_guardrails_config(root).diff_cover_min
+                write_receipt(root, "full-diff-cover", digest, summary=f"diff-cover>={diff_min}")
     finally:
         cleanup_coverage_artifacts(root)
 
@@ -217,6 +239,7 @@ def run_stage_full(env_info: ToolchainEnv, *, no_skip: bool, base_rev: str | Non
         sub_env=sub_env,
         run_cmd_fn=_run_cmd,
         run_vitest_fn=run_vitest_suite,
+        skip_docs_site=skip_docs_site,
     )
     if rc_vd != 0:
         return rc_vd
@@ -248,11 +271,15 @@ def run_with_bounce(
     explain: bool,
     scoped_files: bool = False,
     base_rev: str | None = None,
+    skip_docs_site: bool = False,
 ) -> int:
     """Apply bounce rule when an active failure exists, else execute requested stage."""
     root = env_info.repo_root
     bounce = evaluate_bounce_rule(root)
     if not no_skip and bounce.mode != BounceDecision.NONE and stage in ("impact", "full", "all"):
+        bounce_kwargs: dict[str, object] = {"base_rev": base_rev}
+        if skip_docs_site:
+            bounce_kwargs["skip_docs_site"] = True
         return execute_bounce_plan(
             env_info,
             bounce,
@@ -266,7 +293,7 @@ def run_with_bounce(
             run_full_fn=run_stage_full,
             run_pytest_fn=run_pytest_suite,
             run_vitest_fn=run_vitest_suite,
-            base_rev=base_rev,
+            **bounce_kwargs,  # type: ignore[arg-type]
         )
 
     if stage == "static":
@@ -278,7 +305,11 @@ def run_with_bounce(
             env_info, touched_files=touched_files, maxfail=maxfail, explain=explain
         )
     if stage == "full":
-        return run_stage_full(env_info, no_skip=no_skip, base_rev=base_rev)
+        return (
+            run_stage_full(env_info, no_skip=no_skip, base_rev=base_rev, skip_docs_site=True)
+            if skip_docs_site
+            else run_stage_full(env_info, no_skip=no_skip, base_rev=base_rev)
+        )
     if stage == "all":
         rc1 = run_stage_static(
             env_info, touched_files=touched_files, no_skip=no_skip, scoped_files=scoped_files
@@ -290,5 +321,9 @@ def run_with_bounce(
         )
         if rc2 != 0:
             return rc2
-        return run_stage_full(env_info, no_skip=no_skip, base_rev=base_rev)
+        return (
+            run_stage_full(env_info, no_skip=no_skip, base_rev=base_rev, skip_docs_site=True)
+            if skip_docs_site
+            else run_stage_full(env_info, no_skip=no_skip, base_rev=base_rev)
+        )
     return run_stage_fuzz(env_info)

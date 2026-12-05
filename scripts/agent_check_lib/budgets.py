@@ -10,7 +10,10 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from scripts.agent_check_lib.env import ToolchainEnv
-from scripts.agent_check_lib.guardrails_config import load_guardrails_config
+from scripts.agent_check_lib.guardrails_config import (
+    has_configured_guardrails_key,
+    load_guardrails_config,
+)
 from scripts.agent_check_lib.output import (
     FailureDigest,
     format_failure_digest,
@@ -47,9 +50,12 @@ def load_budget_config(repo_root: Path, *, config_path: Path | None = None) -> B
         )
     raw = json.loads(cfg_path.read_text(encoding="utf-8"))
     suites = raw.get("raw_suite_budgets_s", {})
+    has_guardrail_budget = config_path is not None or has_configured_guardrails_key(
+        repo_root, "unit_test_budget_s"
+    )
     max_unit_s = (
         guardrails.max_unit_test_s
-        if config_path is not None
+        if has_guardrail_budget
         else float(raw.get("max_unit_test_duration_s", guardrails.max_unit_test_s))
     )
     return BudgetConfig(
@@ -224,7 +230,10 @@ def run_stage_budget(env_info: ToolchainEnv) -> int:
 
     print(
         format_pass_line(
-            "budget", "raw unit<=120s, esc<=45s, unit_test<=1.0s", time.monotonic() - t0
+            "budget",
+            f"raw unit<={config.unit_budget_s:.0f}s, esc<={config.esc_budget_s:.0f}s, "
+            f"unit_test<={config.max_unit_test_s:.1f}s",
+            time.monotonic() - t0,
         )
     )
     return 0

@@ -5,7 +5,14 @@ from __future__ import annotations
 
 import argparse
 import re
+import sys
 from pathlib import Path
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from scripts.agent_check_lib.guardrails_config import load_guardrails_config  # noqa: E402
 
 MAX_RULE_FILE_BYTES = 20_480  # 20 KiB safety margin strictly below 24,000 B Antigravity cap
 MAX_ALWAYS_ON_TOTAL_BYTES = 20_480
@@ -131,12 +138,17 @@ def _collect_always_on_total_bytes(always_on: list[Path], repo_root: Path) -> in
     return sum(len(p.read_bytes()) for p in unique_paths if p.is_file())
 
 
-def lint_agent_rules(repo_root: Path) -> list[str]:
+def lint_agent_rules(repo_root: Path, *, config_path: Path | None = None) -> list[str]:
     """Validate rule file byte caps, zero truncation markers, and global Rule ID uniqueness."""
     errors: list[str] = []
     agents_md = repo_root / "AGENTS.md"
     if not (agents_md.exists() or agents_md.is_symlink()):
         return ["Missing canonical AGENTS.md at repository root."]
+
+    cfg = load_guardrails_config(repo_root, config_path=config_path)
+    max_agents = cfg.max_agents_bytes
+    max_always_on = cfg.max_always_on_bytes
+    max_rule_file = min(HARD_TRUNCATION_BYTES, max_always_on)
 
     always_on = discover_always_on_rule_files(repo_root)
     unique_always_on_paths: set[Path] = set()
@@ -154,24 +166,24 @@ def lint_agent_rules(repo_root: Path) -> list[str]:
         unique_always_on_paths.update(visited_files)
 
         expanded_bytes = len(expanded.encode("utf-8"))
-        if expanded_bytes >= HARD_TRUNCATION_BYTES or expanded_bytes > MAX_RULE_FILE_BYTES:
+        if expanded_bytes >= HARD_TRUNCATION_BYTES or expanded_bytes > max_rule_file:
             errors.append(
                 f"[{rel_name}] expanded size {expanded_bytes} B exceeds "
-                f"{MAX_RULE_FILE_BYTES:,} B margin (< {HARD_TRUNCATION_BYTES:,} B cap)"
+                f"{max_rule_file:,} B margin (< {HARD_TRUNCATION_BYTES:,} B cap)"
             )
-        if rule_file == agents_md and expanded_bytes > MAX_AGENTS_CORE_BYTES:
+        if rule_file == agents_md and expanded_bytes > max_agents:
             errors.append(
                 f"[AGENTS.md] expanded size {expanded_bytes} B exceeds "
-                f"{MAX_AGENTS_CORE_BYTES:,} B (4.0 KiB) canonical core budget"
+                f"{max_agents:,} B ({max_agents / 1024:.1f} KiB) canonical core budget"
             )
         if TRUNCATED_MARKER_RE.search(expanded):
             errors.append(f"[{rel_name}] contains '<truncated' marker (truncation risk)")
 
     total_always_on_bytes = sum(len(p.read_bytes()) for p in unique_always_on_paths if p.is_file())
-    if total_always_on_bytes > MAX_ALWAYS_ON_TOTAL_BYTES:
+    if total_always_on_bytes > max_always_on:
         errors.append(
             f"[always-on] cumulative unique size {total_always_on_bytes} B exceeds "
-            f"{MAX_ALWAYS_ON_TOTAL_BYTES:,} B ({MAX_ALWAYS_ON_TOTAL_BYTES // 1024}.0 KiB) budget"
+            f"{max_always_on:,} B ({max_always_on / 1024:.1f} KiB) budget"
         )
 
     # Global Rule ID uniqueness across always-on files (deduped by resolved path) + role playbooks
@@ -206,18 +218,20 @@ def main(argv: list[str] | None = None) -> int:
         default=Path(__file__).resolve().parents[1],
         help="Repository root directory.",
     )
+    parser.add_argument("--config", type=Path, default=None, help="Optional guardrails TOML path.")
     args = parser.parse_args(argv)
     root = args.root.resolve()
-    errors = lint_agent_rules(root)
+    errors = lint_agent_rules(root, config_path=args.config)
     if errors:
         for err in errors:
             print(f"FAIL [rules-lint]: {err}")
         return 1
+    cfg = load_guardrails_config(root, config_path=args.config)
     agents_bytes = len((root / "AGENTS.md").read_bytes())
     total_bytes = _collect_always_on_total_bytes(discover_always_on_rule_files(root), root)
     print(
-        f"PASS [rules-lint]: AGENTS.md={agents_bytes} B (<= {MAX_AGENTS_CORE_BYTES} B), "
-        f"always-on={total_bytes} B (<= {MAX_ALWAYS_ON_TOTAL_BYTES} B)"
+        f"PASS [rules-lint]: AGENTS.md={agents_bytes} B (<= {cfg.max_agents_bytes} B), "
+        f"always-on={total_bytes} B (<= {cfg.max_always_on_bytes} B)"
     )
     return 0
 

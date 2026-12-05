@@ -86,6 +86,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Explicit base Git revision for diff-cover and Tier-1 coverage.",
     )
     parser.add_argument(
+        "--skip-docs-site",
+        action="store_true",
+        help="Skip `check_implementation_docs.py` and `site:check` in `full` and `gate`.",
+    )
+    parser.add_argument(
         "--timeout-s",
         type=int,
         default=120,
@@ -103,7 +108,12 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--story", type=Path, default=None, help="Story Markdown for `preflight`.")
     parser.add_argument("--impact-json", type=Path, default=None, help="Impact JSON path.")
     parser.add_argument("--impact-files", nargs="+", default=None, help="Extra impacted paths.")
-    parser.add_argument("--max-files", type=int, default=15, help="Scope ceiling for `preflight`.")
+    parser.add_argument(
+        "--max-files",
+        type=int,
+        default=None,
+        help="Scope ceiling override for `preflight` (defaults to guardrails config).",
+    )
     parser.add_argument("--allow-oversize", action="store_true", help="Allow > max-files.")
     parser.add_argument("--reason", default="", help="Override rationale for --allow-oversize.")
     parser.add_argument("--root", type=Path, default=None, help="Repo root for `preflight`.")
@@ -176,7 +186,9 @@ def main(argv: list[str] | None = None) -> int:
     if args.stage == "preflight":
         if args.story is None:
             parser.error("--story is required when `stage == preflight`.")
-        pf_argv = ["--story", str(args.story), "--max-files", str(args.max_files)]
+        pf_argv = ["--story", str(args.story)]
+        if args.max_files is not None:
+            pf_argv.extend(["--max-files", str(args.max_files)])
         pf_argv.extend(["--root", str(args.root or _REPO_ROOT)])
         if args.impact_json is not None:
             pf_argv.extend(["--impact-json", str(args.impact_json)])
@@ -209,17 +221,19 @@ def main(argv: list[str] | None = None) -> int:
         return 0 if sh_verdict.passed else 1
     touched = normalize_file_args(env_info.repo_root, args.files)
     if args.stage == "gate":
+        gate_kwargs: dict[str, Any] = {
+            "profile": args.profile,
+            "touched_files": touched,
+            "worker_finish": _load_worker_finish(args.worker_finish),
+            "verdict_path": args.verdict_out,
+            "coverage_xml_path": args.coverage_xml,
+            "timeout_s": args.timeout_s,
+            "base_rev": args.base_rev,
+        }
+        if args.skip_docs_site:
+            gate_kwargs["skip_docs_site"] = True
         try:
-            verdict = run_deterministic_gates(
-                env_info,
-                profile=args.profile,
-                touched_files=touched,
-                worker_finish=_load_worker_finish(args.worker_finish),
-                verdict_path=args.verdict_out,
-                coverage_xml_path=args.coverage_xml,
-                timeout_s=args.timeout_s,
-                base_rev=args.base_rev,
-            )
+            verdict = run_deterministic_gates(env_info, **gate_kwargs)
         except ValueError as exc:
             print(f"FAIL [agent_check]: {exc}", file=sys.stderr)
             return 1
@@ -230,17 +244,19 @@ def main(argv: list[str] | None = None) -> int:
             f"{verdict.verdict_path}"
         )
         return 0 if verdict.passed else 1
+    bounce_kwargs: dict[str, Any] = {
+        "stage": args.stage,
+        "touched_files": touched,
+        "no_skip": bool(args.no_skip),
+        "maxfail": args.maxfail,
+        "explain": bool(args.explain),
+        "scoped_files": bool(args.files),
+        "base_rev": args.base_rev,
+    }
+    if args.skip_docs_site:
+        bounce_kwargs["skip_docs_site"] = True
     try:
-        rc = run_with_bounce(
-            env_info,
-            stage=args.stage,
-            touched_files=touched,
-            no_skip=bool(args.no_skip),
-            maxfail=args.maxfail,
-            explain=bool(args.explain),
-            scoped_files=bool(args.files),
-            base_rev=args.base_rev,
-        )
+        rc = run_with_bounce(env_info, **bounce_kwargs)
     except ValueError as exc:
         print(f"FAIL [agent_check]: {exc}", file=sys.stderr)
         return 1

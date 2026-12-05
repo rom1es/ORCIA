@@ -18,8 +18,8 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from scripts.agent_check_lib.guardrails_config import load_guardrails_config  # noqa: E402
 from scripts.lint_tests_lib.anti_padding import (  # noqa: E402
-    MAX_MOCKS_PER_TEST,
     MIN_TAUTOLOGICAL_MOCKS,
     check_coverage_padding_entries,
     check_e2e_hygiene,
@@ -133,8 +133,15 @@ def run_ratchet(
     for entry in check_no_assertion_tests(repo_root, set(cfg["no_assertion_tests_allowlist"])):
         failures.append(f"[no-assertion] Python test lacks assertions: {entry}")
 
-    for entry in check_over_mocked_tests(repo_root, set(cfg["over_mocked_tests_allowlist"])):
-        failures.append(f"[over-mocked] Python test exceeds {MAX_MOCKS_PER_TEST} mocks: {entry}")
+    guardrails = load_guardrails_config(repo_root)
+    for entry in check_over_mocked_tests(
+        repo_root,
+        set(cfg["over_mocked_tests_allowlist"]),
+        max_mocks=guardrails.max_mocks_per_test,
+    ):
+        failures.append(
+            f"[over-mocked] Python test exceeds {guardrails.max_mocks_per_test} mocks: {entry}"
+        )
 
     for entry in check_tautological_mock_tests(
         repo_root, set(cfg["tautological_mock_tests_allowlist"])

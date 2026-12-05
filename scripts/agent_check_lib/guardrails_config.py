@@ -8,7 +8,6 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from scripts.agent_check_lib.impact import BARREL_HUB_MODULES
 from scripts.agent_check_lib.tier1_risk import TIER1_DOMAIN_SPECS
 
 DEFAULT_STACK = "python-ts"
@@ -19,6 +18,33 @@ DEFAULT_MAX_UNIT_TEST_S = 1.0
 DEFAULT_MAX_MOCKS_PER_TEST = 10
 DEFAULT_MAX_AGENTS_BYTES = 4096
 DEFAULT_MAX_ALWAYS_ON_BYTES = 20480
+
+DEFAULT_DIFF_EXCLUDES: tuple[str, ...] = (
+    "packages/api-client/src/generated/*",
+    "packages/api-client/openapi.json",
+    "pnpm-lock.yaml",
+    "uv.lock",
+    "docs/site-catalog/*",
+    "apps/web/dist/*",
+)
+
+DEFAULT_BARREL_HUB_MODULES: frozenset[str] = frozenset(
+    {
+        "orcia_kernel",
+        "orcia_core",
+        "orcia_connectors",
+        "orcia_api",
+        "orcia_api.main",
+        "orcia_api._router_registry",
+        "orcia_api.routers",
+        "orcia_api.dependencies",
+        "orcia_api.dependencies._lazy_exports",
+        "orcia_core.bootstrap",
+        "orcia_core.bootstrap._lazy_exports",
+        "orcia_core.orchestration",
+        "orcia_core.orchestration._lazy_exports",
+    }
+)
 
 
 def _default_tier1_specs() -> dict[str, tuple[str, ...]]:
@@ -37,9 +63,14 @@ class GuardrailsConfig:
     max_mocks_per_test: int = DEFAULT_MAX_MOCKS_PER_TEST
     max_agents_bytes: int = DEFAULT_MAX_AGENTS_BYTES
     max_always_on_bytes: int = DEFAULT_MAX_ALWAYS_ON_BYTES
-    diff_excludes: tuple[str, ...] = ()
+    diff_excludes: tuple[str, ...] = DEFAULT_DIFF_EXCLUDES
     tier1_domain_specs: dict[str, tuple[str, ...]] = field(default_factory=_default_tier1_specs)
-    barrel_hub_modules: frozenset[str] = BARREL_HUB_MODULES
+    barrel_hub_modules: frozenset[str] = DEFAULT_BARREL_HUB_MODULES
+
+    @property
+    def unit_test_budget_s(self) -> float:
+        """Canonical alias for `max_unit_test_s` matching `bmod.toml` config questions."""
+        return self.max_unit_test_s
 
 
 def _coerce_int(raw: Any, default: int) -> int:
@@ -82,16 +113,26 @@ def _coerce_domain_specs(
     return out
 
 
+def _normalize_layer_keys(layer: Mapping[str, Any]) -> dict[str, Any]:
+    """Canonicalize legacy key aliases per layer so higher layers never mask lower ones."""
+    normalized = dict(layer)
+    if "unit_test_budget_s" in normalized:
+        normalized.pop("max_unit_test_s", None)
+    elif "max_unit_test_s" in normalized:
+        normalized["unit_test_budget_s"] = normalized.pop("max_unit_test_s")
+    return normalized
+
+
 def _extract_module_table(data: Mapping[str, Any], *, allow_top_level: bool) -> dict[str, Any]:
     modules = data.get("modules")
     if isinstance(modules, Mapping) and isinstance(modules.get("eng-guardrails"), Mapping):
-        return dict(modules["eng-guardrails"])
+        return _normalize_layer_keys(modules["eng-guardrails"])
     for key in ("eng-guardrails", "guardrails"):
         sub = data.get(key)
         if isinstance(sub, Mapping):
-            return dict(sub)
+            return _normalize_layer_keys(sub)
     if allow_top_level:
-        return {k: v for k, v in data.items() if k != "modules"}
+        return _normalize_layer_keys({k: v for k, v in data.items() if k != "modules"})
     return {}
 
 
@@ -118,19 +159,29 @@ def _merge_adapter_layers(repo_root: Path, config_path: Path | None) -> dict[str
     return merged
 
 
+def has_configured_guardrails_key(
+    repo_root: Path, key: str, *, config_path: Path | None = None
+) -> bool:
+    """Return True if `key` (or its canonical alias) is explicitly set in guardrails layers."""
+    canonical = "unit_test_budget_s" if key == "max_unit_test_s" else key
+    merged = _merge_adapter_layers(repo_root.resolve(), config_path)
+    return canonical in merged
+
+
 def load_guardrails_config(repo_root: Path, *, config_path: Path | None = None) -> GuardrailsConfig:
     """Load optional TOML project guardrails config, falling back to ORCIA defaults."""
     raw = _merge_adapter_layers(repo_root.resolve(), config_path)
     if not raw:
         return GuardrailsConfig()
 
-    unit_budget_raw = raw.get("max_unit_test_s", raw.get("unit_test_budget_s"))
+    unit_budget_raw = raw.get("unit_test_budget_s")
     hub_raw = raw.get("barrel_hub_modules")
-    hub_modules = (
+    parsed_hubs = (
         frozenset(str(x).strip() for x in hub_raw if str(x).strip())
         if isinstance(hub_raw, (list, tuple))
-        else BARREL_HUB_MODULES
+        else frozenset()
     )
+    hub_modules = parsed_hubs if parsed_hubs else DEFAULT_BARREL_HUB_MODULES
     stack_val = raw.get("stack")
     stack = (
         str(stack_val).strip()
@@ -149,7 +200,7 @@ def load_guardrails_config(repo_root: Path, *, config_path: Path | None = None) 
         max_always_on_bytes=_coerce_int(
             raw.get("max_always_on_bytes"), DEFAULT_MAX_ALWAYS_ON_BYTES
         ),
-        diff_excludes=_coerce_str_tuple(raw.get("diff_excludes"), ()),
+        diff_excludes=_coerce_str_tuple(raw.get("diff_excludes"), DEFAULT_DIFF_EXCLUDES),
         tier1_domain_specs=_coerce_domain_specs(
             raw.get("tier1_domain_specs"), _default_tier1_specs()
         ),

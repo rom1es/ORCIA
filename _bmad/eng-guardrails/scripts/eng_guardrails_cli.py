@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Portable thin CLI dispatcher for the `bmod-eng-guardrails` BMAD v7 module."""
+"""ORCIA-internal thin CLI adapter for the `bmod-eng-guardrails` BMAD v7.2 module."""
 
 from __future__ import annotations
 
@@ -18,6 +18,7 @@ SUBCOMMAND_SCRIPTS: dict[str, tuple[str, tuple[str, ...]]] = {
     "lint-governance": ("scripts/lint_agent_governance.py", ()),
     "lint-spine": ("scripts/lint_spine.py", ()),
     "budget": ("scripts/agent_check.py", ("budget",)),
+    "stage-diff": ("scripts/agent_check.py", ("stage-diff",)),
     "token-report": ("scripts/agent_token_report.py", ()),
     "generate-tlr": ("scripts/generate_story_tlr.py", ()),
 }
@@ -49,7 +50,8 @@ def build_target_command(
     script_path = repo_root / rel_script
     if not script_path.is_file():
         raise FileNotFoundError(
-            f"Target guardrail script not found for '{subcommand}': {script_path}"
+            f"ORCIA-internal guardrail script not found for '{subcommand}' "
+            f"(requires ORCIA repo root with scripts/): {script_path}"
         )
     py_bin = resolve_python_bin(repo_root)
     return [str(py_bin), str(script_path), *prefix_args, *passthrough], script_path
@@ -58,7 +60,9 @@ def build_target_command(
 def main(argv: list[str] | None = None) -> int:
     """Dispatch `eng_guardrails_cli.py <subcommand> [args...]` to the host repo's guardrails."""
     parser = argparse.ArgumentParser(
-        description="Portable dispatcher for bmod-eng-guardrails deterministic checks."
+        description=(
+            "ORCIA-internal CLI adapter dispatching bmod-eng-guardrails checks to scripts/."
+        )
     )
     parser.add_argument("--repo-root", type=Path, default=None, help="Host repository root.")
     parser.add_argument(

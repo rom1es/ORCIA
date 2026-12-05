@@ -9,6 +9,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from scripts.agent_check_lib.env import load_pyproject_pythonpath
+from scripts.agent_check_lib.guardrails_config import (
+    DEFAULT_BARREL_HUB_MODULES as BARREL_HUB_MODULES,
+)
+from scripts.agent_check_lib.guardrails_config import load_guardrails_config
 
 DEFAULT_ALWAYS_RUN_AUDITS: tuple[str, ...] = (
     "tests/unit/test_integration_no_manual_app_state_audit.py",
@@ -18,31 +22,15 @@ DEFAULT_ALWAYS_RUN_AUDITS: tuple[str, ...] = (
     "tests/unit/test_assistant_and_rag_routes_require_rag_guard_audit.py",
 )
 
-BARREL_HUB_MODULES: frozenset[str] = frozenset(
-    {
-        "orcia_kernel",
-        "orcia_core",
-        "orcia_connectors",
-        "orcia_api",
-        "orcia_api.main",
-        "orcia_api._router_registry",
-        "orcia_api.routers",
-        "orcia_api.dependencies",
-        "orcia_api.dependencies._lazy_exports",
-        "orcia_core.bootstrap",
-        "orcia_core.bootstrap._lazy_exports",
-        "orcia_core.orchestration",
-        "orcia_core.orchestration._lazy_exports",
-    }
-)
-
-COMPOSITION_HUB_MODULES: frozenset[str] = BARREL_HUB_MODULES | frozenset(
+_LIFESPAN_HUB_MODULES: frozenset[str] = frozenset(
     {
         "orcia_api.dependencies.core_and_lifespan",
         "orcia_api.dependencies._lifespan_infra",
         "orcia_api.dependencies._lifespan_services",
     }
 )
+
+COMPOSITION_HUB_MODULES: frozenset[str] = BARREL_HUB_MODULES | _LIFESPAN_HUB_MODULES
 
 HUB_WIRING_SMOKE_TESTS: tuple[str, ...] = (
     "tests/unit/tooling/test_shared_test_infra.py",
@@ -199,9 +187,16 @@ def select_impacted_targets(
     touched_files: list[str],
     always_run_audits: tuple[str, ...] = DEFAULT_ALWAYS_RUN_AUDITS,
     precomputed_graph: tuple[dict[str, set[str]], dict[str, str]] | None = None,
+    barrel_hub_modules: frozenset[str] | None = None,
 ) -> ImpactPlan:
     """Select fast Python tests, impacted PG18 integration tests, and Vitest inputs."""
     reasons: dict[str, list[str]] = defaultdict(list)
+    effective_barrel_hubs = (
+        barrel_hub_modules
+        if barrel_hub_modules is not None
+        else load_guardrails_config(repo_root).barrel_hub_modules
+    )
+    effective_comp_hubs = effective_barrel_hubs | _LIFESPAN_HUB_MODULES
     roots = load_pyproject_pythonpath(repo_root)
     reverse_graph, module_to_rel = (
         precomputed_graph
@@ -225,11 +220,11 @@ def select_impacted_targets(
             reasons[rel].append(f"touched_test:{rel}")
         if rel.endswith(".py") and abs_path.is_file():
             mod = _module_name_for_path(abs_path, [*roots, repo_root])
-            if mod in COMPOSITION_HUB_MODULES:
+            if mod in effective_comp_hubs:
                 for smoke_rel in HUB_WIRING_SMOKE_TESTS:
                     if (repo_root / smoke_rel).is_file():
                         reasons[smoke_rel].append(f"hub_wiring_smoke:{mod}")
-            if mod and mod not in BARREL_HUB_MODULES:
+            if mod and mod not in effective_barrel_hubs:
                 seed_modules.append(mod)
             if _is_router_rel(rel):
                 lits = _collect_router_paths(abs_path)
@@ -270,11 +265,7 @@ def select_impacted_targets(
                 "orcia_api.dependencies._lifespan_infra",
                 "orcia_api.dependencies._lifespan_services",
             }
-            if (
-                importer in COMPOSITION_HUB_MODULES
-                and importer not in seed_set
-                and not allow_main_hub
-            ):
+            if importer in effective_comp_hubs and importer not in seed_set and not allow_main_hub:
                 continue
             if rel and importer not in seed_set:
                 is_pub_router = public_router_cache.get(rel)

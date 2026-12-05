@@ -9,7 +9,7 @@ required_skills = [
 scripts = ["scripts/eng_guardrails_cli.py"]
 pre_install_message = ""
 post_install_message = '''
-Engineering Guardrails is ready. Customize stack defaults or thresholds in `_bmad/custom/eng-guardrails.toml` or `[modules.eng-guardrails]` inside `_bmad/custom/config.toml`.
+ORCIA-internal Engineering Guardrails adapter is ready. Customize thresholds or selectors in `_bmad/custom/eng-guardrails.toml` or `[modules.eng-guardrails]` inside `_bmad/custom/config.toml`.
 '''
 
 [bmod.config_defaults]

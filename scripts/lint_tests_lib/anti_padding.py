@@ -58,7 +58,8 @@ def _iter_python_test_files(repo_root: Path) -> list[Path]:
     return files
 
 
-def _is_pytest_fixture(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+def is_pytest_fixture(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
+    """Return True if `node` is decorated as a pytest fixture."""
     for dec in node.decorator_list:
         target = dec.func if isinstance(dec, ast.Call) else dec
         if isinstance(target, ast.Name) and target.id == "fixture":
@@ -131,14 +132,14 @@ def _iter_test_functions(
     for node in tree.body:
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             local_helpers[node.name] = node
-            if node.name.startswith("test_") and not _is_pytest_fixture(node):
+            if node.name.startswith("test_") and not is_pytest_fixture(node):
                 tests.append(node)
         elif isinstance(node, ast.ClassDef) and node.name.startswith("Test"):
             for item in node.body:
                 if (
                     isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef))
                     and item.name.startswith("test_")
-                    and not _is_pytest_fixture(item)
+                    and not is_pytest_fixture(item)
                 ):
                     tests.append(item)
     return tests, local_helpers
@@ -278,7 +279,8 @@ def check_e2e_untracked_skips(repo_root: Path, skip_allowlist: set[str]) -> list
     return [rel for rel in find_e2e_untracked_skip_files(repo_root) if rel not in skip_allowlist]
 
 
-def _dotted_name(node: ast.AST) -> str:
+def dotted_name(node: ast.AST) -> str:
+    """Return dotted attribute/name chain for an AST expression."""
     parts: list[str] = []
     cur = node
     while isinstance(cur, ast.Attribute):
@@ -289,13 +291,15 @@ def _dotted_name(node: ast.AST) -> str:
     return ".".join(reversed(parts))
 
 
-def _contains_mock_probe(expr: ast.AST) -> bool:
+def contains_mock_probe(expr: ast.AST) -> bool:
+    """Return True if `expr` accesses a mock call/await probe attribute."""
     return any(
         isinstance(sub, ast.Attribute) and sub.attr in MOCK_ATTR_PROBES for sub in ast.walk(expr)
     )
 
 
-def _is_weak_assert(expr: ast.AST) -> bool:
+def is_weak_assert(expr: ast.AST) -> bool:
+    """Detect trivial smoke-only assertions (`assert True`, `assert x is not None`, `isinstance`)."""  # noqa: E501
     if isinstance(expr, ast.Constant) and bool(expr.value):
         return True
     if isinstance(expr, ast.Name):
@@ -304,11 +308,12 @@ def _is_weak_assert(expr: ast.AST) -> bool:
         op, comp = expr.ops[0], expr.comparators[0]
         if isinstance(op, ast.IsNot) and isinstance(comp, ast.Constant) and comp.value is None:
             return True
-    return isinstance(expr, ast.Call) and _dotted_name(expr.func) == "isinstance"
+    return isinstance(expr, ast.Call) and dotted_name(expr.func) == "isinstance"
 
 
-def _is_tautological_mock_setup(call: ast.Call) -> bool:
-    dotted = _dotted_name(call.func)
+def is_tautological_mock_setup(call: ast.Call) -> bool:
+    """Return True if `call` constructs a mock, patch, or monkeypatch attribute override."""
+    dotted = dotted_name(call.func)
     if not dotted:
         return False
     tail = dotted.split(".")[-1]
@@ -317,30 +322,33 @@ def _is_tautological_mock_setup(call: ast.Call) -> bool:
     return dotted in {"monkeypatch.setattr", "monkeypatch.delattr"}
 
 
-def _count_tautological_signals(
+def count_test_assertion_signals(
     fn: ast.FunctionDef | ast.AsyncFunctionDef,
-    helpers: dict[str, ast.FunctionDef | ast.AsyncFunctionDef],
-) -> tuple[int, int, int]:
+    helpers: dict[str, ast.FunctionDef | ast.AsyncFunctionDef] | None = None,
+) -> tuple[int, int, int, int]:
+    """Return `(mock_setups, real_asserts, weak_asserts, mock_asserts)` for a test function."""
     mock_setups = 0
     for dec in fn.decorator_list:
+        dec_name = dotted_name(dec)
         if (
-            (isinstance(dec, ast.Call) and _is_tautological_mock_setup(dec))
-            or _dotted_name(dec).endswith(".patch")
-            or _dotted_name(dec) == "patch"
+            (isinstance(dec, ast.Call) and is_tautological_mock_setup(dec))
+            or dec_name.endswith(".patch")
+            or dec_name == "patch"
         ):
             mock_setups += 1
-    real_asserts = 0
-    mock_asserts = 0
+    real_asserts = weak_asserts = mock_asserts = 0
     for sub in ast.walk(fn):
         if isinstance(sub, ast.Assert):
-            if _contains_mock_probe(sub.test):
+            if contains_mock_probe(sub.test):
                 mock_asserts += 1
-            elif not _is_weak_assert(sub.test):
+            elif is_weak_assert(sub.test):
+                weak_asserts += 1
+            else:
                 real_asserts += 1
         elif isinstance(sub, ast.Call):
-            dotted = _dotted_name(sub.func)
+            dotted = dotted_name(sub.func)
             tail = dotted.split(".")[-1] if dotted else ""
-            if _is_tautological_mock_setup(sub):
+            if is_tautological_mock_setup(sub):
                 mock_setups += 1
             elif tail in MOCK_ASSERT_METHODS:
                 mock_asserts += 1
@@ -351,12 +359,12 @@ def _count_tautological_signals(
                 or tail == "expect"
             ):
                 real_asserts += 1
-    if real_asserts == 0:
+    if helpers and real_asserts == 0:
         for name in _called_local_names(fn):
             if name in helpers and _has_direct_assertion(helpers[name]):
                 real_asserts += 1
                 break
-    return mock_setups, real_asserts, mock_asserts
+    return mock_setups, real_asserts, weak_asserts, mock_asserts
 
 
 def find_tautological_mock_tests(
@@ -372,7 +380,7 @@ def find_tautological_mock_tests(
         rel = path.relative_to(repo_root).as_posix()
         tests, helpers = _iter_test_functions(tree)
         for fn in tests:
-            setups, real_asserts, mock_asserts = _count_tautological_signals(fn, helpers)
+            setups, real_asserts, _weak, mock_asserts = count_test_assertion_signals(fn, helpers)
             if setups >= min_mocks and real_asserts == 0 and mock_asserts > 0:
                 flagged.append(f"{rel}::{fn.name}")
     return sorted(set(flagged))

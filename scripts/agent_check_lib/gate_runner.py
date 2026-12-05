@@ -20,6 +20,7 @@ from scripts.agent_check_lib.coverage_gate import (
     build_diff_cover_patch,
 )
 from scripts.agent_check_lib.env import ToolchainEnv
+from scripts.agent_check_lib.guardrails_config import load_guardrails_config
 from scripts.agent_check_lib.runner_exec import CommandResult
 
 SPINE_SCRIPT_REL = _gate_contracts.SPINE_SCRIPT_REL
@@ -178,10 +179,12 @@ def _build_gate_plan_impl(
     extra_mypy_targets: list[str] | None = None,
     timeout_s: int = 120,
     base_rev: str | None = None,
+    skip_docs_site: bool = False,
 ) -> tuple[list[GateCheckSpec], bool, Path | None]:
     if profile not in VALID_GATE_PROFILES:
         raise ValueError(f"Unsupported gate profile: {profile!r}")
     root, py, ruff = env_info.repo_root, str(env_info.python_bin), str(env_info.ruff_bin)
+    cfg = load_guardrails_config(root)
     flags = ("--no-cov", "-q", "--tb=short")
     eng = "tests/unit/test_i18n_backend_catalog_and_english_dev_audit.py"
     state = "tests/unit/test_integration_no_manual_app_state_audit.py"
@@ -195,7 +198,7 @@ def _build_gate_plan_impl(
     if mypy_targets := _resolve_gate_mypy_targets(root, profile, touched_files, extra_mypy_targets):
         mypy_spec = ("mypy", [str(env_info.mypy_bin), "--strict", *mypy_targets], env_info.mypy_bin)
         items.insert(2, mypy_spec)
-    if profile == "pre-merge" or should_trigger_site_check(touched_files):
+    if not skip_docs_site and (profile == "pre-merge" or should_trigger_site_check(touched_files)):
         items.append(("site-check", [env_info.pnpm_bin, "site:check"], None))
     has_py_changes, effective_cov_xml = False, coverage_xml_path
     if profile == "pre-merge":
@@ -204,6 +207,8 @@ def _build_gate_plan_impl(
             spine_cmd = [py, SPINE_SCRIPT_REL, "--workspace", SPINE_WORKSPACE_REL]
             items.append(("lint-spine", spine_cmd, root / SPINE_SCRIPT_REL))
         for gate_name, script_rel, extra in _PRE_MERGE_OPTIONAL_SCRIPTS:
+            if skip_docs_site and gate_name == "implementation-docs":
+                continue
             if (script_path := root / script_rel).is_file():
                 items.append((gate_name, [py, script_rel, *extra], script_path))
         has_py_changes, effective_cov_xml, patch_path = _resolve_pre_merge_coverage_inputs(
@@ -221,7 +226,16 @@ def _build_gate_plan_impl(
             dc_args = [py, "-m", "diff_cover.diff_cover_tool", str(effective_cov_xml)]
             items.append(("coverage-gate", [*cov_args, "--fail-on-missing"], root / cov_rel))
             items.append(
-                ("diff-cover", [*dc_args, "--diff-file", str(patch_path), "--fail-under=80"], None)
+                (
+                    "diff-cover",
+                    [
+                        *dc_args,
+                        "--diff-file",
+                        str(patch_path),
+                        f"--fail-under={cfg.diff_cover_min}",
+                    ],
+                    None,
+                )
             )
     specs = [GateCheckSpec(n, c, r, timeout_s) for n, c, r in items]
     return specs, has_py_changes, effective_cov_xml
@@ -236,6 +250,7 @@ def build_gate_plan(
     extra_mypy_targets: list[str] | None = None,
     timeout_s: int = 120,
     base_rev: str | None = None,
+    skip_docs_site: bool = False,
 ) -> list[GateCheckSpec]:
     """Build deterministic gate execution plan for `post-worker`, `post-fixer`, or `pre-merge`."""
     specs, _has_py, _eff_xml = _build_gate_plan_impl(
@@ -246,6 +261,7 @@ def build_gate_plan(
         extra_mypy_targets=extra_mypy_targets,
         timeout_s=timeout_s,
         base_rev=base_rev,
+        skip_docs_site=skip_docs_site,
     )
     return specs
 
@@ -327,6 +343,7 @@ def run_deterministic_gates(
     timeout_s: int = 120,
     runner: GateRunnerFn | None = None,
     base_rev: str | None = None,
+    skip_docs_site: bool = False,
 ) -> GateVerdict:
     """Execute deterministic gate checks independently of worker claims and write verdict JSON."""
     root = env_info.repo_root
@@ -345,6 +362,7 @@ def run_deterministic_gates(
         extra_mypy_targets=extra_mypy_targets,
         timeout_s=timeout_s,
         base_rev=base_rev,
+        skip_docs_site=skip_docs_site,
     )
     sub_env, active_runner = env_info.subprocess_env(), runner or _run_subprocess_with_timeout
     results = [_execute_spec(spec, root, sub_env, active_runner) for spec in specs]

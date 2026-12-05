@@ -99,18 +99,25 @@ def _git_output(repo_root: Path, args: list[str]) -> tuple[int, str]:
 
 
 def _extract_untracked_py_diff(repo_root: Path, rel_path: str) -> str:
-    proc = subprocess.run(
-        ["git", "diff", "--no-index", "--", "/dev/null", rel_path],
-        cwd=repo_root,
-        capture_output=True,
-        text=True,
-        check=False,
-    )
+    cmd = [
+        "git",
+        "-c",
+        "diff.noprefix=false",
+        "diff",
+        "--no-index",
+        "--src-prefix=a/",
+        "--dst-prefix=b/",
+        "--",
+        "/dev/null",
+        rel_path,
+    ]
+    proc = subprocess.run(cmd, cwd=repo_root, capture_output=True, text=True, check=False)
     out = proc.stdout or ""
     if not out:
         return ""
-    return out.replace(f"+++ b/{rel_path}", f"+++ b/{rel_path}").replace(
-        f"diff --git a/dev/null b/{rel_path}", f"diff --git a/{rel_path} b/{rel_path}"
+    header = f"diff --git a/{rel_path} b/{rel_path}"
+    return out.replace(f"diff --git a//dev/null b/{rel_path}", header).replace(
+        f"diff --git a/dev/null b/{rel_path}", header
     )
 
 
@@ -152,7 +159,9 @@ def _resolve_base_rev(repo_root: Path, base_rev: str) -> str:
 
 
 def _git_diff_cov(repo_root: Path, *git_args: str) -> str:
-    rc, out = _git_output(repo_root, ["diff", *git_args, "--", *COV_SOURCE_DIRS])
+    rc, out = _git_output(
+        repo_root, ["-c", "diff.noprefix=false", "diff", *git_args, "--", *COV_SOURCE_DIRS]
+    )
     return out if rc == 0 and out else ""
 
 
@@ -334,27 +343,12 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--config", type=Path, default=None, help="Optional guardrails TOML path.")
     parser.add_argument("--repo-root", type=Path, default=None, help="Optional repository root.")
+    parser.add_argument("--fail-on-missing", action="store_true", help="Fail if XML is missing.")
+    parser.add_argument("--touched-files", nargs="*", default=None, help="Repo-relative files.")
     parser.add_argument(
-        "--fail-on-missing",
-        action="store_true",
-        help="Exit non-zero if the coverage XML file does not exist.",
+        "--touched-only", action="store_true", help="Enforce on changed files only."
     )
-    parser.add_argument(
-        "--touched-files",
-        nargs="*",
-        default=None,
-        help="Optional repo-relative files; enforce Tier-1 floors strictly on touched modules.",
-    )
-    parser.add_argument(
-        "--touched-only",
-        action="store_true",
-        help="Auto-detect changed branch/worktree files and enforce Tier-1 floors on those only.",
-    )
-    parser.add_argument(
-        "--base-rev",
-        default=None,
-        help="Explicit base Git revision for --touched-only diff resolution.",
-    )
+    parser.add_argument("--base-rev", default=None, help="Base Git revision for --touched-only.")
     args = parser.parse_args(argv)
     cfg = (
         load_guardrails_config(args.repo_root or Path.cwd(), config_path=args.config)

@@ -1,4 +1,4 @@
-"""Unit tests for the reusable `bmod-eng-guardrails` BMAD v7.2 module and adapter config."""
+"""Unit tests for the ORCIA-internal `bmod-eng-guardrails` BMAD v7.2 adapter and SSOT config."""
 
 from __future__ import annotations
 
@@ -7,6 +7,7 @@ import json
 import shutil
 import subprocess
 import sys
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -18,6 +19,10 @@ from scripts.preflight_story_scope import main as preflight_main
 REPO_ROOT = Path(__file__).resolve().parents[3]
 MOD_DIR = REPO_ROOT / ".agents" / "skills" / "bmod-eng-guardrails"
 VALIDATE_MANIFESTS = REPO_ROOT / ".agents" / "skills" / "bmad" / "scripts" / "validate_manifests.py"
+LIST_SKILLS = (
+    REPO_ROOT / ".agents" / "skills" / "bmad-customize" / "scripts" / "list_customizable_skills.py"
+)
+RESOLVE_CUSTOMIZATION = REPO_ROOT / "_bmad" / "scripts" / "resolve_customization.py"
 CLI_SCRIPT = MOD_DIR / "scripts" / "eng_guardrails_cli.py"
 
 
@@ -179,6 +184,7 @@ def test_eng_guardrails_cli_lists_all_subcommands(capsys: pytest.CaptureFixture[
         "lint-governance",
         "lint-spine",
         "budget",
+        "stage-diff",
         "token-report",
         "generate-tlr",
     }
@@ -272,3 +278,112 @@ def test_coverage_gate_touched_only_and_gate_runner_scope(
     cov_spec = next(s for s in plan if s.name == "coverage-gate")
     assert "--touched-files" in cov_spec.command
     assert "apps/api/src/x.py" in cov_spec.command
+
+
+def test_bmod_eng_guardrails_customize_toml_and_orcia_adapter_contract(tmp_path: Path) -> None:
+    customize_toml = MOD_DIR / "customize.toml"
+    assert customize_toml.is_file()
+    parsed = tomllib.loads(customize_toml.read_text(encoding="utf-8"))
+    assert "workflow" in parsed
+
+    readme = (MOD_DIR / "README.md").read_text(encoding="utf-8")
+    assert "ORCIA-internal" in readme
+
+    list_proc = subprocess.run(
+        [
+            sys.executable,
+            str(LIST_SKILLS),
+            "--project-root",
+            str(REPO_ROOT),
+            "--skills-root",
+            str(REPO_ROOT / ".agents" / "skills"),
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert list_proc.returncode == 0, list_proc.stderr
+    payload = json.loads(list_proc.stdout)
+    assert payload["errors"] == []
+    assert any(w["name"] == "bmod-eng-guardrails" for w in payload["workflows"])
+
+    cust_proc = subprocess.run(
+        [
+            sys.executable,
+            str(RESOLVE_CUSTOMIZATION),
+            "--project-root",
+            str(REPO_ROOT),
+            "--no-workspace",
+            "--skill",
+            str(MOD_DIR),
+            "--check",
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert cust_proc.returncode == 0, cust_proc.stderr
+    assert json.loads(cust_proc.stdout)["ok"] is True
+
+    spec = importlib.util.spec_from_file_location("eng_guardrails_cli_adapter", CLI_SCRIPT)
+    assert spec is not None and spec.loader is not None
+    cli_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(cli_mod)
+
+    outside_proc = subprocess.run(
+        [sys.executable, str(CLI_SCRIPT), "--repo-root", str(tmp_path), "gate"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert outside_proc.returncode == 2
+    assert "ORCIA repo root" in outside_proc.stderr
+
+    cmd, _ = cli_mod.build_target_command(
+        "gate", ["--profile", "pre-merge", "--base-rev", "abc1234"], repo_root=REPO_ROOT
+    )
+    assert "--base-rev" in cmd and "abc1234" in cmd
+    sd_cmd, _ = cli_mod.build_target_command("stage-diff", ["--base", "HEAD"], repo_root=REPO_ROOT)
+    assert sd_cmd[-3:] == ["stage-diff", "--base", "HEAD"]
+
+
+def test_unit_test_budget_key_alias_precedence_no_silent_masking(tmp_path: Path) -> None:
+    (tmp_path / "_bmad" / "custom").mkdir(parents=True)
+    (tmp_path / "scripts").mkdir(parents=True)
+    (tmp_path / "scripts" / "test_budgets.json").write_text(
+        json.dumps({"max_unit_test_duration_s": 1.0}), encoding="utf-8"
+    )
+
+    # Fallback to test_budgets.json when no guardrails layer configures unit_test_budget_s
+    (tmp_path / "_bmad" / "config.toml").write_text(
+        '[modules.eng-guardrails]\nstack = "python-ts"\n', encoding="utf-8"
+    )
+    assert load_budget_config(tmp_path).max_unit_test_s == 1.0
+
+    # Higher layer unit_test_budget_s overrides lower layer legacy max_unit_test_s
+    (tmp_path / "_bmad" / "config.toml").write_text(
+        "[modules.eng-guardrails]\nmax_unit_test_s = 1.0\n", encoding="utf-8"
+    )
+    (tmp_path / "_bmad" / "custom" / "eng-guardrails.toml").write_text(
+        "unit_test_budget_s = 0.4\n", encoding="utf-8"
+    )
+    assert load_guardrails_config(tmp_path).max_unit_test_s == 0.4
+    assert load_guardrails_config(tmp_path).unit_test_budget_s == 0.4
+    assert load_budget_config(tmp_path).max_unit_test_s == 0.4
+
+    # Higher layer legacy max_unit_test_s overrides lower layer unit_test_budget_s
+    (tmp_path / "_bmad" / "config.toml").write_text(
+        '[modules.eng-guardrails]\nunit_test_budget_s = "1.0"\n', encoding="utf-8"
+    )
+    (tmp_path / "_bmad" / "custom" / "eng-guardrails.toml").write_text(
+        "max_unit_test_s = 0.3\n", encoding="utf-8"
+    )
+    assert load_guardrails_config(tmp_path).max_unit_test_s == 0.3
+    assert load_budget_config(tmp_path).max_unit_test_s == 0.3
+
+
+def test_eng_guardrails_cli_mirrors_are_byte_identical() -> None:
+    mirror = REPO_ROOT / "_bmad" / "eng-guardrails" / "scripts" / "eng_guardrails_cli.py"
+    assert CLI_SCRIPT.is_file()
+    assert mirror.is_file()
+    assert CLI_SCRIPT.read_bytes() == mirror.read_bytes()

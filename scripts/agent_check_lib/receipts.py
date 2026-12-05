@@ -19,7 +19,7 @@ from scripts.agent_check_lib.changes import (
 from scripts.agent_check_lib.env import ToolchainEnv
 
 SKIPPABLE_STAGES: frozenset[str] = frozenset(
-    {"static", "full-unit", "full-vitest", "full-diff-cover"}
+    {"static", "full-unit", "full-pg18", "full-vitest", "full-diff-cover"}
 )
 
 

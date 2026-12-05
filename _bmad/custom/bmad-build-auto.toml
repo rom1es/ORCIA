@@ -14,9 +14,9 @@ Completion Guard: Execute this closure sequence ONLY when the run reached final 
 Baseline Revision Guard: Read `baseline_revision` from `{plan_file}` YAML frontmatter as `<baseline_rev>`. NEVER pass `--base-rev ""`, `--base-rev NO_VCS`, or an unresolved `<baseline_rev>` placeholder to `agent_check.py`. If `baseline_revision` is missing, empty, or `NO_VCS`, fail closed BEFORE invoking `agent_check.py` and emit a `status: blocked` 3-point diagnostic (`Missing/empty/NO_VCS baseline_revision in {plan_file}`).
 
 Run these steps sequentially (one command at a time, never chained):
-1. `.venv/bin/python scripts/agent_check.py full --base-rev <baseline_rev>` (generates `.agent_check/coverage.xml` when Python sources changed).
-2. `.venv/bin/python scripts/agent_check.py gate --profile pre-merge --base-rev <baseline_rev>` (auto-resolves `.agent_check/coverage.xml`).
-3. `.venv/bin/python scripts/agent_check.py budget`
+1. `.venv/bin/python scripts/agent_check.py full --base-rev <baseline_rev> --skip-docs-site` (generates `.agent_check/coverage.xml` when Python sources changed; skips pre-TLR docs/site checks since steps 7–8 run them after TLR & site sync).
+2. `.venv/bin/python scripts/agent_check.py gate --profile pre-merge --base-rev <baseline_rev> --skip-docs-site` (auto-resolves `.agent_check/coverage.xml`; skips duplicate pre-TLR docs/site checks verified in steps 7–8).
+3. `.venv/bin/python scripts/agent_check.py budget` (uninstrumented `--no-cov` wall-time and `<= 1.0 s` per-test budgets; intentionally separate from coverage-instrumented step 1).
 4. `.venv/bin/python scripts/agent_token_report.py --transcripts-dir "${ORCIA_TRANSCRIPTS_DIR:-$HOME/.gemini/antigravity/brain}" --conv <root_conv_uuid> --format json --output .agent_check/token_report.json` (always pass `--transcripts-dir "${ORCIA_TRANSCRIPTS_DIR:-$HOME/.gemini/antigravity/brain}"` and `--output` — never shell `>` redirection — so missing transcripts emit `SKIP:` to `stderr` without corrupting `.agent_check/token_report.json`).
 5. `.venv/bin/python scripts/generate_story_tlr.py --plan "{plan_file}" --domain "<Domain (feature|fix|chore)>" --gate-verdict .agent_check/gate_verdict.json --token-report-json .agent_check/token_report.json --sync-index` (always pass explicit `--domain`).
 6. `pnpm site:sync`

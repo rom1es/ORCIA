@@ -60,7 +60,7 @@ persistent_facts = [
   "Deterministic Retry Cap: Parent tracks max_consecutive_failures=2 (same root cause) and max_fixer_calls_per_story=3 across post-worker/post-fixer gates.",
 ]
 activation_steps_append = [
-  "Phase 0 Preflight (0 tokens): Run `.venv/bin/python scripts/preflight_story_scope.py --story <story_or_plan> --max-files 15` and `.venv/bin/python scripts/scout_pack.py` before any LLM scout. Only launch a bounded TypeName=\"research\", Model=\"flash\" scout (<=10 turns) if call-graph ambiguity remains.",
+  "Phase 0 Preflight (0 tokens): Run `.venv/bin/python scripts/preflight_story_scope.py --story <story_or_plan>` and `.venv/bin/python scripts/scout_pack.py` before any LLM scout. Only launch a bounded TypeName=\"research\", Model=\"flash\" scout (<=10 turns) if call-graph ambiguity remains.",
   "Phase 0 Intent Lock: Write `.agent_check/story_intent.md` (<500 tokens, strictly read-only for workers). Ensure `<leaf-stem>-plan.md` includes `### AD-17 Test Delta` inside `## Verification`.",
   "T-D3 Upgrade Rule: Upgrade `review` from `quick` to `thorough` if plan `risk == \"high\"`, `scout_pack.py` flags any `TIER1_DOMAIN_SPECS` module, the diff touches security/spine boundaries or `Consolidate/Delete`, or this is the final story of an epic.",
   "Step 3 Gate Hook: Immediately after `implementation_handoff` returns, run `.venv/bin/python scripts/agent_check.py gate --profile post-worker` (0 tokens). Repair failures sequentially with stateless `TypeName=\"self\", Model=\"flash\"` (1 attempt/call) + `--profile post-fixer` within max_consecutive_failures=2 / max_fixer_calls_per_story=3.",
