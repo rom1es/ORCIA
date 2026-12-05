@@ -37,25 +37,18 @@ Load this playbook **once** in the parent thread when executing any Epic story o
 - Orchestrator deterministically counts retries (`max_consecutive_failures = 2` on same root cause; `max_fixer_calls_per_story = 3` per `GOVERNANCE-SSOT.md`). On hitting either cap, stop dispatching fixer and escalate per `R-ROUTE-03`.
 
 ### Phase 3 — Deterministic Gate, `T-D3` Architect Review & Closure
-1. Run deterministic zero-trust verification gate (replaces the retired LLM verifier):
-   - Post-worker / post-fixer: `timeout -k 10s 300s .venv/bin/python scripts/agent_check.py gate --profile post-worker` (or `--profile post-fixer` after fixes).
-   - Pre-merge closure: `timeout -k 10s 300s .venv/bin/python scripts/agent_check.py gate --profile pre-merge` (plus `--coverage-xml coverage.xml` when verifying combined `diff-cover >= 80%`).
+1. Run post-worker / post-fixer deterministic gate (during Phase 1/2 remediation; TS `lint`/`typecheck` + `detect-secrets` stay covered by `agent_check.py static` in Phase 1, or conditional `pnpm lint && pnpm typecheck` on TS changes):
+   - `timeout -k 10s 300s .venv/bin/python scripts/agent_check.py gate --profile post-worker` (or `--profile post-fixer` after fixes).
 2. Follow **`T-D3` review cadence** (`GOVERNANCE-SSOT.md`):
    - **Per-story `pro` review** (`bmad-architect-worker`, `<= 20` turns) for Tier-1, security, architecture-boundary, or `Consolidate/Delete` stories (filtered `git diff` excluding generated SDK, `openapi.json`, lockfiles, and `docs/site-catalog/*`, per `R-ARCH-03`) until **`APPROVED`**.
    - **Epic-level batch `pro` review** at the final story (`1..N-1` + final diff) for standard stories.
    - Route any findings to `bmad-fixer-worker`, or open a fresh conversation if parent exceeds `45` turns.
-3. Run final closure checks **sequentially** (never in parallel, to avoid CPU/DB contention; use `WaitMsBeforeAsync >= 60000` on `< 60 s` checks per `R-ROUTE-08`):
-   - If API schemas changed: `.venv/bin/python scripts/export_openapi.py --check` and `.venv/bin/python scripts/generate_vitest_openapi_mocks.py --check` (`0`-diff)
-   - `pnpm site:sync && pnpm site:check`
-   - `timeout -k 10s 120s .venv/bin/python scripts/check_implementation_docs.py`
-   - `timeout -k 10s 120s .venv/bin/python scripts/check_agent_rules.py`
-   - `timeout -k 10s 120s .venv/bin/python scripts/generate_test_fixture_index.py --check`
-   - `timeout -k 10s 120s .venv/bin/python scripts/lint_tests.py` (`0` violations)
-   - `.venv/bin/pytest -q --tb=short --no-cov tests/unit/tooling/test_generate_capabilities_index.py tests/unit/tooling/test_confidentiality_scrub_hygiene.py`
-   - `timeout -k 10s 120s .venv/bin/python scripts/agent_check.py static`
-   - `timeout -k 10s 300s .venv/bin/python scripts/agent_check.py impact`
+3. Run the single non-overlapping closure sequence **sequentially** (never in parallel, to avoid CPU/DB contention; use `WaitMsBeforeAsync >= 60000` on `< 60 s` checks per `R-ROUTE-08`):
+   - `pnpm site:sync` *(regenerates `tech-lead-reports/README.md` & `capabilities-index.md` before `pre-merge` checks `implementation-docs` / `site:check`)*
+   - `timeout -k 10s 600s .venv/bin/python scripts/agent_check.py full` *(produces `.agent_check/coverage.xml`)*
+   - `timeout -k 10s 300s .venv/bin/python scripts/agent_check.py gate --profile pre-merge --coverage-xml .agent_check/coverage.xml` *(runs `ruff-check`, `ruff-format`, `mypy --strict`, `lint-imports`, `lint-spine`, `rules-lint`, `governance-lint`, `fixture-index`, `implementation-docs`, `openapi-check`, `vitest-openapi-mocks`, `lint-tests`, audits, `site-check`, `coverage-gate`, and `diff-cover` once without duplication)*
    - `timeout -k 10s 180s .venv/bin/python scripts/agent_check.py budget`
    - *(If Tier-1 modules were modified or `Consolidate/Delete` was performed)* Confirm `mutmut` score (`>= 75%` Tier-1 / `0` new surviving mutants on consolidation) before cleanup.
 4. Update the story key to `done` in `docs/implementation-artifacts/sprint-status.yaml`.
 5. Complete TLR `§3` (`status: done`, tick all `§2` checkboxes, record honest `diff-cover` / Tier-1 / `mutmut` / `budget` in `§3.2`, `Test Delta` + runtime/containers in `§3.3`, pre/post Architect verdicts in `§3.5`, and empirical telemetry in `§3.4` via `.venv/bin/python scripts/agent_token_report.py --transcripts-dir "${ORCIA_TRANSCRIPTS_DIR:-$HOME/.gemini/antigravity/brain}" --conv <current_conv_id> --format markdown`, falling back to `--story <story_id>` if `<current_conv_id>` is unavailable).
-6. Re-run `pnpm site:sync && pnpm site:check`, verify clean `git status` (`0` `.coverage*`, `coverage.xml`, `mutants/`, or `apps/api/mutants/` residue), and commit cleanly (**no push**).
+6. Re-run `pnpm site:sync && pnpm site:check` after `§3` closure, verify clean `git status` (`0` `.coverage*`, `coverage.xml`, `mutants/`, or `apps/api/mutants/` residue), and commit cleanly (**no push**).

@@ -13,6 +13,8 @@ from scripts.agent_check_lib.coverage_gate import evaluate_tier1_coverage_xml
 from scripts.agent_check_lib.coverage_gate import main as coverage_gate_main
 from scripts.agent_check_lib.env import ToolchainEnv
 from scripts.agent_check_lib.gate_runner import (
+    SPINE_SCRIPT_REL,
+    SPINE_WORKSPACE_REL,
     build_gate_plan,
     extract_worker_claim_passed,
     run_deterministic_gates,
@@ -20,6 +22,13 @@ from scripts.agent_check_lib.gate_runner import (
 )
 from scripts.agent_check_lib.impact import DEFAULT_ALWAYS_RUN_AUDITS
 from scripts.agent_check_lib.runner_exec import CommandResult
+
+
+def _ok_gate_result(cmd: list[str]) -> CommandResult:
+    if "lint_spine.py" in " ".join(cmd):
+        out = json.dumps({"ok": True, "total_findings": 0})
+        return CommandResult(returncode=0, stdout=out, stderr="")
+    return CommandResult(returncode=0, stdout="ok", stderr="")
 
 
 def _make_gate_repo(tmp_path: Path, *, create_binaries: bool = True) -> tuple[Path, ToolchainEnv]:
@@ -134,7 +143,7 @@ def test_zero_trust_rejects_worker_passed_claim_on_gate_failure_or_timeout(
             if timeout_mode:
                 raise subprocess.TimeoutExpired(cmd, timeout_s, output="partial out", stderr="late")
             return CommandResult(returncode=1, stdout="gate failed", stderr="err detail")
-        return CommandResult(returncode=0, stdout="ok", stderr="")
+        return _ok_gate_result(cmd)
 
     profile = "pre-merge" if failing_gate == "coverage-gate" else "post-worker"
     verdict = run_deterministic_gates(
@@ -190,7 +199,7 @@ def test_pre_merge_fails_closed_when_coverage_xml_absent_and_py_changed(tmp_path
         worker_finish={"passed": True},
         verdict_path=verdict_path,
         coverage_xml_path=None,
-        runner=lambda *_a: CommandResult(returncode=0, stdout="ok", stderr=""),
+        runner=lambda cmd, *_a: _ok_gate_result(cmd),
     )
     assert verdict.passed is False
     assert verdict.worker_claim_contradicted is True
@@ -234,7 +243,7 @@ def test_passing_run_and_cli_gate_entrypoint(
         touched_files=["packages/orcia-core/src/mod.py"],
         worker_finish={"passed": True},
         verdict_path=verdict_out,
-        runner=lambda *_a: CommandResult(returncode=0, stdout="ok", stderr=""),
+        runner=lambda cmd, *_a: _ok_gate_result(cmd),
     )
     assert verdict.passed is True
     assert verdict.worker_claim_contradicted is False
@@ -247,7 +256,7 @@ def test_passing_run_and_cli_gate_entrypoint(
     )
     monkeypatch.setattr(
         "scripts.agent_check_lib.gate_runner._run_subprocess_with_timeout",
-        lambda *_a: CommandResult(returncode=0, stdout="ok", stderr=""),
+        lambda cmd, *_a: _ok_gate_result(cmd),
     )
     cli_rc = cli_main(
         [
@@ -269,3 +278,109 @@ def test_passing_run_and_cli_gate_entrypoint(
     assert cli_data["profile"] == "pre-merge"
     assert cli_data["passed"] is True
     assert cli_data["worker_claim_contradicted"] is False
+
+
+def test_pre_merge_closure_gates_and_lint_spine_fail_closed(tmp_path: Path) -> None:
+    repo, env_info = _make_gate_repo(tmp_path)
+    for rel in (
+        SPINE_SCRIPT_REL,
+        "scripts/check_agent_rules.py",
+        "scripts/lint_agent_governance.py",
+        "scripts/generate_test_fixture_index.py",
+        "scripts/check_implementation_docs.py",
+        "scripts/export_openapi.py",
+        "scripts/generate_vitest_openapi_mocks.py",
+    ):
+        (repo / rel).parent.mkdir(parents=True, exist_ok=True)
+        (repo / rel).write_text("# stub\n", encoding="utf-8")
+    (repo / SPINE_WORKSPACE_REL).mkdir(parents=True, exist_ok=True)
+    cov_xml = tmp_path / "cov.xml"
+    cov_xml.write_text("<coverage/>", encoding="utf-8")
+
+    post_names = {
+        s.name for s in build_gate_plan(env_info, profile="post-worker", touched_files=[])
+    }
+    pre_specs = build_gate_plan(
+        env_info, profile="pre-merge", touched_files=[], coverage_xml_path=cov_xml
+    )
+    pre_names = {s.name for s in pre_specs}
+    expected_closure = {
+        "lint-imports",
+        "lint-spine",
+        "rules-lint",
+        "governance-lint",
+        "fixture-index",
+        "implementation-docs",
+        "openapi-check",
+        "vitest-openapi-mocks",
+    }
+    assert expected_closure.issubset(pre_names)
+    assert not (expected_closure & post_names)
+    assert "coverage-gate" not in pre_names  # non-git fallback with touched_files=[]
+
+    for bad_stdout in (json.dumps({"ok": False, "total_findings": 1}), "{bad-json"):
+        verdict = run_deterministic_gates(
+            env_info,
+            profile="pre-merge",
+            touched_files=[],
+            coverage_xml_path=cov_xml,
+            verdict_path=tmp_path / "v_spine.json",
+            runner=lambda cmd, *_a, out=bad_stdout: (
+                CommandResult(0, out, "")
+                if "lint_spine.py" in " ".join(cmd)
+                else _ok_gate_result(cmd)
+            ),
+        )
+        assert verdict.passed is False
+        spine_chk = next(c for c in verdict.checks if c.name == "lint-spine")
+        assert spine_chk.passed is False and spine_chk.exit_code == 1
+
+
+def test_pre_merge_git_branch_diff_file_and_coverage_xml_resolution(tmp_path: Path) -> None:
+    repo, env_info = _make_gate_repo(tmp_path)
+    for cmd_str in (
+        "init -b main",
+        "config user.email ci@orcia.local",
+        "config user.name CI",
+        "add .",
+        "commit -m init",
+        "checkout -b feat/x",
+    ):
+        subprocess.run(["git", *cmd_str.split()], cwd=repo, check=True, capture_output=True)
+    (repo / "packages" / "orcia-core" / "src" / "mod.py").write_text("X = 2\n", encoding="utf-8")
+    for cmd_str in ("add .", "commit -m py"):
+        subprocess.run(["git", *cmd_str.split()], cwd=repo, check=True, capture_output=True)
+
+    default_xml = repo / ".agent_check" / "coverage.xml"
+    default_xml.parent.mkdir(parents=True, exist_ok=True)
+    default_xml.write_text("<coverage/>", encoding="utf-8")
+
+    seen_cmds: list[list[str]] = []
+
+    def _rec_runner(cmd: list[str], *_a: object) -> CommandResult:
+        seen_cmds.append(cmd)
+        return _ok_gate_result(cmd)
+
+    verdict = run_deterministic_gates(
+        env_info,
+        profile="pre-merge",
+        touched_files=[],
+        coverage_xml_path=None,
+        verdict_path=tmp_path / "v_ok.json",
+        runner=_rec_runner,
+    )
+    assert verdict.passed is True
+    dc_cmd = next(c for c in seen_cmds if "diff_cover.diff_cover_tool" in c)
+    assert "--diff-file" in dc_cmd and "--compare-branch=main" not in dc_cmd
+    assert str(default_xml) in dc_cmd
+
+    verdict_explicit_missing = run_deterministic_gates(
+        env_info,
+        profile="pre-merge",
+        touched_files=[],
+        coverage_xml_path=tmp_path / "explicit_missing.xml",
+        verdict_path=tmp_path / "v_missing.json",
+        runner=_rec_runner,
+    )
+    assert verdict_explicit_missing.passed is False
+    assert "explicit_missing.xml" in (verdict_explicit_missing.failure_reason or "")

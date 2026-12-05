@@ -8,7 +8,18 @@ from pathlib import Path
 
 from scripts.agent_check_lib.changes import hash_file_bytes
 from scripts.agent_check_lib.env import ToolchainEnv
-from scripts.agent_check_lib.gate_runner import should_trigger_site_check
+from scripts.agent_check_lib.gate_contracts import (
+    SPINE_SCRIPT_REL as SPINE_SCRIPT_REL,
+)
+from scripts.agent_check_lib.gate_contracts import (
+    SPINE_WORKSPACE_REL as SPINE_WORKSPACE_REL,
+)
+from scripts.agent_check_lib.gate_contracts import (
+    should_trigger_site_check as should_trigger_site_check,
+)
+from scripts.agent_check_lib.gate_contracts import (
+    validate_gate_result as validate_gate_result,
+)
 from scripts.agent_check_lib.runner_exec import CommandResult, run_cmd
 
 TS_PACKAGE_FILTERS: tuple[tuple[str, str], ...] = (
@@ -16,9 +27,6 @@ TS_PACKAGE_FILTERS: tuple[tuple[str, str], ...] = (
     ("packages/ui", "@orcia/ui"),
     ("apps/web", "@orcia/web"),
 )
-
-SPINE_SCRIPT_REL = ".agent/skills/bmad-architecture/scripts/lint_spine.py"
-SPINE_WORKSPACE_REL = "docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24"
 
 
 def resolve_mypy_targets(repo_root: Path, touched_files: list[str]) -> list[str]:
@@ -188,29 +196,6 @@ def autofix_touched_python(
     run_cmd([str(env_info.ruff_bin), "format", *touched_py], root, sub_env)
     run_cmd([str(env_info.ruff_bin), "check", "--fix", *touched_py], root, sub_env)
     return [rel for rel in touched_py if hash_file_bytes(root / rel) != before[rel]]
-
-
-def validate_gate_result(gate_name: str, res: CommandResult) -> CommandResult:
-    """Validate structured JSON output for gates whose CLI contract always exits 0."""
-    if gate_name != "lint-spine" or res.returncode != 0:
-        return res
-    try:
-        payload = json.loads(res.stdout)
-    except json.JSONDecodeError as exc:
-        err = res.stderr or f"lint-spine produced invalid JSON output: {exc}"
-        return CommandResult(returncode=1, stdout=res.stdout, stderr=err)
-    if not isinstance(payload, dict):
-        return CommandResult(
-            returncode=1,
-            stdout=res.stdout,
-            stderr=res.stderr or "lint-spine JSON must be an object",
-        )
-    ok = payload.get("ok") is True
-    findings_cnt = int(payload.get("total_findings", 0) or 0)
-    if not ok or findings_cnt > 0:
-        err = res.stderr or f"lint-spine failed: ok={payload.get('ok')}, findings={findings_cnt}"
-        return CommandResult(returncode=1, stdout=res.stdout, stderr=err)
-    return res
 
 
 def run_single_cmd(cmd: list[str], cwd: Path, env: dict[str, str]) -> CommandResult:

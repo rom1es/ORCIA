@@ -18,25 +18,11 @@ if str(_REPO_ROOT) not in sys.path:
 from scripts.agent_check_lib.changes import normalize_file_args  # noqa: E402
 from scripts.agent_check_lib.env import resolve_repo_root  # noqa: E402
 from scripts.agent_check_lib.impact import select_impacted_targets  # noqa: E402
+from scripts.agent_check_lib.tier1_risk import match_tier1_domain  # noqa: E402
 
 TS_EXPORT_RE = re.compile(
     r"^\s*export\s+(?:default\s+)?(?:async\s+)?"
     r"(?:function|const|class|interface|type|enum)\s+([A-Za-z0-9_]+)"
-)
-TIER1_HINTS: tuple[str, ...] = (
-    "_auth_",
-    "_iam_",
-    "rbac",
-    "llm_bridge",
-    "llm_stream",
-    "llm_tools",
-    "prompt_sanitization",
-    "context_assembly",
-    "delete_routes",
-    "workspace_sync",
-    "pack_closure",
-    "pack_export",
-    "rag/reindex",
 )
 SHARED_TOPO_MARKERS: tuple[str, ...] = (
     "SharedIntegrationTopology",
@@ -206,7 +192,7 @@ def build_scout_pack(
     """Build compact Markdown scout pack for TLR §1.2 and §2.5."""
     tokens = _tokenize(queries, targets)
     plan = select_impacted_targets(repo_root, touched_files=targets)
-    tier1_hits = [t for t in targets if any(h in t.lower() for h in TIER1_HINTS)]
+    tier1_hits = [t for t in targets if match_tier1_domain(t) is not None]
     risk_hint = (
         "Tier-1 (branches>=80%, mutmut>=75%)" if tier1_hits else "Standard (diff-cover>=80%)"
     )

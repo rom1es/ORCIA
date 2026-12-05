@@ -15,7 +15,10 @@ from scripts.agent_check_lib.budgets import (
     find_stale_allowlist_ids,
     parse_slow_unit_tests,
 )
-from scripts.agent_check_lib.coverage_gate import build_diff_cover_patch
+from scripts.agent_check_lib.coverage_gate import (
+    build_diff_cover_patch,
+    resolve_impacted_pg18_tests,
+)
 from scripts.agent_check_lib.env import ToolchainEnv
 from scripts.agent_check_lib.receipts import (
     BounceDecision,
@@ -286,3 +289,83 @@ def test_budgets_module_validates_raw_suite_ceilings_slow_tests_and_stale_ids(
         allowlist=frozenset({"tests.unit.test_slow::test_allowed", "tests.unit.missing::test_x"}),
     )
     assert stale == ["tests.unit.missing::test_x"]
+
+
+def _init_branch_repo(tmp_path: Path) -> Path:
+    repo = tmp_path / "branch_repo"
+    repo.mkdir()
+    for args in (
+        ["git", "init", "-b", "main"],
+        ["git", "config", "user.email", "ci@orcia.local"],
+        ["git", "config", "user.name", "ORCIA CI"],
+    ):
+        subprocess.run(args, cwd=repo, check=True, capture_output=True)
+    core_src = repo / "packages" / "orcia-core" / "src"
+    core_src.mkdir(parents=True)
+    (core_src / "__init__.py").write_text("V = 1\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-m", "init"], cwd=repo, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "checkout", "-b", "feat/story"], cwd=repo, check=True, capture_output=True
+    )
+    (core_src / "committed_mod.py").write_text("def f() -> int:\n    return 1\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-m", "branch py"], cwd=repo, check=True, capture_output=True)
+    return repo
+
+
+@pytest.mark.parametrize(
+    ("scenario", "expected_ok", "expected_tokens"),
+    [
+        ("clean_committed_py", True, ["committed_mod.py"]),
+        ("dirty_ts_committed_py", True, ["committed_mod.py"]),
+        ("dirty_py_committed_py", True, ["committed_mod.py", "__init__.py"]),
+        ("untracked_py_committed_py", True, ["committed_mod.py", "untracked_mod.py"]),
+        ("on_main_clean", False, []),
+    ],
+)
+def test_build_diff_cover_patch_branch_and_worktree_scenarios(
+    tmp_path: Path, scenario: str, expected_ok: bool, expected_tokens: list[str]
+) -> None:
+    repo = _init_branch_repo(tmp_path)
+    if scenario == "dirty_ts_committed_py":
+        ts = repo / "apps" / "web" / "src" / "app.ts"
+        ts.parent.mkdir(parents=True)
+        ts.write_text("export const x = 1;\n", encoding="utf-8")
+    elif scenario == "dirty_py_committed_py":
+        (repo / "packages" / "orcia-core" / "src" / "__init__.py").write_text(
+            "V = 2\n", encoding="utf-8"
+        )
+    elif scenario == "untracked_py_committed_py":
+        (repo / "packages" / "orcia-core" / "src" / "untracked_mod.py").write_text(
+            "def u() -> int:\n    return 2\n", encoding="utf-8"
+        )
+    elif scenario == "on_main_clean":
+        subprocess.run(["git", "checkout", "main"], cwd=repo, check=True, capture_output=True)
+
+    patch_path = repo / ".agent_check" / "diff_cover.patch"
+    assert build_diff_cover_patch(repo, out_path=patch_path) is expected_ok
+    if expected_ok:
+        patch_text = patch_path.read_text(encoding="utf-8")
+        for token in expected_tokens:
+            assert token in patch_text
+
+
+def test_build_diff_cover_patch_and_pg18_guard_on_single_commit_repo_without_main(
+    tmp_path: Path,
+) -> None:
+    repo = tmp_path / "single_commit"
+    repo.mkdir()
+    for args in (
+        ["git", "init", "-b", "topic"],
+        ["git", "config", "user.email", "ci@orcia.local"],
+        ["git", "config", "user.name", "ORCIA CI"],
+    ):
+        subprocess.run(args, cwd=repo, check=True, capture_output=True)
+    (repo / "packages" / "orcia-core" / "src").mkdir(parents=True)
+    (repo / "packages" / "orcia-core" / "src" / "__init__.py").write_text("", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True, capture_output=True)
+    subprocess.run(["git", "commit", "-m", "only"], cwd=repo, check=True, capture_output=True)
+
+    assert build_diff_cover_patch(repo, out_path=repo / ".agent_check" / "diff.patch") is False
+    assert resolve_impacted_pg18_tests(repo) == []

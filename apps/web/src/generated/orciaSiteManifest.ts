@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-04",
+  "lastSyncedDate": "2026-12-05",
   "stats": {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 142,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 46,
-    "techLeadReportsCount": 303,
+    "techLeadReportsCount": 304,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -560,6 +560,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-05",
+      "phaseOrStory": "2026-12-05-governance-tooling-telemetry-remediation",
+      "reportFile": "2026-12-05-governance-tooling-telemetry-remediation-tech-lead-report.md",
+      "domain": "Agentic Governance, Deterministic Tooling & Telemetry (hygiene)",
+      "summary": "Verified 4-story remediation plan (ready-for-dev) with confirmed overrides, lint-spine fail-closed fix, committed-branch diff-cover fix, token/governance hardening, and E2E skip ratchet."
+    },
     {
       "date": "2026-12-04",
       "phaseOrStory": "2026-12-04-runtime-hardening-governance-reconciliation",
