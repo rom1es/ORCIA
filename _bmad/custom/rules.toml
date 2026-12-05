@@ -25,6 +25,7 @@ surface = "workflow"
 persistent_facts = [
   "file:{project-root}/docs/agent-playbooks/GOVERNANCE-SSOT.md",
   "Use .venv/bin/* for all Python tools (R-CORE-01); never invoke rg or chain commands with && (R-CORE-12).",
+  "Q-07 Local Code-Intel Only: No GitNexus MCP. Use local 0-token scripts (`scripts/scout_pack.py`, `scripts/agent_check.py impact`, `scripts/agent_search.py`).",
   "Set DEBUG_PRINT_LIMIT=1000 on Vitest/RTL commands. Never poll manage_task in a loop; use run_command WaitMsBeforeAsync=10000 with NotificationTimeoutSeconds>=120 (or >=60000 ms where supported).",
   "R-ROUTE-03 Escalation: design/contract/spec ambiguity routes to Model=\"pro\" (TypeName=\"research\") docs-only diagnosis (zero code edits, zero run_command); code/runtime/env blockers HALT to human/parent with 3-point diagnostic.",
   "tickets.py container_of() caveat: never pass docs/implementation-artifacts/tickets itself as <dir> to tickets.py; always pass a child container directory (backlog, initiative-<slug>, or epic-<slug>).",
@@ -39,6 +40,7 @@ surface = "agent"
 persistent_facts = [
   "file:{project-root}/docs/agent-playbooks/GOVERNANCE-SSOT.md",
   "Use .venv/bin/* for all Python tools (R-CORE-01); never invoke rg or chain commands with && (R-CORE-12).",
+  "Q-07 Local Code-Intel Only: No GitNexus MCP. Use local 0-token scripts (`scripts/scout_pack.py`, `scripts/agent_check.py impact`, `scripts/agent_search.py`).",
   "Set DEBUG_PRINT_LIMIT=1000 on Vitest/RTL commands. Never poll manage_task in a loop; use run_command WaitMsBeforeAsync=10000 with NotificationTimeoutSeconds>=120 (or >=60000 ms where supported).",
   "R-ROUTE-03 Escalation: design/contract/spec ambiguity routes to Model=\"pro\" (TypeName=\"research\") docs-only diagnosis (zero code edits, zero run_command); code/runtime/env blockers HALT to human/parent with 3-point diagnostic.",
   "tickets.py container_of() caveat: never pass docs/implementation-artifacts/tickets itself as <dir> to tickets.py; always pass a child container directory (backlog, initiative-<slug>, or epic-<slug>).",
@@ -52,6 +54,7 @@ surface = "workflow"
 [rules.workflow]
 persistent_facts = [
   "Q-02 Loop Cap: Override step-04-review.md's limit of 5. If review_loop_iteration exceeds 2 consecutive passes on the same root cause, HALT and escalate immediately.",
+  "Q-08 KV-Cache Policy: Always rotate at Checkpoint 1 (Approve and stop) when W_plan > 3k tokens (N_seuil = 1; Plan -> Execute resets cache to 0%). Do NOT rotate mid-execution for stories <= 25 turns (stay in warm execution cache; hard coordinator ceiling <= 45 turns).",
   "Deterministic Retry Cap: Parent tracks max_consecutive_failures=2 (same root cause) and max_fixer_calls_per_story=3 across post-worker/post-fixer gates.",
   "Workspace-Local Diff Staging: Stage {diff_file} and {claims_file} inside {project-root}/.agent_check/tmp/ (gitignored, workspace-local) rather than system /tmp/, so sandboxed TypeName=\"research\" subagents can read them reliably.",
 ]

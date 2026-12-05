@@ -21,7 +21,11 @@ from scripts.agent_check_lib.coverage_gate import (
     run_combined_diff_cover,
 )
 from scripts.agent_check_lib.env import ToolchainEnv, load_pyproject_pythonpath
-from scripts.agent_check_lib.impact import _build_reverse_import_graph, select_impacted_targets
+from scripts.agent_check_lib.impact import (
+    _build_reverse_import_graph,
+    _is_public_router_rel,
+    select_impacted_targets,
+)
 from scripts.agent_check_lib.runner_exec import CommandResult
 from tests.unit.fakes.test_app_helpers import get_repo_source_index
 
@@ -325,3 +329,65 @@ def test_coverage_gate_tier1_hard_enforcement_and_module_ratchet_floors(
     assert rc_rf == 1
     assert "auth_iam [ENFORCE] FAIL" in rep_rf
     assert "[FAIL] [pending-hardening] orcia_api/routers/_auth_passthrough_routes.py" in rep_rf
+
+
+def test_impact_bfs_traverses_non_apirouter_router_helpers_and_prunes_apirouter(
+    tmp_path: Path,
+) -> None:
+    """Only modules instantiating `APIRouter(...)` act as terminal BFS router boundaries."""
+    repo = tmp_path / "router_bfs_repo"
+    for rel, content in {
+        "pyproject.toml": (
+            '[tool.pytest.ini_options]\npythonpath = ["packages/core/src", "apps/api/src", "."]\n'
+        ),
+        "packages/core/src/my_core/__init__.py": "",
+        "packages/core/src/my_core/leaf.py": "def leaf_fn() -> int:\n    return 1\n",
+        "apps/api/src/my_api/__init__.py": "",
+        "apps/api/src/my_api/routers/__init__.py": "",
+        "apps/api/src/my_api/routers/helper_bridge.py": (
+            "from my_core.leaf import leaf_fn\ndef bridged() -> int:\n    return leaf_fn()\n"
+        ),
+        "apps/api/src/my_api/services/__init__.py": "",
+        "apps/api/src/my_api/services/helper_consumer.py": (
+            "from my_api.routers.helper_bridge import bridged\n"
+            "def use_helper() -> int:\n    return bridged()\n"
+        ),
+        "tests/unit/test_helper_consumer.py": (
+            "from my_api.services.helper_consumer import use_helper\n"
+            "def test_helper() -> None:\n    assert use_helper() == 1\n"
+        ),
+        "apps/api/src/my_api/routers/public_items.py": (
+            "from fastapi import APIRouter\nfrom my_core.leaf import leaf_fn\n"
+            'router = APIRouter(prefix="/api/v1/items")\n'
+            "def endpoint_fn() -> int:\n    return leaf_fn()\n"
+        ),
+        "apps/api/src/my_api/services/router_consumer.py": (
+            "from my_api.routers.public_items import endpoint_fn\n"
+            "def use_router() -> int:\n    return endpoint_fn()\n"
+        ),
+        "tests/unit/test_router_consumer.py": (
+            "from my_api.services.router_consumer import use_router\n"
+            "def test_router_consumer() -> None:\n    assert use_router() == 1\n"
+        ),
+        "tests/unit/test_public_items_direct.py": (
+            "from my_api.routers.public_items import endpoint_fn\n"
+            "def test_direct() -> None:\n    assert endpoint_fn() == 1\n"
+        ),
+    }.items():
+        target = repo / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(content, encoding="utf-8")
+
+    plan = select_impacted_targets(
+        repo,
+        touched_files=["packages/core/src/my_core/leaf.py"],
+        always_run_audits=(),
+    )
+    assert "tests/unit/test_helper_consumer.py" in plan.python_tests
+    assert "tests/unit/test_public_items_direct.py" in plan.python_tests
+    assert "tests/unit/test_router_consumer.py" not in plan.python_tests
+    assert (
+        _is_public_router_rel("apps/api/src/orcia_api/routers/assistant_llm_bridge.py", REPO_ROOT)
+        is False
+    )
+    assert _is_public_router_rel("apps/api/src/orcia_api/routers/workflows.py", REPO_ROOT) is True

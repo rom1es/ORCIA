@@ -37,6 +37,8 @@ Canonical parameter authority for AD-17 quality targets, model routing, review c
   - **Design / Contract / Spec Ambiguity** -> `bmad-architect-worker` (`pro`, docs-only diagnosis report written under `docs/`).
   - **Code / Runtime / Environment Execution Blockers** -> Human operator / parent planning turn with a 3-point diagnostic (command/error, root cause, attempts/blocker). **Never** assign code edits or `run_command` to a `docs-only` agent.
 
-## 5. KV-Cache Phase-Boundary Session Rotation
+## 5. KV-Cache Phase-Boundary Session Rotation (Q-08)
 
-Close and start a fresh conversation between: (1) Phase boundaries (Phase 0 Planning vs Phase 1–3 Execution), (2) Plan/Execution mode switches, (3) individual stories or multi-lot waves, and (4) after idle gaps. Rely on disk handoffs (TLR, `.agent_check/story_intent.md`, `.agent_check/scout_pack.md`, review reports) rather than stale conversation context.
+- **Checkpoint 1 Rotation (`Approve and stop`)**: Always rotate to a fresh session at Checkpoint 1 whenever planning context exceeds ~3k tokens (`W_plan > 3k`, `N_seuil = 1`, since `Plan -> Execute` resets KV-cache to `0%`).
+- **Warm Execution Cache**: Do NOT rotate mid-execution for stories `<= 25` turns (stay in the warm execution cache; hard coordinator ceiling remains `<= 45` turns).
+- **Story/Wave Boundaries**: Close and start a fresh conversation between individual stories, multi-lot waves, and after idle gaps. Rely on disk handoffs (TLR, `.agent_check/story_intent.md`, `.agent_check/scout_pack.md`, review reports) rather than stale conversation context.

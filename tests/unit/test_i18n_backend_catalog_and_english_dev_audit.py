@@ -311,6 +311,8 @@ def test_english_only_comments_and_docstrings_on_diff_against_main() -> None:
         "packages/api-client/src/generated/",
         "docs/",
         "scripts/",
+        "_bmad/",
+        ".agents/skills/",
     )
     idx = get_repo_source_index(REPO_ROOT)
     violations: list[str] = []

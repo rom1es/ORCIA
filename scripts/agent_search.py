@@ -36,6 +36,15 @@ BUILTIN_EXCLUDES: tuple[str, ...] = (
     ".pytest_cache/",
     ".mypy_cache/",
     ".ruff_cache/",
+    ".orcia-run/",
+    ".next/",
+    ".turbo/",
+    "mutants/",
+    "audit-artifacts/",
+    "playwright-report/",
+    "test-results/",
+    "coverage/",
+    ".hypothesis/",
 )
 
 
@@ -52,12 +61,22 @@ def load_ignore_patterns(root: Path) -> list[str]:
 
 
 def _is_excluded(rel_posix: str, name: str, *, is_dir: bool, patterns: Sequence[str]) -> bool:
+    parts = rel_posix.split("/")
+    dir_parts = parts if is_dir else parts[:-1]
     for raw_pat in patterns:
         dir_only, pat = raw_pat.endswith("/"), raw_pat.rstrip("/")
         if not pat:
             continue
-        if dir_only and not is_dir:
-            if "/" in pat and (rel_posix == pat or rel_posix.startswith(f"{pat}/")):
+        if dir_only:
+            if "/" in pat:
+                if (
+                    rel_posix == pat
+                    or rel_posix.startswith(f"{pat}/")
+                    or fnmatch.fnmatch(rel_posix, pat)
+                    or fnmatch.fnmatch(rel_posix, f"{pat}/*")
+                ):
+                    return True
+            elif any(fnmatch.fnmatch(part, pat) for part in dir_parts):
                 return True
             continue
         if "/" in pat:
@@ -115,6 +134,11 @@ def search_repo(
                 target, rel
             ):
                 return hits
+            continue
+        rel_target = _rel_posix(target, resolved_root, ".")
+        if rel_target != "." and _is_excluded(
+            rel_target, target.name, is_dir=True, patterns=patterns
+        ):
             continue
         for dirpath, dirnames, filenames in os.walk(target):
             current = Path(dirpath)

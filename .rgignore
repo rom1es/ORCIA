@@ -6,3 +6,12 @@ uv.lock
 .tmp/
 .gitnexus/
 .agent_check/
+.orcia-run/
+.next/
+.turbo/
+mutants/
+audit-artifacts/
+playwright-report/
+test-results/
+coverage/
+.hypothesis/
