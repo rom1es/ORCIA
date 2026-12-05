@@ -1,7 +1,5 @@
 @AGENTS.md
 
-Load only your assigned role/layer playbook under `docs/agent-playbooks/` (never full-read `docs/testing-strategy.md`, per `R-READ-02`). For delivered capabilities read [`docs/product/capabilities-index.md`](docs/product/capabilities-index.md) first, then grep [`docs/product/capabilities.yaml`](docs/product/capabilities.yaml) by CAP ID.
-
 <!-- gitnexus:start -->
 # GitNexus — Code Intelligence
 
