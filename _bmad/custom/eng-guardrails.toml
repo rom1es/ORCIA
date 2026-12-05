@@ -1,0 +1,16 @@
+# ORCIA engineering guardrails adapter (loaded by scripts/agent_check_lib/guardrails_config.py)
+stack = "python-ts"
+diff_cover_min = 80
+tier1_branch_min = 80.0
+max_story_files = 15
+max_unit_test_s = 1.0
+max_mocks_per_test = 10
+max_agents_bytes = 4096
+max_always_on_bytes = 20480
+diff_excludes = [
+  "packages/api-client/src/generated/**",
+  "packages/api-client/openapi.json",
+  "pnpm-lock.yaml",
+  "uv.lock",
+  "apps/web/dist/**",
+]

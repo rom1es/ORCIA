@@ -1,0 +1,65 @@
+# ORCIA bmad-code-review workflow customization (standalone, epic batch & PR audits)
+
+[workflow]
+review = "thorough"
+interactive = false
+fixes = "handoff"
+
+[[workflow.quick_lenses]]
+id = "quick"
+name = "ORCIA Quick Review (flash)"
+instruction = """
+Launch `invoke_subagent` with `TypeName="research"` and `Model="flash"`:
+
+Read `{ticket_file}`, `{plan_file}`, `AGENTS.md`, touched layer playbooks (`docs/agent-playbooks/layers/backend.md` or `frontend.md`), and the filtered unified diff staged in `.agent_check/tmp/` at `{diff_file}`.
+Verify change against intent: {verbatim_intent}
+Report unmet ACs/invariants, broken ORCIA rules (`R-CORE-*`), and concrete bugs (location, bad outcome, code evidence). Inspection only; return Markdown findings list only.
+"""
+
+[[workflow.thorough_lenses]]
+id = "blind-hunter"
+name = "Blind Hunter"
+instruction = ""
+
+[[workflow.thorough_lenses]]
+id = "arch-orcia"
+name = "ORCIA Architecture & Security Review (pro)"
+instruction = """
+Launch `invoke_subagent` with `TypeName="research"` and `Model="pro"`:
+
+Read `{plan_file}`, `docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24/ARCHITECTURE-SPINE.md` (relevant ADs), and the filtered unified diff staged in `.agent_check/tmp/` at `{diff_file}`.
+Audit hexagonal DAG (`orcia_kernel <- orcia_core <- orcia_connectors <- orcia_api/orcia_worker`), tenant/RBAC guards, SSRF/LLM safety, SQL/migration reversibility, and `Consolidate/Delete` safety. Inspection only; return findings only.
+"""
+
+[[workflow.thorough_lenses]]
+id = "edge-case-hunter"
+name = "Edge Case Hunter (pro)"
+instruction = """
+Launch `invoke_subagent` with `TypeName="research"` and `Model="pro"`:
+
+Read `{skill-root}/review-prompts/edge-case-hunter.md`, leave `{claims_file}` (staged in `.agent_check/tmp/`) unread until instructed, and inspect `{diff_file}` (staged in `.agent_check/tmp/`). Inspection only; return Markdown findings only.
+"""
+
+[[workflow.thorough_lenses]]
+id = "verification-gap"
+name = "Verification Gap Reviewer (flash)"
+instruction = """
+Launch `invoke_subagent` with `TypeName="research"` and `Model="flash"`:
+
+Read `{skill-root}/review-prompts/verification-gap.md`, inspect `{verbatim_intent}` and `{diff_file}` (staged in `.agent_check/tmp/`). Focus on semantic AC-to-test and Alembic SQL-catalog gaps (do not duplicate deterministic `lint_tests.py` checks). Inspection only.
+"""
+
+[[workflow.thorough_lenses]]
+id = "intent-alignment"
+name = "Intent Alignment Auditor (flash)"
+when = "an intent is available: the ticket's Requirements, the plan's intent section, or the user's or conversation's own words on what the change is for"
+instruction = """
+Launch `invoke_subagent` with `TypeName="research"` and `Model="flash"`:
+
+You are an intent-alignment auditor. You have no other context about how this change was produced. Here is the verbatim intent this work started from:
+
+{verbatim_intent}
+
+Read the filtered unified diff staged in `.agent_check/tmp/` at `{diff_file}` — it is the change under review.
+Your task is strictly descriptive — do not prescribe additional work. Report: (1) the defensible readings of the intent, enumerated; (2) which reading this diff implements; (3) where the readings and the diff diverge — specifically, which surface the intent's expectations live at versus which surface the diff's changes and its tests exercise. Inspection only; return Markdown findings list only.
+"""

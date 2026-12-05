@@ -1,0 +1,32 @@
+# ORCIA bmad-review workflow customization (general lens review)
+
+[workflow]
+
+[[workflow.lenses]]
+code = "adversarial"
+name = "Adversarial"
+applies_to = "any"
+when = "always"
+instruction = ""
+
+[[workflow.lenses]]
+code = "edge-case-hunter"
+name = "Edge-Case Hunter (pro)"
+applies_to = "any"
+when = "Content with behavior to trace: code, diffs, and the tickets, plans, and requirements that define behavior. Skip for prose documents with no behavioral surface."
+instruction = """
+Launch `invoke_subagent` with `TypeName="research"` and `Model="pro"`:
+
+Load `{skill-root}/references/lens-edge-case-hunter.md` and follow it against the target content (or workspace-local filtered diff staged in `.agent_check/tmp/`). Inspection only; return findings only.
+"""
+
+[[workflow.lenses]]
+code = "verification-gap"
+name = "Verification Gap (flash)"
+applies_to = "code"
+when = "Reviewed inside a repo where tests can be searched and read."
+instruction = """
+Launch `invoke_subagent` with `TypeName="research"` and `Model="flash"`:
+
+Load `{skill-root}/references/lens-verification-gap.md` and follow it against the target code (or workspace-local filtered diff staged in `.agent_check/tmp/`). Inspection only; return findings only.
+"""
