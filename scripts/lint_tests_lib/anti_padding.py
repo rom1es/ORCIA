@@ -15,6 +15,9 @@ COV_PADDING_FILE_RE = re.compile(r"_(?:cov|coverage)\.py$")
 COV_PADDING_FUNC_RE = re.compile(r"(?:for_\d+_coverage|for_coverage|coverage_branches)")
 E2E_WAIT_TIMEOUT_RE = re.compile(r"\bwaitForTimeout\s*\(")
 E2E_DOT_ONLY_RE = re.compile(r"\b(?:test|describe)\.only\s*\(")
+E2E_SKIP_OR_FIXME_RE = re.compile(r"\b(?:test|describe)\.(?:skip|fixme)\s*\(")
+E2E_COMMENT_LINE_RE = re.compile(r"^\s*(?://|\*)")
+E2E_TRACKING_REF_RE = re.compile(r"(?:\bTODO\([^)\s][^)]*\)|\bACTION_ITEM-[A-Za-z0-9._-]+\b)")
 
 
 def _iter_python_test_files(repo_root: Path) -> list[Path]:
@@ -212,3 +215,39 @@ def check_e2e_hygiene(repo_root: Path, wait_allowlist: set[str]) -> tuple[list[s
     """Return `(new_wait_for_timeout_files, dot_only_files)` (`dot_only` has 0 allowlist)."""
     wait_hits, only_hits = find_e2e_hygiene_violations(repo_root)
     return [rel for rel in wait_hits if rel not in wait_allowlist], only_hits
+
+
+def _has_untracked_e2e_skip(text: str) -> bool:
+    prev_non_empty = ""
+    for line in text.splitlines():
+        if not line.strip():
+            continue
+        if E2E_COMMENT_LINE_RE.match(line):
+            prev_non_empty = line
+            continue
+        if E2E_SKIP_OR_FIXME_RE.search(line):
+            has_tracking = bool(
+                E2E_TRACKING_REF_RE.search(line) or E2E_TRACKING_REF_RE.search(prev_non_empty)
+            )
+            if not has_tracking:
+                return True
+        prev_non_empty = line
+    return False
+
+
+def find_e2e_untracked_skip_files(repo_root: Path) -> list[str]:
+    """Return sorted `apps/web/e2e/**/*.ts` paths containing untracked `.skip`/`.fixme` calls."""
+    e2e_dir = repo_root / "apps" / "web" / "e2e"
+    if not e2e_dir.is_dir():
+        return []
+    flagged: list[str] = []
+    for path in sorted(e2e_dir.rglob("*.ts")):
+        text = path.read_text(encoding="utf-8", errors="replace")
+        if _has_untracked_e2e_skip(text):
+            flagged.append(path.relative_to(repo_root).as_posix())
+    return sorted(flagged)
+
+
+def check_e2e_untracked_skips(repo_root: Path, skip_allowlist: set[str]) -> list[str]:
+    """Fail on any non-allowlisted `apps/web/e2e/**/*.ts` with untracked `.skip`/`.fixme`."""
+    return [rel for rel in find_e2e_untracked_skip_files(repo_root) if rel not in skip_allowlist]

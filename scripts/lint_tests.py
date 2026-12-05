@@ -22,10 +22,12 @@ from scripts.lint_tests_lib.anti_padding import (  # noqa: E402
     MAX_MOCKS_PER_TEST,
     check_coverage_padding_entries,
     check_e2e_hygiene,
+    check_e2e_untracked_skips,
     check_no_assertion_tests,
     check_over_mocked_tests,
     find_coverage_padding_entries,
     find_e2e_hygiene_violations,
+    find_e2e_untracked_skip_files,
     find_no_assertion_tests,
     find_over_mocked_tests,
 )
@@ -58,6 +60,7 @@ def load_ratchet_config(ratchet_path: Path) -> dict[str, list[str]]:
         "over_mocked_tests_allowlist",
         "coverage_padding_allowlist",
         "e2e_wait_for_timeout_allowlist",
+        "e2e_untracked_skip_allowlist",
     )
     if not ratchet_path.is_file():
         return {k: [] for k in keys}
@@ -79,8 +82,9 @@ def generate_baseline(repo_root: Path, ratchet_path: Path) -> dict[str, list[str
         "over_mocked_tests_allowlist": find_over_mocked_tests(repo_root),
         "coverage_padding_allowlist": find_coverage_padding_entries(repo_root),
         "e2e_wait_for_timeout_allowlist": wait_hits,
+        "e2e_untracked_skip_allowlist": find_e2e_untracked_skip_files(repo_root),
     }
-    ratchet_path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    ratchet_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return payload
 
 
@@ -135,6 +139,12 @@ def run_ratchet(
         failures.append(f"[e2e-sleep] waitForTimeout() forbidden in Playwright E2E: {rel}")
     for rel in dot_only:
         failures.append(f"[e2e-only] .only() forbidden in Playwright E2E: {rel}")
+    new_e2e_skips = check_e2e_untracked_skips(repo_root, set(cfg["e2e_untracked_skip_allowlist"]))
+    for rel in new_e2e_skips:
+        failures.append(
+            f"[e2e-skip] Untracked .skip()/.fixme() forbidden in Playwright E2E "
+            f"(add TODO(<key>) or ACTION_ITEM-<id>): {rel}"
+        )
 
     test_loc, prod_loc, ratio = compute_proportionality_report(repo_root)
     lines = [
@@ -155,6 +165,7 @@ def run_ratchet(
         f"over_mocked={len(cfg['over_mocked_tests_allowlist'])}, "
         f"cov_padding={len(cfg['coverage_padding_allowlist'])}, "
         f"e2e_sleep={len(cfg['e2e_wait_for_timeout_allowlist'])}, "
+        f"e2e_skip={len(cfg['e2e_untracked_skip_allowlist'])}, "
         f"unguarded_routes={len(cfg['unguarded_routes_allowlist'])})"
     )
     return 0, lines
@@ -200,6 +211,7 @@ def main(argv: list[str] | None = None) -> int:
             f"over_mocked={len(payload['over_mocked_tests_allowlist'])} "
             f"cov_padding={len(payload['coverage_padding_allowlist'])} "
             f"e2e_sleep={len(payload['e2e_wait_for_timeout_allowlist'])} "
+            f"e2e_skip={len(payload['e2e_untracked_skip_allowlist'])} "
             f"unguarded_routes={len(payload['unguarded_routes_allowlist'])}"
         )
         return 0
