@@ -1,0 +1,43 @@
+[bmod]
+code = "eng-guardrails"
+version = "0.1.0"
+update_source = "file:./.agents/skills"
+skills = []
+required_skills = [
+  { skill = "bmad-build", version = "7.0.0", source = "github:bmad-code-org/BMAD-METHOD/skills/method" },
+]
+scripts = ["scripts/eng_guardrails_cli.py"]
+pre_install_message = ""
+post_install_message = '''
+Engineering Guardrails is ready. Customize stack defaults or thresholds in `_bmad/custom/eng-guardrails.toml` or `[modules.eng-guardrails]` inside `_bmad/custom/config.toml`.
+'''
+
+[bmod.config_defaults]
+tier1_branch_min = 80.0
+max_mocks_per_test = 10
+max_agents_bytes = 4096
+max_always_on_bytes = 20480
+
+[[bmod.config_questions]]
+key = "stack"
+prompt = "Primary repository tech stack identifier (e.g. python-ts, ts-react, java-quarkus, go)."
+default = "python-ts"
+scope = "team"
+
+[[bmod.config_questions]]
+key = "diff_cover_min"
+prompt = "Minimum executable diff coverage percentage required on changed lines."
+default = "80"
+scope = "team"
+
+[[bmod.config_questions]]
+key = "max_story_files"
+prompt = "Maximum impacted file count per story before preflight requires --allow-oversize."
+default = "15"
+scope = "team"
+
+[[bmod.config_questions]]
+key = "unit_test_budget_s"
+prompt = "Maximum single unit test duration in seconds before budget enforcement fails."
+default = "1.0"
+scope = "team"

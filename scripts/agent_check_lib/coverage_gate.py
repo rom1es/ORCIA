@@ -11,6 +11,7 @@ from pathlib import Path
 
 from scripts.agent_check_lib.changes import detect_changed_files
 from scripts.agent_check_lib.env import ToolchainEnv
+from scripts.agent_check_lib.guardrails_config import GuardrailsConfig, load_guardrails_config
 from scripts.agent_check_lib.impact import select_impacted_targets
 from scripts.agent_check_lib.output import format_pass_line
 from scripts.agent_check_lib.runner_exec import CommandResult, emit_check_failure
@@ -204,9 +205,11 @@ def run_combined_diff_cover(
     *,
     run_cmd_fn: Callable[[list[str], Path, dict[str, str]], CommandResult],
     cov_env: dict[str, str],
+    guardrails: GuardrailsConfig | None = None,
 ) -> tuple[int, str]:
-    """Combine parallel `.coverage.*` files, emit XML, and run `diff-cover --fail-under=80`."""
+    """Combine parallel `.coverage.*` files, emit XML, and run `diff-cover`."""
     root = env_info.repo_root
+    cfg = guardrails if guardrails is not None else load_guardrails_config(root)
     t0 = time.monotonic()
     patch_path = root / ".agent_check" / "diff_cover.patch"
     if not build_diff_cover_patch(root, out_path=patch_path):
@@ -238,7 +241,7 @@ def run_combined_diff_cover(
             str(xml_path),
             "--diff-file",
             str(patch_path),
-            f"--fail-under={DIFF_COVER_MIN_PERCENT}",
+            f"--fail-under={cfg.diff_cover_min}",
         ],
         root,
         cov_env,
@@ -250,10 +253,13 @@ def run_combined_diff_cover(
 
     cov_line = next(
         (ln.strip() for ln in dc_res.stdout.splitlines() if "Coverage:" in ln),
-        f">={DIFF_COVER_MIN_PERCENT}%",
+        f">={cfg.diff_cover_min}%",
     )
     tier1_rc, tier1_report = evaluate_tier1_coverage_xml(
-        xml_path, enforce_domains=TIER1_DEFAULT_ENFORCED_DOMAINS
+        xml_path,
+        enforce_domains=TIER1_DEFAULT_ENFORCED_DOMAINS,
+        target_percent=cfg.tier1_branch_min,
+        domain_specs=cfg.tier1_domain_specs,
     )
     if tier1_report:
         print(tier1_report)
@@ -299,30 +305,40 @@ def main(argv: list[str] | None = None) -> int:
         "--enforce-domain",
         action="append",
         default=[],
-        choices=tuple(TIER1_DOMAIN_SPECS.keys()),
         help="Tier-1 domain to enforce when --mode=enforce.",
     )
     parser.add_argument(
         "--target",
         type=float,
-        default=TIER1_TARGET_BRANCH_PERCENT,
-        help="Minimum branch coverage percent (default: 80.0).",
+        default=None,
+        help="Minimum branch coverage percent (default: from config or 80.0).",
     )
+    parser.add_argument("--config", type=Path, default=None, help="Optional guardrails TOML path.")
+    parser.add_argument("--repo-root", type=Path, default=None, help="Optional repository root.")
     parser.add_argument(
         "--fail-on-missing",
         action="store_true",
         help="Exit non-zero if the coverage XML file does not exist.",
     )
     args = parser.parse_args(argv)
+    cfg = (
+        load_guardrails_config(args.repo_root or Path.cwd(), config_path=args.config)
+        if (args.config is not None or args.repo_root is not None)
+        else GuardrailsConfig()
+    )
+    invalid = [d for d in args.enforce_domain if d not in cfg.tier1_domain_specs]
+    if invalid:
+        parser.error(f"unknown --enforce-domain {invalid!r}")
     enforced = (
         frozenset(args.enforce_domain)
         if args.mode == "enforce" and args.enforce_domain
-        else (TIER1_ENFORCED_DOMAINS if args.mode == "enforce" else frozenset())
+        else (frozenset(cfg.tier1_domain_specs) if args.mode == "enforce" else frozenset())
     )
     rc, report = evaluate_tier1_coverage_xml(
         args.xml,
         enforce_domains=enforced,
-        target_percent=args.target,
+        target_percent=cfg.tier1_branch_min if args.target is None else args.target,
+        domain_specs=cfg.tier1_domain_specs,
         fail_on_missing=bool(args.fail_on_missing),
     )
     print(report)

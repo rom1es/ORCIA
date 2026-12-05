@@ -133,10 +133,13 @@ class Tier1ModuleCoverage:
     line_percent: float
 
 
-def match_tier1_domain(path_str: str) -> str | None:
+def match_tier1_domain(
+    path_str: str, *, domain_specs: dict[str, tuple[str, ...]] | None = None
+) -> str | None:
     """Return the Tier-1 domain key matching `path_str`, or `None` if standard risk."""
+    specs = TIER1_DOMAIN_SPECS if domain_specs is None else domain_specs
     normalized = path_str.replace("\\", "/").lstrip("./")
-    for domain, patterns in TIER1_DOMAIN_SPECS.items():
+    for domain, patterns in specs.items():
         if any(pattern in normalized for pattern in patterns):
             return domain
     return None
@@ -171,6 +174,7 @@ def evaluate_tier1_coverage_xml(
     enforce_domains: frozenset[str] = frozenset(),
     target_percent: float = TIER1_TARGET_BRANCH_PERCENT,
     ratchet_floors: dict[str, tuple[float, str]] | None = None,
+    domain_specs: dict[str, tuple[str, ...]] | None = None,
     fail_on_missing: bool = False,
 ) -> tuple[int, str]:
     """Report Tier-1 per-module branch coverage; fail on `enforce_domains` floor violations."""
@@ -179,18 +183,17 @@ def evaluate_tier1_coverage_xml(
             return 1, f"[tier1-coverage] failed: missing coverage XML at {xml_path}"
         return 0, f"[tier1-coverage] skipped: missing coverage XML at {xml_path}"
 
+    specs = TIER1_DOMAIN_SPECS if domain_specs is None else domain_specs
     active_floors = TIER1_MODULE_RATCHET_FLOORS if ratchet_floors is None else ratchet_floors
     tree = ET.parse(xml_path)
     root = tree.getroot()
-    by_domain: dict[str, dict[str, Tier1ModuleCoverage]] = {
-        domain: {} for domain in TIER1_DOMAIN_SPECS
-    }
+    by_domain: dict[str, dict[str, Tier1ModuleCoverage]] = {domain: {} for domain in specs}
 
     for cls_elem in root.findall(".//class"):
         filename = cls_elem.attrib.get("filename", "")
         if not filename:
             continue
-        domain = match_tier1_domain(filename)
+        domain = match_tier1_domain(filename, domain_specs=specs)
         if domain is None:
             continue
         normalized = filename.replace("\\", "/")
@@ -208,7 +211,7 @@ def evaluate_tier1_coverage_xml(
         f"(enforce={','.join(sorted(enforce_domains)) or 'none (report-only)'})"
     ]
     failed = False
-    for domain in TIER1_DOMAIN_SPECS:
+    for domain in specs:
         modules = sorted(by_domain[domain].values(), key=lambda m: m.filename)
         enforced = domain in enforce_domains
         mode_tag = "ENFORCE" if enforced else "REPORT-ONLY"

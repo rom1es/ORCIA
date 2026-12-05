@@ -1,0 +1,13 @@
+[module]
+role = "Deterministic zero-token engineering guardrails: preflight, AST scout, test/governance/spine linters, coverage & budget gates, and TLR generation."
+not_for = "Interactive coaching, requirements authoring, or semantic LLM code review."
+rules = [
+  "Run deterministic checks via eng_guardrails_cli.py before trusting worker self-reports.",
+  "Keep stack-specific thresholds and Tier-1 patterns in _bmad/custom/eng-guardrails.toml.",
+]
+
+[[routes]]
+kind = "intent"
+when = "Run deterministic preflight, scout, gate, test lint, governance lint, spine lint, budget, token report, or TLR generation"
+recommend = "bmad-build"
+why = "Invoke scripts/eng_guardrails_cli.py <subcommand> from bmad-build activation, verification, or closure hooks."

@@ -19,7 +19,7 @@ Every quality, testing, security, and agent-governance invariant from `AGENTS.md
 | 1 | **Executable `diff-cover >= 80%`** (`coverage run --parallel-mode` + `--no-cov` with `testcontainers`, zero `pytest --cov`, cleanup `.coverage*`/`coverage.xml`) | `scripts/agent_check_lib/coverage_gate.py` (`build_diff_cover_patch`, `DIFF_COVER_MIN_PERCENT = 80`) + `.github/workflows/ci.yml:167-183` | `pre-merge`, `agent_check.py full`, `CI` | **Unified locally** (`build_diff_cover_patch` already shared by `gate_runner.py` and `stages.py`). Phase 3: verify CI PR step uses identical diff exclusion behavior (`--compare-branch`). |
 | 2 | **Tier-1 branch coverage `>= 80%`** (18 Wave-1 hardened modules) + 16 module ratchet floors | `scripts/agent_check_lib/tier1_risk.py` (`TIER1_DOMAIN_SPECS`, `TIER1_WAVE1_HARDENED_MODULES`, `TIER1_MODULE_RATCHET_FLOORS`) + `coverage_gate.py --mode enforce` | `pre-merge`, `agent_check.py full`, `CI` | **Already unified** in `tier1_risk.py` (imported by both `coverage_gate.py` and `scout_pack.py`). No duplicate definitions remain. |
 | 3 | **Mutation score** (`mutmut >= 75%` Tier-1; `0` new survivors on `Consolidate/Delete`; clean `mutants/`) + zero branch regression | `mutmut` (run from `apps/api` for `orcia_api.*`) + `scripts/test_redundancy_audit.py --save-baseline / --verify-against` | Tier-1 / `Consolidate/Delete` stories before `pre-merge` | **Already purged:** `scripts/lint_tests_ratchet.json` has `mutmut_verified_consolidations: []` (`0` entries). Phase 3: add check failing `pre-merge` if `mutmut_verified_consolidations` contains stale non-empty entries across merges. |
-| 4 | **`L1a` unit runtime budget** (`< 100 ms` target, `<= 1.0 s` hard cap; `120 s` unit / `45 s` evals-security-contract suite caps; `@pytest.mark.perf` excluded from cov) | `scripts/agent_check_lib/budgets.py` (`agent_check.py budget`, `DEFAULT_MAX_UNIT_TEST_S = 1.0`) | `agent_check.py budget`, `pre-merge` (Phase 3 wiring) | **Live.** Phase 3: expose `budget` cleanly inside `bmod-orcia-gates` pre-merge checklist. |
+| 4 | **`L1a` unit runtime budget** (`< 100 ms` target, `<= 1.0 s` hard cap; `120 s` unit / `45 s` evals-security-contract suite caps; `@pytest.mark.perf` excluded from cov) | `scripts/agent_check_lib/budgets.py` (`agent_check.py budget`, `DEFAULT_MAX_UNIT_TEST_S = 1.0`) | `agent_check.py budget`, `pre-merge` (Phase 3 wiring) | **Live.** Phase 3: expose `budget` cleanly inside `bmod-eng-guardrails` pre-merge checklist. |
 | 5 | **`L1a` mock cap (`<= 5` target, `> 10` forbidden), zero no-assertion tests, zero `*_cov.py`/`for_coverage`, zero `test_story_*`, zero fake SQL engines, zero net removed assertions** | `scripts/lint_tests.py` (`--strict` default; `lint_tests_lib/{anti_padding,checks,diff_and_routes}.py`) | `post-worker`, `post-fixer`, `pre-merge`, `CI` | **Live (`0` strict violations).** Allowlists for `no_assertion`, `over_mocked`, `coverage_padding`, `fake_sql_engine`, and `redundancy_audit_exempt` are all `0`; `221` legacy `test_story_*` files remain ratcheted. |
 | 6 | **Zero per-test `create_app()`/`app.openapi()`, no declarative-code padding, Single Canonical Security Matrix** | `scripts/lint_tests.py` (`[coverage-padding]`/`[removed-assert]`) + `arch-orcia` / `verification-gap` lenses (semantic duplication & `create_app()` scope) | `post-worker`, `thorough` review | **Live.** Semantic checks stay strictly in `thorough` review lenses; mechanical checks stay in `lint_tests.py`. |
 | 7 | **Security unguarded FastAPI `workspace_id`/`run_id` routes** (3-hop AST guard check) | `scripts/lint_tests_lib/diff_and_routes.py` via `scripts/lint_tests.py` (`[unguarded-route]`) | `post-worker`, `post-fixer`, `pre-merge`, `CI` | **Live (`0` allowlisted exceptions).** |
@@ -43,7 +43,7 @@ Every quality, testing, security, and agent-governance invariant from `AGENTS.md
 
 ### 2.1 Why Both Are Deferred in Phases 2–4
 
-Phase 1B measured a **`~19.4k` fresh-token `C0` footprint** across `29` active skills (`26` BMAD v7.2 + `3` GitNexus) inherited by every child subagent. Installing `bmad-loop` and `bmad-tea` now would inflate `C0` across every coordinator and subagent turn before `bmad-build*` + `bmod-orcia-gates` reach steady state. Both modules are deferred until Phase 4 telemetry confirms baseline `C0` and epic throughput.
+Phase 1B measured a **`~19.4k` fresh-token `C0` footprint** across `29` active skills (`26` BMAD v7.2 + `3` GitNexus) inherited by every child subagent. Installing `bmad-loop` and `bmad-tea` now would inflate `C0` across every coordinator and subagent turn before `bmad-build*` + `bmod-eng-guardrails` reach steady state. Both modules are deferred until Phase 4 telemetry confirms baseline `C0` and epic throughput.
 
 ### 2.2 Clean Extension Seams (Zero-Refactoring Adoption)
 
@@ -54,10 +54,10 @@ Phase 1B measured a **`~19.4k` fresh-token `C0` footprint** across `29` active s
      ```
    - `gate_runner.py` already provides deterministic exit codes (`0` pass, `1` fail) and structured `.agent_check/gate_verdict.json` diagnostics, while ORCIA's parent retry cap (`max_consecutive_failures = 2`) aligns 1:1 with `bmad-loop`'s stall circuit breaker.
 2. **`bmad-tea` (`test-design` / `trace` / `evaluate`) Seam:**
-   - Reserved strictly for **three orthogonal capabilities** not owned by `bmod-orcia-gates`:
+   - Reserved strictly for **three orthogonal capabilities** not owned by `bmod-eng-guardrails`:
      - `test-design`: upstream epic-level risk-to-test-layer planning feeding `tickets.toml` (`risk = "high"`, `verify`) before `bmad-build`.
      - `trace`: release-gate requirements traceability aggregating `tickets.toml` `covers` (`CAP-*`), `docs/product/capabilities.yaml`, and TLR `§2.5` / `§3.3`.
-     - `evaluate`: offline rubric evaluation of ORCIA's custom `bmod-orcia-gates` skills/prompts during tuning passes.
+     - `evaluate`: offline rubric evaluation of ORCIA's custom `bmod-eng-guardrails` skills/prompts during tuning passes.
    - **Strict non-overlap rule:** `bmad-tea` never duplicates `scripts/lint_tests.py`, `coverage_gate.py`, `budgets.py`, or `bmad-build`'s `verification-gap` lens.
 
 ---

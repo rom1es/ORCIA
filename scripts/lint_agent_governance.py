@@ -52,7 +52,7 @@ _PCT_PATTERNS = tuple(
         r"\bBranch coverage[^\n]{0,40}?Tier-1[^\n]{0,30}?(\d+(?:\.\d+)?)\s*%",
     )
 )
-_CUSTOM_CORE_STEMS = frozenset({"config", "rules", "ticketing-store-config"})
+_CUSTOM_CORE_STEMS = frozenset({"config", "rules", "ticketing-store-config", "eng-guardrails"})
 
 
 def _iter_files(root: Path, rels: tuple[str, ...], exts: set[str]) -> list[Path]:

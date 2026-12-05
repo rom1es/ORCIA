@@ -18,7 +18,7 @@ All ORCIA-specific invariants, model tiering, retry limits, diff filtering, and 
    - `_bmad/custom/rules.toml` (cross-skill `[[rules]]` for `bmad-build`, `bmad-build-auto`, `bmad-code-review`, `bmad-review`, and universal read/runtime discipline)
    - Per-skill overrides `_bmad/custom/bmad-build.toml`, `_bmad/custom/bmad-build-auto.toml`, `_bmad/custom/bmad-code-review.toml`, and `_bmad/custom/bmad-review.toml`
    - All overrides must pass `.venv/bin/python _bmad/scripts/resolve_customization.py --check` and `.venv/bin/python _bmad/scripts/resolve_config.py --check`.
-2. **Reusable deterministic module (`bmod-orcia-gates`, `code = "orcia-gates"`):** Packaged in Phase 3 via the native `bmod.toml` manifest contract to expose ORCIA's `0`-token deterministic gates (`agent_check.py`, `preflight_story_scope.py`, `scout_pack.py`, `generate_story_tlr.py`) without inflating always-on `AGENTS.md` (`<= 4,096 B`) or `C0` prose.
+2. **Reusable deterministic module (`bmod-eng-guardrails`, `code = "eng-guardrails"`):** Packaged in Phase 3 via the native `bmod.toml` manifest contract to expose ORCIA's `0`-token deterministic gates (`agent_check.py`, `preflight_story_scope.py`, `scout_pack.py`, `generate_story_tlr.py`) without inflating always-on `AGENTS.md` (`<= 4,096 B`) or `C0` prose.
 
 On-demand governance and stack rules remain in [`docs/agent-playbooks/GOVERNANCE-SSOT.md`](../../agent-playbooks/GOVERNANCE-SSOT.md), [`docs/agent-playbooks/layers/backend.md`](../../agent-playbooks/layers/backend.md), and [`docs/agent-playbooks/layers/frontend.md`](../../agent-playbooks/layers/frontend.md), loaded via `persistent_facts` (`file:...`) or plan `context:` only when relevant.
 
@@ -30,7 +30,7 @@ On-demand governance and stack rules remain in [`docs/agent-playbooks/GOVERNANCE
 | **Q-02** | `review_loop_iteration` is hardcoded at `5` in `step-04-review.md` prose (no TOML key). | Override via `rules.toml` `activation_steps_append` + `persistent_facts`: HALT & escalate when `review_loop_iteration > 2` (same root cause). |
 | **Q-03** | Zero manual model switching; `.agents/agents/*.md` hot-discovery failed in Phase 1B. | Route explicitly via `invoke_subagent(..., Model="flash"|"pro")` inside `implementation_handoff`, `quick_lenses`, `thorough_lenses`, and `activation_steps_append`. |
 | **Q-04** | Option A: Native `tickets.py` tree during execution + deterministic TLR at closure. | Living state lives in `tickets.toml` + `<leaf-stem>-plan.md`; `scripts/generate_story_tlr.py` generates the committed TLR at `0` LLM tokens. |
-| **Q-05** | Option A: Defer `bmad-loop` and `bmad-tea` to a future pass. | Protect `~19.4k` `C0` (29 active skills) while stabilizing `bmad-build*` + `bmod-orcia-gates`; preserve clean `[verify]` and `trace`/`evaluate` seams. |
+| **Q-05** | Option A: Defer `bmad-loop` and `bmad-tea` to a future pass. | Protect `~19.4k` `C0` (29 active skills) while stabilizing `bmad-build*` + `bmod-eng-guardrails`; preserve clean `[verify]` and `trace`/`evaluate` seams. |
 
 ---
 
