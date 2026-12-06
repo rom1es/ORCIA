@@ -7,9 +7,9 @@ Canonical parameter authority for AD-17 quality targets, model routing, review c
 | Metric / Guard | Canonical Target | Hard Rules |
 | :--- | :--- | :--- |
 | Executable `diff-cover` | `>= 80%` | Never combine `pytest --cov` with `testcontainers`; use `coverage run --parallel-mode` + `combine` + `xml` + `diff-cover --fail-under=80`, then remove `.coverage*` / `coverage.xml`. |
-| Tier-1 Branch Coverage | `>= 80%` | Required on Auth/IAM, LLM safety, destructive ops, and core pack closure/export. |
-| Mutation Score (`mutmut`) | `>= 75%` Tier-1; `0` new survivors on `Consolidate/Delete` | Run from `apps/api` for `orcia_api.*`; clean `mutants/` and `apps/api/mutants/` afterward. |
-| `L1a` Unit Budget & Mocks | `< 100 ms` target (`<= 1.0 s` cap); `<= 5` mocks (`> 10` forbidden) | Socket/DB-hermetic; zero per-test `create_app()` / `app.openapi()`. |
+| Tier-1 Branch Coverage | `>= 80%` | Required on Auth/IAM, LLM safety, destructive ops, and core pack closure/export (`18` Wave-1 modules hard-blocked; `16` modules remain on non-regression ratchets in `tier1_risk.py` for `OPT-13` burn-down). |
+| Mutation Score (`mutmut`) | `>= 75%` Tier-1; `0` new survivors on `Consolidate/Delete` | Run via `.venv/bin/python scripts/run_mutmut_gate.py --package <apps/api\|packages/orcia-core> --min-score 75` (fail-closed on `suspicious > 0` or `killed + survived == 0`); Nightly/weekly CI + mandatory local TLR proof on `Consolidate/Delete` & critical Tier-1 changes (not blocking per-PR). |
+| `L1a` Unit Budget & Mocks | `< 100 ms` target (`<= 1.0 s` local cap); `<= 5` mocks (`> 10` forbidden) | Socket/DB-hermetic; strict `<= 1.0 s` locally and suite wall-time + relaxed per-test cap in CI PR; zero per-test `create_app()` / `app.openapi()` (`seeded_test_app` / `shared_readonly_fastapi_app`). |
 | `L2` Integration Topology | Mandatory `SharedIntegrationTopology` | Dedicated standalone containers only when crash/kill/restart is approved in TLR `§1.2`. |
 | Anti-Padding & Matrix Reuse | `0` violations (`scripts/lint_tests.py`) | Extend canonical domain matrices first; Single Canonical Layer per invariant (zero `unit/` vs `security/` mirrors); zero `*_cov.py`, no-assertion, mock-only, or declarative-code tests. |
 

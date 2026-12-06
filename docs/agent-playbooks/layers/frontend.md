@@ -9,7 +9,7 @@ Load before editing frontend routes, `@orcia/ui` primitives, i18n dictionaries, 
 - **Vitest (`L1b`)**:
   - Name test files and `describe`/`it` blocks by domain and behavior (zero Epic, Story, AC, or UJ identifiers).
   - Zero ad-hoc `isJsdom` checks (centralized in `apps/web/src/lib/runtimeEnv.ts`); keep fail-closed OpenAPI transport mocks (`vitest.setup.ts`); test `F5` cold persistence via `unmount()` -> `render()`.
-  - Measure TS coverage via `pnpm turbo run test -- --coverage` (excluding `packages/api-client/src/generated/`); never write padding tests for generated code or static dictionaries.
+  - Measure TS coverage across all 3 packages (`@orcia/web`, `@orcia/ui`, `@orcia/api-client`, excluding `packages/api-client/src/generated/`) via `pnpm turbo run test -- --coverage` (or `pnpm --filter <pkg> exec vitest run --coverage`); never write padding tests for generated code or static dictionaries.
   - Keep test files maintainable: split monolithic UI test files exceeding `1,000` lines by feature area when touched.
 - **Playwright E2E (`L5`)**:
   - Create, modify, or execute Playwright E2E specs ONLY when explicitly required by the story Acceptance Criteria (and scoped in TLR `§2.5`, not `N/A`).
