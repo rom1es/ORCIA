@@ -10,7 +10,7 @@ Regenerate with `.venv/bin/python scripts/generate_test_fixture_index.py`.
 | File | Summary | Key Symbols |
 | :--- | :--- | :--- |
 | `tests/conftest.py` | Global pytest configuration defaulting `ORCIA_ENV` to `"test"` and shared read-only app. | `_enforce_fast_suite_module_env_hermeticity [@fixture(module)]`, `_enforce_fast_suite_socket_hermeticity [@fixture]`, `pytest_collection_finish()`, `shared_openapi_schema [@fixture(session)]`, `shared_readonly_fastapi_app [@fixture(session)]` |
-| `tests/integration/conftest.py` | Session-scoped PG18 + Redis + SeaweedFS fixtures with xdist worker isolation. | `isolated_worker_pg18_env [@fixture]`, `shared_integration_topology [@fixture(session)]` |
+| `tests/integration/conftest.py` | Session-scoped PG18 + lazy Redis + SeaweedFS fixtures with xdist worker isolation. | `isolated_worker_pg18_env [@fixture]`, `isolated_worker_redis_env [@fixture]`, `isolated_worker_s3_env [@fixture]`, `shared_integration_topology [@fixture(session)]`, `shared_pg18_topology [@fixture(session)]`, `shared_redis_service [@fixture(session)]`, `shared_seaweedfs_service [@fixture(session)]` |
 | `tests/unit/conftest.py` | Shared unit-test fixtures with isolated session-scoped app & cached `RepoSourceIndex`. | `_isolate_seeded_test_app_state [@fixture]`, `repo_source_index [@fixture(session)]`, `seeded_test_app [@fixture(session)]` |
 ## Unit Fakes (`tests/unit/fakes/`)
 
@@ -33,7 +33,7 @@ Regenerate with `.venv/bin/python scripts/generate_test_fixture_index.py`.
 | File | Summary | Key Symbols |
 | :--- | :--- | :--- |
 | `tests/integration/_shared_pg18_seeds_fixture.py` | Typed PostgreSQL 18 seed helpers (`seed_org_workspace_admin`, `activate_pack_with_slots`). | `ActivatedPackSlotsResult`, `SeededWorkspaceAdmin`, `activate_pack_with_slots()`, `seed_org_workspace_admin()` |
-| `tests/integration/_shared_topology_fixture.py` | Session-scoped PG18/Redis/SeaweedFS topology and `flock` template cloning helpers. | `SharedIntegrationTopology`, `clone_worker_database_from_template()`, `open_shared_integration_topology()`, `prepare_pg18_template_database()`, `resolve_worker_identity()`, `run_alembic_upgrade_head()` |
+| `tests/integration/_shared_topology_fixture.py` | Session-scoped PG18/Redis/SeaweedFS topology and `flock` template cloning helpers. | `SharedIntegrationTopology`, `clone_worker_database_from_template()`, `open_shared_integration_topology()`, `prepare_dbos_template_database()`, `prepare_pg18_template_database()`, `resolve_template_clone_lock_path()`, `resolve_worker_identity()`, `run_alembic_upgrade_head()`, `run_dbos_schema_migrations()` |
 | `tests/integration/_story_31_3_pack_fixture.py` | Test archive builder helper for Story 31.3 PG18 integration tests. | `build_overlapping_pack_zip()` |
 | `tests/integration/_story_31_4_pack_fixture.py` | Pack zip, PG18 container & topology fixtures for Story 31.4 integration tests (`<= 250 L`). | `build_dummy_lock_for_p01_test()`, `build_slot_pack_zip()`, `pg18_url [@fixture]`, `run_alembic_head()`, `seed_story_31_4_hardening_extras()`, `seed_story_31_4_topology()` |
 | `tests/integration/_story_31_5_fixture.py` | PG18 + SeaweedFS S3 & 8-entity seeding helpers for Story 31.5 integration test (`<= 160 L`). | `pg18_and_seaweed_urls_315 [@fixture]`, `seed_story_31_5_entities()` |

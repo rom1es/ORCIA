@@ -142,9 +142,11 @@ def _assert_no_alice_leak(
 @pytest.mark.asyncio
 async def test_story_23_5_federated_search_multi_user_isolation_postgres18(
     isolated_worker_pg18_env: SharedIntegrationTopology,
+    isolated_worker_redis_env: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify multi-user PG18 + Speed 2 cache isolation (0 leak from User A to User B)."""
+    _ = isolated_worker_redis_env
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-story-23-5-jwt-secret-0001")
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", "orcia-story-23-5-vault-key-0001")
     monkeypatch.delenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", raising=False)

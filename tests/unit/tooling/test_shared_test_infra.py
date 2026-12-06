@@ -6,6 +6,8 @@ import importlib
 import os
 import subprocess
 import sys
+import tempfile
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -13,8 +15,17 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi import FastAPI
+from tests.integration import conftest as integ_conftest
 from tests.integration._shared_topology_fixture import (
+    DEFAULT_DBOS_TEMPLATE_DB,
+    DEFAULT_TEMPLATE_DB,
+    SharedIntegrationTopology,
+    _LazyOptionalServices,
     clone_worker_database_from_template,
+    open_shared_integration_topology,
+    prepare_dbos_template_database,
+    prepare_pg18_template_database,
+    resolve_template_clone_lock_path,
     resolve_worker_identity,
 )
 from tests.unit.fakes.test_app_helpers import (
@@ -29,7 +40,7 @@ REPO_ROOT = Path(__file__).resolve().parents[3]
 
 def test_seeded_test_app_fixture_isolation_step1(seeded_test_app: FastAPI) -> None:
     assert isinstance(seeded_test_app, FastAPI)
-    seeded_test_app.dependency_overrides[object] = lambda: "mutated"  # type: ignore[dict-item]
+    seeded_test_app.dependency_overrides[object] = lambda: "mutated"
     seeded_test_app.state.custom_transient_flag = "leaked"
 
 
@@ -148,3 +159,242 @@ def test_integration_worker_isolation_and_flock_template_clone(
     assert any('CREATE DATABASE "orcia_dbos_gw2"' in s for s in executed_sql)
     fake_engine.dispose.assert_called_once()
     assert isinstance(SimpleNamespace(ok=True), SimpleNamespace)
+
+
+@pytest.mark.story("OPT-06")
+def test_resolve_template_clone_lock_path_per_container_and_invalid_ident(tmp_path: Path) -> None:
+    sock_a, sock_b = tmp_path / "pg_gw0", tmp_path / "pg_gw1"
+    lock_a = resolve_template_clone_lock_path(f"postgresql+psycopg://u:p@/postgres?host={sock_a}")
+    lock_b = resolve_template_clone_lock_path(f"postgresql+psycopg://u:p@/postgres?host={sock_b}")
+    assert lock_a == sock_a / "template_clone.lock" and lock_b == sock_b / "template_clone.lock"
+    assert lock_a != lock_b and str(lock_a) != "/tmp/orcia_pg18_template_clone.lock"
+
+    tcp_a = resolve_template_clone_lock_path("postgresql+psycopg://u:p@127.0.0.1:54321/postgres")
+    tcp_b = resolve_template_clone_lock_path("postgresql+psycopg://u:p@127.0.0.1:54322/postgres")
+    empty_host = resolve_template_clone_lock_path("postgresql+psycopg://u:p@/postgres")
+    tcp_q = resolve_template_clone_lock_path("postgresql+psycopg://u:p@/postgres?host=127.0.0.1")
+    for p in (tcp_a, tcp_b, empty_host, tcp_q):
+        assert p.parent == Path(tempfile.gettempdir())
+        assert str(p) != "/tmp/orcia_pg18_template_clone.lock"
+    assert tcp_a != tcp_b and tcp_q != Path("127.0.0.1") / "template_clone.lock"
+
+    override = tmp_path / "custom.lock"
+    assert (
+        resolve_template_clone_lock_path("postgresql+psycopg://u:p@/postgres", lock_path=override)
+        == override
+    )
+    with pytest.raises(ValueError, match="Invalid PostgreSQL identifier"):
+        clone_worker_database_from_template(
+            f"postgresql+psycopg://u:p@/postgres?host={sock_a}",
+            template_db=DEFAULT_TEMPLATE_DB,
+            app_db_name="bad-db;drop",
+            dbos_db_name="orcia_dbos_gw0",
+        )
+
+
+@pytest.mark.story("OPT-06")
+def test_dual_template_preparation_and_clone_sql_with_backend_termination(tmp_path: Path) -> None:
+    executed_sql: list[str] = []
+
+    fake_engine = MagicMock()
+    fake_engine.connect.return_value.__enter__.return_value.execute.side_effect = (
+        lambda stmt, _params=None: executed_sql.append(str(stmt))
+    )
+    sock_dir = tmp_path / "sock"
+    admin_url = f"postgresql+psycopg://u:p@/postgres?host={sock_dir}"
+
+    with (
+        patch(
+            "tests.integration._shared_topology_fixture.sa.create_engine", return_value=fake_engine
+        ),
+        patch(
+            "tests.integration._shared_topology_fixture.run_alembic_upgrade_head"
+        ) as mock_alembic,
+        patch("tests.integration._shared_topology_fixture.DBOS.migrate") as mock_dbos_mig,
+        patch(
+            "tests.integration._shared_topology_fixture.SQLAlchemyDatasource.migrate"
+        ) as mock_ds_mig,
+    ):
+        prepare_dbos_template_database(admin_url, sock_dir=sock_dir)
+        assert mock_dbos_mig.call_count == 1 and mock_ds_mig.call_count == 0
+        assert any(
+            f'ALTER DATABASE "{DEFAULT_DBOS_TEMPLATE_DB}" IS_TEMPLATE true' in s
+            for s in executed_sql
+        )
+
+        executed_sql.clear()
+        prepare_pg18_template_database(admin_url, sock_dir=sock_dir)
+        mock_alembic.assert_called_once()
+        assert mock_dbos_mig.call_count == 2 and mock_ds_mig.call_count == 1
+        for pat in (
+            f'ALTER DATABASE "{DEFAULT_TEMPLATE_DB}" IS_TEMPLATE true',
+            "pg_terminate_backend",
+        ):
+            assert any(pat in s for s in executed_sql)
+
+        executed_sql.clear()
+        clone_worker_database_from_template(
+            admin_url,
+            template_db=DEFAULT_TEMPLATE_DB,
+            app_db_name="orcia_test_gw2",
+            dbos_db_name="orcia_dbos_gw2",
+        )
+        assert (sock_dir / "template_clone.lock").exists()
+        for pat in (
+            "pg_terminate_backend",
+            f'CREATE DATABASE "orcia_test_gw2" TEMPLATE "{DEFAULT_TEMPLATE_DB}"',
+            f'CREATE DATABASE "orcia_dbos_gw2" TEMPLATE "{DEFAULT_DBOS_TEMPLATE_DB}"',
+        ):
+            assert any(pat in s for s in executed_sql)
+    assert fake_engine.dispose.call_count == 5
+
+
+def _make_test_topology(
+    tmp_path: Path, stack: ExitStack, wid: str = "gw1", widx: int = 1
+) -> SharedIntegrationTopology:
+    return SharedIntegrationTopology(
+        worker_id=wid,
+        pg_sock_dir=tmp_path,
+        template_db=DEFAULT_TEMPLATE_DB,
+        dbos_template_db=DEFAULT_DBOS_TEMPLATE_DB,
+        app_db_name=f"orcia_test_{wid}",
+        dbos_db_name=f"orcia_dbos_{wid}",
+        async_database_url=f"postgresql+asyncpg://u:p@/orcia_test_{wid}",
+        sync_database_url=f"postgresql+psycopg://u:p@/orcia_test_{wid}",
+        dbos_system_database_url=f"postgresql://u:p@/orcia_dbos_{wid}",
+        redis_db_index=widx,
+        s3_bucket_prefix=f"orcia-{wid}",
+        template_clone_lock_path=tmp_path / "template_clone.lock",
+        _services=_LazyOptionalServices(worker_idx=widx, stack=stack),
+    )
+
+
+class _FakeDockerContainer:
+    def __init__(self, image: str, started: list[str], exited: list[str]) -> None:
+        self.image, self._started, self._exited, self._sock = image, started, exited, None
+
+    def with_exposed_ports(self, *_ports: int) -> _FakeDockerContainer:
+        return self
+
+    def with_command(self, _cmd: str) -> _FakeDockerContainer:
+        return self
+
+    def with_env(self, _k: str, _v: str) -> _FakeDockerContainer:
+        return self
+
+    def with_volume_mapping(self, host_dir: str, *_args: object) -> _FakeDockerContainer:
+        self._sock = Path(host_dir)
+        return self
+
+    def __enter__(self) -> _FakeDockerContainer:
+        self._started.append(self.image)
+        if self._sock is not None:
+            (self._sock / ".s.PGSQL.5432").touch()
+        return self
+
+    def __exit__(self, *_args: object) -> None:
+        self._exited.append(self.image)
+
+    def get_exposed_port(self, port: int) -> int:
+        return 16379 if port == 6379 else 19000
+
+    def get_logs(self) -> tuple[bytes, bytes]:
+        return (b"database system is ready to accept connections\n" * 2, b"")
+
+
+def _fake_container_factory(started: list[str], exited: list[str]) -> Any:
+    def _factory(img: str) -> _FakeDockerContainer:
+        return _FakeDockerContainer(img, started, exited)
+
+    return _factory
+
+
+@pytest.mark.story("OPT-06")
+def test_lazy_optional_services_single_boot_and_fresh_topology_state(tmp_path: Path) -> None:
+    started_images: list[str] = []
+    exited_images: list[str] = []
+    with (
+        patch(
+            "tests.integration._shared_topology_fixture.DockerContainer",
+            side_effect=_fake_container_factory(started_images, exited_images),
+        ),
+        patch("tests.integration._shared_topology_fixture.wait_for_logs"),
+        patch("tests.integration._shared_topology_fixture._warmup_seaweedfs") as mock_warmup,
+    ):
+        with ExitStack() as stack_pg_only:
+            topo_pg = _make_test_topology(tmp_path, stack_pg_only, "gw1", 1)
+            assert topo_pg.redis_started is False and topo_pg.seaweedfs_started is False
+        assert started_images == [] and exited_images == []
+
+        redis_hooks: list[str] = []
+        s3_hooks: list[str] = []
+        with ExitStack() as stack_lazy:
+            topo = _make_test_topology(tmp_path, stack_lazy, "gw2", 2)
+            topo.bind_optional_service_hooks(on_redis=redis_hooks.append, on_s3=s3_hooks.append)
+            assert topo.redis_url == topo.redis_url == "redis://127.0.0.1:16379/2?socket_timeout=30"
+            assert topo.redis_started is True and topo.seaweedfs_started is False
+            assert started_images == ["redis:7.4.2-alpine"]
+            assert topo.s3_endpoint_url == topo.s3_endpoint_url == "http://127.0.0.1:19000"
+            assert topo.seaweedfs_started is True
+            assert started_images == ["redis:7.4.2-alpine", "chrislusf/seaweedfs:4.17"]
+        assert len(redis_hooks) == 2 and len(s3_hooks) == 2
+        mock_warmup.assert_called_once_with("http://127.0.0.1:19000")
+        assert set(exited_images) == {"redis:7.4.2-alpine", "chrislusf/seaweedfs:4.17"}
+
+
+@pytest.mark.story("OPT-06")
+def test_open_shared_integration_topology_lazy_defaults() -> None:
+    started: list[str] = []
+    exited: list[str] = []
+    with (
+        patch(
+            "tests.integration._shared_topology_fixture.DockerContainer",
+            side_effect=_fake_container_factory(started, exited),
+        ),
+        patch("tests.integration._shared_topology_fixture.prepare_pg18_template_database"),
+        patch("tests.integration._shared_topology_fixture.prepare_dbos_template_database"),
+        patch("tests.integration._shared_topology_fixture.clone_worker_database_from_template"),
+        open_shared_integration_topology() as topo,
+    ):
+        assert topo.redis_started is False and topo.seaweedfs_started is False
+    assert started == ["pgvector/pgvector:pg18"] and exited == ["pgvector/pgvector:pg18"]
+
+
+@pytest.mark.story("OPT-06")
+def test_conftest_pg18_and_redis_env_isolation_and_flush_behavior(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    fake_redis = MagicMock()
+    redis_url = "redis://127.0.0.1:16379/1?socket_timeout=30"
+    monkeypatch.setenv("REDIS_URL", "redis://stale:6379/0")
+    for var in integ_conftest._S3_ENV_VARS:
+        monkeypatch.setenv(var, "stale")
+    with (
+        ExitStack() as stack,
+        patch("tests.integration.conftest.clone_worker_database_from_template"),
+        patch("tests.integration.conftest.redis.Redis.from_url", return_value=fake_redis),
+    ):
+        topo = _make_test_topology(tmp_path, stack, "gw1", 1)
+        topo._services._redis_url = redis_url
+        pg_gen = contextmanager(integ_conftest.isolated_worker_pg18_env.__wrapped__)
+        redis_gen = contextmanager(integ_conftest.isolated_worker_redis_env.__wrapped__)
+        req_pg = SimpleNamespace(fixturenames=("isolated_worker_pg18_env",))
+        with pg_gen(topo, monkeypatch, req_pg):
+            assert os.environ.get("REDIS_URL") == ""
+            assert all(v not in os.environ for v in integ_conftest._S3_ENV_VARS)
+            assert fake_redis.flushdb.call_count == 0
+        assert fake_redis.flushdb.call_count == 0
+
+        with pg_gen(topo, monkeypatch, req_pg):
+            assert topo.redis_url == topo.redis_url == redis_url
+            assert os.environ.get("REDIS_URL") == redis_url and fake_redis.flushdb.call_count == 1
+        assert fake_redis.flushdb.call_count == 2
+
+        fake_redis.flushdb.reset_mock()
+        req = SimpleNamespace(
+            fixturenames=("isolated_worker_redis_env", "isolated_worker_pg18_env")
+        )
+        with redis_gen(redis_url, monkeypatch), pg_gen(topo, monkeypatch, req):
+            assert os.environ.get("REDIS_URL") == redis_url and fake_redis.flushdb.call_count == 1
+            assert topo.redis_url == redis_url and fake_redis.flushdb.call_count == 1
+        assert fake_redis.flushdb.call_count == 2

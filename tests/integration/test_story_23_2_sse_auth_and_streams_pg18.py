@@ -12,9 +12,11 @@ from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 @pytest.mark.asyncio
 async def test_story_23_2_sse_streams_auth_scope_and_cassette_on_real_composition_root_pg18(
     isolated_worker_pg18_env: SharedIntegrationTopology,
+    isolated_worker_redis_env: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Boot real `create_app()` lifespan without overrides under `ORCIA_ENV=e2e`."""
+    _ = isolated_worker_redis_env
     pg_url = isolated_worker_pg18_env.async_database_url
     monkeypatch.setenv("ORCIA_ENV", "e2e")
     monkeypatch.setenv("ORCIA_LLM_ALLOWED_PRIVATE_HOSTS", "127.0.0.1")

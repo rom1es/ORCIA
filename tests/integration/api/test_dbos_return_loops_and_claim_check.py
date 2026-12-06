@@ -67,8 +67,10 @@ async def _pg18_client(
 @pytest.mark.asyncio
 async def test_packs_registry_healthcheck_and_zip_export_endpoints(
     isolated_worker_pg18_env: SharedIntegrationTopology,
+    isolated_worker_s3_env: str,
 ) -> None:
     """Verify `GET /api/v1/packs` and `POST /api/v1/packs/export/{workspace_id}`."""
+    _ = isolated_worker_s3_env
     async with _pg18_client(isolated_worker_pg18_env, "322-packs") as (
         _app,
         client,

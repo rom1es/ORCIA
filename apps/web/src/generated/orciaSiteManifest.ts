@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-05",
+  "lastSyncedDate": "2026-12-06",
   "stats": {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 142,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 305,
+    "techLeadReportsCount": 306,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -564,6 +564,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-06",
+      "phaseOrStory": "1",
+      "reportFile": "2026-12-06-story-opt-06-pg18-dbos-template-and-container-lock-tech-lead-report.md",
+      "domain": "Test Infrastructure & CI / PG18 Shared Topology (refactor)",
+      "summary": "Pre-template DBOS databases, split optional Redis/SeaweedFS fixtures with lazy boot, scope template clone locks per PG18 socket directory, and unlock CI -n 4 --dist loadfile."
+    },
     {
       "date": "2026-12-05",
       "phaseOrStory": "6",

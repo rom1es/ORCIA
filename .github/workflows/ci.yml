@@ -157,7 +157,7 @@ jobs:
           COVERAGE_PROCESS_START="$(pwd)/pyproject.toml" \
           COVERAGE_FILE="$(pwd)/.coverage.integration" \
           .venv/bin/coverage run --parallel-mode --branch -m pytest \
-            tests/integration -n 2 --dist loadfile --no-cov -m "not perf" -q
+            tests/integration -n 4 --dist loadfile --no-cov -m "not perf" -q
           COVERAGE_FILE="$(pwd)/.coverage.integration" .venv/bin/coverage combine
           rm -rf .agent_check/cov_hook
 

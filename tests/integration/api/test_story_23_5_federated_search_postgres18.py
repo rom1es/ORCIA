@@ -27,9 +27,11 @@ from orcia_kernel.ids import new_uuid7_str
 @pytest.mark.asyncio
 async def test_story_23_5_federated_search_reads_real_pg18_without_invented_data(
     isolated_worker_pg18_env: SharedIntegrationTopology,
+    isolated_worker_redis_env: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Boot real `create_app()` via lifespan without overrides and test PG18 search."""
+    _ = isolated_worker_redis_env
     database_url = isolated_worker_pg18_env.async_database_url
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-story-23-5-jwt-secret-0001")
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", "orcia-story-23-5-vault-key-0001")
