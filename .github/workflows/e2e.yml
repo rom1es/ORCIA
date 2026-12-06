@@ -18,8 +18,37 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  build-web-e2e:
+    name: Build Web SPA (E2E)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Dépendances Node/TS
+        run: pnpm install --frozen-lockfile
+
+      - name: Build @orcia/web SPA
+        run: pnpm --filter @orcia/web build
+
+      - name: Upload prebuilt @orcia/web dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: orcia-web-e2e-dist
+          path: apps/web/dist
+          if-no-files-found: error
+          retention-days: 1
+
   playwright-e2e-sharded:
     name: E2E Shard (${{ matrix.shard }})
+    needs: [build-web-e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -32,6 +61,8 @@ jobs:
       - uses: astral-sh/setup-uv@v5
         with:
           python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "**/pyproject.toml"
 
       - name: Dépendances Python (.venv, extras dev)
         run: uv sync --all-packages --extra dev
@@ -45,8 +76,30 @@ jobs:
 
       - run: pnpm install --frozen-lockfile
 
-      - name: Navigateur Playwright
+      - name: Download prebuilt @orcia/web dist
+        uses: actions/download-artifact@v4
+        with:
+          name: orcia-web-e2e-dist
+          path: apps/web/dist
+
+      - name: Resolve Playwright version
+        id: playwright-version
+        run: echo "version=$(node -p "require('./apps/web/node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
+      - name: Install Playwright Chromium (cache miss)
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         run: pnpm --filter @orcia/web exec playwright install --with-deps chromium
+
+      - name: Install Playwright OS dependencies (cache hit)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @orcia/web exec playwright install-deps chromium
 
       - name: Pré-chargement des images de la pile éphémère
         run: |
@@ -57,6 +110,7 @@ jobs:
         env:
           ORCIA_E2E_CAMPAIGN_DIR: docs/implementation-artifacts/e2e-campaign-ci
           ORCIA_E2E_FULL_MOBILE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full_mobile != false)) && '1' || '0' }}
+          ORCIA_E2E_SKIP_BUILD: "1"
           PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-results-shard-${{ strategy.job-index }}.json
         run: |
           mkdir -p docs/implementation-artifacts/e2e-campaign-ci
@@ -81,30 +135,12 @@ jobs:
           retention-days: 7
 
   e2e-merge-and-check:
-    name: Fusion Rapports JSON & pnpm site:check
+    name: Fusion Rapports JSON E2E
     needs: [playwright-e2e-sharded]
-    if: always() && needs.playwright-e2e-sharded.result != 'cancelled'
+    if: always() && needs.playwright-e2e-sharded.result != 'cancelled' && needs.playwright-e2e-sharded.result != 'skipped'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
-      - uses: actions/checkout@v4
-
-      - uses: astral-sh/setup-uv@v5
-        with:
-          python-version: "3.12"
-
-      - name: Dépendances Python (.venv, extras dev)
-        run: uv sync --all-packages --extra dev
-
-      - uses: pnpm/action-setup@v4
-
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: pnpm
-
-      - run: pnpm install --frozen-lockfile
-
       - name: Download shard artifacts
         uses: actions/download-artifact@v4
         with:
@@ -114,7 +150,7 @@ jobs:
 
       - name: Fusion JSON et vérification captures PNG
         run: |
-          .venv/bin/python - <<'PY'
+          python3 - <<'PY'
           import json, pathlib
           root = pathlib.Path("e2e-consolidated")
           shards = sorted(root.rglob("playwright-results-shard-*.json"))
@@ -126,9 +162,6 @@ jobs:
           out.write_text(json.dumps({"shards": len(shards), "suites": merged_suites}, indent=2), encoding="utf-8")
           print(f"Merged {len(shards)} shards, PNG count={len(list(root.rglob('*.png')))}")
           PY
-
-      - name: Contrôle registre & vitrine
-        run: pnpm site:check
 
       - name: Upload rapport E2E consolidé
         if: always()

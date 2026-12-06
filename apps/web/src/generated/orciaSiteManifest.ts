@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 306,
+    "techLeadReportsCount": 307,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -564,6 +564,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-06",
+      "phaseOrStory": "2",
+      "reportFile": "2026-12-06-story-opt-07-ci-caching-and-e2e-artifact-reuse-tech-lead-report.md",
+      "domain": "Test Infrastructure & CI / Caching & E2E Artifact Reuse (refactor)",
+      "summary": "Enable setup-uv and Playwright Chromium caches across CI, build Vite SPA once across 4 E2E shards, and slim e2e-merge-and-check."
+    },
     {
       "date": "2026-12-06",
       "phaseOrStory": "1",

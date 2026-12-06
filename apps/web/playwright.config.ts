@@ -38,6 +38,18 @@ const executablePath = fs.existsSync(cachedChromePath) ? cachedChromePath : unde
 const runFullMobile =
   process.env.ORCIA_E2E_FULL_MOBILE === "1" ||
   process.env.ORCIA_E2E_FULL_MOBILE === "true";
+const skipWebBuild =
+  process.env.ORCIA_E2E_SKIP_BUILD === "1" ||
+  process.env.ORCIA_E2E_SKIP_BUILD === "true";
+const prebuiltDistIndex = path.join(configDir, "dist", "index.html");
+if (skipWebBuild && !fs.existsSync(prebuiltDistIndex)) {
+  throw new Error(
+    `ORCIA_E2E_SKIP_BUILD=1 requires prebuilt ${prebuiltDistIndex}. Run "pnpm --filter @orcia/web build" first.`,
+  );
+}
+const webServerCommand = skipWebBuild
+  ? `node scripts/run-next.mjs start --host ${webHost} --port ${webPort}`
+  : `pnpm run build && node scripts/run-next.mjs start --host ${webHost} --port ${webPort}`;
 
 export default defineConfig({
   testDir: "./e2e",
@@ -87,7 +99,7 @@ export default defineConfig({
     },
     {
       // Bundled Vite SPA (`vite build` + `vite preview`) avoids 420+ unbundled dev module fetches aborting on host ERR_NETWORK_CHANGED.
-      command: `pnpm run build && node scripts/run-next.mjs start --host ${webHost} --port ${webPort}`,
+      command: webServerCommand,
       url: webBaseUrl,
       reuseExistingServer: false,
       timeout: 60000,
