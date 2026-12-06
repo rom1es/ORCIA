@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 308,
+    "techLeadReportsCount": 309,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -584,6 +584,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-06-story-opt-06-pg18-dbos-template-and-container-lock-tech-lead-report.md",
       "domain": "Test Infrastructure & CI / PG18 Shared Topology (refactor)",
       "summary": "Pre-template DBOS databases, split optional Redis/SeaweedFS fixtures with lazy boot, scope template clone locks per PG18 socket directory, and unlock CI -n 4 --dist loadfile."
+    },
+    {
+      "date": "2026-12-06",
+      "phaseOrStory": "1",
+      "reportFile": "2026-12-06-story-1-orc-01-fail-closed-blind-diff-shared-path-normalizer-agent-searc-tech-lead-report.md",
+      "domain": "feature",
+      "summary": "Exclude plan/claims/TLR artifacts from stage-diff by default (with --include-planning-artifacts opt-out), fix the .lstrip('./') dot-stripping bug across all 6 script sites via a shared helper, add po…"
     },
     {
       "date": "2026-12-05",

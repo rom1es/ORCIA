@@ -117,7 +117,12 @@ context:
 | Layer | Status | Target | Rationale |
 | :--- | :--- | :--- | :--- |
 | **L1a — Python Unit** | Extend | `tests/unit/tooling/{test_stage_diff_and_bmad_overrides,test_scout_pack,test_agent_search,test_agent_token_report*}.py` | Blind diff, path norm, CLI search, KPI telemetry |
-| **L1b–L5 & Security** | N/A | — | Python dev-tooling scripts only; no UI/DB/API/LLM/auth changes |
+| **L1b — TS / Vitest** | N/A | — | N/A: Python developer-tooling scripts only |
+| **L2 — PG18 / Redis / S3** | N/A | — | N/A: no database, Redis, or SeaweedFS code touched |
+| **L3 — Contract & Conformance** | N/A | — | N/A: no FastAPI/OpenAPI or connector contract change |
+| **L4 — Cognitive Evals ($0)** | N/A | — | N/A: no LLM prompt or cognitive eval change |
+| **Security / Red-Team** | N/A | — | N/A: dev-only CLI tooling; no auth/RBAC/SSRF boundary change |
+| **L5 — Playwright E2E** | N/A | — | N/A: no web UI or E2E spec change |
 
 **Commands:**
 - `.venv/bin/pytest tests/unit/tooling/test_stage_diff_and_bmad_overrides.py tests/unit/tooling/test_scout_pack.py tests/unit/tooling/test_agent_search.py tests/unit/tooling/test_agent_search_and_bounded_exec.py --no-cov -q` -- Lot 1 passes
