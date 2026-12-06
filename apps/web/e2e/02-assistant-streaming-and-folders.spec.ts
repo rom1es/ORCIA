@@ -4,7 +4,7 @@ import { getBearerTokenFromSession } from "./support/authAndOrgHelpers";
 import { expectDbRowExists } from "./support/dbAssertions";
 import { resetDay0 } from "./support/day0";
 import { configureActiveChatModelViaApi } from "./support/embeddingModel";
-import { createFirstAdminViaUi, E2E_ADMIN } from "./support/firstAdmin";
+import { createFirstAdminViaApi, E2E_ADMIN } from "./support/firstAdmin";
 import { createBuAndTeamViaUi, createWorkspaceViaUi } from "./support/orgAndWorkspace";
 import { apiGet, apiPost, reloadColdFromPg } from "./support/typedApiRequest";
 import {
@@ -15,7 +15,7 @@ import {
 test.describe("TEST-04 · 02 — Mon Assistant : flux réel (cassette LLM) et dossiers", () => {
   test.beforeEach(async ({ page }) => {
     resetDay0();
-    await createFirstAdminViaUi(page);
+    await createFirstAdminViaApi(page);
     const adminToken = await getBearerTokenFromSession(page);
     await expect
       .poll(async () => {

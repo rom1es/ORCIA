@@ -4,20 +4,19 @@ import { switchUiLocaleViaUserSettings } from "./helpers/bilingualI18nHelpers";
 import { getBearerTokenFromSession } from "./support/authAndOrgHelpers";
 import { expectDbRowExists } from "./support/dbAssertions";
 import { resetDay0 } from "./support/day0";
-import { createFirstAdminViaUi } from "./support/firstAdmin";
+import { createFirstAdminViaApi } from "./support/firstAdmin";
 import { createBuAndTeamViaUi, createWorkspaceViaUi } from "./support/orgAndWorkspace";
 import { apiGet, reloadColdFromPg } from "./support/typedApiRequest";
 
 test.describe("TEST-05 · 07 — My Spaces: organization, workspace and real F5", () => {
   test.beforeEach(async ({ page }) => {
     resetDay0();
-    await createFirstAdminViaUi(page);
+    await createFirstAdminViaApi(page);
   });
 
   test("BU + team + workspace created via UI persist on API and survive F5 in FR and EN", async ({
     page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-cockpit", "desktop input journey only");
+  }) => {
     await createBuAndTeamViaUi(page);
     const createdWs = await createWorkspaceViaUi(
       page,

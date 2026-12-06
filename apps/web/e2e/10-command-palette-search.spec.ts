@@ -5,15 +5,14 @@ import { resetDay0 } from "./support/day0";
 import { expectDbRowCount, expectDbRowExists } from "./support/dbAssertions";
 import { getBearerTokenFromSession } from "./support/authAndOrgHelpers";
 import { configureActiveEmbeddingModelViaApi } from "./support/embeddingModel";
-import { createFirstAdminViaUi } from "./support/firstAdmin";
+import { createFirstAdminViaApi } from "./support/firstAdmin";
 import { assertMaxOneDialogCloseOrCancelButton } from "./support/layoutGeometryAssertions";
 import { apiGet } from "./support/typedApiRequest";
 
 test.describe("TEST-06 · 10 — Recherche ⌘K à 2 vitesses", () => {
-  test.beforeEach(async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-cockpit", "raccourci clavier : bureau");
+  test.beforeEach(async ({ page }) => {
     resetDay0();
-    await createFirstAdminViaUi(page);
+    await createFirstAdminViaApi(page);
     await page.goto("/cockpit");
     await expect(page.getByTestId("four-zone-direction-c-shell")).toBeVisible({ timeout: 30000 });
   });

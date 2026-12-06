@@ -1,5 +1,5 @@
 import { expect, type Page } from "@playwright/test";
-import { createFirstAdminViaUi, E2E_ADMIN } from "./firstAdmin";
+import { createFirstAdminViaApi, E2E_ADMIN } from "./firstAdmin";
 import { apiPost } from "./typedApiRequest";
 
 export type SettingsDomainTab = "iam" | "authentication" | "models" | "packs" | "connectors";
@@ -49,8 +49,7 @@ export async function bootstrapAdminSession(page: Page): Promise<{
   readonly email: string;
   readonly accessToken: string;
 }> {
-  await createFirstAdminViaUi(page);
-  const accessToken = await getBearerTokenFromSession(page);
+  const accessToken = await createFirstAdminViaApi(page);
   return { email: E2E_ADMIN.email, accessToken };
 }
 

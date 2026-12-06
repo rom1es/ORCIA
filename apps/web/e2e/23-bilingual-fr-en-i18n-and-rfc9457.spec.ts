@@ -7,7 +7,7 @@ import {
 } from "./support/authAndOrgHelpers";
 import { resetDay0 } from "./support/day0";
 import { expectDbRowExists } from "./support/dbAssertions";
-import { createFirstAdminViaUi, E2E_ADMIN } from "./support/firstAdmin";
+import { createFirstAdminViaApi, E2E_ADMIN } from "./support/firstAdmin";
 import { reloadColdFromPg } from "./support/typedApiRequest";
 import {
   assertAdminModelsAndHelpViewsLocale,
@@ -39,7 +39,7 @@ test.describe("Story 27.8 — Bilingual FR/EN Web App, Cold F5 Locale Persistenc
       "Créer le compte Administrateur",
     );
 
-    await createFirstAdminViaUi(page);
+    await createFirstAdminViaApi(page);
 
     // 1. Verify initial French rendering across shell, contextual help, key routes, and client error banner.
     await assertShellAndCockpitLocale(page, "fr");
@@ -89,7 +89,7 @@ test.describe("Story 27.8 — Bilingual FR/EN Web App, Cold F5 Locale Persistenc
       ],
     });
 
-    await createFirstAdminViaUi(page);
+    await createFirstAdminViaApi(page);
     const token = await getBearerTokenFromSession(page);
 
     // 1. Live backend RFC 9457 localization via Accept-Language: fr vs en with invariant error_code & trace_id.

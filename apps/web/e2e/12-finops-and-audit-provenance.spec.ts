@@ -2,7 +2,7 @@
 import { expect, test } from "./support/e2eCaptureFixture";
 import { expectDbRowExists } from "./support/dbAssertions";
 import { resetDay0 } from "./support/day0";
-import { createFirstAdminViaUi } from "./support/firstAdmin";
+import { createFirstAdminViaApi } from "./support/firstAdmin";
 import {
   expectZeroVisibleErrorBanners,
   watchUnexpectedPageAndApiErrors,
@@ -17,11 +17,10 @@ import { reloadColdFromPg } from "./support/typedApiRequest";
 test.describe("TEST-06 · 12 — FinOps Gouvernance, Services externes & Journal de Provenance", () => {
   test("bureau : /activity et /finops (état vide, modale plafond, 4 onglets dont Services externes) sans erreur 4xx/5xx", async ({
     page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-cockpit", "parcours bureau");
+  }) => {
     const errors = watchUnexpectedPageAndApiErrors(page);
     resetDay0();
-    await createFirstAdminViaUi(page);
+    await createFirstAdminViaApi(page);
 
     // 1. Parcours /activity : présence des traces persistées et filtres fonctionnels
     await page.goto("/activity");
@@ -72,14 +71,14 @@ test.describe("TEST-06 · 12 — FinOps Gouvernance, Services externes & Journal
     expect(errors, errors.join("\n")).toEqual([]);
   });
 
-  test("mobile : /finops et /activity s'affichent sans débordement horizontal ni erreur serveur", async ({
-    page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== "mobile-companion", "parcours mobile");
-    const errors = watchUnexpectedPageAndApiErrors(page);
-    const alertProbe = attachErrorAlertProbe(page);
-    resetDay0();
-    await createFirstAdminViaUi(page);
+  test(
+    "mobile : /finops et /activity s'affichent sans débordement horizontal ni erreur serveur",
+    { tag: "@mobile" },
+    async ({ page }) => {
+      const errors = watchUnexpectedPageAndApiErrors(page);
+      const alertProbe = attachErrorAlertProbe(page);
+      resetDay0();
+      await createFirstAdminViaApi(page);
 
     await page.goto("/finops");
     await expect(page.getByTestId("four-zone-central-workspace")).toBeVisible({ timeout: 30000 });

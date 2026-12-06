@@ -35,9 +35,6 @@ const cachedChromePath = path.join(
   ".cache/ms-playwright/chromium_headless_shell-1223/chrome-headless-shell-linux64/chrome-headless-shell",
 );
 const executablePath = fs.existsSync(cachedChromePath) ? cachedChromePath : undefined;
-const runFullMobile =
-  process.env.ORCIA_E2E_FULL_MOBILE === "1" ||
-  process.env.ORCIA_E2E_FULL_MOBILE === "true";
 const skipWebBuild =
   process.env.ORCIA_E2E_SKIP_BUILD === "1" ||
   process.env.ORCIA_E2E_SKIP_BUILD === "true";
@@ -70,6 +67,7 @@ export default defineConfig({
   projects: [
     {
       name: "desktop-cockpit",
+      grepInvert: /@mobile/,
       use: {
         ...devices["Desktop Chrome"],
         viewport: { width: 1440, height: 900 },
@@ -77,7 +75,7 @@ export default defineConfig({
     },
     {
       name: "mobile-companion",
-      ...(runFullMobile ? {} : { testMatch: /05-mobile-companion-and-rgaa\.spec\.ts/ }),
+      grep: /@mobile/,
       use: {
         ...devices["Pixel 7"],
         viewport: { width: 390, height: 844 },

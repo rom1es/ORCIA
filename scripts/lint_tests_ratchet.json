@@ -1,19 +1,6 @@
 {
   "coverage_padding_allowlist": [],
-  "e2e_untracked_skip_allowlist": [
-    "apps/web/e2e/04-multi-actor-claim-sse.spec.ts",
-    "apps/web/e2e/05-mobile-companion-and-rgaa.spec.ts",
-    "apps/web/e2e/06-gates-review-and-anti-rubber-stamping.spec.ts",
-    "apps/web/e2e/07-spaces-org-and-workspace-persistence.spec.ts",
-    "apps/web/e2e/08-agents-skills-persistence.spec.ts",
-    "apps/web/e2e/09-pack-builder-and-contextual-help.spec.ts",
-    "apps/web/e2e/10-command-palette-search.spec.ts",
-    "apps/web/e2e/11-screens-smoke-without-server-errors.spec.ts",
-    "apps/web/e2e/12-finops-and-audit-provenance.spec.ts",
-    "apps/web/e2e/13-epic-7-autonomous-governance-and-supervision.spec.ts",
-    "apps/web/e2e/29-epic-29-canonical-headers-bilingual.spec.ts",
-    "apps/web/e2e/30-epic-30-ux-hardening-and-lifecycle.spec.ts"
-  ],
+  "e2e_untracked_skip_allowlist": [],
   "e2e_wait_for_timeout_allowlist": [],
   "fake_sql_engine_files": [],
   "legacy_story_test_files": [

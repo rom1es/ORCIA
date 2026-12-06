@@ -1,7 +1,7 @@
 /** @uj UJ-13, UJ-20 | @cap CAP-060, CAP-061 */
 import { expect, test } from "./support/e2eCaptureFixture";
 import { expectDbRowExists, queryDbRows } from "./support/dbAssertions";
-import { createFirstAdminViaUi, E2E_ADMIN } from "./support/firstAdmin";
+import { createFirstAdminViaApi, E2E_ADMIN } from "./support/firstAdmin";
 import { resetDay0 } from "./support/day0";
 import {
   expectZeroVisibleErrorBanners,
@@ -98,7 +98,7 @@ test.describe("Shell 4 zones Direction C — structure et état Jour 0 (UX-DR1, 
     expect(countRows[0]?.count).toBe(0);
 
     // Create the first PLATFORM_ADMIN once and verify post-init 4-zone shell, shortcut, and 5 /admin tabs.
-    await createFirstAdminViaUi(page);
+    await createFirstAdminViaApi(page);
     if (isMobile) {
       await page.getByTestId("mobile-menu-drawer-toggle").click();
       await expect(page.getByTestId("mobile-navigation-drawer")).toBeVisible();

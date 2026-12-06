@@ -2,7 +2,7 @@
 import { expect, test } from "./support/e2eCaptureFixture";
 import { expectDbRowExists } from "./support/dbAssertions";
 import { resetDay0 } from "./support/day0";
-import { createFirstAdminViaUi } from "./support/firstAdmin";
+import { createFirstAdminViaApi } from "./support/firstAdmin";
 import { createBuAndTeamViaUi } from "./support/orgAndWorkspace";
 import { reloadColdFromPg } from "./support/typedApiRequest";
 import { resolveDefaultWorkspaceId } from "./support/workspaceAndCatalogHelpers";
@@ -10,10 +10,9 @@ import { resolveDefaultWorkspaceId } from "./support/workspaceAndCatalogHelpers"
 test.describe("TEST-05 · 08 — Mes Agents : Studio 6 Blocs Gouvernés, Banc de Test et Survie au F5 (BDD)", () => {
   test("un agent configuré sur les 6 blocs (Identité/Posture, Moteur cognitif, Instructions, Périmètre RAG/Ontologie, Toolbox MCP Write-Preview, Garde-fous & Contrat) est persisté en base, validé au Banc de Test et réaffiché après un vrai F5", async ({
     page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-cockpit", "parcours de saisie : bureau");
+  }) => {
     resetDay0();
-    await createFirstAdminViaUi(page);
+    await createFirstAdminViaApi(page);
     await createBuAndTeamViaUi(page); // l'équipe de facturation déverrouille « Mes Agents »
     const wsId = await resolveDefaultWorkspaceId(page);
 

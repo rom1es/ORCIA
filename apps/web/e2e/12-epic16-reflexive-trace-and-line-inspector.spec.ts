@@ -5,7 +5,7 @@ import { expectDbRowExists } from "./support/dbAssertions";
 import { watchApiServerErrors } from "./support/apiErrors";
 import { getBearerTokenFromSession } from "./support/authAndOrgHelpers";
 import { resetDay0 } from "./support/day0";
-import { createFirstAdminViaUi } from "./support/firstAdmin";
+import { createFirstAdminViaApi } from "./support/firstAdmin";
 import { apiPost } from "./support/typedApiRequest";
 import { selectWorkspaceInSidebar } from "./support/workspaceAndCatalogHelpers";
 
@@ -44,7 +44,7 @@ test.describe("Story 16.4 — Trace d'exécution réflexive, Inspecteur chirurgi
   test.beforeEach(async ({ page, context }) => {
     await context.grantPermissions(["clipboard-read", "clipboard-write"]);
     resetDay0();
-    await createFirstAdminViaUi(page);
+    await createFirstAdminViaApi(page);
 
     const token = await getBearerTokenFromSession(page);
     const buRes = await apiPost<{ id?: string }>(page, "/api/v1/org-units", {

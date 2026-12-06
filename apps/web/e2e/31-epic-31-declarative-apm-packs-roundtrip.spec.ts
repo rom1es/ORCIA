@@ -6,7 +6,7 @@ import { resetDay0 } from "./support/day0";
 import { expectDbRowCount, expectDbRowExists } from "./support/dbAssertions";
 import { configureActiveChatModelViaApi, configureActiveEmbeddingModelViaApi } from "./support/embeddingModel";
 import { seedSkillAndActiveAgentForComposer } from "./support/epic31PackHelpers";
-import { createFirstAdminViaUi } from "./support/firstAdmin";
+import { createFirstAdminViaApi } from "./support/firstAdmin";
 import { openAgentsPage, openAssistantPage } from "./support/processAndAssistantHelpers";
 import { apiPost, reloadColdFromPg } from "./support/typedApiRequest";
 import { createOrgAndWorkspaceWithId, openSettingsPacksTab, selectWorkspaceInSidebar } from "./support/workspaceAndCatalogHelpers";
@@ -28,7 +28,7 @@ test.describe("Epic 31 — Declarative APM Packs Round-Trip, Slots, Anti-Hostage
         { pathIncludes: "/api/v1/agents-and-skills/agents/", status: 409 },
       ],
     });
-    await createFirstAdminViaUi(page);
+    await createFirstAdminViaApi(page);
     await configureActiveChatModelViaApi(page);
     await configureActiveEmbeddingModelViaApi(page);
 
@@ -214,7 +214,7 @@ test.describe("Epic 31 — Declarative APM Packs Round-Trip, Slots, Anti-Hostage
         { pathIncludes: "/api/v1/assistant/turns", status: 422 },
       ],
     });
-    await createFirstAdminViaUi(page);
+    await createFirstAdminViaApi(page);
     await configureActiveChatModelViaApi(page);
     await switchUiLocaleViaUserSettings(page, "en");
     const wsEn = await createOrgAndWorkspaceWithId(page, { name: "English Pack WS", slug: "ws-en-pack" });

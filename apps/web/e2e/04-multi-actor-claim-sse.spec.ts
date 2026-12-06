@@ -175,8 +175,7 @@ async function listOpenItems(
 }
 
 test.describe("TEST-04 · 04 — Multi-acteurs : Claim exclusif et diffusion SSE (AD-4, AD-17 couche 5)", () => {
-  test.beforeEach(({}, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-cockpit", "spec API : exécutée une seule fois");
+  test.beforeEach(() => {
     resetDay0();
   });
 

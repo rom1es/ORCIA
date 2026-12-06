@@ -6,7 +6,7 @@ import { getBearerTokenFromSession } from "./support/authAndOrgHelpers";
 import { resetDay0 } from "./support/day0";
 import { expectDbRowExists } from "./support/dbAssertions";
 import { configureActiveChatModelViaApi } from "./support/embeddingModel";
-import { createFirstAdminViaUi } from "./support/firstAdmin";
+import { createFirstAdminViaApi } from "./support/firstAdmin";
 import {
   openAgentsPage,
   openAssistantPage,
@@ -30,7 +30,7 @@ async function runEpic30BilingualJourney(
   readonly updatedRole: string;
 }> {
   const isFr = locale === "fr";
-  await createFirstAdminViaUi(page);
+  await createFirstAdminViaApi(page);
   if (!isFr) {
     await switchUiLocaleViaUserSettings(page, "en");
   }
@@ -298,8 +298,7 @@ test.describe("Story 30.6 — Bilingual FR/EN Epic 30 Day-0 UX Hardening & Lifec
 
   test("French (fr) Day-0 journey: Assistant Settings Save/Cancel, clean reply, Process Focus Review, and Agent DRAFT->ACTIVE PG18 persistence", async ({
     page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-cockpit", "desktop cockpit journey");
+  }) => {
     const unexpectedErrors = watchUnexpectedPageAndApiErrors(page, {
       allowedApiStatuses: [
         { pathIncludes: "/api/v1/assistant/turns", status: 422 },
@@ -340,8 +339,7 @@ test.describe("Story 30.6 — Bilingual FR/EN Epic 30 Day-0 UX Hardening & Lifec
 
   test("English (en) Day-0 journey: Assistant Settings Save/Cancel, clean reply, Process Focus Review, and Agent DRAFT->ACTIVE PG18 persistence", async ({
     page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-cockpit", "desktop cockpit journey");
+  }) => {
     const unexpectedErrors = watchUnexpectedPageAndApiErrors(page, {
       allowedApiStatuses: [
         { pathIncludes: "/api/v1/assistant/turns", status: 422 },

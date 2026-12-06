@@ -6,18 +6,17 @@ import {
   watchUnexpectedPageAndApiErrors,
 } from "./support/apiErrors";
 import { resetDay0 } from "./support/day0";
-import { createFirstAdminViaUi } from "./support/firstAdmin";
+import { createFirstAdminViaApi } from "./support/firstAdmin";
 import { createBuAndTeamViaUi, createWorkspaceViaUi } from "./support/orgAndWorkspace";
 import { apiGet, apiPost, reloadColdFromPg } from "./support/typedApiRequest";
 
 test.describe("TEST-07 · 13 — Story 7.4 Gouvernance & Supervision des Exécutions Autonomes", () => {
   test("bureau : Publication V2 + contrat + déclencheur + supervision /processes + arrêt d'urgence F5 + /finops échantillon & rollback F5", async ({
     page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-cockpit", "parcours bureau");
+  }) => {
     const errors = watchUnexpectedPageAndApiErrors(page);
     resetDay0();
-    await createFirstAdminViaUi(page);
+    await createFirstAdminViaApi(page);
     await createBuAndTeamViaUi(page);
     await createWorkspaceViaUi(page, "Espace Autonome E2E", "ws-auto-e2e");
 
@@ -191,13 +190,13 @@ test.describe("TEST-07 · 13 — Story 7.4 Gouvernance & Supervision des Exécut
     expect(errors, errors.join("\n")).toEqual([]);
   });
 
-  test("mobile : /processes et /finops s'affichent sans débordement horizontal ni erreur serveur", async ({
-    page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== "mobile-companion", "parcours mobile");
-    const errors = watchUnexpectedPageAndApiErrors(page);
-    resetDay0();
-    await createFirstAdminViaUi(page);
+  test(
+    "mobile : /processes et /finops s'affichent sans débordement horizontal ni erreur serveur",
+    { tag: "@mobile" },
+    async ({ page }) => {
+      const errors = watchUnexpectedPageAndApiErrors(page);
+      resetDay0();
+      await createFirstAdminViaApi(page);
     await createBuAndTeamViaUi(page);
     const mobileWs = await createWorkspaceViaUi(page, "Espace Mobile E2E", "ws-mobile-e2e");
     const refreshRes = await apiPost<{ access_token?: string }>(page, "/api/v1/auth/refresh");

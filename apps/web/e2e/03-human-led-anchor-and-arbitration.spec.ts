@@ -3,7 +3,7 @@ import { captureMilestoneScreenshot, expect, test } from "./support/e2eCaptureFi
 import { expectDbRowExists } from "./support/dbAssertions";
 import { resetDay0 } from "./support/day0";
 import { getBearerTokenFromSession } from "./support/authAndOrgHelpers";
-import { createFirstAdminViaUi, E2E_ADMIN } from "./support/firstAdmin";
+import { createFirstAdminViaApi, E2E_ADMIN } from "./support/firstAdmin";
 import { assertNoDesktopVerticalPageOverflow } from "./support/layoutGeometryAssertions";
 import { createBuAndTeamViaUi, createWorkspaceViaUi } from "./support/orgAndWorkspace";
 import { apiGet, apiPost, reloadColdFromPg } from "./support/typedApiRequest";
@@ -24,7 +24,7 @@ import { resolveWorkspaceIds } from "./support/workspaceAndCatalogHelpers";
 test.describe("TEST-04 · 03 — Human-Led : ancrage obligatoire et arbitrage", () => {
   test.beforeEach(async ({ page }) => {
     resetDay0();
-    await createFirstAdminViaUi(page);
+    await createFirstAdminViaApi(page);
     const adminToken = await getBearerTokenFromSession(page);
     await expect
       .poll(async () => {

@@ -4,7 +4,7 @@ import { expectDbRowExists } from "./support/dbAssertions";
 import { watchApiServerErrors } from "./support/apiErrors";
 import { getBearerTokenFromSession } from "./support/authAndOrgHelpers";
 import { resetDay0 } from "./support/day0";
-import { createFirstAdminViaUi } from "./support/firstAdmin";
+import { createFirstAdminViaApi } from "./support/firstAdmin";
 import { apiPost, reloadColdFromPg } from "./support/typedApiRequest";
 import { resolveDefaultWorkspaceId } from "./support/workspaceAndCatalogHelpers";
 
@@ -12,10 +12,9 @@ const FORBIDDEN_JARGON_REGEX =
   /\b(DBOS|asyncio|SQL|Redis|SSE|Claim-Check|déterministe|non-déterministe|deterministic|non-deterministic)\b/i;
 
 test.describe("TEST-06 · 09 — Mes Processus (Objectif vs Jalons), Studio 5 blocs & aide contextuelle ⓘ", () => {
-  test.beforeEach(async ({ page }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-cockpit", "parcours bureau");
+  test.beforeEach(async ({ page }) => {
     resetDay0();
-    await createFirstAdminViaUi(page);
+    await createFirstAdminViaApi(page);
   });
 
   test("affiche les badges Objectif/Jalons sans jargon, persiste le basculement Studio en PostgreSQL 18 après F5 et ouvre l'aide ⓘ", async ({

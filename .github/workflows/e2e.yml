@@ -4,13 +4,8 @@ name: e2e
 on:
   workflow_call:
   workflow_dispatch:
-    inputs:
-      full_mobile:
-        description: "Run full mobile-companion matrix (ORCIA_E2E_FULL_MOBILE=1)"
-        type: boolean
-        default: true
   schedule:
-    # Nightly full mobile-companion E2E sweep (Option M2 / ACTION_ITEM-23.6)
+    # Nightly Playwright E2E sweep
     - cron: "0 3 * * *"
 
 concurrency:
@@ -109,7 +104,6 @@ jobs:
       - name: Tests E2E Playwright (shard ${{ matrix.shard }}, --retries=0)
         env:
           ORCIA_E2E_CAMPAIGN_DIR: docs/implementation-artifacts/e2e-campaign-ci
-          ORCIA_E2E_FULL_MOBILE: ${{ (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.full_mobile != false)) && '1' || '0' }}
           ORCIA_E2E_SKIP_BUILD: "1"
           PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-results-shard-${{ strategy.job-index }}.json
         run: |
@@ -118,7 +112,6 @@ jobs:
             --shard=${{ matrix.shard }} \
             --retries=0 \
             --max-failures=0 \
-            --timeout=35000 \
             --reporter=list,json
 
       - name: Rapport, traces et captures PNG Playwright

@@ -8,7 +8,7 @@ import {
 import { resetDay0 } from "./support/day0";
 import { expectDbRowCount, expectDbRowExists } from "./support/dbAssertions";
 import { configureActiveChatModelViaApi } from "./support/embeddingModel";
-import { createFirstAdminViaUi, E2E_ADMIN } from "./support/firstAdmin";
+import { createFirstAdminViaApi, E2E_ADMIN } from "./support/firstAdmin";
 import { createOrgAndWorkspaceWithId } from "./support/workspaceAndCatalogHelpers";
 import { switchUiLocaleViaUserSettings } from "./helpers/bilingualI18nHelpers";
 
@@ -158,9 +158,7 @@ async function assertPrimaryScreensInLocale(
 test.describe("Epic 29 — Canonical Page Headers, Monochrome Grammar & Bilingual FR/EN 8-Screen Audit", () => {
   test("verifies all 8 primary screens in FR and EN with canonical headers, <=1 Cobalt CTA, zero emojis, and clean console/HTTP", async ({
     page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-cockpit", "desktop cockpit coverage only");
-
+  }) => {
     const unexpectedApiErrors = watchUnexpectedPageAndApiErrors(page);
     const consoleErrors: string[] = [];
     page.on("console", (msg) => {
@@ -170,7 +168,7 @@ test.describe("Epic 29 — Canonical Page Headers, Monochrome Grammar & Bilingua
     });
 
     resetDay0();
-    await createFirstAdminViaUi(page);
+    await createFirstAdminViaApi(page);
     await configureActiveChatModelViaApi(page);
     const workspaceRef = await createOrgAndWorkspaceWithId(page, {
       name: "Espace Audit 29",

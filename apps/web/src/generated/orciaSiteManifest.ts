@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 308,
+    "techLeadReportsCount": 309,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -564,6 +564,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-06",
+      "phaseOrStory": "4",
+      "reportFile": "2026-12-06-story-opt-09-playwright-mobile-tags-api-bootstrap-timeouts-tech-lead-report.md",
+      "domain": "Frontend E2E Playwright Mobile Tags, Skip Hygiene, API Admin Bootstrap & CI Timeout Alignment (refactor)",
+      "summary": "Switch Playwright mobile selection to @mobile tags (52 desktop + 3 @mobile = 55), remove all 12 allowlisted E2E skips, bootstrap non-Day-0 admins via API, and align CI with 90000ms timeout."
+    },
     {
       "date": "2026-12-06",
       "phaseOrStory": "3",

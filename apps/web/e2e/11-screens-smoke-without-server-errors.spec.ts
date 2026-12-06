@@ -2,7 +2,7 @@
 import { captureMilestoneScreenshot, expect, test } from "./support/e2eCaptureFixture";
 import { expectDbRowCount, expectDbRowExists } from "./support/dbAssertions";
 import { resetDay0 } from "./support/day0";
-import { createFirstAdminViaUi, E2E_ADMIN } from "./support/firstAdmin";
+import { createFirstAdminViaApi, E2E_ADMIN } from "./support/firstAdmin";
 import {
   expectZeroVisibleErrorBanners,
   watchUnexpectedPageAndApiErrors,
@@ -36,10 +36,9 @@ test.describe("TEST-06 · 11 — Écrans Administration, Organisation, Glossaire
     browser,
     page,
   }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-cockpit", "parcours bureau");
     const errors = watchUnexpectedPageAndApiErrors(page);
     resetDay0();
-    await createFirstAdminViaUi(page);
+    await createFirstAdminViaApi(page);
     const wsId = await resolveDefaultWorkspaceId(page);
     const screens = [
       ...PLATFORM_SCREENS,

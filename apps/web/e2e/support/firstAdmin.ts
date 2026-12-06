@@ -29,6 +29,29 @@ export async function createFirstAdminAndGetBearerToken(
   return token;
 }
 
+async function expectAdminShellVisible(page: Page): Promise<void> {
+  await expect(page.getByTestId("first-boot-admin-setup-modal")).toBeHidden({ timeout: 30000 });
+  const viewport = page.viewportSize();
+  if (!viewport || viewport.width >= 768) {
+    await expect(page.getByTestId("sidebar-open-my-account-btn")).toBeVisible({ timeout: 15000 });
+  } else {
+    await expect(page.getByTestId("mobile-menu-drawer-toggle")).toBeVisible({ timeout: 15000 });
+  }
+}
+
+/** Creates the first administrator via API (Day 0) and hydrates the app shell. */
+export async function createFirstAdminViaApi(
+  page: Page,
+  options?: { readonly navigate?: boolean },
+): Promise<string> {
+  const accessToken = await createFirstAdminAndGetBearerToken(page.request);
+  if (options?.navigate !== false) {
+    await page.goto("/");
+    await expectAdminShellVisible(page);
+  }
+  return accessToken;
+}
+
 /** Crée le premier administrateur via la modale Jour 0 (parcours réel, sans simulation). */
 export async function createFirstAdminViaUi(page: Page): Promise<void> {
   await page.goto("/");
@@ -48,11 +71,5 @@ export async function createFirstAdminViaUi(page: Page): Promise<void> {
     page.getByTestId("first-boot-admin-submit-btn").click(),
   ]);
   expect(firstAdminRes.status()).toBe(200);
-  await expect(modal).toBeHidden({ timeout: 30000 });
-  const viewport = page.viewportSize();
-  if (!viewport || viewport.width >= 768) {
-    await expect(page.getByTestId("sidebar-open-my-account-btn")).toBeVisible({ timeout: 15000 });
-  } else {
-    await expect(page.getByTestId("mobile-menu-drawer-toggle")).toBeVisible({ timeout: 15000 });
-  }
+  await expectAdminShellVisible(page);
 }

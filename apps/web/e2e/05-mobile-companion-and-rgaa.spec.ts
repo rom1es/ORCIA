@@ -2,7 +2,7 @@
 import { expect, test } from "./support/e2eCaptureFixture";
 import { resetDay0 } from "./support/day0";
 import { expectDbRowCount, expectDbRowExists, queryDbRows } from "./support/dbAssertions";
-import { createFirstAdminViaUi } from "./support/firstAdmin";
+import { createFirstAdminViaApi } from "./support/firstAdmin";
 import {
   assertModalActionClickableViaElementFromPoint,
   assertNoHorizontalOverflow,
@@ -35,11 +35,11 @@ test.describe("TEST-04 · 05 — Mobile Companion (390x844) et sorties de secour
     alertProbe.assertNoUnexpectedHttpErrors([]);
   });
 
-  test("aucun débordement horizontal sur mobile une fois la plateforme initialisée", async ({
-    page,
-  }, testInfo) => {
-    test.skip(testInfo.project.name !== "mobile-companion", "viewport mobile uniquement");
-    await createFirstAdminViaUi(page);
+  test(
+    "aucun débordement horizontal sur mobile une fois la plateforme initialisée",
+    { tag: "@mobile" },
+    async ({ page }) => {
+      await createFirstAdminViaApi(page);
     const alertProbe = attachErrorAlertProbe(page);
     expectDbRowExists(
       "SELECT singleton_key, auth_mode FROM platform_auth_settings WHERE singleton_key = :key",

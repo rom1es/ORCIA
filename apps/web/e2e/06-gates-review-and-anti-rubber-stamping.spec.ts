@@ -3,7 +3,7 @@ import { captureMilestoneScreenshot, expect, test } from "./support/e2eCaptureFi
 import { expectDbRowCount, expectDbRowExists } from "./support/dbAssertions";
 import { watchUnexpectedPageAndApiErrors } from "./support/apiErrors";
 import { resetDay0 } from "./support/day0";
-import { createFirstAdminViaUi } from "./support/firstAdmin";
+import { createFirstAdminViaApi } from "./support/firstAdmin";
 import { createBuAndTeamViaUi, createWorkspaceViaUi } from "./support/orgAndWorkspace";
 import { apiGet, apiPost, reloadColdFromPg } from "./support/typedApiRequest";
 import {
@@ -30,9 +30,8 @@ test.describe("TEST-05 · 06 — Gates : briefing de revue et anti-rubber-stampi
   test("inspection du Bloc 4, approbation par découpage, garde-fou < 15 s, action Jira et survie F5", async ({
     page,
   }, testInfo) => {
-    test.skip(testInfo.project.name !== "desktop-cockpit", "parcours complet : bureau");
     resetDay0();
-    await createFirstAdminViaUi(page);
+    await createFirstAdminViaApi(page);
     await createBuAndTeamViaUi(page);
     const ws = await createWorkspaceViaUi(page, "Espace Gates E2E", "ws-gates-e2e");
 
