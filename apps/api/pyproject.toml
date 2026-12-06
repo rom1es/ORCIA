@@ -40,6 +40,8 @@ pytest_add_cli_args = [
     "-c",
     "../../../pyproject.toml",
     "--rootdir=../../..",
+    "-p",
+    "scripts.agent_check_lib.mutmut_pytest_plugin",
     "-o",
     "pythonpath=apps/api/mutants/src packages/orcia-core/src packages/orcia-connectors/src apps/worker/src .",
 ]

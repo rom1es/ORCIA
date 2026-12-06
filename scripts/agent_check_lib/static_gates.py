@@ -27,6 +27,9 @@ TS_PACKAGE_FILTERS: tuple[tuple[str, str], ...] = (
     ("packages/ui", "@orcia/ui"),
     ("apps/web", "@orcia/web"),
 )
+_DETECT_SECRETS_EXCLUDED_FILES: frozenset[str] = frozenset(
+    {"pnpm-lock.yaml", "skills-lock.json", "uv.lock"}
+)
 
 
 def resolve_mypy_targets(repo_root: Path, touched_files: list[str]) -> list[str]:
@@ -167,8 +170,12 @@ def build_static_gates(
     if should_trigger_site_check(touched_files) and _has_root_package_script(root, "site:check"):
         gates.append(("site-check", [env_info.pnpm_bin, "site:check"]))
 
-    existing_touched = [f for f in touched_files if (root / f).is_file()]
-    if existing_touched:
+    secret_scan_targets = [
+        f
+        for f in touched_files
+        if Path(f).name not in _DETECT_SECRETS_EXCLUDED_FILES and (root / f).is_file()
+    ]
+    if secret_scan_targets:
         baseline = root / ".secrets.baseline"
         hook_bin = env_info.venv_dir / "bin" / "detect-secrets-hook"
         if not baseline.is_file():
@@ -178,7 +185,7 @@ def build_static_gates(
             gates.append(
                 (
                     "detect-secrets",
-                    [cmd_bin, "--baseline", ".secrets.baseline", *existing_touched],
+                    [cmd_bin, "--baseline", ".secrets.baseline", *secret_scan_targets],
                 )
             )
 

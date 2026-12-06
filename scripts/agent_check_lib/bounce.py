@@ -96,7 +96,7 @@ def _run_failed_check_target(
             env_info,
             stage="full",
             check_key=failed_check,
-            targets=["tests/evals", "tests/security", "tests/contract"],
+            targets=["tests/evals", "tests/security", "tests/contract", "tests/conformance"],
             extra_args=["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz and not perf"],
             maxfail=maxfail,
         )

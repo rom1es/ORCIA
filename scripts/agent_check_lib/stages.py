@@ -190,7 +190,7 @@ def run_stage_full(
         esc_env = cov_env if not can_skip_unit else None
         rc2, msg2 = run_pytest_suite(
             env_info, stage="full", check_key="pytest:evals-security-contract",
-            targets=["tests/evals", "tests/security", "tests/contract"],
+            targets=["tests/evals", "tests/security", "tests/contract", "tests/conformance"],
             extra_args=["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz and not perf"],
             coverage_parallel=not can_skip_unit, env_override=esc_env,
         )  # fmt: skip

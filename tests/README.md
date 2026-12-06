@@ -9,7 +9,7 @@ Regenerate with `.venv/bin/python scripts/generate_test_fixture_index.py`.
 
 | File | Summary | Key Symbols |
 | :--- | :--- | :--- |
-| `tests/conftest.py` | Global pytest configuration defaulting `ORCIA_ENV` to `"test"` and shared read-only app. | `_enforce_fast_suite_module_env_hermeticity [@fixture(module)]`, `_enforce_fast_suite_socket_hermeticity [@fixture]`, `shared_openapi_schema [@fixture(session)]`, `shared_readonly_fastapi_app [@fixture(session)]` |
+| `tests/conftest.py` | Global pytest configuration defaulting `ORCIA_ENV` to `"test"` and shared read-only app. | `_enforce_fast_suite_module_env_hermeticity [@fixture(module)]`, `_enforce_fast_suite_socket_hermeticity [@fixture]`, `pytest_collection_finish()`, `shared_openapi_schema [@fixture(session)]`, `shared_readonly_fastapi_app [@fixture(session)]` |
 | `tests/integration/conftest.py` | Session-scoped PG18 + Redis + SeaweedFS fixtures with xdist worker isolation. | `isolated_worker_pg18_env [@fixture]`, `shared_integration_topology [@fixture(session)]` |
 | `tests/unit/conftest.py` | Shared unit-test fixtures with isolated session-scoped app & cached `RepoSourceIndex`. | `_isolate_seeded_test_app_state [@fixture]`, `repo_source_index [@fixture(session)]`, `seeded_test_app [@fixture(session)]` |
 ## Unit Fakes (`tests/unit/fakes/`)
@@ -26,7 +26,7 @@ Regenerate with `.venv/bin/python scripts/generate_test_fixture_index.py`.
 | `tests/unit/fakes/in_memory_stores.py` | In-memory test fakes for unit tests (`tests/unit/fakes/`, AD-19, Story 3.2a). | `DeterministicClockFake`, `InMemoryObjectStorageFake`, `InMemoryOutboxRelay`, `InMemorySandboxFake` |
 | `tests/unit/fakes/in_memory_thread_lock.py` | In-memory fake for `ThreadTurnLockPort` for unit tests (`tests/unit/fakes/`). | `InMemoryThreadTurnLock` |
 | `tests/unit/fakes/sandbox_tdd_fake.py` | Test-only child shim for `tier2_runner.py` stubbing only `pytest`/`ruff` `subprocess.run`. | `write_tier2_subprocess_shim()` |
-| `tests/unit/fakes/test_app_helpers.py` | Canonical shared unit-test app, lifespan, and cached repo AST/file index helpers. | `RepoSourceIndex`, `create_seeded_test_app()`, `get_repo_source_index()`, `run_with_lifespan()` |
+| `tests/unit/fakes/test_app_helpers.py` | Canonical shared unit-test app, lifespan, and cached repo AST/file index helpers. | `RepoSourceIndex`, `create_seeded_test_app()`, `ensure_seeded_test_app()`, `get_repo_source_index()`, `run_with_lifespan()` |
 | `tests/unit/fakes/workflows_seed.py` | Test-only helper re-exporting `create_seeded_test_app()` (`<= 20 L`). | *(side-effect / setup)* |
 ## Integration Helpers (`tests/integration/`)
 

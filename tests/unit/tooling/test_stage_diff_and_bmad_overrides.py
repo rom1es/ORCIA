@@ -3,18 +3,19 @@
 from __future__ import annotations
 
 import fnmatch
-import json
+import importlib.util
 import subprocess
-import sys
 import tomllib
+from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 import pytest
 from scripts.agent_check import main as agent_check_main
 from scripts.agent_check_lib.stage_diff import stage_filtered_diff
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-RESOLVE_CUSTOMIZATION = REPO_ROOT / "_bmad" / "scripts" / "resolve_customization.py"
+CONFIG_UTILS_PATH = REPO_ROOT / "_bmad" / "scripts" / "config_utils.py"
 
 
 def _git(repo: Path, *args: str) -> str:
@@ -154,20 +155,23 @@ def test_stage_diff_custom_out_empty_untracked_and_invalid_base_fail_closed(
         assert "FAIL [stage-diff]:" in err
 
 
+@lru_cache(maxsize=1)
+def _load_config_utils() -> Any:
+    spec = importlib.util.spec_from_file_location("bmad_config_utils", CONFIG_UTILS_PATH)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def _resolve_skill(skill: str, *, check: bool = False) -> dict[str, object]:
-    cmd = [
-        sys.executable,
-        str(RESOLVE_CUSTOMIZATION),
-        "--project-root",
-        str(REPO_ROOT),
-        "--no-workspace",
-        "--skill",
-        str(REPO_ROOT / ".agents" / "skills" / skill),
-    ]
-    if check:
-        cmd.append("--check")
-    proc = subprocess.run(cmd, capture_output=True, text=True, check=True)
-    parsed = json.loads(proc.stdout)
+    config_utils = _load_config_utils()
+    skill_dir = (REPO_ROOT / ".agents" / "skills" / skill).resolve()
+    parsed = (
+        config_utils.check_customization((REPO_ROOT,), skill_dir)
+        if check
+        else config_utils.load_customization_for_roots((REPO_ROOT,), skill_dir)
+    )
     assert isinstance(parsed, dict)
     return {str(k): v for k, v in parsed.items()}
 

@@ -6,11 +6,11 @@ import ast
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from orcia_api.main import create_app
 from orcia_core.permissions import (
     DEFAULT_TOTP_SECRET_KARIM,
     Argon2idPasswordHasher,
@@ -281,10 +281,13 @@ def test_matrix_permission_evaluator_rollup_isolation_and_5_permissions() -> Non
         ev.enforce_module_access(nadia, "admin")
 
 
-def test_fastapi_auth_workspaces_and_catalog_endpoints(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_fastapi_auth_workspaces_and_catalog_endpoints(
+    seeded_test_app: FastAPI,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Verify /api/v1/auth/*, /api/v1/workspaces/*, and /api/v1/catalog/resources/* HTTP routes."""
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = seeded_test_app
     client = TestClient(app, base_url="https://testserver", raise_server_exceptions=False)
 
     # 1. Local login with MFA TOTP for Karim
@@ -425,6 +428,7 @@ def test_fastapi_auth_workspaces_and_catalog_endpoints(monkeypatch: pytest.Monke
         c.id == pt_res.json()["id"]
         for c in app.state.permission_broker_service._passthrough_credentials.values()
     )
+    app.state.permission_broker_service._passthrough_credentials.pop(pt_res.json()["id"], None)
     with pytest.raises(ResourceNotFoundError):
         svc.decrypt_passthrough_credential(marc_user, "unknown-cred-id")
     with pytest.raises(ResourceNotFoundError):

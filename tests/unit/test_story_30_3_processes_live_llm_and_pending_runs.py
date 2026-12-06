@@ -9,6 +9,7 @@ from types import SimpleNamespace
 from typing import Any, cast
 from unittest.mock import MagicMock, patch
 
+import httpx
 import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
@@ -323,6 +324,7 @@ async def test_dependencies_and_pending_runs_edge_branches(
 
 @pytest.mark.asyncio
 async def test_workflows_v2_runs_activity_window_24h_and_7d_filter(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify `GET /api/v1/workflows/v2/runs` filters server-side by `window=24h|7d`."""
@@ -333,45 +335,48 @@ async def test_workflows_v2_runs_activity_window_24h_and_7d_filter(
     store = SqlWorkflowV2RunsStore(session_maker=None)
     now = datetime.now(UTC)
 
-    app = create_app()
-    with TestClient(app) as client:
-        ws_id = app.state.auth_service.evaluator.workspaces[0].id
-        for run_id, age, status in (
-            ("run-recent-2h", timedelta(hours=2), "COMPLETED"),
-            ("run-mid-3d", timedelta(days=3), "WAITING_FINAL_ANCHOR"),
-            ("run-old-10d", timedelta(days=10), "COMPLETED"),
-        ):
-            await store.upsert_run(
-                run_id=run_id,
-                workspace_id=ws_id,
-                workflow_id="wf-01",
-                workflow_slug="wf-01",
-                workflow_title=f"Title {run_id}",
-                actor_slug="assistant",
-                status=status,
-                reflexive_execution_id=None,
-                state_payload={"run_id": run_id, "status": status},
-            )
-            iso = (now - age).isoformat()
-            store._memory_fallback[run_id]["created_at_iso"] = iso
-            store._memory_fallback[run_id]["updated_at_iso"] = iso
-
-        rows_24h = await store.list_pending_and_active_runs(
-            workspace_ids=(ws_id,),
-            include_completed=True,
-            window="24h",
+    app = seeded_test_app
+    ws_id = app.state.auth_service.evaluator.workspaces[0].id
+    for run_id, age, status in (
+        ("run-recent-2h", timedelta(hours=2), "COMPLETED"),
+        ("run-mid-3d", timedelta(days=3), "WAITING_FINAL_ANCHOR"),
+        ("run-old-10d", timedelta(days=10), "COMPLETED"),
+    ):
+        await store.upsert_run(
+            run_id=run_id,
+            workspace_id=ws_id,
+            workflow_id="wf-01",
+            workflow_slug="wf-01",
+            workflow_title=f"Title {run_id}",
+            actor_slug="assistant",
+            status=status,
+            reflexive_execution_id=None,
+            state_payload={"run_id": run_id, "status": status},
         )
-        assert [r["run_id"] for r in rows_24h] == ["run-recent-2h"]
+        iso = (now - age).isoformat()
+        store._memory_fallback[run_id]["created_at_iso"] = iso
+        store._memory_fallback[run_id]["updated_at_iso"] = iso
 
-        rows_7d = await store.list_pending_and_active_runs(
-            workspace_ids=(ws_id,),
-            include_completed=True,
-            window="7d",
-        )
-        assert [r["run_id"] for r in rows_7d] == ["run-mid-3d", "run-recent-2h"]
+    rows_24h = await store.list_pending_and_active_runs(
+        workspace_ids=(ws_id,),
+        include_completed=True,
+        window="24h",
+    )
+    assert [r["run_id"] for r in rows_24h] == ["run-recent-2h"]
 
-        app.state.workflows_v2_runs_sql_store = store
-        resp_24h = client.get(
+    rows_7d = await store.list_pending_and_active_runs(
+        workspace_ids=(ws_id,),
+        include_completed=True,
+        window="7d",
+    )
+    assert [r["run_id"] for r in rows_7d] == ["run-mid-3d", "run-recent-2h"]
+
+    app.state.workflows_v2_runs_sql_store = store
+    async with httpx.AsyncClient(
+        transport=httpx.ASGITransport(app=app),
+        base_url="http://testserver",
+    ) as client:
+        resp_24h = await client.get(
             "/api/v1/workflows/v2/runs",
             params={"workspace_id": "scope-global", "include_completed": "true", "window": "24h"},
         )
@@ -379,7 +384,7 @@ async def test_workflows_v2_runs_activity_window_24h_and_7d_filter(
         assert resp_24h.json()["window"] == "24h"
         assert [item["run_id"] for item in resp_24h.json()["items"]] == ["run-recent-2h"]
 
-        resp_7d = client.get(
+        resp_7d = await client.get(
             "/api/v1/workflows/v2/runs",
             params={"workspace_id": "scope-global", "include_completed": "true", "window": "7d"},
         )
@@ -390,5 +395,5 @@ async def test_workflows_v2_runs_activity_window_24h_and_7d_filter(
             "run-recent-2h",
         ]
 
-        bad_win = client.get("/api/v1/workflows/v2/runs", params={"window": "30d"})
+        bad_win = await client.get("/api/v1/workflows/v2/runs", params={"window": "30d"})
         assert bad_win.status_code == 422

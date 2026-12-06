@@ -74,3 +74,11 @@ def shared_readonly_fastapi_app() -> FastAPI:
 def shared_openapi_schema(shared_readonly_fastapi_app: FastAPI) -> dict[str, Any]:
     """Session-scoped cached OpenAPI 3.1 schema dict from `shared_readonly_fastapi_app`."""
     return shared_readonly_fastapi_app.openapi()
+
+
+def pytest_collection_finish(session: pytest.Session) -> None:
+    """Pre-warm `seeded_test_app` once per worker when collected tests request it."""
+    if any("seeded_test_app" in getattr(item, "fixturenames", ()) for item in session.items):
+        from tests.unit.fakes.test_app_helpers import ensure_seeded_test_app
+
+        ensure_seeded_test_app()

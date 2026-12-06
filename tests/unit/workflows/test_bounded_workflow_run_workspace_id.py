@@ -5,8 +5,8 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from tests.unit.fakes.workflows_seed import create_seeded_test_app
 
 from orcia_api.routers import _workflows_pending_runs
 from orcia_api.routers._workflows_run_state_helpers import (
@@ -111,16 +111,19 @@ async def test_persist_and_load_or_rehydrate_run_state_preserves_workspace_id() 
 
 
 def _setup_scoped_workflow_client(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
-) -> tuple[Any, TestClient, WorkflowDefinitionV2, str]:
-    """Build a seeded `TestClient` with an isolated workspace + `TEAM_LEAD` member."""
+) -> tuple[FastAPI, TestClient, WorkflowDefinitionV2, str]:
+    """Configure a seeded `TestClient` with an isolated workspace + `TEAM_LEAD` member."""
     monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("ORCIA_ENABLE_PG_SESSION_MAKER", raising=False)
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_ENV", "local")
-    app = create_seeded_test_app()
+    app = seeded_test_app
+    app.state.workflow_v2_runs_store = {}
+    app.state.workflows_v2_runs_sql_store = SqlWorkflowV2RunsStore(session_maker=None)
     auth_svc = app.state.auth_service
     default_user = auth_svc.resolve_user()
     auth_svc.evaluator.upsert_org_unit(
@@ -170,10 +173,11 @@ def _setup_scoped_workflow_client(
 
 @pytest.mark.story("33.2b")
 def test_workflow_run_endpoints_return_workspace_id(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Run start, fetch, and HITL signal endpoints preserve `workspace_id`."""
-    app, client, wf, user_id = _setup_scoped_workflow_client(monkeypatch)
+    app, client, wf, user_id = _setup_scoped_workflow_client(seeded_test_app, monkeypatch)
 
     start_res = client.post(
         f"/api/v1/workflows/v2/{wf.id}/runs",
@@ -268,10 +272,11 @@ async def test_load_or_rehydrate_run_state_workspace_sync_fallbacks(
 
 @pytest.mark.story("33.2b")
 def test_pending_run_handlers_backfill_workspace_id_from_stored_scope(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """GET run & HITL signal handlers backfill `workspace_id` from `stored_ws_id`."""
-    _app, client, _wf, user_id = _setup_scoped_workflow_client(monkeypatch)
+    _app, client, _wf, user_id = _setup_scoped_workflow_client(seeded_test_app, monkeypatch)
     run_id = "run-ws-backfill-handler"
 
     async def _fake_load_or_rehydrate(

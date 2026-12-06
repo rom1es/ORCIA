@@ -24,8 +24,6 @@ from tests._fast_suite_socket_guard import (
 )
 
 from orcia_api.dependencies._core_providers import should_auto_init_infra
-from orcia_api.dependencies.core_and_lifespan import initialize_app_services
-from orcia_api.main import create_app
 from orcia_core.bootstrap._internal.sql_datasource_freshness import (
     get_datasource_webhook_context_from_postgres18,
     record_webhook_delivery_and_outbox,
@@ -138,6 +136,7 @@ async def test_sql_datasource_freshness_helpers_fail_closed_when_engine_is_none(
 
 
 def test_datasource_webhooks_do_not_initialize_db_engine_without_pg_config(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Datasource webhook & staleness routes must not poison app.state.db_engine in fast runs."""
@@ -146,8 +145,8 @@ def test_datasource_webhooks_do_not_initialize_db_engine_without_pg_config(
     monkeypatch.delenv("ORCIA_ENABLE_PG_SESSION_MAKER", raising=False)
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "hermetic-test-jwt-secret-0001")
 
-    app = create_app()
-    initialize_app_services(app)
+    app = seeded_test_app
+    assert getattr(app.state, "db_engine", None) is None
     auth = app.state.auth_service
     ou_id = "0192c4e0-0000-7000-8000-000000000101"
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
@@ -168,17 +167,18 @@ def test_datasource_webhooks_do_not_initialize_db_engine_without_pg_config(
         roles=("PLATFORM_ADMIN",),
     )
     auth.register_user(admin)
-    token = auth.jwt_manager.issue_token_pair(
-        user_id=admin.id,
-        email=admin.email,
-        role=admin.platform_role,
-        org_unit_id=admin.primary_org_unit_id,
-        archetype=admin.human_profile_archetype,
-        auth_mode=admin.auth_mode,
-    ).access_token
+    try:
+        token = auth.jwt_manager.issue_token_pair(
+            user_id=admin.id,
+            email=admin.email,
+            role=admin.platform_role,
+            org_unit_id=admin.primary_org_unit_id,
+            archetype=admin.human_profile_archetype,
+            auth_mode=admin.auth_mode,
+        ).access_token
 
-    sig = hashlib.sha256(b"{}").hexdigest()
-    with TestClient(app) as client:
+        sig = hashlib.sha256(b"{}").hexdigest()
+        client = TestClient(app)
         webhook_resp = client.post(
             f"/api/v1/webhooks/datasources/{uuid.uuid4()}",
             headers={"X-Orcia-Webhook-Signature": f"sha256={sig}"},
@@ -195,7 +195,10 @@ def test_datasource_webhooks_do_not_initialize_db_engine_without_pg_config(
         assert payload["evaluated_count"] == 0
         assert payload["results"] == []
 
-    assert getattr(app.state, "db_engine", None) is None
+        assert getattr(app.state, "db_engine", None) is None
+    finally:
+        auth._users_by_id.pop(admin.id, None)
+        auth._users_by_email.pop(admin.email.lower(), None)
 
 
 def test_fast_suite_neutralizes_dotenv_infra_vars_and_preserves_monkeypatch(

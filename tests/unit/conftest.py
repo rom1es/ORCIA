@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import copy
 from collections.abc import Iterator
-from typing import Any
 
 import pytest
 from tests._fast_suite_socket_guard import neutralize_fast_suite_infra_env
@@ -15,47 +14,19 @@ neutralize_fast_suite_infra_env()
 
 from fastapi import FastAPI  # noqa: E402
 from tests.unit.fakes.test_app_helpers import (  # noqa: E402
+    SESSION_APP_STATE,
     RepoSourceIndex,
-    create_seeded_test_app,
+    ensure_seeded_test_app,
     get_repo_source_index,
 )
 
-_SESSION_APP_STATE: dict[str, Any] = {
-    "app": None,
-    "base_state": None,
-    "base_wf_fallback": None,
-    "base_vsm_fallback": None,
-    "base_evaluator_snapshot": None,
-}
+_SESSION_APP_STATE = SESSION_APP_STATE
 
 
 @pytest.fixture(scope="session")
 def seeded_test_app() -> FastAPI:
     """Provide a session-scoped `create_seeded_test_app()` protected by per-test state isolation."""
-    app = create_seeded_test_app()
-    _SESSION_APP_STATE["app"] = app
-    _SESSION_APP_STATE["base_state"] = dict(app.state._state)
-    wf_store = getattr(app.state, "workflows_v2_sql_store", None)
-    vsm_store = getattr(app.state, "vsm_v2_sql_store", None)
-    _SESSION_APP_STATE["base_wf_fallback"] = (
-        copy.deepcopy(wf_store._memory_fallback) if wf_store is not None else None
-    )
-    _SESSION_APP_STATE["base_vsm_fallback"] = (
-        copy.deepcopy(vsm_store._memory_fallback) if vsm_store is not None else None
-    )
-    auth_svc = getattr(app.state, "auth_service", None)
-    ev = getattr(auth_svc, "evaluator", None)
-    _SESSION_APP_STATE["base_evaluator_snapshot"] = (
-        (
-            dict(ev._org_units_by_id),
-            dict(ev._workspaces_by_id),
-            tuple(ev._memberships),
-            tuple(ev._catalog_acls),
-        )
-        if ev is not None
-        else None
-    )
-    return app
+    return ensure_seeded_test_app()
 
 
 @pytest.fixture(autouse=True)

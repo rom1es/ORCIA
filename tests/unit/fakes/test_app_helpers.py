@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import ast
+import copy
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from functools import lru_cache
 from pathlib import Path
+from typing import Any
 
 from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from tests._fast_suite_socket_guard import fast_suite_infra_env_guard
 
 from orcia_api.main import create_app
 from orcia_core.packs import ApmPackCodec
@@ -109,3 +113,51 @@ class RepoSourceIndex:
 def get_repo_source_index(repo_root: Path | None = None) -> RepoSourceIndex:
     """Return a cached `RepoSourceIndex` singleton for `repo_root`."""
     return RepoSourceIndex(repo_root or _REPO_ROOT)
+
+
+SESSION_APP_STATE: dict[str, Any] = {
+    "app": None,
+    "base_state": None,
+    "base_wf_fallback": None,
+    "base_vsm_fallback": None,
+    "base_evaluator_snapshot": None,
+}
+
+
+def ensure_seeded_test_app() -> FastAPI:
+    """Create, warm up all routes, and snapshot `seeded_test_app` once per worker process."""
+    cached_app: FastAPI | None = SESSION_APP_STATE["app"]
+    if cached_app is not None:
+        return cached_app
+
+    with fast_suite_infra_env_guard():
+        app = create_seeded_test_app()
+        from orcia_api.main import _resolve_rehydrate_bearer_fn
+
+        _resolve_rehydrate_bearer_fn()
+        TestClient(app).get("/__orcia_test_route_warmup__")
+        assert getattr(app.state, "db_engine", None) is None
+
+    SESSION_APP_STATE["app"] = app
+    SESSION_APP_STATE["base_state"] = dict(app.state._state)
+    wf_store = getattr(app.state, "workflows_v2_sql_store", None)
+    vsm_store = getattr(app.state, "vsm_v2_sql_store", None)
+    SESSION_APP_STATE["base_wf_fallback"] = (
+        copy.deepcopy(wf_store._memory_fallback) if wf_store is not None else None
+    )
+    SESSION_APP_STATE["base_vsm_fallback"] = (
+        copy.deepcopy(vsm_store._memory_fallback) if vsm_store is not None else None
+    )
+    auth_svc = getattr(app.state, "auth_service", None)
+    ev = getattr(auth_svc, "evaluator", None)
+    SESSION_APP_STATE["base_evaluator_snapshot"] = (
+        (
+            dict(ev._org_units_by_id),
+            dict(ev._workspaces_by_id),
+            tuple(ev._memberships),
+            tuple(ev._catalog_acls),
+        )
+        if ev is not None
+        else None
+    )
+    return app

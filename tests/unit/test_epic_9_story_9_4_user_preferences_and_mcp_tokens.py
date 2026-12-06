@@ -13,9 +13,9 @@ from __future__ import annotations
 import hashlib
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import app
 from orcia_core.permissions.user_preferences_and_mcp_tokens import (
     PAT_MCP_PREFIX,
     InvalidMcpTokenConfigurationError,
@@ -92,51 +92,53 @@ def test_story_9_4_user_preferences_and_scoped_mcp_token_lifecycle() -> None:
     assert svc.is_token_hash_revoked(expected_sha) is True
 
 
-def test_story_9_4_api_preferences_and_mcp_tokens_endpoints() -> None:
+def test_story_9_4_api_preferences_and_mcp_tokens_endpoints(
+    seeded_test_app: FastAPI,
+) -> None:
     """Verify PATCH /api/v1/users/me/preferences and POST/GET/DELETE /api/v1/users/me/mcp-tokens."""
-    with TestClient(app) as client:
-        patch_resp = client.patch(
-            "/api/v1/users/me/preferences",
-            params={"persona_key": "claire"},
-            json={
-                "theme": "dark",
-                "locale": "fr",
-                "default_hat": "ARCHITECT",
-                "auto_open_contextual_help": False,
-            },
-        )
-        assert patch_resp.status_code == 200
-        patch_body = patch_resp.json()
-        assert patch_body["theme"] == "dark"
-        assert patch_body["default_hat"] == "ARCHITECT"
-        assert patch_body["assistant_behavior_redirect_uri"] == "/assistant?modal=settings"
+    client = TestClient(seeded_test_app)
+    patch_resp = client.patch(
+        "/api/v1/users/me/preferences",
+        params={"persona_key": "claire"},
+        json={
+            "theme": "dark",
+            "locale": "fr",
+            "default_hat": "ARCHITECT",
+            "auto_open_contextual_help": False,
+        },
+    )
+    assert patch_resp.status_code == 200
+    patch_body = patch_resp.json()
+    assert patch_body["theme"] == "dark"
+    assert patch_body["default_hat"] == "ARCHITECT"
+    assert patch_body["assistant_behavior_redirect_uri"] == "/assistant?modal=settings"
 
-        create_resp = client.post(
-            "/api/v1/users/me/mcp-tokens",
-            params={"persona_key": "claire"},
-            json={
-                "label": "VS Code MCP Key",
-                "expires_in_days": 90,
-                "rpm_limit": 90,
-                "allowed_workspace_slugs": ["ws-claims-alpha"],
-                "exposed_capabilities": ["ASSISTANT", "STAGED_DRAFTS"],
-                "target_kind": "AGENT",
-                "target_slug": "sdlc-architect-agent",
-            },
-        )
-        assert create_resp.status_code == 201
-        created = create_resp.json()
-        assert created["plaintext_token"].startswith("pat_mcp_")
-        token_id = created["record"]["token_id"]
-        assert created["record"]["mcp_endpoint_uri"] == "/api/v1/mcp/agents/sdlc-architect-agent"
+    create_resp = client.post(
+        "/api/v1/users/me/mcp-tokens",
+        params={"persona_key": "claire"},
+        json={
+            "label": "VS Code MCP Key",
+            "expires_in_days": 90,
+            "rpm_limit": 90,
+            "allowed_workspace_slugs": ["ws-claims-alpha"],
+            "exposed_capabilities": ["ASSISTANT", "STAGED_DRAFTS"],
+            "target_kind": "AGENT",
+            "target_slug": "sdlc-architect-agent",
+        },
+    )
+    assert create_resp.status_code == 201
+    created = create_resp.json()
+    assert created["plaintext_token"].startswith("pat_mcp_")
+    token_id = created["record"]["token_id"]
+    assert created["record"]["mcp_endpoint_uri"] == "/api/v1/mcp/agents/sdlc-architect-agent"
 
-        list_resp = client.get("/api/v1/users/me/mcp-tokens", params={"persona_key": "claire"})
-        assert list_resp.status_code == 200
-        assert any(t["token_id"] == token_id for t in list_resp.json()["tokens"])
+    list_resp = client.get("/api/v1/users/me/mcp-tokens", params={"persona_key": "claire"})
+    assert list_resp.status_code == 200
+    assert any(t["token_id"] == token_id for t in list_resp.json()["tokens"])
 
-        del_resp = client.delete(
-            f"/api/v1/users/me/mcp-tokens/{token_id}",
-            params={"persona_key": "claire"},
-        )
-        assert del_resp.status_code == 200
-        assert del_resp.json()["revoked"] is True
+    del_resp = client.delete(
+        f"/api/v1/users/me/mcp-tokens/{token_id}",
+        params={"persona_key": "claire"},
+    )
+    assert del_resp.status_code == 200
+    assert del_resp.json()["revoked"] is True

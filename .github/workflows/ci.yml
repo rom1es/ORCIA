@@ -105,16 +105,18 @@ jobs:
 
       - name: Pytest Unit, Contract, Conformance, Evals & Security + Coverage
         env:
-          COVERAGE_FILE: .coverage.unit
           ORCIA_USE_CASSETTE_LLM: "true"
         run: |
+          .venv/bin/python -c "from pathlib import Path; from scripts.agent_check_lib.coverage_gate import prepare_coverage_env; prepare_coverage_env(Path('.').resolve(), {})"
+          PYTHONPATH="$(pwd)/.agent_check/cov_hook${PYTHONPATH:+:$PYTHONPATH}" \
+          COVERAGE_PROCESS_START="$(pwd)/pyproject.toml" \
+          COVERAGE_FILE="$(pwd)/.coverage.unit" \
           .venv/bin/coverage run --parallel-mode --branch -m pytest \
             tests/unit tests/contract tests/conformance tests/evals tests/security \
             -n auto --dist loadfile --no-cov -m "not contract_fuzz and not perf" -q
-          .venv/bin/coverage combine .coverage.unit* || true
-          test -f .coverage || cp .coverage.unit .coverage
-          mv .coverage .coverage.unit
+          COVERAGE_FILE="$(pwd)/.coverage.unit" .venv/bin/coverage combine
           .venv/bin/coverage xml --data-file=.coverage.unit -o coverage-unit.xml
+          rm -rf .agent_check/cov_hook
 
       - name: Upload coverage unit
         uses: actions/upload-artifact@v4
@@ -126,14 +128,12 @@ jobs:
           retention-days: 7
 
   python-integration-pg18:
-    name: Python Couche 2 PG18 + Redis + SeaweedFS & Executable diff-cover (>= 80%)
-    needs: [static-and-contracts, python-unit-evals-security]
+    name: Python Couche 2 PG18 + Redis + SeaweedFS
+    needs: [static-and-contracts]
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
 
       - uses: astral-sh/setup-uv@v5
         with:
@@ -148,21 +148,52 @@ jobs:
           docker pull redis:7.4.2-alpine
           docker pull chrislusf/seaweedfs:4.17
 
+      - name: Pytest Intégration Verticale PostgreSQL 18 + Coverage
+        env:
+          ORCIA_USE_CASSETTE_LLM: "true"
+        run: |
+          .venv/bin/python -c "from pathlib import Path; from scripts.agent_check_lib.coverage_gate import prepare_coverage_env; prepare_coverage_env(Path('.').resolve(), {})"
+          PYTHONPATH="$(pwd)/.agent_check/cov_hook${PYTHONPATH:+:$PYTHONPATH}" \
+          COVERAGE_PROCESS_START="$(pwd)/pyproject.toml" \
+          COVERAGE_FILE="$(pwd)/.coverage.integration" \
+          .venv/bin/coverage run --parallel-mode --branch -m pytest \
+            tests/integration -n 2 --dist loadfile --no-cov -m "not perf" -q
+          COVERAGE_FILE="$(pwd)/.coverage.integration" .venv/bin/coverage combine
+          rm -rf .agent_check/cov_hook
+
+      - name: Upload coverage integration
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-coverage-integration
+          path: .coverage.integration
+          retention-days: 7
+
+  python-coverage-gate:
+    name: Combine Coverage, Tier-1 Gates & Executable diff-cover (>= 80%)
+    needs: [python-unit-evals-security, python-integration-pg18]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Dépendances Python (.venv, extras dev)
+        run: uv sync --all-packages --extra dev
+
       - name: Download unit coverage data
         uses: actions/download-artifact@v4
         with:
           name: python-coverage-unit
 
-      - name: Pytest Intégration Verticale PostgreSQL 18 + Coverage
-        env:
-          COVERAGE_FILE: .coverage.integration
-          ORCIA_USE_CASSETTE_LLM: "true"
-        run: |
-          .venv/bin/coverage run --parallel-mode --branch \
-            -m pytest tests/integration --no-cov -m "not perf" -q
-          .venv/bin/coverage combine .coverage.integration* || true
-          test -f .coverage || cp .coverage.integration .coverage
-          mv .coverage .coverage.integration
+      - name: Download integration coverage data
+        uses: actions/download-artifact@v4
+        with:
+          name: python-coverage-integration
 
       - name: Combine Coverage & Executable diff-cover (>= 80%)
         run: |

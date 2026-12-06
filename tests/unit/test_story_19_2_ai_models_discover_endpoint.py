@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.orchestration import (
     AiModelsHubService,
 )
@@ -61,9 +61,13 @@ def mock_provider_transport() -> httpx.MockTransport:
 
 
 @pytest.fixture
-def test_app(monkeypatch: pytest.MonkeyPatch, mock_provider_transport: httpx.MockTransport):
+def test_app(
+    seeded_test_app: FastAPI,
+    monkeypatch: pytest.MonkeyPatch,
+    mock_provider_transport: httpx.MockTransport,
+) -> FastAPI:
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = seeded_test_app
     # Mock shared http_client
     app.state.http_client = httpx.AsyncClient(transport=mock_provider_transport)
     return app
@@ -122,13 +126,11 @@ def test_discover_models_get_success(test_app) -> None:
     assert [m["id"] for m in data["models"]] == ["llama3.2:latest", "nomic-embed-text:latest"]
 
 
-def test_discover_models_with_existing_mapping_id(test_app) -> None:
-    # Seed an existing mapping in hub_svc
-    hub_svc: AiModelsHubService = getattr(test_app.state, "ai_models_hub_service", None)
-    if hub_svc is None:
-        cipher = PassthroughVaultCipher(master_key=b"0" * 32)
-        hub_svc = AiModelsHubService(vault_cipher=cipher)
-        test_app.state.ai_models_hub_service = hub_svc
+def test_discover_models_with_existing_mapping_id(test_app: FastAPI) -> None:
+    # Seed a fresh isolated hub_svc
+    cipher = PassthroughVaultCipher(master_key=b"0" * 32)
+    hub_svc = AiModelsHubService(vault_cipher=cipher)
+    test_app.state.ai_models_hub_service = hub_svc
 
     rec = hub_svc.create_mapping(
         scope_level="GLOBAL",

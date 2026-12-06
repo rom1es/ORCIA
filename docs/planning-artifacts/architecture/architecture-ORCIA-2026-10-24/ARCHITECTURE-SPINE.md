@@ -299,6 +299,7 @@ Hexagonal Modular Monolith + PG18 DBOS ([context](adr/00-spine-context.md)):
 | **hypothesis (Property-Based Testing Python)** | `6.170.9` |
 | **testcontainers-python (Real PG18/Redis/SeaweedFS Integration Tests)** | `4.15.0` |
 | **schemathesis (OpenAPI 3.1 Property & Fuzz Testing)** | `4.32.4` |
+| **mutmut (Tier-1 Python Mutation Testing)** | `3.9.0` |
 | **Node.js (Active LTS)** | `24.0.0` |
 | **pnpm + Turborepo** | `10.6.0 / 2.11.10` |
 | **TypeScript** | `5.9.3` |

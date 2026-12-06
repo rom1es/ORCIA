@@ -18,6 +18,7 @@
     "openapi-fetch": "^0.17.0"
   },
   "devDependencies": {
+    "@vitest/coverage-v8": "^3.2.0",
     "typescript": "^5.8.2",
     "vitest": "^3.2.0"
   }

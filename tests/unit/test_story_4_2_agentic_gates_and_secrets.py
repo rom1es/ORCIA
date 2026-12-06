@@ -23,9 +23,9 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.bootstrap._internal.litellm_adapter import LiteLLMAdapter
 from orcia_core.gates import (
     AgenticGateInput,
@@ -340,10 +340,20 @@ async def test_dec_sec_01_secret_ref_envelope_rotation_and_canary_leak_verificat
     assert report.leaked_in_structlog is False
 
 
-def test_api_agentic_gate_endpoint_and_observer_guard(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_api_agentic_gate_endpoint_and_observer_guard(
+    seeded_test_app: FastAPI,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Verify `POST /api/v1/gates/agentic/evaluate` endpoint, orthogonality 422, observer 403."""
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    app = create_app()
+    app = seeded_test_app
+    cassette = DeterministicCassetteLLM()
+    monkeypatch.setattr(app.state, "llm_gateway", cassette, raising=False)
+    monkeypatch.setattr(
+        app.state.bootstrap_service.gate_service.agentic_service,
+        "llm_port",
+        cassette,
+    )
     client = TestClient(app)
 
     ws_id = "0192c4e0-0000-7000-8000-000000000201"

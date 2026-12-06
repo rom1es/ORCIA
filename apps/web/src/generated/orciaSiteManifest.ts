@@ -13,7 +13,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "installedPacksCount": 2,
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
-    "stackComponentsCount": 46,
+    "stackComponentsCount": 47,
     "techLeadReportsCount": 305,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
@@ -481,6 +481,10 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     {
       "name": "schemathesis (OpenAPI 3.1 Property & Fuzz Testing)",
       "version": "4.32.4"
+    },
+    {
+      "name": "mutmut (Tier-1 Python Mutation Testing)",
+      "version": "3.9.0"
     },
     {
       "name": "Node.js (Active LTS)",

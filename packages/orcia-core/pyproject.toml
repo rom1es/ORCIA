@@ -56,12 +56,15 @@ only_mutate = [
     "src/orcia_core/storage/claim_check.py",
     "src/orcia_core/packs/_internal/_sql_pack_composer_scope.py",
 ]
+also_copy = []
 pytest_add_cli_args = [
     "-q",
     "--no-cov",
     "--rootdir=../../..",
     "-c",
     "../../../pyproject.toml",
+    "-p",
+    "scripts.agent_check_lib.mutmut_pytest_plugin",
     "-o",
     "pythonpath=packages/orcia-core/mutants/src apps/api/src packages/orcia-connectors/src apps/worker/src .",
 ]

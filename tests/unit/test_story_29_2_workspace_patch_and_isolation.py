@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
 
@@ -29,10 +30,17 @@ def _make_local_app(monkeypatch: pytest.MonkeyPatch):
 
 @pytest.mark.asyncio
 async def test_patch_workspace_scoped_rbac_self_lockout_and_private_lock(
+    seeded_test_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """TEAM_LEAD/BU_DIRECTOR/ADMIN can PATCH team spaces; OBSERVER/cross-team/PRIVATE locked."""
-    app = _make_local_app(monkeypatch)
+    monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.delenv("ORCIA_ENABLE_PG_SESSION_MAKER", raising=False)
+    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
+    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
+    monkeypatch.setenv("ORCIA_ENV", "local")
+    app = seeded_test_app
     auth_svc = app.state.auth_service
     root_id = "0192c4e0-0000-7000-8000-000000000001"
     bu_a_id = "0195f292-0000-7000-8000-000000000010"
@@ -136,58 +144,63 @@ async def test_patch_workspace_scoped_rbac_self_lockout_and_private_lock(
     lead_b_tok = auth_svc._issue_for_user(lead_b, "LOCAL", None).access_token
     bu_dir_tok = auth_svc._issue_for_user(bu_dir, "LOCAL", None).access_token
 
-    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
-        # 1. Cross-team TEAM_LEAD & non-lead CONTRIBUTOR rejected with 403 ERR_SCOPE_ACCESS_DENIED
-        for bad_tok in (lead_b_tok, dev_a_tok):
-            r_403 = await client.patch(
+    try:
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+            # 1. Cross-team TEAM_LEAD & non-lead CONTRIBUTOR rejected (403 ERR_SCOPE_ACCESS_DENIED)
+            for bad_tok in (lead_b_tok, dev_a_tok):
+                r_403 = await client.patch(
+                    f"/api/v1/workspaces/{ws_team_a_id}",
+                    headers={"Authorization": f"Bearer {bad_tok}"},
+                    json={"visibility_mode": "CONFIDENTIAL_RESTRICTED"},
+                )
+                assert r_403.status_code == 403
+                assert r_403.json()["error_code"] == "ERR_SCOPE_ACCESS_DENIED"
+
+            # 2. READ_ONLY_OBSERVER header rejected with 403 ERR_OBSERVER_MODE_READ_ONLY
+            r_obs = await client.patch(
                 f"/api/v1/workspaces/{ws_team_a_id}",
-                headers={"Authorization": f"Bearer {bad_tok}"},
+                headers={
+                    "Authorization": f"Bearer {lead_a_tok}",
+                    "X-Orcia-Access-Mode": "READ_ONLY_OBSERVER",
+                },
+                json={"lifecycle_phase": "RUN"},
+            )
+            assert r_obs.status_code == 403
+            assert r_obs.json()["error_code"] == "ERR_OBSERVER_MODE_READ_ONLY"
+
+            # 3. Subtree BU_DIRECTOR allowed on STANDARD team workspace
+            r_bu = await client.patch(
+                f"/api/v1/workspaces/{ws_team_a_id}",
+                headers={"Authorization": f"Bearer {bu_dir_tok}"},
+                json={"lifecycle_phase": "MIGRATION"},
+            )
+            assert r_bu.status_code == 200
+            assert r_bu.json()["lifecycle_phase"] == "MIGRATION"
+
+            # 4. In-place visibility transition on PRIVATE_USER / personal-* rejected with 403
+            r_priv = await client.patch(
+                f"/api/v1/workspaces/{ws_priv_id}",
+                headers={"Authorization": f"Bearer {lead_a_tok}"},
+                json={"visibility_mode": "STANDARD"},
+            )
+            assert r_priv.status_code == 403
+            assert r_priv.json()["error_code"] == "ERR_PRIVATE_WORKSPACE_VISIBILITY_LOCKED"
+
+            # 5. Owning TEAM_LEAD sets CONFIDENTIAL_RESTRICTED + self-lockout guard
+            r_conf = await client.patch(
+                f"/api/v1/workspaces/{ws_team_a_id}",
+                headers={"Authorization": f"Bearer {lead_a_tok}"},
                 json={"visibility_mode": "CONFIDENTIAL_RESTRICTED"},
             )
-            assert r_403.status_code == 403
-            assert r_403.json()["error_code"] == "ERR_SCOPE_ACCESS_DENIED"
-
-        # 2. READ_ONLY_OBSERVER header rejected with 403 ERR_OBSERVER_MODE_READ_ONLY
-        r_obs = await client.patch(
-            f"/api/v1/workspaces/{ws_team_a_id}",
-            headers={
-                "Authorization": f"Bearer {lead_a_tok}",
-                "X-Orcia-Access-Mode": "READ_ONLY_OBSERVER",
-            },
-            json={"lifecycle_phase": "RUN"},
-        )
-        assert r_obs.status_code == 403
-        assert r_obs.json()["error_code"] == "ERR_OBSERVER_MODE_READ_ONLY"
-
-        # 3. Subtree BU_DIRECTOR allowed on STANDARD team workspace
-        r_bu = await client.patch(
-            f"/api/v1/workspaces/{ws_team_a_id}",
-            headers={"Authorization": f"Bearer {bu_dir_tok}"},
-            json={"lifecycle_phase": "MIGRATION"},
-        )
-        assert r_bu.status_code == 200
-        assert r_bu.json()["lifecycle_phase"] == "MIGRATION"
-
-        # 4. In-place visibility transition on PRIVATE_USER / personal-* rejected with 403
-        r_priv = await client.patch(
-            f"/api/v1/workspaces/{ws_priv_id}",
-            headers={"Authorization": f"Bearer {lead_a_tok}"},
-            json={"visibility_mode": "STANDARD"},
-        )
-        assert r_priv.status_code == 403
-        assert r_priv.json()["error_code"] == "ERR_PRIVATE_WORKSPACE_VISIBILITY_LOCKED"
-
-        # 5. Owning TEAM_LEAD sets CONFIDENTIAL_RESTRICTED + self-lockout guard
-        r_conf = await client.patch(
-            f"/api/v1/workspaces/{ws_team_a_id}",
-            headers={"Authorization": f"Bearer {lead_a_tok}"},
-            json={"visibility_mode": "CONFIDENTIAL_RESTRICTED"},
-        )
-        assert r_conf.status_code == 200
-        assert r_conf.json()["visibility_mode"] == "CONFIDENTIAL_RESTRICTED"
-        assert auth_svc.evaluator.resolve_workspace_access(lead_a, ws_team_a_id) is not None
-        assert auth_svc.evaluator.resolve_workspace_access(teammate_a, ws_team_a_id) is None
-        assert auth_svc.evaluator.resolve_workspace_access(bu_dir, ws_team_a_id) is None
+            assert r_conf.status_code == 200
+            assert r_conf.json()["visibility_mode"] == "CONFIDENTIAL_RESTRICTED"
+            assert auth_svc.evaluator.resolve_workspace_access(lead_a, ws_team_a_id) is not None
+            assert auth_svc.evaluator.resolve_workspace_access(teammate_a, ws_team_a_id) is None
+            assert auth_svc.evaluator.resolve_workspace_access(bu_dir, ws_team_a_id) is None
+    finally:
+        for u in (lead_a, teammate_a, lead_b, bu_dir):
+            auth_svc._users_by_id.pop(u.id, None)
+            auth_svc._users_by_email.pop(u.email.lower(), None)
 
 
 def test_ontology_3_workspace_confidential_and_private_isolation() -> None:

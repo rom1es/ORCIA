@@ -219,7 +219,7 @@ def run_stage_budget(env_info: ToolchainEnv) -> int:
     rc_e, msg_e = _run_raw_budget_suite(
         env_info,
         suite_key="evals_security_contract",
-        targets=["tests/evals", "tests/security", "tests/contract"],
+        targets=["tests/evals", "tests/security", "tests/contract", "tests/conformance"],
         extra_args=["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz and not perf"],
         check_slow_tests=False,
         config=config,
