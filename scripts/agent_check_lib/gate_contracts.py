@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 
+from scripts.agent_check_lib.changes import normalize_rel_posix_path
 from scripts.agent_check_lib.runner_exec import CommandResult
 
 SPINE_SCRIPT_REL = "scripts/lint_spine.py"
@@ -11,7 +12,7 @@ SPINE_WORKSPACE_REL = "docs/planning-artifacts/architecture/architecture-ORCIA-2
 
 
 def _norm_rel(path_str: str) -> str:
-    return path_str.replace("\\", "/").lstrip("./")
+    return normalize_rel_posix_path(path_str)
 
 
 def should_trigger_site_check(touched_files: list[str]) -> bool:

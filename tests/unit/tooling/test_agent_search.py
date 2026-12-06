@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+from scripts.agent_search import main as search_main
 from scripts.agent_search import search_repo
 
 
@@ -49,3 +51,32 @@ def test_agent_search_skips_runtime_build_and_audit_noise_dirs(tmp_path: Path) -
         == []
     )
     assert search_repo(pattern="ROUTER_TOKEN", root=tmp_path, paths=[".orcia-run"]) == []
+
+
+def test_agent_search_cli_supports_positional_and_flag_patterns(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    target = tmp_path / "src" / "sample.py"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("MARKER_ALPHA = 1\nMARKER_BETA = 2\n", encoding="utf-8")
+
+    assert search_main(["MARKER_", "--root", str(tmp_path)]) == 0
+    pos_out = capsys.readouterr().out
+
+    assert search_main(["--pattern", "MARKER_", "--root", str(tmp_path)]) == 0
+    flag_out = capsys.readouterr().out
+    assert pos_out == flag_out
+    assert "src/sample.py:1:MARKER_ALPHA = 1" in pos_out
+
+    assert search_main(["MARKER_", "--pattern", "MARKER_", "--root", str(tmp_path)]) == 0
+    assert capsys.readouterr().out == flag_out
+
+    with pytest.raises(SystemExit) as missing_exc:
+        search_main(["--root", str(tmp_path)])
+    assert missing_exc.value.code != 0
+    assert "required" in capsys.readouterr().err
+
+    with pytest.raises(SystemExit) as conflict_exc:
+        search_main(["MARKER_", "--pattern", "OTHER", "--root", str(tmp_path)])
+    assert conflict_exc.value.code != 0
+    assert "conflicting" in capsys.readouterr().err

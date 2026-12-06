@@ -13,6 +13,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from scripts.agent_check_lib.changes import normalize_rel_posix_path  # noqa: E402
 from scripts.agent_check_lib.guardrails_config import load_guardrails_config  # noqa: E402
 
 _KNOWN_PREFIXES = (
@@ -75,8 +76,9 @@ def expand_braces(pattern: str) -> list[str]:
 
 def _normalize_candidate(raw: str) -> str | None:
     token = _LINE_SUFFIX_RE.sub("", raw.strip().strip("'\"()[]"))
-    if token.startswith("./"):
-        token = token[2:]
+    if not token or token.startswith(("/", "\\")):
+        return None
+    token = normalize_rel_posix_path(token)
     if not token or any(ch in token for ch in (" ", "\t", "=", "<", ">", "|", ";")):
         return None
     if token.startswith(("/", "http://", "https://", "file://", "mailto:", "$", "~", "@", "-")):
@@ -133,8 +135,8 @@ def load_impact_json(impact_path: Path) -> set[str]:
             val = item.get("file") or item.get("path")
         else:
             val = None
-        if isinstance(val, str) and val.strip():
-            paths.add(val.strip().lstrip("./"))
+        if isinstance(val, str) and (norm := normalize_rel_posix_path(val)):
+            paths.add(norm)
     return paths
 
 
@@ -171,7 +173,7 @@ def evaluate_story_scope(
             merged.update(load_impact_json(impact_json))
         except (OSError, json.JSONDecodeError, ValueError) as exc:
             return _verdict(False, len(merged), missing, f"Invalid --impact-json: {exc}")
-    merged.update(x.strip().lstrip("./") for x in (impact_files or []) if x.strip())
+    merged.update(norm for x in (impact_files or []) if (norm := normalize_rel_posix_path(x)))
 
     est, clean_reason = len(merged), reason.strip()
     if missing:

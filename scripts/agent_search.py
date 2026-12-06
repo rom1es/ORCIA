@@ -161,15 +161,35 @@ def search_repo(
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entrypoint for bounded repo search."""
     parser = argparse.ArgumentParser(prog="agent_search.py")
-    parser.add_argument("--pattern", required=True, help="Regex (or literal with --fixed-strings).")
+    parser.add_argument(
+        "pattern_pos",
+        nargs="?",
+        default=None,
+        help="Regex (or literal with --fixed-strings).",
+    )
+    parser.add_argument(
+        "--pattern",
+        dest="pattern_flag",
+        default=None,
+        help="Regex (or literal with --fixed-strings).",
+    )
     parser.add_argument("--root", type=Path, default=Path.cwd(), help="Repository root.")
     parser.add_argument("--path", nargs="*", default=None, help="Optional relative subpath(s).")
     parser.add_argument("--max-lines", type=int, default=DEFAULT_MAX_LINES)
     parser.add_argument("--max-cols", type=int, default=DEFAULT_MAX_COLS)
     parser.add_argument("--fixed-strings", action="store_true")
     args = parser.parse_args(list(argv) if argv is not None else None)
+    if (
+        args.pattern_pos is not None
+        and args.pattern_flag is not None
+        and args.pattern_pos != args.pattern_flag
+    ):
+        parser.error("conflicting patterns provided as positional argument and --pattern")
+    pattern = args.pattern_flag if args.pattern_flag is not None else args.pattern_pos
+    if pattern is None:
+        parser.error("a search pattern is required (positional or --pattern)")
     if hits := search_repo(
-        pattern=args.pattern,
+        pattern=pattern,
         root=args.root,
         paths=args.path,
         max_lines=args.max_lines,

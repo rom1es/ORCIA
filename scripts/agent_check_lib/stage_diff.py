@@ -9,9 +9,15 @@ from collections.abc import Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
+from scripts.agent_check_lib.changes import normalize_rel_posix_path
 from scripts.agent_check_lib.guardrails_config import load_guardrails_config
 
 _GLOB_CHARS = ("*", "?", "[")
+PLANNING_ARTIFACT_EXCLUDES: tuple[str, ...] = (
+    "docs/implementation-artifacts/bmad/**/tickets/*-plan.md",
+    "docs/implementation-artifacts/bmad/**/tickets/*-claims.md",
+    "docs/implementation-artifacts/tech-lead-reports/**",
+)
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,8 +58,8 @@ def build_exclude_pathspecs(excludes: Iterable[str]) -> list[str]:
     specs: list[str] = [":(top,exclude).agent_check"]
     seen: set[str] = set(specs)
     for raw in excludes:
-        cleaned = raw.strip().lstrip("./")
-        if not cleaned:
+        cleaned = normalize_rel_posix_path(raw)
+        if not cleaned or cleaned == ".":
             continue
         if any(ch in cleaned for ch in _GLOB_CHARS):
             spec = f":(top,glob,exclude){cleaned}"
@@ -89,11 +95,17 @@ def stage_filtered_diff(
     base_rev: str,
     out_path: Path | None = None,
     config_path: Path | None = None,
+    include_planning_artifacts: bool = False,
 ) -> StageDiffResult:
     """Write a filtered unified diff since `base_rev` under `.agent_check/tmp/`."""
     resolved_root = repo_root.resolve()
     base_sha = _resolve_base_commit(resolved_root, base_rev)
     cfg = load_guardrails_config(resolved_root, config_path=config_path)
+    effective_excludes = (
+        cfg.diff_excludes
+        if include_planning_artifacts
+        else (*cfg.diff_excludes, *PLANNING_ARTIFACT_EXCLUDES)
+    )
 
     if out_path is None:
         target_path = resolved_root / ".agent_check" / "tmp" / f"diff-{base_sha[:12]}.diff"
@@ -101,7 +113,7 @@ def stage_filtered_diff(
         target_path = out_path if out_path.is_absolute() else (resolved_root / out_path)
     target_path.parent.mkdir(parents=True, exist_ok=True)
 
-    pathspecs = build_exclude_pathspecs(cfg.diff_excludes)
+    pathspecs = build_exclude_pathspecs(effective_excludes)
     diff_proc = _run_git(resolved_root, ["diff", base_sha, "--", ".", *pathspecs])
     if diff_proc.returncode != 0:
         msg = diff_proc.stderr.strip() or f"git diff failed (exit {diff_proc.returncode})"
@@ -141,7 +153,7 @@ def stage_filtered_diff(
     return StageDiffResult(
         out_path=target_path.resolve(),
         base_sha=base_sha,
-        excludes=cfg.diff_excludes,
+        excludes=effective_excludes,
         untracked_files=tuple(untracked),
         byte_size=len(encoded),
     )
@@ -178,6 +190,11 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Optional explicit guardrails TOML config path.",
     )
+    parser.add_argument(
+        "--include-planning-artifacts",
+        action="store_true",
+        help="Include BMAD plan/claims docs and Tech Lead Reports in the staged diff.",
+    )
     args = parser.parse_args(argv)
     try:
         result = stage_filtered_diff(
@@ -185,6 +202,7 @@ def main(argv: list[str] | None = None) -> int:
             base_rev=args.base,
             out_path=args.out,
             config_path=args.config,
+            include_planning_artifacts=bool(args.include_planning_artifacts),
         )
     except (ValueError, FileNotFoundError, OSError) as exc:
         print(f"FAIL [stage-diff]: {exc}", file=sys.stderr)
