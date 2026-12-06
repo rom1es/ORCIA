@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import stat
 import subprocess
 import sys
@@ -176,3 +177,160 @@ def test_worktree_venv_shadows_main_site_packages_and_preserves_custom_venv(
     assert res2.returncode == 0
     assert "warn: skipping existing non-worktree-proxy" in res2.stderr
     assert (wt2 / ".venv" / "bin" / "custom-marker").read_text(encoding="utf-8") == "keep\n"
+
+
+def _write_fake_pnpm(bin_dir: Path, log_file: Path, *, exit_code: int = 0) -> None:
+    bin_dir.mkdir(parents=True, exist_ok=True)
+    pnpm_bin = bin_dir / "pnpm"
+    pnpm_bin.write_text(
+        "#!/bin/sh\n"
+        f'printf "%s\\n" "$PWD|$*" >> "{log_file}"\n'
+        f"if [ {exit_code} -ne 0 ]; then\n"
+        f"  exit {exit_code}\n"
+        "fi\n"
+        "mkdir -p node_modules\n"
+        ": > node_modules/.ok\n",
+        encoding="utf-8",
+    )
+    pnpm_bin.chmod(0o755)
+
+
+def _seed_js_manifest(repo: Path, *, include_lockfile: bool = True) -> None:
+    gitignore = repo / ".gitignore"
+    gitignore.write_text(
+        gitignore.read_text(encoding="utf-8") + "node_modules/\n", encoding="utf-8"
+    )
+    (repo / "package.json").write_text(
+        '{"name": "orcia-test", "private": true}\n', encoding="utf-8"
+    )
+    if include_lockfile:
+        (repo / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n", encoding="utf-8")
+    _git(repo, "add", ".")
+    _git(repo, "commit", "-q", "-m", "add js manifest")
+
+
+def test_worktree_node_modules_offline_bootstrap_isolation_and_idempotency(tmp_path: Path) -> None:
+    main = _seed_main_repo(tmp_path, with_user_override=False)
+    _seed_js_manifest(main, include_lockfile=True)
+
+    wt = tmp_path / "wt-js"
+    _git(main, "worktree", "add", "-q", "-b", "feat-js", str(wt))
+
+    fake_bin = tmp_path / "fake-bin"
+    log_file = tmp_path / "pnpm.log"
+    _write_fake_pnpm(fake_bin, log_file, exit_code=0)
+    env = {**os.environ, "PATH": f"{fake_bin}{os.pathsep}{os.environ.get('PATH', '')}"}
+
+    res1 = subprocess.run(
+        ["bash", str(INIT_SCRIPT)], cwd=wt, env=env, capture_output=True, text=True
+    )
+    assert res1.returncode == 0, res1.stderr
+    assert (wt / "node_modules" / ".ok").is_file()
+    assert not (main / "node_modules").exists()
+
+    res2 = subprocess.run(
+        ["bash", str(INIT_SCRIPT)], cwd=wt, env=env, capture_output=True, text=True
+    )
+    assert res2.returncode == 0, res2.stderr
+    calls = log_file.read_text(encoding="utf-8").splitlines()
+    assert calls == [f"{wt.resolve()}|install --frozen-lockfile --offline"]
+
+    wt_symlink = tmp_path / "wt-js-symlink"
+    _git(main, "worktree", "add", "-q", "-b", "feat-js-sym", str(wt_symlink))
+    (wt_symlink / "node_modules").symlink_to(tmp_path / "external-nm")
+    res_sym = subprocess.run(
+        ["bash", str(INIT_SCRIPT)], cwd=wt_symlink, env=env, capture_output=True, text=True
+    )
+    assert res_sym.returncode == 0, res_sym.stderr
+    assert len(log_file.read_text(encoding="utf-8").splitlines()) == 1
+
+
+def test_worktree_node_modules_offline_failure_is_non_fatal(tmp_path: Path) -> None:
+    main = _seed_main_repo(tmp_path, with_user_override=False)
+    _seed_js_manifest(main, include_lockfile=True)
+    wt = tmp_path / "wt-js-fail"
+    _git(main, "worktree", "add", "-q", "-b", "feat-js-fail", str(wt))
+
+    fake_bin = tmp_path / "fake-bin"
+    log_file = tmp_path / "pnpm-fail.log"
+    _write_fake_pnpm(fake_bin, log_file, exit_code=1)
+    env = {**os.environ, "PATH": f"{fake_bin}{os.pathsep}{os.environ.get('PATH', '')}"}
+
+    res = subprocess.run(
+        ["bash", str(INIT_SCRIPT)], cwd=wt, env=env, capture_output=True, text=True
+    )
+    assert res.returncode == 0
+    assert "warn: offline pnpm install failed; continuing without node_modules" in res.stderr
+    assert (wt / ".venv" / ".orcia-worktree-venv").is_file()
+    assert (wt / ".secrets.baseline").is_symlink()
+
+
+def test_worktree_node_modules_skips_when_pnpm_or_lockfile_missing(tmp_path: Path) -> None:
+    main = _seed_main_repo(tmp_path, with_user_override=False)
+    _seed_js_manifest(main, include_lockfile=True)
+    wt_no_pnpm = tmp_path / "wt-no-pnpm"
+    _git(main, "worktree", "add", "-q", "-b", "feat-no-pnpm", str(wt_no_pnpm))
+
+    no_pnpm_bin = tmp_path / "no-pnpm-bin"
+    no_pnpm_bin.mkdir()
+    for tool in (
+        "git",
+        "dirname",
+        "basename",
+        "mkdir",
+        "ln",
+        "chmod",
+        "rm",
+        "cat",
+        "sh",
+        "python3",
+    ):
+        resolved = shutil.which(tool)
+        if resolved:
+            (no_pnpm_bin / tool).symlink_to(resolved)
+
+    env_no_pnpm = {k: v for k, v in os.environ.items() if k != "PATH"}
+    env_no_pnpm["PATH"] = str(no_pnpm_bin)
+    bash_bin = shutil.which("bash") or "bash"
+    res_missing_pnpm = subprocess.run(
+        [bash_bin, str(INIT_SCRIPT)],
+        cwd=wt_no_pnpm,
+        env=env_no_pnpm,
+        capture_output=True,
+        text=True,
+    )
+    assert res_missing_pnpm.returncode == 0, res_missing_pnpm.stderr
+    assert "warn: pnpm not found; skipping node_modules bootstrap" in res_missing_pnpm.stderr
+
+    main_nolock = _seed_main_repo(tmp_path / "nolock-root", with_user_override=False)
+    _seed_js_manifest(main_nolock, include_lockfile=False)
+    wt_nolock = tmp_path / "wt-nolock"
+    _git(main_nolock, "worktree", "add", "-q", "-b", "feat-nolock", str(wt_nolock))
+
+    fake_bin = tmp_path / "fake-bin"
+    log_file = tmp_path / "pnpm-nolock.log"
+    _write_fake_pnpm(fake_bin, log_file, exit_code=0)
+    env_fake = {**os.environ, "PATH": f"{fake_bin}{os.pathsep}{os.environ.get('PATH', '')}"}
+    res_nolock = subprocess.run(
+        ["bash", str(INIT_SCRIPT)], cwd=wt_nolock, env=env_fake, capture_output=True, text=True
+    )
+    assert res_nolock.returncode == 0, res_nolock.stderr
+    assert not log_file.exists()
+    assert "pnpm" not in res_nolock.stderr
+
+
+def test_main_checkout_skips_node_modules_bootstrap(tmp_path: Path) -> None:
+    main = _seed_main_repo(tmp_path / "main-js", with_user_override=False)
+    _seed_js_manifest(main, include_lockfile=True)
+
+    fake_bin = tmp_path / "fake-bin"
+    log_file = tmp_path / "pnpm-main.log"
+    _write_fake_pnpm(fake_bin, log_file, exit_code=0)
+    env = {**os.environ, "PATH": f"{fake_bin}{os.pathsep}{os.environ.get('PATH', '')}"}
+
+    res = subprocess.run(
+        ["bash", str(INIT_SCRIPT)], cwd=main, env=env, capture_output=True, text=True
+    )
+    assert res.returncode == 0, res.stderr
+    assert not log_file.exists()
+    assert not (main / "node_modules").exists()

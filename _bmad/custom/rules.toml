@@ -19,8 +19,9 @@ surface = "workflow"
 [rules.workflow]
 persistent_facts = [
   "file:{project-root}/docs/agent-playbooks/GOVERNANCE-SSOT.md",
-  "Use .venv/bin/* for all Python tools (R-CORE-01); never invoke rg or chain commands with && (R-CORE-12).",
+  "Use .venv/bin/* for all Python tools (R-CORE-01); never invoke raw grep -rn/rg or chain commands with &&, and prefer `.venv/bin/python scripts/agent_check.py static` over manual ruff/mypy loops (R-CORE-12).",
   "Q-07 Local Code-Intel Only: No GitNexus MCP. Use local 0-token scripts (`scripts/scout_pack.py`, `scripts/agent_check.py impact`, `scripts/agent_search.py`).",
+  "Q-08 & Worktree CWD Safety (R-CORE-13): Cap handoff plans at <= 1,300 tokens, rotate before execution on heavy ad-hoc planning (> 40-50k tokens) or post-merge housekeeping, and never delete the active PWD worktree without explicitly warning the operator to rotate sessions immediately.",
   "Set DEBUG_PRINT_LIMIT=1000 on Vitest/RTL commands. Never poll manage_task in a loop; use run_command WaitMsBeforeAsync=10000 with NotificationTimeoutSeconds>=120 (or >=60000 ms where supported).",
   "R-ROUTE-03 Escalation: design/contract/spec ambiguity routes to Model=\"pro\" (TypeName=\"research\") docs-only diagnosis (zero code edits, zero run_command); code/runtime/env blockers HALT to human/parent with 3-point diagnostic.",
 ]
@@ -33,8 +34,9 @@ surface = "agent"
 [rules.agent]
 persistent_facts = [
   "file:{project-root}/docs/agent-playbooks/GOVERNANCE-SSOT.md",
-  "Use .venv/bin/* for all Python tools (R-CORE-01); never invoke rg or chain commands with && (R-CORE-12).",
+  "Use .venv/bin/* for all Python tools (R-CORE-01); never invoke raw grep -rn/rg or chain commands with &&, and prefer `.venv/bin/python scripts/agent_check.py static` over manual ruff/mypy loops (R-CORE-12).",
   "Q-07 Local Code-Intel Only: No GitNexus MCP. Use local 0-token scripts (`scripts/scout_pack.py`, `scripts/agent_check.py impact`, `scripts/agent_search.py`).",
+  "Q-08 & Worktree CWD Safety (R-CORE-13): Cap handoff plans at <= 1,300 tokens, rotate before execution on heavy ad-hoc planning (> 40-50k tokens) or post-merge housekeeping, and never delete the active PWD worktree without explicitly warning the operator to rotate sessions immediately.",
   "Set DEBUG_PRINT_LIMIT=1000 on Vitest/RTL commands. Never poll manage_task in a loop; use run_command WaitMsBeforeAsync=10000 with NotificationTimeoutSeconds>=120 (or >=60000 ms where supported).",
   "R-ROUTE-03 Escalation: design/contract/spec ambiguity routes to Model=\"pro\" (TypeName=\"research\") docs-only diagnosis (zero code edits, zero run_command); code/runtime/env blockers HALT to human/parent with 3-point diagnostic.",
 ]

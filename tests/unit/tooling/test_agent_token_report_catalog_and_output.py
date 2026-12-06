@@ -183,3 +183,70 @@ def test_unrecognized_models_are_flagged_explicitly_in_json_and_markdown(
     )
     assert expected_warn in md
     assert "| `my-private-model-v1` | `unknown` |" in md
+
+
+def _planner_with_cmd(
+    model: str, fresh: int, cached: int, tool_name: str, cmd: str, *, key: str = "CommandLine"
+) -> dict[str, object]:
+    return {
+        "type": "PLANNER_RESPONSE",
+        "model": model,
+        "input_tokens": fresh,
+        "cache_read_tokens": cached,
+        "output_tokens": 50,
+        "tool_calls": [{"name": tool_name, "arguments": {key: cmd}}],
+    }
+
+
+def test_kv_cache_cliff_and_shell_hygiene_telemetry_in_json_and_markdown(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tdir = tmp_path / "brain"
+    _write_jsonl(
+        tdir / "conv-hygiene" / "transcript.jsonl",
+        [
+            # Turn 1 cold start (>= 50k fresh, 0% cached): MUST NOT count as cliff
+            _planner("gemini-4-neon-high", fresh=80_000, cached=0, out=100),
+            # Turn 2 warm enough (hit rate == 0.20 exactly): MUST NOT count as cliff
+            _planner("gemini-4-neon-high", fresh=50_000, cached=12_500, out=100),
+            # Turn 3 fresh < 50_000: MUST NOT count as cliff
+            _planner("gemini-4-neon-high", fresh=49_999, cached=0, out=100),
+            # Turn 4 cliff (fresh >= 50_000, hit rate < 0.20) + && chain + raw grep
+            _planner_with_cmd(
+                "gemini-4-neon-high", 60_000, 5_000, "run_command", "pytest -q && ruff check"
+            ),
+            # Turn 5 cliff + raw grep -rn and chained ; rg
+            _planner_with_cmd("gemini-4-neon-high", 50_000, 0, "bash", "grep -rn foo scripts/"),
+            _planner_with_cmd("gemini-4-neon-high", 1_000, 5_000, "shell", "echo ok; rg bar app/"),
+            _planner_with_cmd(
+                "gemini-4-neon-high", 1_000, 5_000, "bash", "egrep -n pat x.py", key="command"
+            ),
+            _planner_with_cmd(
+                "gemini-4-neon-high", 1_000, 5_000, "bash", "fgrep -n pat x.py", key="command"
+            ),
+            _planner_with_cmd(
+                "gemini-4-neon-high", 1_000, 5_000, "run_command", "echo ok && grep foo bar"
+            ),
+            # Negative shell hygiene cases: agent_search.py and piped grep must NOT trigger
+            _planner_with_cmd(
+                "gemini-4-neon-high",
+                1_000,
+                5_000,
+                "run_command",
+                ".venv/bin/python scripts/agent_search.py pattern",
+            ),
+            _planner_with_cmd(
+                "gemini-4-neon-high", 1_000, 5_000, "run_command", "pytest -q | grep FAILED"
+            ),
+        ],
+    )
+
+    assert report_main(["--transcripts-dir", str(tdir), "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["kv_cache_cliff_count"] == 2
+    assert data["shell_and_chain_count"] == 2
+    assert data["raw_grep_or_rg_count"] == 5
+
+    assert report_main(["--transcripts-dir", str(tdir), "--format", "markdown"]) == 0
+    md = capsys.readouterr().out
+    assert "- Session Hygiene: KV-Cache cliffs `2`, `&&` chains `2`, raw `grep`/`rg` `5`" in md

@@ -193,6 +193,9 @@ def aggregate_reports(
         "duplicate_read_rate": round(dupes / reads, 4) if reads else 0.0,
         "generated_full_read_count": sum(s.generated_full_read_count for s in stats_list),
         "r_read_02_full_read_count": sum(s.r_read_02_full_read_count for s in stats_list),
+        "kv_cache_cliff_count": sum(s.kv_cache_cliff_count for s in stats_list),
+        "shell_and_chain_count": sum(s.shell_and_chain_count for s in stats_list),
+        "raw_grep_or_rg_count": sum(s.raw_grep_or_rg_count for s in stats_list),
         "model_breakdown": model_breakdown,
         "activity_breakdown": act_breakdown,
     }
@@ -229,6 +232,9 @@ def format_markdown(r: dict[str, Any]) -> str:
         f"- Read Discipline: Duplicate `read_file` `{rate}` (`{dupes}`), "
         f"`generated/` full reads `{r['generated_full_read_count']}`, "
         f"`R-READ-02` full reads `{r['r_read_02_full_read_count']}`",
+        f"- Session Hygiene: KV-Cache cliffs `{r.get('kv_cache_cliff_count', 0)}`, "
+        f"`&&` chains `{r.get('shell_and_chain_count', 0)}`, "
+        f"raw `grep`/`rg` `{r.get('raw_grep_or_rg_count', 0)}`",
     ]
     unrecognized = r.get("unrecognized_models") or []
     if unrecognized:

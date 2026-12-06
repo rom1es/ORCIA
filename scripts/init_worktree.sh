@@ -126,8 +126,23 @@ SHIM
   done
 }
 
+setup_worktree_node_modules() {
+  [[ -f "$ROOT/package.json" && -f "$ROOT/pnpm-lock.yaml" ]] || return 0
+  if [[ -e "$ROOT/node_modules" || -L "$ROOT/node_modules" ]]; then
+    return 0
+  fi
+  if ! command -v pnpm >/dev/null 2>&1; then
+    echo "warn: pnpm not found; skipping node_modules bootstrap" >&2
+    return 0
+  fi
+  if ! (cd "$ROOT" && pnpm install --frozen-lockfile --offline); then
+    echo "warn: offline pnpm install failed; continuing without node_modules" >&2
+  fi
+}
+
 # Worktree mode (read-only wrt MAIN_ROOT)
 setup_worktree_venv
+setup_worktree_node_modules
 [[ -e "$MAIN_ROOT/.secrets.baseline" ]] && link_safe "$MAIN_ROOT/.secrets.baseline" "$ROOT/.secrets.baseline"
 
 # Optional: symlink untracked personal *.user.toml overrides if absent in worktree

@@ -26,6 +26,10 @@ R_READ_02_PATH_RE = re.compile(
     r"capabilities\.yaml$)"
 )
 PARENT_SENDER_RE = re.compile(r"\bsender=([0-9a-fA-F-]{8,})(?=\s|$)")
+KV_CLIFF_FRESH_MIN = 50_000
+KV_CLIFF_MAX_HIT_RATE = 0.20
+SHELL_AND_CHAIN_RE = re.compile(r"\s&&\s")
+RAW_GREP_RG_RE = re.compile(r"(?:^|[;&]\s*)(?:(?:e|f)?grep\b|rg\b)")
 WRITE_TOOLS = frozenset(
     (
         "write_file",
@@ -67,6 +71,9 @@ class ConversationStats:
     duplicate_read_file_calls: int = 0
     generated_full_read_count: int = 0
     r_read_02_full_read_count: int = 0
+    kv_cache_cliff_count: int = 0
+    shell_and_chain_count: int = 0
+    raw_grep_or_rg_count: int = 0
     activity_turns: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     activity_input_tokens: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     model_turns: dict[str, int] = field(default_factory=lambda: defaultdict(int))
@@ -285,6 +292,12 @@ def analyze_transcript(jsonl_path: Path) -> ConversationStats:
             continue
         stats.turns += 1
         fresh, cached, output = extract_tokens(rec)
+        if (
+            stats.turns > 1
+            and fresh >= KV_CLIFF_FRESH_MIN
+            and cached / (fresh + cached) < KV_CLIFF_MAX_HIT_RATE
+        ):
+            stats.kv_cache_cliff_count += 1
         stats.fresh_input_tokens += fresh
         stats.cached_input_tokens += cached
         stats.output_tokens += output
@@ -296,7 +309,14 @@ def analyze_transcript(jsonl_path: Path) -> ConversationStats:
         turn_acts: set[str] = set()
         for name, args in extract_tool_calls(rec):
             turn_acts.add(_classify_call(name, args))
-            if name.lower() in READ_TOOLS:
+            low_name = name.lower()
+            if low_name in {"run_command", "bash", "shell"}:
+                cmd = str(_first_val(args, "CommandLine", "command") or "")
+                if SHELL_AND_CHAIN_RE.search(cmd):
+                    stats.shell_and_chain_count += 1
+                if RAW_GREP_RG_RE.search(cmd):
+                    stats.raw_grep_or_rg_count += 1
+            if low_name in READ_TOOLS:
                 p, s, e = _read_path_and_range(args)
                 if p:
                     norm_p = p.replace("\\", "/")
