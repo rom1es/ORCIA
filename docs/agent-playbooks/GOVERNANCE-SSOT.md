@@ -29,6 +29,7 @@ Canonical parameter authority for AD-17 quality targets, model routing, review c
 - **Standard-Story `quick` & Epic-Level Batch Review**: Standard stories run `quick` (`flash`) per story and receive a `thorough` epic batch review at the final story (`1..N-1` + final diff).
 - **Workspace-Local Filtered Diff Staging**: Stage `{diff_file}` under `.agent_check/tmp/` via `.venv/bin/python scripts/agent_check.py stage-diff --base <baseline_revision>` (reads `diff_excludes` from `guardrails_config.py` / `_bmad/custom/eng-guardrails.toml` and prints the exact path).
 - **Deterministic Zero-Trust Gate (Every Story)**: `scripts/agent_check.py gate --profile <post-worker|post-fixer|pre-merge>` replaces the retired LLM verifier.
+- **Reviewer Guardrails & Verdict Reuse (`_bmad/custom/`)**: Parent passes a 1-line `post-worker` `.agent_check/gate_verdict.json` verdict plus `{plan_file}` `## Code Map` to non-blind lenses (`quick`, `arch-orcia`, `verification-gap`). Reviewers are inspection-only: never run `agent_check.py static`, `pytest`, `ruff`, or `mypy`, never audit unmodified governance files, and never re-read diff-visible files (`edge-case-hunter` stays blind until Step 5 and emits raw JSON only).
 
 | Review Lens | Tier | Turn Ceiling | Scope |
 | :--- | :--- | :--- | :--- |
@@ -42,6 +43,7 @@ Canonical parameter authority for AD-17 quality targets, model routing, review c
 
 - **`.agent_check/story_intent.md` Ownership**: Authored by the Parent Orchestrator (`< 500` tokens) in Phase 0; strictly **read-only** for `bmad-dev-worker` and `bmad-fixer-worker`.
 - **Deterministic Retry Tracking**: The Parent Orchestrator tracks `max_consecutive_failures = 2` (same root cause, strict priority) and `max_fixer_calls_per_story = 3`. Stateless `bmad-fixer-worker` never self-counts calls or global retries.
+- **Stateless Fixer Only (`_bmad/custom/rules.toml`)**: Never re-engage `bmad-dev-worker` after `step-03` returns for Step 4 `patch` findings or gate repairs; always launch a fresh stateless `bmad-fixer-worker` (`flash`, 1 attempt/call, exact findings, paths, and lines).
 - **Valid Escalation Targets**:
   - **Design / Contract / Spec Ambiguity** -> `bmad-architect-worker` (`pro`, docs-only diagnosis report written under `docs/`).
   - **Code / Runtime / Environment Execution Blockers** -> Human operator / parent planning turn with a 3-point diagnostic (command/error, root cause, attempts/blocker). **Never** assign code edits or `run_command` to a `docs-only` agent.

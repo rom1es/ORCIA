@@ -340,3 +340,58 @@ def test_rules_toml_deduplication_and_non_code_skill_scoping() -> None:
         facts_text = "\n".join(wf.get("persistent_facts", []))
         for forbidden in ("GOVERNANCE-SSOT.md", "DEBUG_PRINT_LIMIT", "R-CORE-01", "Q-07"):
             assert forbidden not in facts_text
+
+
+@pytest.mark.story("ORC-02")
+@pytest.mark.parametrize("skill", ["bmad-build", "bmad-build-auto"])
+def test_bmad_build_stateless_fixer_precedence_and_worker_hygiene(skill: str) -> None:
+    wf = _resolve_skill(skill)["workflow"]
+    assert isinstance(wf, dict)
+    facts_text = "\n".join(wf["persistent_facts"])
+    assert "ORCIA Precedence — Stateless Fixer Only" in facts_text
+    assert "step-04-review.md L87" in facts_text and "step-03-implement.md L31" in facts_text
+    assert all(t in facts_text for t in ("bmad-dev-worker", "bmad-fixer-worker"))
+    assert 'Model="flash"' in facts_text and "1 focused attempt" in facts_text
+    steps_text = "\n".join(wf["activation_steps_append"])
+    assert "gate_verdict.json" in steps_text and "1-line `post-worker` verdict" in steps_text
+    handoff = wf["implementation_handoff"]
+    for tok in (
+        "agent_check.py impact --files",
+        "never full `tests/integration/ -n 4`",
+        "never chain commands with `&&`",
+        "1 `.venv/bin/ruff format`",
+        "changed hunks",
+        "<= 400 L",
+        "no `<= 350 L` golfing",
+    ):
+        assert tok in handoff
+
+
+@pytest.mark.story("ORC-02")
+@pytest.mark.parametrize("skill", ["bmad-build", "bmad-build-auto", "bmad-code-review"])
+def test_bmad_review_lenses_enforce_blind_json_and_diff_scoped_guardrails(skill: str) -> None:
+    wf = _resolve_skill(skill)["workflow"]
+    assert isinstance(wf, dict)
+    lenses = {
+        lens["id"]: lens["instruction"] for lens in [*wf["quick_lenses"], *wf["thorough_lenses"]]
+    }
+    guardrails = (
+        "agent_check.py static",
+        "pytest",
+        "ruff",
+        "mypy",
+        "unmodified governance",
+        "re-read diff-visible",
+    )
+    hunter = lenses["edge-case-hunter"]
+    for tok in ("edge-case-hunter.md", "{claims_file}", "Step 5", "raw JSON array", *guardrails):
+        assert tok in hunter
+    for forbidden in ("Markdown", "{plan_file}", "Code Map", "gate_verdict.json"):
+        assert forbidden not in hunter
+    for lens_id in ("quick", "arch-orcia", "verification-gap"):
+        assert all(
+            tok in lenses[lens_id]
+            for tok in ("## Code Map", "post-worker", "gate_verdict.json", *guardrails)
+        )
+    if lenses["intent-alignment"]:
+        assert all(tok in lenses["intent-alignment"] for tok in guardrails)
