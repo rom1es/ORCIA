@@ -3,7 +3,7 @@ title: 'ORC-01: Fail-closed blind diff, shared path normalizer, agent_search pos
 type: feature
 ticket: '1'
 created: '2026-12-06'
-status: built
+status: done
 baseline_revision: '354d34cdb0c046e2481f205f208c5b2c8d1cd022'  # pragma: allowlist secret
 route: full
 route_source: pinned
