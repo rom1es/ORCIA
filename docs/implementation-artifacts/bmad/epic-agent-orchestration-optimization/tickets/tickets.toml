@@ -1,0 +1,52 @@
+next_id = 3
+
+[[entry]]
+id = 1
+type = "story"
+title = "ORC-01: Fail-closed blind diff, shared path normalizer, agent_search positional arg, and KPI telemetry"
+description = "Exclude plan/claims/TLR artifacts from stage-diff by default (with --include-planning-artifacts opt-out), fix the .lstrip('./') dot-stripping bug across all 6 script sites via a shared helper, add positional pattern support to agent_search.py, and extend token_parser/agent_token_report with peak-context, edit-failure, and reused-worker KPIs."
+verify = ".venv/bin/pytest tests/unit/tooling/test_stage_diff_and_bmad_overrides.py tests/unit/tooling/test_scout_pack.py tests/unit/tooling/test_agent_search.py tests/unit/tooling/test_agent_token_report.py tests/unit/tooling/test_agent_token_report_catalog_and_output.py --no-cov -q and .venv/bin/python scripts/agent_check.py static exit 0."
+covers = ["REQ-01", "REQ-02", "REQ-03", "REQ-04"]
+okrs = ["OKR-1", "OKR-2", "OKR-3", "OKR-4", "OKR-5"]
+invariants = ["INV-2", "INV-4", "INV-5", "INV-6"]
+context = [
+  "scripts/agent_check_lib/changes.py",
+  "scripts/agent_check_lib/stage_diff.py",
+  "scripts/agent_check_lib/gate_contracts.py",
+  "scripts/agent_check_lib/playwright_shards.py",
+  "scripts/agent_check_lib/tier1_risk.py",
+  "scripts/preflight_story_scope.py",
+  "scripts/agent_search.py",
+  "scripts/agent_check_lib/token_parser.py",
+  "scripts/agent_token_report.py",
+]
+after = []
+hitl = false
+risk = "medium"
+refine = false
+plan_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "ORC-02: BMAD v7 stateless-fixer precedence, reviewer guardrails, R-READ-01 diff carve-out, and worker hygiene"
+description = "Add ORCIA Precedence overriding step-04-review.md L87 and step-03-implement.md L31 to mandate stateless bmad-fixer-worker dispatch, align edge-case-hunter JSON output contract, constrain arch-orcia and flash reviewers (passing 1-line post-worker gate verdict, reusing plan Code Map), carve out 400-600 L diff chunks in AGENTS.md R-READ-01 within 4096 B, and tighten worker test-scope/formatting/line-cap rules."
+verify = ".venv/bin/python scripts/lint_agent_governance.py, .venv/bin/python scripts/check_agent_rules.py, and .venv/bin/pytest tests/unit/tooling/test_stage_diff_and_bmad_overrides.py tests/unit/tooling/test_preflight_and_governance_lint.py --no-cov -q exit 0."
+covers = ["REQ-05", "REQ-06", "REQ-07", "REQ-08"]
+okrs = ["OKR-1", "OKR-2", "OKR-3", "OKR-4", "OKR-5"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-6"]
+context = [
+  "docs/agent-playbooks/GOVERNANCE-SSOT.md",
+  "_bmad/custom/rules.toml",
+  "_bmad/custom/bmad-code-review.toml",
+  "AGENTS.md",
+  ".agents/skills/bmad-build/step-04-review.md",
+  ".agents/skills/bmad-build/step-03-implement.md",
+  ".agents/skills/bmad-build/review-prompts/edge-case-hunter.md",
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = false
+plan_checkpoint = true
+done_checkpoint = true
