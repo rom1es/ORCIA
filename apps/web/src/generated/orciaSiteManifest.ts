@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 309,
+    "techLeadReportsCount": 311,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -591,6 +591,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-06-story-opt-06-pg18-dbos-template-and-container-lock-tech-lead-report.md",
       "domain": "Test Infrastructure & CI / PG18 Shared Topology (refactor)",
       "summary": "Pre-template DBOS databases, split optional Redis/SeaweedFS fixtures with lazy boot, scope template clone locks per PG18 socket directory, and unlock CI -n 4 --dist loadfile."
+    },
+    {
+      "date": "2026-12-06",
+      "phaseOrStory": "2",
+      "reportFile": "2026-12-06-story-2-orc-02-bmad-v7-stateless-fixer-precedence-reviewer-guardrails-r-tech-lead-report.md",
+      "domain": "feature",
+      "summary": "Add ORCIA Precedence overriding step-04-review.md L87 and step-03-implement.md L31 to mandate stateless bmad-fixer-worker dispatch, align edge-case-hunter JSON output contract, constrain arch-orcia a…"
     },
     {
       "date": "2026-12-06",
