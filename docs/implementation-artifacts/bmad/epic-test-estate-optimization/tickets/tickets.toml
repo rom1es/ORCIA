@@ -1,0 +1,177 @@
+next_id = 9
+
+[[entry]]
+id = 1
+type = "story"
+title = "OPT-06: Pre-template DBOS database, split Redis/S3 fixtures, and scope per-container PG18 lock"
+description = "Pre-migrate orcia_dbos_template once per PG18 worker, split optional Redis/SeaweedFS fixtures from PG18-only tests, scope template_clone locks per PG18 socket directory, and raise CI PG18 integration from -n 2 to -n 4."
+verify = ".venv/bin/coverage run --parallel-mode --branch -m pytest tests/integration -n 4 --dist loadfile --no-cov -m 'not perf' -q completes in <= 10m with 0 failures and 0 ObjectInUseError."
+covers = ["REQ-01", "REQ-02", "REQ-03"]
+okrs = ["OKR-1"]
+invariants = ["INV-2", "INV-5"]
+context = [
+  "tests/integration/_shared_topology_fixture.py",
+  "tests/integration/conftest.py",
+  ".github/workflows/ci.yml",
+  "docs/testing-strategy.md",
+]
+after = []
+hitl = false
+risk = "high"
+refine = false
+plan_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "OPT-07: Wire CI uv and Playwright caches, reuse single Vite build across 4 shards, and slim e2e-merge-and-check"
+description = "Enable setup-uv and Playwright Chromium caches across CI workflows, compile apps/web/dist once per PR for all 4 E2E shards, and strip redundant installs and duplicate site:check from e2e-merge-and-check."
+verify = ".github/workflows/ci.yml and .github/workflows/e2e.yml compile the Vite SPA once per PR, restore uv/Playwright caches, and pass e2e-merge-and-check without uv sync, pnpm install, or duplicate site:check."
+covers = ["REQ-04", "REQ-05", "REQ-06"]
+okrs = ["OKR-2"]
+invariants = ["INV-2"]
+context = [
+  ".github/workflows/ci.yml",
+  ".github/workflows/e2e.yml",
+  "apps/web/playwright.config.ts",
+  "docs/testing-strategy.md",
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = false
+
+[[entry]]
+id = 3
+type = "story"
+title = "OPT-08: Split pure-Node TS AST audits out of jsdom and replace 5 raw setTimeout sleeps"
+description = "Run pure-Node static/AST audit tests in Vitest node environment without jsdom or vitest.setup.ts to cut @orcia/web setup+env CPU overhead, and replace the 5 raw setTimeout sleeps with deterministic fake timers."
+verify = "pnpm turbo run test -- --coverage passes with 0 raw setTimeout sleeps across TS test files and @orcia/web setup+environment CPU time <= 150s."
+covers = ["REQ-07", "REQ-08", "REQ-09"]
+okrs = ["OKR-3"]
+invariants = ["INV-4"]
+context = [
+  "apps/web/vitest.config.ts",
+  "apps/web/src/__tests__/action-item-32-4-studio-prehydration-guard.test.tsx",
+  "apps/web/src/__tests__/shell-settings-packs-and-activity.test.tsx",
+  "apps/web/src/__tests__/story-23-2-sse-auth-and-error-banner.test.tsx",
+  "packages/api-client/src/__tests__/request-sse.test.ts",
+]
+after = []
+hitl = false
+risk = "low"
+refine = false
+
+[[entry]]
+id = 4
+type = "story"
+title = "OPT-09: Enforce Playwright @mobile tags on PRs, remove 12 allowlisted skips, use API admin bootstrap, and align 90s timeout"
+description = "Tag all 3 mobile Playwright journeys with @mobile so mobile-companion runs them on PRs without desktop specs, delete all 12 e2e_untracked_skip_allowlist entries, bootstrap admins via API in non-Day-0 specs, and remove the 35s CI timeout override."
+verify = "playwright test --list schedules all 3 @mobile tests on PRs, scripts/lint_tests.py passes with e2e_untracked_skip_allowlist empty, and all 4 E2E shards pass with 90000ms timeout."
+covers = ["REQ-10", "REQ-11", "REQ-12"]
+okrs = ["OKR-4", "OKR-2"]
+invariants = ["INV-4"]
+context = [
+  "apps/web/playwright.config.ts",
+  ".github/workflows/e2e.yml",
+  "scripts/lint_tests_ratchet.json",
+  "apps/web/e2e/support/firstAdmin.ts",
+]
+after = [2]
+hitl = false
+risk = "medium"
+refine = false
+
+[[entry]]
+id = 5
+type = "story"
+title = "OPT-10: Migrate remaining 86 create_app() unit callers to seeded_test_app and enforce lint_tests.py ratchet"
+description = "Promote seeded_test_app to tests/conftest.py, migrate the 86 fast-suite files (108 direct create_app() calls) in bounded lots, add a lint_tests.py rule blocking new per-test create_app() calls, and burn down slow_unit_test_allowlist."
+verify = "scripts/lint_tests.py blocks per-test create_app() in tests/unit/, slow_unit_test_allowlist <= 20, serial L1a < 180s, and .venv/bin/python scripts/agent_check.py budget exits 0."
+covers = ["REQ-13", "REQ-14", "REQ-15"]
+okrs = ["OKR-5"]
+invariants = ["INV-1", "INV-4", "INV-6"]
+context = [
+  "tests/conftest.py",
+  "tests/unit/conftest.py",
+  "tests/unit/fakes/test_app_helpers.py",
+  "scripts/lint_tests.py",
+  "scripts/lint_tests_ratchet.json",
+  "scripts/test_budgets.json",
+]
+after = []
+hitl = false
+risk = "medium"
+refine = false
+plan_checkpoint = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "OPT-11: Migrate 3 standalone PG18 container files, clear deprecation warnings, and harden 26_7 Alembic catalog checks"
+description = "Migrate the 3 non-crash standalone PG18 test files (7 container boots) to SharedIntegrationTopology, eliminate remaining wait_for_logs/testcontainers.postgres/alembic deprecation warnings, and add real information_schema/pg_indexes assertions to test_story_26_7."
+verify = "<= 4 standalone container files remain, pytest tests/integration emits 0 wait_for_logs/testcontainers.postgres/alembic path_separator warnings, and test_story_26_7 asserts PG18 catalog state."
+covers = ["REQ-16", "REQ-17", "REQ-18"]
+okrs = ["OKR-1", "OKR-5"]
+invariants = ["INV-2", "INV-5"]
+context = [
+  "tests/integration/api/test_story_26_4a_redis_locks_outbox_ddl_postgres18.py",
+  "tests/integration/db/test_alembic_migrations_core_pg18.py",
+  "tests/integration/db/test_alembic_migrations_governance_pg18.py",
+  "tests/integration/api/test_story_26_7_unified_turn_engine_postgres18.py",
+  "infra/migrations/alembic.ini",
+  "tests/integration/_shared_topology_fixture.py",
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = false
+
+[[entry]]
+id = 7
+type = "story"
+title = "OPT-12: Complete 5 Story 4 unit/security and 1 PG18 consolidations with mutmut proof and auto-apply layer markers"
+description = "Consolidate the remaining 5 unit/security overlap clusters and 1 PG18 overlap with fail-closed scripts/run_mutmut_gate.py proof (0 new survivors), update capabilities.yaml if needed, and auto-apply directory-based pytest layer markers in tests/conftest.py."
+verify = "scripts/run_mutmut_gate.py proves 0 new surviving mutants across all consolidated modules, pytest -m unit/security/contract/eval/integration selects exact expected suites, and pnpm site:check passes."
+covers = ["REQ-19", "REQ-20", "REQ-21"]
+okrs = ["OKR-5"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5", "INV-6"]
+context = [
+  "tests/conftest.py",
+  "tests/security/test_ssrf_policy_matrix.py",
+  "tests/integration/test_e2e_reset_day0_postgres18_and_redis.py",
+  "tests/integration/test_story_24_1_jira_mcp_vsm_postgres18.py",
+  "scripts/run_mutmut_gate.py",
+  "scripts/lint_tests_ratchet.json",
+  "docs/product/capabilities.yaml",
+]
+after = [5, 6]
+hitl = false
+risk = "high"
+refine = false
+plan_checkpoint = true
+
+[[entry]]
+id = 8
+type = "story"
+title = "OPT-13: Burn down 16 Tier-1 ratchets (>= 80%), close SQL/Web/@orcia/api-client blind spots, and wire 3-tier CI governance"
+description = "Lift all 16 ratcheted Tier-1 modules to >= 80% branch coverage, close sql_workspace_patch/redis_event_stream, 6 behavioral 0% @orcia/web files, and @orcia/api-client coverage gaps, and wire budget, split SQL perf invariants, and nightly perf/mutmut CI workflows."
+verify = "TIER1_MODULE_RATCHET_FLOORS is empty and coverage_gate --mode enforce passes at >= 80%; @orcia/api-client >= 75% stmts / 70% fn; CI PR enforces budget + SQL invariants and nightly workflow schedules perf + Tier-1 mutmut >= 75%."
+covers = ["REQ-22", "REQ-23", "REQ-24"]
+okrs = ["OKR-6"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5", "INV-6"]
+context = [
+  "scripts/agent_check_lib/tier1_risk.py",
+  "scripts/agent_check_lib/budgets.py",
+  "packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_workspace_patch.py",
+  "packages/orcia-core/src/orcia_core/agents/_internal/redis_event_stream.py",
+  "packages/api-client/vitest.config.ts",
+  ".github/workflows/ci.yml",
+  "docs/testing-strategy.md",
+]
+after = [2, 3, 5, 7]
+hitl = false
+risk = "high"
+refine = false
+plan_checkpoint = true
+done_checkpoint = true
