@@ -1,5 +1,5 @@
 import { act, fireEvent, screen, waitFor } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   completeFirstBootAdminModal,
   createOrgUnitViaModal,
@@ -12,6 +12,10 @@ import { seedVitestPlatformSetupState } from "./vitest.setup";
 describe("@orcia/web Settings, AI Models, Business Packs, Wizards, and Activity Log", () => {
   beforeEach(() => {
     resetShellTestState();
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
   });
 
   it("initializes entities across /settings tabs and records Outbox audit events visible in /activity", async () => {
@@ -202,7 +206,14 @@ describe("@orcia/web Settings, AI Models, Business Packs, Wizards, and Activity 
     fireEvent.click(await screen.findByTestId("settings-tab-packs"));
     fireEvent.click(await screen.findByTestId("activate-pack-btn-orcia-pack-builder"));
     fireEvent.click(screen.getByTestId("deactivate-pack-btn-orcia-pack-builder"));
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 50)); });
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(50);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
 
     fireEvent.click(screen.getByTestId("topbar-notifications-toggle"));
     expect(screen.getByTestId("notifications-vs-activity-log-box").textContent).toContain("Journal d'Activité");

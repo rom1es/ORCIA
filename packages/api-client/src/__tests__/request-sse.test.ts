@@ -49,6 +49,7 @@ function makeProblemResponse(
 
 describe("createRequestSse & assistantStreaming (@orcia/api-client)", () => {
   afterEach(() => {
+    vi.useRealTimers();
     registerDefaultAccessTokenProvider(null);
     registerDefaultAccessTokenRefreshedHandler(null);
   });
@@ -331,16 +332,24 @@ describe("createRequestSse & assistantStreaming (@orcia/api-client)", () => {
     const requestJson = createRequestJson(clientOptions);
 
     const sseEvents: string[] = [];
-    const pSse = requestSse({
-      path: "/api/v1/events/stream?workspace_id=ws-1",
-      onEvent: (name) => sseEvents.push(name),
-    });
-    const pJson1 = requestJson<{ ok: boolean }>("/api/v1/workspaces");
-    const pJson2 = requestJson<{ ok: boolean }>("/api/v1/org-units");
+    let pSse!: Promise<void>;
+    let pJson1!: Promise<{ ok: boolean }>;
+    let pJson2!: Promise<{ ok: boolean }>;
+    vi.useFakeTimers();
+    try {
+      pSse = requestSse({
+        path: "/api/v1/events/stream?workspace_id=ws-1",
+        onEvent: (name) => sseEvents.push(name),
+      });
+      pJson1 = requestJson<{ ok: boolean }>("/api/v1/workspaces");
+      pJson2 = requestJson<{ ok: boolean }>("/api/v1/org-units");
 
-    // Wait a microtask so all 3 initial requests hit 401 and coalesce onto the single refresh lock
-    await new Promise((r) => setTimeout(r, 10));
-    expect(refreshCount).toBe(1);
+      // Advance fake timers so all 3 initial requests hit 401 and coalesce onto the single refresh lock
+      await vi.advanceTimersByTimeAsync(10);
+      expect(refreshCount).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
 
     resolveRefresh(
       new Response(JSON.stringify({ access_token: "fresh-single-flight-jwt" }), {

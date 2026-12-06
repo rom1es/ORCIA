@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 307,
+    "techLeadReportsCount": 308,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -564,6 +564,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-06",
+      "phaseOrStory": "3",
+      "reportFile": "2026-12-06-story-opt-08-vitest-node-ast-split-and-fake-timers-tech-lead-report.md",
+      "domain": "Test Infrastructure & Frontend Vitest / Node AST Split & Fake Timers (refactor)",
+      "summary": "Split 14 pure-Node audit/unit Vitest files out of jsdom, enable worker reuse with per-file setup isolation, and replace 5 raw setTimeout sleeps with vi.useFakeTimers()."
+    },
     {
       "date": "2026-12-06",
       "phaseOrStory": "2",

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { OrciaRootErrorBoundary } from "../components/OrciaRootErrorBoundary";
@@ -202,6 +202,7 @@ describe("Story 23.2 — Authenticated SSE hooks & 401 vs AI unavailable UX bann
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     cleanup();
     vi.restoreAllMocks();
     resetBackgroundAssistantStreamForTests();
@@ -413,16 +414,23 @@ describe("Story 23.2 — Authenticated SSE hooks & 401 vs AI unavailable UX bann
       });
       globalThis.fetch = guardSpy as unknown as typeof fetch;
       useAuthSessionStore.setState({ isAuthenticated: true, accessToken: "jwt-ws-guard" });
-      render(<WorkspaceEventsProbe workspaceId="ws-23-2-guard" />);
-
-      await waitFor(() => {
+      vi.useFakeTimers();
+      try {
+        await act(async () => {
+          render(<WorkspaceEventsProbe workspaceId="ws-23-2-guard" />);
+          await vi.advanceTimersByTimeAsync(100);
+        });
         expect(guardSpy.mock.calls.length).toBeGreaterThanOrEqual(status === 401 ? 2 : 1);
-      });
-      const countAfterStop = guardSpy.mock.calls.length;
-      await new Promise((r) => setTimeout(r, 80));
-      expect(guardSpy.mock.calls.length).toBe(countAfterStop);
-      expect(screen.getByTestId("ws-sse-connected").textContent).toBe("false");
-      cleanup();
+        const countAfterStop = guardSpy.mock.calls.length;
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(5_000);
+        });
+        expect(guardSpy.mock.calls.length).toBe(countAfterStop);
+        expect(screen.getByTestId("ws-sse-connected").textContent).toBe("false");
+      } finally {
+        vi.useRealTimers();
+        cleanup();
+      }
     }
   });
 
@@ -554,11 +562,18 @@ describe("Story 23.2 — Authenticated SSE hooks & 401 vs AI unavailable UX bann
     expect(abortCount).toBe(0);
 
     // Simulate single-flight refresh updating accessToken while isAuthenticated stays true
-    useAuthSessionStore.getState().setAuthSession({
-      accessToken: "jwt-refreshed-2",
-      isAuthenticated: true,
-    });
-    await new Promise((r) => setTimeout(r, 50));
+    vi.useFakeTimers();
+    try {
+      await act(async () => {
+        useAuthSessionStore.getState().setAuthSession({
+          accessToken: "jwt-refreshed-2",
+          isAuthenticated: true,
+        });
+        await vi.advanceTimersByTimeAsync(50);
+      });
+    } finally {
+      vi.useRealTimers();
+    }
 
     expect(abortCount).toBe(0);
     expect(fetchSpy).toHaveBeenCalledTimes(1);

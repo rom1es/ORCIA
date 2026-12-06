@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
 import { QueryClientProvider } from "@tanstack/react-query";
 import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PlatformSetupProvider } from "../components/platformSetupStore";
 import { WorkflowFiveBlocksCanvas } from "../features/processes/studio/WorkflowFiveBlocksCanvas";
 import { resetPersistedWorkflowsV2 } from "../features/processes/processStudioV2Data";
@@ -29,6 +29,7 @@ describe("ACTION_ITEM-32.4 — Process Studio Pre-Hydration Fallback UUID Guard"
   });
 
   afterEach(() => {
+    vi.useRealTimers();
     cleanup();
     resetAuthSessionStore();
   });
@@ -66,7 +67,14 @@ describe("ACTION_ITEM-32.4 — Process Studio Pre-Hydration Fallback UUID Guard"
       await waitFor(() => {
         expect(screen.getByTestId("workflow-five-blocks-studio-page")).toBeDefined();
       });
-      await new Promise((resolve) => setTimeout(resolve, 30));
+      vi.useFakeTimers();
+      try {
+        await act(async () => {
+          await vi.advanceTimersByTimeAsync(50);
+        });
+      } finally {
+        vi.useRealTimers();
+      }
 
       const calls = getRecordedVitestApiCalls();
       expect(calls.filter((c) => c.path.includes(FORBIDDEN_FALLBACK_UUID))).toEqual([]);
