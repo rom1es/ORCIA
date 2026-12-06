@@ -55,6 +55,14 @@ def detect_changed_files(repo_root: Path) -> list[str]:
     return sorted(seen)
 
 
+def normalize_rel_posix_path(raw: str) -> str:
+    """Normalize a relative path string to POSIX form while preserving leading dots."""
+    norm = raw.strip().replace("\\", "/")
+    while norm.startswith("./") or norm.startswith("/"):
+        norm = norm[2:] if norm.startswith("./") else norm.lstrip("/")
+    return norm
+
+
 def normalize_file_args(repo_root: Path, raw_files: list[str] | None) -> list[str]:
     """Normalize CLI `--files` arguments into sorted repo-relative paths."""
     if not raw_files:
@@ -73,8 +81,9 @@ def normalize_file_args(repo_root: Path, raw_files: list[str] | None) -> list[st
                 except ValueError:
                     rel = trimmed
             else:
-                rel = trimmed.lstrip("./")
-            normalized.add(rel)
+                rel = normalize_rel_posix_path(trimmed)
+            if rel:
+                normalized.add(rel)
     return sorted(normalized)
 
 

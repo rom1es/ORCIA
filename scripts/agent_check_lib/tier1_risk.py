@@ -7,6 +7,8 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from pathlib import Path
 
+from scripts.agent_check_lib.changes import normalize_rel_posix_path
+
 TIER1_TARGET_BRANCH_PERCENT = 80.0
 TIER1_DEFAULT_ENFORCED_DOMAINS: frozenset[str] = frozenset(
     {"auth_iam", "destructive_isolation", "core_worker_packs_rag", "llm_safety"}
@@ -139,7 +141,7 @@ def match_tier1_domain(
 ) -> str | None:
     """Return the Tier-1 domain key matching `path_str`, or `None` if standard risk."""
     specs = TIER1_DOMAIN_SPECS if domain_specs is None else domain_specs
-    normalized = path_str.replace("\\", "/").lstrip("./")
+    normalized = normalize_rel_posix_path(path_str)
     for domain, patterns in specs.items():
         if any(pattern in normalized for pattern in patterns):
             return domain
@@ -213,7 +215,7 @@ def evaluate_tier1_coverage_xml(
         )
 
     touched_norm: frozenset[str] | None = (
-        frozenset(p.replace("\\", "/").lstrip("./") for p in touched_files if p.strip())
+        frozenset(norm for p in touched_files if (norm := normalize_rel_posix_path(p)))
         if touched_files is not None
         else None
     )

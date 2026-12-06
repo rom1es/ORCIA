@@ -593,6 +593,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "summary": "Pre-template DBOS databases, split optional Redis/SeaweedFS fixtures with lazy boot, scope template clone locks per PG18 socket directory, and unlock CI -n 4 --dist loadfile."
     },
     {
+      "date": "2026-12-06",
+      "phaseOrStory": "1",
+      "reportFile": "2026-12-06-story-1-orc-01-fail-closed-blind-diff-shared-path-normalizer-agent-searc-tech-lead-report.md",
+      "domain": "feature",
+      "summary": "Exclude plan/claims/TLR artifacts from stage-diff by default (with --include-planning-artifacts opt-out), fix the .lstrip('./') dot-stripping bug across all 6 script sites via a shared helper, add po…"
+    },
+    {
       "date": "2026-12-05",
       "phaseOrStory": "6",
       "reportFile": "2026-12-05-story-6-purge-demo-reviews-scaffolding-paybuild-101-step-architecture-ga-tech-lead-report.md",

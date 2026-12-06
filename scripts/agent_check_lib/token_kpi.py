@@ -1,0 +1,144 @@
+"""KPI extraction helpers for dev-only `agent_token_report.py` (`ORC-01`)."""
+
+from __future__ import annotations
+
+import re
+from collections.abc import Mapping, Sequence
+from datetime import UTC, datetime
+from typing import Any, Protocol
+
+PARENT_SENDER_RE = re.compile(r"\bsender=([0-9a-fA-F-]{8,})(?=\s|$)")
+CREATED_SUBAGENT_RE = re.compile(r'"conversationId"\s*:\s*"([^"]+)"')
+REUSED_TURN_GAP_SECONDS = 300.0
+
+
+class KpiStatsLike(Protocol):
+    """Minimal stats contract read/updated by `token_kpi` helpers."""
+
+    conv_id: str
+    parent_conv_id: str | None
+    edit_file_failure_count: int
+    parent_message_turns: int
+    has_reused_turn_gap: bool
+    subagent_invocations: dict[str, int]
+
+
+def first_val(mapping: Mapping[str, Any], *keys: str) -> Any:
+    """Return the first non-None value for `keys` in `mapping`."""
+    return next((mapping[k] for k in keys if mapping.get(k) is not None), None)
+
+
+def parse_iso_timestamp(raw: Any) -> datetime | None:
+    """Parse an ISO-8601 timestamp string into a UTC-normalized `datetime`."""
+    if not isinstance(raw, str):
+        return None
+    text = raw.strip()
+    if not text:
+        return None
+    if text.endswith("Z"):
+        text = f"{text[:-1]}+00:00"
+    try:
+        dt = datetime.fromisoformat(text)
+    except ValueError:
+        return None
+    return dt.replace(tzinfo=UTC) if dt.tzinfo is None else dt
+
+
+def extract_record_timestamp(rec: Mapping[str, Any]) -> datetime | None:
+    """Extract and parse a record timestamp from common transcript fields."""
+    return parse_iso_timestamp(first_val(rec, "created_at", "timestamp", "ts", "time"))
+
+
+def extract_parent_from_text(text: str, own_conv_id: str) -> str | None:
+    """Extract `sender=<id>` excluding self and `<id>/task-N` task notifications."""
+    match = PARENT_SENDER_RE.search(text)
+    if not match:
+        return None
+    sender_id = match.group(1)
+    return sender_id if sender_id != own_conv_id else None
+
+
+def is_edit_file_failure(rec: Mapping[str, Any]) -> bool:
+    """Return True for `GENERIC` `ERROR` rows from failed `edit_file` calls."""
+    if rec.get("type") != "GENERIC":
+        return False
+    if str(rec.get("status") or "").upper() != "ERROR":
+        return False
+    msg = f"{rec.get('error') or ''}\n{rec.get('content') or ''}".lower()
+    return "target content not found" in msg or "no edits were applied" in msg
+
+
+def extract_created_subagent_id(rec: Mapping[str, Any]) -> str | None:
+    """Extract spawned subagent `conversationId` from `invoke_subagent` `GENERIC` output."""
+    if rec.get("type") != "GENERIC":
+        return None
+    content = str(rec.get("content") or "")
+    if "Created the following subagent:" not in content:
+        return None
+    match = CREATED_SUBAGENT_RE.search(content)
+    return match.group(1).strip() if match else None
+
+
+def extract_send_message_recipient(
+    tool_name: str,
+    args: Mapping[str, Any],
+    *,
+    own_conv_id: str,
+    parent_conv_id: str | None,
+) -> str | None:
+    """Extract subagent `Recipient` for `send_message` calls, ignoring self and parent."""
+    if tool_name.strip().lower() != "send_message":
+        return None
+    recipient = str(first_val(args, "Recipient", "recipient") or "").strip()
+    if not recipient or recipient in (own_conv_id, parent_conv_id):
+        return None
+    return recipient
+
+
+def record_non_llm_kpi_signals(
+    rec: Mapping[str, Any],
+    stats: KpiStatsLike,
+    last_turn_ts: datetime | None,
+) -> datetime | None:
+    """Update edit-error, spawned-subagent, and turn-gap KPIs from a transcript row."""
+    if is_edit_file_failure(rec):
+        stats.edit_file_failure_count += 1
+    created_sub = extract_created_subagent_id(rec)
+    if created_sub and created_sub != stats.conv_id and created_sub != stats.parent_conv_id:
+        stats.subagent_invocations[created_sub] += 1
+    if stats.parent_conv_id is None:
+        return last_turn_ts
+
+    rec_type = rec.get("type")
+    is_turn_event = False
+    if rec_type == "SYSTEM_MESSAGE":
+        sender_id = extract_parent_from_text(str(rec.get("content") or ""), stats.conv_id)
+        if sender_id == stats.parent_conv_id:
+            stats.parent_message_turns += 1
+            is_turn_event = True
+    elif rec_type == "USER_INPUT":
+        is_turn_event = True
+    if not is_turn_event:
+        return last_turn_ts
+
+    ts = extract_record_timestamp(rec)
+    if ts is None:
+        return last_turn_ts
+    if last_turn_ts is not None and (ts - last_turn_ts).total_seconds() >= REUSED_TURN_GAP_SECONDS:
+        stats.has_reused_turn_gap = True
+    return ts
+
+
+def count_reused_worker_sessions(stats_list: Sequence[KpiStatsLike]) -> int:
+    """Count unique subagent sessions invoked >1 time or resumed after a >=5 min gap."""
+    root_ids = {s.conv_id for s in stats_list if s.parent_conv_id is None}
+    reused: set[str] = set()
+    for stats in stats_list:
+        for sub_id, count in stats.subagent_invocations.items():
+            if count > 1 and sub_id not in root_ids:
+                reused.add(sub_id)
+        if stats.parent_conv_id is not None and (
+            stats.parent_message_turns > 1 or stats.has_reused_turn_gap
+        ):
+            reused.add(stats.conv_id)
+    return len(reused)

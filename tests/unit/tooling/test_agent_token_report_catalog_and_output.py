@@ -12,6 +12,8 @@ from scripts.agent_check_lib.model_catalog import (
     FALLBACK_MODEL_CATALOG,
     load_model_catalog_entries,
 )
+from scripts.agent_check_lib.token_kpi import parse_iso_timestamp
+from scripts.agent_check_lib.token_parser import analyze_transcript
 from scripts.agent_token_report import CostModelConfig, classify_model_tier
 from scripts.agent_token_report import main as report_main
 from scripts.tlr_generator_lib import load_optional_json
@@ -22,14 +24,30 @@ def _write_jsonl(path: Path, records: list[dict[str, object]]) -> None:
     path.write_text("\n".join(json.dumps(r) for r in records) + "\n", encoding="utf-8")
 
 
-def _planner(model: str, fresh: int = 100, cached: int = 200, out: int = 25) -> dict[str, object]:
-    return {
+def _planner(
+    model: str, fresh: int = 100, cached: int = 200, out: int = 25, send_to: tuple[str, ...] = ()
+) -> dict[str, object]:
+    rec: dict[str, object] = {
         "type": "PLANNER_RESPONSE",
         "model": model,
         "input_tokens": fresh,
         "cache_read_tokens": cached,
         "output_tokens": out,
     }
+    if send_to:
+        rec["tool_calls"] = [
+            {"name": "send_message", "arguments": {"Recipient": r}} for r in send_to
+        ]
+    return rec
+
+
+def _created(cid: str) -> dict[str, object]:
+    msg = f'Created the following subagent: {{"conversationId": "{cid}"}}'
+    return {"type": "GENERIC", "content": msg}
+
+
+def _sys(ts: str, sender: str) -> dict[str, object]:
+    return {"type": "SYSTEM_MESSAGE", "created_at": ts, "content": f"sender={sender}"}
 
 
 def test_token_report_skip_writes_stderr_only_and_never_corrupts_output_file(
@@ -250,3 +268,131 @@ def test_kv_cache_cliff_and_shell_hygiene_telemetry_in_json_and_markdown(
     assert report_main(["--transcripts-dir", str(tdir), "--format", "markdown"]) == 0
     md = capsys.readouterr().out
     assert "- Session Hygiene: KV-Cache cliffs `2`, `&&` chains `2`, raw `grep`/`rg` `5`" in md
+
+
+def test_kpi_telemetry_peaks_edit_failures_and_reused_workers_in_json_and_markdown(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tdir = tmp_path / "brain"
+    root_id = "11111111-1111-1111-1111-111111111111"
+    reused_id = "22222222-2222-2222-2222-222222222222"
+    fresh_id = "33333333-3333-3333-3333-333333333333"
+    _write_jsonl(
+        tdir / root_id / ".system_generated" / "logs" / "transcript_full.jsonl",
+        [
+            _planner("gemini-4-neon-high", fresh=10_000, cached=40_000, out=100),
+            _created(reused_id),
+            _created(fresh_id),
+            _planner("gemini-4-neon-high", 20_000, 100_000, 100, send_to=(reused_id,)),
+            _planner("gemini-4-neon-high", fresh=5_000, cached=60_000, out=50),
+        ],
+    )
+    _write_jsonl(
+        tdir / reused_id / ".system_generated" / "logs" / "transcript_full.jsonl",
+        [
+            _sys("2026-12-06T10:00:00Z", root_id),
+            _planner("gemini-4-hydrogen-high", fresh=15_000, cached=70_000, out=80),
+            {"type": "GENERIC", "status": "ERROR", "error": "no edits were applied"},
+            {"type": "GENERIC", "status": "ERROR", "content": "target content not found"},
+            {"type": "GENERIC", "status": "ERROR", "error": "command exited with code 1"},
+            {"type": "GENERIC", "status": "DONE", "content": "target content not found"},
+            _sys("2026-12-06T10:06:00Z", root_id),
+            _planner("gemini-4-hydrogen-high", 5_000, 30_000, 40, send_to=(root_id, root_id)),
+        ],
+    )
+    _write_jsonl(
+        tdir / fresh_id / ".system_generated" / "logs" / "transcript_full.jsonl",
+        [
+            _sys("2026-12-06T10:00:00Z", root_id),
+            _planner("gemini-4-hydrogen-high", fresh=5_000, cached=25_000, out=30),
+            _sys("2026-12-06T10:20:00Z", f"{fresh_id}/task-1"),
+            {"type": "USER_INPUT", "created_at": "2026-12-06T10:04:59Z", "content": "nudge"},
+        ],
+    )
+
+    assert report_main(["--transcripts-dir", str(tdir), "--conv", root_id, "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["root_peak_context_tokens"] == 120_000
+    assert data["max_subagent_peak_context_tokens"] == 85_000
+    assert data["edit_file_failure_count"] == 2
+    assert data["reused_worker_session_count"] == 1
+    peaks = [
+        (p["conv_id"], p["role"], p["peak_context_tokens"]) for p in data["per_conversation_peaks"]
+    ]
+    assert peaks == [
+        (root_id, "root", 120_000),
+        (reused_id, "subagent", 85_000),
+        (fresh_id, "subagent", 30_000),
+    ]
+
+    md_argv = ["--transcripts-dir", str(tdir), "--conv", root_id, "--format", "markdown"]
+    assert report_main(md_argv) == 0
+    md = capsys.readouterr().out
+    assert "- Session Hygiene: KV-Cache cliffs `0`, `&&` chains `0`, raw `grep`/`rg` `0`" in md
+    assert "- Weighted Cost: " in md
+    assert (
+        "- Session KPIs: Root peak `120,000`, Max subagent peak `85,000`, "
+        "`edit_file` failures `2`, reused worker sessions `1`"
+    ) in md
+    assert "#### Per-Conversation Peak Context" in md
+    assert f"| `{reused_id}` | `subagent` | 2 | 85,000 | 2 |" in md
+
+
+def test_kpi_reused_worker_gap_boundary_and_missing_timestamps(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert all(parse_iso_timestamp(v) is None for v in (None, "  ", "not-a-timestamp"))
+    assert parse_iso_timestamp("2026-12-06T10:00:00") == parse_iso_timestamp("2026-12-06T10:00:00Z")
+
+    tdir = tmp_path / "brain"
+    root_id = "aaaa1111-1111-1111-1111-111111111111"
+    sub_id = "bbbb2222-2222-2222-2222-222222222222"
+    _write_jsonl(
+        tdir / sub_id / "transcript.jsonl",
+        [
+            _sys("", root_id),
+            {"type": "USER_INPUT", "created_at": "2026-12-06T10:00:00Z", "content": "start"},
+            {"type": "USER_INPUT", "created_at": "2026-12-06T10:05:00Z", "content": "resume"},
+            _planner("flash", fresh=1_000, cached=2_000, out=10),
+        ],
+    )
+    assert report_main(["--transcripts-dir", str(tdir), "--conv", sub_id, "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    assert data["root_peak_context_tokens"] == 0
+    assert data["max_subagent_peak_context_tokens"] == 3_000
+    assert data["reused_worker_session_count"] == 1
+    assert data["edit_file_failure_count"] == 0
+
+    miss_argv = ["--transcripts-dir", str(tdir), "--conv", "missing", "--format", "json"]
+    assert report_main(miss_argv) == 0
+    empty = json.loads(capsys.readouterr().out)
+    assert empty["root_peak_context_tokens"] == 0
+    assert empty["max_subagent_peak_context_tokens"] == 0
+    assert empty["per_conversation_peaks"] == []
+    assert empty["edit_file_failure_count"] == 0
+    assert empty["reused_worker_session_count"] == 0
+
+
+def test_kpi_reused_worker_isolated_signals(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tdir = tmp_path / "brain"
+    r_a, s_a = "10000000-0000-0000-0000-000000000001", "20000000-0000-0000-0000-000000000002"
+    _write_jsonl(
+        tdir / r_a / "transcript.jsonl", [_created(s_a), _planner("flash", send_to=(s_a,))]
+    )
+    _write_jsonl(tdir / s_a / "transcript.jsonl", [_sys("2026-12-06T10:00:00Z", r_a)])
+    st_a = analyze_transcript(tdir / s_a / "transcript.jsonl")
+    assert (st_a.parent_message_turns, st_a.has_reused_turn_gap) == (1, False)
+    assert report_main(["--transcripts-dir", str(tdir), "--conv", r_a, "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["reused_worker_session_count"] == 1
+
+    r_b, s_b = "30000000-0000-0000-0000-000000000003", "40000000-0000-0000-0000-000000000004"
+    _write_jsonl(
+        tdir / s_b / "transcript.jsonl",
+        [_sys("2026-12-06T10:00:00Z", r_b), _sys("2026-12-06T10:04:00Z", r_b)],
+    )
+    st_b = analyze_transcript(tdir / s_b / "transcript.jsonl")
+    assert (st_b.parent_message_turns, st_b.has_reused_turn_gap) == (2, False)
+    assert report_main(["--transcripts-dir", str(tdir), "--conv", s_b, "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["reused_worker_session_count"] == 1

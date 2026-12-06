@@ -28,6 +28,9 @@ from scripts.agent_check_lib.model_catalog import (  # noqa: E402
     classify_catalog_model,
     load_model_catalog_entries,
 )
+from scripts.agent_check_lib.token_kpi import (  # noqa: E402
+    count_reused_worker_sessions,
+)
 from scripts.agent_check_lib.token_parser import (  # noqa: E402
     TEST_ACTIVITIES,
     ConversationStats,
@@ -172,6 +175,18 @@ def aggregate_reports(
         share = (raw_units / total_weighted_raw) * 100.0 if total_weighted_raw > 0 else 0.0
         model_breakdown[model]["cost_share_pct"] = round(share, 2)
 
+    per_conversation_peaks = [
+        {
+            "conv_id": s.conv_id,
+            "role": "subagent" if s.parent_conv_id is not None else "root",
+            "parent_conv_id": s.parent_conv_id,
+            "turns": s.turns,
+            "peak_context_tokens": s.peak_context_tokens,
+            "edit_file_failure_count": s.edit_file_failure_count,
+        }
+        for s in sorted(stats_list, key=lambda item: (-item.peak_context_tokens, item.conv_id))
+    ]
+
     return {
         "conversations_matched": len(stats_list),
         "root_conversations": len(stats_list) - subagents,
@@ -196,6 +211,15 @@ def aggregate_reports(
         "kv_cache_cliff_count": sum(s.kv_cache_cliff_count for s in stats_list),
         "shell_and_chain_count": sum(s.shell_and_chain_count for s in stats_list),
         "raw_grep_or_rg_count": sum(s.raw_grep_or_rg_count for s in stats_list),
+        "root_peak_context_tokens": max(
+            (s.peak_context_tokens for s in stats_list if s.parent_conv_id is None), default=0
+        ),
+        "max_subagent_peak_context_tokens": max(
+            (s.peak_context_tokens for s in stats_list if s.parent_conv_id is not None), default=0
+        ),
+        "per_conversation_peaks": per_conversation_peaks,
+        "edit_file_failure_count": sum(s.edit_file_failure_count for s in stats_list),
+        "reused_worker_session_count": count_reused_worker_sessions(stats_list),
         "model_breakdown": model_breakdown,
         "activity_breakdown": act_breakdown,
     }
@@ -235,6 +259,10 @@ def format_markdown(r: dict[str, Any]) -> str:
         f"- Session Hygiene: KV-Cache cliffs `{r.get('kv_cache_cliff_count', 0)}`, "
         f"`&&` chains `{r.get('shell_and_chain_count', 0)}`, "
         f"raw `grep`/`rg` `{r.get('raw_grep_or_rg_count', 0)}`",
+        f"- Session KPIs: Root peak `{r.get('root_peak_context_tokens', 0):,}`, "
+        f"Max subagent peak `{r.get('max_subagent_peak_context_tokens', 0):,}`, "
+        f"`edit_file` failures `{r.get('edit_file_failure_count', 0)}`, "
+        f"reused worker sessions `{r.get('reused_worker_session_count', 0)}`",
     ]
     unrecognized = r.get("unrecognized_models") or []
     if unrecognized:
@@ -262,6 +290,22 @@ def format_markdown(r: dict[str, Any]) -> str:
     lines.extend(["", "| Activity | Turns | Input Tokens |", "| :--- | ---: | ---: |"])
     for a, v in r["activity_breakdown"].items():
         lines.append(f"| `{a}` | {v['turns']} | {v['input_tokens']:,} |")
+    peaks = r.get("per_conversation_peaks") or []
+    if peaks:
+        lines.extend(
+            [
+                "",
+                "#### Per-Conversation Peak Context",
+                "",
+                "| Conversation | Role | Turns | Peak Context | `edit_file` Failures |",
+                "| :--- | :--- | ---: | ---: | ---: |",
+            ]
+        )
+        for p in peaks:
+            lines.append(
+                f"| `{p['conv_id']}` | `{p['role']}` | {p['turns']} "
+                f"| {p['peak_context_tokens']:,} | {p.get('edit_file_failure_count', 0)} |"
+            )
     return "\n".join(lines)
 
 

@@ -13,6 +13,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any
 
+from scripts.agent_check_lib.changes import normalize_rel_posix_path
 from scripts.agent_check_lib.env import ToolchainEnv
 from scripts.agent_check_lib.gate_runner import _format_excerpt, _run_subprocess_with_timeout
 from scripts.agent_check_lib.runner_exec import CommandResult
@@ -136,7 +137,7 @@ def partition_specs_deterministically(specs: list[str], shard_count: int) -> lis
 
 def _normalize_spec_rel(raw_file: str, e2e_root_rel: str) -> str:
     clean_root = e2e_root_rel.strip("/")
-    norm = raw_file.replace("\\", "/").lstrip("./")
+    norm = normalize_rel_posix_path(raw_file)
     marker = f"{clean_root}/"
     if marker in norm:
         return norm[norm.index(marker) :]
