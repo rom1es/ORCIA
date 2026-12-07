@@ -7,6 +7,8 @@ from pathlib import Path
 
 import pytest
 from scripts.agent_check import main as agent_check_main
+from scripts.check_agent_rules import MAX_ALWAYS_ON_TOTAL_BYTES, lint_agent_rules
+from scripts.check_agent_rules import main as rules_main
 from scripts.lint_agent_governance import MAX_AGENTS_BYTES, lint_agent_governance
 from scripts.lint_agent_governance import main as gov_main
 from scripts.preflight_story_scope import main as preflight_main
@@ -273,3 +275,42 @@ def test_governance_lint_flags_threshold_drift_in_agents_yml_and_custom_toml(
     target.write_text(base + bad_line, encoding="utf-8")
     errs = lint_agent_governance(repo)
     assert any(rel_path in err and "85%" in err for err in errs)
+
+
+@pytest.mark.story("ORC-02")
+def test_governance_ssot_and_agents_diff_read_carveout_within_budgets(
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    agents_path = REPO_ROOT / "AGENTS.md"
+    assert len(agents_path.read_bytes()) <= MAX_AGENTS_BYTES
+    agents_text = agents_path.read_text(encoding="utf-8")
+    r_read_01 = next(line for line in agents_text.splitlines() if "[R-READ-01]" in line)
+    assert ".agent_check/tmp/*.diff" in r_read_01
+    assert "400-600" in r_read_01
+
+    assert lint_agent_rules(REPO_ROOT) == []
+    assert rules_main(["--root", str(REPO_ROOT)]) == 0
+    rules_out = capsys.readouterr().out
+    assert f"<= {MAX_ALWAYS_ON_TOTAL_BYTES} B" in rules_out
+
+    ssot = (REPO_ROOT / "docs" / "agent-playbooks" / "GOVERNANCE-SSOT.md").read_text(
+        encoding="utf-8"
+    )
+    _, sec3_to_5 = ssot.split("## 3.", maxsplit=1)
+    sec3, sec4_and_5 = sec3_to_5.split("## 4.", maxsplit=1)
+    sec4, sec5 = sec4_and_5.split("## 5.", maxsplit=1)
+    for tok in (
+        "1-line `post-worker` `.agent_check/gate_verdict.json` verdict",
+        "## Code Map",
+        "agent_check.py static",
+        "pytest",
+        "ruff",
+        "mypy",
+        "edge-case-hunter",
+        "raw JSON",
+    ):
+        assert tok in sec3
+    assert "Never re-engage `bmad-dev-worker`" in sec4
+    assert "stateless `bmad-fixer-worker`" in sec4
+    assert "W_plan > 3k" in sec5
+    assert "Approve and stop" in sec5

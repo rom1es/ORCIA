@@ -601,6 +601,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     },
     {
       "date": "2026-12-06",
+      "phaseOrStory": "2",
+      "reportFile": "2026-12-06-story-2-orc-02-bmad-v7-stateless-fixer-precedence-reviewer-guardrails-r-tech-lead-report.md",
+      "domain": "feature",
+      "summary": "Add ORCIA Precedence overriding step-04-review.md L87 and step-03-implement.md L31 to mandate stateless bmad-fixer-worker dispatch, align edge-case-hunter JSON output contract, constrain arch-orcia a…"
+    },
+    {
+      "date": "2026-12-06",
       "phaseOrStory": "1",
       "reportFile": "2026-12-06-story-1-orc-01-fail-closed-blind-diff-shared-path-normalizer-agent-searc-tech-lead-report.md",
       "domain": "feature",

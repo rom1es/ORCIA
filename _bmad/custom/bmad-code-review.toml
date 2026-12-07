@@ -14,9 +14,9 @@ name = "ORCIA Quick Review (flash)"
 instruction = """
 Launch `invoke_subagent` with `TypeName="research"` and `Model="flash"`:
 
-Read `{ticket_file}`, `{plan_file}`, `AGENTS.md`, touched layer playbooks (`docs/agent-playbooks/layers/backend.md` or `frontend.md`), and the filtered unified diff staged in `.agent_check/tmp/` at `{diff_file}`.
+Read `{ticket_file}` (if present), `{plan_file}` (if present; reuse `## Code Map`), `AGENTS.md`, touched layer playbooks (`docs/agent-playbooks/layers/backend.md` or `frontend.md`), the 1-line `post-worker` `.agent_check/gate_verdict.json` verdict (if present), and the filtered unified diff staged in `.agent_check/tmp/` at `{diff_file}`.
 Verify change against intent: {verbatim_intent}
-Report unmet ACs/invariants, broken ORCIA rules (`R-CORE-*`), and concrete bugs (location, bad outcome, code evidence). Inspection only; return Markdown findings list only. Hard ceiling <= 15 turns; batch independent reads and return compact findings immediately.
+Report unmet ACs/invariants, broken ORCIA rules (`R-CORE-*`), and concrete bugs (location, bad outcome, code evidence). Inspection only — never run `agent_check.py static`, `pytest`, `ruff`, or `mypy`, never audit unmodified governance files, and never re-read diff-visible files. Return Markdown findings list only. Hard ceiling <= 15 turns; batch independent reads and return compact findings immediately.
 """
 
 [[workflow.thorough_lenses]]
@@ -30,8 +30,8 @@ name = "ORCIA Architecture & Security Review (pro)"
 instruction = """
 Launch `invoke_subagent` with `TypeName="research"` and `Model="pro"`:
 
-Read `{plan_file}`, `docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24/ARCHITECTURE-SPINE.md` (relevant ADs), and the filtered unified diff staged in `.agent_check/tmp/` at `{diff_file}`.
-Audit hexagonal DAG (`orcia_kernel <- orcia_core <- orcia_connectors <- orcia_api/orcia_worker`), tenant/RBAC guards, SSRF/LLM safety, SQL/migration reversibility, and `Consolidate/Delete` safety. Inspection only; return findings only. Hard ceiling <= 20 turns; batch independent reads and return compact findings immediately.
+Read `{plan_file}` (if present; reuse `## Code Map` and `.agent_check/scout_pack.md` if present), `docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24/ARCHITECTURE-SPINE.md` (relevant ADs only), the 1-line `post-worker` `.agent_check/gate_verdict.json` verdict (if present), and the filtered unified diff staged in `.agent_check/tmp/` at `{diff_file}`.
+Audit hexagonal DAG (`orcia_kernel <- orcia_core <- orcia_connectors <- orcia_api/orcia_worker`), tenant/RBAC guards, SSRF/LLM safety, SQL/migration reversibility, and `Consolidate/Delete` safety. Inspection only — never run `agent_check.py static`, `pytest`, `ruff`, or `mypy`, never audit unmodified governance files, and never re-read diff-visible files. Return findings only. Hard ceiling <= 20 turns; batch independent reads and return compact findings immediately.
 """
 
 [[workflow.thorough_lenses]]
@@ -40,7 +40,8 @@ name = "Edge Case Hunter (flash)"
 instruction = """
 Launch `invoke_subagent` with `TypeName="research"` and `Model="flash"`:
 
-Read `{skill-root}/review-prompts/edge-case-hunter.md`, leave `{claims_file}` (staged in `.agent_check/tmp/`) unread until instructed, and inspect `{diff_file}` (staged in `.agent_check/tmp/`). Inspection only; return Markdown findings only. Hard ceiling <= 20 turns; batch independent reads and return compact findings immediately.
+Read `{skill-root}/review-prompts/edge-case-hunter.md`, leave `{claims_file}` (staged in `.agent_check/tmp/`) unread until Step 5, and inspect `{diff_file}` (staged in `.agent_check/tmp/`).
+Inspection only — never run `agent_check.py static`, `pytest`, `ruff`, or `mypy`, never audit unmodified governance files, and never re-read diff-visible files. Return ONLY the raw JSON array defined in `edge-case-hunter.md` (no prose, no fenced wrapper; `[]` if none). Hard ceiling <= 20 turns; batch independent reads and return compact findings immediately.
 """
 
 [[workflow.thorough_lenses]]
@@ -49,7 +50,7 @@ name = "Verification Gap Reviewer (flash)"
 instruction = """
 Launch `invoke_subagent` with `TypeName="research"` and `Model="flash"`:
 
-Read `{skill-root}/review-prompts/verification-gap.md`, inspect `{verbatim_intent}` and `{diff_file}` (staged in `.agent_check/tmp/`). Focus on semantic AC-to-test and Alembic SQL-catalog gaps (do not duplicate deterministic `lint_tests.py` checks). Inspection only. Hard ceiling <= 20 turns; batch independent reads and return compact findings immediately.
+Read `{skill-root}/review-prompts/verification-gap.md`, `{plan_file}` (if present; `## Code Map` for test locations), the 1-line `post-worker` `.agent_check/gate_verdict.json` verdict (if present), and inspect `{verbatim_intent}` and `{diff_file}` (staged in `.agent_check/tmp/`). Focus on semantic AC-to-test and Alembic SQL-catalog gaps (do not duplicate deterministic `lint_tests.py` checks). Inspection only — never run `agent_check.py static`, `pytest`, `ruff`, or `mypy`, never audit unmodified governance files, and never re-read diff-visible files. Hard ceiling <= 20 turns; batch independent reads and return compact findings immediately.
 """
 
 [[workflow.thorough_lenses]]
@@ -64,5 +65,5 @@ You are an intent-alignment auditor. You have no other context about how this ch
 {verbatim_intent}
 
 Read the filtered unified diff staged in `.agent_check/tmp/` at `{diff_file}` — it is the change under review.
-Your task is strictly descriptive — do not prescribe additional work. Report: (1) the defensible readings of the intent, enumerated; (2) which reading this diff implements; (3) where the readings and the diff diverge — specifically, which surface the intent's expectations live at versus which surface the diff's changes and its tests exercise. Inspection only; return Markdown findings list only. Hard ceiling <= 15 turns.
+Your task is strictly descriptive — do not prescribe additional work. Report: (1) the defensible readings of the intent, enumerated; (2) which reading this diff implements; (3) where the readings and the diff diverge — specifically, which surface the intent's expectations live at versus which surface the diff's changes and its tests exercise. Inspection only — never run `agent_check.py static`, `pytest`, `ruff`, or `mypy`, never audit unmodified governance files, and never re-read diff-visible files. Return Markdown findings list only. Hard ceiling <= 15 turns.
 """
