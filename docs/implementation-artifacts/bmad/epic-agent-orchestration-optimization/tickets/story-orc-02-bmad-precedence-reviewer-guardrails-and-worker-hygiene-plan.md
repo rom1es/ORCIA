@@ -3,7 +3,7 @@ title: 'ORC-02: BMAD v7 stateless-fixer precedence, reviewer guardrails, R-READ-
 type: feature
 ticket: '2'
 created: '2026-12-06'
-status: built
+status: done
 baseline_revision: 'd7c68e40905fd6003ab3659ab5abf096c5f1a2e2'  # pragma: allowlist secret
 route: full
 route_source: pinned
