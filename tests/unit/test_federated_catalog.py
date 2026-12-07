@@ -10,16 +10,18 @@ Covers:
 
 from __future__ import annotations
 
+import functools
 import io
 import tarfile
 import zipfile
+from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from orcia_api.main import create_app
 from orcia_core.catalog import (
     BmadSkillPackAdapter,
     BmadSkillPackInput,
@@ -193,6 +195,13 @@ def test_four_layer_override_merger_and_run_lock_determinism() -> None:
     assert '"manifest_sha256"' in merged.run_lock.to_json()
 
 
+@functools.lru_cache(maxsize=1)
+def _hypothesis_merge_inputs() -> tuple[Any, Any, Any]:
+    auth_svc = build_default_auth_and_org_service()
+    cat_svc = build_default_federated_catalog_service(evaluator=auth_svc.evaluator)
+    return cat_svc.workflows[0], auth_svc.evaluator.org_units, auth_svc.evaluator.workspaces[0]
+
+
 @given(
     team_timeout=st.integers(min_value=100, max_value=2000),
     ws_timeout=st.integers(min_value=2001, max_value=5000),
@@ -203,10 +212,7 @@ def test_hypothesis_four_layer_override_priority_invariants(
     team_timeout: int, ws_timeout: int, user_greeting: str
 ) -> None:
     """Property test: Later layers (User > Workspace > Team > Base) deterministically win."""
-    auth_svc = build_default_auth_and_org_service()
-    cat_svc = build_default_federated_catalog_service(evaluator=auth_svc.evaluator)
-    base_wf = cat_svc.workflows[0]
-    ws = auth_svc.evaluator.workspaces[0]
+    base_wf, org_units, ws = _hypothesis_merge_inputs()
     overrides = (
         CustomizationOverrideEntity(
             id="1",
@@ -238,14 +244,14 @@ def test_hypothesis_four_layer_override_priority_invariants(
     )
     eff1, _ = FourLayerOverrideMerger.merge_workflow(
         base_workflow=base_wf,
-        org_units=auth_svc.evaluator.org_units,
+        org_units=org_units,
         workspace=ws,
         user_id="u-1",
         overrides=overrides,
     )
     eff2, _ = FourLayerOverrideMerger.merge_workflow(
         base_workflow=base_wf,
-        org_units=auth_svc.evaluator.org_units,
+        org_units=org_units,
         workspace=ws,
         user_id="u-1",
         overrides=overrides,
@@ -361,9 +367,11 @@ def test_bmad_skill_pack_adapter_direct_and_archives() -> None:
         )
 
 
-def test_fastapi_catalog_routes_promotion_cas_merge_and_bmad() -> None:
+def test_fastapi_catalog_routes_promotion_cas_merge_and_bmad(
+    seeded_test_app: FastAPI,
+) -> None:
     """Verify all `/api/v1/catalog/*` and `/api/v1/cas/*` FastAPI routes and RBAC guards."""
-    client = TestClient(create_app())
+    client = TestClient(seeded_test_app)
 
     # 1. List catalog items & filters
     list_res = client.get("/api/v1/catalog/items?persona_key=marc")

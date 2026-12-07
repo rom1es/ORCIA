@@ -7,6 +7,7 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from tests.security._packs_red_team_fixtures import (
     WS_A,
@@ -25,10 +26,11 @@ from orcia_core.packs import PackSlotUnboundError
 @pytest.mark.asyncio
 async def test_p0_1_packs_catalog_health_visibility_and_global_scope_escalation(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify GET /api/v1/packs & /health filter cross-tenant bundles and reject GLOBAL import."""
     sys_id, wsa_id, wsb_id = str(uuid7()), str(uuid7()), str(uuid7())
-    extra_rows = [
+    extra_rows: list[dict[str, Any]] = [
         {
             "id": sys_id,
             "pack_id": "orcia-pack-sdlc",
@@ -87,6 +89,7 @@ async def test_p0_1_packs_catalog_health_visibility_and_global_scope_escalation(
     ]
     app, tokens = setup_packs_red_team_app(
         monkeypatch,
+        app=seeded_test_app,
         draft_id=wsb_id,
         leak_desc="Scoped",
         draft_scope_id=WS_B,
@@ -126,10 +129,15 @@ async def test_p0_1_packs_catalog_health_visibility_and_global_scope_escalation(
 @pytest.mark.asyncio
 async def test_p1_2_slot_readiness_guard_blocks_assistant_and_mcp_before_llm_spend(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify 422 ERR_PACK_SLOT_UNBOUND blocks /assistant/turns and /mcp/spaces/*/invoke."""
     app, tokens = setup_packs_red_team_app(
-        monkeypatch, draft_id=str(uuid7()), leak_desc="Clean", draft_scope_id=WS_A
+        monkeypatch,
+        app=seeded_test_app,
+        draft_id=str(uuid7()),
+        leak_desc="Clean",
+        draft_scope_id=WS_A,
     )
     marc_hdr = {"Authorization": f"Bearer {tokens['marc']}"}
     llm_called = False

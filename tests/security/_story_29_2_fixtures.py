@@ -5,15 +5,15 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from fastapi import Request
+from fastapi import FastAPI, Request
 from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
 from orcia_api.dependencies import (
     get_embedding_port,
     get_ontology_and_rag_services,
     require_rag_available,
 )
-from orcia_api.main import create_app
 from orcia_core.ontology.models import (
     OntologyConceptEntity,
     OntologyPromotionProposal,
@@ -26,8 +26,11 @@ WS_CONF_ID = "0192c4e0-0000-7000-8000-000000000203"
 WS_PRIV_ID = "0195f292-0000-7000-8000-000000000299"
 
 
-def build_confidential_isolation_app(monkeypatch: pytest.MonkeyPatch) -> Any:
-    """Create isolated app with confidential 3_WORKSPACE, PRIVATE_USER, proposal & edge."""
+def build_confidential_isolation_app(
+    monkeypatch: pytest.MonkeyPatch,
+    app: FastAPI,
+) -> Any:
+    """Configure `seeded_test_app` with confidential 3_WORKSPACE, PRIVATE_USER, proposal & edge."""
     monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("ORCIA_ENABLE_PG_SESSION_MAKER", raising=False)
@@ -35,7 +38,7 @@ def build_confidential_isolation_app(monkeypatch: pytest.MonkeyPatch) -> Any:
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_ENV", "local")
 
-    app = create_app()
+    use_cassette_llm(app)
     fake_emb = FakeDeterministicEmbeddingAdapter()
     app.state.embedding_port = fake_emb
     app.dependency_overrides[get_embedding_port] = lambda: fake_emb
@@ -95,7 +98,7 @@ def build_confidential_isolation_app(monkeypatch: pytest.MonkeyPatch) -> Any:
             source_node_type="CONFLUENCE_PAGE",
             target_uri="git://secret/repo#secret_fn",
             target_node_type="GIT_SYMBOL",
-            relation_type="IMPLEMENTS",
+            relation_type="IMPLEMENTS",  # type: ignore[arg-type]
         )
     )
 

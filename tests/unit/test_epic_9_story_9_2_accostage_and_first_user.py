@@ -6,11 +6,13 @@ Anti-First-User Takeover (`LOCK TABLE users IN EXCLUSIVE MODE` + `ORCIA_BOOTSTRA
 from __future__ import annotations
 
 import asyncio
+from collections.abc import AsyncIterator
+from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.bootstrap.errors import (
     FirstUserAlreadyInitializedError,
     InvalidBootstrapTokenError,
@@ -251,10 +253,11 @@ def test_story_9_2_progressive_llm_tier_and_accostage_1_to_6_progression() -> No
 
 def test_story_9_2_api_endpoints_welcome_setup_and_accostage(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify FastAPI endpoints for `/api/v1/bootstrap/welcome-setup/*` and `/accostage-status`."""
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = seeded_test_app
     client = TestClient(app)
 
     # 1. GET /api/v1/bootstrap/accostage-status -> first_admin_initialized is False, 0/6 initially
@@ -597,20 +600,20 @@ async def test_sql_platform_setup_store_hydrates_llm_tiers_from_mappings_unit() 
     conn.execute.side_effect = _fake_execute
 
     @asynccontextmanager
-    async def _fake_connect():
+    async def _fake_connect() -> AsyncIterator[Any]:
         yield conn
 
     fake_engine = MagicMock()
     fake_engine.connect = _fake_connect
 
-    original_get_admin = store.get_first_platform_admin_from_postgres18
-    store.get_first_platform_admin_from_postgres18 = AsyncMock(return_value=None)
+    original_get_admin = store.get_first_platform_admin_from_postgres18  # type: ignore[attr-defined]
+    store.get_first_platform_admin_from_postgres18 = AsyncMock(return_value=None)  # type: ignore[attr-defined]
     try:
         snapshot = await store.load_platform_setup_state_from_postgres18(
             fake_engine, orcia_env="local"
         )
     finally:
-        store.get_first_platform_admin_from_postgres18 = original_get_admin
+        store.get_first_platform_admin_from_postgres18 = original_get_admin  # type: ignore[attr-defined]
 
     assert len(snapshot.llm_tiers) == 1
     assert snapshot.llm_tiers[0] == {
@@ -647,11 +650,11 @@ async def test_sql_platform_setup_store_hydrates_llm_tiers_from_mappings_unit() 
     conn.execute.side_effect = _fake_execute_ep
 
     @asynccontextmanager
-    async def _fake_begin():
+    async def _fake_begin() -> AsyncIterator[Any]:
         yield conn
 
     fake_engine.begin = _fake_begin
-    store.get_first_platform_admin_from_postgres18 = AsyncMock(return_value=None)
+    store.get_first_platform_admin_from_postgres18 = AsyncMock(return_value=None)  # type: ignore[attr-defined]
     try:
         ep_snap = await store.load_platform_setup_state_from_postgres18(
             fake_engine, orcia_env="local"
@@ -678,7 +681,7 @@ async def test_sql_platform_setup_store_hydrates_llm_tiers_from_mappings_unit() 
             ),
         )
     finally:
-        store.get_first_platform_admin_from_postgres18 = original_get_admin
+        store.get_first_platform_admin_from_postgres18 = original_get_admin  # type: ignore[attr-defined]
 
     from orcia_core.bootstrap._internal.sql_accostage_counts import get_accostage_pg18_counts
 

@@ -15,10 +15,10 @@ from __future__ import annotations
 import json
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.unit.fakes.in_memory_stores import InMemoryOutboxRelay
 
-from orcia_api.main import create_app
 from orcia_core.orchestration.errors import (
     HumanAnchorRequiredError,
     ObserverModeReadOnlyError,
@@ -258,7 +258,10 @@ def test_jira_multi_project_staged_actions_gate_commit_and_webhook() -> None:
     assert len(outbox.pending_events) == 1
 
 
-def test_governed_mcp_server_and_fastapi_routes(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_governed_mcp_server_and_fastapi_routes(
+    monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
+) -> None:
     """Verify `/api/v1/mcp/*` and `/api/v1/jira/*` routes including human anchor protection."""
     mcp = GovernedMcpServerService()
     assert len(mcp.list_tools()) == 5
@@ -282,7 +285,7 @@ def test_governed_mcp_server_and_fastapi_routes(monkeypatch: pytest.MonkeyPatch)
             is_read_only_observer=True,
         )
 
-    client = TestClient(create_app())
+    client = TestClient(seeded_test_app)
 
     # 1. GET /api/v1/mcp/tools
     tools_res = client.get("/api/v1/mcp/tools?persona_key=marc")

@@ -76,6 +76,33 @@ def shared_openapi_schema(shared_readonly_fastapi_app: FastAPI) -> dict[str, Any
     return shared_readonly_fastapi_app.openapi()
 
 
+@pytest.fixture(scope="session")
+def seeded_test_app() -> FastAPI:
+    """Provide a session-scoped `create_seeded_test_app()` protected by per-test state isolation."""
+    from tests.unit.fakes.test_app_helpers import ensure_seeded_test_app
+
+    return ensure_seeded_test_app()
+
+
+@pytest.fixture(autouse=True)
+def _isolate_seeded_test_app_state(request: pytest.FixtureRequest) -> Iterator[None]:
+    """Reset `seeded_test_app` state in `finally:` when the test or a fixture requests it."""
+    if "seeded_test_app" not in request.fixturenames:
+        yield
+        return
+    try:
+        yield
+    finally:
+        from tests.unit.fakes.test_app_helpers import (
+            SESSION_APP_STATE,
+            reset_seeded_test_app_state,
+        )
+
+        app: FastAPI | None = SESSION_APP_STATE["app"]
+        if app is not None:
+            reset_seeded_test_app_state(app)
+
+
 def pytest_collection_finish(session: pytest.Session) -> None:
     """Pre-warm `seeded_test_app` once per worker when collected tests request it."""
     if any("seeded_test_app" in getattr(item, "fixturenames", ()) for item in session.items):

@@ -5,28 +5,28 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
-from fastapi import Request
+from fastapi import FastAPI, Request
 from httpx import ASGITransport, AsyncClient
 from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
 from orcia_api.dependencies import (
     get_embedding_port,
     get_ontology_and_rag_services,
     require_rag_available,
 )
-from orcia_api.main import create_app
 from orcia_core.ontology.models import OntologyConceptEntity, OntologyRelationEntity
 from orcia_core.permissions.models import UserIdentity, WorkspaceEntity, WorkspaceMembershipEntity
 
 
-def _make_isolated_app(monkeypatch: pytest.MonkeyPatch) -> Any:
+def _make_isolated_app(monkeypatch: pytest.MonkeyPatch, app: FastAPI) -> Any:
     monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("ORCIA_ENABLE_PG_SESSION_MAKER", raising=False)
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_ENV", "local")
-    app = create_app()
+    use_cassette_llm(app)
     fake_emb = FakeDeterministicEmbeddingAdapter()
     app.state.embedding_port = fake_emb
     app.dependency_overrides[get_embedding_port] = lambda: fake_emb
@@ -37,9 +37,10 @@ def _make_isolated_app(monkeypatch: pytest.MonkeyPatch) -> Any:
 @pytest.mark.asyncio
 async def test_p1a_create_promotion_syncs_topology_and_blocks_revoked_member(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """P1-A: POST /ontology/promotions calls sync_evaluator_topology_from_pg before read check."""
-    app = _make_isolated_app(monkeypatch)
+    app = _make_isolated_app(monkeypatch, seeded_test_app)
     ws_conf_id = "0192c4e0-0000-7000-8000-000000000203"
     nadia = app.state.auth_service.resolve_user(persona_key="nadia")
     req = Request({"type": "http", "app": app, "headers": []})
@@ -87,9 +88,10 @@ async def test_p1a_create_promotion_syncs_topology_and_blocks_revoked_member(
 @pytest.mark.asyncio
 async def test_p1b1_resolve_and_what_if_isolate_confidential_and_private_concepts(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """P1-B.1: /ontology/resolve & /ontology/what-if (fixture=False) deny non-members & filter."""
-    app = _make_isolated_app(monkeypatch)
+    app = _make_isolated_app(monkeypatch, seeded_test_app)
     ws_conf_id = "0192c4e0-0000-7000-8000-000000000203"
     ws_priv_id = "0195f292-0000-7000-8000-000000001999"
     marc = app.state.auth_service.resolve_user(persona_key="marc")
@@ -206,9 +208,10 @@ async def test_p1b1_resolve_and_what_if_isolate_confidential_and_private_concept
 @pytest.mark.asyncio
 async def test_p1b2_global_write_fails_closed_when_zero_writable_workspaces(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """P1-B.2: POST /rag/index-db-ddl & /tripartite/audit-doc-vs-code fail closed on GLOBAL/''."""
-    app = _make_isolated_app(monkeypatch)
+    app = _make_isolated_app(monkeypatch, seeded_test_app)
     for key in ("nows", "obsws"):
         u = UserIdentity(
             id=f"0195f292-0000-7000-8000-00000000195{1 if key == 'nows' else 2}",
@@ -272,9 +275,10 @@ async def test_p1b2_global_write_fails_closed_when_zero_writable_workspaces(
 @pytest.mark.asyncio
 async def test_p22_control_center_syncs_topology_on_requests(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """P2-2: Control Center routes invoke sync_evaluator_topology_from_pg before service calls."""
-    app = _make_isolated_app(monkeypatch)
+    app = _make_isolated_app(monkeypatch, seeded_test_app)
     sync_calls = 0
 
     async def _fake_sync(_request: Any, _auth_svc: Any, **_kw: Any) -> None:

@@ -6,9 +6,9 @@ import asyncio
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.permissions import DEFAULT_TOTP_SECRET_KARIM, TotpManager
 
 
@@ -25,16 +25,17 @@ def _login_karim(client: TestClient) -> str:
     assert login.status_code == 200
     refresh_cookie = login.cookies.get("orcia_refresh_token")
     assert refresh_cookie is not None
-    return refresh_cookie
+    return str(refresh_cookie)
 
 
 @pytest.mark.asyncio
 async def test_concurrent_session_bootstrap_calls_preserve_refresh_cookie(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Concurrent `GET /api/v1/auth/session` requests must never revoke each other."""
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = seeded_test_app
     totp_code = TotpManager.generate_code(DEFAULT_TOTP_SECRET_KARIM)
 
     async with httpx.AsyncClient(
@@ -72,10 +73,11 @@ async def test_concurrent_session_bootstrap_calls_preserve_refresh_cookie(
 
 def test_session_bootstrap_rejects_revoked_refresh_after_refresh_rotation_or_logout(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Strict `POST /refresh` rotation and `POST /logout` revoke the token for `GET /session`."""
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = seeded_test_app
     client = TestClient(app)
     first_refresh = _login_karim(client)
 

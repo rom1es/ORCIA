@@ -6,9 +6,9 @@ from datetime import UTC, datetime, timedelta
 from uuid import uuid4
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.gates import StarlarkMechanismSandbox, StarlarkSandboxError
 from orcia_core.orchestration.dna_starlark_and_glossary_lifecycle import (
     DnaStarlarkAndGlossaryLifecycleService,
@@ -139,11 +139,11 @@ def test_two_pass_glossary_extractor_verrou_v4_fifo_and_in_flow_promotion() -> N
     assert all(c.canonical_term != rejected_term for c in res_after.active_queue_candidates)
 
 
-def test_story_11_2_fastapi_endpoints() -> None:
+def test_story_11_2_fastapi_endpoints(seeded_test_app: FastAPI) -> None:
     """Verify Story 11.2 FastAPI endpoints (`/dna-mechanisms/compile` & `/extract-two-pass`)."""
     from orcia_core.permissions.models import WorkspaceEntity, WorkspaceMembershipEntity
 
-    app = create_app()
+    app = seeded_test_app
     ws_id = str(uuid4())
     auth_svc = app.state.auth_service
     auth_svc.evaluator.upsert_workspace(

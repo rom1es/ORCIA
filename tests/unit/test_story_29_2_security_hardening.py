@@ -7,9 +7,9 @@ from unittest.mock import AsyncMock, MagicMock
 from uuid import UUID
 
 import pytest
+from fastapi import FastAPI
 from starlette.requests import Request
 
-from orcia_api.main import create_app
 from orcia_api.routers._bootstrap_evaluator_sync import sync_setup_snapshot_to_evaluator
 from orcia_api.routers._ontology_promotions_helpers import compute_writable_options
 from orcia_core.bootstrap import FirstPlatformAdminRecord, PlatformSetupSnapshotRecord
@@ -48,7 +48,9 @@ def _user(uid: str, role: str, ou: str = "ou-1", *, roles: tuple[str, ...] = ())
 
 
 @pytest.mark.asyncio
-async def test_setup_sync_and_bootstrap_evaluator_never_inject_admin_into_confidential() -> None:
+async def test_setup_sync_and_bootstrap_evaluator_never_inject_admin_into_confidential(
+    seeded_test_app: FastAPI,
+) -> None:
     """P0-1: setup relational sync & evaluator sync skip admin auto-membership on restricted WS."""
     ws_conf_id = "0195f292-0000-7000-8000-000000001101"
     ws_priv_id = "0195f292-0000-7000-8000-000000001102"
@@ -99,7 +101,7 @@ async def test_setup_sync_and_bootstrap_evaluator_never_inject_admin_into_confid
     assert ws_std_id in inserted_ws_ids
     assert ws_conf_id not in inserted_ws_ids
 
-    app = create_app()
+    app = seeded_test_app
     auth_svc = app.state.auth_service
     admin_user = _user(admin_id, "PLATFORM_ADMIN")
     auth_svc.register_user(admin_user)

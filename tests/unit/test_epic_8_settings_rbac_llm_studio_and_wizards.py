@@ -32,11 +32,12 @@ from typing import Any
 from unittest.mock import MagicMock
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.main import create_app
 from orcia_core.bootstrap.durable_wizards import DurableOnboardingWizardService
 from orcia_core.bootstrap.seeder import (
     PLATFORM_SETTINGS_UPSERT_SPEC,
@@ -828,7 +829,7 @@ def test_epic_8_alembic_migration_0022_upgrade_and_downgrade_sql() -> None:
     executed_sql: list[str] = []
     mock_op = MagicMock()
     mock_op.execute.side_effect = lambda clause: executed_sql.append(str(clause))
-    module.op = mock_op
+    module.op = mock_op  # type: ignore[attr-defined]
 
     module.upgrade()
     joined_upgrade = "\n".join(executed_sql)
@@ -854,9 +855,13 @@ def test_epic_8_alembic_migration_0022_upgrade_and_downgrade_sql() -> None:
         assert f"DROP TABLE IF EXISTS {table_name}" in joined_downgrade
 
 
-def test_epic_8_fastapi_endpoints_contract_and_rfc9457(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_epic_8_fastapi_endpoints_contract_and_rfc9457(
+    monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
+) -> None:
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    app = create_app()
+    app = seeded_test_app
+    use_cassette_llm(app)
     client = TestClient(app)
 
     # 1. Evaluate RBAC resource access & delegate grant via HTTP

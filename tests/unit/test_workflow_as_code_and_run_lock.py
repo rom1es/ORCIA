@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import functools
+from typing import Any
+
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from orcia_api.main import create_app
 from orcia_core.orchestration import (
     DEFAULT_ROOT_WORKFLOW_YAML,
     ArtifactTemplateDefinition,
@@ -202,11 +205,16 @@ steps:
     assert "Profondeur SUB_WORKFLOW 4 > 3" in str(depth_exc.value)
 
 
+@functools.lru_cache(maxsize=1)
+def _hypothesis_ontology_snapshot() -> Any:
+    svc = build_default_orchestration_setup_service()
+    return svc.ontology_service.resolve_snapshot(workspace_scope_id="ws-solution-paiement")
+
+
 @given(word_count=st.integers(min_value=10, max_value=1400))
 @settings(max_examples=15, deadline=None)
 def test_multi_audience_template_compiler_hypothesis_chunking(word_count: int) -> None:
     """Property test: cognitive chunks never exceed 800 words and JSON Schema binds Ontology."""
-    svc = build_default_orchestration_setup_service()
     long_text = " ".join(f"mot{i}" for i in range(word_count))
     tpl = ArtifactTemplateDefinition(
         template_key="tpl-hyp-test",
@@ -227,7 +235,7 @@ def test_multi_audience_template_compiler_hypothesis_chunking(word_count: int) -
             ),
         ),
     )
-    snapshot = svc.ontology_service.resolve_snapshot(workspace_scope_id="ws-solution-paiement")
+    snapshot = _hypothesis_ontology_snapshot()
     compiled = MultiAudienceTemplateCompiler.compile_template(
         tpl, variables={"system_name": "ORCIA-Core"}, ontology_snapshot=snapshot
     )
@@ -239,7 +247,7 @@ def test_multi_audience_template_compiler_hypothesis_chunking(word_count: int) -
     assert sec_schema["x-human-authored-required"] is True
 
 
-def test_recursive_run_lock_and_rest_endpoints() -> None:
+def test_recursive_run_lock_and_rest_endpoints(seeded_test_app: FastAPI) -> None:
     """Verify recursive run-lock.json, idempotency, observer guard, and FastAPI endpoints."""
     svc = build_default_orchestration_setup_service()
     lead = UserIdentity(
@@ -295,7 +303,7 @@ def test_recursive_run_lock_and_rest_endpoints() -> None:
     assert child_lock.sub_workflow_locks[0].nesting_depth == 2
 
     # FastAPI router tests
-    client = TestClient(create_app())
+    client = TestClient(seeded_test_app)
     state_res = client.get("/api/v1/orchestration/state?persona_key=marc")
     assert state_res.status_code == 200
     state_json = state_res.json()

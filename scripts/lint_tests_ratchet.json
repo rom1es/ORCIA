@@ -3,6 +3,18 @@
   "e2e_untracked_skip_allowlist": [],
   "e2e_wait_for_timeout_allowlist": [],
   "fake_sql_engine_files": [],
+  "fast_suite_create_app_allowlist": [
+    "tests/security/_routes_hardening_fixtures.py::build_hardened_ctx",
+    "tests/security/test_authentication_enforcement.py::_build_client",
+    "tests/security/test_story_20_4_profile_isolation.py::_build_client",
+    "tests/security/test_story_23_2_sse_e2e_fail_closed.py::test_story_23_2_sse_and_reflexive_endpoints_reject_anon_and_persona_in_e2e",
+    "tests/unit/test_epics_1_7_vertical_wiring.py::test_litellm_gateway_resolution_when_env_configured",
+    "tests/unit/test_openapi_security.py::test_runtime_middleware_rejects_invalid_and_missing_bearer_on_protected_routes",
+    "tests/unit/test_story_22_1_workspaces_permissions_and_bootstrap.py::test_get_accostage_service_reads_env_and_refuses_default_secret_outside_local",
+    "tests/unit/test_story_3_2a_modular_monolith_kernel.py::test_ac5_no_router_import_time_singletons_and_composition_root_lifespan",
+    "tests/unit/test_zero_fictional_data_and_mocks_in_prod.py::test_create_app_wires_litellm_adapter_by_default_outside_test_flag",
+    "tests/unit/tooling/test_shared_test_infra.py::test_create_seeded_test_app_and_run_with_lifespan"
+  ],
   "legacy_story_test_files": [
     "tests/evals/test_story_26_10_assistant_golden_evals.py",
     "tests/evals/test_story_26_5_ontology_relevance_evals.py",

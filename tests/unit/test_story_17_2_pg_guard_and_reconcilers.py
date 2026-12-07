@@ -7,10 +7,9 @@ from uuid import uuid4
 
 import pytest
 import sqlalchemy.exc as sa_exc
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.dependencies.core_and_lifespan import initialize_app_services
-from orcia_api.main import create_app
 from orcia_core.bootstrap._internal.sql_platform_setup_reconcilers import (
     reconcile_workspaces_on_load,
 )
@@ -22,29 +21,28 @@ from orcia_core.permissions import (
 )
 
 
-def _build_test_client() -> TestClient:
-    app = create_app()
-    initialize_app_services(app)
+def _build_test_client(app: FastAPI) -> TestClient:
     app.state.auth_service.evaluator.replace_org_units(())
     return TestClient(app)
 
 
 def test_org_units_pg_schema_drift_raises_503_without_seeds_fallback(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Outdated PostgreSQL schema (ProgrammingError) must return HTTP 503 without seeds fallback."""
     monkeypatch.setenv("ORCIA_ENABLE_PG_SESSION_MAKER", "1")
 
     async def _mock_drift_error(_engine: object, *args: object, **kwargs: object) -> list[object]:
         orig = Exception("column o.billing_enabled does not exist")
-        orig.pgcode = "42703"
+        orig.pgcode = "42703"  # type: ignore[attr-defined]
         raise sa_exc.ProgrammingError("SELECT o.billing_enabled FROM org_units", {}, orig)
 
     monkeypatch.setattr(
         "orcia_api.routers.org_units.list_org_units_from_postgres18",
         _mock_drift_error,
     )
-    client = _build_test_client()
+    client = _build_test_client(seeded_test_app)
     resp = client.get(
         "/api/v1/org-units",
         headers={"X-Orcia-Persona": "karim"},
@@ -59,6 +57,7 @@ def test_org_units_pg_schema_drift_raises_503_without_seeds_fallback(
 
 def test_org_units_pg_connectivity_loss_triggers_fallback_warning(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Connection refusal (network down) must preserve memory evaluator fallback."""
     monkeypatch.setenv("ORCIA_ENABLE_PG_SESSION_MAKER", "1")
@@ -70,7 +69,7 @@ def test_org_units_pg_connectivity_loss_triggers_fallback_warning(
         "orcia_api.routers.org_units.list_org_units_from_postgres18",
         _mock_conn_error,
     )
-    client = _build_test_client()
+    client = _build_test_client(seeded_test_app)
     resp = client.get(
         "/api/v1/org-units",
         headers={"X-Orcia-Persona": "karim"},

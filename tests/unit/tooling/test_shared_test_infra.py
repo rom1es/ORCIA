@@ -32,6 +32,7 @@ from tests.unit.fakes.test_app_helpers import (
     RepoSourceIndex,
     create_seeded_test_app,
     run_with_lifespan,
+    use_cassette_llm,
 )
 
 pytestmark = pytest.mark.story("32.3")
@@ -48,6 +49,54 @@ def test_seeded_test_app_fixture_isolation_step2(seeded_test_app: FastAPI) -> No
     assert seeded_test_app.dependency_overrides == {}
     assert not hasattr(seeded_test_app.state, "custom_transient_flag")
     assert len(seeded_test_app.state.workflows_v2_sql_store._memory_fallback) >= 1
+
+
+@pytest.fixture
+def _mutating_transitive_app_fixture(seeded_test_app: FastAPI) -> FastAPI:
+    seeded_test_app.dependency_overrides[object] = lambda: "transitive_leak"
+    seeded_test_app.state.transitive_flag = True
+    seeded_test_app.state.workflows_v2_sql_store._memory_fallback["leaked:1"] = {"id": "leaked"}
+    use_cassette_llm(seeded_test_app)
+    return seeded_test_app
+
+
+def test_seeded_test_app_transitive_fixture_isolation_step1(
+    _mutating_transitive_app_fixture: FastAPI,
+) -> None:
+    assert object in _mutating_transitive_app_fixture.dependency_overrides
+    assert _mutating_transitive_app_fixture.state.transitive_flag is True
+
+
+def test_seeded_test_app_transitive_fixture_isolation_step2(seeded_test_app: FastAPI) -> None:
+    assert seeded_test_app.dependency_overrides == {}
+    assert not hasattr(seeded_test_app.state, "transitive_flag")
+    assert "leaked:1" not in seeded_test_app.state.workflows_v2_sql_store._memory_fallback
+    assert type(seeded_test_app.state.llm_gateway).__name__ != "DeterministicCassetteLLM"
+
+
+def test_isolate_seeded_test_app_state_resets_on_exception_and_skips_non_app(
+    seeded_test_app: FastAPI,
+) -> None:
+    from tests import conftest as root_conftest
+
+    iso_gen = contextmanager(
+        root_conftest._isolate_seeded_test_app_state.__wrapped__  # type: ignore[attr-defined]
+    )
+    with iso_gen(SimpleNamespace(fixturenames=("repo_source_index",))):
+        seeded_test_app.dependency_overrides[object] = lambda: "no_app_skip"
+    assert object in seeded_test_app.dependency_overrides
+
+    with (
+        pytest.raises(RuntimeError, match="boom"),
+        iso_gen(SimpleNamespace(fixturenames=("seeded_test_app",))),
+    ):
+        seeded_test_app.state.exception_flag = "leaked"
+        use_cassette_llm(seeded_test_app)
+        raise RuntimeError("boom")
+
+    assert seeded_test_app.dependency_overrides == {}
+    assert not hasattr(seeded_test_app.state, "exception_flag")
+    assert type(seeded_test_app.state.llm_gateway).__name__ != "DeterministicCassetteLLM"
 
 
 @pytest.mark.asyncio
@@ -271,7 +320,8 @@ def _make_test_topology(
 
 class _FakeDockerContainer:
     def __init__(self, image: str, started: list[str], exited: list[str]) -> None:
-        self.image, self._started, self._exited, self._sock = image, started, exited, None
+        self.image, self._started, self._exited = image, started, exited
+        self._sock: Path | None = None
 
     def with_exposed_ports(self, *_ports: int) -> _FakeDockerContainer:
         return self
@@ -376,8 +426,12 @@ def test_conftest_pg18_and_redis_env_isolation_and_flush_behavior(
     ):
         topo = _make_test_topology(tmp_path, stack, "gw1", 1)
         topo._services._redis_url = redis_url
-        pg_gen = contextmanager(integ_conftest.isolated_worker_pg18_env.__wrapped__)
-        redis_gen = contextmanager(integ_conftest.isolated_worker_redis_env.__wrapped__)
+        pg_gen = contextmanager(
+            integ_conftest.isolated_worker_pg18_env.__wrapped__  # type: ignore[attr-defined]
+        )
+        redis_gen = contextmanager(
+            integ_conftest.isolated_worker_redis_env.__wrapped__  # type: ignore[attr-defined]
+        )
         req_pg = SimpleNamespace(fixturenames=("isolated_worker_pg18_env",))
         with pg_gen(topo, monkeypatch, req_pg):
             assert os.environ.get("REDIS_URL") == ""

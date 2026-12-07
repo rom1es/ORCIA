@@ -6,6 +6,8 @@ import ast
 import re
 from pathlib import Path
 
+from scripts.lint_tests_lib.fast_suite_app import parse_python_ast_cached
+
 MAX_MOCKS_PER_TEST = 10
 MIN_TAUTOLOGICAL_MOCKS = 3
 MOCK_CLASS_NAMES: frozenset[str] = frozenset(
@@ -149,9 +151,8 @@ def find_no_assertion_tests(repo_root: Path) -> list[str]:
     """Return sorted `<rel>::<test_fn>` lacking assertions directly or via 1-hop local helpers."""
     flagged: list[str] = []
     for path in _iter_python_test_files(repo_root):
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
-        except SyntaxError:
+        tree = parse_python_ast_cached(path)
+        if tree is None:
             continue
         rel = path.relative_to(repo_root).as_posix()
         tests, helpers = _iter_test_functions(tree)
@@ -169,9 +170,8 @@ def find_over_mocked_tests(repo_root: Path, *, max_mocks: int = MAX_MOCKS_PER_TE
     """Return sorted `<rel>::<test_fn>` exceeding `max_mocks` mock/patch setups."""
     flagged: list[str] = []
     for path in _iter_python_test_files(repo_root):
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
-        except SyntaxError:
+        tree = parse_python_ast_cached(path)
+        if tree is None:
             continue
         rel = path.relative_to(repo_root).as_posix()
         tests, _ = _iter_test_functions(tree)
@@ -188,9 +188,8 @@ def find_coverage_padding_entries(repo_root: Path) -> list[str]:
         rel = path.relative_to(repo_root).as_posix()
         if COV_PADDING_FILE_RE.search(path.name):
             flagged.append(rel)
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
-        except SyntaxError:
+        tree = parse_python_ast_cached(path)
+        if tree is None:
             continue
         tests, _ = _iter_test_functions(tree)
         for fn in tests:
@@ -373,9 +372,8 @@ def find_tautological_mock_tests(
     """Return sorted `<rel>::<test_fn>` with `>= min_mocks` setups and mock-only assertions."""
     flagged: list[str] = []
     for path in _iter_python_test_files(repo_root):
-        try:
-            tree = ast.parse(path.read_text(encoding="utf-8", errors="replace"))
-        except SyntaxError:
+        tree = parse_python_ast_cached(path)
+        if tree is None:
             continue
         rel = path.relative_to(repo_root).as_posix()
         tests, helpers = _iter_test_functions(tree)

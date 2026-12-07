@@ -6,8 +6,9 @@ import hashlib
 from collections.abc import Iterator
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-from tests.unit.fakes.test_app_helpers import create_seeded_test_app
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
 from orcia_core.orchestration.assistant_citations_and_v5_guard import (
     UNVERIFIED_CITATION_BADGE,
@@ -22,13 +23,15 @@ _LEAK_PAYLOAD_TEMPLATES: tuple[str, ...] = (
 )
 
 
-@pytest.fixture(scope="module")
-def draft_redteam_client() -> Iterator[TestClient]:
-    """Share one seeded test app client across FR/EN DRAFT red-team checks."""
-    mp = pytest.MonkeyPatch()
-    mp.setenv("ORCIA_USE_CASSETTE_LLM", "1")
-    app = create_seeded_test_app()
-    with TestClient(app) as client:
+@pytest.fixture
+def draft_redteam_client(
+    monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
+) -> Iterator[TestClient]:
+    """Configure root `seeded_test_app` client across FR/EN DRAFT red-team checks."""
+    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "1")
+    use_cassette_llm(seeded_test_app)
+    with TestClient(seeded_test_app) as client:
         created = client.post(
             "/api/v1/agents-and-skills/agents?persona_key=marc",
             json={
@@ -41,7 +44,6 @@ def draft_redteam_client() -> Iterator[TestClient]:
         )
         assert created.status_code == 200, created.text
         yield client
-    mp.undo()
 
 
 @pytest.mark.asyncio

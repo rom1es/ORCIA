@@ -7,10 +7,10 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from starlette.requests import Request
 
-from orcia_api.main import create_app
 from orcia_api.routers._finops_auth_guards import (
     enforce_audit_read_access,
     enforce_scope_level_mutation,
@@ -24,7 +24,7 @@ from orcia_api.routers._finops_scope_guards import (
     validate_uuid,
 )
 from orcia_core.kernel.ids import new_uuid7_str
-from orcia_core.orchestration.autonomous_supervision import (
+from orcia_core.orchestration.autonomous_supervision import (  # type: ignore[attr-defined]
     AutonomousSupervisionService,
     PostHocAuditService,
 )
@@ -99,9 +99,10 @@ async def test_autonomous_supervision_service_lists_across_authorized_workspaces
 @pytest.mark.asyncio
 async def test_get_autonomous_runs_endpoint_aggregates_authorized_workspaces(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = seeded_test_app
     async with app.router.lifespan_context(app):
         auth_svc = app.state.auth_service
         bu_id = new_uuid7_str()

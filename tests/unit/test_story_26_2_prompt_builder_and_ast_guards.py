@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import ast
 import re
+from collections.abc import AsyncIterator
 from pathlib import Path
+from typing import Any
 
 import pytest
+from tests.unit.fakes.test_app_helpers import get_repo_source_index
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -45,11 +48,12 @@ def test_no_synthetic_latencies_in_three_speed_or_citations() -> None:
 
 def test_ast_hygiene_zero_test_branches_internal_imports_cassette_or_oversized_files() -> None:
     """Enforce Story 26.2 AST guards: H-24, H-25, H-34, and agents_and_skills DI port."""
-    src_roots = (
-        REPO_ROOT / "packages" / "orcia-core" / "src",
-        REPO_ROOT / "packages" / "orcia-connectors" / "src",
-        REPO_ROOT / "apps" / "api" / "src",
-        REPO_ROOT / "apps" / "worker" / "src",
+    idx = get_repo_source_index(REPO_ROOT)
+    src_rels = (
+        "packages/orcia-core/src",
+        "packages/orcia-connectors/src",
+        "apps/api/src",
+        "apps/worker/src",
     )
     banned_test_patterns = (
         'client_host == "testclient"',
@@ -60,17 +64,16 @@ def test_ast_hygiene_zero_test_branches_internal_imports_cassette_or_oversized_f
         "ORCIA_FORCE_LIVE_LLM_IN_TESTS",
     )
     test_branch_hits: list[str] = []
-    for root in src_roots:
-        for py in root.rglob("*.py"):
-            txt = py.read_text(encoding="utf-8")
-            for pat in banned_test_patterns:
-                if pat in txt:
-                    test_branch_hits.append(f"{py.relative_to(REPO_ROOT)}:{pat}")
+    for py in idx.files_under_many(src_rels, suffix=".py"):
+        txt = idx.read_text(py)
+        for pat in banned_test_patterns:
+            if pat in txt:
+                test_branch_hits.append(f"{py.relative_to(REPO_ROOT)}:{pat}")
     assert test_branch_hits == [], f"Test branches in prod src: {test_branch_hits}"
 
     internal_hits: list[str] = []
-    for py in (REPO_ROOT / "apps" / "api" / "src").rglob("*.py"):
-        tree = ast.parse(py.read_text(encoding="utf-8"))
+    for py in idx.files_under_many(("apps/api/src",), suffix=".py"):
+        tree = idx.parse_ast(py)
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom) and node.module and "._internal" in node.module:
                 internal_hits.append(f"{py.relative_to(REPO_ROOT)}:{node.module}")
@@ -93,11 +96,10 @@ def test_ast_hygiene_zero_test_branches_internal_imports_cassette_or_oversized_f
         "bootstrap",
     )
     cassette_hits: list[str] = []
-    for dom in core_domains:
-        dom_dir = REPO_ROOT / "packages" / "orcia-core" / "src" / "orcia_core" / dom
-        for py in dom_dir.rglob("*.py"):
-            if "testing.cassette_llm" in py.read_text(encoding="utf-8"):
-                cassette_hits.append(str(py.relative_to(REPO_ROOT)))
+    dom_rels = tuple(f"packages/orcia-core/src/orcia_core/{dom}" for dom in core_domains)
+    for py in idx.files_under_many(dom_rels, suffix=".py"):
+        if "testing.cassette_llm" in idx.read_text(py):
+            cassette_hits.append(str(py.relative_to(REPO_ROOT)))
     assert cassette_hits == [], (
         f"`testing.cassette_llm` imports in orcia_core domains: {cassette_hits}"
     )
@@ -165,12 +167,12 @@ def test_frontend_attachment_label_is_localized() -> None:
 
 def test_composition_root_get_llm_streaming_port_and_agents_skills_di(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: Any,
 ) -> None:
     """Verify `get_llm_streaming_port` switches Cassette/HTTPX and `/agents-and-skills` uses DI."""
     from fastapi.testclient import TestClient
 
     from orcia_api.dependencies import get_llm_streaming_port
-    from orcia_api.main import create_app
     from orcia_core.orchestration.llm_streaming_httpx import HttpxMultiProviderLlmStreamingAdapter
     from orcia_core.ports.llm_streaming_port import (
         LlmChatTurnOutcome,
@@ -180,15 +182,15 @@ def test_composition_root_get_llm_streaming_port_and_agents_skills_di(
     )
 
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    isolated_app = create_app()
+    isolated_app = seeded_test_app
     with TestClient(isolated_app) as client:
         monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
         req_dummy = type("Req", (), {"app": isolated_app})()
-        cassette_port = get_llm_streaming_port(req_dummy)  # type: ignore[arg-type]
+        cassette_port = get_llm_streaming_port(req_dummy)
         assert getattr(cassette_port, "is_cassette_adapter", False) is True
 
         monkeypatch.delenv("ORCIA_USE_CASSETTE_LLM", raising=False)
-        live_port = get_llm_streaming_port(req_dummy)  # type: ignore[arg-type]
+        live_port = get_llm_streaming_port(req_dummy)
         assert isinstance(live_port, HttpxMultiProviderLlmStreamingAdapter)
 
         up_res = client.post(
@@ -213,7 +215,9 @@ def test_composition_root_get_llm_streaming_port_and_agents_skills_di(
                     content="SPY_DI_AGENT_OK", thinking_text="spy", latency_ms=1.0
                 )
 
-            async def stream_chat_sse(self, request: LlmStreamRequest):
+            async def stream_chat_sse(
+                self, request: LlmStreamRequest
+            ) -> AsyncIterator[LlmStreamDelta]:
                 yield LlmStreamDelta(event="turn_completed", accumulated_text="SPY_DI_AGENT_OK")
 
         isolated_app.state.llm_streaming_port = _SpyLlmPort()

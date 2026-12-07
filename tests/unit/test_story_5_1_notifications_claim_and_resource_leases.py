@@ -17,9 +17,9 @@ import time
 from datetime import UTC, datetime, timedelta
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.orchestration.errors import (
     CyclicResourceWaitDetectedError,
     ObserverModeReadOnlyError,
@@ -225,9 +225,9 @@ def test_dec_conc_01_resource_leases_fencing_tokens_and_cyclic_wait_detection() 
     )
 
 
-def test_story_5_1_fastapi_endpoints_and_sse_stream() -> None:
+def test_story_5_1_fastapi_endpoints_and_sse_stream(seeded_test_app: FastAPI) -> None:
     """Verify HTTP endpoints for Unified Inbox, Claim/Release, SSE stream, and Resource Leases."""
-    app = create_app()
+    app = seeded_test_app
     with TestClient(app) as client:
         # 0. Arrange : la plateforme ne sème plus de notification fictive au démarrage.
         app.state.notification_service.seed_default_notifications(
@@ -342,18 +342,17 @@ def test_story_5_1_fastapi_endpoints_and_sse_stream() -> None:
 @pytest.mark.asyncio
 async def test_stream_workspace_events_live_and_sync_broker_branches(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Cover sync broker fallback (L302) and live=True SSE loop/dedup/timeout (L311-319)."""
     from types import SimpleNamespace
 
-    from orcia_api.dependencies.core_and_lifespan import initialize_app_services
     from orcia_api.routers.inbox_and_leases import stream_workspace_events
     from orcia_core.orchestration.notifications_and_claims import SseEventEnvelope
 
     monkeypatch.setenv("ORCIA_ENV", "local")
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
-    initialize_app_services(app)
+    app = seeded_test_app
     auth_svc = app.state.auth_service
     recent_evt = SseEventEnvelope(
         event_id="evt-recent-1",
@@ -423,7 +422,7 @@ async def test_stream_workspace_events_live_and_sync_broker_branches(
     )
     frames: list[str] = []
     async for chunk in resp.body_iterator:
-        frames.append(chunk if isinstance(chunk, str) else chunk.decode("utf-8"))
+        frames.append(chunk if isinstance(chunk, str) else bytes(chunk).decode("utf-8"))
 
     joined = "".join(frames)
     assert "event: connected" in joined

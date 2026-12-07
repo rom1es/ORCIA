@@ -6,9 +6,9 @@ from importlib.metadata import entry_points
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from orcia_api.main import create_app
 from orcia_core.orchestration.errors import (
     HumanAnchorRequiredError,
     ObserverModeReadOnlyError,
@@ -212,9 +212,9 @@ async def test_process2_3_4_what_if_certify_and_workspace_export() -> None:
 
 
 @pytest.mark.asyncio
-async def test_pack_builder_fastapi_endpoints() -> None:
+async def test_pack_builder_fastapi_endpoints(seeded_test_app: FastAPI) -> None:
     """Verify FastAPI endpoints for Story 11.4."""
-    app = create_app()
+    app = seeded_test_app
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         manifest_resp = await client.get("/api/v1/pack-builder/manifest")

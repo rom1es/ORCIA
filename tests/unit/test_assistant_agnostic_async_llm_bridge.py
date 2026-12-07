@@ -28,12 +28,12 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
 from tests.unit.fakes.in_memory_assistant_governance import InMemoryAssistantGovernanceStore
 
 import orcia_core.bootstrap as bm
-from orcia_api.main import app
 from orcia_api.routers import _assistant_llm_stream_bridge as stream_bridge
 from orcia_api.routers.assistant_llm_bridge import (
     ResolvedLiveLlmEndpoint,
@@ -252,8 +252,10 @@ def test_pillar_4_reasoning_channel_separation_never_leaks_draft_as_final_conten
 
 def test_pillar_6_true_async_sse_streaming_preserves_multiline_markdown_indentation(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify true async SSE streaming (`aiter_lines()`) preserves `\n` and 4-space code blocks."""
+    app = seeded_test_app
     monkeypatch.delenv("ORCIA_USE_CASSETTE_LLM", raising=False)
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.delenv("DATABASE_URL", raising=False)
@@ -337,8 +339,10 @@ def test_pillar_6_true_async_sse_streaming_preserves_multiline_markdown_indentat
 
 def test_pillar_5_and_8_multi_turn_history_tools_and_structured_error_logging(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify multi-turn `conversation_history`, `tools` in Speed 2, and structured HTTP logs."""
+    app = seeded_test_app
     monkeypatch.delenv("ORCIA_USE_CASSETTE_LLM", raising=False)
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.delenv("DATABASE_URL", raising=False)
@@ -553,8 +557,10 @@ async def test_anthropic_blocks_legacy_404_fallback_and_tool_call_followup() -> 
 
 def test_background_turn_continuity_stop_and_feedback_endpoints(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify GET /active-turn, POST /stop, POST /feedback, and `assembled_system_prompt`."""
+    app = seeded_test_app
     monkeypatch.delenv("ORCIA_USE_CASSETTE_LLM", raising=False)
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.delenv("DATABASE_URL", raising=False)
@@ -1338,8 +1344,8 @@ async def test_three_speed_step_builders_sse_iterator_and_prompt_facades(
         "nodes_1_to_4_deterministic_ms": 4.0,
         "speed_mode": "SPEED_3_DEEP_AUDIT",
     }
-    assert evts[2]["data"]["connector_or_lens"] == "PLANNER_LLM"
-    assert evts[2]["data"]["status"] == "COMPLETED"
+    assert evts[2]["data"]["connector_or_lens"] == "PLANNER_LLM"  # type: ignore[index]
+    assert evts[2]["data"]["status"] == "COMPLETED"  # type: ignore[index]
     assert evts[5]["data"] == {"text": s3_default.response_text, "ttft_ms": s3_default.ttft_ms}
     assert evts[6]["data"] == {
         "turn_id": s3_default.turn_id,
@@ -1379,47 +1385,47 @@ async def test_three_speed_step_builders_sse_iterator_and_prompt_facades(
     req_empty_ont = _make_bridge_request()
     req_rich_ont = _make_bridge_request(ont_service=ont_with_concept)
     l5_empty, ont_empty = resolve_5_layers_and_ontology_from_request(
-        req_empty_ont,
+        req_empty_ont,  # type: ignore[arg-type]
         workspace_id="ws-1",
         user_id="u-1",
         hat="ARCHITECT",
-        locale="en",  # type: ignore[arg-type]
+        locale="en",
     )
     assert l5_empty and ont_empty is None
     l5_rich, ont_rich = resolve_5_layers_and_ontology_from_request(
-        req_rich_ont,
+        req_rich_ont,  # type: ignore[arg-type]
         workspace_id="scope-global",
         user_id="u-1",
         hat="ARCHITECT",
         user_prompt="architecture",
-        locale="en",  # type: ignore[arg-type]
+        locale="en",
     )
     assert l5_rich and "Core operating principles:" in l5_rich
     assert ont_rich is None or isinstance(ont_rich, str)
     assert resolve_assembled_system_instructions_for_turn(
-        req_rich_ont,
+        req_rich_ont,  # type: ignore[arg-type]
         hat="ARCHITECT",
         speed_mode="SPEED_1_FAST",
         workspace_id="ws-1",
         user_id="u-1",
-        locale="en",  # type: ignore[arg-type]
+        locale="en",
     )
     l5_async, _ = await resolve_5_layers_and_ontology_from_request_async(
-        req_rich_ont,
+        req_rich_ont,  # type: ignore[arg-type]
         workspace_id="ws-1",
         user_id="u-1",
         hat="ARCHITECT",
         user_prompt="ledger",
-        locale="en",  # type: ignore[arg-type]
+        locale="en",
     )
     assert l5_async
     assert await resolve_assembled_system_instructions_for_turn_async(
-        req_rich_ont,
+        req_rich_ont,  # type: ignore[arg-type]
         hat="ARCHITECT",
         speed_mode="SPEED_1_FAST",
         workspace_id="ws-1",
         user_id="u-1",
-        locale="en",  # type: ignore[arg-type]
+        locale="en",
     )
 
     from orcia_core.orchestration.ai_models_errors import ModelToolsUnsupportedError

@@ -6,6 +6,7 @@ import base64
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from tests.security._packs_red_team_fixtures import (
     ORG_B,
@@ -18,19 +19,22 @@ from tests.security._packs_red_team_fixtures import (
 from uuid_utils import uuid7
 
 
-@pytest.fixture(scope="module")
-def packs_red_team_env() -> tuple[Any, dict[str, str], str]:
-    """Share one `create_app()` boot across archive, leak, and guard red-team vectors."""
-    mp = pytest.MonkeyPatch()
+@pytest.fixture
+def packs_red_team_env(
+    monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
+) -> tuple[Any, dict[str, str], str]:
+    """Configure root `seeded_test_app` across archive, leak, and guard red-team vectors."""
     draft_id = str(uuid7())
     leak = "Contact admin@tenant.internal and sync https://git.corp.internal/org/repo"
     app, tokens = setup_packs_red_team_app(
-        mp, draft_id=draft_id, leak_desc=leak, draft_scope_id=WS_B
+        monkeypatch,
+        app=seeded_test_app,
+        draft_id=draft_id,
+        leak_desc=leak,
+        draft_scope_id=WS_B,
     )
-    try:
-        yield app, tokens, draft_id
-    finally:
-        mp.undo()
+    return app, tokens, draft_id
 
 
 @pytest.mark.asyncio

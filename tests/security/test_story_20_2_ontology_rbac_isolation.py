@@ -3,17 +3,14 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.dependencies.core_and_lifespan import initialize_app_services
-from orcia_api.main import create_app
 from orcia_core.permissions import OrgUnitNode, UserIdentity, WorkspaceEntity
 
 
-def _build_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+def _build_client(monkeypatch: pytest.MonkeyPatch, app: FastAPI) -> TestClient:
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
-    initialize_app_services(app)
     svc = app.state.auth_service
 
     admin = UserIdentity(
@@ -114,8 +111,9 @@ def _build_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
 
 def test_cross_bu_isolation_observer_403_and_anti_level_jump_422(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
-    client = _build_client(monkeypatch)
+    client = _build_client(monkeypatch, seeded_test_app)
 
     # 1. OBSERVER rejected 403 ERR_OBSERVER_MODE_READ_ONLY on write
     r_obs = client.post(
@@ -286,10 +284,10 @@ def test_cross_bu_isolation_observer_403_and_anti_level_jump_422(
 
 def test_legacy_promote_and_state_fail_closed_unauthenticated_and_cross_bu(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
-    initialize_app_services(app)
+    app = seeded_test_app
     svc = app.state.auth_service
     svc.allow_persona_impersonation = False
     client_no_auth = TestClient(app)

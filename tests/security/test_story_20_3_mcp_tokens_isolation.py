@@ -3,17 +3,14 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.dependencies.core_and_lifespan import initialize_app_services
-from orcia_api.main import create_app
 from orcia_core.permissions import UserIdentity
 
 
-def _build_security_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+def _build_security_client(monkeypatch: pytest.MonkeyPatch, app: FastAPI) -> TestClient:
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
-    initialize_app_services(app)
     svc = app.state.auth_service
 
     alice = UserIdentity(
@@ -55,8 +52,9 @@ def _build_security_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
 
 def test_story_20_3_mcp_tokens_cross_user_isolation_and_observer_rejection(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
-    with _build_security_client(monkeypatch) as client:
+    with _build_security_client(monkeypatch, seeded_test_app) as client:
         # 1. OBSERVER cannot create a personal MCP token (403 ERR_OBSERVER_MODE_READ_ONLY)
         obs_create = client.post(
             "/api/v1/users/me/mcp-tokens",

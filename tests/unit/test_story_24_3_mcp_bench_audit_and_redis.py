@@ -9,9 +9,9 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_connectors.protocol import ConnectorHealthStatus
 from orcia_core.audit_finops.outbox_subscriber import (
     AUDITABLE_EVENT_TYPES,
@@ -20,7 +20,7 @@ from orcia_core.audit_finops.outbox_subscriber import (
     map_domain_event_to_ledger_entry,
 )
 from orcia_core.kernel.events import DomainEvent
-from orcia_core.orchestration._internal.sql_mcp_exposure import (
+from orcia_core.orchestration._internal.sql_mcp_exposure import (  # type: ignore[attr-defined]
     SqlMcpExposureRepository,
     _parse_str_tuple,
     _row_to_spec,
@@ -595,11 +595,12 @@ async def test_speed2_redis_cache_key_isolation_and_ttl_300s() -> None:
 
 def test_packs_health_endpoint_healthy_degraded_and_disabled(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify `GET /api/v1/packs/health` computes healthy/degraded counts accurately."""
     import orcia_api.routers.packs as packs_router
 
-    app = create_app()
+    app = seeded_test_app
 
     async def _mock_pg_bundles(_repo: Any) -> list[dict[str, object]]:
         return [
@@ -775,8 +776,8 @@ def test_run_lock_service_resolves_real_wf_key_and_assistant_agent_alias() -> No
             description="Test workflow",
             version="1.0.0",
             criticality="STANDARD",
-            execution_regime="HUMAN_LED",
-            tie_break_policy="ALWAYS_ASK_HUMAN",
+            execution_regime="HUMAN_LED",  # type: ignore[arg-type]
+            tie_break_policy="ALWAYS_ASK_HUMAN",  # type: ignore[arg-type]
             mode="standard",
             adaptive_gate_policy="STANDARD",
             max_cost_usd=5.0,

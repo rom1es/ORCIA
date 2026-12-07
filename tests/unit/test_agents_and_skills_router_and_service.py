@@ -5,9 +5,10 @@ and Skills (`🛠️ Compétences`) Management, Attachment, Governance, and 1-Cl
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.main import create_app
 from orcia_core.catalog.errors import ResourceNotFoundError, ValidationDomainError
 from orcia_core.orchestration import (
     AgentsAndSkillsManagementService,
@@ -190,11 +191,13 @@ def test_agents_and_skills_service_validation_and_sync() -> None:
 
 def test_agents_and_skills_fastapi_router_contract(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify all `/api/v1/agents-and-skills/*` HTTP endpoints and Observer Mode guard."""
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "1")
-    app = create_app()
+    app = seeded_test_app
+    use_cassette_llm(app)
     client = TestClient(app)
 
     # 1. Day-0 initial state: 0 agents, 0 skills

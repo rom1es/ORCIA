@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.gates import (
     DeterministicGateFailedError,
     DeterministicGateInput,
@@ -188,9 +188,11 @@ def test_story_4_1_sandbox_isolation_network_fs_memory_and_timeout_taxonomy() ->
     assert timeout_exc.value.error_code == "ERR_UPSTREAM_TIMEOUT"
 
 
-def test_story_4_1_init_existing_project_and_init_skill_api_and_skill_executor() -> None:
+def test_story_4_1_init_existing_project_and_init_skill_api_and_skill_executor(
+    seeded_test_app: FastAPI,
+) -> None:
     """Verify `init-existing-project`, `init-skill`, REST API endpoints, and `SkillStepExecutor`."""
-    app = create_app()
+    app = seeded_test_app
     client = TestClient(app)
 
     # 1. Execute init-existing-project (Brownfield scan -> signed [ADOPTED] ARCHITECTURE-SPINE.md)

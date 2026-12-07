@@ -6,9 +6,9 @@ from pathlib import Path
 from uuid import uuid4
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.orchestration.errors import (
     EnterpriseDirectiveWaiverForbiddenError,
     OrthogonalJudgeSovereigntyViolationError,
@@ -273,11 +273,11 @@ def test_external_edit_rebaser_verrou_v2_and_pilot_workflow_verrou_v3() -> None:
         )
 
 
-def test_story_11_1_fastapi_endpoints() -> None:
+def test_story_11_1_fastapi_endpoints(seeded_test_app: FastAPI) -> None:
     """Verify Story 11.1 FastAPI endpoints and RFC 9457 Problem Details error codes."""
     from orcia_core.permissions.models import WorkspaceEntity, WorkspaceMembershipEntity
 
-    app = create_app()
+    app = seeded_test_app
     ws_id = str(uuid4())
     auth_svc = app.state.auth_service
     auth_svc.evaluator.upsert_workspace(

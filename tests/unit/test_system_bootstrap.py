@@ -9,9 +9,9 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.bootstrap import (
     InitDatasourceInput,
     InitOrganizationInput,
@@ -231,9 +231,11 @@ def test_system_bootstrap_workflows_domain_and_guards() -> None:
     assert len(user_outcome.credentials) == 2
 
 
-async def test_fastapi_bootstrap_routes_and_maintenance_script_04() -> None:
+async def test_fastapi_bootstrap_routes_and_maintenance_script_04(
+    seeded_test_app: FastAPI,
+) -> None:
     """Verify `/api/v1/bootstrap/*` endpoints (200/422) and `04_backfill_system_bootstrap.py`."""
-    client = TestClient(create_app())
+    client = TestClient(seeded_test_app)
     state_res = client.get("/api/v1/bootstrap/state?persona_key=marc")
     assert state_res.status_code == 200 and len(state_res.json()["workflows"]) == 6
     assert state_res.json()["llm_endpoints"] == []

@@ -5,9 +5,9 @@ from __future__ import annotations
 import hashlib
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.bootstrap._internal.sql_user_preferences import SqlUserPreferencesAndMcpService
 from orcia_core.permissions.user_preferences_and_mcp_tokens import (
     PAT_MCP_PREFIX,
@@ -154,9 +154,12 @@ async def test_story_20_3_sql_service_fallback_mode_without_engine() -> None:
     assert revoked.revoked is True
 
 
-def test_story_20_3_api_router_roundtrip(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_story_20_3_api_router_roundtrip(
+    monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
+) -> None:
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = seeded_test_app
     with TestClient(app) as client:
         get_resp = client.get("/api/v1/users/me/preferences", params={"persona_key": "claire"})
         assert get_resp.status_code == 200

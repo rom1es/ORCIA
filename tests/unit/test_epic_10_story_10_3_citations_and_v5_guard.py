@@ -15,9 +15,10 @@ Validates:
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.main import app
 from orcia_core.orchestration.assistant_citations_and_v5_guard import (
     UNVERIFIED_CITATION_BADGE,
     AssistantCitationAndV5GuardService,
@@ -168,12 +169,14 @@ def test_story_10_3_phantom_citation_verifier_and_v5_lock() -> None:
 
 def test_story_10_3_api_endpoints_verify_citations_and_v5_guard(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify legacy `/citations/verify-turn` & `/artifacts/action` are deleted & Lock V5 holds."""
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
-    with TestClient(app) as client:
+    use_cassette_llm(seeded_test_app)
+    with TestClient(seeded_test_app) as client:
         for legacy_path in (
             "/api/v1/assistant/citations/verify-turn",
             "/api/v1/assistant/artifacts/action",

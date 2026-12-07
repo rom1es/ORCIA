@@ -22,6 +22,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from orcia_api.main import create_app
@@ -46,6 +47,7 @@ def _load_script_04() -> Any:
 
 def test_two_speed_federated_search_service_has_zero_fictional_results_by_default(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify `TwoSpeedFederatedSearchService()` has 0 pre-populated candidates by default."""
     monkeypatch.setenv("DATABASE_URL", "")
@@ -70,7 +72,7 @@ def test_two_speed_federated_search_service_has_zero_fictional_results_by_defaul
         get_optional_embedding_port,
     )
 
-    app = create_app()
+    app = seeded_test_app
     fake_emb = FakeDeterministicEmbeddingAdapter()
     app.state.embedding_port = fake_emb
     app.dependency_overrides[get_embedding_port] = lambda: fake_emb

@@ -13,7 +13,6 @@ import httpx
 import pytest
 from fastapi import FastAPI, Request
 from fastapi.testclient import TestClient
-from tests.unit.fakes.workflows_seed import create_seeded_test_app as create_app
 
 from orcia_api.dependencies.core_and_lifespan import (
     _init_redis_and_sse,
@@ -172,6 +171,7 @@ async def test_sql_workflow_v2_runs_store_memory_filters_and_normalizes_statuses
 
 def test_processes_live_mode_rejects_missing_llm_with_bilingual_rfc9457_and_empty_runs(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Reject `POST .../runs` with 422 when live mode has no configured LLM."""
     monkeypatch.delenv("ORCIA_USE_CASSETTE_LLM", raising=False)
@@ -180,7 +180,7 @@ def test_processes_live_mode_rejects_missing_llm_with_bilingual_rfc9457_and_empt
     monkeypatch.setenv("DATABASE_URL", "")
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
 
-    with TestClient(create_app()) as client:
+    with TestClient(seeded_test_app) as client:
         empty_runs = client.get(
             "/api/v1/workflows/v2/runs",
             params={"workspace_id": "scope-global"},

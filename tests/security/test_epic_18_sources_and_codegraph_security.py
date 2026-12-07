@@ -24,9 +24,10 @@ from collections.abc import Generator
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.main import create_app
 from orcia_api.routers.datasource_webhooks import _verify_hmac
 from orcia_connectors.codegraph.models import validate_read_span_params
 from orcia_connectors.codegraph.providers import GitNexusMcpHttpProvider
@@ -50,24 +51,15 @@ VALID_WS_UUID = "018f0000-0000-7000-8000-000000000001"
 VALID_DS_UUID = "018f0000-0000-7000-8000-000000000002"
 
 
-@pytest.fixture(scope="module")
-def client() -> Generator[TestClient, None, None]:
-    old_pg = os.environ.get("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC")
-    old_llm = os.environ.get("ORCIA_USE_CASSETTE_LLM")
-    os.environ["ORCIA_DISABLE_PG_BOOTSTRAP_SYNC"] = "1"
-    os.environ["ORCIA_USE_CASSETTE_LLM"] = "true"
-    app = create_app()
-    try:
-        yield TestClient(app, raise_server_exceptions=False)
-    finally:
-        if old_pg is None:
-            os.environ.pop("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", None)
-        else:
-            os.environ["ORCIA_DISABLE_PG_BOOTSTRAP_SYNC"] = old_pg
-        if old_llm is None:
-            os.environ.pop("ORCIA_USE_CASSETTE_LLM", None)
-        else:
-            os.environ["ORCIA_USE_CASSETTE_LLM"] = old_llm
+@pytest.fixture
+def client(
+    monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
+) -> Generator[TestClient, None, None]:
+    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
+    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
+    use_cassette_llm(seeded_test_app)
+    yield TestClient(seeded_test_app, raise_server_exceptions=False)
 
 
 # ------------------------------------------------------------------------------

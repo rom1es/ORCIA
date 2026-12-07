@@ -47,6 +47,10 @@ from scripts.lint_tests_lib.diff_and_routes import (  # noqa: E402
     collect_git_test_diff,
     find_unguarded_workspace_or_run_routes,
 )
+from scripts.lint_tests_lib.fast_suite_app import (  # noqa: E402
+    check_fast_suite_app_violations,
+    find_fast_suite_app_violations,
+)
 
 DEFAULT_RATCHET_PATH = Path("scripts/lint_tests_ratchet.json")
 
@@ -64,6 +68,7 @@ def load_ratchet_config(ratchet_path: Path) -> dict[str, list[str]]:
         "coverage_padding_allowlist",
         "e2e_wait_for_timeout_allowlist",
         "e2e_untracked_skip_allowlist",
+        "fast_suite_create_app_allowlist",
         "tautological_mock_tests_allowlist",
     )
     if not ratchet_path.is_file():
@@ -87,6 +92,7 @@ def generate_baseline(repo_root: Path, ratchet_path: Path) -> dict[str, list[str
         "coverage_padding_allowlist": find_coverage_padding_entries(repo_root),
         "e2e_wait_for_timeout_allowlist": wait_hits,
         "e2e_untracked_skip_allowlist": find_e2e_untracked_skip_files(repo_root),
+        "fast_suite_create_app_allowlist": find_fast_suite_app_violations(repo_root),
         "tautological_mock_tests_allowlist": find_tautological_mock_tests(repo_root),
     }
     ratchet_path.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -166,6 +172,14 @@ def run_ratchet(
             f"(add TODO(<key>) or ACTION_ITEM-<id>): {rel}"
         )
 
+    for entry in check_fast_suite_app_violations(
+        repo_root, set(cfg["fast_suite_create_app_allowlist"])
+    ):
+        failures.append(
+            f"[fast-suite-app] Use root `seeded_test_app` fixture instead of "
+            f"create_app()/lazy-app/app.openapi(): {entry}"
+        )
+
     test_loc, prod_loc, ratio = compute_proportionality_report(repo_root)
     lines = [
         f"INFO [lint-tests] proportionality: test_loc={test_loc} "
@@ -187,6 +201,7 @@ def run_ratchet(
         f"cov_padding={len(cfg['coverage_padding_allowlist'])}, "
         f"e2e_sleep={len(cfg['e2e_wait_for_timeout_allowlist'])}, "
         f"e2e_skip={len(cfg['e2e_untracked_skip_allowlist'])}, "
+        f"fast_suite_app={len(cfg['fast_suite_create_app_allowlist'])}, "
         f"unguarded_routes={len(cfg['unguarded_routes_allowlist'])})"
     )
     return 0, lines
@@ -234,6 +249,7 @@ def main(argv: list[str] | None = None) -> int:
             f"cov_padding={len(payload['coverage_padding_allowlist'])} "
             f"e2e_sleep={len(payload['e2e_wait_for_timeout_allowlist'])} "
             f"e2e_skip={len(payload['e2e_untracked_skip_allowlist'])} "
+            f"fast_suite_app={len(payload['fast_suite_create_app_allowlist'])} "
             f"unguarded_routes={len(payload['unguarded_routes_allowlist'])}"
         )
         return 0

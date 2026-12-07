@@ -24,13 +24,14 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.fixtures.plugins.finance_reconciliation_plugin import (
     FINANCE_INVOICE_RECONCILIATION_YAML,
     FakeFinanceErpConnector,
 )
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.main import create_app
 from orcia_core.orchestration import (
     ConnectorInvoker,
     WorkflowOrchestrationSetupService,
@@ -97,6 +98,7 @@ def test_ac_f2_zero_private_dbos_recovery_and_zero_simulated_in_orchestration() 
 
 def test_ac_f1_step_executors_registry_and_real_api_run_pause_resume_completed(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify AC-F1 (`PROC-01`): 6 step executors registered and API run pause/resume."""
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "1")
@@ -116,9 +118,9 @@ def test_ac_f1_step_executors_registry_and_real_api_run_pause_resume_completed(
     erp_connector = FakeFinanceErpConnector()
     register_connector(erp_connector)
     try:
-        app = create_app()
+        app = seeded_test_app
+        cassette = use_cassette_llm(app)
         client = TestClient(app)
-        cassette: DeterministicCassetteLLM = app.state.llm_gateway
         cassette.register(
             "INV-2026-8841",
             CassetteEntry(

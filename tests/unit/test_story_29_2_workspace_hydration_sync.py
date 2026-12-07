@@ -7,11 +7,12 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
 from orcia_api.dependencies import get_embedding_port, require_rag_available
-from orcia_api.main import create_app
 from orcia_core.bootstrap._internal.sql_platform_setup_reconcilers import (
     reconcile_workspaces_on_load,
 )
@@ -78,6 +79,7 @@ async def test_reconcile_workspaces_merges_relational_pg18_updates_into_snapshot
 @pytest.mark.asyncio
 async def test_get_workspaces_returns_patched_lifecycle_phase_and_visibility(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """GET /api/v1/workspaces reflects patched lifecycle_phase and visibility_mode."""
     monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
@@ -87,7 +89,8 @@ async def test_get_workspaces_returns_patched_lifecycle_phase_and_visibility(
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_ENV", "local")
 
-    app = create_app()
+    app = seeded_test_app
+    use_cassette_llm(app)
     app.dependency_overrides[get_embedding_port] = FakeDeterministicEmbeddingAdapter
     app.dependency_overrides[require_rag_available] = FakeDeterministicEmbeddingAdapter
 

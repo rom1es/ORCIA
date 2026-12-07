@@ -3,11 +3,11 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
 from tests.unit.fakes.in_memory_assistant_governance import InMemoryAssistantGovernanceStore
 
-from orcia_api.main import app
 from orcia_api.schemas.assistant_governance_and_three_speed import (
     UpdateUserLayerPreferencesRequest,
 )
@@ -71,7 +71,9 @@ def test_story_30_1_request_schema_allows_empty_personal_instructions() -> None:
         )
 
 
-def test_story_30_1_service_and_api_persist_empty_personal_instructions() -> None:
+def test_story_30_1_service_and_api_persist_empty_personal_instructions(
+    seeded_test_app: FastAPI,
+) -> None:
     """Service and PUT /mode-a/user accept clearing personal_instructions back to empty."""
     svc = AssistantFourLevelGovernanceService(store=InMemoryAssistantGovernanceStore())
     user = _make_user()
@@ -97,7 +99,7 @@ def test_story_30_1_service_and_api_persist_empty_personal_instructions() -> Non
     assert reloaded.personal_instructions == ""
 
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
-    with TestClient(app) as client:
+    with TestClient(seeded_test_app) as client:
         put_resp = client.put(
             "/api/v1/assistant/governance/mode-a/user",
             params={"persona_key": "marc"},

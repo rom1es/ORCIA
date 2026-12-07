@@ -21,9 +21,9 @@ import ast
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.bootstrap._internal.sql_iam_account_helpers import fmt_ts, parse_str_list
 from orcia_core.bootstrap._internal.sql_iam_grants import (
     _fmt_ts as fmt_grant_ts,
@@ -277,9 +277,10 @@ def test_story_17_3_granular_resource_kind_and_inheritance_block_effect() -> Non
 
 def test_story_17_3_http_endpoints_in_memory_fallback_and_observer_guard(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = seeded_test_app
     client = TestClient(app)
 
     # 1. GET /api/v1/settings/iam/role-matrix

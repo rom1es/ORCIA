@@ -431,6 +431,7 @@ async def test_sql_vsm_definitions_v2_store_strict_and_memory_fallback() -> None
 
 def test_resolve_request_user_recovers_from_concurrent_auth_service_swap(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: Any,
 ) -> None:
     """Verify `resolve_request_user` and `bearer_auth_rehydration_middleware` survive swap."""
     from types import SimpleNamespace
@@ -438,11 +439,10 @@ def test_resolve_request_user_recovers_from_concurrent_auth_service_swap(
 
     from fastapi.testclient import TestClient
 
-    from orcia_api.main import create_app
     from orcia_api.routers import _auth_token_issuer
     from orcia_core.permissions import AuthAndOrganizationService, UserIdentity
 
-    app = create_app()
+    app = seeded_test_app
     orig_svc: AuthAndOrganizationService = app.state.auth_service
     user = UserIdentity(
         id="0195f241-0000-7000-8000-000000000777",
@@ -454,7 +454,7 @@ def test_resolve_request_user_recovers_from_concurrent_auth_service_swap(
         primary_org_unit_id="0192c4e0-0000-7000-8000-000000000101",
         is_active=True,
         must_change_password=False,
-        roles=["PLATFORM_ADMIN"],
+        roles=["PLATFORM_ADMIN"],  # type: ignore[arg-type]
     )
     orig_svc.register_user(user)
     token = orig_svc.jwt_manager.issue_token_pair(
@@ -490,7 +490,7 @@ def test_resolve_request_user_recovers_from_concurrent_auth_service_swap(
         rehydrate_calls += 1
         if rehydrate_calls >= 2:
             request.app.state.auth_service.register_user(user)
-        return request.app.state.auth_service
+        return request.app.state.auth_service  # type: ignore[no-any-return]
 
     # Remove user from `orig_svc` so first `authenticate_access_token` raises ResourceNotFoundError
     orig_svc.unregister_user(user.id)

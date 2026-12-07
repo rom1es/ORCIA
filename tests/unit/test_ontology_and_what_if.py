@@ -5,11 +5,11 @@ from __future__ import annotations
 import time
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from hypothesis import given, settings
 from hypothesis import strategies as st
 
-from orcia_api.main import create_app
 from orcia_core.ontology import (
     OntologyConceptEntity,
     OntologyHierarchyResolver,
@@ -193,9 +193,9 @@ def test_l4_branch_isolation_replay_superseding_and_what_if_promotion() -> None:
         gov.promote_concept(observer, proposal_key=proposal.proposal_key)
 
 
-def test_fastapi_ontology_rag_endpoints_and_rfc9457() -> None:
+def test_fastapi_ontology_rag_endpoints_and_rfc9457(seeded_test_app: FastAPI) -> None:
     """Verify FastAPI /api/v1/ontology-rag/* endpoints (empty default vs fixture=true & 422)."""
-    client = TestClient(create_app())
+    client = TestClient(seeded_test_app)
 
     # 1. Default runtime state (fixture=false) is 100% empty
     res_empty = client.get("/api/v1/ontology-rag/state")

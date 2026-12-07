@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.dependencies.core_and_lifespan import initialize_app_services
-from orcia_api.main import create_app
 from orcia_core.orchestration.assistant_folders_and_sharing import (
     AssistantFoldersAndSharingService,
     sanitize_user_pinned_notes,
@@ -36,7 +35,9 @@ def _user(uid: str, name: str, email: str, role: str = "CONTRIBUTOR") -> UserIde
     )
 
 
-def test_rem08_pinned_notes_sanitization_and_layer5_isolation() -> None:
+def test_rem08_pinned_notes_sanitization_and_layer5_isolation(
+    seeded_test_app: FastAPI,
+) -> None:
     """REM-08: `[LAYER_5_*]` never leaks into user `pinned_notes` or API DTOs."""
     raw = (
         "[LAYER_5_FOLDER_CONTINUITY folder=Test] Toujours citer les normes PCI-DSS.\n"
@@ -67,8 +68,7 @@ def test_rem08_pinned_notes_sanitization_and_layer5_isolation() -> None:
     assert "Toujours citer les normes PCI-DSS." in injection.assembled_layer5_prompt_block
 
     # API transport DTO masks `assembled_layer5_prompt_block` and sanitizes `pinned_notes_markdown`
-    app = create_app()
-    initialize_app_services(app)
+    app = seeded_test_app
     with TestClient(app) as client:
         resp = client.post(
             "/api/v1/assistant/folders",

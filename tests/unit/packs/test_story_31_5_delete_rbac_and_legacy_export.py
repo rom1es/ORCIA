@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 from fastapi import FastAPI
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.main import create_app
 from orcia_api.routers._entity_delete_rbac import (
     build_catalog_target_authorizer,
     build_dna_target_authorizer,
@@ -24,14 +24,17 @@ from orcia_core.permissions.models import (
 pytestmark = pytest.mark.story("31.5")
 
 
-def _setup_rbac_app(monkeypatch: pytest.MonkeyPatch) -> tuple[FastAPI, str, str, str, str]:
+def _setup_rbac_app(
+    monkeypatch: pytest.MonkeyPatch,
+    app: FastAPI,
+) -> tuple[FastAPI, str, str, str, str]:
     monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("ORCIA_ENABLE_PG_SESSION_MAKER", raising=False)
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_ENV", "local")
-    app = create_app()
+    use_cassette_llm(app)
     org_root = "0192c4e0-0000-7000-8000-000000000001"
     org_bu = "0192c4e0-0000-7000-8000-000000000099"
     ws_a = "0195f000-0000-7000-8000-000000000391"
@@ -85,11 +88,14 @@ def _setup_rbac_app(monkeypatch: pytest.MonkeyPatch) -> tuple[FastAPI, str, str,
 
 
 @pytest.mark.asyncio
-async def test_entity_delete_rbac_all_authorizers(monkeypatch: pytest.MonkeyPatch) -> None:
+async def test_entity_delete_rbac_all_authorizers(
+    monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
+) -> None:
     """Cover every target & draft authorization branch in `_entity_delete_rbac.py`."""
     from starlette.requests import Request as StarletteRequest
 
-    app, org_root, org_bu, ws_a, ws_priv = _setup_rbac_app(monkeypatch)
+    app, org_root, org_bu, ws_a, ws_priv = _setup_rbac_app(monkeypatch, seeded_test_app)
     req_marc = StarletteRequest(
         {
             "type": "http",

@@ -18,21 +18,24 @@ from __future__ import annotations
 import copy
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from hypothesis import given, settings
 from hypothesis import strategies as st
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.main import create_app
 from orcia_core.blackboard.models import StepExecutionEntity
 from orcia_core.blackboard.store import AppendOnlyBlackboardStore
 
 
 def test_story_3_5_upstream_challenge_what_if_and_outbox_notification(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify Upstream Challenge What-If preview, PM translation, v1.1 revision & Outbox event."""
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "1")
-    app = create_app()
+    app = seeded_test_app
+    use_cassette_llm(app)
     client = TestClient(app)
 
     init_resp = client.post(
@@ -100,10 +103,12 @@ def test_story_3_5_upstream_challenge_what_if_and_outbox_notification(
 
 def test_story_3_5_targeted_replay_step_n_and_intra_sub_workflow(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify Replay from Step N and Intra-Sub-Workflow Step k reuse 1..N-1 snapshots (0 tokens)."""
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "1")
-    app = create_app()
+    app = seeded_test_app
+    use_cassette_llm(app)
     client = TestClient(app)
 
     init_resp = client.post(
@@ -233,9 +238,9 @@ def test_story_3_5_hypothesis_blackboard_replay_never_mutates_existing_snapshots
         assert store.get_effective_branch_status(orig.id) == expected_status
 
 
-def test_story_3_5_challenge_and_replay_validation_edges() -> None:
+def test_story_3_5_challenge_and_replay_validation_edges(seeded_test_app: FastAPI) -> None:
     """Verify validation errors (422) on invalid upstream challenges and non-SUB_WORKFLOW replay."""
-    app = create_app()
+    app = seeded_test_app
     client = TestClient(app)
 
     init_resp = client.post(

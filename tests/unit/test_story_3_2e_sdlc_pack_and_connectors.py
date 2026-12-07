@@ -6,9 +6,9 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.orchestration.errors import (
     IntentionBeforeCodeRequiredError,
     UnknownWorkflowPolicyError,
@@ -54,7 +54,9 @@ def test_ac_e2_zero_sdlc_vocabulary_in_kernel_and_orchestration() -> None:
     assert proc.stdout.strip() == "", f"Unexpected SDLC vocabulary found:\n{proc.stdout}"
 
 
-def test_ac_e1_and_e2_sdlc_pack_entry_points_and_unknown_workflow_policy_error() -> None:
+def test_ac_e1_and_e2_sdlc_pack_entry_points_and_unknown_workflow_policy_error(
+    seeded_test_app: FastAPI,
+) -> None:
     """Verify `orcia_pack_sdlc` entry_points, `tags`/`policies` & `ERR_UNKNOWN_WORKFLOW_POLICY`."""
     activate_sdlc_pack()
     assert {"orcia", "db", "mcp", "git", "jira", "confluence", "nexus"}.issubset(
@@ -115,7 +117,7 @@ steps:
         WorkflowAsCodeValidator.validate_manifest(namespaced_fr13_yaml, raise_on_error=True)
 
     # API endpoint returns RFC 9457 Problem Details for ERR_UNKNOWN_WORKFLOW_POLICY
-    client = TestClient(create_app())
+    client = TestClient(seeded_test_app)
     res = client.post(
         "/api/v1/orchestration/workflows/validate?persona_key=marc",
         json={"raw_manifest": unknown_policy_yaml},

@@ -10,7 +10,10 @@ email sinks (`app.state.otp_email_sink`) are permitted on `app.state`.
 from __future__ import annotations
 
 import ast
+import re
 from pathlib import Path
+
+_PREFILTER_RE = re.compile(r"\.\s*state\b|dependency_overrides")
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 INTEGRATION_TESTS_DIR = REPO_ROOT / "tests" / "integration"
@@ -113,7 +116,10 @@ def test_integration_suite_uses_real_composition_root_without_overrides_or_state
     violations: list[str] = []
     for path in py_files:
         rel = str(path.relative_to(REPO_ROOT))
-        tree = ast.parse(path.read_text(encoding="utf-8"), filename=rel)
+        src = path.read_text(encoding="utf-8")
+        if not _PREFILTER_RE.search(src):
+            continue
+        tree = ast.parse(src, filename=rel)
         violations.extend(_find_manual_app_state_violations(tree, rel))
 
     assert violations == [], (

@@ -13,11 +13,10 @@ Verifies:
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.unit.fakes.in_memory_reindex import default_in_memory_reindex_manager
 
-from orcia_api.dependencies.core_and_lifespan import initialize_app_services
-from orcia_api.main import create_app
 from orcia_core.permissions import UserIdentity
 
 ROOT_OU_ID = "0192c4e0-0000-7000-8000-000000000001"
@@ -25,11 +24,10 @@ ROOT_OU_ID = "0192c4e0-0000-7000-8000-000000000001"
 
 def _build_rbac_client(
     monkeypatch: pytest.MonkeyPatch,
+    app: FastAPI,
 ) -> tuple[TestClient, dict[str, str], dict[str, str]]:
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     default_in_memory_reindex_manager.clear()
-    app = create_app()
-    initialize_app_services(app)
     app.state.reindex_manager = default_in_memory_reindex_manager
     svc = app.state.auth_service
 
@@ -72,8 +70,9 @@ def _build_rbac_client(
 
 def test_contributor_can_read_mappings_and_reindex_status_but_403_on_all_ai_models_writes(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
-    client, admin_headers, contrib_headers = _build_rbac_client(monkeypatch)
+    client, admin_headers, contrib_headers = _build_rbac_client(monkeypatch, seeded_test_app)
 
     # Seed one mapping as PLATFORM_ADMIN so PATCH/DELETE/TEST target a real ID
     create_admin = client.post(

@@ -6,9 +6,10 @@ from collections.abc import Sequence
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.main import create_app
 from orcia_core.packs import (
     EffectiveSlotBindingView,
     MissingDatasourceSlot,
@@ -29,7 +30,7 @@ WS_ID = "0195f000-0000-7000-8000-000000000301"
 RUN_ID = "run-0195f000-0000-7000-8000-000000000999"
 
 
-def _make_isolated_app(monkeypatch: pytest.MonkeyPatch) -> Any:
+def _make_isolated_app(monkeypatch: pytest.MonkeyPatch, app: FastAPI) -> Any:
     for k in ("DATABASE_URL", "ORCIA_ENABLE_PG_SESSION_MAKER"):
         monkeypatch.delenv(k, raising=False)
     for k, v in (
@@ -39,7 +40,7 @@ def _make_isolated_app(monkeypatch: pytest.MonkeyPatch) -> Any:
         ("ORCIA_ENV", "local"),
     ):
         monkeypatch.setenv(k, v)
-    app = create_app()
+    use_cassette_llm(app)
     auth_svc = app.state.auth_service
     ev = auth_svc.evaluator
     org_id = "0192c4e0-0000-7000-8000-000000000001"
@@ -190,9 +191,10 @@ class _StubWorkspacePacksService:
 
 def test_workspace_packs_router_happy_paths_422_and_observer_guards(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify GET/activate/deactivate/reorder/slots/run-lock routes & RFC 9457 guards."""
-    app = _make_isolated_app(monkeypatch)
+    app = _make_isolated_app(monkeypatch, seeded_test_app)
     stub = _StubWorkspacePacksService(fail_missing_slot=True)
     app.state.workspace_packs_service = stub
     client = TestClient(app)
@@ -260,9 +262,10 @@ def test_workspace_packs_router_happy_paths_422_and_observer_guards(
 
 def test_workflow_v2_run_start_fails_closed_before_dispatch(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Workflow-v2 run start must reject 422 ERR_PACK_SLOT_UNBOUND before calling dispatcher."""
-    app = _make_isolated_app(monkeypatch)
+    app = _make_isolated_app(monkeypatch, seeded_test_app)
     monkeypatch.setattr(
         "orcia_api.routers._workflows_pack_lock_helpers.is_pg_runtime_active", lambda _r: True
     )

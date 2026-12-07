@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 309,
+    "techLeadReportsCount": 311,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -564,6 +564,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-06",
+      "phaseOrStory": "5",
+      "reportFile": "2026-12-06-story-opt-10-unit-seeded-app-migration-and-slow-ratchet-tech-lead-report.md",
+      "domain": "Fast-Suite App Fixture Promotion, create_app() Lint Ratchet & Slow Unit Budget Burn-Down (refactor)",
+      "summary": "Promote seeded_test_app to tests/conftest.py, migrate 85 eligible fast-suite files (+ 3 helper callers) across 11 bounded INV-6 lots, enforce lint_tests.py create_app() ratchet, and burn down slow_un…"
+    },
     {
       "date": "2026-12-06",
       "phaseOrStory": "4",

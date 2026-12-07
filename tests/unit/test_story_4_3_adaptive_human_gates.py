@@ -13,7 +13,6 @@ from fastapi.testclient import TestClient
 from starlette.requests import Request
 
 from orcia_api.dependencies import get_bootstrap_service
-from orcia_api.main import create_app
 from orcia_api.routers.orchestration_sql_wiring import (
     sync_arbitration_request_to_sql,
     sync_instantiated_run_to_sql,
@@ -193,9 +192,9 @@ def test_chunked_validation_and_anti_rubber_stamping_guard() -> None:
         service.get_evaluation("non-existent-gate")
 
 
-def test_api_human_gates_endpoints_and_alembic_0018() -> None:
+def test_api_human_gates_endpoints_and_alembic_0018(seeded_test_app: FastAPI) -> None:
     """Verify FastAPI Human Gate endpoints, observer guard (`HTTP 403`), and migration 0018."""
-    app = create_app()
+    app = seeded_test_app
     client = TestClient(app)
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
     other_ws_id = "0192c4e0-0000-7000-8000-000000000202"

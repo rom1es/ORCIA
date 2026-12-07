@@ -10,9 +10,9 @@ Validates:
 
 from __future__ import annotations
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import app
 from orcia_core.catalog.contextual_help import (
     ContextualHelpResolutionService,
     build_help_redis_cache_key,
@@ -86,9 +86,9 @@ Corps 1.1.0"""
     assert rolled_back.version == "1.1.0"
 
 
-def test_story_9_5_api_help_resolve_publish_and_rollback() -> None:
+def test_story_9_5_api_help_resolve_publish_and_rollback(seeded_test_app: FastAPI) -> None:
     """Verify GET /api/v1/help/resolve, POST /api/v1/help/publish, and rollback."""
-    with TestClient(app) as client:
+    with TestClient(seeded_test_app) as client:
         resolve_resp = client.get(
             "/api/v1/help/resolve",
             params={

@@ -11,54 +11,16 @@ from tests.security._story_29_2_fixtures import (
     build_confidential_isolation_app,
 )
 
-from orcia_api.dependencies.core_and_lifespan import initialize_app_services
-from orcia_api.middleware.trace_and_error import register_exception_handlers
-from orcia_api.routers.codegraph_mcp import router as codegraph_mcp_router
-from orcia_api.routers.control_center import router as control_center_router
-from orcia_api.routers.datasource_webhooks import router as datasource_webhooks_router
-from orcia_api.routers.dna_and_glossary import router as dna_and_glossary_router
-from orcia_api.routers.enterprise_connectors import router as enterprise_connectors_router
-from orcia_api.routers.inbox_and_leases import router as inbox_and_leases_router
-from orcia_api.routers.ontology_and_rag import router as ontology_and_rag_router
-from orcia_api.routers.ontology_promotions import router as ontology_promotions_router
-from orcia_api.routers.org_and_workspaces import router as org_and_workspaces_router
-from orcia_api.routers.workspace_datasources import router as workspace_datasources_router
-from orcia_api.routers.workspace_governance import router as workspace_governance_router
-
 _WS_CONF_ID = WS_CONF_ID
-
-
-def _make_minimal_29_2_app() -> FastAPI:
-    app = FastAPI()
-    register_exception_handlers(app)
-    for rtr in (
-        ontology_and_rag_router,
-        ontology_promotions_router,
-        org_and_workspaces_router,
-        workspace_governance_router,
-        workspace_datasources_router,
-        control_center_router,
-        dna_and_glossary_router,
-        codegraph_mcp_router,
-        datasource_webhooks_router,
-        inbox_and_leases_router,
-        enterprise_connectors_router,
-    ):
-        app.include_router(rtr)
-    initialize_app_services(app)
-    return app
 
 
 @pytest.mark.asyncio
 async def test_confidential_restricted_isolation_blocks_non_member_admin_teammate_and_bu(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify non-member PLATFORM_ADMIN (karim), teammate (nadia), and BU (claire) are denied."""
-    monkeypatch.setattr(
-        "tests.security._story_29_2_fixtures.create_app",
-        _make_minimal_29_2_app,
-    )
-    app = build_confidential_isolation_app(monkeypatch)
+    app = build_confidential_isolation_app(monkeypatch, seeded_test_app)
     unknown_ws = "0195f292-0000-7000-8000-999999999999"
 
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
@@ -205,7 +167,7 @@ async def test_confidential_restricted_isolation_blocks_non_member_admin_teammat
             )
             assert r_dec.status_code == 403
 
-            for method, path, body in (
+            probe_requests: tuple[tuple[str, str, dict[str, object] | None], ...] = (
                 ("GET", f"/api/v1/workspaces/{_WS_CONF_ID}/dna-mechanisms", None),
                 ("GET", f"/api/v1/workspaces/{unknown_ws}/dna-mechanisms", None),
                 ("GET", f"/api/v1/workspaces/{_WS_CONF_ID}/codegraph/tools", None),
@@ -269,7 +231,8 @@ async def test_confidential_restricted_isolation_blocks_non_member_admin_teammat
                         "payload": {"op": "hijack"},
                     },
                 ),
-            ):
+            )
+            for method, path, body in probe_requests:
                 resp = await client.request(
                     method, path, params={"persona_key": intruder}, json=body
                 )

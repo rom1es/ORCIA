@@ -7,9 +7,9 @@ from typing import Any
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import app
 from orcia_api.routers.assistant_llm_gemini_adapter import (
     build_gemini_native_headers,
     build_gemini_native_url,
@@ -290,7 +290,9 @@ async def test_google_gemini_mode_b_non_streaming_and_sse_streaming_thought_sepa
         assert completed_evt["data"]["thinking_text"] == "Thinking phase 1... Thinking phase 2."
 
 
-def test_welcome_setup_llm_connection_reports_gemini_mode_b_and_mode_a() -> None:
+def test_welcome_setup_llm_connection_reports_gemini_mode_b_and_mode_a(
+    seeded_test_app: FastAPI,
+) -> None:
     """Verify `POST /api/v1/bootstrap/welcome-setup/llm-test` tests real connection via HTTPX."""
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -306,9 +308,9 @@ def test_welcome_setup_llm_connection_reports_gemini_mode_b_and_mode_a() -> None
         )
 
     mock_client = httpx.AsyncClient(transport=httpx.MockTransport(handler))
-    app.state.http_client = mock_client
+    seeded_test_app.state.http_client = mock_client
 
-    with TestClient(app) as client:
+    with TestClient(seeded_test_app) as client:
         # Test Native Gemini Mode B
         res_b = client.post(
             "/api/v1/bootstrap/welcome-setup/llm-test",

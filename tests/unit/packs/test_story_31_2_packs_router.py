@@ -7,9 +7,9 @@ import io
 import zipfile
 from typing import Any
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.packs import PackBundleKind, PackImportOutcome, PackScopeType
 
 
@@ -21,9 +21,11 @@ def _make_sample_zip() -> bytes:
     return buf.getvalue()
 
 
-def test_packs_import_and_delete_router_observer_and_multipart() -> None:
+def test_packs_import_and_delete_router_observer_and_multipart(
+    seeded_test_app: FastAPI,
+) -> None:
     """Verify `/api/v1/packs/import` (JSON + multipart) and `DELETE /api/v1/packs/{id}`."""
-    app = create_app()
+    app = seeded_test_app
     client = TestClient(app)
     _AUTH_WS = "0192c4e0-0000-7000-8000-000000000201"
     zip_bytes = _make_sample_zip()

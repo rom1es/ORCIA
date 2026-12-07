@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.dependencies.core_and_lifespan import initialize_app_services
-from orcia_api.main import create_app
 from orcia_core.permissions.errors import (
     OrgUnitDuplicateSlugError,
     OrgUnitHierarchyCycleError,
@@ -37,10 +36,8 @@ from orcia_core.permissions.org_user_validation import (
 )
 
 
-def _build_in_memory_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+def _build_in_memory_client(monkeypatch: pytest.MonkeyPatch, app: FastAPI) -> TestClient:
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
-    initialize_app_services(app)
     app.state.auth_service.evaluator.replace_org_units(())
     return TestClient(app)
 
@@ -258,8 +255,11 @@ def test_duplicate_slug_and_deletable_guards_and_dfs_sorting() -> None:
     assert [d["id"] for d in sorted_dicts] == ["root-1", "sub-1", "t-1"]
 
 
-def test_org_units_router_crud_hierarchy_rbac_and_errors(monkeypatch: pytest.MonkeyPatch) -> None:
-    client = _build_in_memory_client(monkeypatch)
+def test_org_units_router_crud_hierarchy_rbac_and_errors(
+    monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
+) -> None:
+    client = _build_in_memory_client(monkeypatch, seeded_test_app)
     admin_headers = {"X-Orcia-Persona": "karim"}
 
     # Initial Day-0 state is empty
@@ -472,7 +472,7 @@ def test_org_units_router_crud_hierarchy_rbac_and_errors(monkeypatch: pytest.Mon
     assert del_non_empty.json()["error_code"] == "ERR_ORG_UNIT_NOT_EMPTY"
 
     # Attach workspace to TEAM -> deleting TEAM also returns 409 ERR_ORG_UNIT_NOT_EMPTY
-    client.app.state.auth_service.evaluator.upsert_workspace(  # type: ignore[union-attr]
+    client.app.state.auth_service.evaluator.upsert_workspace(  # type: ignore[attr-defined]
         WorkspaceEntity(
             id="ws-attached-1",
             slug="ws-attached",
@@ -485,7 +485,7 @@ def test_org_units_router_crud_hierarchy_rbac_and_errors(monkeypatch: pytest.Mon
     assert del_ws_team.json()["error_code"] == "ERR_ORG_UNIT_NOT_EMPTY"
 
     # Clear workspace -> delete TEAM -> delete Sub-BU -> delete root BU
-    client.app.state.auth_service.evaluator._workspaces_by_id.clear()  # type: ignore[union-attr]
+    client.app.state.auth_service.evaluator._workspaces_by_id.clear()  # type: ignore[attr-defined]
     assert client.delete(f"/api/v1/org-units/{team_id}", headers=admin_headers).status_code == 200
     assert client.delete(f"/api/v1/org-units/{sub_id}", headers=admin_headers).status_code == 200
     assert client.delete(f"/api/v1/org-units/{bu_id}", headers=admin_headers).status_code == 200
@@ -494,9 +494,10 @@ def test_org_units_router_crud_hierarchy_rbac_and_errors(monkeypatch: pytest.Mon
 
 def test_list_org_units_search_query_kind_and_limit(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = seeded_test_app
     client = TestClient(app)
     admin_headers = {"X-Orcia-Persona": "karim"}
 
@@ -542,9 +543,10 @@ def test_list_org_units_search_query_kind_and_limit(
 
 def test_search_known_org_users_route_with_nfd_null_byte_and_pagination(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = seeded_test_app
     client = TestClient(app)
     admin_headers = {"X-Orcia-Persona": "karim"}
 

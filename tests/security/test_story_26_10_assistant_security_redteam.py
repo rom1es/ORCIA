@@ -6,9 +6,10 @@ import socket
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.main import create_app
 from orcia_core.agents import GovernedAssistantToolRouter
 from orcia_core.agents._assistant_tool_sanitization import wrap_untrusted_tool_output
 from orcia_core.orchestration.ai_models_crypto import validate_safe_llm_endpoint_url
@@ -31,13 +32,14 @@ _WS_PAY_ID = "0192c4e0-0000-7000-8000-000000000201"
 _WS_CONF_ID = "0192c4e0-0000-7000-8000-000000000203"
 
 
-def _make_local_app(monkeypatch: pytest.MonkeyPatch) -> Any:
+def _make_local_app(monkeypatch: pytest.MonkeyPatch, app: FastAPI) -> Any:
     monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("ORCIA_ENABLE_PG_SESSION_MAKER", raising=False)
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_ENV", "local")
-    return create_app()
+    use_cassette_llm(app)
+    return app
 
 
 class _NoopExplorer(SurgicalExplorerPort):
@@ -119,6 +121,7 @@ def test_redteam_indirect_injection_and_secret_scrubbing() -> None:
 @pytest.mark.asyncio
 async def test_redteam_observer_blocked_across_tool_router_and_http_turns_approve_launch_mcp(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """`READ_ONLY_OBSERVER` gets denied in tool router and 403 across turns/approve/launch/MCP."""
     router = GovernedAssistantToolRouter(surgical_explorer=_NoopExplorer())
@@ -158,7 +161,7 @@ async def test_redteam_observer_blocked_across_tool_router_and_http_turns_approv
     assert denied.verdict in ("DENIED", "APPROVAL_REQUIRED")
     assert denied.audit_event_type == "ASSISTANT_TOOL_DENIED"
 
-    app = _make_local_app(monkeypatch)
+    app = _make_local_app(monkeypatch, seeded_test_app)
     with TestClient(app, raise_server_exceptions=False) as client:
         f_resp = client.post(
             "/api/v1/assistant/folders",
@@ -210,9 +213,10 @@ async def test_redteam_observer_blocked_across_tool_router_and_http_turns_approv
 
 def test_redteam_unsigned_anchor_422_day0_non_leak_and_idor(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Enforce 422 ERR_HUMAN_ANCHOR_REQUIRED, Day-0 setup non-leak, and cross-workspace IDOR."""
-    app = _make_local_app(monkeypatch)
+    app = _make_local_app(monkeypatch, seeded_test_app)
     with TestClient(app, raise_server_exceptions=False) as client:
         unauth_setup = client.get("/api/v1/bootstrap/platform-setup-state")
         assert unauth_setup.status_code == 200

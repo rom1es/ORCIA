@@ -21,8 +21,8 @@ from tests.unit.fakes.in_memory_reindex import (
     InMemoryReindexManager,
     default_in_memory_reindex_manager,
 )
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.main import create_app
 from orcia_core.kernel.events import (
     EmbeddingReindexCompleted,
     EmbeddingReindexFailed,
@@ -140,9 +140,9 @@ def test_domain_events_outbox_constructors() -> None:
     assert ev_fail.payload["error_message"] == "HTTP 500 from provider"
 
 
-def test_fastapi_reindex_status_and_trigger_endpoints() -> None:
+def test_fastapi_reindex_status_and_trigger_endpoints(seeded_test_app: FastAPI) -> None:
     """Verify GET /reindex-status and POST /reindex-embeddings on FastAPI router."""
-    app = create_app()
+    app = seeded_test_app
     app.state.reindex_manager = default_in_memory_reindex_manager
     client = TestClient(app)
 
@@ -198,13 +198,15 @@ def test_fastapi_reindex_status_and_trigger_endpoints() -> None:
 
 def test_fastapi_rag_blocked_503_while_assistant_and_search_stay_unlocked_during_reindex(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify pure RAG returns 503 during reindexing while Assistant & GET /search stay 200."""
     monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = seeded_test_app
+    use_cassette_llm(app)
     _seed_rag_workspace(app, "0195f000-0000-7000-8000-000000000301")
     app.state.reindex_manager = default_in_memory_reindex_manager
     fake_adapter = FakeDeterministicEmbeddingAdapter()
@@ -258,12 +260,13 @@ def test_fastapi_rag_blocked_503_while_assistant_and_search_stay_unlocked_during
 
 def test_empty_corpus_reindex_immediately_completed_without_blocking(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """When corpus has 0 document chunks (Day-0 reset), reindexing passes directly to COMPLETED."""
     monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = seeded_test_app
     _seed_rag_workspace(app, "0195f000-0000-7000-8000-000000000301")
     app.state.reindex_manager = default_in_memory_reindex_manager
     app.state.embedding_port = FakeDeterministicEmbeddingAdapter()

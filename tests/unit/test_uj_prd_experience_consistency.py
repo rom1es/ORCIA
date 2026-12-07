@@ -54,7 +54,8 @@ def _extract_experience_key_flows_body(experience_text: str) -> str:
 
 
 def _load_registry_feature_ujs() -> tuple[set[str], dict[str, list[str]]]:
-    data: dict[str, Any] = yaml.safe_load(REGISTRY_PATH.read_text(encoding="utf-8"))
+    loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+    data: dict[str, Any] = yaml.load(REGISTRY_PATH.read_text(encoding="utf-8"), Loader=loader)
     all_ujs: set[str] = set()
     by_uj: dict[str, list[str]] = {}
     for cap in data.get("capabilities", []):

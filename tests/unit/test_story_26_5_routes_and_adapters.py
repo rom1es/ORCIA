@@ -5,9 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.main import create_app
 from orcia_api.routers._assistant_llm_tools_and_budget import build_multi_turn_messages
 from orcia_core.blackboard.models import BlackboardSnapshotEntity, StepMemlogEntry
 from orcia_core.ontology.context_ranker import build_websearch_or_query
@@ -182,6 +183,7 @@ def test_build_multi_turn_messages_sanitizes_roles_and_enforces_budget() -> None
 
 def test_thread_messages_route_enforces_folder_acl_and_404(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
     monkeypatch.delenv("DATABASE_URL", raising=False)
@@ -189,7 +191,8 @@ def test_thread_messages_route_enforces_folder_acl_and_404(
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_ENV", "local")
-    app = create_app()
+    app = seeded_test_app
+    use_cassette_llm(app)
     with TestClient(app, raise_server_exceptions=False) as client:
         r_missing = client.get(
             "/api/v1/assistant/threads/0195f000-0000-7000-8000-000000009999/messages",

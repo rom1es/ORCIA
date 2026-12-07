@@ -15,11 +15,12 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
 from orcia_api.dependencies.portal_and_assistant import get_embedding_port
-from orcia_api.main import create_app
 from orcia_core.ports.embedding import EmbeddingPort
 from orcia_core.rag.errors import NoActiveEmbeddingModelError, RagReindexInProgressError
 from orcia_core.rag.hybrid_rag_service import HybridRagService
@@ -138,7 +139,9 @@ def test_hybrid_rag_service_memory_search_tolerates_null_embeddings() -> None:
         contextual_header="[ds : H1]",
         content_text="Payment processing validation rule PAY-142",
         token_count=10,
-        embedding=fake_emb.embed_query_sync("Payment processing validation rule PAY-142"),
+        embedding=fake_emb.embed_query_sync(  # type: ignore[arg-type]
+            "Payment processing validation rule PAY-142"
+        ),
         embedding_model_id="mod-1",
     )
     # Chunk 2: CodeGraph chunk without embedding
@@ -163,7 +166,7 @@ def test_hybrid_rag_service_memory_search_tolerates_null_embeddings() -> None:
     hits = rag.search_hybrid_rrf(
         workspace_id="ws-test",
         query_text="validation rule PAY-142",
-        query_embedding=q_vec,
+        query_embedding=q_vec,  # type: ignore[arg-type]
         top_k=5,
     )
     assert len(hits) >= 1
@@ -182,9 +185,11 @@ def test_two_speed_search_service_degrades_gracefully_without_model() -> None:
     assert result.speed2_executed is False
 
 
-def test_api_rag_search_returns_422_when_no_active_embedding_model() -> None:
+def test_api_rag_search_returns_422_when_no_active_embedding_model(
+    seeded_test_app: FastAPI,
+) -> None:
     """POST /api/v1/ontology-rag/rag/search returns HTTP 422 ERR_NO_ACTIVE_EMBEDDING_MODEL."""
-    app = create_app()
+    app = seeded_test_app
 
     def _raise_no_model() -> EmbeddingPort:
         raise NoActiveEmbeddingModelError(
@@ -221,6 +226,7 @@ def test_api_rag_search_returns_422_when_no_active_embedding_model() -> None:
 def test_api_assistant_and_federated_search_succeed_when_no_active_embedding_model(
     error_factory: Any,
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """AD-24 Epic 25: Assistant turns, folders, threads & GET /search stay 200 without RAG."""
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
@@ -228,7 +234,8 @@ def test_api_assistant_and_federated_search_succeed_when_no_active_embedding_mod
     monkeypatch.setenv("ORCIA_ENV_FILE", "/tmp/orcia-unit-none.env")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("REDIS_URL", raising=False)
-    app = create_app()
+    app = seeded_test_app
+    use_cassette_llm(app)
 
     def _raise_rag_unavailable() -> EmbeddingPort:
         raise error_factory()

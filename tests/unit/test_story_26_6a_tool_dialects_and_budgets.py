@@ -458,18 +458,16 @@ async def test_supports_tools_false_never_sends_tools_and_gemini_native_ollama_d
 def test_api_rejects_speed_2_and_3_with_422_err_model_tools_unsupported(
     monkeypatch: pytest.MonkeyPatch,
     tmp_path: Any,
+    seeded_test_app: Any,
 ) -> None:
     """API returns HTTP 422 ERR_MODEL_TOOLS_UNSUPPORTED (RFC 9457) when supports_tools=false."""
     from orcia_api.dependencies import get_ai_models_hub_service
-    from orcia_api.dependencies.core_and_lifespan import initialize_app_services
-    from orcia_api.main import create_app
 
     monkeypatch.delenv("ORCIA_USE_CASSETTE_LLM", raising=False)
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setenv("ORCIA_ENV_FILE", str(tmp_path / "missing.env"))
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
-    initialize_app_services(app)
+    app = seeded_test_app
     with TestClient(app) as client:
         # Trigger lazy hub init or access via app.state
         r_list = client.get("/api/v1/settings/ai-models/mappings")

@@ -3,9 +3,9 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.orchestration.errors import (
     HumanAnchorRequiredError,
     ObserverModeReadOnlyError,
@@ -148,9 +148,9 @@ def test_governed_mcp_seven_hardware_security_locks() -> None:
         )
 
 
-def test_story_11_3_fastapi_endpoints() -> None:
+def test_story_11_3_fastapi_endpoints(seeded_test_app: FastAPI) -> None:
     """Verify Story 11.3 FastAPI endpoints (`/test-and-discover` & `/api/v1/mcp/*`)."""
-    client = TestClient(create_app())
+    client = TestClient(seeded_test_app)
 
     resp_bench = client.post(
         "/api/v1/settings/connectors/test-and-discover",

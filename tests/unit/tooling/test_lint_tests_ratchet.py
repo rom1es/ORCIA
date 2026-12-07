@@ -170,7 +170,8 @@ def test_repo_ratchet_passes_live() -> None:
         "PASS [lint-tests]: 0 strict violations" in ln
         and "consolidations=0" in ln
         and "tautological_mock=0" in ln
-        and "e2e_skip=12" in ln
+        and "e2e_skip=0" in ln
+        and "fast_suite_app=" in ln
         for ln in lines
     )
 
@@ -364,5 +365,38 @@ def test_tautological_mock_test_blocks_mock_only_and_allows_real_assertion(tmp_p
     assert payload["tautological_mock_tests_allowlist"] == [
         "tests/unit/test_tautological.py::test_mock_only"
     ]
+    rc_ok, ok_lines = run_ratchet(repo, ratchet, strict=False, diff_text="")
+    assert rc_ok == 0, "\n".join(ok_lines)
+
+
+def test_fast_suite_app_ratchet_blocks_create_app_lazy_app_and_openapi(tmp_path: Path) -> None:
+    repo, ratchet = _init_mini_repo(tmp_path)
+    unit_bad = repo / "tests" / "unit" / "test_bad_app.py"
+    unit_bad.write_text(
+        "from fastapi import FastAPI\n"
+        "from orcia_api.main import app, create_app\n"
+        "from tests.unit.fakes.test_app_helpers import create_seeded_test_app\n\n"
+        "def test_bad_calls():\n"
+        "    a = create_app()\n"
+        "    b = create_seeded_test_app()\n"
+        "    a.openapi()\n"
+        "    assert app is not None and b is not None\n\n"
+        "def test_synthetic_openapi_allowed():\n"
+        "    mini_app = FastAPI()\n"
+        "    assert mini_app.openapi() is not None\n",
+        encoding="utf-8",
+    )
+    rc, lines = run_ratchet(repo, ratchet, strict=True, diff_text="")
+    assert rc == 1
+    joined = "\n".join(lines)
+    assert "[fast-suite-app]" in joined
+    assert "test_bad_app.py::<module>" in joined
+    assert "test_bad_app.py::test_bad_calls" in joined
+    assert "test_synthetic_openapi_allowed" not in joined
+
+    payload = generate_baseline(repo, ratchet)
+    assert (
+        "tests/unit/test_bad_app.py::test_bad_calls" in payload["fast_suite_create_app_allowlist"]
+    )
     rc_ok, ok_lines = run_ratchet(repo, ratchet, strict=False, diff_text="")
     assert rc_ok == 0, "\n".join(ok_lines)

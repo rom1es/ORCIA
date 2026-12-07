@@ -8,11 +8,11 @@ import tempfile
 import tomllib
 
 import pytest
-import yaml
+import yaml  # type: ignore[import-untyped]
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.unit.fakes.sandbox_tdd_fake import write_tier2_subprocess_shim
 
-from orcia_api.main import create_app
 from orcia_core.gates import (
     BimodalSandboxAdapter,
     ContainerSandboxRunner,
@@ -38,13 +38,14 @@ RUN_ID = "0192c4e0-0000-7000-8000-000000004101"
 
 
 @pytest.fixture(autouse=True)
-def _mock_tdd_subprocess(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> None:
+def _mock_tdd_subprocess(tmp_path: pathlib.Path, monkeypatch: pytest.MonkeyPatch) -> pathlib.Path:
     """Stub only child `pytest`/`ruff` CLI inside `tier2_runner.py`; keep real runner process."""
     shim_path = write_tier2_subprocess_shim(tmp_path, REPO_ROOT)
     monkeypatch.setattr(
         "orcia_core.gates.tier2_sandbox._resolve_tier2_runner_script",
         lambda: shim_path,
     )
+    return shim_path
 
 
 def test_story_4_1a_container_spec_and_bimodal_tdd_red_green() -> None:
@@ -221,7 +222,11 @@ def test_story_4_1a_tier2_isolation_network_fs_memory_and_timeout() -> None:
     assert svc.tier2_runner is runner
 
 
-def test_story_4_1a_five_deployment_roles_and_docling_isolation_and_api() -> None:
+def test_story_4_1a_five_deployment_roles_and_docling_isolation_and_api(
+    seeded_test_app: FastAPI,
+    _mock_tdd_subprocess: pathlib.Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     """Verify the 5 operational deployment roles, `Docling` isolation, and REST API endpoints."""
     # 1. Verify apps/worker/pyproject.toml defines `orcia-worker[indexing]` with docling
     worker_toml = tomllib.loads(
@@ -259,7 +264,13 @@ def test_story_4_1a_five_deployment_roles_and_docling_isolation_and_api() -> Non
     assert "orcia-worker[indexing]" in indexing_role.required_extras
 
     # 4. Verify REST API endpoints for Story 4.1a
-    app = create_app()
+    app = seeded_test_app
+    gate_svc = app.state.bootstrap_service.gate_service
+    monkeypatch.setattr(gate_svc.tier2_runner, "_runner_script", _mock_tdd_subprocess)
+    if hasattr(gate_svc.sandbox_port, "tier2_runner"):
+        monkeypatch.setattr(
+            gate_svc.sandbox_port.tier2_runner, "_runner_script", _mock_tdd_subprocess
+        )
     client = TestClient(app)
 
     roles_res = client.get("/api/v1/gates/sandbox/deployment-roles?persona_key=karim")

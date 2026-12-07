@@ -9,10 +9,10 @@ from typing import Any
 
 import httpx
 import pytest
-import yaml
+import yaml  # type: ignore[import-untyped]
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.observability.logging import (
     clear_trace_context,
     configure_logging,
@@ -26,12 +26,13 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[2]
 def test_ready_probes_respond_under_100ms_without_sql_and_handle_uninitialized(
     capsys: pytest.CaptureFixture[str],
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify `/ready` and `/api/v1/ready` answer in `< 100 ms` and filter 200 access logs."""
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     clear_trace_context()
     configure_logging(service="api", log_level="INFO")
-    app = create_app()
+    app = seeded_test_app
     client = TestClient(app)
     trace_id = "0195f00070c07000800000000000070c"
 

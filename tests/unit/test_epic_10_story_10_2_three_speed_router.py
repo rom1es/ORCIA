@@ -18,10 +18,11 @@ Validates:
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.main import app
 from orcia_core.orchestration.assistant_three_speed_router import (
     MAX_NODES_1_TO_4_DETERMINISTIC_MS,
     PROMPT_CACHE_TTL_SECONDS,
@@ -78,7 +79,7 @@ def test_story_10_2_prompt_cache_hit_miss_and_three_invalidation_triggers() -> N
     for reason in ("SETTINGS_CHANGED", "OVERRIDE_UPDATED", "GLOSSARY_PROMOTED"):
         inv = svc.invalidate_prompt_cache(
             workspace_id="ws-claims-alpha",
-            reason=reason,  # type: ignore[arg-type]
+            reason=reason,
         )
         assert inv.invalidated_keys_count == 0
 
@@ -130,10 +131,13 @@ def test_story_10_2_three_speeds_routing_and_slos() -> None:
 
 def test_story_10_2_api_endpoints_turn_stream_and_invalidation(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify canonical `/api/v1/assistant/turns*` endpoints and 404/405 on deleted legacy."""
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
+    app = seeded_test_app
+    use_cassette_llm(app)
     app.state.embedding_port = FakeDeterministicEmbeddingAdapter()
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
     with TestClient(app) as client:

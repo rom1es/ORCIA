@@ -3,21 +3,22 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.dependencies.core_and_lifespan import initialize_app_services
-from orcia_api.main import create_app
 from orcia_core.permissions import OrgUnitNode, UserIdentity, WorkspaceEntity
 
 
 @pytest.mark.asyncio
 async def test_story_22_1_security_guards_uuid_observer_and_confidential_isolation(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Reject 'ws-1' (422), enforce 403 ERR_OBSERVER_MODE_READ_ONLY & isolate CONFIDENTIAL."""
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    app = create_app()
-    initialize_app_services(app)
+    app = seeded_test_app
+    use_cassette_llm(app)
 
     auth_svc = app.state.auth_service
     obs_user = UserIdentity(
@@ -66,7 +67,7 @@ async def test_story_22_1_security_guards_uuid_observer_and_confidential_isolati
                 id="0192c4e0-0000-7000-8000-000000000001",
                 slug="global",
                 name="Global",
-                unit_type="GLOBAL",
+                unit_type="GLOBAL",  # type: ignore[arg-type]
             ),
             team,
         )

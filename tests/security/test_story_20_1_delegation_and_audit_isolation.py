@@ -3,17 +3,14 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.dependencies.core_and_lifespan import initialize_app_services
-from orcia_api.main import create_app
 from orcia_core.permissions import OrgUnitNode, UserIdentity
 
 
-def _build_security_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+def _build_security_client(monkeypatch: pytest.MonkeyPatch, app: FastAPI) -> TestClient:
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
-    initialize_app_services(app)
     svc = app.state.auth_service
 
     martin = UserIdentity(
@@ -81,8 +78,9 @@ def _build_security_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
 
 def test_iam_accounts_mutations_locked_from_bu_team_leads_and_secops_anti_escalation(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
-    client = _build_security_client(monkeypatch)
+    client = _build_security_client(monkeypatch, seeded_test_app)
 
     # Seed Day-0 admin via GET (PLATFORM_ADMIN & SECOPS allowed; others -> 403)
     list_res = client.get("/api/v1/settings/iam/accounts", headers={"X-Orcia-Persona": "karim"})

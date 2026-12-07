@@ -3,19 +3,19 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.dependencies.core_and_lifespan import initialize_app_services
-from orcia_api.main import create_app
 from orcia_core.permissions import OrgUnitNode, UserIdentity
 
 pytestmark = [pytest.mark.security, pytest.mark.story("20.1", "25.2")]
 
 
-def _build_org_units_rbac_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
+def _build_org_units_rbac_client(
+    monkeypatch: pytest.MonkeyPatch,
+    app: FastAPI,
+) -> TestClient:
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
-    initialize_app_services(app)
     svc = app.state.auth_service
 
     users = {
@@ -136,9 +136,10 @@ def _build_org_units_rbac_client(monkeypatch: pytest.MonkeyPatch) -> TestClient:
 def test_forbid_privilege_escalation_on_org_unit_invite_user(
     monkeypatch: pytest.MonkeyPatch,
     forbidden_role: str,
+    seeded_test_app: FastAPI,
 ) -> None:
     """BU_LEAD cannot invite users with PLATFORM_ADMIN or SECOPS privileges."""
-    client = _build_org_units_rbac_client(monkeypatch)
+    client = _build_org_units_rbac_client(monkeypatch, seeded_test_app)
     res = client.post(
         "/api/v1/org-units/invite-user",
         headers={"X-Orcia-Persona": "martin"},
@@ -153,9 +154,12 @@ def test_forbid_privilege_escalation_on_org_unit_invite_user(
     assert res.json()["error_code"] == "ERR_PRIVILEGE_ESCALATION_FORBIDDEN"
 
 
-def test_cross_bu_and_team_lead_invitation_isolation(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_cross_bu_and_team_lead_invitation_isolation(
+    monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
+) -> None:
     """BU_LEAD cannot mutate/invite outside own BU; TEAM_LEAD cannot invite users."""
-    client = _build_org_units_rbac_client(monkeypatch)
+    client = _build_org_units_rbac_client(monkeypatch, seeded_test_app)
 
     assert (
         client.post(
@@ -203,9 +207,10 @@ def test_cross_bu_and_team_lead_invitation_isolation(monkeypatch: pytest.MonkeyP
 def test_non_delegated_roles_read_full_org_tree_readonly_and_mutations_403(
     monkeypatch: pytest.MonkeyPatch,
     persona: str,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Non-delegated roles read full org tree with all `can_*` False and mutations 403."""
-    client = _build_org_units_rbac_client(monkeypatch)
+    client = _build_org_units_rbac_client(monkeypatch, seeded_test_app)
     headers = {"X-Orcia-Persona": persona}
 
     res = client.get("/api/v1/org-units", headers=headers)
@@ -276,9 +281,10 @@ def test_non_delegated_roles_read_full_org_tree_readonly_and_mutations_403(
 
 def test_read_only_observer_header_blocks_delegated_bu_lead_mutations(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """READ_ONLY_OBSERVER header strips `can_*` capabilities and blocks BU_LEAD mutations."""
-    client = _build_org_units_rbac_client(monkeypatch)
+    client = _build_org_units_rbac_client(monkeypatch, seeded_test_app)
     obs_headers = {"X-Orcia-Persona": "martin", "X-Orcia-Access-Mode": "READ_ONLY_OBSERVER"}
     obs_get = client.get("/api/v1/org-units", headers=obs_headers)
     assert obs_get.status_code == 200

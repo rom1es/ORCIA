@@ -17,10 +17,10 @@ Validates:
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.unit.fakes.in_memory_assistant_governance import InMemoryAssistantGovernanceStore
 
-from orcia_api.main import app
 from orcia_core.orchestration.assistant_governance import AssistantFourLevelGovernanceService
 from orcia_core.orchestration.errors import (
     FunnelRuleViolationError,
@@ -131,10 +131,12 @@ def test_story_10_1_mode_a_three_tabs_and_funnel_rule_enforcement() -> None:
     assert "Synthèse en 3 puces" in layers[4].content
 
 
-def test_story_10_1_api_endpoints_mode_a_and_mode_b_removed() -> None:
+def test_story_10_1_api_endpoints_mode_a_and_mode_b_removed(
+    seeded_test_app: FastAPI,
+) -> None:
     """Verify Mode A `/governance/*` and 404/405 on deleted Mode B (`R2`, `26.4b`)."""
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
-    with TestClient(app) as client:
+    with TestClient(seeded_test_app) as client:
         get_resp = client.get(
             "/api/v1/assistant/governance",
             params={"workspace_id": ws_id, "persona_key": "marc"},

@@ -196,11 +196,12 @@ async def test_pack_composer_router_and_dbapi_error_handlers(
 @pytest.mark.asyncio
 async def test_composer_scopes_export_and_closure_serialization(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify composer scope resolution, GLOBAL/BU guards, closure serialization & export RBAC."""
     from starlette.requests import Request as StarletteRequest
+    from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-    from orcia_api.main import create_app
     from orcia_api.routers._pack_composer_helpers import (
         compute_caller_composer_scopes,
         enforce_composer_scope_access,
@@ -224,7 +225,8 @@ async def test_composer_scopes_export_and_closure_serialization(
         ("ORCIA_ENV", "local"),
     ):
         monkeypatch.setenv(k, v)
-    app = create_app()
+    app = seeded_test_app
+    use_cassette_llm(app)
     org_root, org_bu = (
         "0192c4e0-0000-7000-8000-000000000001",
         "0192c4e0-0000-7000-8000-000000000099",
@@ -388,17 +390,20 @@ async def test_composer_scopes_export_and_closure_serialization(
             )
 
     resp_obs = await execute_export_pack_zip_handler(
-        "b1", request=r_claire, svc=_StubExportSvc("GLOBAL", "global"), persona_key="claire"
-    )  # type: ignore[arg-type]
+        "b1",
+        request=r_claire,
+        svc=_StubExportSvc("GLOBAL", "global"),  # type: ignore[arg-type]
+        persona_key="claire",
+    )
     assert resp_obs.status_code == 200
     with pytest.raises(ObserverModeReadOnlyError):
         await execute_export_pack_zip_handler(
             "b2",
             request=r_claire,
-            svc=_StubExportSvc("WORKSPACE", ws_pub),
+            svc=_StubExportSvc("WORKSPACE", ws_pub),  # type: ignore[arg-type]
             auto_include_dependencies=True,
             persona_key="claire",
-        )  # type: ignore[arg-type]
+        )
 
 
 @pytest.mark.asyncio
@@ -485,7 +490,7 @@ async def test_packs_scope_visibility_import_system_and_delete_guards(
     import io
     import zipfile
 
-    import yaml
+    import yaml  # type: ignore[import-untyped]
     from starlette.requests import Request as StarletteRequest
 
     from orcia_api.routers import _packs_scope_guards as scope_guards
@@ -546,7 +551,8 @@ async def test_packs_scope_visibility_import_system_and_delete_guards(
             "scope_id": "ws-child",
         },
     ]
-    assert [r["slug"] for r in await scope_guards.filter_visible_pack_rows(req, rows)] == [
+    visible = await scope_guards.filter_visible_pack_rows(req, rows)  # type: ignore[arg-type]
+    assert [r["slug"] for r in visible] == [
         "priv-ok",
         "bu-desc",
         "ws-ok",
@@ -583,14 +589,18 @@ async def test_packs_scope_visibility_import_system_and_delete_guards(
 
     with pytest.raises(PackBundleNotFoundError):
         await scope_guards.enforce_pack_bundle_delete_guard(
-            req, bundle_id="m", import_svc=_ImportStub(object(), None)
-        )  # type: ignore[arg-type]
+            req,
+            bundle_id="m",
+            import_svc=_ImportStub(object(), None),  # type: ignore[arg-type]
+        )
     assert (
         await scope_guards.enforce_pack_bundle_delete_guard(
-            req, bundle_id="m", import_svc=_ImportStub(None, None)
+            req,
+            bundle_id="m",
+            import_svc=_ImportStub(None, None),  # type: ignore[arg-type]
         )
         == user
-    )  # type: ignore[arg-type]
+    )
 
     async def _allow_scope(*_a: Any, **_kw: Any) -> tuple[UserIdentity, str]:
         return (user, "ws-1")
@@ -600,9 +610,9 @@ async def test_packs_scope_visibility_import_system_and_delete_guards(
         await scope_guards.enforce_pack_bundle_delete_guard(
             req,
             bundle_id="c",
-            import_svc=_ImportStub(
+            import_svc=_ImportStub(  # type: ignore[arg-type]
                 object(), {"bundle_kind": "CUSTOM", "scope_type": "WORKSPACE", "scope_id": "ws-1"}
             ),
         )
         == user
-    )  # type: ignore[arg-type]
+    )

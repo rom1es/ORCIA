@@ -18,9 +18,9 @@ from __future__ import annotations
 import time
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.orchestration.control_center import ControlCenterOverviewService
 from orcia_core.orchestration.errors import (
     ObserverModeReadOnlyError,
@@ -129,9 +129,9 @@ def test_run_access_guard_and_command_palette_sub_second() -> None:
     assert any(item.entry_id.endswith("0701") for item in results)
 
 
-def test_story_5_2_control_center_http_endpoints() -> None:
+def test_story_5_2_control_center_http_endpoints(seeded_test_app: FastAPI) -> None:
     """Verify FastAPI `/api/v1/control-center/*` endpoints and RFC 9457 error responses."""
-    app = create_app()
+    app = seeded_test_app
     with TestClient(app) as client:
         # 1. Overview for Marc (TEAM_LEAD)
         res_ov = client.get("/api/v1/control-center/overview?scope_type=GLOBAL&persona_key=marc")

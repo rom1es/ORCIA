@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.main import create_app
 from orcia_api.routers.assistant_llm_prompts import build_assistant_system_instructions
 from orcia_core.orchestration.assistant_citations_and_v5_guard import (
     AssistantCitationAndV5GuardService,
@@ -14,21 +15,23 @@ from orcia_core.orchestration.assistant_citations_and_v5_guard import (
 from orcia_core.permissions.models import CatalogAclEntry, UserIdentity
 
 
-def _make_local_app(monkeypatch: pytest.MonkeyPatch) -> object:
+def _make_local_app(monkeypatch: pytest.MonkeyPatch, app: FastAPI) -> object:
     monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("ORCIA_ENABLE_PG_SESSION_MAKER", raising=False)
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_ENV", "local")
-    return create_app()
+    use_cassette_llm(app)
+    return app
 
 
 def test_chat_preserves_authorized_dynamic_slices_and_blocks_unauthorized_uris(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """[P0-1] /chat preserves authorized dynamic slices and filters unauthorized ones."""
-    app = _make_local_app(monkeypatch)
+    app = _make_local_app(monkeypatch, seeded_test_app)
     with TestClient(app, raise_server_exceptions=False) as client:  # type: ignore[arg-type]
         ws_id = "0192c4e0-0000-7000-8000-000000000201"
         svc = app.state.assistant_service  # type: ignore[attr-defined]
@@ -109,9 +112,10 @@ def test_chat_preserves_authorized_dynamic_slices_and_blocks_unauthorized_uris(
 
 def test_cross_org_team_lead_and_archetype_contributor_rejected_on_governance(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """[P1-1] Non-lead archetype contributors and cross-org TEAM_LEAD get 403 on governance."""
-    app = _make_local_app(monkeypatch)
+    app = _make_local_app(monkeypatch, seeded_test_app)
     with TestClient(app, raise_server_exceptions=False) as client:  # type: ignore[arg-type]
         ws_id = "0192c4e0-0000-7000-8000-000000000201"
         auth_svc = app.state.auth_service  # type: ignore[attr-defined]
@@ -172,6 +176,7 @@ def test_cross_org_team_lead_and_archetype_contributor_rejected_on_governance(
 
 def test_platform_admin_no_read_source_bypass_and_private_folder_acl_and_en_locale(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """[P1-2], [P1-3], [P3-1] Admin follows ACL, private folder denied, SSRF & EN locale."""
     admin = UserIdentity(
@@ -213,7 +218,7 @@ def test_platform_admin_no_read_source_bypass_and_private_folder_acl_and_en_loca
     assert "Format attendu" not in prompt_en
     assert "Instructions personnelles" not in prompt_en
 
-    app = _make_local_app(monkeypatch)
+    app = _make_local_app(monkeypatch, seeded_test_app)
     with TestClient(app, raise_server_exceptions=False) as client:  # type: ignore[arg-type]
         ws_id = "0192c4e0-0000-7000-8000-000000000201"
         f_resp = client.post(

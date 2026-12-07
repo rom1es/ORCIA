@@ -11,8 +11,8 @@ from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import FastAPI
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.main import create_app
 from orcia_core.packs import ApmPackCodec, PackPiiOrInfraLeakError
 from orcia_core.packs._internal._pack_export_scrubber import (
     TenantInfraIdentifiers,
@@ -64,18 +64,19 @@ def apm_yml(*, scope_type: str = "WORKSPACE", scope_id: str = WS_A, extra: str =
 def setup_packs_red_team_app(
     monkeypatch: pytest.MonkeyPatch,
     *,
+    app: FastAPI,
     draft_id: str,
     leak_desc: str,
     draft_scope_id: str = WS_B,
     extra_rows: list[dict[str, Any]] | None = None,
 ) -> tuple[FastAPI, dict[str, str]]:
-    """Configure a multi-tenant `create_app()` with real security decoders & port stubs."""
+    """Configure a multi-tenant `seeded_test_app` with real security decoders & port stubs."""
     for k in ("DATABASE_URL", "ORCIA_ENABLE_PG_SESSION_MAKER"):
         monkeypatch.delenv(k, raising=False)
     monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_ENV", "local")
-    app = create_app()
+    use_cassette_llm(app)
     auth_svc, ev = app.state.auth_service, app.state.auth_service.evaluator
     u_defs = [
         (
@@ -130,7 +131,11 @@ def setup_packs_red_team_app(
     ):
         ev.upsert_membership(
             WorkspaceMembershipEntity(
-                id=mid, workspace_id=WS_A, user_id=uid, role=role, access_mode=mode
+                id=mid,
+                workspace_id=WS_A,
+                user_id=uid,
+                role=role,  # type: ignore[arg-type]
+                access_mode=mode,  # type: ignore[arg-type]
             )
         )
     tokens = {
@@ -172,7 +177,9 @@ def setup_packs_red_team_app(
         scan_rendered_files_for_leaks(
             {"apm.yml": f"name: leak-test\ndescription: {leak_desc}\n".encode()}, infra
         )
-        raise PackPiiOrInfraLeakError(leak_findings=["unexpected_clean"])
+        raise PackPiiOrInfraLeakError(
+            leak_findings=["unexpected_clean"]  # type: ignore[list-item]
+        )
 
     app.state.pack_bundle_v2_repository = SimpleNamespace(
         _engine=object(),

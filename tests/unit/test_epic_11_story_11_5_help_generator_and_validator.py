@@ -6,9 +6,9 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
-from orcia_api.main import create_app
 from orcia_core.orchestration.errors import ObserverModeReadOnlyError
 from orcia_core.orchestration.help_generator_and_validator import (
     HelpArticleDeterministicValidator,
@@ -173,8 +173,10 @@ async def test_generate_and_attach_help_exports_git_invalidates_redis_and_blocks
 
 
 @pytest.mark.asyncio
-async def test_fastapi_process5_endpoints_validate_and_attach_help() -> None:
-    app = create_app()
+async def test_fastapi_process5_endpoints_validate_and_attach_help(
+    seeded_test_app: FastAPI,
+) -> None:
+    app = seeded_test_app
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as client:
         gen_resp = await client.post(

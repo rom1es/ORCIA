@@ -6,11 +6,11 @@ import json
 
 import httpx
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
 
 import orcia_core.bootstrap as bm
-from orcia_api.main import app
 from orcia_api.routers.assistant_llm_bridge import (
     _extract_tier_endpoint_from_dict,
     _select_endpoint_from_tiers,
@@ -22,8 +22,10 @@ from orcia_api.routers.assistant_llm_bridge import (
 
 def test_story_10_2_live_llm_bridge_agnostic_provider_and_url_normalization(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify agnostic LLM bridge resolves configured tier and normalizes URLs properly."""
+    app = seeded_test_app
     assert (
         normalize_chat_completions_url(
             "http://localhost:11434/api", "Ollama Local", model_name="llama3.2"
@@ -119,8 +121,10 @@ def test_story_10_2_live_llm_bridge_agnostic_provider_and_url_normalization(
 
 def test_story_10_2_live_llm_bridge_tier_selection_and_thinking_effort(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify `requested_tier`, `thinking_effort`, 5-layer prompt & multilingual steps."""
+    app = seeded_test_app
     code_steps_fr = detect_adaptive_thinking_steps_for_question(
         "code la fonction factorielle en python", locale="fr"
     )

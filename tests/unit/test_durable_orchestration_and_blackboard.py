@@ -3,9 +3,10 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.main import create_app
 from orcia_core.orchestration import (
     JitStepHydrator,
     build_default_orchestration_setup_service,
@@ -171,6 +172,7 @@ def test_bounded_feedback_retries_and_isolated_sub_workflow_execution() -> None:
 
 def test_background_fast_path_audit_worker_idempotency_and_rest_routes(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify BACKGROUND_FAST_PATH markers, idempotent Dramatiq step_runner, and REST routes."""
     register_default_step_executors(llm_gateway=DeterministicCassetteLLM())
@@ -211,7 +213,8 @@ def test_background_fast_path_audit_worker_idempotency_and_rest_routes(
     assert res2.snapshot_id == res1.snapshot_id
 
     # FastAPI endpoints for Story 3.2
-    client = TestClient(create_app())
+    use_cassette_llm(seeded_test_app)
+    client = TestClient(seeded_test_app)
     state_res = client.get("/api/v1/orchestration/state?persona_key=marc")
     assert state_res.status_code == 200
     assert state_res.json()["runs"] == []

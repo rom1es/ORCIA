@@ -14,11 +14,11 @@ Covers:
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 
-from orcia_api.main import create_app
 from orcia_core.permissions import (
     CatalogAclEntry,
     PermissionBrokerService,
@@ -288,9 +288,11 @@ def test_permission_broker_passthrough_vs_service_principal_and_ticket_lifecycle
         empty_broker.resolve_matching_policy("mcp://unknown/server")
 
 
-def test_fastapi_permission_broker_endpoints_and_rfc9457_hint() -> None:
+def test_fastapi_permission_broker_endpoints_and_rfc9457_hint(
+    seeded_test_app: FastAPI,
+) -> None:
     """Verify FastAPI `/api/v1/permissions/broker/*` routes, RFC 9457 hint, and workspace filter."""
-    client = TestClient(create_app())
+    client = TestClient(seeded_test_app)
 
     state_resp = client.get(
         "/api/v1/permissions/broker/state?persona_key=marc&workspace_id=0192c4e0-0000-7000-8000-000000000201"

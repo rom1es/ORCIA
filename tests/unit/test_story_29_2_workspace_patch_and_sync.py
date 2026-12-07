@@ -8,12 +8,12 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from starlette.requests import Request
 
 from orcia_api.dependencies._topology_sync import sync_evaluator_topology_from_pg
 from orcia_api.errors._registry_classes import DOMAIN_ERROR_CLASSES
-from orcia_api.main import create_app
 from orcia_api.routers._workspace_patch_helpers import (
     enforce_workspace_patch_access,
     execute_workspace_patch,
@@ -48,6 +48,7 @@ def _user(uid: str, role: str, ou: str = "ou-1", *, roles: tuple[str, ...] = ())
 @pytest.mark.asyncio
 async def test_patch_helpers_observer_error_no_escalation_and_phase_preservation(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """P1-1: observer gets ObserverModeReadOnlyError; contributor cannot escalate; phase kept."""
     monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
@@ -55,7 +56,7 @@ async def test_patch_helpers_observer_error_no_escalation_and_phase_preservation
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_ENV", "local")
 
-    app = create_app()
+    app = seeded_test_app
     svc = app.state.auth_service
     ws_id = "0195f292-0000-7000-8000-000000001301"
     svc.evaluator.upsert_workspace(
@@ -116,6 +117,7 @@ async def test_patch_helpers_observer_error_no_escalation_and_phase_preservation
 @pytest.mark.asyncio
 async def test_post_workspaces_private_user_and_error_registry_and_topology_sync(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """P1-2/P1-3/P1-5: PRIVATE_USER creation, error registry, authoritative sync prune & fail."""
     assert PrivateWorkspaceVisibilityLockedError in DOMAIN_ERROR_CLASSES
@@ -124,7 +126,7 @@ async def test_post_workspaces_private_user_and_error_registry_and_topology_sync
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_ENV", "local")
-    app = create_app()
+    app = seeded_test_app
     async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
         r_priv = await client.post(
             "/api/v1/workspaces",

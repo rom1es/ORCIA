@@ -21,9 +21,9 @@ from contextlib import asynccontextmanager
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_core.orchestration.assistant_agent import AssistantAgentService
 from orcia_core.orchestration.seeds import build_default_orchestration_setup_service
 from orcia_core.permissions import build_default_auth_and_org_service
@@ -75,6 +75,7 @@ def test_assistant_agent_service_responds_without_embedding_and_skips_rag_citati
 
 def test_live_assistant_rejects_422_when_zero_active_chat_model_even_if_embedding_exists(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """In live mode, 0 active chat model (with only an embedding model) returns 422."""
     from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
@@ -88,7 +89,7 @@ def test_live_assistant_rejects_422_when_zero_active_chat_model_even_if_embeddin
     monkeypatch.delenv("ORCIA_ENABLE_PG_SESSION_MAKER", raising=False)
     import orcia_core.bootstrap as bm
 
-    app = create_app()
+    app = seeded_test_app
     app.state.reindex_manager = InMemoryReindexManager()
     app.state.embedding_port = FakeDeterministicEmbeddingAdapter()
     with TestClient(app) as client:
@@ -130,6 +131,7 @@ class _NoopBeginCtxProvider:
 @pytest.mark.asyncio
 async def test_rag_guards_and_llm_resolver_branches_without_pg(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Cover FAILED reindex guard, hub embedding adapters, sync overrides, and LLM tier resolver."""
     from types import SimpleNamespace
@@ -151,12 +153,15 @@ async def test_rag_guards_and_llm_resolver_branches_without_pg(
         HttpxOpenAiCompatibleEmbeddingAdapter,
     )
 
-    app = create_app()
+    app = seeded_test_app
     fake_request = SimpleNamespace(app=app)
 
     # 1. Sync dependency override on get_embedding_port works via get_optional_embedding_port
     app.dependency_overrides[get_embedding_port] = lambda: "sync-emb-port"
-    assert await get_optional_embedding_port(fake_request) == "sync-emb-port"  # type: ignore[arg-type]
+    resolved_port: object = await get_optional_embedding_port(
+        fake_request  # type: ignore[arg-type]
+    )
+    assert resolved_port == "sync-emb-port"
     app.dependency_overrides.clear()
 
     # 2. Failed reindex job raises RagReindexInProgressError on require_rag_available
@@ -274,6 +279,7 @@ async def test_rag_guards_and_llm_resolver_branches_without_pg(
 @pytest.mark.asyncio
 async def test_llm_resolver_pg_fallback_and_exception_paths(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Cover PG18 LLM tier resolution mapping lookup, snapshot fallback, and exception handling."""
     from types import SimpleNamespace
@@ -283,7 +289,7 @@ async def test_llm_resolver_pg_fallback_and_exception_paths(
     from orcia_api.routers.assistant_llm_resolver import resolve_configured_llm_endpoint
 
     # PG18 LLM resolver branches (mapping found, fallback to platform setup snapshot, exception log)
-    app = create_app()
+    app = seeded_test_app
     fake_request = SimpleNamespace(app=app)
     app.state.db_engine = _NoopBeginCtxProvider()
     app.state.platform_setup_snapshot = None

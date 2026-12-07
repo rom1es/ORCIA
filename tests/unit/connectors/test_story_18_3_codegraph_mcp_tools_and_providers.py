@@ -15,10 +15,10 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
-import yaml
+import yaml  # type: ignore[import-untyped]
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.main import create_app
 from orcia_connectors.adapters.codegraph_mcp import (
     TOOL_DEFINITIONS,
     CodegraphMcpConnector,
@@ -188,11 +188,11 @@ async def test_codegraph_mcp_connector_confinement_and_rejections() -> None:
         )
 
 
-def test_fastapi_codegraph_endpoints() -> None:
+def test_fastapi_codegraph_endpoints(seeded_test_app: FastAPI) -> None:
     """Verify FastAPI GET /tools and POST /invoke endpoints."""
     from orcia_core.permissions.models import WorkspaceEntity
 
-    app = create_app()
+    app = seeded_test_app
     default_user = app.state.auth_service.resolve_user()
     app.state.auth_service.evaluator.upsert_workspace(
         WorkspaceEntity(

@@ -6,6 +6,7 @@ import time
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.evals._golden_26_10_helpers import (
     ANCHOR_WORKFLOW_YAML,
@@ -15,8 +16,8 @@ from tests.evals._golden_26_10_helpers import (
     eval_user,
     load_jsonl,
 )
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.main import create_app
 from orcia_api.routers._assistant_turn_producer_tool_loop import run_streaming_tool_loop
 from orcia_core.orchestration.assistant_citations_and_v5_guard import (
     AssistantCitationAndV5GuardService,
@@ -150,7 +151,9 @@ async def test_golden_assistant_tool_loop_and_citations_zero_cost(
     "case", load_jsonl("assistant_anchor_and_v5.jsonl"), ids=lambda c: str(c["id"])
 )
 async def test_golden_assistant_anchor_and_v5_halts(
-    case: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+    case: dict[str, Any],
+    monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Verify FR-4 refusal, Lock V5 SI write interception, and DBOS anchor halts/422."""
     kind = str(case["kind"])
@@ -190,7 +193,8 @@ async def test_golden_assistant_anchor_and_v5_halts(
     anchor_md = str(case["human_anchor_markdown"])
     if "expect_error_code" in case:
         monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-        with TestClient(create_app(), raise_server_exceptions=False) as client:
+        use_cassette_llm(seeded_test_app)
+        with TestClient(seeded_test_app, raise_server_exceptions=False) as client:
             t_resp = client.post(
                 "/api/v1/assistant/turns?persona_key=marc",
                 json={"workspace_id": WS_EVAL, "user_prompt": "Propose change"},

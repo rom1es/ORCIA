@@ -3,10 +3,9 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from orcia_api.dependencies.core_and_lifespan import initialize_app_services
-from orcia_api.main import create_app
 from orcia_core.audit_finops import AuditLedgerFilterParams
 from orcia_core.audit_finops._internal.sql_audit_ledger_mappers import (
     build_audit_ledger_where,
@@ -32,10 +31,11 @@ from orcia_core.permissions.errors import (
 from orcia_core.permissions.role_matrix import iter_scope_prefixes, normalize_scope_path
 
 
-def _setup_delegated_client(monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient, dict[str, str]]:
+def _setup_delegated_client(
+    monkeypatch: pytest.MonkeyPatch,
+    app: FastAPI,
+) -> tuple[TestClient, dict[str, str]]:
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
-    initialize_app_services(app)
     svc = app.state.auth_service
 
     martin = UserIdentity(
@@ -115,7 +115,7 @@ def _setup_delegated_client(monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient
             slug="ws-ventes",
             name="Workspace Ventes",
             owner_org_unit_id="team-ventes",
-            visibility_mode="SHARED_WORKSPACE",
+            visibility_mode="SHARED_WORKSPACE",  # type: ignore[arg-type]
         )
     )
     svc.evaluator.upsert_workspace(
@@ -124,7 +124,7 @@ def _setup_delegated_client(monkeypatch: pytest.MonkeyPatch) -> tuple[TestClient
             slug="ws-finance",
             name="Workspace Finance",
             owner_org_unit_id="bu-finance",
-            visibility_mode="SHARED_WORKSPACE",
+            visibility_mode="SHARED_WORKSPACE",  # type: ignore[arg-type]
         )
     )
 
@@ -156,8 +156,9 @@ def test_ontology_lead_seventh_role_and_bu_only_node_normalization() -> None:
 
 def test_bu_lead_delegation_capabilities_anti_eviction_and_root_delete(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
-    client, ids = _setup_delegated_client(monkeypatch)
+    client, ids = _setup_delegated_client(monkeypatch, seeded_test_app)
     martin_headers = {"X-Orcia-Persona": "martin"}
 
     # 1. GET /org-units returns the full org tree to all authenticated users (Story 25.2)
@@ -241,8 +242,9 @@ def test_bu_lead_delegation_capabilities_anti_eviction_and_root_delete(
 
 def test_team_lead_pascal_lacdap_delegation_and_field_restrictions(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
-    client, ids = _setup_delegated_client(monkeypatch)
+    client, ids = _setup_delegated_client(monkeypatch, seeded_test_app)
     pascal_headers = {"X-Orcia-Persona": "pascal"}
 
     # 1. GET /org-units shows full org tree with parent BU & non-delegated units read-only
@@ -318,8 +320,9 @@ def test_team_lead_pascal_lacdap_delegation_and_field_restrictions(
 
 def test_bu_lead_scoped_invitation_provisions_temp_password_and_attaches(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
-    client, ids = _setup_delegated_client(monkeypatch)
+    client, ids = _setup_delegated_client(monkeypatch, seeded_test_app)
     martin_headers = {"X-Orcia-Persona": "martin"}
 
     resp = client.post(
@@ -341,7 +344,7 @@ def test_bu_lead_scoped_invitation_provisions_temp_password_and_attaches(
     assert "camille.onto@orcia.ia" in body["org_unit"]["ontology_lead_user_ids"]
 
     # Newly invited user is immediately resolvable in auth_service
-    resolved = client.app.state.auth_service.get_user_by_id(body["account_id"])  # type: ignore[union-attr]
+    resolved = client.app.state.auth_service.get_user_by_id(body["account_id"])  # type: ignore[attr-defined]
     assert resolved.email == "camille.onto@orcia.ia"
 
     # Invite TEAM_MEMBER onto child team

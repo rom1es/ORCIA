@@ -5,9 +5,9 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
-
-from orcia_api.main import create_app
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
 
 def _seed_ws_and_thread(client: TestClient) -> tuple[str, str]:
@@ -34,11 +34,13 @@ def _seed_ws_and_thread(client: TestClient) -> tuple[str, str]:
 
 def test_duplicate_threads_turns_route_is_deleted_and_canonical_turns_messages_work(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """`POST /threads/{id}/turns` must return 404/405 while `POST /turns` & `GET /messages` work."""
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "1")
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
-    app = create_app()
+    app = seeded_test_app
+    use_cassette_llm(app)
     with TestClient(app) as client:
         ws_id, thread_id = _seed_ws_and_thread(client)
 

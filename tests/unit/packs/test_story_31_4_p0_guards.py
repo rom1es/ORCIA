@@ -5,9 +5,10 @@ from __future__ import annotations
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.main import create_app
 from orcia_core.packs import PackSlotUnboundError
 from orcia_core.permissions.models import (
     OrgUnitNode,
@@ -21,14 +22,14 @@ WS_ID = "0195f000-0000-7000-8000-000000000401"
 ORG_ID = "0192c4e0-0000-7000-8000-000000000001"
 
 
-def _isolated_app(monkeypatch: pytest.MonkeyPatch) -> Any:
+def _isolated_app(monkeypatch: pytest.MonkeyPatch, app: FastAPI) -> Any:
     monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("ORCIA_ENABLE_PG_SESSION_MAKER", raising=False)
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_ENV", "local")
-    app = create_app()
+    use_cassette_llm(app)
     auth_svc = app.state.auth_service
     ev = auth_svc.evaluator
     ev.upsert_org_unit(OrgUnitNode(id=ORG_ID, slug="root", name="R", unit_type="ENTERPRISE"))
@@ -54,9 +55,12 @@ def _isolated_app(monkeypatch: pytest.MonkeyPatch) -> Any:
     return app
 
 
-def test_observer_role_in_user_roles_rejected_everywhere(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_observer_role_in_user_roles_rejected_everywhere(
+    monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
+) -> None:
     """P2-2: `READ_ONLY_OBSERVER` in `user.roles` is rejected (`403`) on packs & workflows."""
-    app = _isolated_app(monkeypatch)
+    app = _isolated_app(monkeypatch, seeded_test_app)
     obs_user = UserIdentity(
         id="0195f000-0000-7000-8000-000000000402",
         email="obs-role@orcia.test",
@@ -105,9 +109,10 @@ def test_observer_role_in_user_roles_rejected_everywhere(monkeypatch: pytest.Mon
 
 def test_workflow_v2_omitted_workspace_fails_closed_and_resolves_slug(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """P0-3 + P2-3: run-start readiness runs with `workspace_id=None`, & slug resolves to UUID."""
-    app = _isolated_app(monkeypatch)
+    app = _isolated_app(monkeypatch, seeded_test_app)
     monkeypatch.setattr(
         "orcia_api.routers._workflows_pack_lock_helpers.is_pg_runtime_active",
         lambda _req: True,
@@ -148,7 +153,7 @@ def test_workflow_v2_omitted_workspace_fails_closed_and_resolves_slug(
         async def dispatch(self, *_args: Any, **kwargs: Any) -> Any:
             from orcia_connectors.bounded_workflow_v2 import BoundedWorkflowRunState
 
-            return BoundedWorkflowRunState(
+            return BoundedWorkflowRunState(  # type: ignore[call-arg]
                 run_id=kwargs["run_id"],
                 workflow_id=wf.id,
                 workflow_slug=wf.slug,
@@ -179,9 +184,10 @@ def test_workflow_v2_omitted_workspace_fails_closed_and_resolves_slug(
 
 def test_orchestration_auth_checked_before_pack_slot_readiness(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """P1-5: `/api/v1/orchestration/runs/instantiate` rejects 403/404 before calling slot guard."""
-    app = _isolated_app(monkeypatch)
+    app = _isolated_app(monkeypatch, seeded_test_app)
     monkeypatch.setattr(
         "orcia_api.routers.orchestration.is_pg_runtime_active",
         lambda _req: True,

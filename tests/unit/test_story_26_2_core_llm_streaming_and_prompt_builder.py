@@ -193,7 +193,13 @@ async def test_three_httpx_adapters_preserve_reasoning_separation_and_ssrf_pinni
         return [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", 443))]
 
     monkeypatch.setattr(socket, "getaddrinfo", _rebind)
-    async with httpx.AsyncClient() as real_client:
+
+    def _fail_closed_transport(_request: httpx.Request) -> httpx.Response:
+        raise AssertionError("SSRF guard must reject before transport")
+
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(_fail_closed_transport)
+    ) as real_client:
         multi = HttpxMultiProviderLlmStreamingAdapter(http_client=real_client)
         bad_ep = LlmEndpointConfig(
             provider="OpenAI",

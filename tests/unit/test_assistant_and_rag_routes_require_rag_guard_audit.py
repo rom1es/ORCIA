@@ -18,6 +18,7 @@ import ast
 from pathlib import Path
 from typing import Any
 
+from fastapi import FastAPI
 from fastapi.routing import APIRoute
 
 from orcia_api.dependencies import (
@@ -25,7 +26,6 @@ from orcia_api.dependencies import (
     get_optional_embedding_port,
     require_rag_available,
 )
-from orcia_api.main import create_app
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
 
@@ -70,9 +70,9 @@ def _collect_all_routes_recursive(item: Any, prefix: str = "") -> list[tuple[str
     return collected
 
 
-def test_assistant_and_rag_routes_require_rag_guard_audit() -> None:
+def test_assistant_and_rag_routes_require_rag_guard_audit(seeded_test_app: FastAPI) -> None:
     """Audit registered FastAPI routes for AD-24 Epic 25 strict vs optional embedding guards."""
-    app = create_app()
+    app = seeded_test_app
     all_routes = _collect_all_routes_recursive(app)
     found_strict: set[tuple[str, str]] = set()
     found_optional: set[tuple[str, str]] = set()
@@ -84,7 +84,7 @@ def test_assistant_and_rag_routes_require_rag_guard_audit() -> None:
         )
         has_optional_guard = get_optional_embedding_port in endpoint_callables
 
-        for method in route.methods:
+        for method in route.methods or ():
             route_key = (method.upper(), full_path)
             if route_key in STRICT_RAG_PROTECTED_ROUTES:
                 assert has_strict_guard, (

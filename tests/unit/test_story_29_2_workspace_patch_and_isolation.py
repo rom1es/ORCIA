@@ -6,9 +6,9 @@ import pytest
 from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
 from orcia_api.dependencies import get_embedding_port, require_rag_available
-from orcia_api.main import create_app
 from orcia_core.ontology import can_read_ontology_item, can_write_ontology_level
 from orcia_core.permissions.models import (
     OrgUnitNode,
@@ -18,14 +18,15 @@ from orcia_core.permissions.models import (
 )
 
 
-def _make_local_app(monkeypatch: pytest.MonkeyPatch):
+def _make_local_app(monkeypatch: pytest.MonkeyPatch, app: FastAPI) -> FastAPI:
     monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("ORCIA_ENABLE_PG_SESSION_MAKER", raising=False)
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
     monkeypatch.setenv("ORCIA_ENV", "local")
-    return create_app()
+    use_cassette_llm(app)
+    return app
 
 
 @pytest.mark.asyncio
@@ -271,16 +272,17 @@ def test_ontology_3_workspace_confidential_and_private_isolation() -> None:
     for ws_id in ("ws-conf", "ws-priv"):
         args = ("3_WORKSPACE", ws_id, (team,), (ws_conf, ws_priv), memberships)
         for u, expected in ((admin, False), (dev, False), (lead, True)):
-            assert can_read_ontology_item(u, *args) is expected
-            assert can_write_ontology_level(u, *args) is expected
+            assert can_read_ontology_item(u, *args) is expected  # type: ignore[arg-type]
+            assert can_write_ontology_level(u, *args) is expected  # type: ignore[arg-type]
 
 
 @pytest.mark.asyncio
 async def test_rag_search_and_datasources_block_non_member_confidential_access(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """POST /rag/search and datasources reject non-member PLATFORM_ADMIN & teammates."""
-    app = _make_local_app(monkeypatch)
+    app = _make_local_app(monkeypatch, seeded_test_app)
     fake_emb = FakeDeterministicEmbeddingAdapter()
     app.state.embedding_port = fake_emb
     app.dependency_overrides[get_embedding_port] = lambda: fake_emb

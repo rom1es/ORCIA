@@ -3,21 +3,22 @@
 from __future__ import annotations
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.dependencies import initialize_app_services
-from orcia_api.main import create_app
 from orcia_core.permissions import UserIdentity
 
 
 @pytest.mark.asyncio
 async def test_observer_mode_and_observer_jwt_rejected_on_packs_and_wizards_mutations(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Enforce HTTP 403 ERR_OBSERVER_MODE_READ_ONLY on all declarative pack & wizard mutations."""
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    app = create_app()
-    initialize_app_services(app)
+    app = seeded_test_app
+    use_cassette_llm(app)
 
     auth_svc = app.state.auth_service
     obs_user = UserIdentity(

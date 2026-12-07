@@ -6,6 +6,7 @@ import os
 from unittest.mock import patch
 
 import pytest
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 
 from orcia_api.main import create_app
@@ -44,7 +45,9 @@ class _InMemoryS3Backend:
 
 
 @pytest.mark.asyncio
-async def test_epics_1_7_public_exports_and_seaweedfs_router_wiring() -> None:
+async def test_epics_1_7_public_exports_and_seaweedfs_router_wiring(
+    seeded_test_app: FastAPI,
+) -> None:
     """Verify public `AD-19` re-exports and `SeaweedFsObjectStorageAdapter` wiring in `/catalog`."""
     assert SqlOrchestrationRepository is not None
     assert SqlDomainEventsOutboxRepository is not None
@@ -58,7 +61,7 @@ async def test_epics_1_7_public_exports_and_seaweedfs_router_wiring() -> None:
     assert hasattr(DramatiqOutboxRelay, "relay_sql_pending_batch")
     assert hasattr(DbosOutboxRelay, "relay_sql_pending_batch")
 
-    app = create_app()
+    app = seeded_test_app
     s3_backend = _InMemoryS3Backend()
     seaweed = SeaweedFsObjectStorageAdapter(backend=s3_backend)
     app.state.seaweedfs_storage_adapter = seaweed

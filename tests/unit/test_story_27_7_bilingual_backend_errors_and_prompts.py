@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 import orcia_api.errors.registry as error_registry
@@ -12,7 +13,6 @@ from orcia_api.errors.registry import (
     PackBuilderValidationError,
 )
 from orcia_api.locales._router_locale_messages import get_router_copy
-from orcia_api.main import create_app
 from orcia_api.routers._assistant_prompt_sanitization import (
     detect_adaptive_thinking_steps_for_question,
     resolve_request_locale,
@@ -81,9 +81,11 @@ def test_story_27_7_accept_language_localized_domain_errors() -> None:
     assert "Platform Administrator" in en_esc.detail
 
 
-def test_story_27_7_http_rfc9457_accept_language_header() -> None:
+def test_story_27_7_http_rfc9457_accept_language_header(
+    seeded_test_app: FastAPI,
+) -> None:
     """HTTP API must return localized RFC 9457 `application/problem+json` per `Accept-Language`."""
-    app = create_app()
+    app = seeded_test_app
     client = TestClient(app)
     res_fr = client.post(
         "/api/v1/users/me/mcp-tokens?persona_key=marc",

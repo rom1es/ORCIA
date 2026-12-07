@@ -7,9 +7,10 @@ from typing import Any
 from unittest.mock import AsyncMock
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
-from orcia_api.main import create_app
 from orcia_api.routers import _orchestration_sql_hydration as sql_hydration
 from orcia_core.orchestration import build_default_orchestration_setup_service
 from orcia_core.permissions.models import UserIdentity
@@ -27,13 +28,15 @@ def _lead_user() -> UserIdentity:
     )
 
 
-def test_build_default_orchestration_setup_service_starts_with_zero_runs() -> None:
+def test_build_default_orchestration_setup_service_starts_with_zero_runs(
+    seeded_test_app: FastAPI,
+) -> None:
     """Story 25.3: `build_default_orchestration_setup_service()` must start with 0 RAM demo runs."""
     svc = build_default_orchestration_setup_service()
     assert svc.runs == ()
     assert list(svc._runs_by_id.keys()) == []
 
-    client = TestClient(create_app())
+    client = TestClient(seeded_test_app)
     state_resp = client.get("/api/v1/orchestration/state?persona_key=marc")
     assert state_resp.status_code == 200
     body = state_resp.json()
@@ -82,16 +85,18 @@ async def test_hydrate_orchestration_runs_from_sql_purges_stale_ram_runs(
         sql_hydration, "list_workflow_runs_with_locks_sql", AsyncMock(return_value=())
     )
     await sql_hydration.hydrate_orchestration_runs_from_sql(fake_request, svc)
-    assert svc.runs == ()
+    assert svc.runs == ()  # type: ignore[comparison-overlap]
     assert svc._idempotency_index == {}
 
 
 def test_blackboard_endpoint_exposes_real_pending_arbitrations_and_human_anchors(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """Story 25.3: `GET /runs/{run_id}/blackboard` exposes pending_arbitrations & human_anchors."""
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "1")
-    client = TestClient(create_app())
+    use_cassette_llm(seeded_test_app)
+    client = TestClient(seeded_test_app)
 
     inst_res = client.post(
         "/api/v1/orchestration/runs/instantiate?persona_key=marc",

@@ -6,10 +6,10 @@ from types import SimpleNamespace
 from typing import Any
 
 import pytest
+from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.unit.fakes.in_memory_assistant_governance import InMemoryAssistantGovernanceStore
 
-from orcia_api.main import app
 from orcia_api.routers.assistant_llm_prompts import (
     build_assistant_system_instructions,
     resolve_assembled_turn_context_and_instructions_async,
@@ -188,12 +188,16 @@ def test_story_30_2_citations_verifier_scrubs_empty_evidence_hallucinations() ->
 
 def test_story_30_2_governance_preview_endpoint_stays_dedicated_for_tab_3(
     monkeypatch: pytest.MonkeyPatch,
+    seeded_test_app: FastAPI,
 ) -> None:
     """GET /api/v1/assistant/governance continues returning 5 Tab 3 layers with active pack."""
     ws_id = "0192c4e0-0000-7000-8000-000000000201"
-    with TestClient(app) as client:
+    with TestClient(seeded_test_app) as client:
         monkeypatch.setattr(
-            app.state, "declarative_pack_bundles", {"orcia-pack-sdlc": object()}, raising=False
+            seeded_test_app.state,
+            "declarative_pack_bundles",
+            {"orcia-pack-sdlc": object()},
+            raising=False,
         )
         resp = client.get(
             "/api/v1/assistant/governance",
