@@ -6,6 +6,8 @@ review = "quick"
 
 persistent_facts = [
   "ORCIA Precedence — Tiered Reviewer Model Routing (SUPERSEDES upstream step-04-review.md rule \"All review subagents must run at the same model capability as the current session\"): ALWAYS honor the explicit Model=\"flash\" and Model=\"pro\" assignments in ORCIA's quick_lenses and thorough_lenses (sole pro lens: arch-orcia; flash for quick, edge-case-hunter, verification-gap).",
+  "Q-08 Wave Partitioning & Checkpoint 1 KV-Cache Hygiene: When a story exceeds `> 3` lots or `> 25` files, partition into sequential waves (`<= 6` files/lot) with a clean wave-boundary stop after `.venv/bin/python scripts/agent_check.py gate --profile post-worker --story-id <story_id>` passes so the next wave resumes in a fresh session. Apply Checkpoint 1 artifact-write KV-cache hygiene: write `.agent_check/story_intent.md` and `.agent_check/tmp/scout_pack-<story_id>.md` upfront and never rewrite frozen/read-only prompt artifacts mid-wave.",
+  "Hard fixer-guard HALT: Run `.venv/bin/python scripts/agent_check.py fixer-guard --story <id> --check` before every `bmad-fixer-worker` dispatch; on `exit 2` (`HALT_OPERATOR_REQUIRED`), emit `status: blocked` immediately without launching a fixer.",
 ]
 
 on_complete = """
@@ -18,7 +20,7 @@ Run these steps sequentially (one command at a time, never chained):
 2. `.venv/bin/python scripts/agent_check.py gate --profile pre-merge --base-rev <baseline_rev> --skip-docs-site` (auto-resolves `.agent_check/coverage.xml`; skips duplicate pre-TLR docs/site checks verified in steps 7–8).
 3. `.venv/bin/python scripts/agent_check.py budget` (uninstrumented `--no-cov` wall-time and `<= 1.0 s` per-test budgets; intentionally separate from coverage-instrumented step 1).
 4. `.venv/bin/python scripts/agent_token_report.py --transcripts-dir "${ORCIA_TRANSCRIPTS_DIR:-$HOME/.gemini/antigravity/brain}" --conv <root_conv_uuid> --format json --output .agent_check/token_report.json` (always pass `--transcripts-dir "${ORCIA_TRANSCRIPTS_DIR:-$HOME/.gemini/antigravity/brain}"` and `--output` — never shell `>` redirection — so missing transcripts emit `SKIP:` to `stderr` without corrupting `.agent_check/token_report.json`).
-5. `.venv/bin/python scripts/generate_story_tlr.py --plan "{plan_file}" --domain "<Domain (feature|fix|chore)>" --gate-verdict .agent_check/gate_verdict.json --token-report-json .agent_check/token_report.json --sync-index` (always pass explicit `--domain`).
+5. `.venv/bin/python scripts/generate_story_tlr.py --story <story_id> --plan "{plan_file}" --domain "<Domain (feature|fix|chore)>" --gate-verdict .agent_check/gate_verdict.json --token-report-json .agent_check/token_report.json --mutmut-results .agent_check/tmp/mutmut-results-<story_id>.json --sync-index` (always pass explicit `--domain`; omit `--mutmut-results` when no `mutmut` batch ran; auto-resolves `.agent_check/tmp/scout_pack-<story_id>.md` and `.agent_check/tmp/triage-<story_id>.json`; defaults status fallback to `status: built`).
 6. `pnpm site:sync`
 7. `.venv/bin/python scripts/check_implementation_docs.py`
 8. `pnpm site:check`

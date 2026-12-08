@@ -21,16 +21,28 @@ _WORKSPACE_SRC_DIRS: tuple[str, ...] = (
 )
 
 
+class MutmutValidationError(ValueError):
+    """Raised when mutmut scope, manifest, or baseline validation fails (exit 2)."""
+
+
 def normalize_only_mutate(raw_paths: list[str], package_dir: str) -> list[str]:
     """Normalize `--only-mutate` entries to `src/...` relative to `package_dir`."""
+    if not raw_paths:
+        raise MutmutValidationError(
+            f"missing mutmut scope for {package_dir}: only_mutate must be non-empty"
+        )
     pkg_prefix = package_dir.strip("/").replace("\\", "/") + "/"
     normalized: list[str] = []
     for raw in raw_paths:
+        if not isinstance(raw, str) or not raw.strip():
+            raise MutmutValidationError(
+                f"empty only_mutate entry for {package_dir}: entries must be non-blank"
+            )
         item = raw.strip().replace("\\", "/").lstrip("./")
         if item.startswith(pkg_prefix):
             item = item[len(pkg_prefix) :]
         if not item.startswith("src/"):
-            raise ValueError(
+            raise MutmutValidationError(
                 f"only_mutate path {raw!r} must start with 'src/' or '{pkg_prefix}src/'"
             )
         normalized.append(item)
@@ -57,20 +69,24 @@ def stage_ephemeral_workspace(
     test_paths: list[str] | None,
 ) -> tuple[Path, list[str]]:
     """Stage an isolated `.agent_check/tmp/mutmut-*` workspace for `<pkg>/pyproject.toml`."""
+    if not package_dir.strip():
+        raise MutmutValidationError("package_dir must be non-empty")
     src_dir = (pkg_dir / "src").resolve()
     if not src_dir.is_dir():
-        raise ValueError(f"missing src directory in {pkg_dir}")
+        raise MutmutValidationError(f"missing src directory in {pkg_dir}")
 
-    pkg_mutmut = load_pkg_mutmut_config(pkg_dir)
-    if test_paths:
-        for tp in test_paths:
-            if not tp.strip() or not (repo_root / tp).exists():
-                raise ValueError(f"invalid test_path: {tp!r}")
-    if only_mutate:
-        resolved_only_mutate = normalize_only_mutate(only_mutate, package_dir)
-    else:
-        raw_om = pkg_mutmut.get("only_mutate", [])
-        resolved_only_mutate = [str(p) for p in raw_om] if isinstance(raw_om, list) else []
+    if not only_mutate:
+        raise MutmutValidationError(
+            f"missing mutmut scope for {package_dir}: only_mutate must be non-empty"
+        )
+    if not test_paths:
+        raise MutmutValidationError(
+            f"missing mutmut scope for {package_dir}: test_selection must be non-empty"
+        )
+    for tp in test_paths:
+        if not isinstance(tp, str) or not tp.strip() or not (repo_root / tp).exists():
+            raise MutmutValidationError(f"invalid test_path: {tp!r}")
+    resolved_only_mutate = normalize_only_mutate(only_mutate, package_dir)
 
     tmp_root = repo_root / ".agent_check" / "tmp"
     tmp_root.mkdir(parents=True, exist_ok=True)
@@ -78,21 +94,13 @@ def stage_ephemeral_workspace(
     try:
         (ephemeral_dir / "src").symlink_to(src_dir, target_is_directory=True)
         mutants_dir = ephemeral_dir / "mutants"
-        if test_paths:
-            test_selection = [os.path.relpath(repo_root / tp, mutants_dir) for tp in test_paths]
-        else:
-            raw_ts = pkg_mutmut.get("pytest_add_cli_args_test_selection", [])
-            pkg_mutants_dir = pkg_dir / "mutants"
-            test_selection = (
-                [
-                    os.path.relpath((pkg_mutants_dir / str(tp)).resolve(), mutants_dir)
-                    for tp in raw_ts
-                ]
-                if isinstance(raw_ts, list)
-                else []
-            )
-        if not resolved_only_mutate or not test_selection:
-            raise ValueError(
+        test_selection = [os.path.relpath(repo_root / tp, mutants_dir) for tp in test_paths]
+        if (
+            not resolved_only_mutate
+            or not test_selection
+            or any(not item.strip() for item in test_selection)
+        ):
+            raise MutmutValidationError(
                 f"missing mutmut scope for {package_dir}: "
                 "both only_mutate and test_selection must be non-empty"
             )
@@ -137,29 +145,35 @@ def load_baseline_survivors(
 ) -> set[str]:
     """Load and validate baseline survivor names from JSON, failing closed on bad schema."""
     if not path.is_file():
-        raise ValueError(f"baseline survivors file not found: {path}")
+        raise MutmutValidationError(f"baseline survivors file not found: {path}")
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError) as exc:
-        raise ValueError(f"invalid baseline survivors JSON in {path}: {exc}") from exc
+        raise MutmutValidationError(f"invalid baseline survivors JSON in {path}: {exc}") from exc
     if not isinstance(data, dict) or not isinstance(data.get("survivors"), list):
-        raise ValueError(f"invalid baseline survivors schema in {path}: expected 'survivors' list")
+        raise MutmutValidationError(
+            f"invalid baseline survivors schema in {path}: expected 'survivors' list"
+        )
     survivors_raw = data["survivors"]
     if not all(isinstance(item, str) for item in survivors_raw):
-        raise ValueError(f"invalid baseline survivors schema in {path}: non-string entry")
-    if expected_package is not None and "package" in data and data["package"] != expected_package:
-        raise ValueError(
-            f"baseline survivors package mismatch in {path}: "
-            f"expected {expected_package!r}, got {data['package']!r}"
+        raise MutmutValidationError(
+            f"invalid baseline survivors schema in {path}: non-string entry"
         )
-    if expected_only_mutate and "only_mutate" in data:
-        raw_om = data["only_mutate"]
+    if expected_package is not None:
+        pkg_val = data.get("package")
+        if not isinstance(pkg_val, str) or not pkg_val.strip() or pkg_val != expected_package:
+            raise MutmutValidationError(
+                f"baseline survivors package mismatch in {path}: "
+                f"expected {expected_package!r}, got {pkg_val!r}"
+            )
+    if expected_only_mutate is not None:
+        raw_om = data.get("only_mutate")
         if (
             not isinstance(raw_om, list)
-            or not all(isinstance(x, str) for x in raw_om)
+            or not all(isinstance(x, str) and x.strip() for x in raw_om)
             or sorted(str(x) for x in raw_om) != sorted(expected_only_mutate)
         ):
-            raise ValueError(
+            raise MutmutValidationError(
                 f"baseline survivors only_mutate mismatch in {path}: "
                 f"expected {sorted(expected_only_mutate)!r}, got {raw_om!r}"
             )
@@ -188,3 +202,41 @@ def write_survivors_report(
         "survivors": survivors,
     }
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+
+def prepare_gate_workspace(
+    repo_root: Path,
+    pkg_dir: Path,
+    package_dir: str,
+    only_mutate: list[str] | None,
+    test_paths: list[str] | None,
+    baseline_path: Path | None,
+    keep_mutants: bool,
+) -> tuple[Path, Path | None, list[str], set[str] | None]:
+    """Resolve ephemeral or legacy workspace and validate optional baseline JSON."""
+    ephemeral_dir: Path | None = None
+    normalized_om: list[str] = []
+    is_ephemeral = only_mutate is not None or test_paths is not None
+    if is_ephemeral:
+        ephemeral_dir, normalized_om = stage_ephemeral_workspace(
+            repo_root, pkg_dir, package_dir, only_mutate, test_paths
+        )
+        work_dir = ephemeral_dir
+    else:
+        raw_om = load_pkg_mutmut_config(pkg_dir).get("only_mutate", [])
+        if isinstance(raw_om, list):
+            normalized_om = [str(p) for p in raw_om]
+        work_dir = pkg_dir
+
+    baseline_set: set[str] | None = None
+    if baseline_path is not None:
+        expected_om = normalized_om if is_ephemeral else (normalized_om or None)
+        try:
+            baseline_set = load_baseline_survivors(
+                baseline_path, expected_package=package_dir, expected_only_mutate=expected_om
+            )
+        except Exception:
+            if ephemeral_dir is not None and not keep_mutants:
+                shutil.rmtree(ephemeral_dir, ignore_errors=True)
+            raise
+    return work_dir, ephemeral_dir, normalized_om, baseline_set

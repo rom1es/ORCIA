@@ -296,17 +296,17 @@ def test_run_mutmut_gate_rejects_missing_or_invalid_baseline_and_wires_cli(
 ) -> None:
     repo = _init_fake_repo(tmp_path)
     missing = repo / "missing.json"
-    assert run_mutmut_gate(repo, package_dir="apps/api", baseline_survivors=missing) == 1
+    assert run_mutmut_gate(repo, package_dir="apps/api", baseline_survivors=missing) == 2
     assert "baseline survivors file not found" in capsys.readouterr().out
 
     bad_json = repo / "bad.json"
     bad_json.write_text("{not-json", encoding="utf-8")
-    assert run_mutmut_gate(repo, package_dir="apps/api", baseline_survivors=bad_json) == 1
+    assert run_mutmut_gate(repo, package_dir="apps/api", baseline_survivors=bad_json) == 2
     assert "invalid baseline survivors JSON" in capsys.readouterr().out
 
     bad_schema = repo / "bad_schema.json"
     bad_schema.write_text('{"survivors": "not-a-list"}', encoding="utf-8")
-    assert run_mutmut_gate(repo, package_dir="apps/api", baseline_survivors=bad_schema) == 1
+    assert run_mutmut_gate(repo, package_dir="apps/api", baseline_survivors=bad_schema) == 2
     assert "invalid baseline survivors schema" in capsys.readouterr().out
 
     captured: dict[str, object] = {}
@@ -366,7 +366,7 @@ def test_run_mutmut_gate_rejects_invalid_test_paths_and_incomplete_scope(
             test_paths=test_paths,
             run_cmd_fn=_never_run,
         )
-        assert rc == 1
+        assert rc == 2
         assert expected in capsys.readouterr().out
 
 
@@ -393,5 +393,5 @@ def test_run_mutmut_gate_rejects_mismatched_baseline_metadata(
             baseline_survivors=baseline,
             run_cmd_fn=_never_run,
         )
-        assert rc == 1
+        assert rc == 2
         assert expected in capsys.readouterr().out

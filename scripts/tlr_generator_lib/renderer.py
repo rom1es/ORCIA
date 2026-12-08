@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any
 
 from scripts.tlr_generator_lib.lineage import GitLineage
+from scripts.tlr_generator_lib.mutmut_render import format_mutmut_table
 from scripts.tlr_generator_lib.parsers import (
     PlanDocument,
     demote_embedded_headings,
@@ -35,6 +36,8 @@ class TlrInputs:
     rules_bytes: dict[str, Any] | None
     lineage: GitLineage
     base_rev: str
+    mutmut_results: dict[str, Any] | None = None
+    triage_fallback_md: str | None = None
 
 
 def _slugify(raw: str) -> str:
@@ -244,7 +247,7 @@ def render_tlr_markdown(inputs: TlrInputs) -> str:
     summary = _sanitize_cell(summary_src, max_len=200)
     raw_route = str(fm.get("route") or "full").strip().lower()
     tlr_route = "oneshot" if raw_route == "oneshot" else "dispatch"
-    status = str(fm.get("status") or "done").strip()
+    status = str(fm.get("status") or "built").strip()
     review_iter = int(fm.get("review_loop_iteration") or 0)
     risk_raw = str(entry.get("risk") or fm.get("risk") or "medium").strip().lower()
     risk_label = "Tier-1 (`high`)" if risk_raw == "high" else f"Standard (`{risk_raw or 'medium'}`)"
@@ -288,7 +291,11 @@ def render_tlr_markdown(inputs: TlrInputs) -> str:
         else "`none`"
     )
     plan_log = sec.get("Plan Change Log", "").strip() or "_None._"
-    triage_log = sec.get("Review Triage Log", "").strip() or "_None._"
+    triage_log = (
+        sec.get("Review Triage Log", "").strip()
+        or (inputs.triage_fallback_md or "").strip()
+        or "_None._"
+    )
     ctx_summary = _sanitize_cell(str(entry.get("description") or title))
 
     parts = [
@@ -363,6 +370,7 @@ def render_tlr_markdown(inputs: TlrInputs) -> str:
         "",
         "### 3.2 Quantitative Metrics, Honest Coverage & Static Quality",
         *_format_gate_metrics(inputs.gate_verdict),
+        *format_mutmut_table(inputs.mutmut_results),
         "",
         "### 3.3 Scoped AD-17 Verification & Test Delta",
         *_format_verification_commands(inputs.gate_verdict, inputs.lineage),

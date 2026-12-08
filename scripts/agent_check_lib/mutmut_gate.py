@@ -10,9 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from scripts.agent_check_lib._mutmut_ephemeral import (
-    load_baseline_survivors,
-    load_pkg_mutmut_config,
-    stage_ephemeral_workspace,
+    MutmutValidationError,
+    prepare_gate_workspace,
     write_survivors_report,
 )
 from scripts.agent_check_lib.env import resolve_repo_root, resolve_venv_dir
@@ -54,18 +53,9 @@ class MutmutSummary:
     @property
     def total(self) -> int:
         """Total mutant outcomes recorded."""
-        return (
-            self.killed
-            + self.survived
-            + self.suspicious
-            + self.timeout
-            + self.no_tests
-            + self.skipped
-            + self.not_checked
-            + self.caught_by_type_check
-            + self.segfault
-            + self.interrupted
-        )
+        decisive = self.killed + self.survived + self.suspicious + self.timeout + self.no_tests
+        other = self.skipped + self.not_checked + self.caught_by_type_check + self.segfault
+        return decisive + other + self.interrupted
 
     @property
     def score_percent(self) -> float:
@@ -73,6 +63,22 @@ class MutmutSummary:
         if self.evaluated == 0:
             return 0.0
         return (100.0 * self.killed) / self.evaluated
+
+
+@dataclass(frozen=True, slots=True)
+class MutmutRunResult:
+    """Structured outcome from a single `mutmut` gate execution."""
+
+    package_dir: str
+    only_mutate: list[str]
+    test_paths: list[str]
+    baseline_path: str | None
+    summary: MutmutSummary
+    survivors: list[str]
+    new_survivors: list[str]
+    passed: bool
+    exit_code: int
+    reasons: list[str]
 
 
 def parse_mutmut_entries(stdout: str) -> list[tuple[str, str]]:
@@ -136,6 +142,155 @@ def _resolve_optional_path(repo_root: Path, path: Path | None) -> Path | None:
     return path if path.is_absolute() else (repo_root / path)
 
 
+def _fail_gate(
+    package_dir: str,
+    only_mutate: list[str],
+    test_paths: list[str],
+    baseline_label: str | None,
+    message: str,
+    *,
+    exit_code: int,
+    prefix_pkg: bool = True,
+) -> MutmutRunResult:
+    tag = f"mutmut:{package_dir}" if prefix_pkg else "mutmut"
+    print(f"FAIL [{tag}]: {message}")
+    return MutmutRunResult(
+        package_dir=package_dir,
+        only_mutate=only_mutate,
+        test_paths=test_paths,
+        baseline_path=baseline_label,
+        summary=MutmutSummary(),
+        survivors=[],
+        new_survivors=[],
+        passed=False,
+        exit_code=exit_code,
+        reasons=[message],
+    )
+
+
+def execute_mutmut_gate(
+    repo_root: Path,
+    *,
+    package_dir: str,
+    targets: list[str] | None = None,
+    only_mutate: list[str] | None = None,
+    test_paths: list[str] | None = None,
+    write_survivors: Path | None = None,
+    baseline_survivors: Path | None = None,
+    max_children: int | None = None,
+    min_score: float | None = None,
+    keep_mutants: bool = False,
+    run_cmd_fn: Callable[[list[str], Path], subprocess.CompletedProcess[str]] | None = None,
+) -> MutmutRunResult:
+    """Execute `mutmut run` + `mutmut results --all true` and return structured result."""
+    runner = run_cmd_fn or _default_run_cmd
+    baseline_label = str(baseline_survivors) if baseline_survivors is not None else None
+    raw_om_list, raw_tp_list = list(only_mutate or []), list(test_paths or [])
+    if not package_dir.strip():
+        msg = "package_dir must be non-empty"
+        return _fail_gate(package_dir, raw_om_list, raw_tp_list, baseline_label, msg, exit_code=2)
+
+    pkg_dir = (repo_root / package_dir).resolve()
+    if not (pkg_dir / "pyproject.toml").is_file():
+        return _fail_gate(
+            package_dir,
+            raw_om_list,
+            raw_tp_list,
+            baseline_label,
+            f"missing pyproject.toml in {pkg_dir}",
+            exit_code=1,
+            prefix_pkg=False,
+        )
+
+    try:
+        work_dir, ephemeral_dir, normalized_only_mutate, baseline_set = prepare_gate_workspace(
+            repo_root,
+            pkg_dir,
+            package_dir,
+            only_mutate,
+            test_paths,
+            _resolve_optional_path(repo_root, baseline_survivors),
+            keep_mutants,
+        )
+    except MutmutValidationError as exc:
+        return _fail_gate(
+            package_dir, raw_om_list, raw_tp_list, baseline_label, str(exc), exit_code=2
+        )
+
+    if ephemeral_dir is None:
+        _cleanup_mutants_dir(pkg_dir)
+
+    mutmut_bin = str(resolve_venv_dir(repo_root) / "bin" / "mutmut")
+    run_cmd = [mutmut_bin, "run"]
+    if max_children is not None:
+        run_cmd.extend(["--max-children", str(max_children)])
+    if targets:
+        run_cmd.extend(targets)
+
+    write_path = _resolve_optional_path(repo_root, write_survivors)
+    try:
+        run_proc = runner(run_cmd, work_dir)
+        results_proc = runner([mutmut_bin, "results", "--all", "true"], work_dir)
+        summary = parse_mutmut_results(results_proc.stdout)
+        survivors = extract_mutmut_survivors(results_proc.stdout)
+        passed, reasons = evaluate_mutmut_gate(summary, min_score=min_score)
+
+        new_survivors: list[str] = []
+        if baseline_set is not None:
+            new_survivors = sorted(set(survivors) - baseline_set)
+            if new_survivors:
+                passed = False
+                reasons.append(
+                    f"new surviving mutants > 0 ({len(new_survivors)}): {', '.join(new_survivors)}"
+                )
+
+        ok = run_proc.returncode == 0 and results_proc.returncode == 0 and passed
+        print(
+            f"{'PASS' if ok else 'FAIL'} [mutmut:{package_dir}]: "
+            f"killed={summary.killed} survived={summary.survived} "
+            f"suspicious={summary.suspicious} timeout={summary.timeout} "
+            f"no_tests={summary.no_tests} score={summary.score_percent:.1f}%"
+        )
+        if run_proc.returncode != 0:
+            reasons.append(f"mutmut run exited {run_proc.returncode}")
+        if results_proc.returncode != 0:
+            reasons.append(f"mutmut results exited {results_proc.returncode}")
+        for reason in reasons:
+            print(f"  reason: {reason}")
+        if not ok:
+            if run_proc.stderr.strip():
+                print(run_proc.stderr.strip())
+            if run_proc.stdout.strip() and summary.total == 0:
+                print(run_proc.stdout.strip())
+        elif write_path is not None:
+            write_survivors_report(
+                write_path,
+                package_dir=package_dir,
+                only_mutate=normalized_only_mutate,
+                test_paths=raw_tp_list,
+                summary=summary,
+                survivors=survivors,
+            )
+        return MutmutRunResult(
+            package_dir=package_dir,
+            only_mutate=normalized_only_mutate,
+            test_paths=raw_tp_list,
+            baseline_path=baseline_label,
+            summary=summary,
+            survivors=survivors,
+            new_survivors=new_survivors,
+            passed=ok,
+            exit_code=0 if ok else 1,
+            reasons=[] if ok else reasons,
+        )
+    finally:
+        if not keep_mutants:
+            if ephemeral_dir is not None:
+                shutil.rmtree(ephemeral_dir, ignore_errors=True)
+            else:
+                _cleanup_mutants_dir(pkg_dir)
+
+
 def run_mutmut_gate(
     repo_root: Path,
     *,
@@ -148,176 +303,62 @@ def run_mutmut_gate(
     max_children: int | None = None,
     min_score: float | None = None,
     keep_mutants: bool = False,
-    run_cmd_fn: Callable[[list[str], Path], subprocess.CompletedProcess[str]] = _default_run_cmd,
+    run_cmd_fn: Callable[[list[str], Path], subprocess.CompletedProcess[str]] | None = None,
 ) -> int:
     """Execute `mutmut run` + `mutmut results --all true` and enforce fail-closed checks."""
-    pkg_dir = (repo_root / package_dir).resolve()
-    if not (pkg_dir / "pyproject.toml").is_file():
-        print(f"FAIL [mutmut]: missing pyproject.toml in {pkg_dir}")
-        return 1
-
-    baseline_path = _resolve_optional_path(repo_root, baseline_survivors)
-    write_path = _resolve_optional_path(repo_root, write_survivors)
-
-    ephemeral_dir: Path | None = None
-    normalized_only_mutate: list[str] = []
-    if only_mutate or test_paths:
-        try:
-            ephemeral_dir, normalized_only_mutate = stage_ephemeral_workspace(
-                repo_root, pkg_dir, package_dir, only_mutate, test_paths
-            )
-        except ValueError as exc:
-            print(f"FAIL [mutmut:{package_dir}]: {exc}")
-            return 1
-        work_dir = ephemeral_dir
-    else:
-        raw_om = load_pkg_mutmut_config(pkg_dir).get("only_mutate", [])
-        if isinstance(raw_om, list):
-            normalized_only_mutate = [str(p) for p in raw_om]
-        work_dir = pkg_dir
-
-    baseline_set: set[str] | None = None
-    if baseline_path is not None:
-        try:
-            baseline_set = load_baseline_survivors(
-                baseline_path,
-                expected_package=package_dir,
-                expected_only_mutate=normalized_only_mutate,
-            )
-        except ValueError as exc:
-            if ephemeral_dir is not None and not keep_mutants:
-                shutil.rmtree(ephemeral_dir, ignore_errors=True)
-            print(f"FAIL [mutmut:{package_dir}]: {exc}")
-            return 1
-
-    if ephemeral_dir is None:
-        _cleanup_mutants_dir(pkg_dir)
-
-    venv_dir = resolve_venv_dir(repo_root)
-    mutmut_bin = str(venv_dir / "bin" / "mutmut")
-    run_cmd = [mutmut_bin, "run"]
-    if max_children is not None:
-        run_cmd.extend(["--max-children", str(max_children)])
-    if targets:
-        run_cmd.extend(targets)
-
-    try:
-        run_proc = run_cmd_fn(run_cmd, work_dir)
-        results_proc = run_cmd_fn([mutmut_bin, "results", "--all", "true"], work_dir)
-        summary = parse_mutmut_results(results_proc.stdout)
-        survivors = extract_mutmut_survivors(results_proc.stdout)
-        passed, reasons = evaluate_mutmut_gate(summary, min_score=min_score)
-
-        if baseline_set is not None:
-            new_survivors = sorted(set(survivors) - baseline_set)
-            if new_survivors:
-                passed = False
-                reasons.append(
-                    f"new surviving mutants > 0 ({len(new_survivors)}): {', '.join(new_survivors)}"
-                )
-
-        status = (
-            "PASS"
-            if (run_proc.returncode == 0 and results_proc.returncode == 0 and passed)
-            else "FAIL"
-        )
-        print(
-            f"{status} [mutmut:{package_dir}]: "
-            f"killed={summary.killed} survived={summary.survived} "
-            f"suspicious={summary.suspicious} timeout={summary.timeout} "
-            f"no_tests={summary.no_tests} score={summary.score_percent:.1f}%"
-        )
-        if run_proc.returncode != 0:
-            reasons.append(f"mutmut run exited {run_proc.returncode}")
-        if results_proc.returncode != 0:
-            reasons.append(f"mutmut results exited {results_proc.returncode}")
-        for reason in reasons:
-            print(f"  reason: {reason}")
-        if status != "PASS":
-            if run_proc.stderr.strip():
-                print(run_proc.stderr.strip())
-            if run_proc.stdout.strip() and summary.total == 0:
-                print(run_proc.stdout.strip())
-            return 1
-        if write_path is not None:
-            write_survivors_report(
-                write_path,
-                package_dir=package_dir,
-                only_mutate=normalized_only_mutate,
-                test_paths=list(test_paths or []),
-                summary=summary,
-                survivors=survivors,
-            )
-        return 0
-    finally:
-        if not keep_mutants:
-            if ephemeral_dir is not None:
-                shutil.rmtree(ephemeral_dir, ignore_errors=True)
-            else:
-                _cleanup_mutants_dir(pkg_dir)
+    return execute_mutmut_gate(
+        repo_root,
+        package_dir=package_dir,
+        targets=targets,
+        only_mutate=only_mutate,
+        test_paths=test_paths,
+        write_survivors=write_survivors,
+        baseline_survivors=baseline_survivors,
+        max_children=max_children,
+        min_score=min_score,
+        keep_mutants=keep_mutants,
+        run_cmd_fn=run_cmd_fn,
+    ).exit_code
 
 
 def main(argv: list[str] | None = None) -> int:
     """CLI entrypoint for `scripts/run_mutmut_gate.py`."""
     parser = argparse.ArgumentParser(description="Fail-closed ORCIA mutmut gate.")
+    target_group = parser.add_mutually_exclusive_group(required=True)
+    target_group.add_argument("--package", default=None, help="Package directory relative to repo.")
+    target_group.add_argument("--batch", type=Path, default=None, help="Batch manifest JSON path.")
+    parser.add_argument("--story-id", default=None, help="Story id for batch output.")
+    parser.add_argument("--results-out", type=Path, default=None, help="Batch results JSON.")
+    parser.add_argument("--only-mutate", action="append", default=None, help="Module to mutate.")
+    parser.add_argument("--test-path", action="append", default=None, help="Test path.")
+    parser.add_argument("--write-survivors", type=Path, default=None, help="Survivor report JSON.")
+    parser.add_argument("--baseline-survivors", type=Path, default=None, help="Baseline JSON.")
     parser.add_argument(
-        "--package",
-        required=True,
-        help="Package directory relative to repo root (e.g., apps/api, packages/orcia-core).",
+        "--min-score", type=float, default=None, help="Minimum mutation score (%%)."
     )
-    parser.add_argument(
-        "--only-mutate",
-        action="append",
-        default=None,
-        help="Optional module/glob path to mutate in an ephemeral workspace (repeatable).",
-    )
-    parser.add_argument(
-        "--test-path",
-        action="append",
-        default=None,
-        help="Optional repo-relative test path for ephemeral workspace selection (repeatable).",
-    )
-    parser.add_argument(
-        "--write-survivors",
-        type=Path,
-        default=None,
-        help="Write survivor report JSON to this path when the gate passes.",
-    )
-    parser.add_argument(
-        "--baseline-survivors",
-        type=Path,
-        default=None,
-        help="Baseline survivor report JSON; fail closed if any new survivor appears.",
-    )
-    parser.add_argument(
-        "--min-score",
-        type=float,
-        default=None,
-        help="Optional minimum mutation score percentage (e.g., 75).",
-    )
-    parser.add_argument(
-        "--max-children",
-        type=int,
-        default=None,
-        help="Optional --max-children forwarded to `mutmut run`.",
-    )
-    parser.add_argument(
-        "--keep-mutants",
-        action="store_true",
-        help="Do not delete `<package>/mutants` or ephemeral workspace after the run.",
-    )
-    parser.add_argument(
-        "targets",
-        nargs="*",
-        help="Optional mutant selectors passed to `mutmut run`.",
-    )
+    parser.add_argument("--max-children", type=int, default=None, help="Max mutmut child procs.")
+    parser.add_argument("--keep-mutants", action="store_true", help="Keep mutants/ephemeral dirs.")
+    parser.add_argument("targets", nargs="*", help="Optional mutant selectors for mutmut run.")
     args = parser.parse_args(argv)
+    repo_root = resolve_repo_root()
+    if args.batch is not None:
+        from scripts.agent_check_lib import mutmut_batch
+
+        return mutmut_batch.run_mutmut_batch(
+            repo_root,
+            batch_path=args.batch,
+            story_id=args.story_id,
+            results_out=args.results_out,
+            keep_mutants=bool(args.keep_mutants),
+            default_min_score=args.min_score,
+            default_max_children=args.max_children,
+        )
     return run_mutmut_gate(
-        resolve_repo_root(),
-        package_dir=args.package,
+        repo_root,
+        package_dir=str(args.package),
         targets=list(args.targets),
-        only_mutate=list(args.only_mutate) if args.only_mutate else None,
-        test_paths=list(args.test_path) if args.test_path else None,
+        only_mutate=list(args.only_mutate) if args.only_mutate is not None else None,
+        test_paths=list(args.test_path) if args.test_path is not None else None,
         write_survivors=args.write_survivors,
         baseline_survivors=args.baseline_survivors,
         max_children=args.max_children,

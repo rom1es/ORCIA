@@ -20,6 +20,7 @@ from scripts.agent_check_lib.coverage_gate import (
     build_diff_cover_patch,
 )
 from scripts.agent_check_lib.env import ToolchainEnv
+from scripts.agent_check_lib.fixer_guard import evaluate_gate_fixer_guard
 from scripts.agent_check_lib.guardrails_config import load_guardrails_config
 from scripts.agent_check_lib.runner_exec import CommandResult
 
@@ -84,6 +85,7 @@ class GateVerdict:
     checks: tuple[GateCheckResult, ...]
     verdict_path: str
     failure_reason: str | None = None
+    fixer_guard: dict[str, Any] | None = None
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize full gate verdict into a JSON-compatible dictionary."""
@@ -223,20 +225,17 @@ def _build_gate_plan_impl(
                     cov_args.extend(["--base-rev", base_rev.strip()])
             if touched_files:
                 cov_args.extend(["--touched-files", *touched_files])
-            dc_args = [py, "-m", "diff_cover.diff_cover_tool", str(effective_cov_xml)]
+            dc_args = [
+                py,
+                "-m",
+                "diff_cover.diff_cover_tool",
+                str(effective_cov_xml),
+                "--diff-file",
+                str(patch_path),
+                f"--fail-under={cfg.diff_cover_min}",
+            ]
             items.append(("coverage-gate", [*cov_args, "--fail-on-missing"], root / cov_rel))
-            items.append(
-                (
-                    "diff-cover",
-                    [
-                        *dc_args,
-                        "--diff-file",
-                        str(patch_path),
-                        f"--fail-under={cfg.diff_cover_min}",
-                    ],
-                    None,
-                )
-            )
+            items.append(("diff-cover", dc_args, None))
     specs = [GateCheckSpec(n, c, r, timeout_s) for n, c, r in items]
     return specs, has_py_changes, effective_cov_xml
 
@@ -344,6 +343,7 @@ def run_deterministic_gates(
     runner: GateRunnerFn | None = None,
     base_rev: str | None = None,
     skip_docs_site: bool = False,
+    story_id: str | None = None,
 ) -> GateVerdict:
     """Execute deterministic gate checks independently of worker claims and write verdict JSON."""
     root = env_info.repo_root
@@ -376,7 +376,12 @@ def run_deterministic_gates(
             )
         elif not effective_cov_xml.is_file():
             failure_reason = f"Missing coverage XML file at {effective_cov_xml}"
-
+    fg: dict[str, Any] | None = None
+    if story_id and story_id.strip() and profile in {"post-worker", "post-fixer"}:
+        fg, fg_reason = evaluate_gate_fixer_guard(
+            root, story_id, profile=profile, checks_passed=all(r.passed for r in results)
+        )
+        failure_reason = failure_reason or fg_reason
     passed = all(r.passed for r in results) and failure_reason is None
     claim = extract_worker_claim_passed(worker_finish)
     verdict = GateVerdict(
@@ -388,6 +393,7 @@ def run_deterministic_gates(
         tuple(results),
         str(target_verdict),
         failure_reason,
+        fg,
     )
     write_verdict_json(verdict, target_verdict)
     return verdict

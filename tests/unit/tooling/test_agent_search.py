@@ -71,12 +71,38 @@ def test_agent_search_cli_supports_positional_and_flag_patterns(
     assert search_main(["MARKER_", "--pattern", "MARKER_", "--root", str(tmp_path)]) == 0
     assert capsys.readouterr().out == flag_out
 
+    assert search_main(["--regex", "MARKER_", "--root", str(tmp_path)]) == 0
+    assert capsys.readouterr().out == flag_out
+
+    assert search_main(["MARKER_", "--regex", "MARKER_", "--root", str(tmp_path)]) == 0
+    assert capsys.readouterr().out == flag_out
+
+    expected_example = (
+        'Example: .venv/bin/python scripts/agent_search.py --pattern "<regex>" --path <subpath>'
+    )
+
     with pytest.raises(SystemExit) as missing_exc:
         search_main(["--root", str(tmp_path)])
     assert missing_exc.value.code != 0
-    assert "required" in capsys.readouterr().err
+    missing_err = capsys.readouterr().err
+    assert "required" in missing_err
+    assert expected_example in missing_err
 
     with pytest.raises(SystemExit) as conflict_exc:
         search_main(["MARKER_", "--pattern", "OTHER", "--root", str(tmp_path)])
     assert conflict_exc.value.code != 0
-    assert "conflicting" in capsys.readouterr().err
+    conflict_err = capsys.readouterr().err
+    assert "conflicting" in conflict_err
+    assert expected_example in conflict_err
+
+    with pytest.raises(SystemExit) as regex_conflict_exc:
+        search_main(["MARKER_", "--regex", "OTHER", "--root", str(tmp_path)])
+    assert regex_conflict_exc.value.code != 0
+    regex_conflict_err = capsys.readouterr().err
+    assert "conflicting" in regex_conflict_err
+    assert expected_example in regex_conflict_err
+
+    with pytest.raises(SystemExit) as unknown_exc:
+        search_main(["--unknown-flag"])
+    assert unknown_exc.value.code != 0
+    assert expected_example in capsys.readouterr().err

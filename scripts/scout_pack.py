@@ -9,6 +9,7 @@ import re
 import sys
 import time
 import unicodedata
+from datetime import UTC, datetime
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -19,6 +20,10 @@ from scripts.agent_check_lib.changes import normalize_file_args  # noqa: E402
 from scripts.agent_check_lib.env import resolve_repo_root  # noqa: E402
 from scripts.agent_check_lib.guardrails_config import load_guardrails_config  # noqa: E402
 from scripts.agent_check_lib.impact import select_impacted_targets  # noqa: E402
+from scripts.agent_check_lib.scout_story import (  # noqa: E402
+    ScoutStoryError,
+    resolve_story_scout_inputs,
+)
 from scripts.agent_check_lib.tier1_risk import match_tier1_domain  # noqa: E402
 
 TS_EXPORT_RE = re.compile(
@@ -191,6 +196,9 @@ def build_scout_pack(
     max_tests: int = 20,
     max_files: int | None = None,
     config_path: Path | None = None,
+    story_id: str | None = None,
+    story_source: str | None = None,
+    generated_at: str | None = None,
 ) -> str:
     """Build compact Markdown scout pack for TLR §1.2 and §2.5."""
     cfg = load_guardrails_config(repo_root, config_path=config_path)
@@ -213,10 +221,21 @@ def build_scout_pack(
     lines: list[str] = [
         "# Deterministic Scout Pack (Phase 0 — 0 Token Pre-Pass)",
         "",
-        f"- **Targets**: `{len(targets)}` | **Query tokens**: `{', '.join(tokens) or 'none'}`",
-        f"- **Scope Ceiling**: `{len(targets)}/{effective_max_files}` files{scope_suffix}",
-        f"- **Risk Tier Hint**: `{risk_hint}`",
     ]
+    if story_id or story_source or generated_at:
+        ts = generated_at or datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
+        lines.append(f"- **Generated At (UTC)**: `{ts}`")
+        if story_source:
+            lines.append(f"- **Story Source**: `{story_source}`")
+        if story_id:
+            lines.append(f"- **Story ID**: `{story_id}`")
+    lines.extend(
+        [
+            f"- **Targets**: `{len(targets)}` | **Query tokens**: `{', '.join(tokens) or 'none'}`",
+            f"- **Scope Ceiling**: `{len(targets)}/{effective_max_files}` files{scope_suffix}",
+            f"- **Risk Tier Hint**: `{risk_hint}`",
+        ]
+    )
     if tier1_hits:
         lines.append(f"- **Tier-1 Files**: {', '.join(f'`{t}`' for t in tier1_hits)}")
 
@@ -309,47 +328,54 @@ def build_scout_pack(
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI entrypoint writing `.agent_check/scout_pack.md` and printing a 1-line summary."""
+    """CLI entrypoint writing scout pack Markdown and printing a 1-line summary."""
     parser = argparse.ArgumentParser(
         description="Zero-token deterministic Phase 0 scout pack generator."
     )
+    parser.add_argument("--story", type=Path, default=None, help="Story/plan Markdown path.")
     parser.add_argument("--targets", nargs="+", default=None, help="Target repo-relative files.")
-    parser.add_argument(
-        "--query",
-        action="append",
-        default=[],
-        help="Domain/capability keywords (repeatable or space-separated).",
-    )
-    parser.add_argument(
-        "--out",
-        default=".agent_check/scout_pack.md",
-        help="Output Markdown path (use '-' for stdout).",
-    )
+    parser.add_argument("--query", action="append", default=[], help="Domain/capability keywords.")
+    parser.add_argument("--out", default=None, help="Output Markdown path (use '-' for stdout).")
     parser.add_argument("--max-tests", type=int, default=8, help="Max tests listed per layer.")
-    parser.add_argument(
-        "--max-files",
-        type=int,
-        default=None,
-        help="Scope ceiling override (defaults to `max_story_files` in guardrails config).",
-    )
+    parser.add_argument("--max-files", type=int, default=None, help="Scope ceiling override.")
     parser.add_argument("--config", type=Path, default=None, help="Optional guardrails TOML path.")
     args = parser.parse_args(argv)
 
     t0 = time.monotonic()
     repo_root = resolve_repo_root(_REPO_ROOT)
-    targets = normalize_file_args(repo_root, args.targets)
+    story_id: str | None = None
+    story_source: str | None = None
+    if args.story is not None:
+        try:
+            story_inputs = resolve_story_scout_inputs(args.story, repo_root=repo_root)
+        except ScoutStoryError as exc:
+            print(f"ERROR [scout-pack]: {exc}", file=sys.stderr)
+            return 2
+        explicit = normalize_file_args(repo_root, args.targets) if args.targets else []
+        targets = sorted(set(story_inputs.targets) | set(explicit))
+        queries = [*story_inputs.queries, *args.query]
+        story_id, story_source = story_inputs.story_id, story_inputs.story_source
+    else:
+        targets = normalize_file_args(repo_root, args.targets)
+        queries = list(args.query)
+
     pack = build_scout_pack(
         repo_root,
         targets=targets,
-        queries=args.query,
+        queries=queries,
         max_tests=max(1, args.max_tests),
         max_files=args.max_files,
         config_path=args.config,
+        story_id=story_id,
+        story_source=story_source,
     )
-    if args.out == "-":
+    out_raw = args.out or (
+        f".agent_check/tmp/scout_pack-{story_id}.md" if story_id else ".agent_check/scout_pack.md"
+    )
+    if out_raw == "-":
         print(pack, end="")
         return 0
-    out_path = Path(args.out) if Path(args.out).is_absolute() else repo_root / args.out
+    out_path = Path(out_raw) if Path(out_raw).is_absolute() else repo_root / out_raw
     out_path.parent.mkdir(parents=True, exist_ok=True)
     out_path.write_text(pack, encoding="utf-8")
     elapsed = time.monotonic() - t0

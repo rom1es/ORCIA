@@ -10,6 +10,7 @@ import re
 import sys
 from collections.abc import Sequence
 from pathlib import Path
+from typing import NoReturn
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
@@ -158,9 +159,23 @@ def search_repo(
     return hits
 
 
+_USAGE_EXAMPLE = (
+    'Example: .venv/bin/python scripts/agent_search.py --pattern "<regex>" --path <subpath>'
+)
+
+
+class _SearchArgumentParser(argparse.ArgumentParser):
+    """ArgumentParser subclass emitting a single-line canonical usage example on error."""
+
+    def error(self, message: str) -> NoReturn:
+        self.print_usage(sys.stderr)
+        sys.stderr.write(f"{_USAGE_EXAMPLE}\n")
+        self.exit(2, f"{self.prog}: error: {message}\n")
+
+
 def main(argv: Sequence[str] | None = None) -> int:
     """CLI entrypoint for bounded repo search."""
-    parser = argparse.ArgumentParser(prog="agent_search.py")
+    parser = _SearchArgumentParser(prog="agent_search.py")
     parser.add_argument(
         "pattern_pos",
         nargs="?",
@@ -169,6 +184,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     )
     parser.add_argument(
         "--pattern",
+        "--regex",
         dest="pattern_flag",
         default=None,
         help="Regex (or literal with --fixed-strings).",
@@ -184,10 +200,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         and args.pattern_flag is not None
         and args.pattern_pos != args.pattern_flag
     ):
-        parser.error("conflicting patterns provided as positional argument and --pattern")
+        parser.error("conflicting patterns provided as positional argument and --pattern/--regex")
     pattern = args.pattern_flag if args.pattern_flag is not None else args.pattern_pos
     if pattern is None:
-        parser.error("a search pattern is required (positional or --pattern)")
+        parser.error("a search pattern is required (positional, --pattern, or --regex)")
     if hits := search_repo(
         pattern=pattern,
         root=args.root,

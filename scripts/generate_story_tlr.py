@@ -18,9 +18,12 @@ from scripts.tlr_generator_lib import (  # noqa: E402
     collect_git_lineage,
     derive_tlr_filename,
     load_and_validate_gate_verdict,
+    load_mutmut_results,
     load_optional_json,
+    load_triage_fallback,
     parse_plan_document,
     render_tlr_markdown,
+    resolve_default_scout_pack,
     resolve_plan_and_ticket,
 )
 
@@ -64,8 +67,19 @@ def build_tlr_from_args(args: argparse.Namespace) -> tuple[Path, str]:
     lineage = collect_git_lineage(
         repo_root, base_rev, allow_partial=args.allow_partial, head_rev=args.head_rev
     )
-    scout_path = _resolve_path(repo_root, args.scout_pack)
+    story_key = (
+        (args.story or "").strip()
+        or resolved_story
+        or args.ref
+        or str(plan_doc.frontmatter.get("ticket") or "").strip()
+        or plan_path.stem.removesuffix("-plan")
+    )
+    scout_path = resolve_default_scout_pack(repo_root, story_key, args.scout_pack)
     scout_text = scout_path.read_text(encoding="utf-8") if scout_path.is_file() else None
+    mutmut_path = _resolve_path(repo_root, args.mutmut_results) if args.mutmut_results else None
+    mutmut_results = load_mutmut_results(mutmut_path)
+    triage_path = _resolve_path(repo_root, args.triage_json) if args.triage_json else None
+    triage_fallback_md = load_triage_fallback(repo_root, story_key, triage_path)
     token_report = load_optional_json(_resolve_path(repo_root, args.token_report_json))
     rules_bytes = load_optional_json(_resolve_path(repo_root, args.rules_bytes_json))
     if rules_bytes is None and (repo_root / "AGENTS.md").is_file():
@@ -77,12 +91,6 @@ def build_tlr_from_args(args: argparse.Namespace) -> tuple[Path, str]:
             ),
         }
 
-    story_key = (
-        resolved_story
-        or args.ref
-        or str(plan_doc.frontmatter.get("ticket") or "").strip()
-        or plan_path.stem.removesuffix("-plan")
-    )
     title = str(
         ticket_entry.get("title")
         or plan_doc.frontmatter.get("title")
@@ -111,6 +119,8 @@ def build_tlr_from_args(args: argparse.Namespace) -> tuple[Path, str]:
         rules_bytes=rules_bytes,
         lineage=lineage,
         base_rev=base_rev or "NO_VCS",
+        mutmut_results=mutmut_results,
+        triage_fallback_md=triage_fallback_md,
     )
     return out_path, render_tlr_markdown(inputs)
 
@@ -121,7 +131,24 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     src.add_argument("--plan", type=Path, help="Path to `<leaf-stem>-plan.md`.")
     src.add_argument("--ticket-dir", type=Path, help="Epic or backlog ticket folder.")
     p.add_argument("--ref", default=None, help="Ticket ref/id when using `--ticket-dir`.")
-    p.add_argument("--scout-pack", type=Path, default=DEFAULT_SCOUT_PACK)
+    p.add_argument(
+        "--story",
+        default=None,
+        help="Optional story ID for artifact auto-resolution and TLR header.",
+    )
+    p.add_argument("--scout-pack", type=Path, default=None)
+    p.add_argument(
+        "--mutmut-results",
+        type=Path,
+        default=None,
+        help="Optional batch/single mutmut results JSON.",
+    )
+    p.add_argument(
+        "--triage-json",
+        type=Path,
+        default=None,
+        help="Optional fallback triage JSON when plan lacks `## Review Triage Log`.",
+    )
     p.add_argument("--gate-verdict", type=Path, default=DEFAULT_GATE_VERDICT)
     p.add_argument("--token-report-json", type=Path, default=DEFAULT_TOKEN_REPORT)
     p.add_argument("--rules-bytes-json", type=Path, default=DEFAULT_RULES_BYTES)
