@@ -5,63 +5,20 @@ from __future__ import annotations
 import asyncio
 import os
 import subprocess
-from collections.abc import Iterator
+import sys
 from pathlib import Path
-from urllib.parse import quote_plus
 
 import pytest
 import redis.asyncio as aioredis
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
-from testcontainers.core.container import DockerContainer
-from testcontainers.core.waiting_utils import wait_for_logs
-from testcontainers.postgres import PostgresContainer
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 from orcia_api.main import create_app
 from orcia_kernel.ids import new_uuid7_str
 
-os.environ["TESTCONTAINERS_RYUK_DISABLED"] = "true"
-
 REPO_ROOT = Path(__file__).resolve().parents[3]
-DB_NAME = "orcia_story_26_4a"
-DB_USER = "orcia"
-DB_PASSWORD = "orcia_26_4a_pw"  # pragma: allowlist secret
-
-
-@pytest.fixture(scope="module")
-def pg18_and_redis74() -> Iterator[tuple[str, str]]:
-    """Spin up real ephemeral PostgreSQL 18 (`pgvector:pg18`) and Redis 7.4 containers."""
-    pg_container = PostgresContainer(
-        "pgvector/pgvector:pg18", username=DB_USER, password=DB_PASSWORD, dbname=DB_NAME
-    )
-    redis_container = DockerContainer("redis:7.4.2-alpine").with_exposed_ports(6379)
-
-    with pg_container as pg, redis_container as rc:
-        wait_for_logs(rc, "Ready to accept connections", timeout=20)
-        pg_url = (
-            f"postgresql+asyncpg://{DB_USER}:{quote_plus(DB_PASSWORD)}"
-            f"@127.0.0.1:{pg.get_exposed_port(5432)}/{DB_NAME}"
-        )
-        redis_url = f"redis://127.0.0.1:{rc.get_exposed_port(6379)}/0"
-        env = {
-            "PATH": "/usr/bin:/bin",
-            "DATABASE_URL": pg_url,
-            "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
-        }
-        subprocess.run(
-            [
-                str(REPO_ROOT / ".venv/bin/alembic"),
-                "-c",
-                "infra/migrations/alembic.ini",
-                "upgrade",
-                "head",
-            ],
-            cwd=REPO_ROOT,
-            env=env,
-            check=True,
-        )
-        yield pg_url, redis_url
 
 
 async def _inspect_26_4a_schema(pg_url: str) -> tuple[set[str], set[str], str]:
@@ -108,16 +65,17 @@ async def _inspect_26_4a_schema(pg_url: str) -> tuple[set[str], set[str], str]:
 
 
 def test_alembic_26_4a_upgrade_downgrade_upgrade_reversibility(
-    pg18_and_redis74: tuple[str, str],
+    isolated_worker_pg18_env: SharedIntegrationTopology,
 ) -> None:
     """Verify Story 26.4a Alembic migration cleanly downgrades and re-upgrades on PG18."""
-    pg_url, _ = pg18_and_redis74
+    pg_url = isolated_worker_pg18_env.async_database_url
     env = {
-        "PATH": "/usr/bin:/bin",
+        "PATH": os.environ.get("PATH", "/usr/bin:/bin"),
+        "PYTHONPATH": os.environ.get("PYTHONPATH", ""),
         "DATABASE_URL": pg_url,
         "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
     }
-    alembic_bin = str(REPO_ROOT / ".venv/bin/alembic")
+    alembic_bin = str(Path(sys.executable).with_name("alembic"))
     subprocess.run(
         [alembic_bin, "-c", "infra/migrations/alembic.ini", "downgrade", "20261120_2403"],
         cwd=REPO_ROOT,
@@ -152,11 +110,13 @@ def test_alembic_26_4a_upgrade_downgrade_upgrade_reversibility(
 
 @pytest.mark.asyncio
 async def test_two_workers_redis_lock_outbox_events_and_hub_snapshot_invalidation_pg18(
-    pg18_and_redis74: tuple[str, str],
+    isolated_worker_pg18_env: SharedIntegrationTopology,
+    isolated_worker_redis_env: str,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify 2 `create_app()` instances sharing PG18 + Redis 7.4 for locks, Outbox & Hub TTL."""
-    pg_url, redis_url = pg18_and_redis74
+    pg_url = isolated_worker_pg18_env.async_database_url
+    redis_url = isolated_worker_redis_env
     monkeypatch.setenv("DATABASE_URL", pg_url)
     monkeypatch.setenv("REDIS_URL", redis_url)
     monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))

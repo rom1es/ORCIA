@@ -38,7 +38,7 @@ Regenerate with `.venv/bin/python scripts/generate_test_fixture_index.py`.
 | `tests/integration/_story_31_4_pack_fixture.py` | Pack zip, PG18 container & topology fixtures for Story 31.4 integration tests (`<= 250 L`). | `build_dummy_lock_for_p01_test()`, `build_slot_pack_zip()`, `pg18_url [@fixture]`, `run_alembic_head()`, `seed_story_31_4_hardening_extras()`, `seed_story_31_4_topology()` |
 | `tests/integration/_story_31_5_fixture.py` | PG18 + SeaweedFS S3 & 8-entity seeding helpers for Story 31.5 integration test (`<= 160 L`). | `pg18_and_seaweed_urls_315 [@fixture]`, `seed_story_31_5_entities()` |
 | `tests/integration/_story_31_5_fixture_extra.py` | Extra PG18 fixture helpers for Story 31.5 RBAC, cleanup & round-trip tests. | `issue_tok_hdr()`, `seed_extra_315_fixtures()` |
-| `tests/integration/_tc_socket_helpers.py` | Shared `/tmp` socket & Alembic PG18 helpers for testcontainers (prevents `AF_UNIX` > 107 B). | `open_pg18_alembic_container()`, `prepare_tc_sock_dir()` |
+| `tests/integration/_tc_socket_helpers.py` | Shared `/tmp` socket & shared-PG18 Alembic helpers for integration tests. | `open_shared_pg18_alembic_database()`, `prepare_tc_sock_dir()` |
 ## Vitest Setup & Mock Handlers (`apps/web/src/__tests__/setup/`)
 
 | File | Summary | Key Symbols |

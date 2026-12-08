@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-06",
+  "lastSyncedDate": "2026-12-07",
   "stats": {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 142,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 312,
+    "techLeadReportsCount": 313,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -564,6 +564,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-07",
+      "phaseOrStory": "6",
+      "reportFile": "2026-12-07-story-opt-11-standalone-pg18-migration-warnings-and-alembic-assert-tech-lead-report.md",
+      "domain": "Test Infrastructure & Alembic / PG18 Shared Topology (refactor)",
+      "summary": "Migrate 3 standalone PG18 container test files onto SharedIntegrationTopology, clear wait_for_logs/testcontainers.postgres/alembic deprecation warnings, and harden 26_7 PG18 catalog assertions."
+    },
     {
       "date": "2026-12-06",
       "phaseOrStory": "5",

@@ -15,10 +15,12 @@ from unittest.mock import MagicMock, patch
 
 import pytest
 from fastapi import FastAPI
+from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 from tests.integration import conftest as integ_conftest
 from tests.integration._shared_topology_fixture import (
     DEFAULT_DBOS_TEMPLATE_DB,
     DEFAULT_TEMPLATE_DB,
+    PG_CREDS,
     SharedIntegrationTopology,
     _LazyOptionalServices,
     clone_worker_database_from_template,
@@ -28,6 +30,7 @@ from tests.integration._shared_topology_fixture import (
     resolve_template_clone_lock_path,
     resolve_worker_identity,
 )
+from tests.integration._tc_socket_helpers import open_shared_pg18_alembic_database
 from tests.unit.fakes.test_app_helpers import (
     RepoSourceIndex,
     create_seeded_test_app,
@@ -322,6 +325,7 @@ class _FakeDockerContainer:
     def __init__(self, image: str, started: list[str], exited: list[str]) -> None:
         self.image, self._started, self._exited = image, started, exited
         self._sock: Path | None = None
+        self.wait_strategy: Any = None
 
     def with_exposed_ports(self, *_ports: int) -> _FakeDockerContainer:
         return self
@@ -334,6 +338,10 @@ class _FakeDockerContainer:
 
     def with_volume_mapping(self, host_dir: str, *_args: object) -> _FakeDockerContainer:
         self._sock = Path(host_dir)
+        return self
+
+    def waiting_for(self, strategy: Any) -> _FakeDockerContainer:
+        self.wait_strategy = strategy
         return self
 
     def __enter__(self) -> _FakeDockerContainer:
@@ -352,9 +360,16 @@ class _FakeDockerContainer:
         return (b"database system is ready to accept connections\n" * 2, b"")
 
 
-def _fake_container_factory(started: list[str], exited: list[str]) -> Any:
+def _fake_container_factory(
+    started: list[str],
+    exited: list[str],
+    created: list[_FakeDockerContainer] | None = None,
+) -> Any:
     def _factory(img: str) -> _FakeDockerContainer:
-        return _FakeDockerContainer(img, started, exited)
+        box = _FakeDockerContainer(img, started, exited)
+        if created is not None:
+            created.append(box)
+        return box
 
     return _factory
 
@@ -363,12 +378,12 @@ def _fake_container_factory(started: list[str], exited: list[str]) -> Any:
 def test_lazy_optional_services_single_boot_and_fresh_topology_state(tmp_path: Path) -> None:
     started_images: list[str] = []
     exited_images: list[str] = []
+    created_containers: list[_FakeDockerContainer] = []
     with (
         patch(
             "tests.integration._shared_topology_fixture.DockerContainer",
-            side_effect=_fake_container_factory(started_images, exited_images),
+            side_effect=_fake_container_factory(started_images, exited_images, created_containers),
         ),
-        patch("tests.integration._shared_topology_fixture.wait_for_logs"),
         patch("tests.integration._shared_topology_fixture._warmup_seaweedfs") as mock_warmup,
     ):
         with ExitStack() as stack_pg_only:
@@ -387,9 +402,103 @@ def test_lazy_optional_services_single_boot_and_fresh_topology_state(tmp_path: P
             assert topo.s3_endpoint_url == topo.s3_endpoint_url == "http://127.0.0.1:19000"
             assert topo.seaweedfs_started is True
             assert started_images == ["redis:7.4.2-alpine", "chrislusf/seaweedfs:4.17"]
+        assert len(created_containers) == 2
+        assert all(isinstance(c.wait_strategy, LogMessageWaitStrategy) for c in created_containers)
         assert len(redis_hooks) == 2 and len(s3_hooks) == 2
         mock_warmup.assert_called_once_with("http://127.0.0.1:19000")
         assert set(exited_images) == {"redis:7.4.2-alpine", "chrislusf/seaweedfs:4.17"}
+
+
+@pytest.mark.story("OPT-11")
+def test_open_shared_pg18_alembic_database_lifecycle_and_suffix_validation(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    with ExitStack() as stack:
+        topo = _make_test_topology(tmp_path, stack, "gw1", 1)
+        for bad_suffix in ("bad-suffix", "a;DROP", ""):
+            with (
+                pytest.raises(ValueError, match="Invalid Alembic db_suffix"),
+                open_shared_pg18_alembic_database(topo, bad_suffix, monkeypatch, REPO_ROOT),
+            ):
+                pass
+        with (
+            pytest.raises(ValueError, match="PostgreSQL database identifier too long"),
+            open_shared_pg18_alembic_database(topo, "s" * 50, monkeypatch, REPO_ROOT),
+        ):
+            pass
+
+        autocommit_calls: list[tuple[str, tuple[tuple[str, object], ...]]] = []
+
+        def _fake_exec(admin_url: str, *stmts: tuple[str, object]) -> None:
+            autocommit_calls.append((admin_url, stmts))
+
+        fake_engine = MagicMock()
+        with (
+            patch(
+                "tests.integration._tc_socket_helpers._exec_autocommit",
+                side_effect=_fake_exec,
+            ),
+            patch(
+                "tests.integration._tc_socket_helpers.sa.create_engine",
+                return_value=fake_engine,
+            ),
+        ):
+            with open_shared_pg18_alembic_database(topo, "tc_0013", monkeypatch, REPO_ROOT) as (
+                engine,
+                alembic_cfg,
+            ):
+                assert engine is fake_engine
+                expected_url = (
+                    f"postgresql+psycopg://{PG_CREDS}@/orcia_alembic_gw1_tc_0013?host={tmp_path}"
+                )
+                assert os.environ["DATABASE_URL"] == expected_url
+                assert os.environ["ORCIA_ENV_FILE"] == str(
+                    REPO_ROOT / ".orcia-run" / "does-not-exist.env"
+                )
+                assert alembic_cfg.get_main_option("sqlalchemy.url") == expected_url
+                assert len(autocommit_calls) == 1
+                assert autocommit_calls[0][1] == (
+                    ('DROP DATABASE IF EXISTS "orcia_alembic_gw1_tc_0013" WITH (FORCE)', None),
+                    ('CREATE DATABASE "orcia_alembic_gw1_tc_0013"', None),
+                )
+                assert fake_engine.dispose.call_count == 0
+            assert fake_engine.dispose.call_count == 1
+            assert len(autocommit_calls) == 2
+            assert autocommit_calls[1][1] == (
+                ('DROP DATABASE IF EXISTS "orcia_alembic_gw1_tc_0013" WITH (FORCE)', None),
+            )
+
+            with (
+                pytest.raises(RuntimeError, match="boom"),
+                open_shared_pg18_alembic_database(topo, "tc_0015", monkeypatch, REPO_ROOT),
+            ):
+                raise RuntimeError("boom")
+            assert fake_engine.dispose.call_count == 2
+            assert len(autocommit_calls) == 4
+            assert autocommit_calls[3][1] == (
+                ('DROP DATABASE IF EXISTS "orcia_alembic_gw1_tc_0015" WITH (FORCE)', None),
+            )
+
+        with (
+            patch(
+                "tests.integration._tc_socket_helpers._exec_autocommit",
+                side_effect=_fake_exec,
+            ),
+            patch(
+                "tests.integration._tc_socket_helpers.sa.create_engine",
+                side_effect=RuntimeError("engine init failed"),
+            ),
+        ):
+            with (
+                pytest.raises(RuntimeError, match="engine init failed"),
+                open_shared_pg18_alembic_database(topo, "tc_0016", monkeypatch, REPO_ROOT),
+            ):
+                pass
+            assert fake_engine.dispose.call_count == 2
+            assert len(autocommit_calls) == 6
+            assert autocommit_calls[5][1] == (
+                ('DROP DATABASE IF EXISTS "orcia_alembic_gw1_tc_0016" WITH (FORCE)', None),
+            )
 
 
 @pytest.mark.story("OPT-06")

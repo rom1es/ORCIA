@@ -19,7 +19,7 @@ import httpx
 import sqlalchemy as sa
 from dbos import DBOS, SQLAlchemyDatasource
 from testcontainers.core.container import DockerContainer
-from testcontainers.core.waiting_utils import wait_for_logs
+from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 from tests.integration import _shared_pg18_seeds_fixture as _seeds
 
 from orcia_core.catalog import SeaweedFsS3HttpBackend
@@ -68,10 +68,10 @@ class _LazyOptionalServices:
 
     def ensure_redis(self) -> str:
         if self._redis_url is None:
+            wait = LogMessageWaitStrategy("Ready to accept connections").with_startup_timeout(20)
             rc = self._stack.enter_context(
-                DockerContainer("redis:7.4.2-alpine").with_exposed_ports(6379)
+                DockerContainer("redis:7.4.2-alpine").with_exposed_ports(6379).waiting_for(wait)
             )
-            wait_for_logs(rc, "Ready to accept connections", timeout=20)
             p = int(rc.get_exposed_port(6379))
             self._redis_url = f"redis://127.0.0.1:{p}/{self._worker_idx}?socket_timeout=30"
         if self._on_redis is not None:
@@ -80,15 +80,15 @@ class _LazyOptionalServices:
 
     def ensure_seaweedfs(self) -> str:
         if self._s3_endpoint_url is None:
-            s3_box = (
+            w = LogMessageWaitStrategy("Start Seaweed S3 API Server").with_startup_timeout(30)
+            s3 = self._stack.enter_context(
                 DockerContainer("chrislusf/seaweedfs:4.17")
                 .with_command("server -s3 -s3.port=9000 -ip.bind=0.0.0.0 -dir=/tmp")
                 .with_env("AWS_ACCESS_KEY_ID", "orcia_seaweed")
                 .with_env("AWS_SECRET_ACCESS_KEY", _S3_SECRET)
                 .with_exposed_ports(9000)
+                .waiting_for(w)
             )
-            s3 = self._stack.enter_context(s3_box)
-            wait_for_logs(s3, "Start Seaweed S3 API Server", timeout=30)
             endpoint_url = f"http://127.0.0.1:{int(s3.get_exposed_port(9000))}"
             _warmup_seaweedfs(endpoint_url)
             self._s3_endpoint_url = endpoint_url

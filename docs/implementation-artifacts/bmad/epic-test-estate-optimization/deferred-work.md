@@ -1,0 +1,3 @@
+- source_plan: `docs/implementation-artifacts/bmad/epic-test-estate-optimization/tickets/story-opt-11-standalone-pg18-migration-warnings-and-alembic-assert-plan.md`
+  summary: Split pre-existing >400 L test files touched in OPT-11 (`test_story_26_7_unified_turn_engine_postgres18.py` at 534 L, `test_shared_test_infra.py` at 539 L, `test_story_26_4a_redis_locks_outbox_ddl_postgres18.py` at 407 L) to restore R-CORE-11 compliance.
+  evidence: Quick review confirmed all three files already exceeded 400 L pre-OPT-11 (448, 454, 447 L) and splitting inside OPT-11 would breach the 12-file INV-6 lot cap; deferred to OPT-12 consolidation.

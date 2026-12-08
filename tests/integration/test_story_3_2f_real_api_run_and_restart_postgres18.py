@@ -29,7 +29,7 @@ from alembic.config import Config
 from dbos import DBOS
 from sqlalchemy.ext.asyncio import create_async_engine
 from testcontainers.core.container import DockerContainer
-from testcontainers.core.waiting_utils import wait_for_logs
+from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 
 from orcia_core.orchestration import register_default_step_executors
 from orcia_core.orchestration._internal.dbos_engine import DbosDurableWorkflowEngine
@@ -68,6 +68,11 @@ async def test_story_3_2f_real_step_executors_human_pause_restart_and_resume_pos
         .with_env("POSTGRES_PASSWORD", "orcia_dev_secret")
         .with_env("POSTGRES_DB", "orcia")
         .with_volume_mapping(str(pg_sock_dir), "/var/run/postgresql", "rw")
+        .waiting_for(
+            LogMessageWaitStrategy(
+                "database system is ready to accept connections"
+            ).with_startup_timeout(30)
+        )
     )
 
     llm_adapter = DeterministicCassetteLLM()
@@ -78,8 +83,7 @@ async def test_story_3_2f_real_step_executors_human_pause_restart_and_resume_pos
     )
 
     try:
-        with pg_container as pg:
-            wait_for_logs(pg, "database system is ready to accept connections", timeout=30)
+        with pg_container:
             sock_file = pg_sock_dir / ".s.PGSQL.5432"
             for _ in range(40):
                 if sock_file.exists():
@@ -104,13 +108,12 @@ async def test_story_3_2f_real_step_executors_human_pause_restart_and_resume_pos
                     except Exception:
                         time.sleep(0.2)
 
+                def _run_upgrade(sync_conn: sa.Connection) -> None:
+                    alembic_cfg.attributes["connection"] = sync_conn
+                    command.upgrade(alembic_cfg, "head")
+
                 async with setup_engine.begin() as conn:
-                    await conn.run_sync(
-                        lambda sync_conn: (
-                            alembic_cfg.attributes.__setitem__("connection", sync_conn),
-                            command.upgrade(alembic_cfg, "head"),
-                        )
-                    )
+                    await conn.run_sync(_run_upgrade)
 
                 for idx, script in (
                     ("00", "00_verify_db_invariants.py"),
@@ -202,7 +205,7 @@ async def test_story_3_2f_real_step_executors_human_pause_restart_and_resume_pos
                     workflow_id=wf_id,
                     decision="APPROVE_FINANCE_RECONCILIATION",
                 )
-                recovered_handle = await DBOS.retrieve_workflow_async(wf_id)
+                recovered_handle: Any = await DBOS.retrieve_workflow_async(wf_id)
                 summary = await recovered_handle.get_result()
                 assert summary.final_status == "COMPLETED"
                 assert summary.arbitration_decision == "APPROVE_FINANCE_RECONCILIATION"

@@ -25,7 +25,7 @@ import sqlalchemy as sa
 from dramatiq.brokers.redis import RedisBroker
 from sqlalchemy.ext.asyncio import create_async_engine
 from testcontainers.core.container import DockerContainer
-from testcontainers.core.waiting_utils import wait_for_logs
+from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 from tests.integration._tc_socket_helpers import prepare_tc_sock_dir
 
 from orcia_core.orchestration._internal.dbos_spike import (
@@ -55,18 +55,21 @@ async def test_story_3_2s_all_8_go_no_go_criteria_on_postgres18_and_redis74() ->
         .with_env("POSTGRES_PASSWORD", "orcia_dev_secret")
         .with_env("POSTGRES_DB", "orcia")
         .with_volume_mapping(str(pg_sock_dir), "/var/run/postgresql", "rw")
+        .waiting_for(
+            LogMessageWaitStrategy(
+                "database system is ready to accept connections"
+            ).with_startup_timeout(30)
+        )
     )
     redis_container = (
         DockerContainer("redis:7.4.2-alpine")
         .with_volume_mapping(str(redis_sock_dir), "/sock", "rw")
         .with_command("redis-server --unixsocket /sock/redis.sock --unixsocketperm 777 --port 6379")
+        .waiting_for(LogMessageWaitStrategy("Ready to accept connections").with_startup_timeout(20))
     )
 
     try:
-        with pg_container as pg, redis_container as rc:
-            wait_for_logs(pg, "database system is ready to accept connections", timeout=30)
-            wait_for_logs(rc, "Ready to accept connections", timeout=20)
-
+        with pg_container, redis_container:
             pg_sock_file = pg_sock_dir / ".s.PGSQL.5432"
             redis_sock_file = redis_sock_dir / "redis.sock"
             for _ in range(40):
@@ -207,7 +210,7 @@ async def test_story_3_2s_all_8_go_no_go_criteria_on_postgres18_and_redis74() ->
                     unix_socket_path=str(redis_sock_file), decode_responses=True
                 )
                 assert redis_client.ping() is True
-                redis_broker = RedisBroker(client=redis_client)
+                redis_broker = RedisBroker(client=redis_client)  # type: ignore[no-untyped-call]
                 assert redis_broker is not None
                 dramatiq.set_broker(redis_broker)
                 redis_client.close()

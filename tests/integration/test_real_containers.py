@@ -21,7 +21,7 @@ from alembic.config import Config
 from sqlalchemy.exc import DBAPIError
 from sqlalchemy.ext.asyncio import create_async_engine
 from testcontainers.core.container import DockerContainer
-from testcontainers.core.waiting_utils import wait_for_logs
+from testcontainers.core.wait_strategies import LogMessageWaitStrategy
 from tests.integration._tc_socket_helpers import prepare_tc_sock_dir
 
 os.environ["TESTCONTAINERS_RYUK_DISABLED"] = "true"
@@ -55,10 +55,14 @@ async def test_postgres18_pgvector_alembic_and_append_only_trigger() -> None:
         .with_env("POSTGRES_PASSWORD", "orcia_dev_secret")
         .with_env("POSTGRES_DB", "orcia")
         .with_volume_mapping(str(pg_sock_dir), "/var/run/postgresql", "rw")
+        .waiting_for(
+            LogMessageWaitStrategy(
+                "database system is ready to accept connections"
+            ).with_startup_timeout(30)
+        )
     )
 
-    with pg_container as pg:
-        wait_for_logs(pg, "database system is ready to accept connections", timeout=30)
+    with pg_container:
         sock_file = pg_sock_dir / ".s.PGSQL.5432"
         for _ in range(30):
             if sock_file.exists():
@@ -82,13 +86,12 @@ async def test_postgres18_pgvector_alembic_and_append_only_trigger() -> None:
                 except Exception:
                     time.sleep(0.2)
 
+            def _run_upgrade(sync_conn: sa.Connection) -> None:
+                alembic_cfg.attributes["connection"] = sync_conn
+                command.upgrade(alembic_cfg, "head")
+
             async with engine.begin() as conn:
-                await conn.run_sync(
-                    lambda sync_conn: (
-                        alembic_cfg.attributes.__setitem__("connection", sync_conn),
-                        command.upgrade(alembic_cfg, "head"),
-                    )
-                )
+                await conn.run_sync(_run_upgrade)
 
             maint = _load_script_module("verify_db_invariants", "00_verify_db_invariants.py")
             dry_report = await maint.verify_database_invariants(engine, apply_changes=False)
@@ -312,16 +315,15 @@ async def test_postgres18_pgvector_alembic_and_append_only_trigger() -> None:
                 async with engine.begin() as conn:
                     await conn.execute(sa.text("DELETE FROM test_append_only_ledger;"))
 
+            def _run_downgrade_and_upgrade(sync_conn: sa.Connection) -> None:
+                alembic_cfg.attributes["connection"] = sync_conn
+                command.downgrade(alembic_cfg, "base")
+                command.upgrade(alembic_cfg, "head")
+
             # Verify downgrade and re-upgrade across 0005..0001
             async with engine.begin() as conn:
                 await conn.execute(sa.text("DROP TABLE test_append_only_ledger;"))
-                await conn.run_sync(
-                    lambda sync_conn: (
-                        alembic_cfg.attributes.__setitem__("connection", sync_conn),
-                        command.downgrade(alembic_cfg, "base"),
-                        command.upgrade(alembic_cfg, "head"),
-                    )
-                )
+                await conn.run_sync(_run_downgrade_and_upgrade)
         finally:
             await engine.dispose()
             shutil.rmtree(pg_sock_dir, ignore_errors=True)
@@ -344,11 +346,11 @@ def test_redis7_atomic_presence_lock_and_seaweedfs_cas_storage() -> None:
         DockerContainer("redis:7.4.2-alpine")
         .with_volume_mapping(str(redis_sock_dir), "/sock", "rw")
         .with_command("redis-server --unixsocket /sock/redis.sock --unixsocketperm 777 --port 6379")
+        .waiting_for(LogMessageWaitStrategy("Ready to accept connections").with_startup_timeout(20))
     )
 
     try:
-        with redis_container as rc:
-            wait_for_logs(rc, "Ready to accept connections", timeout=20)
+        with redis_container:
             for _ in range(30):
                 if redis_sock_path.exists():
                     break
@@ -373,9 +375,11 @@ def test_redis7_atomic_presence_lock_and_seaweedfs_cas_storage() -> None:
             .with_command("server -s3 -s3.port=9000 -ip.bind=0.0.0.0 -dir=/tmp")
             .with_env("AWS_ACCESS_KEY_ID", "orcia_seaweed")
             .with_env("AWS_SECRET_ACCESS_KEY", "orcia_seaweed_secret")  # pragma: allowlist secret
-            .with_exposed_ports(9000) as seaweed_container
+            .with_exposed_ports(9000)
+            .waiting_for(
+                LogMessageWaitStrategy("Start Seaweed S3 API Server").with_startup_timeout(30)
+            ) as seaweed_container
         ):
-            wait_for_logs(seaweed_container, "Start Seaweed S3 API Server", timeout=30)
             s3_endpoint = f"http://127.0.0.1:{int(seaweed_container.get_exposed_port(9000))}"
             backend = SeaweedFsS3HttpBackend(endpoint_url=s3_endpoint)
             s3_store = S3CompatibleCasObjectStore(backend, bucket_name="orcia-cas")

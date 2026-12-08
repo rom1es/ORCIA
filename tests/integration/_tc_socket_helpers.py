@@ -1,10 +1,9 @@
-"""Shared `/tmp` socket & Alembic PG18 helpers for testcontainers (prevents `AF_UNIX` > 107 B)."""
+"""Shared `/tmp` socket & shared-PG18 Alembic helpers for integration tests."""
 
 from __future__ import annotations
 
-import shutil
+import re
 import tempfile
-import time
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
@@ -12,8 +11,12 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 from alembic.config import Config
-from testcontainers.core.container import DockerContainer
-from testcontainers.core.waiting_utils import wait_for_logs
+from tests.integration._shared_topology_fixture import (
+    PG_CREDS,
+    SharedIntegrationTopology,
+    _exec_autocommit,
+    _quote_pg_ident,
+)
 
 
 def prepare_tc_sock_dir(prefix: str) -> Path:
@@ -24,45 +27,41 @@ def prepare_tc_sock_dir(prefix: str) -> Path:
 
 
 @contextmanager
-def open_pg18_alembic_container(
-    prefix: str, monkeypatch: pytest.MonkeyPatch, repo_root: Path
+def open_shared_pg18_alembic_database(
+    topo: SharedIntegrationTopology,
+    db_suffix: str,
+    monkeypatch: pytest.MonkeyPatch,
+    repo_root: Path,
 ) -> Iterator[tuple[sa.Engine, Config]]:
-    """Boot an ephemeral PG18 container over `/tmp` socket and yield `(engine, alembic_cfg)`."""
-    monkeypatch.setenv("TESTCONTAINERS_RYUK_DISABLED", "true")
-    sock_dir = prepare_tc_sock_dir(prefix)
-    pg_container = (
-        DockerContainer("pgvector/pgvector:pg18")
-        .with_env("POSTGRES_USER", "orcia")
-        .with_env("POSTGRES_PASSWORD", "orcia_dev_secret")
-        .with_env("POSTGRES_DB", "orcia")
-        .with_volume_mapping(str(sock_dir), "/var/run/postgresql", "rw")
-    )
-    try:
-        with pg_container as pg:
-            wait_for_logs(pg, "database system is ready to accept connections", timeout=30)
-            sock_file = sock_dir / ".s.PGSQL.5432"
-            for _ in range(50):
-                if sock_file.exists():
-                    break
-                time.sleep(0.2)
+    """Create a fresh empty DB on `topo` PG18, yield `(engine, alembic_cfg)`, and drop it."""
+    if not re.fullmatch(r"[A-Za-z0-9_]+", db_suffix):
+        raise ValueError(f"Invalid Alembic db_suffix: {db_suffix!r}")
+    db_name = f"orcia_alembic_{topo.worker_id}_{db_suffix}"
+    if len(db_name) > 63:
+        raise ValueError(f"PostgreSQL database identifier too long: {db_name!r}")
 
-            creds = "orcia:orcia_dev_secret"  # pragma: allowlist secret
-            sync_url = f"postgresql+psycopg://{creds}@/orcia?host={sock_dir}"
-            monkeypatch.setenv("DATABASE_URL", sync_url)
-            alembic_cfg = Config(str(repo_root / "infra" / "migrations" / "alembic.ini"))
-            alembic_cfg.set_main_option("script_location", str(repo_root / "infra" / "migrations"))
-            alembic_cfg.set_main_option("sqlalchemy.url", sync_url)
-            engine = sa.create_engine(sync_url)
-            for _ in range(30):
-                try:
-                    with engine.connect() as conn:
-                        conn.execute(sa.text("SELECT 1"))
-                    break
-                except Exception:
-                    time.sleep(0.2)
-            try:
-                yield engine, alembic_cfg
-            finally:
-                engine.dispose()
+    admin_sync_url = f"postgresql+psycopg://{PG_CREDS}@/postgres?host={topo.pg_sock_dir}"
+    db_ident = _quote_pg_ident(db_name)
+    _exec_autocommit(
+        admin_sync_url,
+        (f"DROP DATABASE IF EXISTS {db_ident} WITH (FORCE)", None),
+        (f"CREATE DATABASE {db_ident}", None),
+    )
+
+    sync_url = f"postgresql+psycopg://{PG_CREDS}@/{db_name}?host={topo.pg_sock_dir}"
+    engine: sa.Engine | None = None
+    try:
+        monkeypatch.setenv("DATABASE_URL", sync_url)
+        monkeypatch.setenv("ORCIA_ENV_FILE", str(repo_root / ".orcia-run" / "does-not-exist.env"))
+        alembic_cfg = Config(str(repo_root / "infra" / "migrations" / "alembic.ini"))
+        alembic_cfg.set_main_option("script_location", str(repo_root / "infra" / "migrations"))
+        alembic_cfg.set_main_option("sqlalchemy.url", sync_url)
+        engine = sa.create_engine(sync_url)
+        yield engine, alembic_cfg
     finally:
-        shutil.rmtree(sock_dir, ignore_errors=True)
+        if engine is not None:
+            engine.dispose()
+        _exec_autocommit(
+            admin_sync_url,
+            (f"DROP DATABASE IF EXISTS {db_ident} WITH (FORCE)", None),
+        )

@@ -12,6 +12,7 @@ import pytest
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 from tests.integration.api._pg18_story_26_5_helpers import (
     pg_and_redis_urls,
     real_lifespan_client_factory,
@@ -412,8 +413,68 @@ async def test_story_26_7_warm_prompt_assembly_latency_perf_postgres18(
         await engine.dispose()
 
 
+def _inspect_26_7_catalog(
+    sync_url: str,
+) -> tuple[str, set[str], tuple[str, int | None, str] | None, set[str], str | None]:
+    """Inspect PG18 `alembic_version`, tables, `execution_profile` column, indexes, and check."""
+    engine = sa.create_engine(sync_url)
+    try:
+        with engine.connect() as conn:
+            version_num = str(
+                conn.execute(sa.text("SELECT version_num FROM alembic_version")).scalar_one()
+            )
+            tables = set(
+                conn.execute(
+                    sa.text(
+                        "SELECT table_name FROM information_schema.tables "
+                        "WHERE table_schema = 'public'"
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            col_row = conn.execute(
+                sa.text(
+                    "SELECT data_type, character_maximum_length, is_nullable "
+                    "FROM information_schema.columns "
+                    "WHERE table_schema = 'public' "
+                    "AND table_name = 'reflexive_execution_sessions' "
+                    "AND column_name = 'execution_profile'"
+                )
+            ).fetchone()
+            exec_col = (
+                (
+                    str(col_row[0]),
+                    int(col_row[1]) if col_row[1] is not None else None,
+                    str(col_row[2]),
+                )
+                if col_row is not None
+                else None
+            )
+            indexes = set(
+                conn.execute(
+                    sa.text(
+                        "SELECT indexname FROM pg_indexes "
+                        "WHERE schemaname = 'public' "
+                        "AND tablename = 'reflexive_execution_sessions'"
+                    )
+                )
+                .scalars()
+                .all()
+            )
+            check_def = conn.execute(
+                sa.text(
+                    "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                    "WHERE conname = 'ck_reflexive_exec_sessions_profile'"
+                )
+            ).scalar_one_or_none()
+        return version_num, tables, exec_col, indexes, str(check_def) if check_def else None
+    finally:
+        engine.dispose()
+
+
 def test_story_26_7_alembic_upgrade_downgrade_postgres18(
-    pg_and_redis_urls: tuple[str, str],
+    isolated_worker_pg18_env: SharedIntegrationTopology,
 ) -> None:
     """Verify `20261122_267` Alembic `downgrade` -> `20261122_266a` -> `upgrade head` on PG18."""
     import os
@@ -421,7 +482,8 @@ def test_story_26_7_alembic_upgrade_downgrade_postgres18(
     import sys
     from pathlib import Path
 
-    pg_url, _ = pg_and_redis_urls
+    pg_url = isolated_worker_pg18_env.async_database_url
+    sync_url = isolated_worker_pg18_env.sync_database_url
     repo_root = Path(__file__).resolve().parents[3]
     alembic_bin = str(Path(sys.executable).with_name("alembic"))
     env = {
@@ -438,6 +500,17 @@ def test_story_26_7_alembic_upgrade_downgrade_postgres18(
         text=True,
     )
     assert down.returncode == 0, f"{down.stdout}\n{down.stderr}"
+    assert "No path_separator found in configuration" not in down.stderr
+
+    ver_down, tbls_down, col_down, idx_down, ck_down = _inspect_26_7_catalog(sync_url)
+    assert ver_down == "20261122_266a"
+    assert "reflexive_execution_sessions" in tbls_down
+    assert "workflow_v2_runs" not in tbls_down
+    assert "workspace_pack_activations" not in tbls_down
+    assert col_down is None
+    assert "ix_reflexive_exec_sessions_profile_ws" not in idx_down
+    assert ck_down is None
+
     up = subprocess.run(
         [alembic_bin, "-c", "infra/migrations/alembic.ini", "upgrade", "head"],
         cwd=repo_root,
@@ -446,3 +519,16 @@ def test_story_26_7_alembic_upgrade_downgrade_postgres18(
         text=True,
     )
     assert up.returncode == 0, f"{up.stdout}\n{up.stderr}"
+    assert "No path_separator found in configuration" not in up.stderr
+
+    ver_up, tbls_up, col_up, idx_up, ck_up = _inspect_26_7_catalog(sync_url)
+    assert ver_up != "20261122_266a"
+    assert {
+        "reflexive_execution_sessions",
+        "workflow_v2_runs",
+        "declarative_pack_bundles",
+        "workspace_pack_activations",
+    } <= tbls_up
+    assert col_up == ("character varying", 24, "NO")
+    assert "ix_reflexive_exec_sessions_profile_ws" in idx_up
+    assert ck_up is not None and "PROCESS" in ck_up and "ASSISTANT" in ck_up

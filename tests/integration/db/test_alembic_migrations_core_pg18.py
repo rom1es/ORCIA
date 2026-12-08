@@ -7,16 +7,20 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 from alembic import command
-from tests.integration._tc_socket_helpers import open_pg18_alembic_container
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
+from tests.integration._tc_socket_helpers import open_shared_pg18_alembic_database
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_alembic_0013_0014_connector_schemes_expand_contract_with_rows(
+    shared_pg18_topology: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify `0013` (Expand) and `0014` (Contract) upgrade & downgrade on PostgreSQL 18."""
-    with open_pg18_alembic_container("tc_0013", monkeypatch, REPO_ROOT) as (engine, alembic_cfg):
+    with open_shared_pg18_alembic_database(
+        shared_pg18_topology, "tc_0013", monkeypatch, REPO_ROOT
+    ) as (engine, alembic_cfg):
         command.upgrade(alembic_cfg, "0012_story_3_2c")
         with engine.begin() as conn:
             conn.execute(
@@ -109,10 +113,13 @@ def test_alembic_0013_0014_connector_schemes_expand_contract_with_rows(
 
 
 def test_alembic_0015_human_anchors_and_arbitration_tables(
+    shared_pg18_topology: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify migration 0015 creates `human_anchor_signatures` and `human_arbitration_requests`."""
-    with open_pg18_alembic_container("tc_0015", monkeypatch, REPO_ROOT) as (engine, alembic_cfg):
+    with open_shared_pg18_alembic_database(
+        shared_pg18_topology, "tc_0015", monkeypatch, REPO_ROOT
+    ) as (engine, alembic_cfg):
         command.upgrade(alembic_cfg, "0015_story_3_4")
         with engine.begin() as conn:
             tables = set(
@@ -128,10 +135,13 @@ def test_alembic_0015_human_anchors_and_arbitration_tables(
 
 
 def test_alembic_0016_upstream_challenges_table(
+    shared_pg18_topology: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify migration 0016 creates `upstream_challenges` on PostgreSQL 18."""
-    with open_pg18_alembic_container("tc_0016", monkeypatch, REPO_ROOT) as (engine, alembic_cfg):
+    with open_shared_pg18_alembic_database(
+        shared_pg18_topology, "tc_0016", monkeypatch, REPO_ROOT
+    ) as (engine, alembic_cfg):
         command.upgrade(alembic_cfg, "0016_story_3_5")
         with engine.begin() as conn:
             tables = set(

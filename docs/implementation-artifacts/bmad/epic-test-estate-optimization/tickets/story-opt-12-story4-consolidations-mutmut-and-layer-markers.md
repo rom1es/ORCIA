@@ -80,3 +80,4 @@ Verify: Record pre/post `run_mutmut_gate.py` scores (`0` new survivors, `0` susp
 ## Notes
 
 - Risk `high`: `Consolidate/Delete` requires `thorough` review (`arch-orcia` + `edge-case-hunter` + `verification-gap`), pre-edit TLR §1.2 `Consolidate/Delete` Architect approval, and fail-closed `mutmut` proof in TLR §3.2. Execute in `<= 12`-file lots (`Lot 1`: Clusters 1–3; `Lot 2`: Clusters 4–6 + `tests/conftest.py` markers + `capabilities.yaml`).
+- OPT-11 deferred: pre-existing >400 L test files (test_story_26_7_unified_turn_engine_postgres18.py 534 L, test_shared_test_infra.py 539 L, test_story_26_4a_redis_locks_outbox_ddl_postgres18.py 407 L) need subdomain split for R-CORE-11.

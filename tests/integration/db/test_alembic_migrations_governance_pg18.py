@@ -7,16 +7,20 @@ from pathlib import Path
 import pytest
 import sqlalchemy as sa
 from alembic import command
-from tests.integration._tc_socket_helpers import open_pg18_alembic_container
+from tests.integration._shared_topology_fixture import SharedIntegrationTopology
+from tests.integration._tc_socket_helpers import open_shared_pg18_alembic_database
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
 def test_alembic_0017_gate_evaluations_columns(
+    shared_pg18_topology: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify migration `0017_story_4_1` (`gate_evaluations`) on real PostgreSQL 18 container."""
-    with open_pg18_alembic_container("tc_0017", monkeypatch, REPO_ROOT) as (engine, alembic_cfg):
+    with open_shared_pg18_alembic_database(
+        shared_pg18_topology, "tc_0017", monkeypatch, REPO_ROOT
+    ) as (engine, alembic_cfg):
         command.upgrade(alembic_cfg, "0017_story_4_1")
         with engine.begin() as conn:
             cols = list(
@@ -38,10 +42,13 @@ def test_alembic_0017_gate_evaluations_columns(
 
 
 def test_alembic_0019_expand_backfill_and_0020_contract_request_url(
+    shared_pg18_topology: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify `0019` (Expand + Backfill `request_url`) and `0020` (Contract `jira_request_url`)."""
-    with open_pg18_alembic_container("tc_0019", monkeypatch, REPO_ROOT) as (engine, alembic_cfg):
+    with open_shared_pg18_alembic_database(
+        shared_pg18_topology, "tc_0019", monkeypatch, REPO_ROOT
+    ) as (engine, alembic_cfg):
         command.upgrade(alembic_cfg, "0018_story_4_3")
         with engine.begin() as conn:
             conn.execute(
@@ -113,10 +120,13 @@ def test_alembic_0019_expand_backfill_and_0020_contract_request_url(
 
 
 def test_alembic_0021_notifications_and_resource_leases_tables(
+    shared_pg18_topology: SharedIntegrationTopology,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify Alembic 0021_story_5_1 upgrade/downgrade/upgrade on real PostgreSQL 18."""
-    with open_pg18_alembic_container("tc_0021", monkeypatch, REPO_ROOT) as (engine, alembic_cfg):
+    with open_shared_pg18_alembic_database(
+        shared_pg18_topology, "tc_0021", monkeypatch, REPO_ROOT
+    ) as (engine, alembic_cfg):
         command.upgrade(alembic_cfg, "0021_story_5_1")
         with engine.connect() as conn:
             tables = {
