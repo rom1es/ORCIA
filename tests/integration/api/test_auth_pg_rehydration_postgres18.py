@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import pytest
 import sqlalchemy as sa
+from fastapi import FastAPI
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy.ext.asyncio import create_async_engine
 from tests.integration._shared_topology_fixture import SharedIntegrationTopology
@@ -22,7 +23,7 @@ JWT_SECRET = "orcia-test-jwt-secret-rehydration-2026"  # pragma: allowlist secre
 VAULT_KEY = "orcia-test-vault-secret-rehydration-2026"  # pragma: allowlist secret
 
 
-def _build_app(database_url: str, monkeypatch: pytest.MonkeyPatch):
+def _build_app(database_url: str, monkeypatch: pytest.MonkeyPatch) -> FastAPI:
     monkeypatch.setenv("DATABASE_URL", database_url)
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", JWT_SECRET)
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", VAULT_KEY)
@@ -145,6 +146,58 @@ async def test_auth_rehydration_after_uvicorn_reload_postgres18(
             assert settings_body["auth_mode"] == "LOCAL"
             assert settings_body["boot_epoch"]
             assert app4.state.auth_service.has_user_in_memory(admin_id) is True
+
+            # 7. GET /api/v1/auth/me with PG hydration -> HTTP 200
+            me_res = await client4.get("/api/v1/auth/me", headers=bearer_header)
+            assert me_res.status_code == 200
+            assert me_res.json()["email"] == admin_email
+
+        # =====================================================================
+        # SIMULATE uvicorn --reload AGAIN before POST /refresh & /change-password
+        # =====================================================================
+        app_refresh = _build_app(database_url, monkeypatch)
+        assert app_refresh.state.auth_service.has_user_in_memory(admin_id) is False
+        async with AsyncClient(
+            transport=ASGITransport(app=app_refresh),
+            base_url="http://testserver",
+            cookies=client.cookies,
+        ) as client_ref:
+            ref_res = await client_ref.post("/api/v1/auth/refresh")
+            assert ref_res.status_code == 200
+            ref_body = ref_res.json()
+            assert ref_body["email"] == admin_email
+            assert app_refresh.state.auth_service.has_user_in_memory(admin_id) is True
+
+            new_pw = "OrciaAdmin!2026Rotated"  # pragma: allowlist secret
+            cp_res = await client_ref.post(
+                "/api/v1/auth/change-password",
+                headers={"Authorization": f"Bearer {ref_body['access_token']}"},
+                json={"current_password": admin_pw, "new_password": new_pw},
+            )
+            assert cp_res.status_code == 200
+            assert cp_res.json()["must_change_password"] is False
+
+            # Exercise IAM account creation & temp password reset against PG18
+            ref_hdr = {"Authorization": f"Bearer {ref_body['access_token']}"}
+            iam_create = await client_ref.post(
+                "/api/v1/settings/iam/accounts",
+                headers=ref_hdr,
+                json={
+                    "principal_id": "pg.reset.user@orcia.io",
+                    "display_name": "PG Reset User",
+                    "email": "pg.reset.user@orcia.io",
+                    "account_kind": "HUMAN",
+                    "roles": ["CONTRIBUTOR"],
+                },
+            )
+            assert iam_create.status_code == 200
+            created_id = iam_create.json()["id"]
+            iam_reset = await client_ref.post(
+                f"/api/v1/settings/iam/accounts/{created_id}/temporary-password",
+                headers=ref_hdr,
+            )
+            assert iam_reset.status_code == 200
+            assert len(iam_reset.json()["temporary_password"]) == 12
 
         # =====================================================================
         # DEACTIVATED USER TEST: user is marked inactive in PG

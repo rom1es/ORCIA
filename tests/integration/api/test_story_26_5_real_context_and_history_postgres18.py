@@ -10,6 +10,9 @@ from typing import Any
 import pytest
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
+from tests.integration.api._assistant_turn_engine_pg18_helpers import (
+    assert_zero_hot_path_sql_defects,
+)
 from tests.integration.api._pg18_story_26_5_helpers import (
     pg_and_redis_urls,
     real_lifespan_client_factory,
@@ -17,23 +20,6 @@ from tests.integration.api._pg18_story_26_5_helpers import (
 )
 
 __all__ = ["pg_and_redis_urls", "real_lifespan_client_factory"]
-
-
-def _assert_zero_hot_path_sql_defects(sql_statements: list[str]) -> None:
-    """Assert zero per-turn `to_regclass`, ontology hash-scans, or unfiltered topology scans."""
-    for sql_stmt in sql_statements:
-        low = " ".join(sql_stmt.lower().split())
-        assert "to_regclass" not in low, f"Unexpected to_regclass on warm turn: {sql_stmt}"
-        for tbl in ("ontology_concepts", "ontology_relations", "ontology_axioms"):
-            assert tbl not in low, f"Unexpected ontology table query on warm turn: {sql_stmt}"
-        if "workspace_pack_activations" in low:
-            assert "bit_xor" not in low and "hashtextextended" not in low, (
-                f"Unexpected pack hash scan on warm turn: {sql_stmt}"
-            )
-            assert "where " in low, f"Unexpected unfiltered pack scan on warm turn: {sql_stmt}"
-        for tbl in ("org_units", "workspaces", "workspace_memberships"):
-            if f"from {tbl}" in low:
-                assert "where " in low, f"Unexpected unfiltered SELECT on {tbl}: {sql_stmt}"
 
 
 async def _bootstrap_26_5_workspace(
@@ -123,30 +109,30 @@ async def _bootstrap_26_5_workspace(
     await seed_pg18_ontology_rag_and_blackboard(
         engine, ws_a=ws_a, ws_b=ws_b, admin_user_id=admin_id
     )
-    folder_id = (
-        await c1.post(
-            "/api/v1/assistant/folders",
-            headers=hdrs,
-            json={"workspace_id": ws_a, "title": "Payment Ledger Folder"},
-        )
-    ).json()["folder_id"]
-    thread_id = (
-        await c1.post(
-            "/api/v1/assistant/threads",
-            headers=hdrs,
-            json={
-                "workspace_id": ws_a,
-                "folder_id": folder_id,
-                "title": "Ledger Thread",
-            },
-        )
-    ).json()["thread_id"]
+    r_folder = await c1.post(
+        "/api/v1/assistant/folders",
+        headers=hdrs,
+        json={"workspace_id": ws_a, "title": "Payment Ledger Folder"},
+    )
+    assert r_folder.status_code in (200, 201), r_folder.text
+    folder_id = r_folder.json()["folder_id"]
+    r_thread = await c1.post(
+        "/api/v1/assistant/threads",
+        headers=hdrs,
+        json={
+            "workspace_id": ws_a,
+            "folder_id": folder_id,
+            "title": "Ledger Thread",
+        },
+    )
+    assert r_thread.status_code in (200, 201), r_thread.text
+    thread_id = r_thread.json()["thread_id"]
     return hdrs, bu_id, ws_a, ws_b, thread_id
 
 
 @pytest.mark.asyncio
 async def test_story_26_5_real_context_history_acl_and_r6_latency_postgres18(
-    real_lifespan_client_factory,  # type: ignore[no-untyped-def]
+    real_lifespan_client_factory: tuple[Any, str],
 ) -> None:
     """Verify PG18 ontology, RAG (with & without embedding), Blackboard, history & ACLs."""
     open_client, pg_url = real_lifespan_client_factory
@@ -277,6 +263,7 @@ async def test_story_26_5_real_context_history_acl_and_r6_latency_postgres18(
                     "password": r_contrib.json()["temporary_password"],
                 },
             )
+            assert c_login.status_code == 200, c_login.text
             c_hdrs = {"Authorization": f"Bearer {c_login.json()['access_token']}"}
             r_acl_deny = await c1.get(
                 f"/api/v1/assistant/threads/{thread_id}/messages",
@@ -294,6 +281,7 @@ async def test_story_26_5_real_context_history_acl_and_r6_latency_postgres18(
                     "password": "Admin265!StrongPassword",  # pragma: allowlist secret
                 },
             )
+            assert login2.status_code == 200, login2.text
             hdrs2 = {"Authorization": f"Bearer {login2.json()['access_token']}"}
             r_cold_msgs = await c2.get(
                 f"/api/v1/assistant/threads/{thread_id}/messages",
@@ -321,7 +309,7 @@ async def test_story_26_5_real_context_history_acl_and_r6_latency_postgres18(
 @pytest.mark.perf
 @pytest.mark.asyncio
 async def test_story_26_5_warm_prompt_assembly_latency_perf_postgres18(
-    real_lifespan_client_factory,  # type: ignore[no-untyped-def]
+    real_lifespan_client_factory: tuple[Any, str],
 ) -> None:
     """Measure R6 warm PG18 prompt assembly p95 <= 50ms over 20 samples with 0 hot-path scans."""
     from structlog.testing import capture_logs
@@ -374,6 +362,7 @@ async def test_story_26_5_warm_prompt_assembly_latency_perf_postgres18(
             async with c1.stream(
                 "GET", f"/api/v1/assistant/turns/{pre_id}/stream", headers=hdrs
             ) as pre_sse:
+                assert pre_sse.status_code == 200
                 async for _ in pre_sse.aiter_lines():
                     pass
 
@@ -405,6 +394,7 @@ async def test_story_26_5_warm_prompt_assembly_latency_perf_postgres18(
                         async with c1.stream(
                             "GET", f"/api/v1/assistant/turns/{w_id}/stream", headers=hdrs
                         ) as w_sse:
+                            assert w_sse.status_code == 200
                             async for _ in w_sse.aiter_lines():
                                 pass
             finally:
@@ -422,7 +412,8 @@ async def test_story_26_5_warm_prompt_assembly_latency_perf_postgres18(
                 f"STORY_26_5_WARM_PG18_LATENCY_MS p50={warm_p50:.3f} p95={warm_p95:.3f} "
                 f"samples={warm_latencies} last_breakdown={warm_samples[-1]}"
             )
-            _assert_zero_hot_path_sql_defects(warm_sql)
+            assert warm_sql, "Expected SQL statements recorded on warm turns"
+            assert_zero_hot_path_sql_defects(warm_sql)
             assert warm_p95 <= 50.0, f"Warm p95 {warm_p95}ms > 50ms: {warm_latencies}"
     finally:
         await engine.dispose()

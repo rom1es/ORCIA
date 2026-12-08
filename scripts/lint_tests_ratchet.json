@@ -229,18 +229,7 @@
     "tests/unit/test_story_7_2_triggers_and_self_trigger_guard.py",
     "tests/unit/test_story_7_4_post_hoc_audit_and_autonomous_metrics.py"
   ],
-  "mutmut_verified_consolidations": [
-    "tests/integration/api/test_story_26_7_unified_turn_engine_postgres18.py",
-    "tests/integration/test_e2e_reset_day0_postgres18_and_redis.py",
-    "tests/integration/test_story_24_1_jira_mcp_vsm_postgres18.py",
-    "tests/security/test_story_30_6_prompt_leak_and_draft_redteam.py",
-    "tests/unit/packs/test_story_31_3_flat_loaders_and_parser_edges.py",
-    "tests/unit/test_assistant_agnostic_async_llm_bridge.py",
-    "tests/unit/test_story_26_1_guards_and_ssrf_policy.py",
-    "tests/unit/test_story_30_2_assistant_conversational_prompt.py",
-    "tests/unit/test_story_7_2_triggers_and_self_trigger_guard.py",
-    "tests/unit/tooling/test_shared_test_infra.py"
-  ],
+  "mutmut_verified_consolidations": [],
   "no_assertion_tests_allowlist": [],
   "over_mocked_tests_allowlist": [],
   "redundancy_audit_exempt_files": [],

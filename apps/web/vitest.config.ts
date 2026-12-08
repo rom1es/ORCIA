@@ -66,6 +66,8 @@ export default defineConfig({
         ...coverageConfigDefaults.exclude,
         "**/packages/api-client/src/generated/**",
         "src/__tests__/**",
+        // Pure browser entrypoint: mounts React root on #root and imports virtual:orcia-tailwind.css
+        "src/main.tsx",
       ],
     },
     projects: [

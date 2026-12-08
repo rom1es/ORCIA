@@ -279,3 +279,57 @@ async def test_persona_private_folder_isolation_in_seeded_app(
         )
         assert r_peer.status_code == 200
         assert not any(f["folder_id"] == fid for f in r_peer.json()["folders"])
+
+
+@pytest.mark.asyncio
+async def test_folders_service_setters_validation_and_async_fallback_paths() -> None:
+    """Cover set_engine, set_redis_client, empty title guard, and async fallback paths."""
+    from tests.unit.fakes.in_memory_thread_lock import InMemoryThreadTurnLock
+
+    from orcia_core.orchestration.errors import ValidationDomainError
+
+    svc_default = AssistantFoldersAndSharingService()
+    svc_default.set_engine(None)
+    svc_default.set_redis_client(None)
+
+    svc = AssistantFoldersAndSharingService(thread_lock=InMemoryThreadTurnLock())
+    svc.set_redis_client(None)
+    user = _make_user("u-folder-async")
+    ws_id = "0192c4e0-0000-7000-8000-000000000202"
+
+    with pytest.raises(ValidationDomainError) as exc_info:
+        await svc.create_or_update_folder_async(workspace_id=ws_id, user=user, title="   ")
+    assert exc_info.value.detail_code == "ERR_FOLDER_EMPTY_TITLE"
+
+    created = await svc.create_or_update_folder_async(
+        workspace_id=ws_id, user=user, title="Initial Folder", pinned_notes_markdown="Note A"
+    )
+    updated = await svc.create_or_update_folder_async(
+        workspace_id=ws_id,
+        user=user,
+        title="Updated Folder",
+        pinned_notes_markdown="Note B",
+        folder_id=created.folder_id,
+    )
+    assert updated.folder_id == created.folder_id
+    assert updated.title == "Updated Folder"
+
+    thread = await svc.create_thread_in_folder_async(
+        workspace_id=ws_id, user=user, title="Fallback Thread", folder_id=created.folder_id
+    )
+    turn1 = await svc.send_collaborative_thread_turn_async(
+        workspace_id=ws_id,
+        thread_id=thread.thread_id,
+        sender_user=user,
+        message_text="First fallback message",
+        release_lock_after_turn=False,
+    )
+    assert turn1.thread_id == thread.thread_id
+    turn2 = await svc.send_collaborative_thread_turn_async(
+        workspace_id=ws_id,
+        thread_id=thread.thread_id,
+        sender_user=user,
+        message_text="Second fallback message",
+        release_lock_after_turn=True,
+    )
+    assert turn2.author_user_id == user.id

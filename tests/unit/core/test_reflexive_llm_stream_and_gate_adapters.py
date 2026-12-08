@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 
 import pytest
@@ -138,3 +139,79 @@ async def test_gateway_reflexive_llm_adapter_parses_explicit_json_completion() -
     assert snap.status == "COMPLETED"
     assert snap.tokens_used == 100
     assert "    code_indente()\n" in snap.final_markdown
+
+
+@pytest.mark.asyncio
+async def test_reflexive_event_stream_broker_live_dedup_and_multi_subscriber() -> None:
+    """Verify `ReflexiveEventStreamBroker` live fan-out, dedup, non-last pause, and cleanup."""
+    broker = ReflexiveEventStreamBroker(redis_url="   ")
+    assert broker._redis_url is None
+    assert await broker._load_redis_history("exec-empty") == []
+    await broker._publish_to_redis("exec-empty", {"kind": "status_working"})
+
+    # Snapshot sync ignores empty or shorter histories and preserves non-last pause events
+    exec_buffered = "exec-buffered"
+    broker.sync_history_from_snapshot(exec_buffered, [])
+    assert exec_buffered not in broker._history_by_execution
+    broker.sync_history_from_snapshot(
+        exec_buffered,
+        [
+            {"kind": "write_preview_requested", "write_preview_id": "p-1"},
+            {"event_id": "buf-2", "kind": "answer_token_delta", "delta_text": "Suite"},
+            {"event_id": "buf-3", "kind": "loop_completed"},
+        ],
+    )
+    broker.sync_history_from_snapshot(exec_buffered, [{"kind": "status_working"}])
+    buffered_out = [ev async for ev in broker.subscribe_events(exec_buffered)]
+    assert [ev["kind"] for ev in buffered_out] == [
+        "write_preview_requested",
+        "answer_token_delta",
+        "loop_completed",
+    ]
+
+    # Live multi-subscriber fan-out with deduplication, no-id payload, and incremental cleanup
+    exec_live = "exec-live"
+    mutable_ev = {"event_id": "dup-1", "kind": "status_working"}
+    await broker.publish_event(exec_live, mutable_ev)
+    mutable_ev["kind"] = "mutated"
+    assert broker._history_by_execution[exec_live][0]["kind"] == "status_working"
+
+    sub1 = broker.subscribe_events(exec_live)
+    sub2 = broker.subscribe_events(exec_live)
+    first_1 = await anext(sub1)
+    first_2 = await anext(sub2)
+    assert first_1["event_id"] == "dup-1" and first_2["event_id"] == "dup-1"
+    assert len(broker._subscribers[exec_live]) == 2
+
+    # Duplicate event_id must be skipped by live loop, followed by un-ID'd delta and cancel
+    await broker.publish_event(exec_live, {"event_id": "dup-1", "kind": "status_working"})
+    await broker.publish_event(exec_live, {"kind": "thought_delta", "delta_text": "Step"})
+    await broker.publish_event(exec_live, {"event_id": "end-1", "kind": "loop_cancelled"})
+
+    sub1_rest = [ev async for ev in sub1]
+    assert [ev["kind"] for ev in sub1_rest] == ["thought_delta", "loop_cancelled"]
+    # sub2 is still active until drained
+    assert len(broker._subscribers[exec_live]) == 1
+
+    sub2_rest = [ev async for ev in sub2]
+    assert [ev["kind"] for ev in sub2_rest] == ["thought_delta", "loop_cancelled"]
+    assert exec_live not in broker._subscribers
+
+
+@pytest.mark.asyncio
+async def test_reflexive_event_stream_broker_timeout_breaks_and_cleans_subscribers(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify `TimeoutError` in live wait exits cleanly and removes subscriber queue."""
+    broker = ReflexiveEventStreamBroker(redis_url=None)
+
+    async def _timeout_wait_for(coro: object, timeout: float) -> object:
+        close = getattr(coro, "close", None)
+        if callable(close):
+            close()
+        raise TimeoutError
+
+    monkeypatch.setattr(asyncio, "wait_for", _timeout_wait_for)
+    events = [ev async for ev in broker.subscribe_events("exec-timeout")]
+    assert events == []
+    assert "exec-timeout" not in broker._subscribers

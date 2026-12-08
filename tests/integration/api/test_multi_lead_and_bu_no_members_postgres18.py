@@ -16,6 +16,7 @@ Verifies against a real `pgvector/pgvector:pg18` testcontainer:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from uuid import UUID
 
 import pytest
@@ -31,7 +32,7 @@ from orcia_kernel.ids import new_uuid7
 @pytest.fixture
 def app_client_factory(
     isolated_worker_pg18_env: SharedIntegrationTopology, monkeypatch: pytest.MonkeyPatch
-):  # type: ignore[no-untyped-def]
+) -> Callable[[], AsyncClient]:
     _ = isolated_worker_pg18_env
     monkeypatch.setenv("ORCIA_JWT_SIGNING_SECRET", "orcia-multi-lead-jwt-secret-0001")
     monkeypatch.setenv("ORCIA_PASSTHROUGH_MASTER_KEY", "orcia-multi-lead-vault-key-0001")
@@ -130,7 +131,7 @@ async def test_database_level_constraints_and_local_password_postgres18(
 @pytest.mark.asyncio
 async def test_vertical_http_multi_lead_b1_strict_sync_postgres18(
     isolated_worker_pg18_env: SharedIntegrationTopology,
-    app_client_factory,  # type: ignore[no-untyped-def]
+    app_client_factory: Callable[[], AsyncClient],
 ) -> None:
     engine = create_async_engine(isolated_worker_pg18_env.async_database_url)
     async with engine.begin() as conn:
@@ -241,8 +242,8 @@ async def test_vertical_http_multi_lead_b1_strict_sync_postgres18(
                 sa.text("SELECT roles_jsonb FROM iam_accounts WHERE email = 'lead2@orcia.local'")
             )
         ).scalar()
-        assert "BU_LEAD" in r1
-        assert "BU_LEAD" in r2
+        assert r1 is not None and "BU_LEAD" in r1
+        assert r2 is not None and "BU_LEAD" in r2
 
     # 3. Create a TEAM under BU with lead2 as lead and lead1 as member
     resp_team = await client.post(
@@ -277,14 +278,14 @@ async def test_vertical_http_multi_lead_b1_strict_sync_postgres18(
             )
         ).scalar()
         # lead1 no longer leads any BU, BU_LEAD must be removed
-        assert "BU_LEAD" not in r1_after
+        assert r1_after is not None and "BU_LEAD" not in r1_after
         # lead2 still leads BU and TEAM
         r2_after = (
             await conn.execute(
                 sa.text("SELECT roles_jsonb FROM iam_accounts WHERE email = 'lead2@orcia.local'")
             )
         ).scalar()
-        assert "BU_LEAD" in r2_after
+        assert r2_after is not None and "BU_LEAD" in r2_after
         assert "TEAM_LEAD" in r2_after
 
     # 5. Reverse sync: Update IAM account for lead1 with led_bu_ids=[bu_id]
@@ -305,8 +306,95 @@ async def test_vertical_http_multi_lead_b1_strict_sync_postgres18(
                 {"id": UUID(bu_id)},
             )
         ).scalar()
-        assert "lead1@orcia.local" in bu_leads
+        assert bu_leads is not None and "lead1@orcia.local" in bu_leads
         assert "lead2@orcia.local" in bu_leads
+
+    # 6. Search known users over PG18 and exercise delete primary_org_unit_id reassignment
+    r_ku = await client.get(
+        "/api/v1/org-units/known-users",
+        headers=headers,
+        params={"q": "lead", "limit": 1},
+    )
+    assert r_ku.status_code == 200, r_ku.text
+    assert len(r_ku.json()["items"]) == 1
+    assert r_ku.json()["has_more"] is True
+
+    r_empty_team = await client.post(
+        "/api/v1/org-units",
+        headers=headers,
+        json={"name": "Équipe Temporaire", "slug": "temp-team", "kind": "TEAM", "parent_id": bu_id},
+    )
+    assert r_empty_team.status_code == 200, r_empty_team.text
+    temp_team_id = r_empty_team.json()["id"]
+
+    from orcia_core.bootstrap._internal.sql_org_units_queries import (
+        reassign_users_primary_org_unit_before_delete,
+    )
+
+    async with engine.begin() as conn:
+        await conn.execute(
+            sa.text("UPDATE users SET primary_org_unit_id = :tid WHERE id = :uid"),
+            {"tid": UUID(temp_team_id), "uid": lead2_id},
+        )
+        await reassign_users_primary_org_unit_before_delete(conn, UUID(temp_team_id), "not-a-uuid")
+        await reassign_users_primary_org_unit_before_delete(conn, UUID(temp_team_id), None)
+        reassigned_ou = (
+            await conn.execute(
+                sa.text("SELECT primary_org_unit_id FROM users WHERE id = :uid"),
+                {"uid": lead2_id},
+            )
+        ).scalar_one()
+        assert reassigned_ou != UUID(temp_team_id)
+
+        sp = await conn.begin_nested()
+        try:
+            for tbl in ("role_permission_grants", "iam_accounts", "workspaces", "users"):
+                await conn.execute(sa.text(f"DELETE FROM {tbl}"))
+            await conn.execute(sa.text("DELETE FROM org_units"))
+            await reassign_users_primary_org_unit_before_delete(conn, new_uuid7(), None)
+            await conn.execute(
+                sa.text(
+                    "INSERT INTO org_units (id, slug, name, unit_type, parent_id) "
+                    "VALUES (:id, 'sole-unit', 'Sole', 'TEAM', NULL)"
+                ),
+                {"id": UUID(temp_team_id)},
+            )
+            await conn.execute(
+                sa.text(
+                    "INSERT INTO users (id, email, display_name, auth_mode, "
+                    "human_profile_archetype, platform_role, primary_org_unit_id) "
+                    "VALUES (:id, 'sole@orcia.local', 'Sole', 'LOCAL', 'CONTRIBUTOR', "
+                    "'CONTRIBUTOR', :tid)"
+                ),
+                {"id": new_uuid7(), "tid": UUID(temp_team_id)},
+            )
+            await reassign_users_primary_org_unit_before_delete(conn, UUID(temp_team_id), None)
+            sole_after = (
+                await conn.execute(
+                    sa.text(
+                        "SELECT primary_org_unit_id FROM users WHERE email = 'sole@orcia.local'"
+                    )
+                )
+            ).scalar_one()
+            assert sole_after != UUID(temp_team_id)
+        finally:
+            await sp.rollback()
+
+        await conn.execute(
+            sa.text("UPDATE users SET primary_org_unit_id = :tid WHERE id = :uid"),
+            {"tid": UUID(temp_team_id), "uid": lead2_id},
+        )
+
+    r_del_temp = await client.delete(f"/api/v1/org-units/{temp_team_id}", headers=headers)
+    assert r_del_temp.status_code == 200, r_del_temp.text
+    async with engine.connect() as conn:
+        lead2_ou_after = (
+            await conn.execute(
+                sa.text("SELECT primary_org_unit_id FROM users WHERE id = :uid"),
+                {"uid": lead2_id},
+            )
+        ).scalar_one()
+        assert str(lead2_ou_after) == bu_id
 
     await client.aclose()
     await engine.dispose()

@@ -59,14 +59,14 @@ def test_filter_workspaces_visible_to_caller_enforces_private_and_confidential_i
             id="m1",
             workspace_id="ws-priv-a",
             role="CONTRIBUTOR",
-            access_mode="READ_ONLY",
+            access_mode="READ_ONLY_OBSERVER",
             user_id="user-b",
         ),
         WorkspaceMembershipEntity(
             id="m2",
             workspace_id="ws-conf-a",
             role="TEAM_LEAD",
-            access_mode="ADMIN",
+            access_mode="CONTRIBUTOR_ACTION_REQUIRED",
             user_id="user-a",
         ),
         WorkspaceMembershipEntity(
@@ -138,3 +138,57 @@ def test_sql_visibility_builder_guards_empty_caller_and_avoids_uuid_casts() -> N
         "caller_user_id": "User-A",
         "caller_primary_org_unit_id": "",
     }
+
+
+def test_sql_org_units_pure_jsonb_parsers_summary_sort_and_node_resolution() -> None:
+    """Cover pure JSONB parsers, DFS summary projection, and node resolution."""
+    import pytest
+
+    from orcia_core.bootstrap._internal.sql_org_units_queries import (
+        build_sorted_summaries,
+        parse_attached_workspaces_jsonb,
+        parse_member_ids_jsonb,
+        resolve_target_node,
+    )
+    from orcia_core.permissions import AttachedWorkspaceRef, OrgUnitNode
+    from orcia_core.permissions.errors import ResourceNotFoundError
+
+    assert parse_member_ids_jsonb([" u1 ", "u2", "u1"]) == ("u1", "u2")
+    assert parse_member_ids_jsonb('["a", "b"]') == ("a", "b")
+    assert parse_member_ids_jsonb("{bad json") == ()
+    assert parse_member_ids_jsonb('{"not": "list"}') == ()
+    assert parse_member_ids_jsonb(123) == ()
+
+    refs_list = parse_attached_workspaces_jsonb(
+        [{"id": "w1", "slug": "s1", "name": "WS 1"}, "ignore-non-dict"]
+    )
+    assert refs_list == (AttachedWorkspaceRef(id="w1", slug="s1", name="WS 1"),)
+    assert parse_attached_workspaces_jsonb('[{"id": "w2", "slug": "s2", "name": "WS 2"}]') == (
+        AttachedWorkspaceRef(id="w2", slug="s2", name="WS 2"),
+    )
+    assert parse_attached_workspaces_jsonb("{bad") == ()
+    assert parse_attached_workspaces_jsonb('{"not": "list"}') == ()
+    assert parse_attached_workspaces_jsonb(None) == ()
+
+    ent = OrgUnitNode(id="ent-1", slug="global", name="Global", unit_type="ENTERPRISE")
+    bu = OrgUnitNode(id="bu-1", slug="bu-alpha", name="BU Alpha", unit_type="BU", parent_id="ent-1")
+    team = OrgUnitNode(
+        id="team-1", slug="team-alpha", name="Team Alpha", unit_type="TEAM", parent_id="bu-1"
+    )
+    nodes = {"ent-1": ent, "bu-1": bu, "team-1": team}
+
+    summaries = build_sorted_summaries(
+        nodes,
+        {"team-1": 1},
+        {"team-1": refs_list},
+    )
+    assert [s.id for s in summaries] == ["bu-1", "team-1"]
+    assert summaries[1].attached_workspaces_count == 1
+    assert summaries[1].attached_workspaces == refs_list
+
+    assert resolve_target_node(nodes, "bu-1").slug == "bu-alpha"
+    assert resolve_target_node(nodes, "team-alpha").id == "team-1"
+    with pytest.raises(ResourceNotFoundError):
+        resolve_target_node(nodes, "global")
+    with pytest.raises(ResourceNotFoundError):
+        resolve_target_node(nodes, "nonexistent")

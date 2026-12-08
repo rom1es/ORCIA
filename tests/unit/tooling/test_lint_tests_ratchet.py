@@ -164,12 +164,12 @@ def test_ratchet_blocks_new_unguarded_route_and_allows_guarded_route(tmp_path: P
 def test_repo_ratchet_passes_live() -> None:
     live_ratchet = REPO_ROOT / "scripts" / "lint_tests_ratchet.json"
     live_cfg = json.loads(live_ratchet.read_text(encoding="utf-8"))
-    assert len(live_cfg["mutmut_verified_consolidations"]) == 10
+    assert live_cfg["mutmut_verified_consolidations"] == []
     rc, lines = run_ratchet(REPO_ROOT, live_ratchet, diff_text="")
     assert rc == 0
     assert any(
         "PASS [lint-tests]: 0 strict violations" in ln
-        and f"consolidations={len(live_cfg['mutmut_verified_consolidations'])}" in ln
+        and "consolidations=0" in ln
         and "tautological_mock=0" in ln
         and "e2e_skip=0" in ln
         and "fast_suite_app=" in ln
@@ -328,8 +328,7 @@ def test_cleared_consolidations_block_removed_assert_on_former_exempt_file(
 ) -> None:
     live_ratchet = REPO_ROOT / "scripts" / "lint_tests_ratchet.json"
     live_cfg = json.loads(live_ratchet.read_text(encoding="utf-8"))
-    consolidations = live_cfg["mutmut_verified_consolidations"]
-    assert "tests/security/test_api_security_baseline.py" not in consolidations
+    assert live_cfg["mutmut_verified_consolidations"] == []
     repo, _ = _init_mini_repo(tmp_path)
     diff_removed = _single_file_diff(
         "tests/security/test_api_security_baseline.py",

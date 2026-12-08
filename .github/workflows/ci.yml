@@ -122,6 +122,11 @@ jobs:
           .venv/bin/coverage xml --data-file=.coverage.unit -o coverage-unit.xml
           rm -rf .agent_check/cov_hook
 
+      - name: Runtime Budgets (Suite Wall-Time & Per-Test <= 2.5s CI Cap)
+        env:
+          ORCIA_USE_CASSETTE_LLM: "true"
+        run: .venv/bin/python scripts/agent_check.py budget --max-unit-test-s 2.5
+
       - name: Upload coverage unit
         uses: actions/upload-artifact@v4
         with:

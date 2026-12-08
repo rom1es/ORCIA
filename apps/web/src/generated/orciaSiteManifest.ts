@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 314,
+    "techLeadReportsCount": 316,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -564,6 +564,20 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-08",
+      "phaseOrStory": "orc-03",
+      "reportFile": "2026-12-08-story-orc-03-orc-03-harden-orcia-agentic-tooling-scripts-and-bmad-contracts-b-tech-lead-report.md",
+      "domain": "chore",
+      "summary": "Implement a 2-wave, 6-micro-lot hardening pass across scripts/ and _bmad/custom/: add 0-token --story scouting in scout_pack.py and --regex hint in agent_search.py (Lot 1a); add --batch manifest exec…"
+    },
+    {
+      "date": "2026-12-08",
+      "phaseOrStory": "8",
+      "reportFile": "2026-12-08-story-opt-13-tier1-coverage-burndown-blind-spots-and-3tier-ci-tech-lead-report.md",
+      "domain": "Tier-1 Coverage Burn-Down, Blind-Spot Closure & 3-Tier CI Governance (refactor)",
+      "summary": "Burn down all 16 Tier-1 coverage ratchets to >= 80% branch, close SQL/Redis/@orcia/web/@orcia/api-client blind spots, reset OPT-12 consolidation ratchets, and wire 3-tier CI governance."
+    },
     {
       "date": "2026-12-08",
       "phaseOrStory": "7",

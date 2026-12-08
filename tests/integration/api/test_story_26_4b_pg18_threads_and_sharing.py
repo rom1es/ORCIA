@@ -186,5 +186,69 @@ async def test_pg18_threads_turns_sharing_and_launch_process_cold_restart(
                 )
             ).scalar_one()
             assert shares_db == 1
+
+            # Exercise update_folder, standalone thread, collaborative turn & missing thread on PG18
+            from orcia_core.orchestration.errors import ResourceNotFoundError
+            from orcia_core.permissions.models import UserIdentity
+
+            owner_row = (
+                await conn.execute(
+                    sa.text(
+                        "SELECT id::text, primary_org_unit_id::text FROM users WHERE email = :e"
+                    ),
+                    {"e": "threads264b@orcia.io"},
+                )
+            ).first()
+            assert owner_row is not None
+            owner_user = UserIdentity(
+                id=str(owner_row[0]),
+                email="threads264b@orcia.io",
+                display_name="Admin 26.4b",
+                auth_mode="LOCAL",
+                human_profile_archetype="ARCHITECT",
+                platform_role="PLATFORM_ADMIN",
+                primary_org_unit_id=str(owner_row[1]),
+            )
+            svc = app2.state.assistant_folders_and_sharing_service
+            updated_folder = await svc.create_or_update_folder_async(
+                workspace_id=ws_id,
+                user=owner_user,
+                title="Architecture Folder v2",
+                pinned_notes_markdown="Updated PG18 note.",
+                folder_id=folder_id,
+            )
+            assert updated_folder.title == "Architecture Folder v2"
+
+            standalone = await svc.create_thread_in_folder_async(
+                workspace_id=ws_id,
+                user=owner_user,
+                title="Standalone PG18 Thread",
+                folder_id=None,
+            )
+            t_standalone = await svc.send_collaborative_thread_turn_async(
+                workspace_id=ws_id,
+                thread_id=standalone.thread_id,
+                sender_user=owner_user,
+                message_text="Turn without folder",
+                release_lock_after_turn=False,
+            )
+            assert t_standalone.folder_id is None
+
+            t_folder = await svc.send_collaborative_thread_turn_async(
+                workspace_id=ws_id,
+                thread_id=thread_id,
+                sender_user=owner_user,
+                message_text="Collaborative turn with release",
+                release_lock_after_turn=True,
+            )
+            assert t_folder.folder_id == folder_id
+
+            with pytest.raises(ResourceNotFoundError):
+                await svc.send_collaborative_thread_turn_async(
+                    workspace_id=ws_id,
+                    thread_id=new_uuid7_str(),
+                    sender_user=owner_user,
+                    message_text="Missing thread",
+                )
     finally:
         await engine.dispose()

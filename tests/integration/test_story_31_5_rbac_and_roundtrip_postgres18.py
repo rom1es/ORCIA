@@ -261,5 +261,50 @@ async def test_story_31_5_rbac_publish_cleanup_and_rich_roundtrip(
                     )
                 ).scalar_one()
                 assert int(acnt) >= 2
+
+            # 6. Exercise _pack_export_infra_loader PG18 branches (LLM endpoints, empty URIs, env)
+            from orcia_core.packs._internal._pack_export_infra_loader import (
+                load_tenant_infra_identifiers_conn,
+            )
+
+            monkeypatch.setenv(
+                "ORCIA_LLM_ALLOWED_PRIVATE_HOSTS", "llm-priv.internal, , llm-gw.local"
+            )
+            async with eng.begin() as conn:
+                await conn.execute(
+                    sa.text(
+                        "INSERT INTO enterprise_connectors "
+                        "(id, connector_kind, name, base_url, auth_mode, enabled) VALUES "
+                        "(CAST(:id1 AS uuid), 'JIRA', 'No URL', '', 'PERSONAL_ACCESS_TOKEN', TRUE),"
+                        "(CAST(:id2 AS uuid), 'CONFLUENCE', 'Rel URL', 'relative-path', "
+                        "'PERSONAL_ACCESS_TOKEN', TRUE)"
+                    ),
+                    {"id1": str(uuid7()), "id2": str(uuid7())},
+                )
+                await conn.execute(
+                    sa.text(
+                        "INSERT INTO workspace_datasources "
+                        "(id, workspace_id, alias, scheme, uri, role) VALUES "
+                        "(CAST(:id1 AS uuid), CAST(:ws AS uuid), 'empty-uri', 'git', '', 'ACTIVE'),"
+                        "(CAST(:id2 AS uuid), CAST(:ws AS uuid), 'rel-uri', 'git', "
+                        "'local/repo', 'ACTIVE')"
+                    ),
+                    {"id1": str(uuid7()), "id2": str(uuid7()), "ws": ws_a},
+                )
+                await conn.execute(
+                    sa.text(
+                        "INSERT INTO llm_model_endpoints "
+                        "(id, endpoint_key, provider_slug, model_family, model_name, endpoint_uri) "
+                        "VALUES "
+                        "(CAST(:id1 AS uuid), 'vllm-315', 'vllm', 'llama', 'llama-3', 'https://vllm.corp.internal:8000/v1'),"
+                        "(CAST(:id2 AS uuid), 'vllm-empty-315', 'vllm', 'llama', 'llama-3', '')"
+                    ),
+                    {"id1": str(uuid7()), "id2": str(uuid7())},
+                )
+                infra = await load_tenant_infra_identifiers_conn(conn)
+                assert "llm-priv.internal" in infra.tenant_hosts
+                assert "llm-gw.local" in infra.tenant_hosts
+                assert "vllm.corp.internal" in infra.tenant_hosts
+                assert "gitlab.orcia.test" in infra.tenant_hosts
     finally:
         await eng.dispose()

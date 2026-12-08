@@ -58,6 +58,12 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--explain", action="store_true", help="Explain impact test selection.")
     parser.add_argument("--budget", action="store_true", help="Also verify runtime budgets.")
     parser.add_argument(
+        "--max-unit-test-s",
+        type=float,
+        default=None,
+        help="Override per-unit-test duration cap (s) for `budget` (CLI > env > config).",
+    )
+    parser.add_argument(
         "--profile",
         choices=("post-worker", "post-fixer", "pre-merge"),
         default="post-worker",
@@ -214,7 +220,11 @@ def main(argv: list[str] | None = None) -> int:
 
     env_info = resolve_toolchain_env(_REPO_ROOT)
     if args.stage == "budget":
-        return run_stage_budget(env_info)
+        try:
+            return run_stage_budget(env_info, max_unit_test_s=args.max_unit_test_s)
+        except ValueError as exc:
+            print(f"FAIL [agent_check]: {exc}", file=sys.stderr)
+            return 1
     if args.stage == "e2e-shards":
         sh_verdict = run_playwright_shards(
             env_info,
@@ -274,7 +284,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FAIL [agent_check]: {exc}", file=sys.stderr)
         return 1
     if rc == 0 and args.budget:
-        return run_stage_budget(env_info)
+        try:
+            return run_stage_budget(env_info, max_unit_test_s=args.max_unit_test_s)
+        except ValueError as exc:
+            print(f"FAIL [agent_check]: {exc}", file=sys.stderr)
+            return 1
     return rc
 
 

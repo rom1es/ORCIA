@@ -9,6 +9,7 @@ Validates that:
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from unittest.mock import AsyncMock, MagicMock
 
@@ -38,7 +39,7 @@ def _build_test_user(*, user_id: str, email: str, is_active: bool = True) -> Use
         display_name="Test User",
         auth_mode="LOCAL",
         human_profile_archetype="CORE_ENGINEER",
-        platform_role="CORE_TEAM",
+        platform_role="CONTRIBUTOR",
         primary_org_unit_id="0195f000-0000-7000-8000-000000000103",
         is_active=is_active,
     )
@@ -133,7 +134,7 @@ async def test_rehydrate_user_from_pg_by_id_registers_active_and_purges_inactive
     conn_mock = AsyncMock()
 
     @asynccontextmanager
-    async def _fake_connect():
+    async def _fake_connect() -> AsyncIterator[AsyncMock]:
         yield conn_mock
 
     engine_mock = MagicMock()
@@ -186,7 +187,7 @@ async def test_rehydrate_bearer_subject_from_pg_if_missing_middleware_helper(
     conn_mock = AsyncMock()
 
     @asynccontextmanager
-    async def _fake_connect():
+    async def _fake_connect() -> AsyncIterator[AsyncMock]:
         yield conn_mock
 
     engine_mock = MagicMock()
@@ -207,3 +208,103 @@ async def test_rehydrate_bearer_subject_from_pg_if_missing_middleware_helper(
     await rehydrate_bearer_subject_from_pg_if_missing(request_mock)
     assert svc.has_user_in_memory(user_id) is True
     assert svc.get_user_by_id(user_id).platform_role == "PLATFORM_ADMIN"
+
+
+@pytest.mark.asyncio
+async def test_rehydrate_bearer_subject_edge_paths_and_service_swap(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Cover missing/non-bearer headers, missing auth_service, token errors, and swapped service."""
+    from types import SimpleNamespace
+
+    def _make_req(headers: dict[str, str], auth_svc: object | None) -> MagicMock:
+        req = MagicMock()
+        req.headers = headers
+        req.app.state = SimpleNamespace(auth_service=auth_svc)
+        req.state = SimpleNamespace()
+        return req
+
+    # 1. Missing header, non-Bearer header, or missing auth_service -> None
+    assert await rehydrate_bearer_subject_from_pg_if_missing(_make_req({}, None)) is None
+    assert (
+        await rehydrate_bearer_subject_from_pg_if_missing(
+            _make_req({"Authorization": "Basic dXNlcjpwYXNz"}, None)
+        )
+        is None
+    )
+    assert (
+        await rehydrate_bearer_subject_from_pg_if_missing(
+            _make_req({"Authorization": "Bearer abc"}, None)
+        )
+        is None
+    )
+
+    # 2. Invalid domain token & unexpected verification exception -> returns auth_svc without crash
+    svc = build_default_auth_and_org_service(seed_reference_personas=False)
+    req_bad = _make_req({"Authorization": "bearer bad.jwt.token"}, svc)
+    assert await rehydrate_bearer_subject_from_pg_if_missing(req_bad) is svc
+
+    svc_err = build_default_auth_and_org_service(seed_reference_personas=False)
+    monkeypatch.setattr(
+        svc_err,
+        "verify_access_token_claims",
+        lambda _hdr: (_ for _ in ()).throw(RuntimeError("boom")),
+    )
+    req_err = _make_req({"Authorization": "Bearer any.jwt.token"}, svc_err)
+    assert await rehydrate_bearer_subject_from_pg_if_missing(req_err) is svc_err
+
+    # 3. User already in RAM -> short-circuits and sets hydrated_auth_service
+    user_id = new_uuid7_str()
+    user = _build_test_user(user_id=user_id, email="cached@orcia.io")
+    svc.register_user(user)
+    pair = svc.jwt_manager.issue_token_pair(
+        user_id=user_id,
+        email=user.email,
+        role=user.platform_role,
+        org_unit_id=user.primary_org_unit_id,
+        archetype=user.human_profile_archetype,
+        auth_mode="LOCAL",
+    )
+    req_cached = _make_req({"Authorization": f"Bearer {pair.access_token}"}, svc)
+    assert await rehydrate_bearer_subject_from_pg_if_missing(req_cached) is svc
+    assert req_cached.state.hydrated_auth_service is svc
+
+    # 4. RAM miss with engine=None and engine exception -> graceful fallback
+    svc.unregister_user(user_id)
+    monkeypatch.setattr(
+        "orcia_api.routers._auth_pg_helpers.resolve_app_db_engine",
+        lambda _req: None,
+    )
+    req_no_eng = _make_req({"Authorization": f"Bearer {pair.access_token}"}, svc)
+    assert await rehydrate_bearer_subject_from_pg_if_missing(req_no_eng) is svc
+    assert not hasattr(req_no_eng.state, "resolved_bearer_user")
+
+    monkeypatch.setattr(
+        "orcia_api.routers._auth_pg_helpers.resolve_app_db_engine",
+        lambda _req: MagicMock(),
+    )
+    monkeypatch.setattr(
+        "orcia_api.routers._auth_pg_helpers.rehydrate_user_from_pg_by_id",
+        AsyncMock(side_effect=RuntimeError("pg down")),
+    )
+    req_pg_fail = _make_req({"Authorization": f"Bearer {pair.access_token}"}, svc)
+    assert await rehydrate_bearer_subject_from_pg_if_missing(req_pg_fail) is svc
+    assert not hasattr(req_pg_fail.state, "resolved_bearer_user")
+
+    # 5. Swapped app.state.auth_service during await -> registers hydrated user on new service
+    swapped_svc = build_default_auth_and_org_service(seed_reference_personas=False)
+    req_swap = _make_req({"Authorization": f"Bearer {pair.access_token}"}, svc)
+
+    async def _rehydrate_and_swap(*_args: object, **_kwargs: object) -> UserIdentity:
+        req_swap.app.state.auth_service = swapped_svc
+        return user
+
+    monkeypatch.setattr(
+        "orcia_api.routers._auth_pg_helpers.rehydrate_user_from_pg_by_id",
+        _rehydrate_and_swap,
+    )
+    returned = await rehydrate_bearer_subject_from_pg_if_missing(req_swap)
+    assert returned is swapped_svc
+    assert swapped_svc.has_user_in_memory(user_id) is True
+    assert req_swap.state.resolved_bearer_user == user
+    assert req_swap.state.hydrated_auth_service is swapped_svc

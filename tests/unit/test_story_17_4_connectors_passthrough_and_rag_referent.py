@@ -233,3 +233,68 @@ def test_team_referent_rag_sync_health_state_machine() -> None:
         iam_accounts=[romain_active, claire_active],
         active_token_pairs={("claire@orcia.fr", "conn-jira")},
     ) == ("ACTIVE", None)
+
+
+@pytest.mark.asyncio
+async def test_store_passthrough_credential_route_with_and_without_broker() -> None:
+    """Verify `/passthrough-credentials` encrypts secret and registers on broker iff present."""
+    from types import SimpleNamespace
+
+    from orcia_api.routers._auth_passthrough_routes import store_passthrough_credential
+    from orcia_api.schemas.auth_and_org import PassthroughSecretStoreRequest
+    from orcia_core.permissions import build_default_auth_and_org_service
+
+    class _RecordingBroker:
+        def __init__(self) -> None:
+            self.records: list[object] = []
+
+        def register_passthrough_credential(self, record: object) -> None:
+            self.records.append(record)
+
+    svc = build_default_auth_and_org_service()
+    payload = PassthroughSecretStoreRequest(
+        connector_scheme="git",
+        target_host="gitlab.corp.internal",
+        plaintext_secret=CANARY_USER_PAT,
+    )
+
+    # 1. With permission_broker_service present on app.state
+    broker = _RecordingBroker()
+    req_with_broker = SimpleNamespace(
+        headers={},
+        url=SimpleNamespace(path="/api/v1/auth/passthrough-credentials"),
+        state=SimpleNamespace(trace_id="0" * 32),
+        app=SimpleNamespace(
+            state=SimpleNamespace(auth_service=svc, permission_broker_service=broker)
+        ),
+    )
+    res1 = await store_passthrough_credential(
+        payload=payload,
+        request=req_with_broker,  # type: ignore[arg-type]
+        persona_key="marc",
+    )
+    assert res1.encrypted_at_rest is True
+    assert res1.connector_scheme == "git"
+    assert res1.target_host == "gitlab.corp.internal"
+    assert res1.trace_id == "0" * 32
+    assert len(broker.records) == 1
+    marc = svc.resolve_user(persona_key="marc")
+    assert svc.decrypt_passthrough_credential(marc, res1.id) == CANARY_USER_PAT
+
+    # 2. Without permission_broker_service on app.state (None branch)
+    req_without_broker = SimpleNamespace(
+        headers={},
+        url=SimpleNamespace(path="/api/v1/auth/passthrough-credentials"),
+        state=SimpleNamespace(trace_id="1" * 32),
+        app=SimpleNamespace(
+            state=SimpleNamespace(auth_service=svc, permission_broker_service=None)
+        ),
+    )
+    res2 = await store_passthrough_credential(
+        payload=payload,
+        request=req_without_broker,  # type: ignore[arg-type]
+        persona_key="marc",
+    )
+    assert res2.encrypted_at_rest is True
+    assert res2.trace_id == "1" * 32
+    assert svc.decrypt_passthrough_credential(marc, res2.id) == CANARY_USER_PAT

@@ -43,47 +43,9 @@ TIER1_WAVE1_HARDENED_MODULES: frozenset[str] = frozenset(
     }
 )
 
-# Non-regression branch coverage ratchet floors for the 16 unhardened modules
-# (< 80.0%) inside Wave 1 enforced domains: floor(measured_live_branch) - 2.0pp.
-TIER1_MODULE_RATCHET_FLOORS: dict[str, tuple[float, str]] = {
-    # auth_iam (9 unhardened modules pending dedicated hardening)
-    "orcia_api/routers/_auth_bearer_rehydration.py": (69.0, "pending-hardening"),  # live 71.4%
-    "orcia_api/routers/_auth_passthrough_routes.py": (48.0, "pending-hardening"),  # live 50.0%
-    "orcia_api/routers/_auth_session_routes.py": (70.0, "pending-hardening"),  # live 72.7%
-    "orcia_api/routers/_iam_accounts_passwords.py": (66.0, "pending-hardening"),  # live 68.8%
-    "orcia_api/routers/_iam_accounts_routes_helpers.py": (66.0, "pending-hardening"),  # live 68.8%
-    "orcia_core/bootstrap/_internal/sql_auth_policy.py": (64.0, "pending-hardening"),  # live 66.7%
-    "orcia_core/bootstrap/_internal/sql_iam_account_helpers.py": (
-        63.0,
-        "pending-hardening",
-    ),  # live 65.6%
-    "orcia_core/bootstrap/_internal/sql_iam_grants.py": (75.0, "pending-hardening"),  # live 77.3%
-    "orcia_core/bootstrap/_internal/sql_org_iam_role_sync.py": (
-        67.0,
-        "pending-hardening",
-    ),  # live 69.2%
-    # destructive_isolation (4 unhardened; assistant_folders deferred past Epic 33 Story 33.3)
-    "orcia_api/routers/_org_units_evaluator_ops.py": (48.0, "pending-hardening"),  # live 50.0%
-    "orcia_api/routers/_org_units_users.py": (44.0, "pending-hardening"),  # live 46.7%
-    "orcia_core/bootstrap/_internal/sql_org_units_queries.py": (
-        70.0,
-        "pending-hardening",
-    ),  # live 72.2%
-    "orcia_core/orchestration/assistant_folders_and_sharing.py": (
-        62.0,
-        "post-33.3",
-    ),  # live 64.3%; must not hard-block before Epic 33 Story 33.3
-    # core_worker_packs_rag (3 unhardened export helper modules pending hardening)
-    "orcia_core/packs/_internal/_pack_export_infra_loader.py": (
-        67.0,
-        "pending-hardening",
-    ),  # live 69.0%
-    "orcia_core/packs/_internal/_pack_export_views.py": (54.0, "pending-hardening"),  # live 56.2%
-    "orcia_core/packs/_internal/_pack_export_workflow_scrubber.py": (
-        76.0,
-        "pending-hardening",
-    ),  # live 78.2%
-}
+# All Wave-1 enforced Tier-1 modules now satisfy >= 80.0% branch coverage (OPT-13);
+# keep the map empty (overrideable in unit tests via explicit `ratchet_floors={...}`).
+TIER1_MODULE_RATCHET_FLOORS: dict[str, tuple[float, str]] = {}
 
 TIER1_DOMAIN_SPECS: dict[str, tuple[str, ...]] = {
     "auth_iam": (

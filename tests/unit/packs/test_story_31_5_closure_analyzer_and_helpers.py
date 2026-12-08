@@ -143,3 +143,56 @@ def test_pack_services_require_engine_views_and_draft_guard_fk_validation() -> N
 
     with pytest.raises(ValueError, match="Unsupported pack_draft_memberships"):
         _validated_fk_column("evil_column; DROP TABLE")
+
+
+def test_views_from_non_draft_entities_covers_all_eight_tables_and_empty() -> None:
+    """Cover all 8 non-draft entity tables, all catalog item types, and empty bundle rows."""
+    empty_entities = SimpleNamespace(
+        catalog_items=[],
+        workflows_v2=[],
+        vsms_v2=[],
+        concepts=[],
+        relations=[],
+        axioms=[],
+        dna_mechanisms=[],
+        policies=[],
+    )
+    assert views_from_non_draft_entities("b-empty", empty_entities) == []
+
+    full_entities = SimpleNamespace(
+        catalog_items=[
+            {"id": "c1", "item_type": "USER_AGENT", "resource_id": "ws:ag-1"},
+            {"id": "c2", "item_type": "USER_SKILL", "resource_id": "ws:sk-1"},
+            {"id": "c3", "item_type": "HELP_ARTICLE", "resource_id": "ws:hlp-1"},
+            {"id": "c4", "item_type": "INSTRUCTION", "resource_id": "ws:ins-1"},
+        ],
+        workflows_v2=[{"id": "w1", "workflow_id": "wf-1", "slug": "wf-1"}],
+        vsms_v2=[{"id": "v1", "vsm_id": "vsm-1", "slug": "vsm-1"}],
+        concepts=[{"id": "oc1", "concept_key": "pack:c:kpi"}],
+        relations=[{"id": "or1", "relation_key": "pack:r:supports"}],
+        axioms=[{"id": "oa1", "axiom_key": "pack:a:nonneg"}],
+        dna_mechanisms=[{"id": "dm1", "mechanism_slug": "check_rule"}],
+        policies=[{"id": "pol1", "policy_key": "pack:p:git-ro"}],
+    )
+    views = views_from_non_draft_entities("b-full", full_entities)
+    assert [v.entity_type for v in views] == [
+        PackDraftEntityType.AGENT,
+        PackDraftEntityType.SKILL,
+        PackDraftEntityType.HELP_ARTICLE,
+        PackDraftEntityType.INSTRUCTION,
+        PackDraftEntityType.WORKFLOW_V2,
+        PackDraftEntityType.VSM_V2,
+        PackDraftEntityType.ONTOLOGY_CONCEPT,
+        PackDraftEntityType.ONTOLOGY_RELATION,
+        PackDraftEntityType.ONTOLOGY_AXIOM,
+        PackDraftEntityType.DNA_MECHANISM,
+        PackDraftEntityType.POLICY,
+    ]
+    assert views[1].entity_slug == "sk-1"
+    assert views[4].workflow_v2_id == "w1"
+    assert views[5].vsm_v2_id == "v1"
+    assert views[6].ontology_concept_id == "oc1"
+    assert views[7].ontology_relation_id == "or1"
+    assert views[8].ontology_axiom_id == "oa1"
+    assert views[9].dna_mechanism_id == "dm1"
+    assert views[10].policy_id == "pol1"

@@ -1,0 +1,64 @@
+name: nightly-quality
+
+# Nightly 3-Tier Quality Sweep: PG18 @pytest.mark.perf SLAs (--no-cov) & Tier-1 mutmut >= 75%.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 2 * * *"
+
+concurrency:
+  group: nightly-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  perf-benchmarks-pg18:
+    name: Nightly PG18 Latency SLAs (@pytest.mark.perf --no-cov)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "**/pyproject.toml"
+
+      - name: Dépendances Python (.venv, extras dev)
+        run: uv sync --all-packages --extra dev
+
+      - name: Pré-chargement des images Docker éphémères
+        run: |
+          docker pull pgvector/pgvector:pg18
+          docker pull redis:7.4.2-alpine
+          docker pull chrislusf/seaweedfs:4.17
+
+      - name: Pytest Performance SLAs (--no-cov)
+        env:
+          ORCIA_USE_CASSETTE_LLM: "true"
+        run: .venv/bin/pytest tests/integration -m perf --no-cov -q --tb=short
+
+  mutation-tier1-gate:
+    name: Nightly Tier-1 Mutation Gate (${{ matrix.package }} >= 75%)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ["apps/api", "packages/orcia-core"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "**/pyproject.toml"
+
+      - name: Dépendances Python (.venv, extras dev)
+        run: uv sync --all-packages --extra dev
+
+      - name: Fail-Closed Mutmut Gate (${{ matrix.package }} >= 75%)
+        env:
+          ORCIA_USE_CASSETTE_LLM: "true"
+        run: .venv/bin/python scripts/run_mutmut_gate.py --package ${{ matrix.package }} --min-score 75

@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
+import math
+import os
 import tempfile
 import time
 import xml.etree.ElementTree as ET
+from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -25,6 +28,7 @@ from scripts.agent_check_lib.runner_exec import PYTEST_BASE_FLAGS, run_cmd
 DEFAULT_UNIT_BUDGET_S = 120.0
 DEFAULT_ESC_BUDGET_S = 45.0
 DEFAULT_MAX_UNIT_TEST_S = 1.0
+BUDGET_MAX_UNIT_TEST_ENV = "ORCIA_BUDGET_MAX_UNIT_TEST_S"
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,7 +41,43 @@ class BudgetConfig:
     slow_unit_allowlist: frozenset[str]
 
 
-def load_budget_config(repo_root: Path, *, config_path: Path | None = None) -> BudgetConfig:
+def resolve_max_unit_test_s(
+    base_limit: float,
+    *,
+    cli_override: float | None = None,
+    env: Mapping[str, str] | None = None,
+) -> float:
+    """Resolve `max_unit_test_s` (`cli > env > config`), failing closed on invalid caps."""
+    if cli_override is not None:
+        val = float(cli_override)
+        if not math.isfinite(val) or val <= 0.0:
+            raise ValueError(f"Invalid --max-unit-test-s value {cli_override!r}: must be > 0")
+        return val
+    env_map = os.environ if env is None else env
+    raw_env = env_map.get(BUDGET_MAX_UNIT_TEST_ENV)
+    if raw_env is not None and raw_env.strip():
+        try:
+            val = float(raw_env.strip())
+        except ValueError as exc:
+            raise ValueError(
+                f"Invalid {BUDGET_MAX_UNIT_TEST_ENV}={raw_env!r}: must be a positive number"
+            ) from exc
+        if not math.isfinite(val) or val <= 0.0:
+            raise ValueError(f"Invalid {BUDGET_MAX_UNIT_TEST_ENV}={raw_env!r}: must be > 0")
+        return val
+    base = float(base_limit)
+    if not math.isfinite(base) or base <= 0.0:
+        raise ValueError(f"Invalid configured max_unit_test_s={base_limit!r}: must be > 0")
+    return base
+
+
+def load_budget_config(
+    repo_root: Path,
+    *,
+    config_path: Path | None = None,
+    max_unit_test_s_override: float | None = None,
+    env: Mapping[str, str] | None = None,
+) -> BudgetConfig:
     """Load `scripts/test_budgets.json` and project guardrails overrides, else defaults."""
     guardrails = load_guardrails_config(repo_root, config_path=config_path)
     cfg_path = repo_root / "scripts" / "test_budgets.json"
@@ -45,7 +85,11 @@ def load_budget_config(repo_root: Path, *, config_path: Path | None = None) -> B
         return BudgetConfig(
             unit_budget_s=DEFAULT_UNIT_BUDGET_S,
             esc_budget_s=DEFAULT_ESC_BUDGET_S,
-            max_unit_test_s=guardrails.max_unit_test_s,
+            max_unit_test_s=resolve_max_unit_test_s(
+                guardrails.max_unit_test_s,
+                cli_override=max_unit_test_s_override,
+                env=env,
+            ),
             slow_unit_allowlist=frozenset(),
         )
     raw = json.loads(cfg_path.read_text(encoding="utf-8"))
@@ -53,10 +97,15 @@ def load_budget_config(repo_root: Path, *, config_path: Path | None = None) -> B
     has_guardrail_budget = config_path is not None or has_configured_guardrails_key(
         repo_root, "unit_test_budget_s"
     )
-    max_unit_s = (
+    base_max_unit_s = (
         guardrails.max_unit_test_s
         if has_guardrail_budget
         else float(raw.get("max_unit_test_duration_s", guardrails.max_unit_test_s))
+    )
+    max_unit_s = resolve_max_unit_test_s(
+        base_max_unit_s,
+        cli_override=max_unit_test_s_override,
+        env=env,
     )
     return BudgetConfig(
         unit_budget_s=float(suites.get("tests/unit", DEFAULT_UNIT_BUDGET_S)),
@@ -200,9 +249,13 @@ def _run_raw_budget_suite(
         xml_path.unlink(missing_ok=True)
 
 
-def run_stage_budget(env_info: ToolchainEnv) -> int:
-    """Execute raw `--no-cov` wall-time and per-unit-test `<= 1.0 s` budget checks."""
-    config = load_budget_config(env_info.repo_root)
+def run_stage_budget(
+    env_info: ToolchainEnv,
+    *,
+    max_unit_test_s: float | None = None,
+) -> int:
+    """Execute raw `--no-cov` wall-time and per-unit-test budget checks."""
+    config = load_budget_config(env_info.repo_root, max_unit_test_s_override=max_unit_test_s)
     t0 = time.monotonic()
     rc_u, msg_u = _run_raw_budget_suite(
         env_info,

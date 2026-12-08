@@ -14,6 +14,10 @@ export default defineConfig({
         "**/src/generated/**",
         "src/__tests__/**",
       ],
+      thresholds: {
+        statements: 75,
+        functions: 70,
+      },
     },
   },
 });

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Any, cast
 from uuid import UUID
 
 import pytest
@@ -191,8 +192,9 @@ async def test_org_units_hides_private_and_confidential_workspaces_pg18(
                     {"mid": new_uuid7(), "wid": priv_ws_id, "uid": UUID(user_b_id)},
                 )
 
-            def _team_alpha(resp_json: dict) -> dict:
-                return next(u for u in resp_json["org_units"] if u["id"] == team_a_id)
+            def _team_alpha(resp_json: dict[str, Any]) -> dict[str, Any]:
+                org_units = cast(list[dict[str, Any]], resp_json["org_units"])
+                return next(u for u in org_units if u["id"] == team_a_id)
 
             for params in ({}, {"q": "team-alpha"}):
                 r_list_a = await client.get("/api/v1/org-units", headers=user_a_hdrs, params=params)
@@ -232,5 +234,15 @@ async def test_org_units_hides_private_and_confidential_workspaces_pg18(
             r_del = await client.delete(f"/api/v1/org-units/{team_c_id}", headers=admin_hdrs)
             assert r_del.status_code == 409
             assert r_del.json()["error_code"] == "ERR_ORG_UNIT_NOT_EMPTY"
+
+            # Unfiltered load_all_nodes_and_workspaces (caller_user_id=None) & delete reassign
+            from orcia_core.bootstrap._internal.sql_org_units_queries import (
+                load_all_nodes_and_workspaces,
+            )
+
+            async with eng.connect() as conn:
+                nodes, ws_cnts, _ = await load_all_nodes_and_workspaces(conn)
+                assert team_c_id in nodes
+                assert ws_cnts[team_c_id] == 1
     finally:
         await eng.dispose()
