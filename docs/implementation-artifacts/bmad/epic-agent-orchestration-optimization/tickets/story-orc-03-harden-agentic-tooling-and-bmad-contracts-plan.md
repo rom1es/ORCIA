@@ -3,7 +3,7 @@ title: 'ORC-03: Harden ORCIA agentic tooling (scripts/) and BMAD contracts (_bma
 type: feature
 ticket: '3'
 created: '2026-12-08'
-status: built
+status: done
 baseline_revision: 'a40a69159b2fd1798f9f4de68a6ffdd26d2a0ddc'  # pragma: allowlist secret
 route: full
 route_source: pinned

@@ -3,7 +3,7 @@ date: 2026-12-08
 story: "orc-03"
 domain: "chore"
 summary: "Implement a 2-wave, 6-micro-lot hardening pass across scripts/ and _bmad/custom/: add 0-token --story scouting in scout_pack.py and --regex hint in agent_search.py (Lot 1a); add --batch manifest exec…"
-status: built
+status: done
 route: dispatch
 baseline_commit: "a40a69159b2fd1798f9f4de68a6ffdd26d2a0ddc" # pragma: allowlist secret
 review_loop_iteration: 0
