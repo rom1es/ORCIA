@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-07",
+  "lastSyncedDate": "2026-12-08",
   "stats": {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 142,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 313,
+    "techLeadReportsCount": 314,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -564,6 +564,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-08",
+      "phaseOrStory": "7",
+      "reportFile": "2026-12-08-story-opt-12-story4-consolidations-mutmut-and-layer-markers-tech-lead-report.md",
+      "domain": "Test Consolidation, Mutation Proof & Pytest Layer Markers (refactor)",
+      "summary": "Consolidate 5 Story 4 unit/security and 1 PG18 duplicate clusters with fail-closed mutmut proof, split 3 deferred OPT-11 >400 L files, sync capabilities.yaml, and auto-apply pytest layer markers."
+    },
     {
       "date": "2026-12-07",
       "phaseOrStory": "6",

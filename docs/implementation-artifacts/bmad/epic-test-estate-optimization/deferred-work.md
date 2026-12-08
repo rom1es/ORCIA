@@ -1,3 +1,3 @@
-- source_plan: `docs/implementation-artifacts/bmad/epic-test-estate-optimization/tickets/story-opt-11-standalone-pg18-migration-warnings-and-alembic-assert-plan.md`
-  summary: Split pre-existing >400 L test files touched in OPT-11 (`test_story_26_7_unified_turn_engine_postgres18.py` at 534 L, `test_shared_test_infra.py` at 539 L, `test_story_26_4a_redis_locks_outbox_ddl_postgres18.py` at 407 L) to restore R-CORE-11 compliance.
-  evidence: Quick review confirmed all three files already exceeded 400 L pre-OPT-11 (448, 454, 447 L) and splitting inside OPT-11 would breach the 12-file INV-6 lot cap; deferred to OPT-12 consolidation.
+- source_plan: `docs/implementation-artifacts/bmad/epic-test-estate-optimization/tickets/story-opt-12-story4-consolidations-mutmut-and-layer-markers-plan.md`
+  summary: Clear OPT-12's 10 `mutmut_verified_consolidations` entries in `scripts/lint_tests_ratchet.json` back to `[]` and restore `consolidations=0` / `== []` assertions in `tests/unit/tooling/test_lint_tests_ratchet.py` once OPT-12 merges to `main` (mirroring commit `8092fa9b`).
+  evidence: OPT-12 remains uncommitted during review (`no git commit`), so `collect_git_test_diff` requires those 10 entries until merge.

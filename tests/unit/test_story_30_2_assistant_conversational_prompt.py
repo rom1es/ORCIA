@@ -23,20 +23,17 @@ from orcia_core.orchestration.assistant_citations_and_v5_guard import (
 from orcia_core.orchestration.assistant_governance import AssistantFourLevelGovernanceService
 from orcia_core.permissions.models import UserIdentity
 
+# Core raw markers ([CONSTITUTIONAL_IMMUTABLE_LAYER_1], [NO_HUMAN_ANCHOR_WRITE],
+# [EXPLICIT_PROVENANCE_URI], human_authored_required, [ACTIVE_DOMAIN_PACK:,
+# [ADAPTATION_RUNTIME_METADATA]) are enforced in test_story_30_6_assistant_clean_prompt_golden.py.
 FORBIDDEN_RAW_TOKENS: tuple[str, ...] = (
-    "[CONSTITUTIONAL_IMMUTABLE_LAYER_1]",
-    "[NO_HUMAN_ANCHOR_WRITE]",
     "[NO_GATE_SELF_APPROVAL]",
-    "[EXPLICIT_PROVENANCE_URI]",
-    "human_authored_required: true",
-    "[ACTIVE_DOMAIN_PACK:",
     "[TEAM_AND_HAT:",
     "[WORKSPACE:",
     "[USER:",
     "[LAYER_4_WORKSPACE_INSTRUCTIONS]",
     "[LAYER_5_USER_PREFERENCES]",
     "[LAYER_5_ACTIVE_FOLDER_PINNED_NOTES]",
-    "[ADAPTATION_RUNTIME_METADATA]",
     "[HUMAN_PROFILE_ADAPTATION_LAYER_3]",
     "[ONTOLOGY_L1_L4_CONTEXT]",
     "[SERVER_EVIDENCE_TABLE_LAYER_4]",
@@ -111,7 +108,6 @@ async def test_story_30_2_live_prompt_clean_single_injection_and_active_pack(loc
 
     assert ctx.pack_key == "orcia-pack-sdlc"
     assert "orcia-pack-sdlc" in sys_msg
-    assert "[ACTIVE_DOMAIN_PACK: core]" not in sys_msg
     assert sys_msg.count(ws_rule) == 1
     assert "Instructions personnelles" not in sys_msg
     assert "Personal instructions" not in sys_msg

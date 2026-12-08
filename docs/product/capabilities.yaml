@@ -153,7 +153,7 @@ capabilities:
     kind: feature
     uj: [UJ-3, UJ-18]
     db_tables: [kb_documents, kb_chunks, code_graph_edges, tripartite_trace_edges, kb_stale_alerts]
-    tests: [apps/web/e2e/17-workspace-sources-codegraph-dna-and-ontology.spec.ts, tests/unit/test_hybrid_rag_and_tripartite.py, tests/unit/test_story_25_5_assistant_without_embedding_and_datasource_guard.py, tests/integration/test_epics_1_7_vertical_sql_wiring_postgres18.py]
+    tests: [apps/web/e2e/17-workspace-sources-codegraph-dna-and-ontology.spec.ts, tests/unit/test_hybrid_rag_and_tripartite.py, tests/unit/test_rag_zero_embedding_and_assistant_decoupling.py, tests/integration/test_epics_1_7_vertical_sql_wiring_postgres18.py]
     verification: runtime
     verified_at: "2026-11-21"
     surfaces: { route: /ontology, api: /api/v1/ontology-rag }
@@ -193,7 +193,7 @@ capabilities:
     kind: feature
     uj: [UJ-1, UJ-17]
     db_tables: [workflow_runs, step_executions, blackboard_snapshots, assistant_threads, assistant_thread_messages, reflexive_execution_sessions]
-    tests: [tests/unit/test_story_3_3_assistant_agent_5_nodes_and_context_ports.py, tests/unit/test_story_25_5_assistant_without_embedding_and_datasource_guard.py, tests/security/test_story_26_1_assistant_security_hardening.py, tests/integration/api/test_story_26_1_assistant_security_postgres18.py, tests/unit/test_story_26_5_real_context_and_budget.py, tests/unit/test_story_26_5_routes_and_adapters.py, tests/evals/test_story_26_5_ontology_relevance_evals.py, tests/integration/api/test_story_26_5_real_context_and_history_postgres18.py, tests/evals/test_assistant_and_ontology_evals.py, tests/unit/test_story_26_7_unified_turn_engine_and_mcp.py, tests/integration/api/test_story_26_7_unified_turn_engine_postgres18.py, tests/unit/test_story_26_8_continue_in_process_and_human_anchors.py, tests/integration/api/test_story_26_8_continue_in_process_dbos_postgres18.py, tests/evals/test_story_26_10_assistant_golden_evals.py, tests/unit/test_story_26_10_epic_26_closure_ast_and_routes_audit.py, tests/unit/test_story_30_2_assistant_conversational_prompt.py, tests/evals/test_story_30_6_assistant_clean_prompt_golden.py, tests/security/test_story_30_6_prompt_leak_and_draft_redteam.py, apps/web/e2e/21-assistant-citations-v5-audit-help-showcase.spec.ts, apps/web/e2e/22-assistant-tool-loop-approval-and-reattach.spec.ts, apps/web/e2e/30-epic-30-ux-hardening-and-lifecycle.spec.ts]
+    tests: [tests/unit/test_story_3_3_assistant_agent_5_nodes_and_context_ports.py, tests/unit/test_rag_zero_embedding_and_assistant_decoupling.py, tests/unit/test_assistant_llm_resolver_and_rag_guards.py, tests/security/test_story_26_1_assistant_security_hardening.py, tests/integration/api/test_story_26_1_assistant_security_postgres18.py, tests/unit/test_story_26_5_real_context_and_budget.py, tests/unit/test_story_26_5_routes_and_adapters.py, tests/evals/test_story_26_5_ontology_relevance_evals.py, tests/integration/api/test_story_26_5_real_context_and_history_postgres18.py, tests/evals/test_assistant_and_ontology_evals.py, tests/unit/test_story_26_7_unified_turn_engine_and_mcp.py, tests/integration/api/test_assistant_unified_turn_engine_and_mcp_postgres18.py, tests/unit/test_story_26_8_continue_in_process_and_human_anchors.py, tests/integration/api/test_story_26_8_continue_in_process_dbos_postgres18.py, tests/evals/test_story_26_10_assistant_golden_evals.py, tests/unit/test_story_26_10_epic_26_closure_ast_and_routes_audit.py, tests/unit/test_story_30_2_assistant_conversational_prompt.py, tests/evals/test_story_30_6_assistant_clean_prompt_golden.py, tests/security/test_story_26_10_assistant_security_redteam.py, apps/web/e2e/21-assistant-citations-v5-audit-help-showcase.spec.ts, apps/web/e2e/22-assistant-tool-loop-approval-and-reattach.spec.ts, apps/web/e2e/30-epic-30-ux-hardening-and-lifecycle.spec.ts]
     verification: runtime
     verified_at: "2026-11-26"
     surfaces: { api: "/api/v1/assistant/turns (assistant_turns.py, assistant_turn_engine.py, _assistant_guards.py, _assistant_thread_messages_routes.py, assistant_process_launcher.py, _assistant_process_wiring.py, _assistant_conversational_prompt.py, _assistant_conversational_locales.py, _assistant_ontology_context.py)" }
@@ -372,7 +372,7 @@ capabilities:
       - tests/security/test_api_security_baseline.py
       - tests/unit/test_epic_8_settings_rbac_llm_studio_and_wizards.py
       - tests/unit/test_story_17_5_ai_models_hub_secrets_and_lifecycle.py
-      - tests/unit/test_story_25_4_ai_model_delete_and_reindex_empty.py
+      - tests/unit/test_ai_model_delete_guards_and_mutations.py
       - tests/integration/api/test_story_17_5_ai_models_hub_postgres18.py
       - apps/web/src/__tests__/story-17-5-ai-models-hub-modal-lifecycle-and-f5.test.tsx
       - apps/web/src/__tests__/story-19-1-ai-models-empty-fields-and-placeholders-guard.test.tsx
@@ -404,7 +404,7 @@ capabilities:
     tests:
       - tests/security/test_api_security_baseline.py
       - tests/unit/test_story_17_5_ai_models_hub_secrets_and_lifecycle.py
-      - tests/unit/test_story_25_4_ai_model_delete_and_reindex_empty.py
+      - tests/unit/test_ai_model_delete_guards_and_mutations.py
       - tests/unit/test_gemini_interactions_and_fallback_model.py
       - tests/unit/test_gemini_adapters_coverage_edges.py
       - tests/integration/api/test_story_17_5_ai_models_hub_postgres18.py
@@ -638,7 +638,7 @@ capabilities:
     kind: feature
     uj: [UJ-17]
     db_tables: [assistant_threads, workspace_customization_overrides, inference_attempts, domain_events_outbox, reflexive_execution_sessions]
-    tests: [tests/unit/test_story_26_4a_locks_outbox_cache_removal_and_ddl_audit.py, tests/integration/api/test_story_26_4a_redis_locks_outbox_ddl_postgres18.py, tests/unit/test_story_26_7_unified_turn_engine_and_mcp.py, tests/unit/test_story_29_3_assistant_prompt_sanitization.py, tests/unit/test_story_30_2_assistant_conversational_prompt.py, tests/evals/test_story_30_6_assistant_clean_prompt_golden.py, tests/integration/api/test_story_26_7_unified_turn_engine_postgres18.py, tests/integration/api/test_story_26_10_multi_worker_sse_stop_recovery_postgres18.py, tests/unit/test_story_26_10_epic_26_closure_ast_and_routes_audit.py, apps/web/src/__tests__/story-29-3-assistant-sanitization-and-rbac-notices.test.tsx, apps/web/src/__tests__/story-29-5-core-screens-header-convergence.test.tsx, apps/web/e2e/02-assistant-streaming-and-folders.spec.ts, apps/web/e2e/22-assistant-tool-loop-approval-and-reattach.spec.ts, apps/web/e2e/30-epic-30-ux-hardening-and-lifecycle.spec.ts]
+    tests: [tests/unit/test_story_26_4a_locks_outbox_cache_removal_and_ddl_audit.py, tests/integration/api/test_multi_worker_redis_locks_outbox_hub_postgres18.py, tests/integration/db/test_alembic_migrations_assistant_pg18.py, tests/unit/test_story_26_7_unified_turn_engine_and_mcp.py, tests/unit/test_story_29_3_assistant_prompt_sanitization.py, tests/unit/test_story_30_2_assistant_conversational_prompt.py, tests/evals/test_story_30_6_assistant_clean_prompt_golden.py, tests/integration/api/test_assistant_unified_turn_engine_and_mcp_postgres18.py, tests/integration/api/test_assistant_prompt_assembly_perf_postgres18.py, tests/integration/api/test_story_26_10_multi_worker_sse_stop_recovery_postgres18.py, tests/unit/test_story_26_10_epic_26_closure_ast_and_routes_audit.py, apps/web/src/__tests__/story-29-3-assistant-sanitization-and-rbac-notices.test.tsx, apps/web/src/__tests__/story-29-5-core-screens-header-convergence.test.tsx, apps/web/e2e/02-assistant-streaming-and-folders.spec.ts, apps/web/e2e/22-assistant-tool-loop-approval-and-reattach.spec.ts, apps/web/e2e/30-epic-30-ux-hardening-and-lifecycle.spec.ts]
     verification: runtime
     verified_at: "2026-11-26"
     surfaces: { route: /assistant, api: "assistant_turns.py (/api/v1/assistant/turns*), _assistant_turn_controls_routes.py, _assistant_context_assembly.py, _assistant_ontology_context.py, assistant_turn_engine.py, _assistant_turn_engine_plan.py, _assistant_turn_engine_mcp.py, _mcp_assistant_ask_bridge.py", ui: "AssistantTopToolbar + AssistantSpeedSelectorAndStreamView + AssistantSpeedSelectorHelpers + AssistantStickyPromptFooter", migration: "20261122_264a + 20261122_267" }
@@ -651,7 +651,7 @@ capabilities:
     kind: feature
     uj: [UJ-1, UJ-17]
     db_tables: [kb_chunks, ontology_concepts, assistant_threads, assistant_thread_messages, audit_ledger]
-    tests: [tests/security/test_story_26_1_assistant_security_hardening.py, tests/integration/api/test_story_26_4b_pg18_persistence_governance_feedback_folders.py, tests/evals/test_citations_golden_dataset.py, tests/evals/test_story_26_10_assistant_golden_evals.py, tests/evals/test_story_30_6_assistant_clean_prompt_golden.py, tests/security/test_story_30_6_prompt_leak_and_draft_redteam.py, tests/unit/test_story_26_7_unified_turn_engine_and_mcp.py, tests/unit/test_story_30_2_assistant_conversational_prompt.py, apps/web/e2e/21-assistant-citations-v5-audit-help-showcase.spec.ts, apps/web/e2e/22-assistant-tool-loop-approval-and-reattach.spec.ts, apps/web/e2e/30-epic-30-ux-hardening-and-lifecycle.spec.ts]
+    tests: [tests/security/test_story_26_1_assistant_security_hardening.py, tests/integration/api/test_story_26_4b_pg18_persistence_governance_feedback_folders.py, tests/evals/test_citations_golden_dataset.py, tests/evals/test_story_26_10_assistant_golden_evals.py, tests/evals/test_story_30_6_assistant_clean_prompt_golden.py, tests/security/test_story_26_10_assistant_security_redteam.py, tests/unit/test_story_26_7_unified_turn_engine_and_mcp.py, tests/unit/test_story_30_2_assistant_conversational_prompt.py, apps/web/e2e/21-assistant-citations-v5-audit-help-showcase.spec.ts, apps/web/e2e/22-assistant-tool-loop-approval-and-reattach.spec.ts, apps/web/e2e/30-epic-30-ux-hardening-and-lifecycle.spec.ts]
     verification: runtime
     verified_at: "2026-11-26"
     surfaces: { api: "_assistant_turn_engine_citations.py, _assistant_citations_verifier.py, _assistant_turn_finalizer.py, assistant_citations_and_v5_guard.py, assistant_evidence_table.py", ui: AssistantCitationPillsAndArtifactCard }
@@ -664,7 +664,7 @@ capabilities:
     kind: feature
     uj: [UJ-17]
     db_tables: [assistant_folders, assistant_threads, assistant_folder_shares, assistant_turn_feedback, workflow_runs, step_executions, blackboard_snapshots, domain_events_outbox]
-    tests: [tests/integration/api/test_story_26_4a_redis_locks_outbox_ddl_postgres18.py, tests/integration/api/test_story_26_4b_pg18_persistence_governance_feedback_folders.py, tests/integration/api/test_story_26_8_continue_in_process_dbos_postgres18.py, apps/web/e2e/02-assistant-streaming-and-folders.spec.ts, apps/web/src/__tests__/assistant-folders-server-rehydration.test.tsx, apps/web/src/__tests__/story-29-5-folders-fetch-race-guard.test.tsx]
+    tests: [tests/integration/api/test_multi_worker_redis_locks_outbox_hub_postgres18.py, tests/integration/api/test_story_26_4b_pg18_persistence_governance_feedback_folders.py, tests/integration/api/test_story_26_8_continue_in_process_dbos_postgres18.py, apps/web/e2e/02-assistant-streaming-and-folders.spec.ts, apps/web/src/__tests__/assistant-folders-server-rehydration.test.tsx, apps/web/src/__tests__/story-29-5-folders-fetch-race-guard.test.tsx]
     verification: runtime
     verified_at: "2026-11-25"
     surfaces: { api: "assistant_workspace_folders.py, assistant_turns.py, _assistant_turn_controls_routes.py, _assistant_process_wiring.py, sql_assistant_feedback.py, sql_assistant_folders.py", ui: AssistantFoldersAndCollaborativeThreadView, migration: "20261122_264b" }
@@ -677,7 +677,7 @@ capabilities:
     kind: feature
     uj: [UJ-17]
     db_tables: [llm_model_endpoints, workspace_llm_tier_mappings, assistant_threads, inference_attempts]
-    tests: [apps/web/e2e/02-assistant-streaming-and-folders.spec.ts, tests/unit/test_story_25_5_assistant_without_embedding_and_datasource_guard.py, tests/unit/test_story_26_2_core_llm_streaming_and_prompt_builder.py, tests/unit/test_story_30_2_assistant_conversational_prompt.py, tests/unit/test_gemini_interactions_and_fallback_model.py, tests/unit/test_gemini_adapters_coverage_edges.py, tests/unit/test_assistant_locale_and_tool_loop_i18n.py, tests/integration/api/test_story_25_5_assistant_chat_only_and_rag_guard_postgres18.py]
+    tests: [apps/web/e2e/02-assistant-streaming-and-folders.spec.ts, tests/unit/test_rag_zero_embedding_and_assistant_decoupling.py, tests/unit/test_assistant_llm_resolver_and_rag_guards.py, tests/unit/test_story_26_2_core_llm_streaming_and_prompt_builder.py, tests/unit/test_story_30_2_assistant_conversational_prompt.py, tests/unit/test_gemini_interactions_and_fallback_model.py, tests/unit/test_gemini_adapters_coverage_edges.py, tests/unit/test_assistant_locale_and_tool_loop_i18n.py, tests/integration/api/test_story_25_5_assistant_chat_only_and_rag_guard_postgres18.py]
     verification: runtime
     verified_at: "2026-11-26"
     surfaces: { api: llm_streaming_port.py + llm_streaming_base_httpx.py + _llm_streaming_fallbacks.py + assistant_prompt_builder.py + assistant_prompt_locales.py + _assistant_conversational_prompt.py + _assistant_conversational_locales.py + assistant_llm_prompts.py + _assistant_prompt_sanitization.py + _assistant_turn_locale_messages.py + _assistant_turn_producer.py + _assistant_turn_producer_tool_loop.py + assistant_llm_bridge.py + assistant_llm_providers.py + llm_endpoint_resolver.py }
@@ -746,7 +746,7 @@ capabilities:
     kind: feature
     uj: [UJ-9, UJ-19]
     db_tables: [catalog_items, catalog_acl_entries, pack_draft_memberships]
-    tests: [apps/web/e2e/08-agents-skills-persistence.spec.ts, apps/web/e2e/29-epic-29-canonical-headers-bilingual.spec.ts, apps/web/e2e/30-epic-30-ux-hardening-and-lifecycle.spec.ts, apps/web/e2e/31-epic-31-declarative-apm-packs-roundtrip.spec.ts, tests/security/test_story_31_7_packs_red_team_security.py, tests/security/test_story_31_7_packs_isolation_and_guards.py, apps/web/src/__tests__/story-29-5-core-screens-header-convergence.test.tsx, apps/web/src/__tests__/story-30-5-agent-lifecycle-and-errors.test.tsx, apps/web/src/__tests__/story-31-3-autocomplete-collision.test.ts, apps/web/src/__tests__/story-31-6-composer-unlink-and-autocomplete.test.tsx, apps/web/src/__tests__/epic-30-ux-hardening-audit.test.ts, apps/web/src/__tests__/page-header-structure-and-visual-grammar-audit.test.tsx, packages/ui/src/__tests__/agents-and-skills.test.tsx, packages/ui/src/__tests__/agents-and-skills-studio-and-governance.test.tsx, packages/ui/src/__tests__/story-30-5-agent-modal-save-and-status.test.tsx, packages/ui/src/__tests__/story-31-6-pack-ui-primitives.test.tsx, tests/unit/test_story_30_5_agents_lifecycle_and_mcp.py, tests/unit/packs/test_story_31_3_namespacing_and_flat_ontology.py, tests/unit/packs/test_story_31_3_flat_loaders_and_parser_edges.py, tests/unit/packs/test_pack_guard_matrix.py, tests/unit/packs/test_story_31_5_delete_rbac_and_legacy_export.py, tests/security/test_story_30_6_prompt_leak_and_draft_redteam.py, tests/integration/test_http_vertical_day0_and_agents_postgres18.py, tests/integration/api/test_story_30_5_agent_governance_and_lifecycle_pg18.py, tests/integration/test_story_31_3_qualified_namespacing_and_ontology_postgres18.py, tests/integration/test_story_31_5_pack_composer_and_export_postgres18.py]
+    tests: [apps/web/e2e/08-agents-skills-persistence.spec.ts, apps/web/e2e/29-epic-29-canonical-headers-bilingual.spec.ts, apps/web/e2e/30-epic-30-ux-hardening-and-lifecycle.spec.ts, apps/web/e2e/31-epic-31-declarative-apm-packs-roundtrip.spec.ts, tests/security/test_story_31_7_packs_red_team_security.py, tests/security/test_story_31_7_packs_isolation_and_guards.py, apps/web/src/__tests__/story-29-5-core-screens-header-convergence.test.tsx, apps/web/src/__tests__/story-30-5-agent-lifecycle-and-errors.test.tsx, apps/web/src/__tests__/story-31-3-autocomplete-collision.test.ts, apps/web/src/__tests__/story-31-6-composer-unlink-and-autocomplete.test.tsx, apps/web/src/__tests__/epic-30-ux-hardening-audit.test.ts, apps/web/src/__tests__/page-header-structure-and-visual-grammar-audit.test.tsx, packages/ui/src/__tests__/agents-and-skills.test.tsx, packages/ui/src/__tests__/agents-and-skills-studio-and-governance.test.tsx, packages/ui/src/__tests__/story-30-5-agent-modal-save-and-status.test.tsx, packages/ui/src/__tests__/story-31-6-pack-ui-primitives.test.tsx, tests/unit/test_story_30_5_agents_lifecycle_and_mcp.py, tests/unit/packs/test_story_31_3_namespacing_and_flat_ontology.py, tests/unit/packs/test_declarative_packs_loading.py, tests/unit/packs/test_pack_guard_matrix.py, tests/unit/packs/test_story_31_5_delete_rbac_and_legacy_export.py, tests/security/test_story_26_10_assistant_security_redteam.py, tests/integration/test_http_vertical_day0_and_agents_postgres18.py, tests/integration/api/test_story_30_5_agent_governance_and_lifecycle_pg18.py, tests/integration/test_story_31_3_qualified_namespacing_and_ontology_postgres18.py, tests/integration/test_story_31_5_pack_composer_and_export_postgres18.py]
     verification: runtime
     verified_at: "2026-11-26"
     surfaces: { route: /agents, api: "/api/v1/agents-and-skills (agents_and_skills.py, _agents_and_skills_helpers.py, _agents_and_skills_skills_routes.py, _agents_lifecycle_guards.py, _packs_scope_guards.py, _catalog_delete_routes.py, _entity_delete_rbac.py)", ui: "AgentsAndSkillsManagerView + AgentStudioCardItem + AgentStudioCardBadgesAndPassport + SkillStudioCardItem + EntityUnlinkConfirmDialog" }
@@ -964,7 +964,7 @@ capabilities:
       - apps/web/e2e/17-workspace-sources-codegraph-dna-and-ontology.spec.ts
       - tests/unit/test_story_18_1_workspace_sources_multi_nature_and_codegraph.py
       - tests/unit/test_story_18_2_freshness_sha256_probe_and_codegraph_worker.py
-      - tests/unit/test_story_25_5_assistant_without_embedding_and_datasource_guard.py
+      - tests/unit/test_rag_zero_embedding_and_assistant_decoupling.py
       - tests/unit/connectors/test_story_18_3_codegraph_mcp_tools_and_providers.py
       - tests/unit/infra/test_story_18_4_docker_compose_gitnexus_isolation.py
       - tests/security/test_epic_18_sources_and_codegraph_security.py
@@ -999,10 +999,10 @@ capabilities:
       - tests/unit/test_story_19_5_ai_models_usage_and_uniqueness.py
       - tests/unit/test_story_19_5_embedding_port_and_adapters.py
       - tests/unit/test_migration_story_19_5_usage.py
-      - tests/unit/test_story_19_6_rag_blocking_and_embedding_model.py
-      - tests/unit/test_story_19_7_rag_reindexing_and_blocking.py
-      - tests/unit/test_story_25_4_ai_model_delete_and_reindex_empty.py
-      - tests/unit/test_story_25_5_assistant_without_embedding_and_datasource_guard.py
+      - tests/unit/test_rag_zero_embedding_and_assistant_decoupling.py
+      - tests/unit/test_rag_reindexing_and_blocking.py
+      - tests/unit/test_ai_model_delete_guards_and_mutations.py
+      - tests/unit/test_assistant_llm_resolver_and_rag_guards.py
       - tests/unit/test_rag_reindexer_vault_cipher_and_http_closure.py
       - tests/unit/test_assistant_and_rag_routes_require_rag_guard_audit.py
       - tests/security/test_story_25_4_ai_models_rbac_isolation.py
@@ -1193,7 +1193,8 @@ capabilities:
       - tests/security/test_story_31_7_packs_red_team_security.py
       - tests/security/test_story_31_7_packs_isolation_and_guards.py
       - tests/integration/api/test_story_26_6b_tool_router_audit_outbox_postgres18.py
-      - tests/integration/api/test_story_26_7_unified_turn_engine_postgres18.py
+      - tests/integration/api/test_assistant_unified_turn_engine_and_mcp_postgres18.py
+      - tests/integration/db/test_alembic_migrations_assistant_pg18.py
       - tests/integration/api/test_story_26_8_continue_in_process_dbos_postgres18.py
       - tests/integration/api/test_story_26_10_multi_worker_sse_stop_recovery_postgres18.py
       - apps/web/e2e/21-assistant-citations-v5-audit-help-showcase.spec.ts

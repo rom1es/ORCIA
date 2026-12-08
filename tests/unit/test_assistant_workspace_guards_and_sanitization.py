@@ -1,10 +1,9 @@
-"""Unit Tests for Story 26.1 Assistant Scope/Observer Guards & SSRF Policy Edge Cases."""
+"""Unit tests for assistant workspace/scope guards and prompt/snapshot sanitization."""
 
 from __future__ import annotations
 
-import socket
 from types import SimpleNamespace
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -12,19 +11,17 @@ from orcia_api.dependencies._assistant_guards import (
     enforce_assistant_workspace_guard,
     resolve_assistant_workspace_uuid,
 )
-from orcia_core.orchestration.ai_models_errors import UnsafeLlmEndpointUrlError
+from orcia_core.bootstrap._internal.setup_snapshot_sanitizer import strip_snapshot_credentials
+from orcia_core.orchestration.assistant_profile_adaptation import sanitize_layer_marker_tags
 from orcia_core.orchestration.errors import ObserverModeReadOnlyError, ScopeAccessDeniedError
-from orcia_core.orchestration.ssrf_guard import (
-    resolve_and_pin_safe_endpoint_url,
-    validate_safe_llm_endpoint_url,
-)
-from orcia_core.orchestration.ssrf_policy import check_endpoint_url_policy
 from orcia_core.permissions.models import (
     OrgUnitNode,
     UserIdentity,
     WorkspaceAccessSummary,
     WorkspaceEntity,
 )
+
+pytestmark = pytest.mark.story("26.1")
 
 
 def _fake_request(evaluator: Any) -> Any:
@@ -146,55 +143,11 @@ async def test_enforce_assistant_workspace_guard_team_global_and_observer_branch
 
     assert await resolve_assistant_workspace_uuid(req, "ws-unknown") == "ws-unknown"
     no_auth_req = SimpleNamespace(app=SimpleNamespace(state=SimpleNamespace()))
-    assert await resolve_assistant_workspace_uuid(no_auth_req, "ws-x") == "ws-x"
-
-
-@pytest.mark.asyncio
-async def test_ssrf_policy_credentials_ports_private_names_and_empty_dns(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    """Cover embedded credentials, invalid port, production private suffix, and empty DNS."""
-    monkeypatch.setenv("ORCIA_ENV", "production")
-    monkeypatch.delenv("ORCIA_LLM_ALLOWED_PRIVATE_HOSTS", raising=False)
-
-    for bad_url in (
-        "http://user:pass@public.example.org/v1",  # pragma: allowlist secret
-        "https://:443/v1",
-        "https://public.example.org:99999/v1",
-        "http://ollama.local:11434/v1",
-    ):
-        with pytest.raises(UnsafeLlmEndpointUrlError):
-            validate_safe_llm_endpoint_url(bad_url)
-
-    # Empty ORCIA_ENV must NOT allow localhost or private IPv4-mapped IPv6 bypass
-    monkeypatch.delenv("ORCIA_ENV", raising=False)
-    for blocked in (
-        "http://localhost:11434/v1",
-        "http://[::ffff:127.0.0.1]:11434/v1",
-        "http://[::ffff:169.254.169.254]/latest/meta-data/",
-    ):
-        with pytest.raises(UnsafeLlmEndpointUrlError):
-            validate_safe_llm_endpoint_url(blocked)
-
-    monkeypatch.setenv("ORCIA_ENV", "local")
-    with pytest.raises(UnsafeLlmEndpointUrlError):
-        check_endpoint_url_policy("http://localhost:11434/v1", allow_private_network=False)
-
-    monkeypatch.setattr(socket, "getaddrinfo", lambda *_a, **_kw: [])
-    with pytest.raises(UnsafeLlmEndpointUrlError):
-        await resolve_and_pin_safe_endpoint_url("https://empty.public.org/v1")
-
-    pinned = await resolve_and_pin_safe_endpoint_url(
-        "https://empty.public.org/v1", allow_unresolvable_in_mock=True
-    )
-    assert pinned.pinned_ip == "empty.public.org"
+    assert await resolve_assistant_workspace_uuid(cast(Any, no_auth_req), "ws-x") == "ws-x"
 
 
 def test_recursive_snapshot_sanitization_and_expanded_prompt_tag_sanitizer() -> None:
     """[P2-1], [P2-3] Verify nested credential stripping and expanded prompt tag escaping."""
-    from orcia_core.bootstrap._internal.setup_snapshot_sanitizer import strip_snapshot_credentials
-    from orcia_core.orchestration.assistant_profile_adaptation import sanitize_layer_marker_tags
-
     dirty = [
         {
             "tier": "medium",
@@ -222,55 +175,3 @@ def test_recursive_snapshot_sanitization_and_expanded_prompt_tag_sanitizer() -> 
     ):
         assert forbidden not in sanitized
         assert "(escaped:" in sanitized
-
-
-@pytest.mark.asyncio
-async def test_embedding_and_litellm_adapters_use_dns_pinning_and_redact_bearer_logs(
-    monkeypatch: pytest.MonkeyPatch,
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    """[P1-3] Embedding and LiteLLM adapters invoke DNS pinning and never log Bearer token."""
-    import httpx
-
-    from orcia_core.bootstrap._internal.litellm_adapter import LiteLLMAdapter
-    from orcia_core.permissions import ssrf_guard
-    from orcia_core.rag.adapters.embedding_httpx import HttpxOpenAiCompatibleEmbeddingAdapter
-    from orcia_kernel.ports import SecretProviderPort, SecretRef
-
-    monkeypatch.setenv("ORCIA_ENV", "production")
-    monkeypatch.delenv("ORCIA_LLM_ALLOWED_PRIVATE_HOSTS", raising=False)
-
-    monkeypatch.setattr(
-        ssrf_guard.socket,
-        "getaddrinfo",
-        lambda *_a, **_kw: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", 443))],
-    )
-
-    class _NoNetTransport(httpx.AsyncBaseTransport):
-        async def handle_async_request(self, _request: httpx.Request) -> httpx.Response:
-            return httpx.Response(200, json={"data": [{"embedding": [0.0] * 1024}]})
-
-    async with httpx.AsyncClient(transport=_NoNetTransport()) as client:
-        emb = HttpxOpenAiCompatibleEmbeddingAdapter(
-            http_client=client,
-            endpoint_uri="https://rebind.public.org/v1",
-            model_name="text-embedding-3-large",
-        )
-        with pytest.raises(UnsafeLlmEndpointUrlError):
-            await emb.embed(["hello"])
-
-        class _StaticSecretProvider(SecretProviderPort):
-            def resolve_secret(self, _ref: SecretRef) -> str:
-                return "sk-do-not-log-bearer-999"  # pragma: allowlist secret
-
-        llm = LiteLLMAdapter(
-            base_url="https://rebind.public.org/v1",
-            secret_provider=_StaticSecretProvider(),
-            api_key_ref=SecretRef(uri="secret://vault/llm/key"),
-            http_client=client,
-        )
-        with pytest.raises(UnsafeLlmEndpointUrlError):
-            await llm._post_chat_completions({"model": "gpt-4o", "messages": []})
-
-    captured = capsys.readouterr()
-    assert "sk-do-not-log-bearer-999" not in captured.out + captured.err

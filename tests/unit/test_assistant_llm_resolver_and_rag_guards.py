@@ -1,101 +1,63 @@
-"""Story 25.5 — Unit tests for AD-24 Epic 25 decoupling & RAG datasource guard.
-
-Proves:
-1. `AssistantAgentService` responds normally when `embedding_available=False` (empty RAG hits,
-   `rag_active=False`, `"kb"` excluded, zero `ERR_NO_ACTIVE_EMBEDDING_MODEL`).
-2. All 5 Assistant FastAPI endpoints (`/chat`, `/chat/stream`, `/three-speed/turn`,
-   `/three-speed/stream`, `/threads/{thread_id}/turns`) and `GET /api/v1/search` succeed (`200`)
-   even when `get_embedding_port` raises `NoActiveEmbeddingModelError` or
-   `RagReindexInProgressError`.
-3. In live LLM mode (non-cassette), `0` active `chat` model (including when
-   only an `embedding` model exists) raises HTTP `422 ERR_TIER_MODEL_NOT_CONFIGURED`.
-4. `create_workspace_datasource_on_postgres18` and
-   `assert_active_global_embedding_model_for_rag_source` reject `DOCUMENT_KB`, `WORK_TRACKER`,
-   and `RELATIONAL_SCHEMA` with `422 ERR_NO_ACTIVE_EMBEDDING_MODEL` BEFORE any SQL `INSERT`,
-   while permitting `SOURCE_CODE`.
-"""
+"""Unit tests for `assistant_llm_resolver.py` and `_rag_availability_guards.py`."""
 
 from __future__ import annotations
 
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
+from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
+from tests.unit.fakes.in_memory_reindex import InMemoryReindexManager
 
-from orcia_core.orchestration.assistant_agent import AssistantAgentService
-from orcia_core.orchestration.seeds import build_default_orchestration_setup_service
-from orcia_core.permissions import build_default_auth_and_org_service
-from orcia_core.rag import HybridRagService
-from orcia_core.rag.context_adapters import (
-    CatalogAndBlackboardContextSourceAdapter,
-    HybridRagVectorStoreAdapter,
+import orcia_core.bootstrap as bstrap
+import orcia_core.orchestration._internal.sql_ai_model_mappings as bm
+from orcia_api.dependencies._rag_availability_guards import (
+    get_embedding_port,
+    get_optional_embedding_port,
+    require_rag_available,
+)
+from orcia_api.dependencies.orchestration_and_settings import get_ai_models_hub_service
+from orcia_api.routers.assistant_llm_resolver import (
+    extract_tier_endpoint_from_dict,
+    resolve_configured_llm_endpoint,
+    select_endpoint_from_tiers,
+)
+from orcia_core.permissions.secret_hint import SecretInputSpec
+from orcia_core.rag.adapters.embedding_httpx import (
+    HttpxGeminiNativeEmbeddingAdapter,
+    HttpxOpenAiCompatibleEmbeddingAdapter,
 )
 from orcia_core.rag.errors import NoActiveEmbeddingModelError, RagReindexInProgressError
 
-_WS_TEST = "0195f000-0000-7000-8000-000000000301"
+
+class _NoopBeginCtxProvider:
+    @asynccontextmanager
+    async def begin(self) -> Any:
+        yield object()
 
 
-def test_assistant_agent_service_responds_without_embedding_and_skips_rag_citations() -> None:
-    """AssistantAgentService runs cleanly with `embedding_available=False` and empty RAG hits."""
-    auth_svc = build_default_auth_and_org_service()
-    setup_svc = build_default_orchestration_setup_service(evaluator=auth_svc.evaluator)
-    rag_no_emb = HybridRagService(embedding_port=None)
-    vector_store = HybridRagVectorStoreAdapter(rag_no_emb, embedding_port=None)
-    context_source = CatalogAndBlackboardContextSourceAdapter(
-        rag_service=rag_no_emb,
-        catalog_items_provider=lambda _ws: tuple(setup_svc.workflows),
-        blackboard_snapshots_provider=lambda _ws: (),
-        permission_policies_provider=lambda _ws: (),
-    )
-    from orcia_core.testing.cassette_llm import DeterministicCassetteLLM
-
-    service = AssistantAgentService(
-        context_source=context_source,
-        vector_store=vector_store,
-        llm_gateway=DeterministicCassetteLLM(),
-        orchestration_setup=setup_svc,
-        workflow_engine=setup_svc.engine,
-    )
-
-    result = service.run_conversation_turn(
-        workspace_id=_WS_TEST,
-        user_prompt="Explique l'état de mes workflows sans modèle sémantique.",
-        human_profile_archetype="ARCHITECT",
-        embedding_available=False,
-    )
-    assert result.response_text.strip() != ""
-    fan_out = next(t for t in result.node_traces if t.node_id == "3_PARALLEL_FAN_OUT")
-    assert fan_out.output_metadata["rag_active"] is False
-    assert fan_out.output_metadata["vector_hit_count"] == 0
-    assert "RAG" not in fan_out.output_metadata["sources_queried"]
-    assert not any(u.startswith("confluence://") for u in result.assembled_prompt.cited_uris)
-
-
+@pytest.mark.story("25.5")
 def test_live_assistant_rejects_422_when_zero_active_chat_model_even_if_embedding_exists(
     monkeypatch: pytest.MonkeyPatch,
     seeded_test_app: FastAPI,
 ) -> None:
     """In live mode, 0 active chat model (with only an embedding model) returns 422."""
-    from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
-    from tests.unit.fakes.in_memory_reindex import InMemoryReindexManager
-
     monkeypatch.delenv("ORCIA_USE_CASSETTE_LLM", raising=False)
     monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
     monkeypatch.setenv("ORCIA_ENV_FILE", "/tmp/orcia-unit-none.env")
     monkeypatch.delenv("DATABASE_URL", raising=False)
     monkeypatch.delenv("REDIS_URL", raising=False)
     monkeypatch.delenv("ORCIA_ENABLE_PG_SESSION_MAKER", raising=False)
-    import orcia_core.bootstrap as bm
 
     app = seeded_test_app
     app.state.reindex_manager = InMemoryReindexManager()
     app.state.embedding_port = FakeDeterministicEmbeddingAdapter()
     with TestClient(app) as client:
-        # Only an embedding model is configured -> chat resolution MUST reject with 422
         app.state.db_engine = None
-        app.state.platform_setup_snapshot = bm.PlatformSetupSnapshotRecord(
+        app.state.platform_setup_snapshot = bstrap.PlatformSetupSnapshotRecord(
             first_admin_initialized=True,
             first_admin_email="admin@orcia.io",
             first_admin_display_name="Admin",
@@ -122,37 +84,13 @@ def test_live_assistant_rejects_422_when_zero_active_chat_model_even_if_embeddin
         assert resp_turn.headers.get("content-type") == "application/problem+json"
 
 
-class _NoopBeginCtxProvider:
-    @asynccontextmanager
-    async def begin(self) -> Any:
-        yield object()
-
-
+@pytest.mark.story("25.5")
 @pytest.mark.asyncio
 async def test_rag_guards_and_llm_resolver_branches_without_pg(
     monkeypatch: pytest.MonkeyPatch,
     seeded_test_app: FastAPI,
 ) -> None:
     """Cover FAILED reindex guard, hub embedding adapters, sync overrides, and LLM tier resolver."""
-    from types import SimpleNamespace
-
-    from orcia_api.dependencies._rag_availability_guards import (
-        get_embedding_port,
-        get_optional_embedding_port,
-        require_rag_available,
-    )
-    from orcia_api.dependencies.orchestration_and_settings import get_ai_models_hub_service
-    from orcia_api.routers.assistant_llm_resolver import (
-        extract_tier_endpoint_from_dict,
-        resolve_configured_llm_endpoint,
-        select_endpoint_from_tiers,
-    )
-    from orcia_core.permissions.secret_hint import SecretInputSpec
-    from orcia_core.rag.adapters.embedding_httpx import (
-        HttpxGeminiNativeEmbeddingAdapter,
-        HttpxOpenAiCompatibleEmbeddingAdapter,
-    )
-
     app = seeded_test_app
     fake_request = SimpleNamespace(app=app)
 
@@ -175,10 +113,7 @@ async def test_rag_guards_and_llm_resolver_branches_without_pg(
         def get_latest_job(self) -> Any:
             if self._status == "FAILED":
                 return SimpleNamespace(
-                    id="job-fail-1",
-                    progress_percentage=42,
-                    error_message="boom",
-                    status="FAILED",
+                    id="job-fail-1", progress_percentage=42, error_message="boom", status="FAILED"
                 )
             return None
 
@@ -276,19 +211,13 @@ async def test_rag_guards_and_llm_resolver_branches_without_pg(
     await app.state.http_client.aclose() if getattr(app.state, "http_client", None) else None
 
 
+@pytest.mark.story("25.5")
 @pytest.mark.asyncio
 async def test_llm_resolver_pg_fallback_and_exception_paths(
     monkeypatch: pytest.MonkeyPatch,
     seeded_test_app: FastAPI,
 ) -> None:
     """Cover PG18 LLM tier resolution mapping lookup, snapshot fallback, and exception handling."""
-    from types import SimpleNamespace
-
-    import orcia_core.bootstrap as bstrap
-    import orcia_core.orchestration._internal.sql_ai_model_mappings as bm
-    from orcia_api.routers.assistant_llm_resolver import resolve_configured_llm_endpoint
-
-    # PG18 LLM resolver branches (mapping found, fallback to platform setup snapshot, exception log)
     app = seeded_test_app
     fake_request = SimpleNamespace(app=app)
     app.state.db_engine = _NoopBeginCtxProvider()

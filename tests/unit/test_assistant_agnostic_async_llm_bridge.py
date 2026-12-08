@@ -46,7 +46,6 @@ from orcia_api.routers.assistant_llm_bridge import (
     ensure_active_chat_model_if_live,
     extract_thinking_and_clean_content,
     invoke_configured_llm_for_assistant_turn,
-    is_safe_llm_endpoint_url,
     normalize_chat_completions_url,
     resolve_5_layers_and_ontology_from_request,
     resolve_5_layers_and_ontology_from_request_async,
@@ -76,24 +75,6 @@ from orcia_core.ports.llm_streaming_port import (
     LlmStreamRequest,
 )
 from orcia_core.rag import build_empty_rag_service
-
-
-def test_pillar_8_ssrf_guard_blocks_cloud_metadata_and_allows_enterprise_local() -> None:
-    """Verify `is_safe_llm_endpoint_url` blocks Cloud Metadata SSRF and allows `.local`."""
-    assert is_safe_llm_endpoint_url("http://169.254.169.254/latest/meta-data/") is False
-    assert is_safe_llm_endpoint_url("http://[fe80::1]:8080/v1") is False
-    assert is_safe_llm_endpoint_url("http://metadata.google.internal/computeMetadata/v1/") is False
-    assert is_safe_llm_endpoint_url("http://100.100.100.200/latest/meta-data/") is False
-    assert is_safe_llm_endpoint_url("https://api.example.com/v1") is False
-    assert is_safe_llm_endpoint_url("ftp://api.openai.com/v1") is False
-    assert is_safe_llm_endpoint_url("") is False
-
-    assert is_safe_llm_endpoint_url("http://ollama.cluster.local:11434") is True
-    assert is_safe_llm_endpoint_url("http://vllm.ai.internal:8000/v1") is True
-    assert is_safe_llm_endpoint_url("http://localhost:11434/api") is True
-    assert is_safe_llm_endpoint_url("https://api.openai.com") is True
-    assert is_safe_llm_endpoint_url("https://api.anthropic.com/v1/messages") is True
-    assert is_safe_llm_endpoint_url("https://api.mistral.ai") is True
 
 
 def test_pillar_3_agnostic_url_normalization_and_provider_headers() -> None:

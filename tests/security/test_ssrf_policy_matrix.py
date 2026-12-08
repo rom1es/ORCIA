@@ -11,11 +11,19 @@ Consolidates SSRF test matrices across:
 
 from __future__ import annotations
 
+import socket
+from typing import Any, cast
+
+import httpx
 import pytest
 
+from orcia_api.routers.assistant_llm_bridge import (
+    is_safe_llm_endpoint_url as bridge_is_safe_llm_endpoint_url,
+)
 from orcia_api.routers.assistant_llm_providers import (
     is_safe_llm_endpoint_url as router_is_safe_llm_endpoint_url,
 )
+from orcia_core.bootstrap._internal.litellm_adapter import LiteLLMAdapter
 from orcia_core.observability import ElasticsearchLogSinkAdapter
 from orcia_core.observability._internal.url_guard import (
     is_safe_observability_endpoint_url,
@@ -27,9 +35,14 @@ from orcia_core.orchestration.ai_models_errors import UnsafeLlmEndpointUrlError
 from orcia_core.orchestration.remote_test_bench import (
     is_safe_llm_endpoint_url as bench_is_safe_llm_endpoint_url,
 )
+from orcia_core.orchestration.ssrf_guard import resolve_and_pin_safe_endpoint_url
+from orcia_core.orchestration.ssrf_policy import check_endpoint_url_policy
+from orcia_core.permissions import ssrf_guard
 from orcia_core.permissions.enterprise_connectors import validate_safe_connector_base_url
 from orcia_core.permissions.errors import UnsafeConnectorEndpointUrlError
 from orcia_core.permissions.ssrf_guard import is_safe_llm_endpoint_url
+from orcia_core.rag.adapters.embedding_httpx import HttpxOpenAiCompatibleEmbeddingAdapter
+from orcia_kernel.ports import SecretProviderPort, SecretRef, WorkspaceEnvelopeKeyRecord
 
 pytestmark = [pytest.mark.security, pytest.mark.story("34.3a")]
 
@@ -43,6 +56,7 @@ pytestmark = [pytest.mark.security, pytest.mark.story("34.3a")]
         "http://169.254.10.20:8080/v1",
         "http://169.254.0.1/v1/chat",
         "http://[fe80::1]/v1",
+        "http://[fe80::1]:8080/v1",
         "http://metadata.google.internal/computeMetadata/v1/",
         "http://sub.google.internal/token",
         "http://metadata.azure.com/metadata/instance",
@@ -51,14 +65,17 @@ pytestmark = [pytest.mark.security, pytest.mark.story("34.3a")]
         "http://224.0.0.1/stream",
         "https://user:pass@llm.partner.io/v1",  # pragma: allowlist secret
         "ftp://example.com/model",
+        "ftp://api.openai.com/v1",
         "file:///etc/passwd",
         "http://example.com/v1",
+        "https://api.example.com/v1",
         "http://api.openai.com:5432/v1",
     ],
 )
 def test_llm_ssrf_guard_blocks_dangerous_endpoints(url: str) -> None:
     assert not is_safe_llm_endpoint_url(url), f"URL should be blocked: {url}"
     assert not router_is_safe_llm_endpoint_url(url)
+    assert not bridge_is_safe_llm_endpoint_url(url)
     with pytest.raises(UnsafeLlmEndpointUrlError) as exc_info:
         validate_safe_llm_endpoint_url(url)
     assert exc_info.value.error_code == "ERR_UNSAFE_LLM_ENDPOINT_URL"
@@ -68,14 +85,20 @@ def test_llm_ssrf_guard_blocks_dangerous_endpoints(url: str) -> None:
     "url",
     [
         "https://api.anthropic.com/v1",
+        "https://api.anthropic.com/v1/messages",
+        "https://api.openai.com",
         "https://api.openai.com/v1",
+        "https://api.mistral.ai",
         "https://generativelanguage.googleapis.com/v1beta",
         "https://api.github.com",
+        "http://localhost:11434/api",
         "http://localhost:11434/v1",
         "http://127.0.0.1:11434/v1",
         "http://[::1]:11434/v1",
         "http://ollama.local:11434/v1",
+        "http://ollama.cluster.local:11434",
         "http://vllm.local:8000/v1",
+        "http://vllm.ai.internal:8000/v1",
         "http://ollama.internal:11434/v1",
         "http://llm.internal/v1",
         "http://gitnexus-mcp:8095/mcp",
@@ -87,6 +110,7 @@ def test_llm_ssrf_guard_blocks_dangerous_endpoints(url: str) -> None:
 def test_llm_ssrf_guard_allows_legitimate_endpoints(url: str) -> None:
     assert is_safe_llm_endpoint_url(url), f"Legitimate destination should be allowed: {url}"
     assert router_is_safe_llm_endpoint_url(url)
+    assert bridge_is_safe_llm_endpoint_url(url)
     assert validate_safe_llm_endpoint_url(url) == url
 
 
@@ -197,3 +221,101 @@ def test_log_sink_ssrf_blocks_unsafe_urls(bad_url: str) -> None:
 def test_log_sink_ssrf_allows_local_and_internal_urls(good_url: str, expected: str) -> None:
     assert is_safe_observability_endpoint_url(good_url) is True
     assert validate_safe_log_sink_url(good_url) == expected
+
+
+@pytest.mark.story("26.1")
+@pytest.mark.asyncio
+async def test_ssrf_policy_credentials_ports_private_names_and_empty_dns(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Cover embedded credentials, invalid port, production private suffix, and empty DNS."""
+    monkeypatch.setenv("ORCIA_ENV", "production")
+    monkeypatch.delenv("ORCIA_LLM_ALLOWED_PRIVATE_HOSTS", raising=False)
+
+    for bad_url in (
+        "http://user:pass@public.example.org/v1",  # pragma: allowlist secret
+        "https://:443/v1",
+        "https://public.example.org:99999/v1",
+        "http://ollama.local:11434/v1",
+    ):
+        with pytest.raises(UnsafeLlmEndpointUrlError):
+            validate_safe_llm_endpoint_url(bad_url)
+
+    # Empty ORCIA_ENV must NOT allow localhost or private IPv4-mapped IPv6 bypass
+    monkeypatch.delenv("ORCIA_ENV", raising=False)
+    for blocked in (
+        "http://localhost:11434/v1",
+        "http://[::ffff:127.0.0.1]:11434/v1",
+        "http://[::ffff:169.254.169.254]/latest/meta-data/",
+    ):
+        with pytest.raises(UnsafeLlmEndpointUrlError):
+            validate_safe_llm_endpoint_url(blocked)
+
+    monkeypatch.setenv("ORCIA_ENV", "local")
+    with pytest.raises(UnsafeLlmEndpointUrlError):
+        check_endpoint_url_policy("http://localhost:11434/v1", allow_private_network=False)
+
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *_a, **_kw: [])
+    with pytest.raises(UnsafeLlmEndpointUrlError):
+        await resolve_and_pin_safe_endpoint_url("https://empty.public.org/v1")
+
+    pinned = await resolve_and_pin_safe_endpoint_url(
+        "https://empty.public.org/v1", allow_unresolvable_in_mock=True
+    )
+    assert pinned.pinned_ip == "empty.public.org"
+
+
+@pytest.mark.story("26.1")
+@pytest.mark.asyncio
+async def test_embedding_and_litellm_adapters_use_dns_pinning_and_redact_bearer_logs(
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """[P1-3] Embedding and LiteLLM adapters invoke DNS pinning and never log Bearer token."""
+    monkeypatch.setenv("ORCIA_ENV", "production")
+    monkeypatch.delenv("ORCIA_LLM_ALLOWED_PRIVATE_HOSTS", raising=False)
+
+    monkeypatch.setattr(
+        cast(Any, ssrf_guard).socket,
+        "getaddrinfo",
+        lambda *_a, **_kw: [(socket.AF_INET, socket.SOCK_STREAM, 6, "", ("169.254.169.254", 443))],
+    )
+
+    class _NoNetTransport(httpx.AsyncBaseTransport):
+        async def handle_async_request(self, _request: httpx.Request) -> httpx.Response:
+            return httpx.Response(200, json={"data": [{"embedding": [0.0] * 1024}]})
+
+    async with httpx.AsyncClient(transport=_NoNetTransport()) as client:
+        emb = HttpxOpenAiCompatibleEmbeddingAdapter(
+            http_client=client,
+            endpoint_uri="https://rebind.public.org/v1",
+            model_name="text-embedding-3-large",
+        )
+        with pytest.raises(UnsafeLlmEndpointUrlError):
+            await emb.embed(["hello"])
+
+        class _StaticSecretProvider(SecretProviderPort):
+            def resolve_secret(self, _ref: SecretRef) -> str:
+                return "sk-do-not-log-bearer-999"  # pragma: allowlist secret
+
+            def store_secret(
+                self, ref: SecretRef, plaintext_value: str, *, actor_id: str = "system"
+            ) -> SecretRef:
+                raise NotImplementedError
+
+            def rotate_workspace_dek(
+                self, workspace_id: str, *, actor_id: str
+            ) -> WorkspaceEnvelopeKeyRecord:
+                raise NotImplementedError
+
+        llm = LiteLLMAdapter(
+            base_url="https://rebind.public.org/v1",
+            secret_provider=_StaticSecretProvider(),
+            api_key_ref=SecretRef(uri="secret://vault/llm/key"),
+            http_client=client,
+        )
+        with pytest.raises(UnsafeLlmEndpointUrlError):
+            await llm._post_chat_completions({"model": "gpt-4o", "messages": []})
+
+    captured = capsys.readouterr()
+    assert "sk-do-not-log-bearer-999" not in captured.out + captured.err

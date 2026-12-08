@@ -1,8 +1,12 @@
-"""Typed PostgreSQL 18 seed helpers (`seed_org_workspace_admin`, `activate_pack_with_slots`)."""
+"""Typed PG18 seed and Day-0 reset module helpers for Layer 2 integration tests."""
 
 from __future__ import annotations
 
+import importlib.util
+import sys
 from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
 
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import create_async_engine
@@ -196,4 +200,25 @@ async def activate_pack_with_slots(
         pack_bundle_id=bundle_id,
         pack_slug=pack_slug,
         slot_binding_ids=tuple(binding_ids),
+    )
+
+
+def load_script_module(module_name: str, relative_path: str) -> Any:
+    """Dynamically load a repository script module by repo-relative path."""
+    repo_root = Path(__file__).resolve().parents[2]
+    script_path = repo_root / relative_path
+    spec = importlib.util.spec_from_file_location(module_name, script_path)
+    if spec is None or spec.loader is None:
+        raise RuntimeError(f"Unable to load module spec from {script_path}")
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[module_name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def load_reset_db_first_boot_module(module_name: str = "orcia_test_09_reset") -> Any:
+    """Load `infra/scripts/maintenance/09_reset_db_first_boot.py` for PG18 Day-0 tests."""
+    return load_script_module(
+        module_name,
+        "infra/scripts/maintenance/09_reset_db_first_boot.py",
     )

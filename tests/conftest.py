@@ -5,6 +5,7 @@ from __future__ import annotations
 import logging
 import os
 from collections.abc import Iterator
+from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
@@ -103,8 +104,36 @@ def _isolate_seeded_test_app_state(request: pytest.FixtureRequest) -> Iterator[N
             reset_seeded_test_app_state(app)
 
 
+_LAYER_DIR_MARKERS: dict[str, str] = {
+    "unit": "unit",
+    "security": "security",
+    "contract": "contract",
+    "conformance": "contract",
+    "evals": "eval",
+    "integration": "integration",
+}
+
+
+@pytest.hookimpl(tryfirst=True)
+def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item]) -> None:
+    """Auto-attach canonical layer markers based on top-level `tests/<layer>/` directory."""
+    tests_root = (Path(config.rootpath) / "tests").resolve()
+    for item in items:
+        try:
+            rel = Path(item.path).resolve().relative_to(tests_root)
+        except ValueError:
+            continue
+        if not rel.parts:
+            continue
+        marker_name = _LAYER_DIR_MARKERS.get(rel.parts[0])
+        if marker_name is not None and item.get_closest_marker(marker_name) is None:
+            item.add_marker(getattr(pytest.mark, marker_name))
+
+
 def pytest_collection_finish(session: pytest.Session) -> None:
     """Pre-warm `seeded_test_app` once per worker when collected tests request it."""
+    if session.config.option.collectonly:
+        return
     if any("seeded_test_app" in getattr(item, "fixturenames", ()) for item in session.items):
         from tests.unit.fakes.test_app_helpers import ensure_seeded_test_app
 

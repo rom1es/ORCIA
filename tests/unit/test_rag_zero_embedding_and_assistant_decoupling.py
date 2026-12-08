@@ -1,4 +1,4 @@
-"""Unit tests for Story 19.6: EmbeddingPort wiring, SHA-256 eradication, and Day-0 blocking.
+"""Unit tests for zero-embedding RAG blocking and assistant decoupling (AD-24).
 
 Verifies:
 - Confluence/Jira/DDL indexing blocked without active embedding model (NoActiveEmbeddingModelError).
@@ -6,8 +6,8 @@ Verifies:
 - HybridRagService raises NoActiveEmbeddingModelError when queried without embedding port/vector.
 - HybridRagService tolerates chunks with embedding=None without ValueError/TypeError.
 - TwoSpeedFederatedSearchService degrades gracefully with speed2_executed=False when no model.
-- FastAPI endpoints /ontology-rag/rag/search and /assistant/three-speed/turn return HTTP 422
-  ERR_NO_ACTIVE_EMBEDDING_MODEL when no active global embedding model is configured.
+- FastAPI /ontology-rag/rag/search returns HTTP 422 ERR_NO_ACTIVE_EMBEDDING_MODEL.
+- AssistantAgentService, Assistant turns/folders/threads & GET /search stay 200 without RAG.
 """
 
 from __future__ import annotations
@@ -21,17 +21,25 @@ from tests.unit.fakes.fake_embedding import FakeDeterministicEmbeddingAdapter
 from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
 from orcia_api.dependencies.portal_and_assistant import get_embedding_port
+from orcia_core.orchestration.assistant_agent import AssistantAgentService
+from orcia_core.orchestration.seeds import build_default_orchestration_setup_service
+from orcia_core.permissions import build_default_auth_and_org_service
 from orcia_core.ports.embedding import EmbeddingPort
+from orcia_core.rag.context_adapters import (
+    CatalogAndBlackboardContextSourceAdapter,
+    HybridRagVectorStoreAdapter,
+)
 from orcia_core.rag.errors import NoActiveEmbeddingModelError, RagReindexInProgressError
 from orcia_core.rag.hybrid_rag_service import HybridRagService
 from orcia_core.rag.indexer_and_rrf import DifferentiatedIncrementalIndexer
-from orcia_core.rag.models import (
-    KbChunkEntity,
-    KbDocumentEntity,
-)
+from orcia_core.rag.models import KbChunkEntity, KbDocumentEntity
 from orcia_core.rag.two_speed_search import TwoSpeedFederatedSearchService
+from orcia_core.testing.cassette_llm import DeterministicCassetteLLM
+
+_WS_TEST = "0195f000-0000-7000-8000-000000000301"
 
 
+@pytest.mark.story("19.6")
 @pytest.mark.asyncio
 async def test_confluence_indexing_blocked_without_embedding_model() -> None:
     """Document ingestion for Confluence must raise NoActiveEmbeddingModelError without model."""
@@ -50,6 +58,7 @@ async def test_confluence_indexing_blocked_without_embedding_model() -> None:
     assert exc_info.value.error_code == "ERR_NO_ACTIVE_EMBEDDING_MODEL"
 
 
+@pytest.mark.story("19.6")
 @pytest.mark.asyncio
 async def test_jira_and_ddl_indexing_blocked_without_embedding_model() -> None:
     """Document ingestion for Jira & DDL must raise NoActiveEmbeddingModelError without model."""
@@ -78,6 +87,7 @@ async def test_jira_and_ddl_indexing_blocked_without_embedding_model() -> None:
         )
 
 
+@pytest.mark.story("19.6")
 def test_codegraph_git_ast_indexing_remains_non_blocking_without_embedding_model() -> None:
     """Codegraph / Git AST indexing continues with embedding=None (Epic 18 out-of-scope)."""
     doc, chunks, edges = DifferentiatedIncrementalIndexer.index_git_ast_and_code_graph(
@@ -97,18 +107,18 @@ def test_codegraph_git_ast_indexing_remains_non_blocking_without_embedding_model
     assert len(edges) >= 1
 
 
+@pytest.mark.story("19.6")
 def test_hybrid_rag_service_memory_search_requires_embedding_port() -> None:
     """HybridRagService memory fallback raises NoActiveEmbeddingModelError without port."""
     rag = HybridRagService(embedding_port=None)
     with pytest.raises(NoActiveEmbeddingModelError) as exc_info:
         rag.search_hybrid_rrf(
-            workspace_id="ws-test",
-            query_text="search query",
-            query_embedding=None,
+            workspace_id="ws-test", query_text="search query", query_embedding=None
         )
     assert exc_info.value.error_code == "ERR_NO_ACTIVE_EMBEDDING_MODEL"
 
 
+@pytest.mark.story("19.6")
 def test_hybrid_rag_service_memory_search_tolerates_null_embeddings() -> None:
     """Chunks with embedding=None (e.g. CodeGraph) must not crash hybrid cosine/RRF ranking."""
     fake_emb = FakeDeterministicEmbeddingAdapter()
@@ -127,7 +137,6 @@ def test_hybrid_rag_service_memory_search_tolerates_null_embeddings() -> None:
         revision_tag="v1",
         content_sha256="hash-1",
     )
-    # Chunk 1: has embedding
     c1 = KbChunkEntity(
         id="c1",
         chunk_key="k1",
@@ -144,7 +153,6 @@ def test_hybrid_rag_service_memory_search_tolerates_null_embeddings() -> None:
         ),
         embedding_model_id="mod-1",
     )
-    # Chunk 2: CodeGraph chunk without embedding
     c2 = KbChunkEntity(
         id="c2",
         chunk_key="k2",
@@ -161,7 +169,6 @@ def test_hybrid_rag_service_memory_search_tolerates_null_embeddings() -> None:
     )
     rag.upsert_indexed_bundle(document=doc, chunks=(c1, c2))
 
-    # Query with query_embedding provided
     q_vec = fake_emb.embed_query_sync("validation rule PAY-142")
     hits = rag.search_hybrid_rrf(
         workspace_id="ws-test",
@@ -170,21 +177,19 @@ def test_hybrid_rag_service_memory_search_tolerates_null_embeddings() -> None:
         top_k=5,
     )
     assert len(hits) >= 1
-    # Both chunks may match text or vector, no TypeError/ValueError raised
     assert all(h.chunk_key in ("k1", "k2") for h in hits)
 
 
+@pytest.mark.story("19.6")
 def test_two_speed_search_service_degrades_gracefully_without_model() -> None:
     """TwoSpeedFederatedSearchService returns speed2_executed=False when embedding port is None."""
     svc = TwoSpeedFederatedSearchService(embedding_port=None)
-    result = svc.execute_search(
-        active_workspace_id="ws-test",
-        query="test search",
-    )
+    result = svc.execute_search(active_workspace_id="ws-test", query="test search")
     assert result.speed1_llm_cost_usd == 0.0
     assert result.speed2_executed is False
 
 
+@pytest.mark.story("19.6")
 def test_api_rag_search_returns_422_when_no_active_embedding_model(
     seeded_test_app: FastAPI,
 ) -> None:
@@ -201,11 +206,7 @@ def test_api_rag_search_returns_422_when_no_active_embedding_model(
 
     resp = client.post(
         "/api/v1/ontology-rag/rag/search",
-        json={
-            "workspace_id": "ws-test",
-            "query_text": "how to configure claims",
-            "top_k": 3,
-        },
+        json={"workspace_id": "ws-test", "query_text": "how to configure claims", "top_k": 3},
     )
     assert resp.status_code == 422
     data = resp.json()
@@ -214,6 +215,8 @@ def test_api_rag_search_returns_422_when_no_active_embedding_model(
     assert resp.headers.get("content-type") == "application/problem+json"
 
 
+@pytest.mark.story("19.6")
+@pytest.mark.story("25.5")
 @pytest.mark.parametrize(
     "error_factory",
     [
@@ -297,3 +300,38 @@ def test_api_assistant_and_federated_search_succeed_when_no_active_embedding_mod
         )
         assert resp_search.status_code == 200
         assert resp_search.json()["speed2_executed"] is False
+
+
+@pytest.mark.story("25.5")
+def test_assistant_agent_service_responds_without_embedding_and_skips_rag_citations() -> None:
+    """AssistantAgentService runs cleanly with `embedding_available=False` and empty RAG hits."""
+    auth_svc = build_default_auth_and_org_service()
+    setup_svc = build_default_orchestration_setup_service(evaluator=auth_svc.evaluator)
+    rag_no_emb = HybridRagService(embedding_port=None)
+    vector_store = HybridRagVectorStoreAdapter(rag_no_emb, embedding_port=None)
+    context_source = CatalogAndBlackboardContextSourceAdapter(
+        rag_service=rag_no_emb,
+        catalog_items_provider=lambda _ws: tuple(setup_svc.workflows),
+        blackboard_snapshots_provider=lambda _ws: (),
+        permission_policies_provider=lambda _ws: (),
+    )
+    service = AssistantAgentService(
+        context_source=context_source,
+        vector_store=vector_store,
+        llm_gateway=DeterministicCassetteLLM(),
+        orchestration_setup=setup_svc,
+        workflow_engine=setup_svc.engine,
+    )
+
+    result = service.run_conversation_turn(
+        workspace_id=_WS_TEST,
+        user_prompt="Explique l'état de mes workflows sans modèle sémantique.",
+        human_profile_archetype="ARCHITECT",
+        embedding_available=False,
+    )
+    assert result.response_text.strip() != ""
+    fan_out = next(t for t in result.node_traces if t.node_id == "3_PARALLEL_FAN_OUT")
+    assert fan_out.output_metadata["rag_active"] is False
+    assert fan_out.output_metadata["vector_hit_count"] == 0
+    assert "RAG" not in fan_out.output_metadata["sources_queried"]
+    assert not any(u.startswith("confluence://") for u in result.assembled_prompt.cited_uris)

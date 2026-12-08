@@ -1,17 +1,11 @@
-"""Unit tests for Story 19.7: RAG Reindexing jobs, 503 blocking, and Assistant lockout.
-
-Verifies:
-- InMemoryReindexManager state transitions (PENDING -> IN_PROGRESS -> COMPLETED / FAILED).
-- Superseded job cancellation on new active model reindexing trigger.
-- ProblemDetails carries progress_percentage on RagReindexInProgressError.
-- GET /api/v1/settings/ai-models/reindex-status returns job status and percentage.
-- POST /api/v1/settings/ai-models/reindex-embeddings triggers job on active model (or 422 if none).
-- POST /api/v1/ontology-rag/rag/search returns HTTP 503 ERR_RAG_REINDEX_IN_PROGRESS during job.
-- POST /api/v1/assistant/three-speed/turn returns HTTP 503 ERR_RAG_REINDEX_IN_PROGRESS during job.
-- Outbox events: EmbeddingReindexStarted, EmbeddingReindexCompleted, EmbeddingReindexFailed.
-"""
+"""Unit tests for RAG reindexing jobs, 503 blocking, empty-corpus reindex & sql_reindex_jobs."""
 
 from __future__ import annotations
+
+from contextlib import asynccontextmanager
+from types import SimpleNamespace
+from typing import Any
+from unittest.mock import AsyncMock, MagicMock
 
 import pytest
 from fastapi import FastAPI
@@ -23,6 +17,7 @@ from tests.unit.fakes.in_memory_reindex import (
 )
 from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
+from orcia_api.routers._ai_models_reindex_helpers import _row_to_status_response
 from orcia_core.kernel.events import (
     EmbeddingReindexCompleted,
     EmbeddingReindexFailed,
@@ -30,18 +25,31 @@ from orcia_core.kernel.events import (
 )
 from orcia_core.orchestration import AiModelsHubService
 from orcia_core.permissions.models import WorkspaceEntity, WorkspaceMembershipEntity
+from orcia_core.rag import reindex as rag_reindex
+from orcia_core.rag._internal.sql_reindex_jobs import count_indexed_corpus_pg18
+from orcia_core.rag.errors import RagReindexInProgressError
+from orcia_core.rag.models import RagReindexJobRecord
+
+_RAG_WS = "0195f000-0000-7000-8000-000000000301"
+
+
+def _mock_row_conn(row: tuple[Any, ...] | None) -> MagicMock:
+    conn = MagicMock()
+    conn.execute = AsyncMock(return_value=SimpleNamespace(first=lambda: row))
+    return conn
 
 
 def _seed_rag_workspace(app: FastAPI, workspace_id: str) -> None:
     """Register the test workspace and default caller membership in the evaluator."""
     auth_svc = app.state.auth_service
     caller = auth_svc.resolve_user(persona_key="marc")
+    org_id = caller.primary_org_unit_id or "0192c4e0-0000-7000-8000-000000000104"
     auth_svc.evaluator.upsert_workspace(
         WorkspaceEntity(
             id=workspace_id,
             slug="ws-rag-reindex-test",
             name="RAG Reindex Test Workspace",
-            owner_org_unit_id=caller.primary_org_unit_id or "0192c4e0-0000-7000-8000-000000000104",
+            owner_org_unit_id=org_id,
             visibility_mode="STANDARD",
         )
     )
@@ -56,18 +64,26 @@ def _seed_rag_workspace(app: FastAPI, workspace_id: str) -> None:
     )
 
 
+def _set_unit_rag_env(monkeypatch: pytest.MonkeyPatch, *, cassette: bool = False) -> None:
+    monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
+    monkeypatch.delenv("DATABASE_URL", raising=False)
+    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
+    if cassette:
+        monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
+
+
 @pytest.fixture(autouse=True)
 def _reset_reindex_manager() -> None:
     default_in_memory_reindex_manager.clear()
 
 
+@pytest.mark.story("19.7")
 def test_reindex_manager_state_machine_and_cancellation() -> None:
     """Verify in-memory reindexing lifecycle and replacement of superseded jobs."""
     mgr = InMemoryReindexManager()
     assert mgr.get_active_job() is None
     assert mgr.get_latest_job() is None
 
-    # 1. Create first job
     job1 = mgr.create_or_replace_job(
         target_model_id="mod-1", target_model_name="text-embedding-3-small", total_chunks=100
     )
@@ -75,13 +91,11 @@ def test_reindex_manager_state_machine_and_cancellation() -> None:
     assert job1.progress_percentage == 0
     assert mgr.get_active_job() == job1
 
-    # 2. Advance progress
     job1_in_prog = mgr.advance_progress(50)
     assert job1_in_prog.status == "IN_PROGRESS"
     assert job1_in_prog.processed_chunks == 50
     assert job1_in_prog.progress_percentage == 50
 
-    # 3. Supersede with a newer job
     job2 = mgr.create_or_replace_job(
         target_model_id="mod-2", target_model_name="mistral-embed", total_chunks=80
     )
@@ -89,7 +103,6 @@ def test_reindex_manager_state_machine_and_cancellation() -> None:
     assert job2.target_model_id == "mod-2"
     assert mgr.get_active_job() == job2
 
-    # 4. Complete job2
     job2_completed = mgr.complete_job()
     assert job2_completed.status == "COMPLETED"
     assert job2_completed.progress_percentage == 100
@@ -97,6 +110,7 @@ def test_reindex_manager_state_machine_and_cancellation() -> None:
     assert mgr.get_latest_job() == job2_completed
 
 
+@pytest.mark.story("19.7")
 def test_reindex_manager_failure_state() -> None:
     """Verify failure state recording on in-memory manager."""
     mgr = InMemoryReindexManager()
@@ -110,6 +124,7 @@ def test_reindex_manager_failure_state() -> None:
     assert mgr.get_latest_job() == failed_job
 
 
+@pytest.mark.story("19.7")
 def test_domain_events_outbox_constructors() -> None:
     """Verify outbox events creation with required fields."""
     ev_start = EmbeddingReindexStarted.create(
@@ -122,10 +137,7 @@ def test_domain_events_outbox_constructors() -> None:
     assert ev_start.payload["total_chunks"] == 150
 
     ev_done = EmbeddingReindexCompleted.create(
-        job_id="job-100",
-        target_model_id="mod-alpha",
-        total_chunks=150,
-        processed_chunks=150,
+        job_id="job-100", target_model_id="mod-alpha", total_chunks=150, processed_chunks=150
     )
     assert ev_done.event_type == "EmbeddingReindexCompleted"
     assert ev_done.payload["processed_chunks"] == 150
@@ -140,13 +152,13 @@ def test_domain_events_outbox_constructors() -> None:
     assert ev_fail.payload["error_message"] == "HTTP 500 from provider"
 
 
+@pytest.mark.story("19.7")
 def test_fastapi_reindex_status_and_trigger_endpoints(seeded_test_app: FastAPI) -> None:
     """Verify GET /reindex-status and POST /reindex-embeddings on FastAPI router."""
     app = seeded_test_app
     app.state.reindex_manager = default_in_memory_reindex_manager
     client = TestClient(app)
 
-    # Initially IDLE with empty corpus counts
     res_idle = client.get("/api/v1/settings/ai-models/reindex-status")
     assert res_idle.status_code == 200
     body_idle = res_idle.json()
@@ -154,15 +166,13 @@ def test_fastapi_reindex_status_and_trigger_endpoints(seeded_test_app: FastAPI) 
     assert body_idle["indexed_chunks_count"] == 0
     assert body_idle["indexed_documents_count"] == 0
 
-    # Trigger reindex without active model -> 422 ERR_NO_ACTIVE_EMBEDDING_MODEL
+    hdrs = {"X-Orcia-Persona": "karim"}
     res_trigger_no_model = client.post(
-        "/api/v1/settings/ai-models/reindex-embeddings",
-        headers={"X-Orcia-Persona": "karim"},
+        "/api/v1/settings/ai-models/reindex-embeddings", headers=hdrs
     )
     assert res_trigger_no_model.status_code == 422
     assert res_trigger_no_model.json()["error_code"] == "ERR_NO_ACTIVE_EMBEDDING_MODEL"
 
-    # Create active embedding model in hub_svc
     hub_svc: AiModelsHubService = app.state.ai_models_hub_service
     rec = hub_svc.create_mapping(
         scope_level="GLOBAL",
@@ -180,52 +190,37 @@ def test_fastapi_reindex_status_and_trigger_endpoints(seeded_test_app: FastAPI) 
     )
     assert rec.is_active is True
 
-    # Trigger reindex with active model -> 200 OK (in-memory with 0 chunks: immediately COMPLETED)
-    res_trigger = client.post(
-        "/api/v1/settings/ai-models/reindex-embeddings",
-        headers={"X-Orcia-Persona": "karim"},
-    )
+    res_trigger = client.post("/api/v1/settings/ai-models/reindex-embeddings", headers=hdrs)
     assert res_trigger.status_code == 200
     trigger_data = res_trigger.json()
     assert trigger_data["status"] == "COMPLETED"
     assert trigger_data["target_model_id"] == rec.id
 
-    # Check status returns COMPLETED
     res_status = client.get("/api/v1/settings/ai-models/reindex-status")
     assert res_status.status_code == 200
     assert res_status.json()["status"] == "COMPLETED"
 
 
+@pytest.mark.story("19.7")
 def test_fastapi_rag_blocked_503_while_assistant_and_search_stay_unlocked_during_reindex(
     monkeypatch: pytest.MonkeyPatch,
     seeded_test_app: FastAPI,
 ) -> None:
     """Verify pure RAG returns 503 during reindexing while Assistant & GET /search stay 200."""
-    monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
-    monkeypatch.delenv("DATABASE_URL", raising=False)
-    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
-    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
+    _set_unit_rag_env(monkeypatch, cassette=True)
     app = seeded_test_app
     use_cassette_llm(app)
-    _seed_rag_workspace(app, "0195f000-0000-7000-8000-000000000301")
+    _seed_rag_workspace(app, _RAG_WS)
     app.state.reindex_manager = default_in_memory_reindex_manager
-    fake_adapter = FakeDeterministicEmbeddingAdapter()
-    app.state.embedding_port = fake_adapter
-
+    app.state.embedding_port = FakeDeterministicEmbeddingAdapter()
     client = TestClient(app)
 
-    # 1. Put reindexing in progress (42%)
     default_in_memory_reindex_manager.create_or_replace_job(
         target_model_id="mod-1", target_model_name="text-embedding-3-small", total_chunks=100
     )
     default_in_memory_reindex_manager.advance_progress(42)
 
-    # 2. Pure RAG search -> HTTP 503 ERR_RAG_REINDEX_IN_PROGRESS
-    rag_payload = {
-        "workspace_id": "0195f000-0000-7000-8000-000000000301",
-        "query_text": "Comment fonctionne l'orchestration ?",
-        "top_k": 5,
-    }
+    rag_payload = {"workspace_id": _RAG_WS, "query_text": "Orchestration?", "top_k": 5}
     res_search = client.post("/api/v1/ontology-rag/rag/search", json=rag_payload)
     assert res_search.status_code == 503
     problem_search = res_search.json()
@@ -233,68 +228,124 @@ def test_fastapi_rag_blocked_503_while_assistant_and_search_stay_unlocked_during
     assert problem_search["progress_percentage"] == 42
     assert "42%" in problem_search["detail"]
 
-    # 3. Assistant turn & GET /search remain unlocked (HTTP 200, AD-24 Epic 25)
-    assistant_payload = {
-        "workspace_id": "0192c4e0-0000-7000-8000-000000000201",
-        "user_prompt": "Bonjour assistant",
-    }
     res_assistant = client.post(
         "/api/v1/assistant/turns",
         params={"persona_key": "marc"},
-        json=assistant_payload,
+        json={"workspace_id": "0192c4e0-0000-7000-8000-000000000201", "user_prompt": "Bonjour"},
     )
     assert res_assistant.status_code == 202
 
-    res_fed_search = client.get(
-        "/api/v1/search",
-        params={"q": "orchestration", "workspace_id": "0195f000-0000-7000-8000-000000000301"},
-    )
+    res_fed_search = client.get("/api/v1/search", params={"q": "orch", "workspace_id": _RAG_WS})
     assert res_fed_search.status_code == 200
     assert res_fed_search.json()["speed2_executed"] is False
 
-    # 4. Complete reindexing -> 503 unlocked on pure RAG search
     default_in_memory_reindex_manager.complete_job()
     res_search_unlocked = client.post("/api/v1/ontology-rag/rag/search", json=rag_payload)
     assert res_search_unlocked.status_code == 200
 
 
+@pytest.mark.story("19.7")
 def test_empty_corpus_reindex_immediately_completed_without_blocking(
     monkeypatch: pytest.MonkeyPatch,
     seeded_test_app: FastAPI,
 ) -> None:
     """When corpus has 0 document chunks (Day-0 reset), reindexing passes directly to COMPLETED."""
-    monkeypatch.setenv("ORCIA_ENV_FILE", "/nonexistent/.env")
-    monkeypatch.delenv("DATABASE_URL", raising=False)
-    monkeypatch.setenv("ORCIA_DISABLE_PG_BOOTSTRAP_SYNC", "1")
+    _set_unit_rag_env(monkeypatch)
     app = seeded_test_app
-    _seed_rag_workspace(app, "0195f000-0000-7000-8000-000000000301")
+    _seed_rag_workspace(app, _RAG_WS)
     app.state.reindex_manager = default_in_memory_reindex_manager
     app.state.embedding_port = FakeDeterministicEmbeddingAdapter()
     client = TestClient(app)
 
     default_in_memory_reindex_manager.reset()
     job = default_in_memory_reindex_manager.create_or_replace_job(
-        target_model_id="0195f000-0000-7000-8000-000000000301",
-        target_model_name="text-embedding-3-small",
-        total_chunks=0,
+        target_model_id=_RAG_WS, target_model_name="text-embedding-3-small", total_chunks=0
     )
     assert job.status == "COMPLETED"
     assert job.progress_percentage == 100
     assert default_in_memory_reindex_manager.get_active_job() is None
 
-    # Status endpoint returns COMPLETED
     res_status = client.get("/api/v1/settings/ai-models/reindex-status")
     assert res_status.status_code == 200
-    assert res_status.json()["status"] == "COMPLETED"
-    assert res_status.json()["progress_percentage"] == 100
-    assert res_status.json()["indexed_chunks_count"] == 0
-    assert res_status.json()["indexed_documents_count"] == 0
+    status_body = res_status.json()
+    assert status_body["status"] == "COMPLETED"
+    assert status_body["progress_percentage"] == 100
+    assert status_body["indexed_chunks_count"] == 0
+    assert status_body["indexed_documents_count"] == 0
 
-    # RAG search does NOT return 503
-    rag_payload = {
-        "workspace_id": "0195f000-0000-7000-8000-000000000301",
-        "query_text": "Comment fonctionne l'architecture ?",
-        "top_k": 5,
-    }
+    rag_payload = {"workspace_id": _RAG_WS, "query_text": "Architecture?", "top_k": 5}
     res_search = client.post("/api/v1/ontology-rag/rag/search", json=rag_payload)
     assert res_search.status_code == 200
+
+
+@pytest.mark.story("25.4")
+@pytest.mark.asyncio
+async def test_count_indexed_corpus_pg18_and_status_response_counts() -> None:
+    """count_indexed_corpus_pg18 and _row_to_status_response expose chunk and doc counts."""
+    assert await count_indexed_corpus_pg18(_mock_row_conn(None)) == (0, 0)
+    assert await count_indexed_corpus_pg18(_mock_row_conn((0, 0))) == (0, 0)
+    assert await count_indexed_corpus_pg18(_mock_row_conn((42, 7))) == (42, 7)
+
+    idle_resp = _row_to_status_response(None, indexed_chunks_count=0, indexed_documents_count=0)
+    assert idle_resp.status == "IDLE"
+    assert idle_resp.indexed_chunks_count == 0
+    assert idle_resp.indexed_documents_count == 0
+
+    job = RagReindexJobRecord(
+        id="0195f000-0000-7000-8000-000000000999",
+        target_model_id="0195f000-0000-7000-8000-000000000888",
+        target_model_name="text-embedding-3-small",
+        status="COMPLETED",
+        total_chunks=42,
+        processed_chunks=42,
+        progress_percentage=100,
+    )
+    job_resp = _row_to_status_response(job, indexed_chunks_count=42, indexed_documents_count=7)
+    assert job_resp.status == "COMPLETED"
+    assert job_resp.indexed_chunks_count == 42
+    assert job_resp.indexed_documents_count == 7
+
+
+@pytest.mark.story("25.4")
+@pytest.mark.asyncio
+async def test_rag_reindex_failed_check_and_exception_recovery(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify check_rag_operational_on_conn and execute_rag_reindex_job failure recovery."""
+    failed_job = RagReindexJobRecord(
+        id="job-fail-1",
+        target_model_id="mod-1",
+        target_model_name="text-embedding-3-small",
+        status="FAILED",
+        total_chunks=10,
+        processed_chunks=3,
+        progress_percentage=30,
+        error_message="Provider timeout",
+    )
+
+    monkeypatch.setattr(rag_reindex, "get_active_reindex_job_pg18", AsyncMock(return_value=None))
+    monkeypatch.setattr(
+        rag_reindex, "get_latest_reindex_job_pg18", AsyncMock(return_value=failed_job)
+    )
+    with pytest.raises(RagReindexInProgressError) as exc:
+        await rag_reindex.check_rag_operational_on_conn(object())  # type: ignore[arg-type]
+    assert "Provider timeout" in str(exc.value)
+
+    @asynccontextmanager
+    async def _begin() -> Any:
+        yield object()
+
+    engine = SimpleNamespace(begin=_begin)
+    monkeypatch.setattr(
+        rag_reindex,
+        "get_reindex_job_by_id_pg18",
+        AsyncMock(side_effect=RuntimeError("db connection lost")),
+    )
+    monkeypatch.setattr(rag_reindex, "fail_reindex_job_pg18", AsyncMock(return_value=failed_job))
+    res = await rag_reindex.execute_rag_reindex_job(
+        engine=engine,  # type: ignore[arg-type]
+        job_id="job-fail-1",
+        target_model_id="mod-1",
+        embedding_port=FakeDeterministicEmbeddingAdapter(),
+    )
+    assert res.status == "FAILED"

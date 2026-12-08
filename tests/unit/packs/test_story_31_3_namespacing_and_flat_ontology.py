@@ -265,3 +265,46 @@ def test_ontology_hierarchy_resolver_flat_workspace_pack_priority_order() -> Non
         snap_3.concepts_by_term["Release Gate"].definition_text == "Workspace local override gate"
     )
     assert "workspace_pack_activations" in build_workspace_pack_ontology_cte_sql()
+
+
+def test_parser_and_formatter_edge_branches() -> None:
+    ws_uri = parse_qualified_entity_ref("orcia://workspaces/ws-1/skills/lint@1.0.0")
+    assert (
+        ws_uri.pack_slug,
+        ws_uri.entity_slug,
+        ws_uri.version_ref,
+        ws_uri.is_workspace_scope,
+    ) == (
+        "workspace",
+        "lint",
+        "1.0.0",
+        True,
+    )
+    pk_uri = parse_qualified_entity_ref("pack://sdlc/agents/reviewer:2.0")
+    assert (pk_uri.pack_slug, pk_uri.entity_slug, pk_uri.version_ref) == ("sdlc", "reviewer", "2.0")
+
+    ag_colon = parse_qualified_entity_ref("sdlc:@reviewer")
+    sk_colon = parse_qualified_entity_ref("sdlc:/check")
+    assert ag_colon.kind == "agents" and sk_colon.kind == "skills"
+
+    for bad in ("ftp://host/a/b", "orcia://onlyone"):
+        with pytest.raises(ValidationDomainError):
+            parse_qualified_entity_ref(bad)
+
+    assert format_agent_mention("rev", workspace_scoped=True) == "@workspace/rev"
+    assert format_agent_mention("rev") == "@rev"
+    assert format_skill_command("chk", workspace_scoped=True) == "/workspace/chk"
+    assert format_skill_command("chk") == "/chk"
+
+    c_sk = WorkspaceEntityCandidate("sdlc:chk", "chk", "sdlc", "WORKSPACE_PACK", 1)
+    c_wf = WorkspaceEntityCandidate("sdlc:flow", "flow", "sdlc", "WORKSPACE_PACK", 1)
+    assert (
+        resolve_workspace_entity_candidates("sdlc:chk", [c_sk], default_kind="skills").qualified_ref
+        == "/sdlc/chk"
+    )
+    assert (
+        resolve_workspace_entity_candidates(
+            "sdlc:flow", [c_wf], default_kind="workflows"
+        ).qualified_ref
+        == "orcia://packs/sdlc/workflows/flow"
+    )

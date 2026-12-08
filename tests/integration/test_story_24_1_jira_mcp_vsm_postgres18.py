@@ -2,23 +2,26 @@
 
 from __future__ import annotations
 
-import importlib.util
 import json
 import os
 import subprocess
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 import sqlalchemy as sa
 from httpx import ASGITransport, AsyncClient
-from sqlalchemy.ext.asyncio import create_async_engine
+from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine, create_async_engine
 from sqlalchemy.pool import NullPool
+from tests.integration._shared_pg18_seeds_fixture import load_reset_db_first_boot_module
 from tests.integration._shared_topology_fixture import SharedIntegrationTopology
 
 from orcia_core.permissions.webhook_security import compute_webhook_hmac_sha256
 
 REPO_ROOT = Path(__file__).resolve().parents[2]
+_JIRA_RUN_ID = "0195f241-0000-7000-8000-000000000101"
+_JIRA_STEP_ID = "0195f241-0000-7000-8000-000000000201"
 
 
 def _run_alembic(pg_url: str, *args: str) -> None:
@@ -37,6 +40,48 @@ def _run_alembic(pg_url: str, *args: str) -> None:
     )
 
 
+async def _scalar(conn: AsyncConnection, sql: str, **params: Any) -> Any:
+    return (await conn.execute(sa.text(sql), params)).scalar_one()
+
+
+async def _fetch_regclasses(engine: AsyncEngine) -> tuple[Any, Any]:
+    async with engine.connect() as conn:
+        return (
+            await _scalar(conn, "SELECT to_regclass('public.jira_staged_actions')"),
+            await _scalar(conn, "SELECT to_regclass('public.mcp_governed_proposals')"),
+        )
+
+
+async def _assert_cold_jira_and_mcp(
+    client: AsyncClient,
+    headers: dict[str, str],
+    ws_id: str,
+    staged_id: str,
+    proposal_id: str,
+    *,
+    require_executed: bool = False,
+) -> None:
+    r_jira = await client.get(
+        "/api/v1/jira/actions/staged", headers=headers, params={"workspace_id": ws_id}
+    )
+    assert r_jira.status_code == 200, r_jira.text
+    assert any(
+        a["staged_action_id"] == staged_id and (not require_executed or a["status"] == "EXECUTED")
+        for a in r_jira.json()["actions"]
+    )
+    r_mcp = await client.post(
+        "/api/v1/mcp/call",
+        headers=headers,
+        json={
+            "tool_name": "blackboard.read",
+            "workspace_id": ws_id,
+            "arguments": {"run_id": "run-mcp-241"},
+        },
+    )
+    assert r_mcp.status_code == 200, r_mcp.text
+    assert any(p["proposal_id"] == proposal_id for p in r_mcp.json()["data"]["draft_proposals"])
+
+
 @pytest.mark.asyncio
 async def test_alembic_24_1_upgrade_downgrade_roundtrip(
     isolated_worker_pg18_env: SharedIntegrationTopology,
@@ -48,13 +93,8 @@ async def test_alembic_24_1_upgrade_downgrade_roundtrip(
 
     engine = create_async_engine(pg_url, poolclass=NullPool)
     try:
+        assert await _fetch_regclasses(engine) == ("jira_staged_actions", "mcp_governed_proposals")
         async with engine.connect() as conn:
-            jira_tbl = (
-                await conn.execute(sa.text("SELECT to_regclass('public.jira_staged_actions')"))
-            ).scalar_one()
-            mcp_tbl = (
-                await conn.execute(sa.text("SELECT to_regclass('public.mcp_governed_proposals')"))
-            ).scalar_one()
             vsm_idx = (
                 await conn.execute(
                     sa.text(
@@ -63,31 +103,13 @@ async def test_alembic_24_1_upgrade_downgrade_roundtrip(
                     )
                 )
             ).scalar_one_or_none()
-        assert jira_tbl == "jira_staged_actions"
-        assert mcp_tbl == "mcp_governed_proposals"
         assert vsm_idx == 1
 
         _run_alembic(pg_url, "downgrade", "20261117_2003")
-        async with engine.connect() as conn:
-            jira_after_down = (
-                await conn.execute(sa.text("SELECT to_regclass('public.jira_staged_actions')"))
-            ).scalar_one()
-            mcp_after_down = (
-                await conn.execute(sa.text("SELECT to_regclass('public.mcp_governed_proposals')"))
-            ).scalar_one()
-        assert jira_after_down is None
-        assert mcp_after_down is None
+        assert await _fetch_regclasses(engine) == (None, None)
 
         _run_alembic(pg_url, "upgrade", "head")
-        async with engine.connect() as conn:
-            jira_head = (
-                await conn.execute(sa.text("SELECT to_regclass('public.jira_staged_actions')"))
-            ).scalar_one()
-            mcp_head = (
-                await conn.execute(sa.text("SELECT to_regclass('public.mcp_governed_proposals')"))
-            ).scalar_one()
-        assert jira_head == "jira_staged_actions"
-        assert mcp_head == "mcp_governed_proposals"
+        assert await _fetch_regclasses(engine) == ("jira_staged_actions", "mcp_governed_proposals")
     finally:
         await engine.dispose()
 
@@ -128,8 +150,7 @@ async def test_real_composition_root_jira_mcp_vsm_cold_pg18_and_reset(
                 },
             )
             assert r_first.status_code == 200, r_first.text
-            admin_token = r_first.json()["access_token"]
-            auth_headers = {"Authorization": f"Bearer {admin_token}"}
+            auth_headers = {"Authorization": f"Bearer {r_first.json()['access_token']}"}
 
             r_ws = await client1.post(
                 "/api/v1/workspaces",
@@ -150,8 +171,8 @@ async def test_real_composition_root_jira_mcp_vsm_cold_pg18_and_reset(
                 headers=auth_headers,
                 json={
                     "workspace_id": ws_id,
-                    "run_id": "0195f241-0000-7000-8000-000000000101",
-                    "step_execution_id": "0195f241-0000-7000-8000-000000000201",
+                    "run_id": _JIRA_RUN_ID,
+                    "step_execution_id": _JIRA_STEP_ID,
                     "project_alias": "jira:product",
                     "action_type": "transition_issue",
                     "issue_key": "PAYBUILD-101",
@@ -182,8 +203,8 @@ async def test_real_composition_root_jira_mcp_vsm_cold_pg18_and_reset(
                     "issue_key": "PAYBUILD-101",
                     "new_status": "Done",
                     "workspace_id": ws_id,
-                    "run_id": "0195f241-0000-7000-8000-000000000101",
-                    "step_execution_id": "0195f241-0000-7000-8000-000000000201",
+                    "run_id": _JIRA_RUN_ID,
+                    "step_execution_id": _JIRA_STEP_ID,
                 }
             ).encode("utf-8")
             wh_sig = compute_webhook_hmac_sha256(wh_body, "orcia-24-1-jira-wh-secret")
@@ -195,21 +216,11 @@ async def test_real_composition_root_jira_mcp_vsm_cold_pg18_and_reset(
             assert r_wh.status_code == 200, r_wh.text
             assert r_wh.json()["replay_triggered"] is True
 
-            r_evict1 = await client1.post("/api/v1/_e2e/evict-memory-caches", headers=auth_headers)
-            assert r_evict1.status_code == 200, r_evict1.text
+            assert (
+                await client1.post("/api/v1/_e2e/evict-memory-caches", headers=auth_headers)
+            ).status_code == 200
 
-            r_staged_cold = await client1.get(
-                "/api/v1/jira/actions/staged",
-                headers=auth_headers,
-                params={"workspace_id": ws_id},
-            )
-            assert r_staged_cold.status_code == 200, r_staged_cold.text
-            actions = r_staged_cold.json()["actions"]
-            assert any(
-                a["staged_action_id"] == staged_id and a["status"] == "EXECUTED" for a in actions
-            )
-
-            # 2. MCP governed proposals -> Evict -> blackboard.read + SELECT PG18
+            # 2. MCP governed proposals -> Evict -> Cold Jira + blackboard.read
             r_mcp_blocked = await client1.post(
                 "/api/v1/mcp/call",
                 headers=auth_headers,
@@ -245,21 +256,12 @@ async def test_real_composition_root_jira_mcp_vsm_cold_pg18_and_reset(
             assert r_mcp_ok.status_code == 200, r_mcp_ok.text
             proposal_id = r_mcp_ok.json()["data"]["proposal"]["proposal_id"]
 
-            r_evict2 = await client1.post("/api/v1/_e2e/evict-memory-caches", headers=auth_headers)
-            assert r_evict2.status_code == 200
-
-            r_mcp_read = await client1.post(
-                "/api/v1/mcp/call",
-                headers=auth_headers,
-                json={
-                    "tool_name": "blackboard.read",
-                    "workspace_id": ws_id,
-                    "arguments": {"run_id": "run-mcp-241"},
-                },
+            assert (
+                await client1.post("/api/v1/_e2e/evict-memory-caches", headers=auth_headers)
+            ).status_code == 200
+            await _assert_cold_jira_and_mcp(
+                client1, auth_headers, ws_id, staged_id, proposal_id, require_executed=True
             )
-            assert r_mcp_read.status_code == 200, r_mcp_read.text
-            proposals = r_mcp_read.json()["data"]["draft_proposals"]
-            assert any(p["proposal_id"] == proposal_id for p in proposals)
 
             # 3. VSM v2 -> Evict -> Cold GET + SELECT PG18
             r_vsm_list = await client1.get("/api/v1/vsm", headers=auth_headers)
@@ -267,15 +269,13 @@ async def test_real_composition_root_jira_mcp_vsm_cold_pg18_and_reset(
             assert any(
                 v["id"] == "vsm-portal-core-idea-to-prod" for v in r_vsm_list.json()["items"]
             )
-
             r_vsm_get = await client1.get(
                 "/api/v1/vsm/vsm-portal-core-idea-to-prod", headers=auth_headers
             )
             assert r_vsm_get.status_code == 200, r_vsm_get.text
-
-            r_evict3 = await client1.post("/api/v1/_e2e/evict-memory-caches", headers=auth_headers)
-            assert r_evict3.status_code == 200
-
+            assert (
+                await client1.post("/api/v1/_e2e/evict-memory-caches", headers=auth_headers)
+            ).status_code == 200
             r_vsm_cold = await client1.get(
                 "/api/v1/vsm/vsm-portal-core-idea-to-prod", headers=auth_headers
             )
@@ -287,8 +287,8 @@ async def test_real_composition_root_jira_mcp_vsm_cold_pg18_and_reset(
             jira_row = (
                 await conn.execute(
                     sa.text(
-                        "SELECT status, provenance_run_lock_sha256 FROM jira_staged_actions "
-                        "WHERE id = CAST(:id AS uuid)"
+                        "SELECT status, provenance_run_lock_sha256 "
+                        "FROM jira_staged_actions WHERE id = CAST(:id AS uuid)"
                     ),
                     {"id": staged_id},
                 )
@@ -296,18 +296,16 @@ async def test_real_composition_root_jira_mcp_vsm_cold_pg18_and_reset(
             assert jira_row[0] == "EXECUTED"
             assert jira_row[1] == "sha256:241deadbeef"
 
-            outbox_types = {
-                str(r[0])
-                for r in (
-                    await conn.execute(
-                        sa.text(
-                            "SELECT event_type FROM domain_events_outbox "
-                            "WHERE workspace_id = CAST(:ws AS uuid)"
-                        ),
-                        {"ws": ws_id},
-                    )
-                ).fetchall()
-            }
+            outbox_rows = (
+                await conn.execute(
+                    sa.text(
+                        "SELECT event_type FROM domain_events_outbox "
+                        "WHERE workspace_id = CAST(:ws AS uuid)"
+                    ),
+                    {"ws": ws_id},
+                )
+            ).fetchall()
+            outbox_types = {str(r[0]) for r in outbox_rows}
             assert "ArtifactProduced" in outbox_types
             assert "StepCompleted" in outbox_types
 
@@ -322,11 +320,7 @@ async def test_real_composition_root_jira_mcp_vsm_cold_pg18_and_reset(
             ).one()
             assert mcp_row[0] == "PROPOSED"
             assert mcp_row[1] == "architecture-sequence"
-
-            vsm_count = (
-                await conn.execute(sa.text("SELECT COUNT(*) FROM vsm_definitions_v2"))
-            ).scalar_one()
-            assert vsm_count >= 1
+            assert await _scalar(conn, "SELECT COUNT(*) FROM vsm_definitions_v2") >= 1
 
         # Second cold Composition Root instance reads everything from PG18
         app2 = create_app()
@@ -335,51 +329,16 @@ async def test_real_composition_root_jira_mcp_vsm_cold_pg18_and_reset(
             app2.router.lifespan_context(app2),
             AsyncClient(transport=ASGITransport(app=app2), base_url="http://test") as client2,
         ):
-            r_jira_2 = await client2.get(
-                "/api/v1/jira/actions/staged",
-                headers=auth_headers,
-                params={"workspace_id": ws_id},
-            )
-            assert r_jira_2.status_code == 200
-            assert any(a["staged_action_id"] == staged_id for a in r_jira_2.json()["actions"])
-
-            r_mcp_2 = await client2.post(
-                "/api/v1/mcp/call",
-                headers=auth_headers,
-                json={
-                    "tool_name": "blackboard.read",
-                    "workspace_id": ws_id,
-                    "arguments": {"run_id": "run-mcp-241"},
-                },
-            )
-            assert r_mcp_2.status_code == 200
-            assert any(
-                p["proposal_id"] == proposal_id for p in r_mcp_2.json()["data"]["draft_proposals"]
-            )
+            await _assert_cold_jira_and_mcp(client2, auth_headers, ws_id, staged_id, proposal_id)
 
         # Day-0 reset script clears jira_staged_actions & mcp_governed_proposals and re-seeds VSM v2
-        reset_script = REPO_ROOT / "infra" / "scripts" / "maintenance" / "09_reset_db_first_boot.py"
-        spec = importlib.util.spec_from_file_location("orcia_test_09_reset", reset_script)
-        assert spec is not None and spec.loader is not None
-        reset_mod = importlib.util.module_from_spec(spec)
-        sys.modules[spec.name] = reset_mod
-        spec.loader.exec_module(reset_mod)
+        reset_mod = load_reset_db_first_boot_module()
         report = await reset_mod.reset_database_to_first_boot(engine, apply_changes=True)
         assert report.committed is True
         assert report.remaining_users_count == 0
-
         async with engine.connect() as conn:
-            jira_after = (
-                await conn.execute(sa.text("SELECT COUNT(*) FROM jira_staged_actions"))
-            ).scalar_one()
-            mcp_after = (
-                await conn.execute(sa.text("SELECT COUNT(*) FROM mcp_governed_proposals"))
-            ).scalar_one()
-            vsm_after = (
-                await conn.execute(sa.text("SELECT COUNT(*) FROM vsm_definitions_v2"))
-            ).scalar_one()
-        assert jira_after == 0
-        assert mcp_after == 0
-        assert vsm_after >= 1
+            assert await _scalar(conn, "SELECT COUNT(*) FROM jira_staged_actions") == 0
+            assert await _scalar(conn, "SELECT COUNT(*) FROM mcp_governed_proposals") == 0
+            assert await _scalar(conn, "SELECT COUNT(*) FROM vsm_definitions_v2") >= 1
     finally:
         await engine.dispose()

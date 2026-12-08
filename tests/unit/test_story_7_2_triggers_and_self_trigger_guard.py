@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -21,8 +21,6 @@ from orcia_core.permissions import (
     HierarchicalRbacService,
     IamAccountRecord,
     SignAutonomyContractCommand,
-    compute_webhook_hmac_sha256,
-    verify_webhook_hmac_sha256,
 )
 from orcia_core.permissions.errors import (
     AutonomyContractRequiredForTriggerError,
@@ -75,7 +73,7 @@ async def _setup_signed_contract() -> tuple[AutonomyContractService, str, str]:
         id="0195f000-0000-7000-8000-000000000203",
         email="marc@orcia.local",
         display_name="Marc",
-        auth_mode="local",
+        auth_mode=cast(Any, "local"),
         human_profile_archetype="TECH_LEAD",
         platform_role="TEAM_LEAD",
         primary_org_unit_id="0195f000-0000-7000-8000-000000000103",
@@ -86,7 +84,7 @@ async def _setup_signed_contract() -> tuple[AutonomyContractService, str, str]:
         display_name="SP Auto Docs",
         email=None,
         account_kind="SERVICE_PRINCIPAL",
-        auth_source="LOCAL",
+        auth_source=cast(Any, "LOCAL"),
         roles=("TEAM_LEAD",),
         team_ids=(ws_id,),
         status="ACTIVE",
@@ -108,17 +106,6 @@ async def _setup_signed_contract() -> tuple[AutonomyContractService, str, str]:
         allowed_scope_ids=[ws_id],
     )
     return contracts, ws_id, wf_id
-
-
-def test_factorized_webhook_hmac_sha256_constant_time() -> None:
-    body = b'{"event":"push","delivery_key":"d-1"}'
-    secret = "whsec-story-7-2-shared-secret"  # pragma: allowlist secret
-    sig = compute_webhook_hmac_sha256(body, secret)
-    assert sig.startswith("sha256=")
-    assert verify_webhook_hmac_sha256(body, secret, sig) is True
-    assert verify_webhook_hmac_sha256(body, secret, sig.removeprefix("sha256=")) is True
-    assert verify_webhook_hmac_sha256(body, secret, "sha256=" + "0" * 64) is False
-    assert verify_webhook_hmac_sha256(body, secret, None) is False
 
 
 @pytest.mark.asyncio

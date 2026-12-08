@@ -2,14 +2,18 @@
 
 from __future__ import annotations
 
+import json
 import os
 import subprocess
+import tomllib
 from pathlib import Path
 
 import pytest
+from scripts.agent_check_lib import mutmut_gate
 from scripts.agent_check_lib.mutmut_gate import (
     MutmutSummary,
     evaluate_mutmut_gate,
+    main,
     parse_mutmut_results,
     run_mutmut_gate,
 )
@@ -126,3 +130,268 @@ def test_run_mutmut_gate_rejects_suspicious_and_cleans_mutants_dir(
     assert "FAIL [mutmut:apps/api]" in out
     assert "suspicious mutants > 0 (1)" in out
     assert not mutants_dir.exists()
+
+
+def _init_fake_repo(tmp_path: Path) -> Path:
+    repo = tmp_path / "repo"
+    (repo / ".venv" / "bin").mkdir(parents=True)
+    (repo / ".venv" / "bin" / "python").write_text("", encoding="utf-8")
+    (repo / ".venv" / "bin" / "mutmut").write_text("", encoding="utf-8")
+    (repo / "pyproject.toml").write_text("[tool.pytest.ini_options]\n", encoding="utf-8")
+    for rel in (
+        "packages/orcia-core",
+        "packages/orcia-connectors",
+        "apps/api",
+        "apps/worker",
+    ):
+        (repo / rel / "src").mkdir(parents=True)
+        (repo / rel / "pyproject.toml").write_text(
+            f"[project]\nname='{Path(rel).name}'\n", encoding="utf-8"
+        )
+    for test_rel in ("tests/unit/test_a.py", "tests/security/test_b.py"):
+        test_file = repo / test_rel
+        test_file.parent.mkdir(parents=True, exist_ok=True)
+        test_file.write_text("def test_ok():\n    assert True\n", encoding="utf-8")
+    return repo
+
+
+def test_run_mutmut_gate_ephemeral_workspace_and_cleanup(tmp_path: Path) -> None:
+    repo = _init_fake_repo(tmp_path)
+    api_pyproject = repo / "apps" / "api" / "pyproject.toml"
+    original_toml = api_pyproject.read_text(encoding="utf-8")
+    observed_cwds: list[Path] = []
+    captured_cfg: dict[str, object] = {}
+
+    def fake_run(cmd: list[str], cwd: Path) -> subprocess.CompletedProcess[str]:
+        observed_cwds.append(cwd)
+        if cmd[1] == "run":
+            assert cwd.parent == (repo / ".agent_check" / "tmp").resolve()
+            assert cwd.name.startswith("mutmut-")
+            assert (cwd / "src").is_symlink()
+            assert (cwd / "src").resolve() == (repo / "apps" / "api" / "src").resolve()
+            captured_cfg.update(tomllib.loads((cwd / "pyproject.toml").read_text(encoding="utf-8")))
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+        return subprocess.CompletedProcess(cmd, 0, stdout="m1: killed\nm2: survived\n", stderr="")
+
+    rc = run_mutmut_gate(
+        repo,
+        package_dir="apps/api",
+        only_mutate=["apps/api/src/orcia_api/mod_a.py", "src/orcia_api/mod_b.py"],
+        test_paths=["tests/unit/test_a.py", "tests/security/test_b.py"],
+        run_cmd_fn=fake_run,
+    )
+    assert rc == 0
+    assert api_pyproject.read_text(encoding="utf-8") == original_toml
+    assert len(observed_cwds) == 2 and not observed_cwds[0].exists()
+
+    mutmut_cfg = captured_cfg["tool"]["mutmut"]  # type: ignore[index]
+    assert mutmut_cfg["source_paths"] == ["src"]
+    assert mutmut_cfg["only_mutate"] == ["src/orcia_api/mod_a.py", "src/orcia_api/mod_b.py"]
+    assert mutmut_cfg["also_copy"] == []
+    assert mutmut_cfg["max_stack_depth"] == 8
+    assert mutmut_cfg["mutate_only_covered_lines"] is True
+
+    cli_args = mutmut_cfg["pytest_add_cli_args"]
+    pythonpath_arg = next(a for a in cli_args if a.startswith("pythonpath="))
+    pp_entries = pythonpath_arg.removeprefix("pythonpath=").split(" ")
+    assert pp_entries[0] == str(observed_cwds[0] / "mutants" / "src")
+    assert "apps/api/src" not in pp_entries
+    assert pp_entries[1:] == [
+        "packages/orcia-core/src",
+        "packages/orcia-connectors/src",
+        "apps/worker/src",
+        ".",
+    ]
+    mutants_dir = observed_cwds[0] / "mutants"
+    assert mutmut_cfg["pytest_add_cli_args_test_selection"] == [
+        os.path.relpath(repo / "tests/unit/test_a.py", mutants_dir),
+        os.path.relpath(repo / "tests/security/test_b.py", mutants_dir),
+    ]
+
+
+def test_run_mutmut_gate_survivor_report_and_baseline_diff(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repo = _init_fake_repo(tmp_path)
+    baseline_path = repo / ".agent_check" / "tmp" / "baseline.json"
+    survivor_out = repo / ".agent_check" / "tmp" / "after.json"
+
+    def fake_baseline_run(cmd: list[str], _cwd: Path) -> subprocess.CompletedProcess[str]:
+        if cmd[1] == "run":
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+        return subprocess.CompletedProcess(
+            cmd, 0, stdout="m1: killed\nm2: survived\nm3: survived\n", stderr=""
+        )
+
+    assert (
+        run_mutmut_gate(
+            repo,
+            package_dir="apps/api",
+            only_mutate=["src/orcia_api/mod_a.py"],
+            test_paths=["tests/unit/test_a.py"],
+            write_survivors=baseline_path,
+            run_cmd_fn=fake_baseline_run,
+        )
+        == 0
+    )
+    payload = json.loads(baseline_path.read_text(encoding="utf-8"))
+    assert payload == {
+        "package": "apps/api",
+        "only_mutate": ["src/orcia_api/mod_a.py"],
+        "test_paths": ["tests/unit/test_a.py"],
+        "killed": 1,
+        "survived": 2,
+        "suspicious": 0,
+        "score_percent": 33.33,
+        "survivors": ["m2", "m3"],
+    }
+
+    def fake_subset_run(cmd: list[str], _cwd: Path) -> subprocess.CompletedProcess[str]:
+        if cmd[1] == "run":
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+        return subprocess.CompletedProcess(cmd, 0, stdout="m1: killed\nm2: survived\n", stderr="")
+
+    assert (
+        run_mutmut_gate(
+            repo,
+            package_dir="apps/api",
+            only_mutate=["src/orcia_api/mod_a.py"],
+            test_paths=["tests/unit/test_a.py"],
+            baseline_survivors=baseline_path,
+            write_survivors=survivor_out,
+            run_cmd_fn=fake_subset_run,
+        )
+        == 0
+    )
+    assert json.loads(survivor_out.read_text(encoding="utf-8"))["survivors"] == ["m2"]
+
+    def fake_regression_run(cmd: list[str], _cwd: Path) -> subprocess.CompletedProcess[str]:
+        if cmd[1] == "run":
+            return subprocess.CompletedProcess(cmd, 0, stdout="", stderr="")
+        return subprocess.CompletedProcess(
+            cmd,
+            0,
+            stdout="m1: killed\nm2: survived\nm3: survived\nm4: survived\n",
+            stderr="",
+        )
+
+    rc_fail = run_mutmut_gate(
+        repo,
+        package_dir="apps/api",
+        only_mutate=["src/orcia_api/mod_a.py"],
+        test_paths=["tests/unit/test_a.py"],
+        baseline_survivors=baseline_path,
+        run_cmd_fn=fake_regression_run,
+    )
+    out = capsys.readouterr().out
+    assert rc_fail == 1
+    assert "new surviving mutants > 0 (1): m4" in out
+
+
+def test_run_mutmut_gate_rejects_missing_or_invalid_baseline_and_wires_cli(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repo = _init_fake_repo(tmp_path)
+    missing = repo / "missing.json"
+    assert run_mutmut_gate(repo, package_dir="apps/api", baseline_survivors=missing) == 1
+    assert "baseline survivors file not found" in capsys.readouterr().out
+
+    bad_json = repo / "bad.json"
+    bad_json.write_text("{not-json", encoding="utf-8")
+    assert run_mutmut_gate(repo, package_dir="apps/api", baseline_survivors=bad_json) == 1
+    assert "invalid baseline survivors JSON" in capsys.readouterr().out
+
+    bad_schema = repo / "bad_schema.json"
+    bad_schema.write_text('{"survivors": "not-a-list"}', encoding="utf-8")
+    assert run_mutmut_gate(repo, package_dir="apps/api", baseline_survivors=bad_schema) == 1
+    assert "invalid baseline survivors schema" in capsys.readouterr().out
+
+    captured: dict[str, object] = {}
+
+    def fake_gate(repo_root: Path, **kwargs: object) -> int:
+        captured["repo_root"] = repo_root
+        captured.update(kwargs)
+        return 0
+
+    monkeypatch.setattr(mutmut_gate, "resolve_repo_root", lambda: repo)
+    monkeypatch.setattr(mutmut_gate, "run_mutmut_gate", fake_gate)
+    rc = main(
+        [
+            "--package",
+            "packages/orcia-core",
+            "--only-mutate",
+            "src/orcia_core/a.py",
+            "--only-mutate",
+            "src/orcia_core/b.py",
+            "--test-path",
+            "tests/unit/test_a.py",
+            "--write-survivors",
+            "out.json",
+            "--baseline-survivors",
+            "base.json",
+        ]
+    )
+    assert rc == 0
+    assert captured["package_dir"] == "packages/orcia-core"
+    assert captured["only_mutate"] == ["src/orcia_core/a.py", "src/orcia_core/b.py"]
+    assert captured["test_paths"] == ["tests/unit/test_a.py"]
+    assert captured["write_survivors"] == Path("out.json")
+    assert captured["baseline_survivors"] == Path("base.json")
+
+
+def _never_run(cmd: list[str], _cwd: Path) -> subprocess.CompletedProcess[str]:
+    raise AssertionError(f"mutmut should not execute: {cmd}")
+
+
+def test_run_mutmut_gate_rejects_invalid_test_paths_and_incomplete_scope(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repo = _init_fake_repo(tmp_path)
+    cases: list[tuple[list[str] | None, list[str] | None, str]] = [
+        (["src/orcia_api/mod_a.py"], [""], "invalid test_path"),
+        (["src/orcia_api/mod_a.py"], ["  "], "invalid test_path"),
+        (["src/orcia_api/mod_a.py"], ["tests/unit/nonexistent.py"], "invalid test_path"),
+        (["src/orcia_api/mod_a.py"], None, "missing mutmut scope"),
+        (None, ["tests/unit/test_a.py"], "missing mutmut scope"),
+    ]
+    for only_mutate, test_paths, expected in cases:
+        rc = run_mutmut_gate(
+            repo,
+            package_dir="apps/api",
+            only_mutate=only_mutate,
+            test_paths=test_paths,
+            run_cmd_fn=_never_run,
+        )
+        assert rc == 1
+        assert expected in capsys.readouterr().out
+
+
+def test_run_mutmut_gate_rejects_mismatched_baseline_metadata(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    repo = _init_fake_repo(tmp_path)
+    cases = [
+        ("apps/worker", ["src/orcia_api/mod_a.py"], "package mismatch"),
+        ("apps/api", ["src/orcia_api/other.py"], "only_mutate mismatch"),
+    ]
+    for idx, (pkg, om, expected) in enumerate(cases):
+        baseline = repo / f"bad_{idx}.json"
+        baseline.write_text(
+            json.dumps({"package": pkg, "only_mutate": om, "survivors": []}),
+            encoding="utf-8",
+        )
+        rc = run_mutmut_gate(
+            repo,
+            package_dir="apps/api",
+            only_mutate=["src/orcia_api/mod_a.py"],
+            test_paths=["tests/unit/test_a.py"],
+            baseline_survivors=baseline,
+            run_cmd_fn=_never_run,
+        )
+        assert rc == 1
+        assert expected in capsys.readouterr().out
