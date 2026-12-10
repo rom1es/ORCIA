@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 319,
+    "techLeadReportsCount": 320,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -570,6 +570,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-10-story-story-guardrails-search-and-scope-archive-exclusions-guardrails-search-and-scope-archive-exclusions-tech-lead-report.md",
       "domain": "Tooling & Guardrails (chore)",
       "summary": "Exclude cold archive directories across diff staging, repository search, transcript R-READ-02 telemetry, scout packs, and story preflight scope checks."
+    },
+    {
+      "date": "2026-12-10",
+      "phaseOrStory": "4",
+      "reportFile": "2026-12-10-story-4-tlr-archive-split-orc-01-and-orc-02-reconciliation-and-showcase-tech-lead-report.md",
+      "domain": "TLR Archive Split, ORC-01/02 Reconciliation & Showcase Sync (chore)",
+      "summary": "Reconcile ORC-01 and ORC-02 TLR status to done, move 303 pre-v7 TLRs (< 2026-12-05) into tech-lead-reports/archive-v6/, and maintain dual TLR indices merged in sync_site_catalog.py."
     },
     {
       "date": "2026-12-10",
