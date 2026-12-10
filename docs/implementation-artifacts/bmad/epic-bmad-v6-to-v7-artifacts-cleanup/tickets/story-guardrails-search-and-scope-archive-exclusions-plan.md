@@ -3,7 +3,7 @@ title: 'Guardrails, Search, and Scope Archive Exclusions'
 type: chore
 ticket: '1'
 created: '2026-12-10'
-status: built
+status: done
 baseline_revision: '21a2aa50e8031ca20863d043308f1c168f9b078b'  # pragma: allowlist secret
 route: full
 route_source: pinned
