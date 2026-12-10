@@ -1,0 +1,214 @@
+# AD-17 Test Strategy Evolution — Ordered Story Breakdown
+next_id = 10
+
+[[entry]]
+id = 1
+type = "story"
+title = "AD17-01: Refine AD-17 strategy precision, proportional consolidation, and governance companion docs"
+description = "Update docs/testing-strategy.md and sync AGENTS.md, TECH-LEAD-REPORT-TEMPLATE.md, playbooks, and _bmad/custom/rules.toml with Complete (N:N) traceability, F5 state classes, expanded L5 triggers, proportional §5.1 consolidation, and receipt semantics."
+verify = ".venv/bin/python scripts/check_agent_rules.py, .venv/bin/python scripts/check_implementation_docs.py, and pnpm site:check exit 0 with AGENTS.md <= 4,096 B and zero stale Bijective or OPT-12/13 refs."
+covers = ["REQ-01", "REQ-02", "REQ-03", "REQ-04"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-5"]
+context = [
+  "docs/testing-strategy.md",
+  "docs/agent-playbooks/GOVERNANCE-SSOT.md",
+  "docs/agent-playbooks/layers/backend.md",
+  "docs/agent-playbooks/layers/frontend.md",
+  "docs/implementation-artifacts/TECH-LEAD-REPORT-TEMPLATE.md",
+  "AGENTS.md",
+  "_bmad/custom/rules.toml",
+]
+after = []
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "AD17-02: Expose Pydantic schema validator coverage, enforce absolute per-module floor, and add narrow no-throw marker"
+description = "Replace blanket apps/api/src/orcia_api/schemas/* coverage omission so validators and helpers are measured, enforce a >= 70% absolute per-module floor plus expanded Tier-1 specs in tier1_risk.py, and add a narrow reasoned @pytest.mark.no_throw_invariant marker in lint_tests.py."
+verify = ".venv/bin/python scripts/lint_tests.py, .venv/bin/python -m scripts.agent_check_lib.coverage_gate --help, and unit tests in tests/unit/tooling/ pass with schema validators included in coverage XML."
+covers = ["REQ-05", "REQ-06", "REQ-07"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-4"]
+context = [
+  "pyproject.toml",
+  "scripts/agent_check_lib/tier1_risk.py",
+  "scripts/agent_check_lib/coverage_gate.py",
+  "scripts/lint_tests.py",
+  "scripts/lint_tests_lib/anti_padding.py",
+  "tests/unit/tooling/test_stage3_coverage_and_impact_recall.py",
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "AD17-03: Build L2 distributed concurrency, crash-before-ack, and event-ordering resilience suite"
+description = "Register the resilience pytest marker on L2 SharedIntegrationTopology and implement real multi-worker PG18/Redis contention (FOR UPDATE SKIP LOCKED, SET NX), crash-after-side-effect-before-ack DBOS idempotency, and out-of-order/duplicate event delivery verification."
+verify = ".venv/bin/pytest tests/integration -m resilience -k 'concurrency or crash_before_ack or event_order' --no-cov -q passes against SharedIntegrationTopology with zero duplicate side effects."
+covers = ["REQ-08", "REQ-09", "REQ-13"]
+okrs = ["OKR-2"]
+invariants = ["INV-2", "INV-4"]
+context = [
+  "pyproject.toml",
+  "tests/conftest.py",
+  "tests/integration/_shared_topology_fixture.py",
+  "tests/integration/test_story_3_2c_outbox_postgres18.py",
+  "apps/worker/src/orcia_worker/outbox_relay.py",
+  "apps/worker/src/orcia_worker/dbos_workflow_runner.py",
+]
+after = [1]
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "AD17-04: Build L2 SSE reconnection, transient PG18/Redis degradation, and LLM timeout resilience suite"
+description = "Extend the L2 resilience suite to verify SSE drop and cursor-based reconnection recovery, controlled degradation during transient Redis/PG18 unavailability, and LLM timeout plus late-response handling under SharedIntegrationTopology and CI budget."
+verify = ".venv/bin/pytest tests/integration -m resilience --no-cov -q passes and CI python-integration-pg18 runtime remains <= 12 minutes."
+covers = ["REQ-10", "REQ-13"]
+okrs = ["OKR-2"]
+invariants = ["INV-2", "INV-4", "INV-5"]
+context = [
+  "tests/integration/_shared_topology_fixture.py",
+  "tests/integration/api/test_story_26_3_redis_multi_worker_turns_postgres18.py",
+  "tests/integration/api/test_story_26_10_multi_worker_sse_stop_recovery_postgres18.py",
+  "packages/orcia-core/src/orcia_core/agents/llm_adapter.py",
+  ".github/workflows/ci.yml",
+]
+after = [3]
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "AD17-05: Build canonical Agent Authorization, Tool Execution, Redaction, and Cross-Tenant Memory security matrix"
+description = "Create a canonical Agent Authorization and Tool Execution security matrix in tests/security/ covering runtime requester-delegation intersection, human-approval gates, confused-deputy privilege escalation, indirect prompt injection via tool outputs, trace/async-event secret/PII redaction, and cross-tenant agent memory isolation."
+verify = ".venv/bin/pytest tests/security/ -m security --no-cov -q and .venv/bin/python scripts/lint_tests.py pass with zero unit/security mirrors."
+covers = ["REQ-11", "REQ-12"]
+okrs = ["OKR-2"]
+invariants = ["INV-1", "INV-4"]
+context = [
+  "packages/orcia-core/src/orcia_core/agents/governed_tool_router.py",
+  "packages/orcia-core/src/orcia_core/agents/_assistant_tool_guards.py",
+  "packages/orcia-core/src/orcia_core/agents/_runtime_delegation.py",
+  "packages/orcia-core/src/orcia_core/permissions/broker.py",
+  "tests/security/test_story_26_10_assistant_security_redteam.py",
+  "tests/security/test_story_26_1_assistant_security_hardening.py",
+  "tests/evals/test_assistant_tool_output_injection.py",
+]
+after = [2]
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "AD17-06: Split L4a/L4b evals and wire budget-capped live model evaluation harness in Nightly CI"
+description = "Split L4 into $0 PR deterministic L4a (eval) and scheduled/manual budget-capped L4b (eval_live), implementing live groundedness, phantom/cross-tenant citation, indirect prompt-injection resistance, and cross-version model drift comparisons in nightly-quality.yml."
+verify = "PR CI runs tests/evals -m 'eval and not eval_live' at $0 cost while Nightly/dispatch eval_live enforces a strict spend cap and outputs version-tagged drift JSON."
+covers = ["REQ-14", "REQ-15", "REQ-16"]
+okrs = ["OKR-3"]
+invariants = ["INV-4", "INV-5"]
+context = [
+  "pyproject.toml",
+  "tests/conftest.py",
+  "packages/orcia-core/src/orcia_core/agents/llm_adapter.py",
+  "tests/evals/test_assistant_tool_output_injection.py",
+  "tests/evals/golden/assistant_tool_output_injection.jsonl",
+  ".github/workflows/ci.yml",
+  ".github/workflows/nightly-quality.yml",
+]
+after = [1, 5]
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 7
+type = "story"
+title = "AD17-07: Upgrade @pytest.mark.perf to >= 100-sample warm benchmarks with dispersion stats and per-operation SLOs"
+description = "Replace 20-sample prompt-only perf checks with a statistical benchmark helper requiring explicit warm-up, >= 100 samples, p50/p95/p99/IQR/stddev metrics, tracked baseline comparison, and per-operation SLOs across critical SQL, HTTP endpoint, and orchestration step paths in Nightly CI."
+verify = ".venv/bin/pytest tests/integration -m perf --no-cov -q records >= 100 warm samples per SLO with dispersion metrics and passes baseline regression checks."
+covers = ["REQ-17", "REQ-18"]
+okrs = ["OKR-3"]
+invariants = ["INV-2", "INV-4"]
+context = [
+  "tests/integration/api/test_assistant_prompt_assembly_perf_postgres18.py",
+  "tests/integration/api/test_story_26_5_real_context_and_history_postgres18.py",
+  "tests/integration/_shared_topology_fixture.py",
+  ".github/workflows/nightly-quality.yml",
+]
+after = [1, 3]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 8
+type = "story"
+title = "AD17-08: Harden agent_check runner meta-tests for critical impact, receipt invalidation, fail-closed errors, and mutants"
+description = "Expand tests/unit/tooling/ with end-to-end sentinel verification covering critical Tier-1 impact selection, code/dependency/config/ORCIA_* receipt invalidation, fail-closed missing/corrupt coverage XML exits, and synthetic surviving mutant detection."
+verify = ".venv/bin/pytest tests/unit/tooling/ --no-cov -q passes with deterministic sentinel assertions covering impact recall, all 4 receipt axes, fail-closed XML errors, and synthetic mutant rejection."
+covers = ["REQ-19", "REQ-20"]
+okrs = ["OKR-4"]
+invariants = ["INV-1"]
+context = [
+  "scripts/agent_check.py",
+  "scripts/agent_check_lib/receipts.py",
+  "scripts/agent_check_lib/coverage_gate.py",
+  "scripts/agent_check_lib/stages.py",
+  "scripts/run_mutmut_gate.py",
+  "tests/unit/tooling/test_agent_check_receipts_and_bounce.py",
+  "tests/unit/tooling/test_stage3_coverage_and_impact_recall.py",
+  "tests/unit/tooling/test_mutmut_gate.py",
+]
+after = [2]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 9
+type = "story"
+title = "AD17-09: Formalize flaky test quarantine protocol, test data strategy, and Tier-1 surviving mutant triage"
+description = "Preserve zero Playwright CI retries while adding Nightly flake detection, a lint-enforced time-boxed quarantine registry with owner/ticket/expiry, Test Data Strategy documentation in AD-17, and per-module surviving mutant triage in Nightly mutmut reporting."
+verify = ".venv/bin/python scripts/lint_tests.py rejects expired/unowned quarantines, nightly-quality.yml & e2e.yml emit reliability and per-module mutant triage reports, and AD-17 documents the Test Data Strategy."
+covers = ["REQ-21", "REQ-22", "REQ-23", "REQ-24"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-3", "INV-4"]
+context = [
+  "apps/web/playwright.config.ts",
+  ".github/workflows/e2e.yml",
+  ".github/workflows/nightly-quality.yml",
+  "scripts/lint_tests.py",
+  "scripts/lint_tests_ratchet.json",
+  "scripts/agent_check_lib/mutmut_gate.py",
+  "scripts/agent_check_lib/_mutmut_ephemeral.py",
+  "docs/testing-strategy.md",
+]
+after = [1, 5, 8]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+done_checkpoint = true
