@@ -1,0 +1,95 @@
+# BMAD v6 to v7.2 Artifacts Cleanup & Architecture Relocation — Ordered Story Breakdown
+
+[[entry]]
+id = 1
+type = "story"
+title = "Guardrails, Search, and Scope Archive Exclusions"
+description = "Exclude cold archive directories across diff staging, repository search, transcript R-READ-02 telemetry, scout packs, and story preflight scope checks."
+verify = "Unit tests confirm stage-diff, agent_search.py, token_parser.py, scout_pack.py, and preflight_story_scope.py deterministically ignore archive-v6/ and bmad/archive/ paths."
+covers = ["REQ-01", "REQ-02", "REQ-03"]
+okrs = ["OKR-1", "OKR-3"]
+invariants = ["INV-1", "INV-4"]
+context = [
+  "_bmad/custom/eng-guardrails.toml",
+  ".rgignore",
+  "scripts/agent_check_lib/token_parser.py",
+  "scripts/scout_pack.py",
+  "scripts/preflight_story_scope.py",
+]
+after = []
+hitl = false
+risk = "low"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Architecture Relocation to docs/architecture and Active Path Rewrite"
+description = "Relocate living architecture spine, architecture doc, FAQ, and ADRs into docs/architecture/, archive the 2026-10-27 validation report, and rewrite every active consumer reference."
+verify = "lint_spine.py --workspace docs/architecture exits 0 with 0 findings, agent_search.py returns 0 active architecture-ORCIA-2026-10-24 hits, and Process 6 FAQ resolution plus site:check pass."
+covers = ["REQ-04", "REQ-05", "REQ-06"]
+okrs = ["OKR-2", "OKR-3"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4"]
+context = [
+  "docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24/ARCHITECTURE-SPINE.md",
+  ".github/workflows/ci.yml",
+  ".pre-commit-config.yaml",
+  "scripts/agent_check_lib/gate_contracts.py",
+  "infra/scripts/sync_site_catalog.py",
+  "packages/orcia-core/src/orcia_core/orchestration/_help_orcia_docs_workflow.py",
+  "tests/unit/tooling/test_deterministic_gate_runner.py",
+  "AGENTS.md",
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "BMAD v6 Cold Archiving, Closed v7 Epics, and Companion Normalization"
+description = "Isolate closed v6 planning/implementation artifacts and sprint-status files into archive-v6/, archive both closed v7 epics into bmad/archive/, promote the hybrid agentic strategy doc, and normalize living companions."
+verify = "Zero closed v6 artifacts or sprint-status files remain in active trees, both closed v7 epics reside in bmad/archive/ with ORC-01..03 title fixed, DESIGN/EXPERIENCE are active, and all tooling/governance/site checks pass."
+covers = ["REQ-07", "REQ-08", "REQ-09", "REQ-10", "REQ-11"]
+okrs = ["OKR-1", "OKR-2", "OKR-3"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4"]
+context = [
+  "docs/implementation-artifacts/sprint-status.yaml",
+  "tests/unit/tooling/test_generate_capabilities_index.py",
+  "docs/implementation-artifacts/TECH-LEAD-REPORT-TEMPLATE.md",
+  "docs/planning-artifacts/ux-designs/ux-ORCIA-2026-10-24/DESIGN.md",
+  "docs/planning-artifacts/ux-designs/ux-ORCIA-2026-10-24/EXPERIENCE.md",
+  "docs/implementation-artifacts/bmad/backlog/tickets.toml",
+  "AGENTS.md",
+]
+after = [1, 2]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "TLR Archive Split, ORC-01 and ORC-02 Reconciliation, and Showcase Sync"
+description = "Reconcile ORC-01 and ORC-02 TLR status to done, move 303 pre-v7 TLRs (< 2026-12-05) into tech-lead-reports/archive-v6/, and maintain dual TLR indices merged in sync_site_catalog.py."
+verify = "ORC-01 and ORC-02 TLRs show status done, active README.md holds 13+ v7.2+ TLRs, archive-v6/README.md holds 303 pre-v7 TLRs, and check_implementation_docs.py, agent_check.py static, and pnpm site:check (316 reports) exit 0."
+covers = ["REQ-12", "REQ-13", "REQ-14"]
+okrs = ["OKR-1", "OKR-2", "OKR-3"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4"]
+context = [
+  "scripts/generate_tlr_index.py",
+  "scripts/check_implementation_docs.py",
+  "infra/scripts/sync_site_catalog.py",
+  "tests/unit/tooling/test_generate_tlr_index.py",
+  "tests/unit/test_site_catalog_sync.py",
+]
+after = [1, 2, 3]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+done_checkpoint = true
