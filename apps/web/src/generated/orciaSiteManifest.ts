@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 317,
+    "techLeadReportsCount": 318,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -564,6 +564,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-10",
+      "phaseOrStory": "AD17-02",
+      "reportFile": "2026-12-10-story-AD17-02-ad17-02-expose-pydantic-schema-validator-coverage-enforce-absolu-tech-lead-report.md",
+      "domain": "Coverage & Test Linting Governance",
+      "summary": "Replace blanket apps/api/src/orcia_api/schemas/* coverage omission so validators and helpers are measured, enforce a >= 70% absolute per-module floor plus expanded Tier-1 specs in tier1_risk.py, and…"
+    },
     {
       "date": "2026-12-10",
       "phaseOrStory": "AD17-01",
