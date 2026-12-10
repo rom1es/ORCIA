@@ -1,8 +1,8 @@
 # Rapport d'Implémentation Tech Lead : Audit Global des Champs de Saisie & Secrets (`@orcia/ui` / `apps/web`) et Parade Anti-LastPass / Gestionnaires de Mots de Passe (Hors `/login`)
 
-**Date** : 2026-11-05  
-**Périmètre** : `packages/ui` (`@orcia/ui`) & `apps/web` — Audit exhaustif des 35 composants contenant des formulaires (`<form>`), champs de saisie (`<input>`) et zones de texte (`<textarea>`), neutralisation de l'injection DOM LastPass / 1Password / Bitwarden / Dashlane hors mire de connexion (`/login`), et normalisation de l'affichage des familles de modèles IA (`family-a` / `family-b`)  
-**Auteurs** : Binôme **Sally** (`bmad-agent-ux-designer`, UX/UI Specialist) & **Winston** (`bmad-agent-architect`, System Architect & Tech Lead)  
+**Date** : 2026-11-05
+**Périmètre** : `packages/ui` (`@orcia/ui`) & `apps/web` — Audit exhaustif des 35 composants contenant des formulaires (`<form>`), champs de saisie (`<input>`) et zones de texte (`<textarea>`), neutralisation de l'injection DOM LastPass / 1Password / Bitwarden / Dashlane hors mire de connexion (`/login`), et normalisation de l'affichage des familles de modèles IA (`family-a` / `family-b`)
+**Auteurs** : Binôme **Sally** (`bmad-agent-ux-designer`, UX/UI Specialist) & **Winston** (`bmad-agent-architect`, System Architect & Tech Lead)
 **Statut** : 🟢 TERMINÉ & VÉRIFIÉ (`9/9` tâches Turbo `lint` / `typecheck` / `test` vertes, `0` finding `lint_spine.py`)
 
 ---
@@ -177,4 +177,3 @@ L'audit statique intégral de tous les fichiers `.tsx` du monorepo révèle **35
   - `.venv/bin/ruff check .` & `.venv/bin/ruff format --check .` : **`All checks passed! 518 files already formatted`**.
   - `.venv/bin/python .agent/skills/bmad-architecture/scripts/lint_spine.py` : **`{"ok": true, "total_findings": 0}`**.
   - `gitnexus_detect_changes` : **`risk_level: "none"`**, aucune rupture de contrat inter-modules.
-

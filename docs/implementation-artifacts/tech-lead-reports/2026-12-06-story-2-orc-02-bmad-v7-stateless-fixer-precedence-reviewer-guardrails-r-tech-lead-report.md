@@ -3,7 +3,7 @@ date: 2026-12-06
 story: "2"
 domain: "feature"
 summary: "Add ORCIA Precedence overriding step-04-review.md L87 and step-03-implement.md L31 to mandate stateless bmad-fixer-worker dispatch, align edge-case-hunter JSON output contract, constrain arch-orcia a…"
-status: built
+status: done
 route: dispatch
 baseline_commit: "d7c68e40905fd6003ab3659ab5abf096c5f1a2e2" # pragma: allowlist secret
 review_loop_iteration: 0

@@ -16,6 +16,7 @@ from __future__ import annotations
 import re
 import sys
 from pathlib import Path
+from typing import Any
 
 DOCS_DIR = (
     Path(__file__).resolve().parent.parent
@@ -40,6 +41,33 @@ MANDATORY_SECTIONS = [
 ]
 
 
+_NAME_PATTERN = re.compile(r"^[\w\-]+-tech-lead-report\.md$", re.UNICODE)
+
+
+def _validate_dir_reports(report_dir: Path, *, prefix: str = "") -> tuple[int, list[str]]:
+    """Validate TLR filenames and mandatory sections inside one non-recursive directory."""
+    files = [
+        f
+        for f in report_dir.glob("*.md")
+        if f.name not in ("README.md",) and not f.name.startswith("_")
+    ]
+    errors: list[str] = []
+    for file_path in sorted(files):
+        label = f"{prefix}{file_path.name}"
+        if not _NAME_PATTERN.match(file_path.name):
+            errors.append(
+                f"[{label}] Filename does not follow convention '<story-key>-tech-lead-report.md'"
+            )
+
+        content = file_path.read_text(encoding="utf-8")
+        for section_pattern in MANDATORY_SECTIONS:
+            if not section_pattern.search(content):
+                errors.append(
+                    f"[{label}] Missing mandatory section matching: {section_pattern.pattern}"
+                )
+    return len(files), errors
+
+
 def check_docs(
     docs_dir: Path = DOCS_DIR,
     *,
@@ -54,39 +82,30 @@ def check_docs(
         sys.path.insert(0, str(scripts_dir))
     import generate_tlr_index  # type: ignore[import-not-found]
 
-    errors: list[str] = []
+    archive_subdir = str(getattr(generate_tlr_index, "ARCHIVE_SUBDIR_NAME", "archive-v6"))
+    root_count, errors = _validate_dir_reports(docs_dir)
+    archive_dir = docs_dir / archive_subdir
+    archive_count = 0
+    if archive_dir.is_dir():
+        archive_count, archive_errors = _validate_dir_reports(
+            archive_dir, prefix=f"{archive_subdir}/"
+        )
+        errors.extend(archive_errors)
 
-    files = [
-        f
-        for f in docs_dir.glob("*.md")
-        if f.name not in ("README.md",) and not f.name.startswith("_")
-    ]
-
-    if not files:
+    total_files = root_count + archive_count
+    if total_files == 0:
         print("⚠️ No Tech Lead implementation reports found.")
         return 0
 
-    name_pattern = re.compile(r"^[\w\-]+-tech-lead-report\.md$", re.UNICODE)
-
-    for file_path in sorted(files):
-        if not name_pattern.match(file_path.name):
-            errors.append(
-                f"[{file_path.name}] Filename does not follow convention "
-                "'<story-key>-tech-lead-report.md'"
-            )
-
-        content = file_path.read_text(encoding="utf-8")
-        for section_pattern in MANDATORY_SECTIONS:
-            if not section_pattern.search(content):
-                errors.append(
-                    f"[{file_path.name}] Missing mandatory section matching: "
-                    f"{section_pattern.pattern}"
-                )
-
-    gen_kwargs = {"legacy_path": legacy_path} if legacy_path is not None else {}
+    gen_kwargs: dict[str, Any] = {"legacy_path": legacy_path} if legacy_path is not None else {}
     if generate_tlr_index.run(docs_dir, check=True, **gen_kwargs) != 0:
+        index_targets = (
+            f"{docs_dir / 'README.md'} or {archive_dir / 'README.md'}"
+            if archive_dir.is_dir()
+            else f"{docs_dir / 'README.md'}"
+        )
         errors.append(
-            "docs/implementation-artifacts/tech-lead-reports/README.md is out of sync "
+            f"{index_targets} is out of sync "
             "(run `.venv/bin/python scripts/generate_tlr_index.py` or `pnpm site:sync`)"
         )
 
@@ -97,7 +116,8 @@ def check_docs(
         return 1
 
     print(
-        f"✅ All {len(files)} Tech Lead report(s) comply with standards and README.md is in sync."
+        f"✅ All {total_files} Tech Lead report(s) ({root_count} active, {archive_count} archived) "
+        "comply with standards and README indices are in sync."
     )
     return 0
 

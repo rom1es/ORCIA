@@ -16,6 +16,7 @@ diff_excludes = [
   "apps/web/dist/**",
   "docs/implementation-artifacts/archive-v6/**",
   "docs/implementation-artifacts/bmad/archive/**",
+  "docs/implementation-artifacts/tech-lead-reports/archive-v6/**",
 ]
 barrel_hub_modules = [
   "orcia_kernel",

@@ -97,4 +97,3 @@
      - `design-system-look-and-feel-isolation.test.tsx` (`4/4` invariants d'or validés),
      - `orcia-showcase-site.test.tsx` (`2/2` tests d'étanchéité éditoriale et de navigation `/showcase` validés),
      - `i18n-and-shell.test.tsx` (`22/22` tests d'intégration shell et survie au `F5` validés).
-

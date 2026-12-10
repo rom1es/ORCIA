@@ -49,6 +49,14 @@ UI_INDEX_FILE = REPO_ROOT / "packages" / "ui" / "src" / "index.ts"
 PACKAGES_DIR = REPO_ROOT / "packages"
 MIGRATIONS_DIR = REPO_ROOT / "infra" / "migrations" / "versions"
 REPORTS_README = REPO_ROOT / "docs" / "implementation-artifacts" / "tech-lead-reports" / "README.md"
+ARCHIVE_REPORTS_README = (
+    REPO_ROOT
+    / "docs"
+    / "implementation-artifacts"
+    / "tech-lead-reports"
+    / "archive-v6"
+    / "README.md"
+)
 CAPABILITIES_INDEX_OUT = REPO_ROOT / "docs" / "product" / "capabilities-index.md"
 
 MANIFEST_TS_OUT = REPO_ROOT / "apps" / "web" / "src" / "generated" / "orciaSiteManifest.ts"
@@ -56,6 +64,7 @@ DOCS_HTML_OUT = REPO_ROOT / "docs" / "site-catalog" / "index.html"
 DIST_HTML_OUT = REPO_ROOT / "dist" / "orcia-site" / "index.html"
 
 __all__ = [
+    "ARCHIVE_REPORTS_README",
     "CAPABILITIES_INDEX_OUT",
     "DOCS_HTML_OUT",
     "DIST_HTML_OUT",
@@ -72,6 +81,7 @@ __all__ = [
     "_format_report_card_html",
     "build_manifest_data",
     "clean_markdown_inline",
+    "load_all_tech_lead_reports",
     "main",
     "parse_active_routes",
     "parse_architecture_spine",
@@ -85,6 +95,20 @@ __all__ = [
 ]
 
 
+def load_all_tech_lead_reports(
+    active_readme: Path = REPORTS_README,
+    archive_readme: Path = ARCHIVE_REPORTS_README,
+) -> list[dict[str, str]]:
+    """Merge archived and active TLR index rows, deduplicated by `reportFile`."""
+    by_file: dict[str, dict[str, str]] = {}
+    for readme_path in (archive_readme, active_readme):
+        if not readme_path.is_file():
+            continue
+        for row in parse_tech_lead_reports(readme_path):
+            by_file[row["reportFile"]] = row
+    return sorted(by_file.values(), key=lambda row: (row["date"], row["reportFile"]))
+
+
 def build_manifest_data() -> dict[str, Any]:
     """Assemble showcase manifest statistics and repository inventories."""
     decisions, stack_items = parse_architecture_spine(SPINE_PATH)
@@ -92,7 +116,7 @@ def build_manifest_data() -> dict[str, Any]:
     primitives = parse_ui_primitives(UI_INDEX_FILE)
     packs = parse_business_packs(PACKAGES_DIR)
     migrations = parse_migrations(MIGRATIONS_DIR)
-    reports = parse_tech_lead_reports(REPORTS_README)
+    reports = load_all_tech_lead_reports(REPORTS_README, ARCHIVE_REPORTS_README)
     latest_date = reports[-1]["date"] if reports else "2026-11-05"
 
     cap_data = load_registry()
@@ -165,7 +189,8 @@ def _run_check(expected_ts: str, expected_html: str, manifest: dict[str, Any]) -
 
     if generate_tlr_index.run(REPORTS_README.parent, check=True) != 0:
         errors.append(
-            f"Out-of-sync Tech Lead reports index: {REPORTS_README} (run `pnpm site:sync`)"
+            f"Out-of-sync Tech Lead reports index: {REPORTS_README} / {ARCHIVE_REPORTS_README} "
+            "(run `pnpm site:sync`)"
         )
     if generate_capabilities_index.run(check=True) != 0:
         errors.append(
