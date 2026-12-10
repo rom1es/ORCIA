@@ -42,14 +42,7 @@ from capabilities_registry import (  # noqa: E402
 )
 
 REPO_ROOT = _SCRIPTS_DIR.parents[1]
-SPINE_PATH = (
-    REPO_ROOT
-    / "docs"
-    / "planning-artifacts"
-    / "architecture"
-    / "architecture-ORCIA-2026-10-24"
-    / "ARCHITECTURE-SPINE.md"
-)
+SPINE_PATH = REPO_ROOT / "docs" / "architecture" / "ARCHITECTURE-SPINE.md"
 ROUTES_DIR = REPO_ROOT / "apps" / "web" / "src" / "routes"
 ROUTER_FILE = REPO_ROOT / "apps" / "web" / "src" / "router.tsx"
 UI_INDEX_FILE = REPO_ROOT / "packages" / "ui" / "src" / "index.ts"

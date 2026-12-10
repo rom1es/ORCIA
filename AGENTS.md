@@ -24,6 +24,6 @@ Hybrid TS (pnpm/Turborepo, Vite/TanStack Router, React, Tailwind) + Python (uv: 
 
 ## Where Things Are
 
-- Spine/ADRs: `docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24/{ARCHITECTURE-SPINE.md,adr/}`
+- Spine/ADRs: `docs/architecture/{ARCHITECTURE-SPINE.md,adr/}`
 - Epics/Caps: `docs/planning-artifacts/epics{.md,/}`, `docs/implementation-artifacts/sprint-status.yaml`, `docs/product/capabilities{-index.md,.yaml}`
 - Testing/Reset: `scripts/{agent_check.py,init_worktree.sh}`, `tests/README.md`, `pnpm db:reset` (`docs/testing-strategy.md`: human ref)

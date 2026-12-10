@@ -4,7 +4,7 @@ project: "ORCIA — Orchestration of Processes, Context, and Intelligent Agents"
 author: "Winston (System Architect — BMAD)"
 status: "final"
 date: "2026-11-06"
-architecture_ref: "docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24/architecture.md"
+architecture_ref: "docs/architecture/architecture.md"
 migration_ref: "infra/migrations/versions/0002_story_1_2_auth_org_workspaces_permissions.py"
 ---
 
@@ -27,7 +27,7 @@ Dans ORCIA, les **Entités de l'Organisation** et l'**Espace de Travail** sont m
 
 ---
 
-### 2. Les deux liens relationnels entre `Workspace` et `OrgUnit` ([`0002_story_1_2_auth_org_workspaces_permissions.py`](../../../../infra/migrations/versions/0002_story_1_2_auth_org_workspaces_permissions.py))
+### 2. Les deux liens relationnels entre `Workspace` et `OrgUnit` ([`0002_story_1_2_auth_org_workspaces_permissions.py`](../../infra/migrations/versions/0002_story_1_2_auth_org_workspaces_permissions.py))
 
 1. **A. Lien de Propriété / Rattachement de facturation principal (`owner_org_unit_id` : `N ➔ 1`)** :
    - Chaque `Workspace` (qu'il soit collectif `STANDARD`, isolé `CONFIDENTIAL_RESTRICTED` ou privé personnel `PRIVATE_USER`) appartient obligatoirement à une `OrgUnit` propriétaire (une Équipe `TEAM` ou une Direction `BU`) via `owner_org_unit_id UUID NOT NULL REFERENCES org_units(id) ON DELETE RESTRICT`.

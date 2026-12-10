@@ -62,7 +62,7 @@ verify = "Zero demo CTA/seed payloads in apps/web/src/features/gates; human_gate
 covers = ["CAP-032"]
 invariants = ["AD-11", "AD-14", "AD-21", "R-CORE-08", "R-CORE-10"]
 risk = "high"
-references = ["sprint-status — docs/implementation-artifacts/sprint-status.yaml (ACTION_ITEM-33.2)", "spine — docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24/ARCHITECTURE-SPINE.md", "capabilities — docs/product/capabilities-index.md (CAP-032)"]
+references = ["sprint-status — docs/implementation-artifacts/sprint-status.yaml (ACTION_ITEM-33.2)", "spine — docs/architecture/ARCHITECTURE-SPINE.md", "capabilities — docs/product/capabilities-index.md (CAP-032)"]
 notes = ["Phase 5B.1 Pilot (Full-Stack High Risk): 2-Lot Sequential Plan (Lot 1 Backend <=12 files; Lot 2a Frontend/Vitest <=12 files; Lot 2b Playwright E2E <=12 files)."]
 refine = false
 plan_checkpoint = true
