@@ -291,8 +291,16 @@ def test_token_parser_classifies_agent_check_subcommands_and_governance_scripts(
         ("docs/product/capabilities.yaml", 0, 1),
         ("apps/web/src/generated/x.ts", 1, 1),
         ("docs/implementation-artifacts/archive-v6/old.md", 0, 1),
+        ("docs/implementation-artifacts/archive-v6/sprint-status.yaml", 0, 1),
+        ("docs/implementation-artifacts/archive-v6/sprint-status-epics-01-32-archive.yaml", 0, 1),
         ("docs/implementation-artifacts/tech-lead-reports/archive-v6/old-tlr.md", 0, 1),
         ("docs/implementation-artifacts/archive-v60/doc.md", 0, 0),
+        (
+            "docs/implementation-artifacts/bmad/archive/epic-test-estate-optimization/epic-test-estate-optimization.md",
+            0,
+            1,
+        ),
+        ("docs/implementation-artifacts/bmad/backlog/tickets.toml", 0, 0),
     ],
 )
 def test_token_parser_counts_r_read_02_full_reads(

@@ -1,17 +1,17 @@
 ---
 name: ORCIA
 title: ORCIA — Interaction Design & Experience Specification (Direction C)
-status: draft
+status: active
 created: 2026-10-24
-updated: 2026-11-26
+updated: 2026-12-10
 sources:
-  - ../../product-brief.md
+  - ../../../implementation-artifacts/archive-v6/product-brief.md
   - ../../prds/prd-ORCIA-2026-10-24/prd.md
 ---
 
 # ORCIA — Experience Spine
 
-> Spécification comportementale et d'architecture de l'information d'ORCIA, appairée avec [`DESIGN.md`](file:///home/romain/Documents/Projects/ORCIA/docs/planning-artifacts/ux-designs/ux-ORCIA-2026-10-24/DESIGN.md) (Direction C Sobriété : Architecture 4 Zones inspirée de EXEMPLE & Portals). En cas de conflit avec une maquette exploratoire, `DESIGN.md` et `EXPERIENCE.md` font foi.
+> Spécification comportementale et d'architecture de l'information d'ORCIA, appairée avec [`DESIGN.md`](DESIGN.md) (Direction C Sobriété : Architecture 4 Zones inspirée de EXEMPLE & Portals). En cas de conflit avec une maquette exploratoire, `DESIGN.md` et `EXPERIENCE.md` font foi.
 
 ---
 
@@ -76,7 +76,7 @@ L'UX désigne le parcours, la fluidité et la logique de navigation du portail O
 > - **Pas de sélecteur de Pack Métier dans le pied de la Sidebar gauche** : Les Packs Métiers se gèrent dans `Administration › Packs Métiers` et au niveau de l'Espace.
 > - **Zéro texte NFR ou jargon d'architecture dans l'interface** : Aucune mention de latence (`< 500ms`, `0 ms`, `< 2 ms`), de taille en pixels (`340px`, `420px`) ou d'identifiant interne (`AD-*`, `UX-DR*`, `Couche 5`) ne doit apparaître dans les libellés visibles par l'utilisateur.
 
-→ Références visuelles promues : [`draft-ux-principes-et-architecture-2026-10-30.md`](file:///home/romain/Documents/Projects/ORCIA/docs/planning-artifacts/ux-designs/ux-ORCIA-2026-10-24/draft-ux-principes-et-architecture-2026-10-30.md), [`mockups/visual-explorations-2.html`](file:///home/romain/Documents/Projects/ORCIA/docs/planning-artifacts/ux-designs/ux-ORCIA-2026-10-24/mockups/visual-explorations-2.html) et étude comparative [`rework-from-exemple-2026-10-30.md`](file:///home/romain/Documents/Projects/ORCIA/docs/planning-artifacts/research/rework-from-exemple-2026-10-30.md).
+→ Références visuelles promues : [`mockups/visual-explorations-2.html`](mockups/visual-explorations-2.html) et étude comparative [`rework-from-exemple-2026-10-30.md`](../../../implementation-artifacts/archive-v6/research/rework-from-exemple-2026-10-30.md).
 
 ---
 

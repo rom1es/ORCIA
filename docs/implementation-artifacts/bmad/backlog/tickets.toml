@@ -5,7 +5,7 @@ title = "OBS-17.5-2: Split AiModelsMasterTable.tsx by extracting AiModelsCoverag
 description = "Extract the 4-tier cognitive coverage summary banner from apps/web/src/features/admin/ai-models/AiModelsMasterTable.tsx (currently 216 L; keep < 300 L) into AiModelsCoverageSummary.tsx while preserving all existing props, data-testid attributes, and bilingual FR/EN labels."
 verify = "Scoped L1b Vitest suite for ai-models passes with all existing props, data-testid, and FR/EN assertions intact; AiModelsMasterTable.tsx remains < 300 L; quick review passes."
 risk = "medium"
-references = ["sprint-status — docs/implementation-artifacts/sprint-status.yaml (OBS-17.5-2)", "source — apps/web/src/features/admin/ai-models/AiModelsMasterTable.tsx"]
+references = ["source — apps/web/src/features/admin/ai-models/AiModelsMasterTable.tsx"]
 notes = ["Phase 5B Pilot 1 (Standard): L1b scoped; quick review."]
 refine = false
 plan_checkpoint = true
@@ -17,7 +17,7 @@ title = "DEBT-RBAC-SPLIT-01: Modular split of hierarchical_rbac.py (< 350 L)"
 description = "Split packages/orcia-core/src/orcia_core/permissions/hierarchical_rbac.py (485 L > 400 L ceiling) below 350 L by extracting inheritance/delegation helpers and scope models into packages/orcia-core/src/orcia_core/permissions/_internal/ while preserving 100% public contracts and AD-19 hexagonal DAG."
 verify = "Scoped L1a + Security tests pass, lint-imports passes with 0 DAG violations, Tier-1 branch coverage >= 80% holds, hierarchical_rbac.py is < 350 L, and thorough review passes."
 risk = "high"
-references = ["sprint-status — docs/implementation-artifacts/sprint-status.yaml (DEBT-RBAC-SPLIT-01)", "source — packages/orcia-core/src/orcia_core/permissions/hierarchical_rbac.py"]
+references = ["source — packages/orcia-core/src/orcia_core/permissions/hierarchical_rbac.py"]
 notes = ["Phase 5B Pilot 2 (Tier-1): L1a + Security scoped; thorough review."]
 refine = false
 plan_checkpoint = true
@@ -30,7 +30,7 @@ title = "TEST-HYG-01: Purge SDLC vocabulary and simulated_* literals from orcia_
 description = "Purge domain vocabulary and simulated_* parameters from packages/orcia-core/src/orcia_core/orchestration/remote_test_bench_and_mcp_exposure.py (and flagged modules) or relocate them to the owning pack so test_ac_e2_* and test_ac_f2_* architecture tests turn green."
 verify = "Architecture tests test_ac_e2_* and test_ac_f2_* pass cleanly."
 risk = "medium"
-references = ["sprint-status — docs/implementation-artifacts/sprint-status.yaml (TEST-HYG-01)"]
+references = ["source — packages/orcia-core/src/orcia_core/orchestration/remote_test_bench_and_mcp_exposure.py"]
 refine = true
 
 [[entry]]
@@ -40,7 +40,7 @@ title = "DEBT-CONNECTORS-WORKFLOW-MERGE: Consolidate duplicate bounded_workflow_
 description = "Consolidate the duplicate bounded_workflow_v2.py exclusively into apps/worker/src/orcia_worker/workflows/bounded_workflow_v2.py and decouple orcia_connectors unit tests."
 verify = "Single canonical bounded_workflow_v2.py lives in apps/worker, lint-imports passes, and orcia_connectors and orcia_worker unit suites pass."
 risk = "medium"
-references = ["sprint-status — docs/implementation-artifacts/sprint-status.yaml (DEBT-CONNECTORS-WORKFLOW-MERGE)"]
+references = ["source — apps/worker/src/orcia_worker/workflows/bounded_workflow_v2.py"]
 refine = true
 
 [[entry]]
@@ -50,7 +50,7 @@ title = "ACTION_ITEM-23.4: Split platformSetupGovernanceActions.ts and shell_and
 description = "Split apps/web/src/components/platformSetupGovernanceActions.ts (502 L) and apps/web/src/i18n/locales/shell_and_search_labels.ts (628 L) below the 300-400 L ceiling without changing public contracts."
 verify = "Both files are <= 400 L, public exports remain unchanged, and frontend typecheck plus scoped Vitest pass."
 risk = "low"
-references = ["sprint-status — docs/implementation-artifacts/sprint-status.yaml (ACTION_ITEM-23.4)"]
+references = ["source — apps/web/src/components/platformSetupGovernanceActions.ts", "source — apps/web/src/i18n/locales/shell_and_search_labels.ts"]
 refine = true
 
 [[entry]]
@@ -62,7 +62,7 @@ verify = "Zero demo CTA/seed payloads in apps/web/src/features/gates; human_gate
 covers = ["CAP-032"]
 invariants = ["AD-11", "AD-14", "AD-21", "R-CORE-08", "R-CORE-10"]
 risk = "high"
-references = ["sprint-status — docs/implementation-artifacts/sprint-status.yaml (ACTION_ITEM-33.2)", "spine — docs/architecture/ARCHITECTURE-SPINE.md", "capabilities — docs/product/capabilities-index.md (CAP-032)"]
+references = ["spine — docs/architecture/ARCHITECTURE-SPINE.md", "capabilities — docs/product/capabilities-index.md (CAP-032)"]
 notes = ["Phase 5B.1 Pilot (Full-Stack High Risk): 2-Lot Sequential Plan (Lot 1 Backend <=12 files; Lot 2a Frontend/Vitest <=12 files; Lot 2b Playwright E2E <=12 files)."]
 refine = false
 plan_checkpoint = true

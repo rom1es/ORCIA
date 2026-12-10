@@ -30,10 +30,10 @@ TEST_CMD_RE = re.compile(
 )
 GEN_PATH_RE = re.compile(r"(?:^|/)(?:generated/|openapi\.json$|pnpm-lock\.yaml$|uv\.lock$)")
 R_READ_02_PATH_RE = re.compile(
-    r"(?:^|/)(?:generated/|archive-v6/|(?:apps/web|packages/[^/]+)/dist/|"
+    r"(?:^|/)(?:generated/|archive-v6/|bmad/archive/|(?:apps/web|packages/[^/]+)/dist/|"
     r"openapi\.json$|pnpm-lock\.yaml$|uv\.lock$|"
-    r"epics\.md$|architecture\.md$|docs/testing-strategy\.md$|"
-    r"tech-lead-reports/README\.md$|sprint-status-epics-01-32-archive\.yaml$|"
+    r"architecture\.md$|docs/testing-strategy\.md$|"
+    r"tech-lead-reports/README\.md$|"
     r"capabilities\.yaml$)"
 )
 KV_CLIFF_FRESH_MIN = 50_000
