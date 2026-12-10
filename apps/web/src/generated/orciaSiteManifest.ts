@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 318,
+    "techLeadReportsCount": 319,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -570,6 +570,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-10-story-story-guardrails-search-and-scope-archive-exclusions-guardrails-search-and-scope-archive-exclusions-tech-lead-report.md",
       "domain": "Tooling & Guardrails (chore)",
       "summary": "Exclude cold archive directories across diff staging, repository search, transcript R-READ-02 telemetry, scout packs, and story preflight scope checks."
+    },
+    {
+      "date": "2026-12-10",
+      "phaseOrStory": "3",
+      "reportFile": "2026-12-10-story-3-bmad-v6-cold-archiving-and-companion-normalization-tech-lead-report.md",
+      "domain": "BMAD v6 Cold Archiving, Closed v7 Epics & Companion Normalization (chore)",
+      "summary": "Archive closed BMAD v6 artifacts and sprint-status files into archive-v6/, promote docs/strategy/strategie-agentique-hybride.md, archive closed v7 epics into bmad/archive/, and normalize living UX/Sp…"
     },
     {
       "date": "2026-12-10",
