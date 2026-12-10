@@ -7,15 +7,15 @@ paradigm: 'Modular Monolith Hexagonal (Ports & Adapters) + Event-Checkpointed Du
 scope: 'ORCIA Platform MVP (FR-1..FR-30, UJ-1..UJ-12, UX Direction C + Enrichissements BMAD)'
 status: final
 created: '2026-10-24'
-updated: '2026-11-29'
+updated: '2026-12-10'
 binds: ['FR-1..FR-30']
 sources:
-  - 'docs/planning-artifacts/product-brief.md'
+  - 'docs/implementation-artifacts/archive-v6/product-brief.md'
   - 'docs/planning-artifacts/prds/prd-ORCIA-2026-10-24/prd.md'
   - 'docs/planning-artifacts/ux-designs/ux-ORCIA-2026-10-24/DESIGN.md'
   - 'docs/planning-artifacts/ux-designs/ux-ORCIA-2026-10-24/EXPERIENCE.md'
 companions:
-  - 'docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24/architecture.md'
+  - 'docs/architecture/architecture.md'
   - 'docs/planning-artifacts/visuals/orcia-blueprint.html'
 ---
 

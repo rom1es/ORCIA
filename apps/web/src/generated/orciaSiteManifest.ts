@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-08",
+  "lastSyncedDate": "2026-12-10",
   "stats": {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 142,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 316,
+    "techLeadReportsCount": 320,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -564,6 +564,34 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-10",
+      "phaseOrStory": "story-guardrails-search-and-scope-archive-exclusions",
+      "reportFile": "2026-12-10-story-story-guardrails-search-and-scope-archive-exclusions-guardrails-search-and-scope-archive-exclusions-tech-lead-report.md",
+      "domain": "Tooling & Guardrails (chore)",
+      "summary": "Exclude cold archive directories across diff staging, repository search, transcript R-READ-02 telemetry, scout packs, and story preflight scope checks."
+    },
+    {
+      "date": "2026-12-10",
+      "phaseOrStory": "4",
+      "reportFile": "2026-12-10-story-4-tlr-archive-split-orc-01-and-orc-02-reconciliation-and-showcase-tech-lead-report.md",
+      "domain": "TLR Archive Split, ORC-01/02 Reconciliation & Showcase Sync (chore)",
+      "summary": "Reconcile ORC-01 and ORC-02 TLR status to done, move 303 pre-v7 TLRs (< 2026-12-05) into tech-lead-reports/archive-v6/, and maintain dual TLR indices merged in sync_site_catalog.py."
+    },
+    {
+      "date": "2026-12-10",
+      "phaseOrStory": "3",
+      "reportFile": "2026-12-10-story-3-bmad-v6-cold-archiving-and-companion-normalization-tech-lead-report.md",
+      "domain": "BMAD v6 Cold Archiving, Closed v7 Epics & Companion Normalization (chore)",
+      "summary": "Archive closed BMAD v6 artifacts and sprint-status files into archive-v6/, promote docs/strategy/strategie-agentique-hybride.md, archive closed v7 epics into bmad/archive/, and normalize living UX/Sp…"
+    },
+    {
+      "date": "2026-12-10",
+      "phaseOrStory": "2",
+      "reportFile": "2026-12-10-story-2-architecture-relocation-tech-lead-report.md",
+      "domain": "Architecture & Governance (chore)",
+      "summary": "Relocate living architecture spine, architecture doc, FAQ, and ADRs into docs/architecture/, archive the 2026-10-27 validation report, and rewrite every active consumer reference."
+    },
     {
       "date": "2026-12-08",
       "phaseOrStory": "orc-03",

@@ -1,7 +1,7 @@
 # ORCIA — Registre des capacités fonctionnelles (source de vérité « ce qui est en place »)
 #
 # Rôle : répondre à « qu'est-ce qui est livré aujourd'hui ? ». Le PRD porte l'intention (FR),
-# epics.md / sprint-status.yaml portent la planification, les rapports Tech Lead portent l'historique.
+# docs/implementation-artifacts/bmad/ porte la planification, les rapports Tech Lead portent l'historique.
 # Ce fichier relie les trois aux surfaces réelles (route, routeur, UI, migration).
 #
 # Champs :

@@ -61,11 +61,7 @@ async def execute_orcia_documentation_workflow(
     root = repo_root or Path(__file__).resolve().parents[5]
     help_fr_files = sorted((root / "docs/help/fr").glob("*.md")) if root.exists() else []
     help_en_files = sorted((root / "docs/help/en").glob("*.md")) if root.exists() else []
-    faq_file = (
-        root
-        / "docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24"
-        / "faq-architecture-modele-metier.md"
-    )
+    faq_file = root / "docs/architecture/faq-architecture-modele-metier.md"
     if not faq_file.exists():
         faq_file = root / "docs/help/fr/spaces-sources.md"
     tl_reports_dir = root / "docs/implementation-artifacts/tech-lead-reports"

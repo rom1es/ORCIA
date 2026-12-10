@@ -13,7 +13,7 @@ review_source: pinned
 lenses_ran: [edge-case-hunter, verification-gap, arch-orcia]
 review_loop_iteration: 0
 context:
-  - docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24/ARCHITECTURE-SPINE.md
+  - docs/architecture/ARCHITECTURE-SPINE.md
   - docs/agent-playbooks/GOVERNANCE-SSOT.md
   - docs/agent-playbooks/layers/backend.md
   - docs/agent-playbooks/layers/frontend.md

@@ -137,4 +137,3 @@
   - **Invariant 4 (Primitives `DesignSystemControls` & Anti-LastPass)** : Vérifie le rendu, les classes `.orcia-ds-*`, l'ouverture de l'aide contextuelle `ⓘ`, la navigation par onglets `aria-selected` et les attributs `data-lpignore="true"` / `autoComplete="off"`.
 - **Couches 2 à 5 — Non-Régression Verticale & Survie au `F5`** :
   - Les `20` tests de `apps/web/src/__tests__/i18n-and-shell.test.tsx` (incluant la survie au `F5` `unmount() -> render()` et le câblage `@orcia/api-client`) passent à `100 %`.
-

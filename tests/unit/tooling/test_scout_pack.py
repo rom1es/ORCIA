@@ -300,3 +300,62 @@ def test_scout_pack_preserves_default_out_without_story(
     content = default_out.read_text(encoding="utf-8")
     assert "**Generated At (UTC)**" not in content
     assert "**Story ID**" not in content
+
+
+def test_scout_pack_filters_diff_excluded_archive_targets_and_keeps_prefix_collision(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo_root = Path(__file__).resolve().parents[3]
+    (tmp_path / "_bmad" / "custom").mkdir(parents=True)
+    (tmp_path / "_bmad" / "custom" / "eng-guardrails.toml").write_text(
+        (repo_root / "_bmad" / "custom" / "eng-guardrails.toml").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    for rel in (
+        "scripts/active_mod.py",
+        "docs/implementation-artifacts/archive-v60/keep.md",
+        "docs/implementation-artifacts/archive-v6/old.md",
+        "docs/implementation-artifacts/bmad/archive/ep.md",
+    ):
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("X = 1\n", encoding="utf-8")
+
+    story = tmp_path / "docs" / "story-1-plan.md"
+    story.write_text(
+        "---\nstory_id: s1\ntitle: Archive Guard\ncontext:\n"
+        "  - docs/implementation-artifacts/archive-v6/old.md\n"
+        "  - docs/implementation-artifacts/bmad/archive/ep.md\n"
+        "---\n## Target Files\n"
+        "- `scripts/active_mod.py`\n"
+        "- `docs/implementation-artifacts/archive-v60/keep.md`\n",
+        encoding="utf-8",
+    )
+
+    monkeypatch.setattr(scout_pack_mod, "resolve_repo_root", lambda _start: tmp_path)
+    rc = scout_pack_main(
+        [
+            "--story",
+            "docs/story-1-plan.md",
+            "--targets",
+            "docs/implementation-artifacts/archive-v6/extra.md",
+        ]
+    )
+    assert rc == 0
+    stdout = capsys.readouterr().out
+    assert "2 target(s)" in stdout
+    content = (tmp_path / ".agent_check" / "tmp" / "scout_pack-s1.md").read_text(encoding="utf-8")
+    assert "- **Targets**: `2`" in content
+    assert "- **Scope Ceiling**: `2/15`" in content
+    assert "`scripts/active_mod.py`" in content
+    assert "`docs/implementation-artifacts/archive-v60/keep.md`" in content
+    for excluded in ("archive-v6/old.md", "archive-v6/extra.md", "bmad/archive/ep.md"):
+        assert excluded not in content
+
+    direct = build_scout_pack(
+        tmp_path,
+        targets=["scripts/active_mod.py", "docs/implementation-artifacts/archive-v6/old.md"],
+        queries=[],
+    )
+    assert "- **Targets**: `1`" in direct
+    assert "archive-v6/old.md" not in direct

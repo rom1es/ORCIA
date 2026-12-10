@@ -14,7 +14,10 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from scripts.agent_check_lib.changes import normalize_rel_posix_path  # noqa: E402
-from scripts.agent_check_lib.guardrails_config import load_guardrails_config  # noqa: E402
+from scripts.agent_check_lib.guardrails_config import (  # noqa: E402
+    is_diff_excluded,
+    load_guardrails_config,
+)
 
 _KNOWN_PREFIXES = (
     "apps/",
@@ -156,24 +159,30 @@ def evaluate_story_scope(
     config_path: Path | None = None,
 ) -> dict[str, object]:
     """Validate spec path existence and scope ceiling, returning structured verdict dict."""
-    effective_max = (
-        max_files
-        if max_files is not None
-        else load_guardrails_config(repo_root, config_path=config_path).max_story_files
-    )
+    cfg = load_guardrails_config(repo_root, config_path=config_path)
+    effective_max = max_files if max_files is not None else cfg.max_story_files
     if not story_path.is_file():
         return _verdict(False, 0, [], f"Story file not found: {story_path}")
     spec_paths, required = extract_story_paths(story_path.read_text(encoding="utf-8"))
+    excludes = cfg.diff_excludes
+    spec_paths = {p for p in spec_paths if not is_diff_excluded(p, excludes)}
+    required = {p for p in required if not is_diff_excluded(p, excludes)}
     missing = sorted(p for p in required if not (repo_root / p).exists())
     merged = set(spec_paths)
     if impact_json is not None:
         if not impact_json.is_file():
             return _verdict(False, len(merged), missing, f"Impact JSON not found: {impact_json}")
         try:
-            merged.update(load_impact_json(impact_json))
+            merged.update(
+                p for p in load_impact_json(impact_json) if not is_diff_excluded(p, excludes)
+            )
         except (OSError, json.JSONDecodeError, ValueError) as exc:
             return _verdict(False, len(merged), missing, f"Invalid --impact-json: {exc}")
-    merged.update(norm for x in (impact_files or []) if (norm := normalize_rel_posix_path(x)))
+    merged.update(
+        norm
+        for x in (impact_files or [])
+        if (norm := normalize_rel_posix_path(x)) and not is_diff_excluded(norm, excludes)
+    )
 
     est, clean_reason = len(merged), reason.strip()
     if missing:

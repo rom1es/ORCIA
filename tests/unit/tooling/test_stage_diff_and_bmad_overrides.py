@@ -12,7 +12,7 @@ from typing import Any
 
 import pytest
 from scripts.agent_check import main as agent_check_main
-from scripts.agent_check_lib.guardrails_config import DEFAULT_DIFF_EXCLUDES
+from scripts.agent_check_lib.guardrails_config import DEFAULT_DIFF_EXCLUDES, load_guardrails_config
 from scripts.agent_check_lib.stage_diff import (
     PLANNING_ARTIFACT_EXCLUDES,
     build_exclude_pathspecs,
@@ -163,87 +163,87 @@ def test_stage_diff_custom_out_empty_untracked_and_invalid_base_fail_closed(
 def test_stage_diff_excludes_planning_artifacts_and_dot_paths_with_opt_out(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    assert {
+        "docs/implementation-artifacts/archive-v6/**",
+        "docs/implementation-artifacts/bmad/archive/**",
+    }.issubset(load_guardrails_config(REPO_ROOT).diff_excludes)
+
     repo, base_sha = _seed_stage_diff_repo(tmp_path)
     (repo / "_bmad" / "custom" / "eng-guardrails.toml").write_text(
-        'diff_excludes = ["uv.lock", "./.github/workflows/*.yml"]\n',
+        "diff_excludes = [\n"
+        '  "uv.lock", "./.github/workflows/*.yml",\n'
+        '  "docs/implementation-artifacts/archive-v6/**",\n'
+        '  "docs/implementation-artifacts/bmad/archive/**",\n'
+        "]\n",
         encoding="utf-8",
     )
-    tracked_plan = repo / "docs/implementation-artifacts/bmad/epic-x/tickets/s1-plan.md"
-    tracked_claims = repo / "docs/implementation-artifacts/bmad/epic-x/tickets/s1-claims.md"
-    tracked_tlr = repo / "docs/implementation-artifacts/tech-lead-reports/2026-12-06-tlr.md"
-    tracked_dot = repo / ".github/workflows/ci.yml"
-    for path, text in (
-        (tracked_plan, "# plan v1\n"),
-        (tracked_claims, "# claims v1\n"),
-        (tracked_tlr, "# tlr v1\n"),
-        (tracked_dot, "name: ci v1\n"),
-    ):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+    tracked_files = {
+        "docs/implementation-artifacts/bmad/epic-x/tickets/s1-plan.md": "# plan v1\n",
+        "docs/implementation-artifacts/bmad/epic-x/tickets/s1-claims.md": "# claims v1\n",
+        "docs/implementation-artifacts/tech-lead-reports/2026-12-06-tlr.md": "# tlr v1\n",
+        "docs/implementation-artifacts/archive-v6/old-v6.md": "# v6 v1\n",
+        "docs/implementation-artifacts/bmad/archive/old-ep.md": "# archive ep v1\n",
+        "docs/implementation-artifacts/archive-v60/keep.md": "# keep v1\n",
+        ".github/workflows/ci.yml": "name: ci v1\n",
+    }
+    for rel, text in tracked_files.items():
+        p = repo / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
     _git(repo, "add", ".")
-    _git(repo, "commit", "-q", "-m", "seed planning and dot files")
+    _git(repo, "commit", "-q", "-m", "seed planning, archive, and dot files")
 
-    tracked_plan.write_text("# plan v2\n", encoding="utf-8")
-    tracked_claims.write_text("# claims v2\n", encoding="utf-8")
-    tracked_tlr.write_text("# tlr v2\n", encoding="utf-8")
-    tracked_dot.write_text("name: ci v2\n", encoding="utf-8")
+    for rel, text in tracked_files.items():
+        (repo / rel).write_text(text.replace("v1", "v2"), encoding="utf-8")
 
-    untracked_plan = repo / "docs/implementation-artifacts/bmad/epic-x/tickets/s2-plan.md"
-    untracked_claims = repo / "docs/implementation-artifacts/bmad/epic-x/tickets/s2-claims.md"
-    untracked_tlr = repo / "docs/implementation-artifacts/tech-lead-reports/nested/new-tlr.md"
-    untracked_dot = repo / ".github/workflows/cd.yml"
-    for path, text in (
-        (untracked_plan, "# new plan\n"),
-        (untracked_claims, "# new claims\n"),
-        (untracked_tlr, "# new tlr\n"),
-        (untracked_dot, "name: cd\n"),
-    ):
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_text(text, encoding="utf-8")
+    untracked_files = {
+        "docs/implementation-artifacts/bmad/epic-x/tickets/s2-plan.md": "# new plan\n",
+        "docs/implementation-artifacts/bmad/epic-x/tickets/s2-claims.md": "# new claims\n",
+        "docs/implementation-artifacts/tech-lead-reports/nested/new-tlr.md": "# new tlr\n",
+        "docs/implementation-artifacts/archive-v6/new-v6.md": "# untracked v6\n",
+        "docs/implementation-artifacts/bmad/archive/new-ep.md": "# untracked ep\n",
+        ".github/workflows/cd.yml": "name: cd\n",
+    }
+    for rel, text in untracked_files.items():
+        p = repo / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text, encoding="utf-8")
 
     default_res = stage_filtered_diff(repo, base_rev=base_sha)
     default_diff = default_res.out_path.read_text(encoding="utf-8")
     assert "src/app.py" in default_diff
+    assert "archive-v60/keep.md" in default_diff
     assert set(PLANNING_ARTIFACT_EXCLUDES).issubset(default_res.excludes)
     assert not set(PLANNING_ARTIFACT_EXCLUDES).intersection(DEFAULT_DIFF_EXCLUDES)
-    for omitted in (
+    always_omitted = (
+        "old-v6.md",
+        "new-v6.md",
+        "old-ep.md",
+        "new-ep.md",
+        ".github/workflows/ci.yml",
+        ".github/workflows/cd.yml",
+    )
+    planning_omitted = (
         "s1-plan.md",
         "s2-plan.md",
         "s1-claims.md",
         "s2-claims.md",
         "2026-12-06-tlr.md",
         "new-tlr.md",
-        ".github/workflows/ci.yml",
-        ".github/workflows/cd.yml",
-    ):
+    )
+    for omitted in (*always_omitted, *planning_omitted):
         assert omitted not in default_diff
         assert all(omitted not in u for u in default_res.untracked_files)
 
     rc = agent_check_main(
-        [
-            "stage-diff",
-            "--root",
-            str(repo),
-            "--base",
-            base_sha,
-            "--include-planning-artifacts",
-        ]
+        ["stage-diff", "--root", str(repo), "--base", base_sha, "--include-planning-artifacts"]
     )
     assert rc == 0
-    opt_out_path = Path(capsys.readouterr().out.strip())
-    opt_out_diff = opt_out_path.read_text(encoding="utf-8")
-    for included in (
-        "src/app.py",
-        "s1-plan.md",
-        "s2-plan.md",
-        "s1-claims.md",
-        "s2-claims.md",
-        "2026-12-06-tlr.md",
-        "new-tlr.md",
-    ):
+    opt_out_diff = Path(capsys.readouterr().out.strip()).read_text(encoding="utf-8")
+    for included in ("src/app.py", "archive-v60/keep.md", *planning_omitted):
         assert included in opt_out_diff
-    assert ".github/workflows/ci.yml" not in opt_out_diff
-    assert ".github/workflows/cd.yml" not in opt_out_diff
+    for omitted in always_omitted:
+        assert omitted not in opt_out_diff
 
     dot_specs = build_exclude_pathspecs([".", "./."])
     assert ":(top,exclude)." not in dot_specs

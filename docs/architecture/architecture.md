@@ -4,7 +4,7 @@ project: "ORCIA — Orchestration of Processes, Context, and Intelligent Agents"
 author: "Winston (System Architect — BMAD)"
 status: "final"
 date: "2026-10-24"
-spine_ref: "docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24/ARCHITECTURE-SPINE.md"
+spine_ref: "docs/architecture/ARCHITECTURE-SPINE.md"
 prd_ref: "docs/planning-artifacts/prds/prd-ORCIA-2026-10-24/prd.md"
 ux_design_ref: "docs/planning-artifacts/ux-designs/ux-ORCIA-2026-10-24/DESIGN.md"
 ux_experience_ref: "docs/planning-artifacts/ux-designs/ux-ORCIA-2026-10-24/EXPERIENCE.md"
@@ -461,7 +461,7 @@ Pour éliminer le problème du démarrage à froid (*Cold-Start* au Jour 0) et e
 
 ## 7. Stratégie de Tests à 5 Couches & Couverture Unitaire de la Plateforme (`AD-17`)
 
-Dédupliquée : voir la source de vérité [`docs/testing-strategy.md`](../../../../docs/testing-strategy.md) et [`ARCHITECTURE-SPINE.md#ad-17--5-layer-tests--90-cov-adopted`](./ARCHITECTURE-SPINE.md).
+Dédupliquée : voir la source de vérité [`docs/testing-strategy.md`](../testing-strategy.md) et [`ARCHITECTURE-SPINE.md#ad-17--5-layer-tests--90-cov-adopted`](./ARCHITECTURE-SPINE.md).
 
 ---
 

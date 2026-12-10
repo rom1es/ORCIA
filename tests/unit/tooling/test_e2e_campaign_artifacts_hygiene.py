@@ -2,11 +2,10 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
-CAMPAIGNS_ROOT = REPO_ROOT / "docs" / "implementation-artifacts"
+CAMPAIGNS_ROOT = REPO_ROOT / "docs" / "implementation-artifacts" / "archive-v6"
 PURGED_CAMPAIGNS = (
     "e2e-campaign-epic-21",
     "e2e-campaign-epic-22",
@@ -31,14 +30,16 @@ def test_e2e_campaign_screenshots_and_manifests_are_purged() -> None:
     assert retained_reports == 16
 
 
-def test_obsolete_playwright_results_purged_and_epic24_preserved() -> None:
-    for folder in PURGED_CAMPAIGNS[:-1]:
+def test_obsolete_playwright_results_purged_across_archived_campaigns() -> None:
+    assert CAMPAIGNS_ROOT.is_dir(), f"Missing archive-v6 root: {CAMPAIGNS_ROOT}"
+    assert list(CAMPAIGNS_ROOT.rglob("playwright-results.json")) == [], (
+        "Unexpected playwright-results.json under archive-v6/"
+    )
+    live_artifacts_root = REPO_ROOT / "docs" / "implementation-artifacts"
+    for folder in PURGED_CAMPAIGNS:
         assert not (CAMPAIGNS_ROOT / folder / "playwright-results.json").exists(), (
             f"Unexpected playwright-results.json in {folder}"
         )
-
-    epic24_results = CAMPAIGNS_ROOT / "e2e-campaign-epic-24" / "playwright-results.json"
-    assert epic24_results.is_file(), f"Missing live playwright-results.json: {epic24_results}"
-    payload = json.loads(epic24_results.read_text(encoding="utf-8"))
-    assert isinstance(payload, dict)
-    assert isinstance(payload.get("suites"), list)
+        assert not (live_artifacts_root / folder).exists(), (
+            f"Archived campaign folder still present under live artifacts: {folder}"
+        )

@@ -141,4 +141,3 @@ Voici le dialogue d'analyse et de conception entre **🎨 Sally (`bmad-agent-ux-
   - Vérification qu'aucun badge anglais brut ni compteur cryptique (`PUBLISHED 0`, `DRAFT 0`, `TRASH 0`, `ACTIVE_RUNS`, `PAUSED_ARBITRATION`, `(0p / 0s)`, `e3b0c44298fc`) n'apparaît dans l'interface.
   - Vérification que les boutons `ⓘ` (`contextual-info-trigger-workflows-overview`, `contextual-info-trigger-workflows-instructions`, `contextual-info-trigger-workflows-deliverable-contract`) ouvrent la colonne d'aide contextuelle à droite (`four-zone-contextual-help-column`) et activent la section explicative correspondante (`data-active="true"`).
   - Vérification de la création d'un processus en saisissant uniquement son titre (*« Revue de contrat fournisseur »*) avec génération automatique de la clé (`revue-de-contrat-fournisseur`) et de la survie complète au rechargement `F5` (`unmount()` $\rightarrow$ `render()`).
-

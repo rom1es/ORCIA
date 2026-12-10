@@ -82,12 +82,7 @@ def test_english_dev_audit_excluded_from_impact_but_enforced_in_gate_runner(
     [
         (["docs/product/capabilities.yaml"], True),
         (["docs/product/capabilities-index.md"], True),
-        (
-            [
-                "docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24/ARCHITECTURE-SPINE.md"
-            ],
-            True,
-        ),
+        (["docs/architecture/ARCHITECTURE-SPINE.md"], True),
         (["apps/web/src/routes/dashboard.tsx"], True),
         (["apps/web/src/router.tsx"], True),
         (["apps/api/src/orcia_api/routers/auth.py"], True),
@@ -289,6 +284,10 @@ def test_passing_run_and_cli_gate_entrypoint(
 
 
 def test_pre_merge_closure_gates_and_lint_spine_fail_closed(tmp_path: Path) -> None:
+    assert SPINE_WORKSPACE_REL == "docs/architecture"
+    assert (
+        Path(__file__).resolve().parents[3] / SPINE_WORKSPACE_REL / "ARCHITECTURE-SPINE.md"
+    ).is_file()
     repo, env_info = _make_gate_repo(tmp_path)
     for rel in (
         SPINE_SCRIPT_REL,
