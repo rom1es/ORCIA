@@ -401,3 +401,80 @@ def test_fast_suite_app_ratchet_blocks_create_app_lazy_app_and_openapi(tmp_path:
     )
     rc_ok, ok_lines = run_ratchet(repo, ratchet, strict=False, diff_text="")
     assert rc_ok == 0, "\n".join(ok_lines)
+
+
+@pytest.mark.story("AD17-02")
+def test_no_throw_invariant_marker_allows_reasoned_cases_and_rejects_abuse(tmp_path: Path) -> None:
+    """REQ-07: Only reasoned idempotence/parser_acceptance tests bypass `[no-assertion]`."""
+    repo, ratchet = _init_mini_repo(tmp_path)
+    good_file = repo / "tests" / "unit" / "test_valid_no_throw.py"
+    good_file.write_text(
+        "import pytest\n\n"
+        '@pytest.mark.no_throw_invariant(reason="Repeated close", category="idempotence")\n'
+        "def test_idempotent_close() -> None:\n"
+        "    x = 1\n"
+        "    _ = x\n\n"
+        '@pytest.mark.no_throw_invariant(reason="DSL parses", category="parser_acceptance")\n'
+        "def test_parser_accepts() -> None:\n"
+        "    y = 2\n"
+        "    _ = y\n",
+        encoding="utf-8",
+    )
+    rc_ok, ok_lines = run_ratchet(repo, ratchet, strict=False, diff_text="")
+    assert rc_ok == 0, "\n".join(ok_lines)
+
+    # Unmarked zero-assertion test still fails [no-assertion]
+    unmarked = repo / "tests" / "unit" / "test_unmarked_no_assert.py"
+    unmarked.write_text("def test_missing_assert() -> None:\n    x = 1\n", encoding="utf-8")
+    rc_unmarked, unmarked_lines = run_ratchet(repo, ratchet, strict=False, diff_text="")
+    assert rc_unmarked == 1
+    assert any("[no-assertion]" in ln and "test_missing_assert" in ln for ln in unmarked_lines)
+    unmarked.unlink()
+
+    # Invalid no_throw_invariant usages fail both [no-throw-marker] and [no-assertion]
+    bad_file = repo / "tests" / "unit" / "test_invalid_no_throw.py"
+    bad_file.write_text(
+        "import pytest\n\n"
+        "@pytest.mark.no_throw_invariant\n"
+        "def test_bare_marker() -> None:\n"
+        "    pass\n\n"
+        '@pytest.mark.no_throw_invariant("positional", category="idempotence")\n'
+        "def test_positional_arg() -> None:\n"
+        "    pass\n\n"
+        '@pytest.mark.no_throw_invariant(reason="   ", category="idempotence")\n'
+        "def test_blank_reason() -> None:\n"
+        "    pass\n\n"
+        '@pytest.mark.no_throw_invariant(reason="Just checking", category="smoke")\n'
+        "def test_bad_category() -> None:\n"
+        "    pass\n",
+        encoding="utf-8",
+    )
+    rc_bad, bad_lines = run_ratchet(repo, ratchet, strict=False, diff_text="")
+    assert rc_bad == 1
+    joined_bad = "\n".join(bad_lines)
+    for fn_name in (
+        "test_bare_marker",
+        "test_positional_arg",
+        "test_blank_reason",
+        "test_bad_category",
+    ):
+        assert "[no-throw-marker]" in joined_bad
+        assert fn_name in joined_bad
+        assert (
+            f"[no-assertion] Python test lacks assertions: "
+            f"tests/unit/test_invalid_no_throw.py::{fn_name}" in joined_bad
+        )
+    bad_file.unlink()
+
+    # > 10 mocks ban remains enforced
+    over_mocked = repo / "tests" / "unit" / "test_over_mocked_check.py"
+    over_mocked.write_text(
+        "from unittest.mock import MagicMock\n\n"
+        "def test_too_many_mocks() -> None:\n"
+        + "".join(f"    m{i} = MagicMock()\n" for i in range(11))
+        + "    assert m0 is not None\n",
+        encoding="utf-8",
+    )
+    rc_mocks, mock_lines = run_ratchet(repo, ratchet, strict=False, diff_text="")
+    assert rc_mocks == 1
+    assert any("[over-mocked]" in ln and "test_too_many_mocks" in ln for ln in mock_lines)

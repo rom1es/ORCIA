@@ -10,6 +10,7 @@ from pathlib import Path
 from scripts.agent_check_lib.changes import normalize_rel_posix_path
 
 TIER1_TARGET_BRANCH_PERCENT = 80.0
+TIER1_ABSOLUTE_MODULE_FLOOR_PERCENT = 70.0
 TIER1_DEFAULT_ENFORCED_DOMAINS: frozenset[str] = frozenset(
     {"auth_iam", "destructive_isolation", "core_worker_packs_rag", "llm_safety"}
 )
@@ -57,6 +58,7 @@ TIER1_DOMAIN_SPECS: dict[str, tuple[str, ...]] = {
         "orcia_core/bootstrap/_internal/sql_auth_policy.py",
         "orcia_core/bootstrap/_internal/sql_iam_",
         "orcia_core/bootstrap/_internal/sql_org_iam_role_sync.py",
+        "orcia_core/permissions/broker.py",
     ),
     "destructive_isolation": (
         "orcia_api/routers/_workflows_delete_routes.py",
@@ -76,6 +78,8 @@ TIER1_DOMAIN_SPECS: dict[str, tuple[str, ...]] = {
         "orcia_core/workflows/_internal/sql_vsm_v2.py",
         "orcia_core/packs/_internal/_sql_pack_composer_scope.py",
         "orcia_worker/trigger_dispatcher_daemon.py",
+        "orcia_worker/outbox_relay.py",
+        "orcia_worker/dbos_workflow_runner.py",
         "orcia_api/dependencies/finops_and_triggers.py",
         "orcia_core/storage/claim_check.py",
     ),
@@ -85,6 +89,12 @@ TIER1_DOMAIN_SPECS: dict[str, tuple[str, ...]] = {
         "orcia_api/routers/_assistant_prompt_sanitization.py",
         "orcia_api/routers/_assistant_context_assembly.py",
         "orcia_core/orchestration/assistant_three_speed_steps.py",
+        "orcia_core/agents/governed_tool_router.py",
+        "orcia_core/agents/_assistant_tool_guards.py",
+        "orcia_core/agents/_assistant_tool_execution.py",
+        "orcia_core/agents/_assistant_tool_audit.py",
+        "orcia_core/agents/_assistant_tool_idempotency.py",
+        "orcia_core/agents/_assistant_tool_sanitization.py",
     ),
 }
 
@@ -124,13 +134,18 @@ def _resolve_module_floor(
     *,
     target_percent: float,
     ratchet_floors: dict[str, tuple[float, str]],
-) -> tuple[float, str | None]:
-    """Return `(required_branch_floor, ratchet_note)` for `filename`."""
+    absolute_module_floor: float = TIER1_ABSOLUTE_MODULE_FLOOR_PERCENT,
+) -> tuple[float, str | None, bool]:
+    """Return `(required_branch_floor, ratchet_note, clamped_by_abs_floor)` for `filename`."""
     normalized = filename.replace("\\", "/")
+    effective_abs_floor = min(absolute_module_floor, target_percent)
     for suffix, (floor_pct, note) in ratchet_floors.items():
         if normalized.endswith(suffix):
-            return min(floor_pct, target_percent), note
-    return target_percent, None
+            bounded = min(floor_pct, target_percent)
+            if bounded < effective_abs_floor:
+                return effective_abs_floor, note, True
+            return bounded, note, False
+    return target_percent, None, False
 
 
 def _is_touched_module(module_filename: str, touched_norm: frozenset[str]) -> bool:
@@ -142,6 +157,7 @@ def evaluate_tier1_coverage_xml(
     *,
     enforce_domains: frozenset[str] = frozenset(),
     target_percent: float = TIER1_TARGET_BRANCH_PERCENT,
+    absolute_module_floor: float = TIER1_ABSOLUTE_MODULE_FLOOR_PERCENT,
     ratchet_floors: dict[str, tuple[float, str]] | None = None,
     domain_specs: dict[str, tuple[str, ...]] | None = None,
     fail_on_missing: bool = False,
@@ -197,8 +213,10 @@ def evaluate_tier1_coverage_xml(
         else ""
     )
 
+    effective_abs_floor = min(absolute_module_floor, target_percent)
     lines: list[str] = [
         f"[tier1-coverage] target>={target_percent:.1f}% "
+        f"absolute_module_floor>={effective_abs_floor:.1f}% "
         f"(enforce={','.join(sorted(enforce_domains)) or 'none (report-only)'}{scope_note})"
     ]
     failed = False
@@ -212,26 +230,34 @@ def evaluate_tier1_coverage_xml(
         mean_branch = sum(m.branch_percent for m in modules) / len(modules)
         min_mod = min(modules, key=lambda m: m.branch_percent)
 
-        hard_failures: list[tuple[Tier1ModuleCoverage, float, str | None]] = []
+        hard_failures: list[tuple[Tier1ModuleCoverage, float, str | None, bool]] = []
         ratcheted_gaps: list[tuple[Tier1ModuleCoverage, float, str]] = []
         below_target_count = 0
+        below_abs_floor_count = 0
         for mod in modules:
-            req_floor, note = _resolve_module_floor(
+            req_floor, note, _ = _resolve_module_floor(
                 mod.filename,
                 target_percent=target_percent,
                 ratchet_floors=active_floors,
+                absolute_module_floor=effective_abs_floor,
             )
             if mod.branch_percent < target_percent:
                 below_target_count += 1
+            if mod.branch_percent < effective_abs_floor:
+                below_abs_floor_count += 1
             if enforced:
                 if touched_norm is not None and not _is_touched_module(mod.filename, touched_norm):
                     continue
                 if mod.branch_percent < req_floor:
-                    hard_failures.append((mod, req_floor, note))
+                    hard_failures.append(
+                        (mod, req_floor, note, mod.branch_percent < effective_abs_floor)
+                    )
                 elif note is not None and mod.branch_percent < target_percent:
                     ratcheted_gaps.append((mod, req_floor, note))
             elif mod.branch_percent < target_percent:
-                hard_failures.append((mod, target_percent, note))
+                hard_failures.append(
+                    (mod, target_percent, note, mod.branch_percent < effective_abs_floor)
+                )
 
         status = "PASS"
         if enforced and hard_failures:
@@ -244,15 +270,20 @@ def evaluate_tier1_coverage_xml(
             f"  - {domain} [{mode_tag}] {status}: modules={len(modules)}, "
             f"mean_branch={mean_branch:.1f}%, min_branch={min_mod.branch_percent:.1f}% "
             f"({min_mod.filename}), below_floor={len(hard_failures) if enforced else 0}, "
-            f"below_target={below_target_count}"
+            f"below_abs_floor={below_abs_floor_count}, below_target={below_target_count}"
         )
-        for mod, req_floor, note in hard_failures:
+        for mod, req_floor, note, below_abs in hard_failures:
             if enforced:
                 note_suffix = f" [{note}]" if note else ""
+                abs_suffix = (
+                    f" [below absolute per-module floor {effective_abs_floor:.1f}%]"
+                    if below_abs
+                    else ""
+                )
                 lines.append(
                     f"      * [FAIL]{note_suffix} {mod.filename}: "
                     f"branch={mod.branch_percent:.1f}% < floor={req_floor:.1f}% "
-                    f"(line={mod.line_percent:.1f}%)"
+                    f"(line={mod.line_percent:.1f}%){abs_suffix}"
                 )
             else:
                 lines.append(

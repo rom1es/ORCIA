@@ -268,6 +268,7 @@ markers = [
     "contract_fuzz: slow Schemathesis OpenAPI property fuzzing excluded from default fast runs",
     "story: story traceability tag for domain-named tests",
     "allow_local_socket: allow ephemeral loopback TCP sockets on non-infra ports in fast-suite tests",
+    "no_throw_invariant: narrow zero-assertion exemption requiring reason=... and category='idempotence'|'parser_acceptance'",
 ]
 
 [tool.coverage.run]
@@ -283,7 +284,7 @@ concurrency = ["greenlet", "thread"]
 omit = [
     "*/tests/*",
     "*/__pycache__/*",
-    "apps/api/src/orcia_api/schemas/*",
+    "apps/api/src/orcia_api/schemas/e2e_test_hooks.py",
     "apps/api/src/orcia_api/locales/*",
     "packages/orcia-core/src/orcia_core/**/*_locales.py",
     "*/*_error_catalog.py",

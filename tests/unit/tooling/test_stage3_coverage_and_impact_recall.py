@@ -12,11 +12,13 @@ from unittest.mock import patch
 import pytest
 from scripts.agent_check_lib.coverage_gate import (
     DIFF_COVER_MIN_PERCENT,
+    TIER1_ABSOLUTE_MODULE_FLOOR_PERCENT,
     TIER1_MODULE_RATCHET_FLOORS,
     TIER1_TARGET_BRANCH_PERCENT,
     TIER1_WAVE1_HARDENED_MODULES,
     cleanup_coverage_artifacts,
     evaluate_tier1_coverage_xml,
+    match_tier1_domain,
     prepare_coverage_env,
     run_combined_diff_cover,
 )
@@ -307,14 +309,14 @@ def test_coverage_gate_tier1_hard_enforcement_and_module_ratchet_floors(
     assert "core_worker_packs_rag [ENFORCE] PASS" in rep_clean
     assert "llm_safety [REPORT-ONLY] BELOW_TARGET" in rep_clean
 
-    # 3. Explicit `ratchet_floors` overrides enforce per-module floors and fail below floor.
-    explicit_ratchets = {mod_pt: (48.0, "pending-hardening"), mod_fld: (62.0, "post-33.3")}
+    # 3. Explicit `ratchet_floors` overrides enforce per-module floors (>= 70% abs floor).
+    explicit_ratchets = {mod_pt: (72.0, "pending-hardening"), mod_fld: (74.0, "post-33.3")}
     xml_pass = _write_xml(
         "pass.xml",
         [
             (mod_auth, 0.8, 1.0),
-            (mod_pt, 0.5, 1.0),
-            (mod_fld, 0.643, 0.911),
+            (mod_pt, 0.73, 1.0),
+            (mod_fld, 0.75, 0.911),
             ("orcia_core/storage/claim_check.py", 1.0, 1.0),
         ],
     )
@@ -326,13 +328,67 @@ def test_coverage_gate_tier1_hard_enforcement_and_module_ratchet_floors(
     assert f"[RATCHET:pending-hardening] {mod_pt}" in rep_pass
     assert f"[RATCHET:post-33.3] {mod_fld}" in rep_pass
 
-    xml_rf = _write_xml("ratchet_fail.xml", [(mod_auth, 0.800, 1.0), (mod_pt, 0.479, 0.95)])
+    xml_rf = _write_xml("ratchet_fail.xml", [(mod_auth, 0.800, 1.0), (mod_pt, 0.719, 0.95)])
     rc_rf, rep_rf = evaluate_tier1_coverage_xml(
         xml_rf, enforce_domains=enforced, ratchet_floors=explicit_ratchets
     )
     assert rc_rf == 1
     assert "auth_iam [ENFORCE] FAIL" in rep_rf
     assert f"[FAIL] [pending-hardening] {mod_pt}" in rep_rf
+
+
+@pytest.mark.story("AD17-02")
+def test_tier1_absolute_per_module_floor_blocks_domain_mean_masking_and_expands_specs(
+    tmp_path: Path,
+) -> None:
+    """REQ-06: 95% mean module cannot mask a 55% module; expanded agent/worker specs match."""
+    assert TIER1_ABSOLUTE_MODULE_FLOOR_PERCENT == 70.0
+
+    xml_path = tmp_path / "masking_guard.xml"
+    xml_path.write_text(
+        "<coverage><packages><package><classes>\n"
+        '<class filename="orcia_api/routers/auth.py" line-rate="0.98" branch-rate="0.95"/>\n'
+        '<class filename="orcia_core/permissions/broker.py" line-rate="0.70" branch-rate="0.55"/>\n'
+        "</classes></package></packages></coverage>\n",
+        encoding="utf-8",
+    )
+
+    rc_no_ratchet, rep_no_ratchet = evaluate_tier1_coverage_xml(
+        xml_path, enforce_domains=frozenset({"auth_iam"})
+    )
+    assert rc_no_ratchet == 1
+    assert "below absolute per-module floor 70.0%" in rep_no_ratchet
+    assert "orcia_core/permissions/broker.py" in rep_no_ratchet
+
+    # Even if a ratchet below 70.0% is passed, the 70.0% absolute per-module floor still blocks.
+    rc_low_ratchet, rep_low_ratchet = evaluate_tier1_coverage_xml(
+        xml_path,
+        enforce_domains=frozenset({"auth_iam"}),
+        ratchet_floors={"orcia_core/permissions/broker.py": (50.0, "too-low")},
+    )
+    assert rc_low_ratchet == 1
+    assert "below absolute per-module floor 70.0%" in rep_low_ratchet
+
+    assert match_tier1_domain("packages/orcia-core/src/orcia_core/permissions/broker.py") == (
+        "auth_iam"
+    )
+    assert match_tier1_domain("apps/worker/src/orcia_worker/outbox_relay.py") == (
+        "core_worker_packs_rag"
+    )
+    assert match_tier1_domain("apps/worker/src/orcia_worker/dbos_workflow_runner.py") == (
+        "core_worker_packs_rag"
+    )
+    for agent_mod in (
+        "governed_tool_router.py",
+        "_assistant_tool_guards.py",
+        "_assistant_tool_execution.py",
+        "_assistant_tool_audit.py",
+        "_assistant_tool_idempotency.py",
+        "_assistant_tool_sanitization.py",
+    ):
+        assert match_tier1_domain(f"packages/orcia-core/src/orcia_core/agents/{agent_mod}") == (
+            "llm_safety"
+        )
 
 
 def test_impact_bfs_traverses_non_apirouter_router_helpers_and_prunes_apirouter(

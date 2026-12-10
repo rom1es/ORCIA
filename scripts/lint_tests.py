@@ -24,6 +24,7 @@ from scripts.lint_tests_lib.anti_padding import (  # noqa: E402
     check_coverage_padding_entries,
     check_e2e_hygiene,
     check_e2e_untracked_skips,
+    check_invalid_no_throw_invariant_markers,
     check_no_assertion_tests,
     check_over_mocked_tests,
     check_tautological_mock_tests,
@@ -138,6 +139,9 @@ def run_ratchet(
 
     for entry in check_no_assertion_tests(repo_root, set(cfg["no_assertion_tests_allowlist"])):
         failures.append(f"[no-assertion] Python test lacks assertions: {entry}")
+
+    for entry in check_invalid_no_throw_invariant_markers(repo_root):
+        failures.append(f"[no-throw-marker] Invalid @pytest.mark.no_throw_invariant: {entry}")
 
     guardrails = load_guardrails_config(repo_root)
     for entry in check_over_mocked_tests(

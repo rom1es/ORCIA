@@ -16,6 +16,9 @@ from scripts.agent_check_lib.impact import select_impacted_targets
 from scripts.agent_check_lib.output import format_pass_line
 from scripts.agent_check_lib.runner_exec import CommandResult, emit_check_failure
 from scripts.agent_check_lib.tier1_risk import (
+    TIER1_ABSOLUTE_MODULE_FLOOR_PERCENT as TIER1_ABSOLUTE_MODULE_FLOOR_PERCENT,
+)
+from scripts.agent_check_lib.tier1_risk import (
     TIER1_DEFAULT_ENFORCED_DOMAINS as TIER1_DEFAULT_ENFORCED_DOMAINS,
 )
 from scripts.agent_check_lib.tier1_risk import (
@@ -273,6 +276,7 @@ def run_combined_diff_cover(
         xml_path,
         enforce_domains=TIER1_DEFAULT_ENFORCED_DOMAINS,
         target_percent=cfg.tier1_branch_min,
+        absolute_module_floor=TIER1_ABSOLUTE_MODULE_FLOOR_PERCENT,
         domain_specs=cfg.tier1_domain_specs,
         touched_files=(
             _resolve_branch_touched_files(root, base_rev=base_rev)
@@ -341,6 +345,14 @@ def main(argv: list[str] | None = None) -> int:
         default=None,
         help="Minimum branch coverage percent (default: from config or 80.0).",
     )
+    parser.add_argument(
+        "--absolute-module-floor",
+        type=float,
+        default=TIER1_ABSOLUTE_MODULE_FLOOR_PERCENT,
+        help=(
+            "Hard per-module branch coverage floor percent regardless of ratchets (default: 70.0)."
+        ),
+    )
     parser.add_argument("--config", type=Path, default=None, help="Optional guardrails TOML path.")
     parser.add_argument("--repo-root", type=Path, default=None, help="Optional repository root.")
     parser.add_argument("--fail-on-missing", action="store_true", help="Fail if XML is missing.")
@@ -375,6 +387,7 @@ def main(argv: list[str] | None = None) -> int:
         args.xml,
         enforce_domains=enforced,
         target_percent=cfg.tier1_branch_min if args.target is None else args.target,
+        absolute_module_floor=args.absolute_module_floor,
         domain_specs=cfg.tier1_domain_specs,
         fail_on_missing=bool(args.fail_on_missing),
         touched_files=touched,
