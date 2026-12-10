@@ -284,23 +284,29 @@ def test_token_parser_classifies_agent_check_subcommands_and_governance_scripts(
 
 
 @pytest.mark.parametrize(
-    ("read_path", "expect_gen"),
+    ("read_path", "expect_gen", "expect_r02"),
     [
-        ("apps/web/dist/index.js", 0),
-        ("packages/api-client/dist/index.js", 0),
-        ("docs/product/capabilities.yaml", 0),
-        ("apps/web/src/generated/x.ts", 1),
+        ("apps/web/dist/index.js", 0, 1),
+        ("packages/api-client/dist/index.js", 0, 1),
+        ("docs/product/capabilities.yaml", 0, 1),
+        ("apps/web/src/generated/x.ts", 1, 1),
+        ("docs/implementation-artifacts/archive-v6/old.md", 0, 1),
+        ("docs/implementation-artifacts/tech-lead-reports/archive-v6/old-tlr.md", 0, 1),
+        ("docs/implementation-artifacts/archive-v60/doc.md", 0, 0),
     ],
 )
 def test_token_parser_counts_r_read_02_full_reads(
-    tmp_path: Path, read_path: str, expect_gen: int
+    tmp_path: Path, read_path: str, expect_gen: int, expect_r02: int
 ) -> None:
     path = tmp_path / "conv" / "transcript.jsonl"
     call = [{"name": "read_file", "arguments": {"Path": read_path}}]
     _write_jsonl(path, [_planner("flash", 100, 0, 10, call)])
     stats = analyze_transcript(path)
-    assert stats.r_read_02_full_read_count == 1
+    assert stats.r_read_02_full_read_count == expect_r02
     assert stats.generated_full_read_count == expect_gen
+    bounded = [{"name": "read_file", "args": {"Path": read_path, "StartLine": 1, "EndLine": 10}}]
+    _write_jsonl(path, [_planner("flash", 100, 0, 10, bounded)])
+    assert analyze_transcript(path).r_read_02_full_read_count == 0
 
 
 @pytest.mark.parametrize(("header_tag", "query_story"), [("33-2b", "33.2b"), ("33.2b", "33-2b")])

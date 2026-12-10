@@ -30,7 +30,7 @@ TEST_CMD_RE = re.compile(
 )
 GEN_PATH_RE = re.compile(r"(?:^|/)(?:generated/|openapi\.json$|pnpm-lock\.yaml$|uv\.lock$)")
 R_READ_02_PATH_RE = re.compile(
-    r"(?:^|/)(?:generated/|(?:apps/web|packages/[^/]+)/dist/|"
+    r"(?:^|/)(?:generated/|archive-v6/|(?:apps/web|packages/[^/]+)/dist/|"
     r"openapi\.json$|pnpm-lock\.yaml$|uv\.lock$|"
     r"epics\.md$|architecture\.md$|docs/testing-strategy\.md$|"
     r"tech-lead-reports/README\.md$|sprint-status-epics-01-32-archive\.yaml$|"
