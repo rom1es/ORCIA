@@ -145,6 +145,36 @@ def test_site_check_fails_cleanly_on_missing_or_stale_index(
     missing_archive = reports_dir / "archive-v6" / "README.md"
     monkeypatch.setattr(module, "REPORTS_README", missing_readme)
     monkeypatch.setattr(module, "ARCHIVE_REPORTS_README", missing_archive)
+    monkeypatch.setattr(module, "MANIFEST_TS_OUT", tmp_path / "manifest.ts")
+    monkeypatch.setattr(module, "DOCS_HTML_OUT", tmp_path / "index.html")
+    monkeypatch.setattr(module, "run_registry_check", lambda: [])
+    monkeypatch.setattr(module, "load_registry", lambda: {})
+    monkeypatch.setattr(
+        module,
+        "capability_test_stats",
+        lambda *_a, **_kw: {
+            "with_tests": 1,
+            "live": 1,
+            "without_tests": [],
+            "e2eCoveredCapabilitiesCount": 1,
+            "liveFeaturesCount": 1,
+            "coveredUserJourneysCount": 1,
+            "userJourneysCount": 1,
+        },
+    )
 
-    assert module.main(["--check"]) == 1
-    assert "[site:check FAILED]" in capsys.readouterr().err
+    exit_code = module._run_check(
+        "ts",
+        "html",
+        {
+            "stats": {
+                "techLeadReportsCount": 0,
+                "activeRoutesCount": 0,
+                "uiPrimitivesCount": 0,
+            }
+        },
+    )
+    stderr = capsys.readouterr().err
+    assert exit_code == 1
+    assert "[site:check FAILED]" in stderr
+    assert "Out-of-sync Tech Lead reports index:" in stderr
