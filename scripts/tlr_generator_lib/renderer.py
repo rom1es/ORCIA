@@ -49,17 +49,24 @@ def derive_tlr_filename(*, date: str, story_ref: str, title: str, plan_stem: str
     """Derive canonical `{date}-story-{id}-{slug}-tech-lead-report.md` (or backlog) filename."""
     clean_stem = plan_stem.removesuffix("-plan")
     slug = _slugify(title or clean_stem)
+    ref_raw = story_ref.strip()
     is_story = bool(
-        re.fullmatch(r"\d+(?:[.\-]\d+)+", story_ref.strip())
-        or story_ref.strip().isdigit()
+        re.fullmatch(r"\d+(?:[.\-]\d+)+", ref_raw)
+        or ref_raw.isdigit()
         or clean_stem.startswith("story-")
+        or ref_raw.lower().startswith("story-")
     )
-    if is_story and story_ref.strip():
-        id_kebab = story_ref.strip().replace(".", "-")
-        prefix = f"story-{id_kebab}-"
-        if slug.startswith(prefix):
-            slug = slug.removeprefix(prefix) or "story"
-        name = f"{date}-story-{id_kebab}-{slug}-tech-lead-report.md"
+    if is_story and ref_raw:
+        id_raw = re.sub(r"^story(?:[-_\s]+|$)", "", ref_raw, flags=re.IGNORECASE)
+        id_kebab = _slugify(id_raw) if id_raw else "story"
+        for prefix in (f"story-{id_kebab}-", f"{id_kebab}-"):
+            if slug.startswith(prefix):
+                slug = slug.removeprefix(prefix)
+                break
+        if slug in {id_kebab, f"story-{id_kebab}"}:
+            name = f"{date}-story-{id_kebab}-tech-lead-report.md"
+        else:
+            name = f"{date}-story-{id_kebab}-{slug or 'story'}-tech-lead-report.md"
     else:
         name = f"{date}-{slug}-tech-lead-report.md"
     if not _FILENAME_RE.match(name):

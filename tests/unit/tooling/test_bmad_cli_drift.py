@@ -34,6 +34,7 @@ VALID_AGENT_CHECK_SUBCOMMANDS = frozenset(
         "search",
         "stage-diff",
         "fixer-guard",
+        "close-story",
     }
 )
 
@@ -173,6 +174,21 @@ def validate_cli_invocations(invocations: list[CliInvocation]) -> list[str]:
             ),
         ),
         ("agent_check.py", "gate", ("--profile", "--story-id", "--base-rev", "--skip-docs-site")),
+        (
+            "agent_check.py",
+            "close-story",
+            (
+                "--plan",
+                "--story",
+                "--domain",
+                "--conv",
+                "--transcripts-dir",
+                "--mutmut-results",
+                "--base-rev",
+                "--date",
+                "--root",
+            ),
+        ),
         ("scout_pack.py", None, ("--story", "--targets", "--query", "--out")),
         (
             "run_mutmut_gate.py",
@@ -267,7 +283,7 @@ def test_orc03_wave_b_contracts_in_bmad_tomls_and_ssot() -> None:
         "> 3",
         "> 25",
         "Checkpoint 1 artifact-write KV-cache hygiene",
-        "generate_story_tlr.py --story",
+        "agent_check.py close-story --plan",
         "--mutmut-results",
         "status: built",
     )

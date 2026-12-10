@@ -106,57 +106,42 @@ def _seed_story_repo(tmp_path: Path, *, ad17_table: str = _FULL_AD17_TABLE) -> d
     )
     verdict_path = ac_dir / "gate_verdict.json"
     checks = [
-        {
-            "name": name,
-            "command": cmd,
-            "exit_code": 0,
-            "passed": True,
-            "duration_s": dur,
-            "excerpt": exc,
-        }
-        for name, cmd, dur, exc in (
+        {"name": n, "command": c, "exit_code": 0, "passed": True, "duration_s": d, "excerpt": e}
+        for n, c, d, e in (
             ("diff-cover", ["python", "-m", "diff_cover"], 1.25, "Coverage: 92%"),
             ("ruff-check", ["ruff", "check", "."], 0.4, ""),
             ("lint-tests", ["python", "scripts/lint_tests.py"], 0.3, ""),
         )
     ]
-    verdict_path.write_text(
-        json.dumps(
-            {
-                "schema_version": 1,
-                "profile": "pre-merge",
-                "passed": True,
-                "worker_claim_passed": True,
-                "worker_claim_contradicted": False,
-                "checks": checks,
-            }
-        ),
-        encoding="utf-8",
-    )
+    verdict = {
+        "schema_version": 1,
+        "profile": "pre-merge",
+        "passed": True,
+        "worker_claim_passed": True,
+        "worker_claim_contradicted": False,
+        "checks": checks,
+    }
+    verdict_path.write_text(json.dumps(verdict), encoding="utf-8")
     token_path = ac_dir / "token_report.json"
-    token_path.write_text(
-        json.dumps(
-            {
-                "conversations_matched": 2,
-                "matched_conv_ids": ["conv-root-1", "conv-sub-2"],
+    token_payload = {
+        "conversations_matched": 2,
+        "matched_conv_ids": ["conv-root-1", "conv-sub-2"],
+        "total_input_tokens": 120000,
+        "test_related_input_tokens": 30000,
+        "cache_hit_rate": 0.85,
+        "duplicate_read_rate": 0.05,
+        "r_read_02_full_read_count": 0,
+        "model_breakdown": {
+            "flash": {
+                "turns": 4,
                 "total_input_tokens": 120000,
-                "test_related_input_tokens": 30000,
                 "cache_hit_rate": 0.85,
-                "duplicate_read_rate": 0.05,
-                "r_read_02_full_read_count": 0,
-                "model_breakdown": {
-                    "flash": {
-                        "turns": 4,
-                        "total_input_tokens": 120000,
-                        "cache_hit_rate": 0.85,
-                        "output_tokens": 2000,
-                    }
-                },
-                "activity_breakdown": {"write_src": {"turns": 2, "input_tokens": 60000}},
+                "output_tokens": 2000,
             }
-        ),
-        encoding="utf-8",
-    )
+        },
+        "activity_breakdown": {"write_src": {"turns": 2, "input_tokens": 60000}},
+    }
+    token_path.write_text(json.dumps(token_payload), encoding="utf-8")
     rules_path = ac_dir / "rules_bytes.json"
     rules_path.write_text(
         json.dumps({"agents_md_bytes": 3394, "always_on_total_bytes": 4010}), encoding="utf-8"
@@ -176,21 +161,9 @@ def test_generate_story_tlr_happy_path_ticket_dir_and_downstream_compat(tmp_path
     repo = paths["repo"]
     reports_dir = repo / "docs" / "implementation-artifacts" / "tech-lead-reports"
 
-    rc = generate_story_tlr.main(
-        [
-            "--repo-root",
-            str(repo),
-            "--ticket-dir",
-            str(paths["epic_dir"]),
-            "--ref",
-            "35.1",
-            "--date",
-            "2026-12-05",
-            "--domain",
-            "IAM | Security (feature)",
-            "--sync-index",
-        ]
-    )
+    args = ["--repo-root", str(repo), "--ticket-dir", str(paths["epic_dir"]), "--ref", "35.1"]
+    args += ["--date", "2026-12-05", "--domain", "IAM | Security (feature)", "--sync-index"]
+    rc = generate_story_tlr.main(args)
     assert rc == 0
 
     expected_tlr = reports_dir / "2026-12-05-story-35-1-oidc-pkce-hardening-tech-lead-report.md"
@@ -218,11 +191,9 @@ def test_generate_story_tlr_happy_path_ticket_dir_and_downstream_compat(tmp_path
     assert "|" not in entries[0].summary
 
     # --check exits 0 when unchanged, 1 on drift or missing output
-    check_args = [
-        "--repo-root",
-        str(repo),
-        "--plan",
-        str(paths["plan"]),
+    check_args = _main_args(
+        repo,
+        paths["plan"],
         "--date",
         "2026-12-05",
         "--domain",
@@ -230,10 +201,14 @@ def test_generate_story_tlr_happy_path_ticket_dir_and_downstream_compat(tmp_path
         "--out",
         str(expected_tlr),
         "--check",
-    ]
+    )
     assert generate_story_tlr.main(check_args) == 0
     expected_tlr.write_text(content + "\n<!-- drift -->\n", encoding="utf-8")
     assert generate_story_tlr.main(check_args) == 1
+
+
+def _main_args(repo: Path, plan: Path, *extra: str) -> list[str]:
+    return ["--repo-root", str(repo), "--plan", str(plan), *extra]
 
 
 @pytest.mark.parametrize(
@@ -299,11 +274,9 @@ def test_generate_story_tlr_allow_partial_and_missing_token_fallback(tmp_path: P
     )
 
     rc = generate_story_tlr.main(
-        [
-            "--repo-root",
-            str(repo),
-            "--plan",
-            str(paths["plan"]),
+        _main_args(
+            repo,
+            paths["plan"],
             "--base-rev",
             "NO_VCS",
             "--date",
@@ -312,7 +285,7 @@ def test_generate_story_tlr_allow_partial_and_missing_token_fallback(tmp_path: P
             str(out_file),
             "--allow-partial",
             "--sync-index",
-        ]
+        )
     )
     assert rc == 0
     rendered = out_file.read_text(encoding="utf-8")
@@ -331,6 +304,36 @@ def test_derive_tlr_filename_story_vs_backlog() -> None:
         derive_tlr_filename(**b_args, plan_stem="bug-fix-cache-bug-plan")
         == "2026-12-05-fix-cache-bug-tech-lead-report.md"
     )
+    dedup_cases = [
+        (
+            "2026-12-10",
+            "story-guardrails-search",
+            "Guardrails Search",
+            "2026-12-10-story-guardrails-search-tech-lead-report.md",
+        ),
+        (
+            "2026-12-10",
+            "story-guardrails-search",
+            "Guardrails Search: Archive Exclusions",
+            "2026-12-10-story-guardrails-search-archive-exclusions-tech-lead-report.md",
+        ),
+        (
+            "2026-12-08",
+            "orc-03",
+            "ORC-03: Harden Tooling",
+            "2026-12-08-story-orc-03-harden-tooling-tech-lead-report.md",
+        ),
+        (
+            "2026-12-05",
+            "story-35-1",
+            "Story 35.1: OIDC PKCE",
+            "2026-12-05-story-35-1-oidc-pkce-tech-lead-report.md",
+        ),
+    ]
+    for date, story_ref, title, expected in dedup_cases:
+        stem = f"story-{story_ref.removeprefix('story-')}-plan"
+        got = derive_tlr_filename(date=date, story_ref=story_ref, title=title, plan_stem=stem)
+        assert got == expected
 
 
 def test_recalibrated_multilot_demotion_pragma_weighted_and_head_rev(tmp_path: Path) -> None:
@@ -352,24 +355,17 @@ def test_recalibrated_multilot_demotion_pragma_weighted_and_head_rev(tmp_path: P
         encoding="utf-8",
     )
     token_data = json.loads(paths["token"].read_text(encoding="utf-8"))
-    token_data.update(
-        {
-            "weighted_cost_units": 123456.78,
-            "weighted_cost_by_tier": {"flash": 60000.0, "pro": 63456.78},
-        }
-    )
-    token_data["model_breakdown"]["flash"].update(
-        {"weighted_cost_units": 60000.0, "cost_share_pct": 48.6}
-    )
+    token_data["weighted_cost_units"] = 123456.78
+    token_data["weighted_cost_by_tier"] = {"flash": 60000.0, "pro": 63456.78}
+    token_data["model_breakdown"]["flash"]["weighted_cost_units"] = 60000.0
+    token_data["model_breakdown"]["flash"]["cost_share_pct"] = 48.6
     paths["token"].write_text(json.dumps(token_data), encoding="utf-8")
 
     out_file = repo / "docs" / "implementation-artifacts" / "tech-lead-reports" / "recal-tlr.md"
     rc = generate_story_tlr.main(
-        [
-            "--repo-root",
-            str(repo),
-            "--plan",
-            str(paths["plan"]),  # fmt: skip
+        _main_args(
+            repo,
+            paths["plan"],
             "--base-rev",
             base_rev,
             "--head-rev",
@@ -378,7 +374,7 @@ def test_recalibrated_multilot_demotion_pragma_weighted_and_head_rev(tmp_path: P
             "2026-12-05",
             "--out",
             str(out_file),
-        ]
+        )
     )
     assert rc == 0
     rendered = out_file.read_text(encoding="utf-8")

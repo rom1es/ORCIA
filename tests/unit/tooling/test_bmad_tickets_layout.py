@@ -137,7 +137,8 @@ def test_bmad_custom_contracts_p0_1_and_p0_2() -> None:
         assert "done" in on_complete
         assert "blocked" in on_complete
         assert "--base-rev" in on_complete
-        assert "pnpm site:sync" in on_complete
+        assert "agent_check.py close-story" in on_complete
+        assert "Step 9" in on_complete
         assert "git status --porcelain" in on_complete
         assert "git push" in on_complete
         assert "docs/implementation-artifacts/tickets" not in on_complete

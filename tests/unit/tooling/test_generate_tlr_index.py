@@ -287,3 +287,70 @@ def test_reconciled_tlr_statuses_and_archive_split_invariants() -> None:
     assert len(archived_entries) == 303
     assert all(entry.date < "2026-12-05" for entry in archived_entries)
     assert chk.check_docs(docs_dir=reports_dir) == 0
+
+
+@pytest.mark.parametrize(
+    ("case_name", "frontmatter", "body_extra", "in_archive", "expected_rc", "expected_err"),
+    [
+        (
+            "active_v7_complete",
+            "date: 2026-12-11\n",
+            "- **Gate Profile & Status**: `profile=pre-merge`, `passed=true`\n\n"
+            "### 3.4 Token, Test-Efficiency KPIs & Flake Log\n"
+            "| Metric | Value |\n| :--- | :--- |\n| Billed Input | `100` |\n",
+            False,
+            0,
+            "",
+        ),
+        (
+            "missing_pre_merge",
+            "date: 2026-12-11\n",
+            "- **Gate Profile & Status**: `profile=post-worker`, `passed=true`\n\n"
+            "### 3.4 Token KPIs\n| Metric | Value |\n| :--- | :--- |\n| Input | `10` |\n",
+            False,
+            1,
+            "profile=pre-merge",
+        ),
+        (
+            "missing_sec_34_table",
+            "date: 2026-12-11\n",
+            "- **Gate Profile & Status**: `profile=pre-merge`, `passed=true`\n\n"
+            "### 3.4 Token KPIs\n_No table._\n",
+            False,
+            1,
+            "### 3.4",
+        ),
+        ("exempt_v7", "date: 2026-12-12\ntelemetry_exempt: true\n", "", False, 0, ""),
+        ("legacy_cutoff", "date: 2026-12-10\n", "", False, 0, ""),
+        ("archive_exempt", "date: 2026-12-12\n", "", True, 0, ""),
+    ],
+)
+def test_check_docs_v7_telemetry_enforcement(
+    tmp_path: Path,
+    capsys: pytest.CaptureFixture[str],
+    case_name: str,
+    frontmatter: str,
+    body_extra: str,
+    in_archive: bool,
+    expected_rc: int,
+    expected_err: str,
+) -> None:
+    gen = _load_module(GEN_SCRIPT, "generate_tlr_index")
+    chk = _load_module(CHECK_SCRIPT, "check_implementation_docs")
+    reports_dir = tmp_path / "reports"
+    target_dir = reports_dir / "archive-v6" if in_archive else reports_dir
+    target_dir.mkdir(parents=True)
+    report_date = "2026-12-10" if case_name == "legacy_cutoff" else "2026-12-11"
+    (target_dir / f"{report_date}-{case_name}-tech-lead-report.md").write_text(
+        f"---\n{frontmatter}---\n\n{_valid_body(case_name, report_date)}\n{body_extra}",
+        encoding="utf-8",
+    )
+    legacy_path = tmp_path / "legacy.json"
+    legacy_path.write_text("{}", encoding="utf-8")
+    assert gen.run(reports_dir, legacy_path=legacy_path, check=False) == 0
+    capsys.readouterr()
+
+    rc = chk.check_docs(docs_dir=reports_dir, legacy_path=legacy_path)
+    assert rc == expected_rc
+    if expected_err:
+        assert expected_err in capsys.readouterr().out
