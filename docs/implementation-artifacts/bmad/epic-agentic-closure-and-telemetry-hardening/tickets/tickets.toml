@@ -1,0 +1,52 @@
+# Agentic Closure, Plan Hygiene & Telemetry Hardening — Ordered Story Breakdown
+
+[[entry]]
+id = 1
+type = "story"
+title = "Deterministic Closure and Plan Hygiene"
+description = "Replace 8-step LLM closure with fail-closed `agent_check.py close-story` (exposing `--conv` forwarding for Story 2), enforce v7 TLR telemetry checks, deduplicate TLR filenames, warn on oversized plans, and harden `_bmad/custom/bmad-build*.toml`."
+verify = "Unit tests confirm `close-story` steps 1-8 + fail-closed guards, `check_implementation_docs.py` `>= 2026-12-11` enforcement, clean `derive_tlr_filename`, `preflight_story_scope.py` `> 1,600` token warnings, rendered `bmad-build*` guards, and `lint_agent_governance.py` exit 0."
+covers = ["REQ-01", "REQ-02", "REQ-03", "REQ-04", "REQ-05", "REQ-06"]
+okrs = ["OKR-1", "OKR-2"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4"]
+context = [
+  "scripts/agent_check.py",
+  "scripts/check_implementation_docs.py",
+  "scripts/generate_story_tlr.py",
+  "scripts/tlr_generator_lib/renderer.py",
+  "scripts/preflight_story_scope.py",
+  "_bmad/custom/bmad-build.toml",
+  "_bmad/custom/bmad-build-auto.toml",
+  "_bmad/custom/rules.toml",
+  "docs/agent-playbooks/GOVERNANCE-SSOT.md",
+]
+after = []
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Telemetry Accuracy and Split-Brain Detection"
+description = "Aggregate Plan and Exec Q-08 sessions via repeatable or comma-separated `--conv` UUIDs (including Story 1's `close-story` CLI passthrough), weight `xhigh`-tiered models as `deep`, and detect `step_index_inversions` split-brain transcripts."
+verify = "Unit tests confirm multi-`--conv` Plan+Exec aggregation (plus `close-story` passthrough), `*-xhigh` -> `deep` classification with `FALLBACK_MODEL_CATALOG` parity preserved, and `step_index_inversions` reporting in `agent_token_report.py`."
+covers = ["REQ-07", "REQ-08", "REQ-09"]
+okrs = ["OKR-3"]
+invariants = ["INV-1", "INV-3"]
+context = [
+  "scripts/agent_check.py",
+  "scripts/agent_token_report.py",
+  "scripts/agent_check_lib/token_parser.py",
+  "scripts/agent_check_lib/model_catalog.py",
+  "tests/unit/tooling/test_agent_token_report.py",
+  "tests/unit/tooling/test_agent_token_report_catalog_and_output.py",
+  "docs/strategy/strategie-agentique-hybride.md",
+]
+after = [1]
+hitl = false
+risk = "low"
+refine = true
+plan_checkpoint = true
+done_checkpoint = true
