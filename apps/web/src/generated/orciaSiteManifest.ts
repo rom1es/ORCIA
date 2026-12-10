@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-08",
+  "lastSyncedDate": "2026-12-10",
   "stats": {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 142,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 316,
+    "techLeadReportsCount": 317,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -564,6 +564,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-10",
+      "phaseOrStory": "AD17-01",
+      "reportFile": "2026-12-10-story-AD17-01-ad17-01-refine-ad-17-strategy-precision-proportional-consolidati-tech-lead-report.md",
+      "domain": "Governance & Testing Strategy (doc)",
+      "summary": "Update docs/testing-strategy.md and sync AGENTS.md, TECH-LEAD-REPORT-TEMPLATE.md, playbooks, and _bmad/custom/rules.toml with Complete (N:N) traceability, F5 state classes, expanded L5 triggers, prop…"
+    },
     {
       "date": "2026-12-08",
       "phaseOrStory": "orc-03",
