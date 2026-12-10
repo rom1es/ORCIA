@@ -122,14 +122,14 @@ def instrument_runtime(
         info = getattr(sync_engine, "info", None)
         already_sa = isinstance(info, dict) and bool(info.get("_otel_sa_instrumented"))
         if not already_sa:
-            SQLAlchemyInstrumentor().instrument(engine=sync_engine)
+            SQLAlchemyInstrumentor().instrument(engine=sync_engine)  # type: ignore[no-untyped-call]
             if isinstance(info, dict):
                 info["_otel_sa_instrumented"] = True
         instrumented["sqlalchemy"] = True
 
     if instrument_httpx:
         if not _HTTPX_INSTRUMENTED:
-            HTTPXClientInstrumentor().instrument()
+            HTTPXClientInstrumentor().instrument()  # type: ignore[no-untyped-call]
             _HTTPX_INSTRUMENTED = True
         instrumented["httpx"] = True
 
