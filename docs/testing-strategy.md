@@ -13,7 +13,7 @@ A test suite protects an agentic orchestration platform only when it locks **rea
 1. **Behavioral Sobriety & Anti-Coverage-Padding**:
    - Every test MUST lock a clear business invariant, boundary condition, security boundary, or failure mode.
    - Never write tests solely to inflate coverage metrics (`*_cov.py`, `*_for_90_coverage`, zero-assertion tests, mock-only call-chain tests that do not observe state or contract outputs, "no-throw" tests, or tests exercising purely declarative schemas/locales/error catalogs).
-   - **Extend-Before-Create & Single Canonical Layer**: extend existing domain matrices (`@pytest.mark.parametrize`) before creating new files, and maintain **one** canonical exhaustive matrix per invariant (plus at most one thin wiring test per entry point — never mirror matrices across `tests/unit/` and `tests/security/`).
+   - **Extend-Before-Create & Single Canonical Layer**: extend existing domain matrices (`@pytest.mark.parametrize`) before creating new files, and maintain **one** canonical exhaustive matrix per invariant at a given assertion layer (plus at most one thin wiring test per entry point — never mirror identical matrices across `tests/unit/` and `tests/security/`). **Distinct cross-boundary verification** remains encouraged when each layer locks a different boundary defect (e.g., pure domain logic in `L1a`, real SQL/trigger/lock semantics in `L2`, and policy enforcement in `tests/security/`).
 2. **Zero Simulated Persistence in Integration & E2E**:
    - Fast unit tests (`L1a`) use lightweight domain fakes under `tests/unit/fakes/`.
    - From `L2` (Integration) and `L5` (End-to-End) onward, 100% of persistence tests run against real PostgreSQL 18 + `pgvector`, Redis 7.4, and SeaweedFS S3 containers to verify real SQL constraints (`UUIDv7`, append-only triggers `BEFORE UPDATE OR DELETE RAISE EXCEPTION`, GIN/HNSW indexes, `FOR UPDATE SKIP LOCKED`, `LOCK TABLE ... IN EXCLUSIVE MODE`, Redis `SET NX`).
@@ -21,8 +21,8 @@ A test suite protects an agentic orchestration platform only when it locks **rea
    - Features touching persistence or UI state are verified across the real boundary: HTTP requests via `AsyncClient(transport=ASGITransport(app=app))` followed by direct PostgreSQL 18 `SELECT` assertions on the backend, and `unmount()` -> `render()` (Vitest) or `page.reload()` (Playwright E2E) on the frontend.
 4. **Absolute Determinism & `$0` CI Cost for AI Calls**:
    - Automated tests never call billed external LLM APIs. `DeterministicCassetteLLM` and Golden Datasets (`tests/evals/golden/*.jsonl`) guarantee 100% reproducible, `$0` verification of prompt assembly, citation stripping (`[S1]/[G1]/[O1]`), human-anchor refusal (`FR-4`), and model orthogonality (`AD-10`).
-5. **Bijective Capability Traceability (`capabilities.yaml`)**:
-   - Every FastAPI route and TanStack Router screen maps to a `CAP-xxx` entry in `docs/product/capabilities.yaml`. Every `live` capability MUST reference existing test files in `tests:` with `verification: runtime` (enforced by `pnpm site:check`).
+5. **Complete (N:N) Capability Traceability (`capabilities.yaml`)**:
+   - Every FastAPI route and TanStack Router screen maps to one or more `CAP-xxx` entries in `docs/product/capabilities.yaml`, and a capability may span multiple routes and tests (`N:N` completeness, not a strict 1:1 mapping). Every `live` capability MUST reference existing test files in `tests:` with `verification: runtime` (enforced by `pnpm site:check`).
 
 ---
 
@@ -33,7 +33,7 @@ Stories MUST NOT blindly add tests across all layers. Every Tech Lead Report (`�
 ```mermaid
 flowchart TD
     subgraph Pyramid["ORCIA Scoped Test Pyramid (AD-17)"]
-        L5["L5 — Isolated Dual-Server E2E (Playwright)\napps/web/e2e/ | Only when explicitly required by story ACs"]
+        L5["L5 — Isolated Dual-Server E2E (Playwright)\napps/web/e2e/ | Explicit ACs, Technical Risk, or Critical-Journey Risk"]
         L4["L4 — Cognitive, Citation & Ontology Evals ($0)\ntests/evals/ + tests/evals/golden/*.jsonl + DeterministicCassetteLLM"]
         L3["L3 — OpenAPI 3.1 Contract (0-diff) & Connector Conformance\ntests/contract/ + tests/conformance/ (contract_fuzz excluded from fast runs)"]
         L2["L2 — Vertical Integration on Real Containers\ntests/integration/ via SharedIntegrationTopology (PG18 + Redis + SeaweedFS)"]
@@ -65,7 +65,7 @@ flowchart TD
 | **L3 — Contract & Conformance**     | `tests/contract/`, `tests/conformance/`                                                       | FastAPI route/schema changes, RFC 9457 error envelopes, new/modified `ConnectorPort` implementations                                            | Internal refactors with zero API schema, error envelope, or connector port changes                                 | Session-scoped read-only `create_app()` + `app.openapi()` fixture; `0-diff` OpenAPI SDK & Vitest mocks; exclude `contract_fuzz` from fast runs |
 | **L4 — Cognitive Evals (`$0`)**     | `tests/evals/`                                                                                | Prompt assembly (`AssistantHarness`), citation verifier, human-anchor refusal, ontology conflict rules, golden datasets                         | Non-cognitive backend/UI/infra stories                                                                             | `$0` `DeterministicCassetteLLM` only; `0` phantom citations                                                                                                                                                           |
 | **Security / Red-Team**             | `tests/security/`                                                                             | Auth/IAM, RBAC/ABAC, SSRF, `READ_ONLY_OBSERVER`, webhook HMAC, tenant isolation, prompt sanitization, canary secrets                            | Changes with zero security boundary or privilege impact                                                            | **Single canonical matrix per policy** (plus at most 1 thin wiring check per entry point); zero mirroring in `tests/unit/`                                                                                            |
-| **L5 — Playwright E2E**             | `apps/web/e2e/`                                                                               | ONLY when explicitly required by the story Acceptance Criteria (new end-to-end user journey, multi-actor SSE, or critical UI/navigation change) | Backend-only stories, internal refactors, or flows already covered by existing E2E specs                           | Zero `waitForTimeout(...)`, zero `.only`, zero untracked `.skip`; `@mobile` explicit (`testMatch`); never repeat Day-0 boot/smoke assertions in feature specs                                                         |
+| **L5 — Playwright E2E**             | `apps/web/e2e/`                                                                               | Triggered by (1) **Explicit Story ACs** (new user journey), (2) **Technical Risk** (SSE/streaming transport, auth/RBAC/session cookie/reload boundaries, cross-route router/SDK wiring), or (3) **Business / Critical-Journey Risk** (destructive ops, approval gates, export/closure flows) | Backend-only stories, internal refactors, or low-risk UI flows already covered by existing E2E specs and `L1b`      | Zero `waitForTimeout(...)`, zero `.only`, zero untracked `.skip`; `@mobile` explicit (`testMatch`); never repeat Day-0 boot/smoke assertions in feature specs                                                         |
 | **Perf — Latency Benchmarks**       | `@pytest.mark.perf`                                                                           | Hot-path SQL/prompt/cache SLA regressions                                                                                                       | Standard functional stories                                                                                        | Hybrid cadence: deterministic unmarked SQL hot-path invariants (`assert_zero_hot_path_sql_defects`, query-count bounds) in CI PR; full `p95 <= 50 ms` over `>= 20` warm samples in Nightly / manual runs (`--no-cov` mandatory) |
 
 ---
@@ -135,7 +135,11 @@ Run mutation testing through the fail-closed monorepo gate wrapper (backed by `s
 
 ### 4.4 Frontend (`L1b`) & Playwright E2E (`L5`)
 - **Vitest (`L1b`)**: zero ad-hoc `isJsdom` checks (centralized in `apps/web/src/lib/runtimeEnv.ts`); fail-closed OpenAPI transport mocks (`vitest.setup.ts`); pure-Node TS AST audits run in Vitest `node` environment without `jsdom` (`apps/web/vitest.config.ts`); `@vitest/coverage-v8` configured across all 3 packages (`@orcia/web`, `@orcia/ui`, `@orcia/api-client`); split monolithic UI test files exceeding `1,000` lines by feature area when touched.
-- **Playwright E2E (`L5`)**: runs against the isolated dual-server stack (`orcia_e2e` ephemeral PG18 + Redis via `infra/scripts/e2e/e2e_stack.py`, API `:8100` with `ORCIA_USE_CASSETTE_LLM=true` and zero `ORCIA_E2E_SEED_FIXTURES`, Vite `:3101`).
+  - **`F5` State Classification**:
+    - **Persistent** (server-backed PG18/API state): MUST survive full reload (`unmount()` -> `render()` in `L1b`; `page.reload()` in `L5` when triggered).
+    - **Session** (URL query/params, `sessionStorage`/`localStorage`, auth session): MUST survive session-scoped reload (`unmount()` -> `render()` or router state restoration).
+    - **Ephemeral** (transient UI chrome: hover, tooltips, unsubmitted modal chrome): verify clean reset on remount; do NOT force artificial `F5` persistence tests.
+- **Playwright E2E (`L5`)**: triggered by Explicit Story ACs, Technical Risk (SSE/streaming, auth/RBAC/cookie/reload, cross-route SDK wiring), or Business / Critical-Journey Risk (§2); runs against the isolated dual-server stack (`orcia_e2e` ephemeral PG18 + Redis via `infra/scripts/e2e/e2e_stack.py`, API `:8100` with `ORCIA_USE_CASSETTE_LLM=true` and zero `ORCIA_E2E_SEED_FIXTURES`, Vite `:3101`).
   - **Zero `waitForTimeout(...)`**: wait on locators, network responses, or DOM state.
   - **Zero `.only` and zero untracked `.skip` / `.fixme`**.
   - **Desktop vs Mobile Separation**: `mobile-companion` executes ONLY specs explicitly tagged `@mobile` (`grep: /@mobile/` in `apps/web/playwright.config.ts`; `desktop-cockpit` uses `grepInvert: /@mobile/`), with zero untracked `.skip` guards, API admin bootstrap in non-Day-0 specs, and a `90000 ms` test timeout.
@@ -147,12 +151,14 @@ Run mutation testing through the fail-closed monorepo gate wrapper (backed by `s
 
 Reducing redundant tests is encouraged when mathematically verified. Raw line-count ratchets (`added_assert_lines >= removed_assert_lines`) MUST NOT block valid deduplication or parametrization.
 
-### 5.1 Consolidation Rules (When Removing or Merging Tests)
-Any story or cleanup batch that merges, parametrizes, or deletes existing tests MUST:
-1. Declare the exact redundant nodes and their canonical owner in **TLR `§1.2` & `§2.5`** (`Consolidate/Delete`) and obtain Architect (`pro`) approval.
-2. Record the `mutmut` baseline on the target production module(s) before deletion via `scripts/run_mutmut_gate.py --package <apps/api|packages/orcia-core>`.
-3. Verify **`0` new surviving mutants** (fail-closed: `suspicious == 0`, `killed + survived > 0`) after consolidation and record the proof in **TLR `§3.2`**.
-4. Update `docs/product/capabilities.yaml` `tests:` if any referenced test file is retired, and run `pnpm site:sync && pnpm site:check`.
+### 5.1 Consolidation Rules (Proportional Tiers When Removing or Merging Tests)
+Any story or cleanup batch that merges, parametrizes, or deletes existing tests MUST declare the target nodes and canonical owner in **TLR `§1.2` & `§2.5`** (`Consolidate/Delete`), update `docs/product/capabilities.yaml` `tests:` if any referenced file is retired (`pnpm site:sync && pnpm site:check`), and follow the proportional tier below:
+- **Tier A — Tier-1 / Security / Semantics-Changing `Consolidate/Delete`**:
+  1. Obtain **Architect (`pro`) approval** via `thorough` / `arch-orcia` review.
+  2. Record the `mutmut` baseline on the target production module(s) before deletion via `scripts/run_mutmut_gate.py --package <apps/api|packages/orcia-core>`.
+  3. Verify **`0` new surviving mutants** (fail-closed: `suspicious == 0`, `killed + survived > 0`) after consolidation and record the proof in **TLR `§3.2`**.
+- **Tier B — Non-Critical Deduplication / Parametrization (Tech Lead Delegated)**:
+  1. Mechanical parametrization or duplicate-case collapse on non-Tier-1 / non-security suites preserving 100% of input/output assertions is delegated to **Tech Lead review** (`quick` review; no mandatory Architect `pro` escalation or `mutmut` run when zero assertions are weakened).
 
 ### 5.2 Explicitly Preserved Categories (Do NOT Delete on Coverage Subsumption Alone)
 - **OpenAPI, Route & Architectural AST Gates** (`test_openapi_contract.py`, `test_openapi_security.py`, architectural anti-pattern and route audits) — keep distinct invariants; optimize runtime via session-scoped `create_app()`.
@@ -165,7 +171,7 @@ Any story or cleanup batch that merges, parametrizes, or deletes existing tests 
 
 | #      | Guardrail                                              | Enforcement Mechanism                                                                                                           | Defect Prevented                                                                                                                                                                                                                                                   |
 | :----- | :----------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **1**  | **Capability <-> Route <-> Test Bijection**            | `infra/scripts/capabilities_registry.py`, `pnpm site:check`                                                                     | Orphan API/SPA routes or `live` capabilities without real test files.                                                                                                                                                                                              |
+| **1**  | **Complete (N:N) Capability <-> Route <-> Test**       | `infra/scripts/capabilities_registry.py`, `pnpm site:check`                                                                     | Orphan API/SPA routes or `live` capabilities without real test files.                                                                                                                                                                                              |
 | **2**  | **Anti-Bloat, Anti-Padding & Security Test Lint**      | `scripts/lint_tests.py` (strict default)                                                                                        | Fake SQL engines in `tests/unit/`, new `test_story_*` files, unguarded workspace/run routes, zero-assertion tests, `> 10` mocks ratchet, padding names (`*_cov.py` / `*_for_90_coverage`), Playwright `waitForTimeout`/`.only`, and unapproved assertion removals. |
 | **3**  | **Runtime Budget Gate**                                | `scripts/agent_check.py budget` + `scripts/test_budgets.json` (Local + CI PR)                                                   | Slow unit tests (`<= 1.0 s` strict locally; wall-time + relaxed per-test cap in CI PR) and wall-time drift (`tests/unit <= 120 s`, `evals+security+contract+conformance <= 45 s`). |
 | **4**  | **Honest Executable Diff-Cover & Tier-1 Mutation**     | `coverage combine` + `diff-cover >= 80%` + `tier1_risk.py` (PR) & `scripts/run_mutmut_gate.py` (`>= 75%`, Nightly + local TLR) | Coverage illusion from declarative files and under-tested Auth/LLM/deletion/pack logic (all `4` Tier-1 domains hard-blocked at `>= 80%` branch with `0` remaining ratchets; `mutmut` is scheduled Nightly CI + local TLR proof, not blocking per-PR). |
@@ -219,7 +225,14 @@ Agents MUST invoke `scripts/agent_check.py` (wrapped in `timeout -k 10s`) rather
 - **`budget`**: runs raw `--no-cov` wall-time and per-test duration checks against `scripts/test_budgets.json` (`tests/unit <= 120 s`, `evals+security+contract+conformance <= 45 s`, no unit test `> 1.0 s` outside `slow_unit_test_allowlist`).
 - **`all`**: runs `static`, `impact`, and `full` sequentially.
 - **`fuzz`**: runs slow Schemathesis fuzzing (`tests/contract -m contract_fuzz`).
-- **Output & Receipts**: passing/skipped stages emit 1 line (`PASS [...]` or `SKIP [...]`); failures print every failing ID, `<= 3` compact tracebacks, and `LOG: .agent_check/logs/<stage>-<ts>.log`. Deterministic receipts live in `.agent_check/receipts/` (`SKIPPABLE_STAGES = {"static", "full-unit", "full-pg18", "full-vitest", "full-diff-cover"}` in `scripts/agent_check_lib/receipts.py`). Specifically, `scripts/agent_check_lib/stages.py` skips `full-pg18` when `--no-skip` and `--base-rev` are unset, `full-unit` is also receipt-skipped (with matching `full-diff-cover` + `.agent_check/coverage.xml` when Python files changed), and either no PG18 tests are impacted or the `full-pg18` receipt matches the current worktree digest. `tests/evals + security + contract + conformance` and Playwright E2E (`e2e-shards`) are never receipt-skipped; `--no-skip` forces re-execution of every stage.
+- **Output & Receipts**: passing/skipped stages emit 1 line (`PASS [...]` or `SKIP [...]`); failures print every failing ID, `<= 3` compact tracebacks, and `LOG: .agent_check/logs/<stage>-<ts>.log`. Deterministic receipts live in `.agent_check/receipts/` (`SKIPPABLE_STAGES = {"static", "full-unit", "full-pg18", "full-vitest", "full-diff-cover"}` in `scripts/agent_check_lib/receipts.py`). `tests/evals + security + contract + conformance` and Playwright E2E (`e2e-shards`) are never receipt-skipped; `--no-skip` forces re-execution of every stage. Exact `full-pg18` receipt semantics (`scripts/agent_check_lib/stages.py::run_stage_full`):
+
+  | `impacted_pg18` | `--no-skip` / `--base-rev` | `can_skip_unit` (`full-unit` + `full-diff-cover` + `.agent_check/coverage.xml`) | `full-pg18` receipt matches digest | Observed `full-pg18` behavior |
+  | :--- | :--- | :--- | :--- | :--- |
+  | Empty (`[]`) | Any | Any | Any | `full-pg18` not executed (no `SKIP` line emitted) |
+  | Non-empty | Both unset | `True` | Matches | `SKIP [full-pg18]` emitted (`can_skip_unit and can_skip_pg18`) |
+  | Non-empty | Both unset | `False` | Matches | Re-runs `full-pg18` with `coverage_parallel=True` for combined `diff-cover` XML; writes fresh `full-pg18` receipt on pass |
+  | Non-empty | Either set, OR both unset | Any | Missing / stale (or `--no-skip` / `--base-rev` set) | Executes `full-pg18` (`coverage_parallel=not can_skip_unit`), writes `full-pg18` receipt on pass (or removes `.agent_check/coverage.xml` on failure) |
 
 ### 8.2 Direct Reference Commands (Manual / Diagnostic Use)
 ```bash

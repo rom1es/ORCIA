@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import re
+import tomllib
 from pathlib import Path
 
 import pytest
@@ -254,3 +256,63 @@ def test_rules_lint_claude_dedup_cumulative_cap_and_broken_symlink(tmp_path: Pat
     assert (repo / "GEMINI.md") in discover_always_on_rule_files(repo)
     errs = lint_agent_rules(repo)
     assert any("GEMINI.md" in e and "symlink" in e.lower() for e in errs)
+
+
+@pytest.mark.story("AD17-01")
+def test_ad17_strategy_precision_and_governance_sync_contracts() -> None:
+    """Lock AD-17 strategy precision, F5/L5 classification, §5.1 tiers, and companion sync."""
+    repo_root = Path(__file__).resolve().parents[3]
+    agents_bytes = (repo_root / "AGENTS.md").read_bytes()
+    assert len(agents_bytes) <= MAX_AGENTS_CORE_BYTES
+    assert lint_agent_rules(repo_root) == []
+
+    strategy = (repo_root / "docs" / "testing-strategy.md").read_text(encoding="utf-8")
+    assert re.search(r"biject", strategy, re.IGNORECASE) is None
+    for tok in (
+        "Complete (N:N)",
+        "Distinct cross-boundary verification",
+        "Persistent",
+        "Session",
+        "Ephemeral",
+        "Technical Risk",
+        "Critical-Journey Risk",
+        "Tier A — Tier-1 / Security / Semantics-Changing",
+        "Tier B — Non-Critical Deduplication / Parametrization",
+        "can_skip_unit",
+        "can_skip_pg18",
+        "impacted_pg18",
+        "--no-skip",
+        "--base-rev",
+    ):
+        assert tok in strategy
+
+    backend = (repo_root / "docs" / "agent-playbooks" / "layers" / "backend.md").read_text(
+        encoding="utf-8"
+    )
+    frontend = (repo_root / "docs" / "agent-playbooks" / "layers" / "frontend.md").read_text(
+        encoding="utf-8"
+    )
+    ssot = (repo_root / "docs" / "agent-playbooks" / "GOVERNANCE-SSOT.md").read_text(
+        encoding="utf-8"
+    )
+    for playbook in (backend, frontend, ssot):
+        assert "OPT-12" not in playbook and "OPT-13" not in playbook
+    assert "@field_validator" in backend and "@model_validator" in backend
+    assert "Tech Lead delegated" in backend
+    assert all(
+        tok in frontend
+        for tok in ("Persistent", "Session", "Ephemeral", "Technical Risk", "Critical-Journey Risk")
+    )
+    assert "Tech Lead delegated" in ssot
+    assert "distinct cross-boundary verification" in ssot
+
+    tlr_template = (
+        repo_root / "docs" / "implementation-artifacts" / "TECH-LEAD-REPORT-TEMPLATE.md"
+    ).read_text(encoding="utf-8")
+    for tok in ("L4a / L4b", "Distinct cross-boundary verification", "Critical-Journey"):
+        assert tok in tlr_template
+
+    rules_toml = (repo_root / "_bmad" / "custom" / "rules.toml").read_text(encoding="utf-8")
+    assert tomllib.loads(rules_toml)
+    assert "Tier-1/Security/semantics-changing `Consolidate/Delete`" in rules_toml
+    assert "Tech Lead delegated under `quick`" in rules_toml

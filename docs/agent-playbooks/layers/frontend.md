@@ -8,11 +8,11 @@ Load before editing frontend routes, `@orcia/ui` primitives, i18n dictionaries, 
 ## Frontend Unit (`L1b`) & Playwright E2E (`L5`) Testing Hygiene
 - **Vitest (`L1b`)**:
   - Name test files and `describe`/`it` blocks by domain and behavior (zero Epic, Story, AC, or UJ identifiers).
-  - Zero ad-hoc `isJsdom` checks (centralized in `apps/web/src/lib/runtimeEnv.ts`); keep fail-closed OpenAPI transport mocks (`vitest.setup.ts`); test `F5` cold persistence via `unmount()` -> `render()`.
+  - Zero ad-hoc `isJsdom` checks (centralized in `apps/web/src/lib/runtimeEnv.ts`); keep fail-closed OpenAPI transport mocks (`vitest.setup.ts`); classify `F5` UI state strictly: **Persistent** (server-backed -> verify `unmount()` -> `render()` / `page.reload()` survival), **Session** (URL params, `sessionStorage`/`localStorage`, auth session -> verify session-scoped reload survival), **Ephemeral** (transient UI chrome like hover/tooltips/unsubmitted modal chrome -> verify clean reset on remount without artificial persistence tests).
   - Measure TS coverage across all 3 packages (`@orcia/web`, `@orcia/ui`, `@orcia/api-client`, excluding `packages/api-client/src/generated/`) via `pnpm turbo run test -- --coverage` (or `pnpm --filter <pkg> exec vitest run --coverage`); never write padding tests for generated code or static dictionaries.
   - Keep test files maintainable: split monolithic UI test files exceeding `1,000` lines by feature area when touched.
 - **Playwright E2E (`L5`)**:
-  - Create, modify, or execute Playwright E2E specs ONLY when explicitly required by the story Acceptance Criteria (and scoped in TLR `§2.5`, not `N/A`).
+  - Create, modify, or execute Playwright E2E specs when triggered by **Explicit Story ACs** (new user journey), **Technical Risk** (SSE/streaming transport, auth/RBAC/session cookie/reload boundaries, cross-route router/SDK wiring), or **Business / Critical-Journey Risk** (destructive ops, approval gates, export/closure flows) — and scoped in TLR `§2.5`, not `N/A`.
   - **Zero `waitForTimeout(...)`**: wait strictly on locators, API responses, or DOM assertions.
   - **Zero `.only` and zero untracked `.skip` / `.fixme`**.
   - **Explicit Mobile Scoping**: run `mobile-companion` ONLY on specs tagged `@mobile` or matched by `testMatch` in `apps/web/playwright.config.ts` — never run desktop-only specs on mobile to skip them internally.
