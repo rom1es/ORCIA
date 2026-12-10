@@ -3,7 +3,7 @@ title: 'Architecture Relocation to docs/architecture and Active Path Rewrite'
 type: chore
 ticket: '2'
 created: '2026-12-10'
-status: built
+status: done
 baseline_revision: 'de8f2eed762ab8d1df82e9cdcf396930c5e4598c'  # pragma: allowlist secret
 route: full
 route_source: pinned

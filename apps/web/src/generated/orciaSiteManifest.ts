@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 317,
+    "techLeadReportsCount": 318,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -570,6 +570,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-10-story-story-guardrails-search-and-scope-archive-exclusions-guardrails-search-and-scope-archive-exclusions-tech-lead-report.md",
       "domain": "Tooling & Guardrails (chore)",
       "summary": "Exclude cold archive directories across diff staging, repository search, transcript R-READ-02 telemetry, scout packs, and story preflight scope checks."
+    },
+    {
+      "date": "2026-12-10",
+      "phaseOrStory": "2",
+      "reportFile": "2026-12-10-story-2-architecture-relocation-tech-lead-report.md",
+      "domain": "Architecture & Governance (chore)",
+      "summary": "Relocate living architecture spine, architecture doc, FAQ, and ADRs into docs/architecture/, archive the 2026-10-27 validation report, and rewrite every active consumer reference."
     },
     {
       "date": "2026-12-08",
