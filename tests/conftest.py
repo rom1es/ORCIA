@@ -128,6 +128,13 @@ def pytest_collection_modifyitems(config: pytest.Config, items: list[pytest.Item
         marker_name = _LAYER_DIR_MARKERS.get(rel.parts[0])
         if marker_name is not None and item.get_closest_marker(marker_name) is None:
             item.add_marker(getattr(pytest.mark, marker_name))
+        if (
+            len(rel.parts) >= 2
+            and rel.parts[0] == "integration"
+            and rel.parts[1] == "resilience"
+            and item.get_closest_marker("resilience") is None
+        ):
+            item.add_marker(pytest.mark.resilience)
 
 
 def pytest_collection_finish(session: pytest.Session) -> None:

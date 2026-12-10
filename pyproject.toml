@@ -261,6 +261,7 @@ addopts = "-ra -q -m 'not contract_fuzz and not perf'"
 markers = [
     "unit: fast isolated unit tests (< 100ms target, <= 1.0s budget)",
     "integration: real container integration tests (PG18, Redis, SeaweedFS)",
+    "resilience: L2 distributed concurrency, crash recovery, ordering, and fault-injection integration tests",
     "security: canonical security & red-team matrices",
     "contract: OpenAPI 3.1, RFC 9457, and connector conformance tests",
     "eval: $0 deterministic cognitive, citation, and ontology evals",

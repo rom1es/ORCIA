@@ -197,7 +197,7 @@ Any story or cleanup batch that merges, parametrizes, or deletes existing tests 
 - **File Size vs Cohesion (`<= 300–400` L)**: keep test files readable by splitting along **coherent subdomains or capabilities**, never by creating a new file per story. Prefer compact `@pytest.mark.parametrize` tables over duplicated test functions.
 
 ### 7.2 Canonical Pytest Marker Taxonomy
-All Python tests MUST use only registered markers from `pyproject.toml`. `pytest_collection_modifyitems` in `tests/conftest.py` automatically attaches canonical layer markers (`unit`, `security`, `contract`, `eval`, `integration`) by top-level `tests/<layer>/` directory, while `perf`, `contract_fuzz`, `allow_local_socket`, and `story("<id>")` are applied explicitly.
+All Python tests MUST use only registered markers from `pyproject.toml`. `pytest_collection_modifyitems` in `tests/conftest.py` automatically attaches canonical layer markers (`unit`, `security`, `contract`, `eval`, `integration`) by top-level `tests/<layer>/` directory and attaches `resilience` (alongside `integration`) for `tests/integration/resilience/`, while `perf`, `contract_fuzz`, `allow_local_socket`, `no_throw_invariant`, and `story("<id>")` are applied explicitly.
 
 | Marker               | Purpose                                                                      | Default Fast Run                    | Coverage Allowed                                                  |
 | :------------------- | :--------------------------------------------------------------------------- | :---------------------------------- | :---------------------------------------------------------------- |
@@ -206,6 +206,7 @@ All Python tests MUST use only registered markers from `pyproject.toml`. `pytest
 | `contract`           | OpenAPI 3.1, RFC 9457, connector conformance (auto-marked via `tests/conftest.py`) | Included (`tests/contract/`, `tests/conformance/`) | Yes                                                |
 | `eval`               | `$0` deterministic cognitive/citation evals (auto-marked via `tests/conftest.py`) | Included (`tests/evals/`)           | Yes                                                               |
 | `integration`        | Real PG18 / Redis / SeaweedFS container tests (auto-marked via `tests/conftest.py`) | Excluded (`tests/integration/`)     | Stage 3 / CI via `coverage run --parallel-mode` + `--no-cov` only |
+| `resilience`         | L2 concurrency, crash-before-ack, ordering & fault tests (auto-marked for `tests/integration/resilience/`) | Excluded (`tests/integration/resilience/`) | Stage 3 / CI via `coverage run --parallel-mode` + `--no-cov` only |
 | `perf`               | SQL hot-path invariants (CI PR) & latency SLAs (`>= 20` samples, Nightly)    | Excluded (`-m "not perf"`)          | **Never** (`--no-cov` mandatory)                                  |
 | `contract_fuzz`      | Heavy Schemathesis fuzzing (`agent_check.py fuzz`)                           | Excluded (`-m "not contract_fuzz"`) | No                                                                |
 | `allow_local_socket` | Permits non-infra ephemeral loopback binds inside socket-hermetic fast suite | Included                            | Yes                                                               |

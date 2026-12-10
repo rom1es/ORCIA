@@ -49,6 +49,27 @@ def test_pyproject_registers_all_five_layer_markers_with_strict_markers(
     assert pytest.main(_base_collect_args("--noconftest", str(sample))) == 0
 
 
+@pytest.mark.story("AD17-03")
+def test_pyproject_registers_resilience_marker_with_strict_markers(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setenv("PYTEST_DISABLE_PLUGIN_AUTOLOAD", "1")
+    pyproject = tomllib.loads((REPO_ROOT / "pyproject.toml").read_text(encoding="utf-8"))
+    declared = pyproject["tool"]["pytest"]["ini_options"]["markers"]
+    declared_names = {entry.split(":", 1)[0].strip() for entry in declared}
+    assert "resilience" in declared_names
+
+    sample = tmp_path / "test_resilience_probe.py"
+    sample.write_text(
+        "@pytest.mark.integration\n@pytest.mark.resilience\ndef test_ok():\n    assert True\n",
+        encoding="utf-8",
+    )
+    probe = f"import pytest\n{sample.read_text(encoding='utf-8')}"
+    sample.write_text(probe, encoding="utf-8")
+    assert pytest.main(_base_collect_args("--noconftest", str(sample))) == 0
+
+
 @pytest.mark.parametrize(
     ("rel_path", "expected_marker"),
     [
@@ -76,6 +97,32 @@ def test_pytest_collection_modifyitems_maps_directories_and_skips_duplicates(
         pre_marked = _FakeItem(REPO_ROOT / rel_path, existing={expected_marker})
         root_conftest.pytest_collection_modifyitems(cfg, cast(list[pytest.Item], [pre_marked]))
         assert pre_marked.added == []
+
+
+@pytest.mark.story("AD17-03")
+@pytest.mark.parametrize(
+    ("rel_path", "pre_existing", "expected_added"),
+    [
+        ("tests/integration/resilience/test_sample.py", set(), ["integration", "resilience"]),
+        (
+            "tests/integration/resilience/nested/test_sample.py",
+            set(),
+            ["integration", "resilience"],
+        ),
+        ("tests/integration/resilience/test_sample.py", {"integration"}, ["resilience"]),
+        ("tests/integration/resilience/test_sample.py", {"integration", "resilience"}, []),
+        ("tests/integration/api/test_sample.py", set(), ["integration"]),
+    ],
+)
+def test_pytest_collection_modifyitems_attaches_resilience_only_under_resilience_dir(
+    rel_path: str,
+    pre_existing: set[str],
+    expected_added: list[str],
+) -> None:
+    cfg = cast(pytest.Config, SimpleNamespace(rootpath=REPO_ROOT))
+    item = _FakeItem(REPO_ROOT / rel_path, existing=pre_existing)
+    root_conftest.pytest_collection_modifyitems(cfg, cast(list[pytest.Item], [item]))
+    assert item.added == expected_added
 
 
 def test_pytest_collection_finish_skips_seeded_app_when_collectonly(
@@ -129,6 +176,7 @@ def mini_repo(tmp_path_factory: pytest.TempPathFactory) -> Path:
                 ("conformance/test_cf.py", "test_cf"),
                 ("evals/test_e.py", "test_e"),
                 ("integration/test_i.py", "test_i"),
+                ("integration/resilience/test_r.py", "test_r"),
             )
         },
     }
@@ -158,7 +206,9 @@ def _collect_args(mini_repo: Path, marker: str, target: Path) -> list[str]:
         ("security", {"test_s.py"}),
         ("contract", {"test_c.py", "test_cf.py"}),
         ("eval", {"test_e.py"}),
-        ("integration", {"test_i.py"}),
+        ("integration", {"test_i.py", "test_r.py"}),
+        ("resilience", {"test_r.py"}),
+        ("integration and not resilience", {"test_i.py"}),
     ],
 )
 def test_real_pytest_collect_only_applies_layer_markers_with_conftest(
