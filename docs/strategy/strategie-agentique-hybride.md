@@ -16,7 +16,7 @@
    * 4.1 Phase 0 : Preflight, Scout AST et verrouillage d'intention
    * 4.2 Planification, Checkpoint 1 et délégation d'implémentation
    * 4.3 Portes post-worker, boucle de réparation séquentielle et revue multi-lentilles
-   * 4.4 Séquence de clôture on\_complete (9 étapes) et génération du TLR zéro-token
+   * 4.4 Séquence de clôture on\_complete (close-story 1–8 \+ commit local 9\) et génération du TLR zéro-token
 > 5. **Cadence de revue (T-D3), staging filtré et exigences qualité AD-17**
    * 5.1 Déclencheurs de bascule quick → thorough et configuration des lentilles
    * 5.2 Staging filtré workspace-local (.agent\_check/tmp/)
@@ -108,11 +108,11 @@ Conventions de flux dans le schéma ci-dessous :
 [BMAD | LLM] Parent Orchestrator (.agents/skills/bmad-build ou bmad-build-auto)
      │
      ├──▶ ([BMAD↔ORCIA | DET] eng_guardrails_cli.py preflight)
-     │         └──▶ [ORCIA | DET] scripts/preflight_story_scope.py (contrôle max_story_files = 15)
+     │         └──▶ [ORCIA | DET] scripts/preflight_story_scope.py (max_story_files = 15 + alerte plan > 1 600 tok, cible <= 1 300)
      │
      ├──▶ ([BMAD↔ORCIA | DET] eng_guardrails_cli.py scout)
      │         └──▶ [ORCIA | DET] scripts/scout_pack.py (AST + TIER1_DOMAIN_SPECS)
-     │                   └──╌╌▶ [ORCIA | ART] .agent_check/scout_pack.md
+     │                   └──╌╌▶ [ORCIA | ART] .agent_check/tmp/scout_pack-<story_id>.md
      │
      ├──▶ [optionnel si ambiguïté] [BMAD | LLM] bmad-scout (flash, <= 10 tours, lecture seule)
      │
@@ -140,9 +140,9 @@ Conventions de flux dans le schéma ci-dessous :
      │         ├──▶ [ORCIA | DET] scripts/lint_tests.py (anti_padding.py), ruff, mypy, audits
      │         └──╌╌▶ écrit [ORCIA | ART] .agent_check/gate_verdict.json + .agent_check/state/last_failure.json
      │
-     ├──▶ ↺ si FAIL (consecutive_failures <= 2 et fixer_calls <= 3) :
-     │         [BMAD | LLM] bmad-fixer-worker (flash, stateless, 1 tentative)
-     │              └──▶ retour Parent ──▶ [ORCIA | DET] agent_check.py gate --profile post-fixer
+     ├──▶ ↺ si FAIL — [ORCIA | DET] agent_check.py fixer-guard --story <id> --check (exit 2 => HALT_OPERATOR_REQUIRED) :
+     │         [ORCIA | DET] fixer-guard --record-dispatch ──▶ [BMAD | LLM] bmad-fixer-worker (flash, stateless, 1 tentative)
+     │              └──▶ retour Parent (tour isolé) ──▶ [ORCIA | DET] agent_check.py gate --profile post-fixer + fixer-guard --record-outcome
      │
      └──▶ si plafond dépassé :
                ├── ambiguïté design/contrat ──▶ [BMAD | LLM] bmad-architect-worker (pro, docs-only sous docs/ & _bmad/)
@@ -165,28 +165,29 @@ Conventions de flux dans le schéma ci-dessous :
      └──▶ ↺ triage Parent dans ## Review Triage Log (HALT si review_loop_iteration > 2, Q-02)
 
 ================================================================================
-5. CLÔTURE on_complete (9 étapes séquentielles 100% déterministes) & VALIDATION
+5. CLÔTURE on_complete (close-story 1–8 fail-closed + Step 9 local) & VALIDATION
 ================================================================================
-[BMAD | LLM] Parent Orchestrator (si status in {built, done} — court-circuité sur HALT)
-     ├── 1. [ORCIA | DET] agent_check.py full ──▶ coverage_gate.py + tier1_risk.py ╌╌▶ .agent_check/coverage.xml
-     ├── 2. [ORCIA | DET] agent_check.py gate --profile pre-merge
-     │         ├──▶ [ORCIA | DET] scripts/lint_tests.py & scripts/lint_spine.py (lit ARCHITECTURE-SPINE.md)
-     │         ├──▶ [ORCIA | DET] scripts/check_agent_rules.py (lit AGENTS.md, CLAUDE.md, GEMINI.md, .agents/rules/*)
-     │         ├──▶ [ORCIA | DET] scripts/lint_agent_governance.py (lit guardrails_config.py)
-     │         │         └──▶ [dépendance croisée] rappelle [BMAD | DET] resolve_config.py --check
-     │         │                                         & resolve_customization.py --check
-     │         ├──▶ [ORCIA | DET] export_openapi.py --check & generate_vitest_openapi_mocks.py --check
-     │         └──▶ [ORCIA | DET] coverage_gate.py (diff-cover >= 80% + Tier-1) ╌╌▶ .agent_check/gate_verdict.json
-     ├── 3. [ORCIA | DET] agent_check.py budget ──▶ budgets.py (--no-cov, <= 1.0 s/test)
-     ├── 4. [ORCIA | DET] scripts/agent_token_report.py
-     │         ├──╌╌▶ [dépendance croisée] lit [BMAD | CFG] .agents/skills/bmad/assets/model-catalog.toml
-     │         └──╌╌▶ écrit .agent_check/token_report.json
-     ├── 5. [ORCIA | DET] scripts/generate_story_tlr.py
-     │         └──╌╌▶ lit <plan>, gate_verdict.json, token_report.json ╌╌▶ génère TLR + README.md (0 token)
-     ├── 6. [ORCIA | DET] pnpm site:sync
-     ├── 7. [ORCIA | DET] scripts/check_implementation_docs.py (valide TLR & README.md)
-     ├── 8. [ORCIA | DET] pnpm site:check
-     └── 9. Commit local sélectif des artefacts de clôture (sans git push)
+[BMAD | LLM] Parent Orchestrator (si status in {built, done} et baseline_revision valide — court-circuité sur HALT)
+     ├── 1. [ORCIA | DET] agent_check.py close-story (close_story.py — tour isolé, fail-closed sur statut/baseline)
+     │         ├── 1.1 [ORCIA | DET] agent_check.py full ──▶ coverage_gate.py + tier1_risk.py ╌╌▶ .agent_check/coverage.xml
+     │         ├── 1.2 [ORCIA | DET] agent_check.py gate --profile pre-merge
+     │         │         ├──▶ [ORCIA | DET] scripts/lint_tests.py & scripts/lint_spine.py (lit ARCHITECTURE-SPINE.md)
+     │         │         ├──▶ [ORCIA | DET] scripts/check_agent_rules.py (lit AGENTS.md, CLAUDE.md, GEMINI.md, .agents/rules/*)
+     │         │         ├──▶ [ORCIA | DET] scripts/lint_agent_governance.py (lit guardrails_config.py)
+     │         │         │         └──▶ [dépendance croisée] rappelle [BMAD | DET] resolve_config.py --check
+     │         │         │                                         & resolve_customization.py --check
+     │         │         ├──▶ [ORCIA | DET] export_openapi.py --check & generate_vitest_openapi_mocks.py --check
+     │         │         └──▶ [ORCIA | DET] coverage_gate.py (diff-cover >= 80% + Tier-1) ╌╌▶ .agent_check/gate_verdict.json
+     │         ├── 1.3 [ORCIA | DET] agent_check.py budget ──▶ budgets.py (--no-cov, <= 1.0 s/test)
+     │         ├── 1.4 [ORCIA | DET] scripts/agent_token_report.py (multi---conv Plan+Exec, *-xhigh -> deep, step_index_inversions)
+     │         │         ├──╌╌▶ [dépendance croisée] lit [BMAD | CFG] .agents/skills/bmad/assets/model-catalog.toml
+     │         │         └──╌╌▶ écrit .agent_check/token_report.json
+     │         ├── 1.5 [ORCIA | DET] scripts/generate_story_tlr.py (derive_tlr_filename dédupliqué)
+     │         │         └──╌╌▶ lit <plan>, gate_verdict.json, token_report.json ╌╌▶ génère TLR + README.md (0 token)
+     │         ├── 1.6 [ORCIA | DET] pnpm site:sync
+     │         ├── 1.7 [ORCIA | DET] scripts/check_implementation_docs.py (valide TLR, README.md + pre-merge & ### 3.4 si >= 2026-12-11)
+     │         └── 1.8 [ORCIA | DET] pnpm site:check
+     └── 2. Step 9 : Commit local sélectif des artefacts de clôture & contrôle git status --porcelain (sans git push)
 
 [Humain] ──▶ [BMAD | DET] _bmad/method/scripts/tickets.py mark <container-dir> <ref> done
 ```
@@ -199,14 +200,15 @@ Conventions de flux dans le schéma ci-dessous :
 | :---- | :---- | :---- | :---- | :---- | :---- |
 | **Boot** | \_bmad/scripts/resolve\_config.py & resolve\_customization.py | BMAD \| DET | \_bmad/custom/\*.toml, rules.toml, bmod.toml, customize.toml | ORCIA \+ BMAD \| CFG | Configuration fusionnée injectée dans les prompts skills |
 | **Boot** | scripts/agent\_check\_lib/guardrails\_config.py | ORCIA \| DET | \_bmad/custom/eng-guardrails.toml → \_bmad/config.toml | ORCIA \+ BMAD \| CFG | Seuils AD-17, diff\_excludes, barrel\_hub\_modules, tier1\_domain\_specs |
-| **Phase 0** | Parent (bmad-build\*) | BMAD \| LLM | eng\_guardrails\_cli.py → preflight\_story\_scope.py, scout\_pack.py | Passerelle → ORCIA \| DET | Verdict périmètre \<= 15 fichiers ; .agent\_check/scout\_pack.md |
+| **Phase 0** | Parent (bmad-build\*) | BMAD \| LLM | eng\_guardrails\_cli.py → preflight\_story\_scope.py, scout\_pack.py | Passerelle → ORCIA \| DET | Verdict périmètre \<= 15 fichiers \+ alerte plan \> 1 600 tokens ; .agent\_check/tmp/scout\_pack-\<story\_id\>.md |
 | **Implémentation** | Parent (bmad-build\*) → bmad-dev-worker | BMAD \| LLM | agent\_search.py, agent\_check.py impact (impact.py) | ORCIA \| DET | Résultats bornés ; liste ciblée des tests impactés (AST \+ Alembic \+ Vitest) |
-| **Portes & Fix** | Parent (bmad-build\*) | BMAD \| LLM | agent\_check.py gate (gate\_runner.py, lint\_tests.py, receipts.py, bounce.py) | ORCIA \| DET | .agent\_check/gate\_verdict.json, .agent\_check/state/last\_failure.json |
+| **Portes & Fix** | Parent (bmad-build\*) | BMAD \| LLM | agent\_check.py gate & fixer-guard (gate\_runner.py, fixer\_guard.py, lint\_tests.py, receipts.py, bounce.py) | ORCIA \| DET | .agent\_check/gate\_verdict.json, .agent\_check/state/last\_failure.json, compteurs fixer-guard |
 | **Escalade** | Parent (bmad-build\*) | BMAD \| LLM | bmad-fixer-worker (flash) ou bmad-architect-worker (pro) | BMAD \| LLM | Digest minimal d'échec ou diagnostic docs-only (docs/, \_bmad/) |
 | **Revue T-D3** | Parent (bmad-build\*) | BMAD \| LLM | stage\_diff.py → lentilles flash (BMAD) \+ arch-orcia (pro, ORCIA) | ORCIA \| DET → BMAD & ORCIA \| LLM | Chemin absolu .agent\_check/tmp/diff-\<sha\>.diff ; findings dans \#\# Review Triage Log |
+| **Clôture unifiée** | Parent (bmad-build\*) | BMAD \| LLM | agent\_check.py close-story (close\_story.py) | ORCIA \| DET | Exécution fail-closed des étapes 1–8 (full → pre-merge → budget → token-report → TLR → site:sync → check\_docs → site:check) |
 | **Couplage inverse \#1** | scripts/lint\_agent\_governance.py (en pre-merge) | ORCIA \| DET | \_bmad/scripts/resolve\_config.py \--check & resolve\_customization.py \--check | BMAD \| DET | Validation structurelle des fichiers TOML \_bmad/custom/ |
-| **Couplage inverse \#2** | scripts/agent\_token\_report.py (en on\_complete) | ORCIA \| DET | .agents/skills/bmad/assets/model-catalog.toml | BMAD \| CFG | Poids normalisés des paliers (router/quick/standard/deep) → token\_report.json |
-| **Clôture TLR** | scripts/generate\_story\_tlr.py & check\_implementation\_docs.py | ORCIA \| DET | \<plan\>, gate\_verdict.json, token\_report.json | ORCIA \| ART | Tech Lead Report généré à 0 token et index README.md |
+| **Couplage inverse \#2** | scripts/agent\_token\_report.py (en close-story) | ORCIA \| DET | .agents/skills/bmad/assets/model-catalog.toml | BMAD \| CFG | Poids normalisés (router/quick/standard/deep \+ \*-xhigh → deep) \+ step\_index\_inversions → token\_report.json |
+| **Clôture TLR** | scripts/generate\_story\_tlr.py & check\_implementation\_docs.py | ORCIA \| DET | \<plan\>, gate\_verdict.json, token\_report.json | ORCIA \| ART | TLR dédupliqué à 0 token \+ validation pre-merge & \#\#\# 3.4 (\>= 2026-12-11) |
 | **Validation finale** | Opérateur humain | Humain | \_bmad/method/scripts/tickets.py | BMAD \| DET | Passage du statut built → done |
 
 ####
@@ -246,12 +248,13 @@ flowchart TD
         O_GCFG["[ORCIA | DET]<br/>guardrails_config.py"]:::orciaDET
         O_PRE["[ORCIA | DET]<br/>preflight_story_scope.py<br/>scout_pack.py"]:::orciaDET
         O_IMP["[ORCIA | DET]<br/>agent_check.py impact (impact.py)<br/>agent_search.py"]:::orciaDET
-        O_GATE["[ORCIA | DET]<br/>agent_check.py gate<br/>(gate_runner · bounded_exec · receipts · bounce<br/>lint_tests · check_agent_rules · lint_spine)"]:::orciaDET
+        O_GATE["[ORCIA | DET]<br/>agent_check.py gate & fixer-guard<br/>(gate_runner · bounded_exec · receipts · bounce<br/>lint_tests · check_agent_rules · lint_spine)"]:::orciaDET
         O_GOV["[ORCIA | DET]<br/>lint_agent_governance.py"]:::orciaDET
         O_DIFF["[ORCIA | DET]<br/>agent_check.py stage-diff<br/>(stage_diff.py -> .agent_check/tmp/)"]:::orciaDET
         O_ARCH["[ORCIA | LLM]<br/>Lentille arch-orcia (pro)"]:::orciaLLM
+        O_CLOSE["[ORCIA | DET]<br/>agent_check.py close-story<br/>(close_story.py — steps 1..8 fail-closed)"]:::orciaDET
         O_FULL["[ORCIA | DET]<br/>agent_check.py full & budget<br/>(coverage_gate · tier1_risk · budgets)"]:::orciaDET
-        O_TOK["[ORCIA | DET]<br/>agent_token_report.py"]:::orciaDET
+        O_TOK["[ORCIA | DET]<br/>agent_token_report.py<br/>(multi---conv · xhigh · inversions)"]:::orciaDET
         O_TLR["[ORCIA | DET]<br/>generate_story_tlr.py<br/>check_implementation_docs.py<br/>pnpm site:sync / site:check"]:::orciaDET
     end
 
@@ -273,7 +276,7 @@ flowchart TD
 
     %% Portes post-worker & réparation
     B_PARENT --> O_GATE
-    O_GATE -->|FAIL <= 2/3| B_FIX --> B_PARENT
+    O_GATE -->|FAIL + fixer-guard OK| B_FIX --> B_PARENT
     B_PARENT -->|R-ROUTE-03 design| B_ARCH
 
     %% Revue multi-lentilles
@@ -282,9 +285,10 @@ flowchart TD
     B_PARENT --> B_REV & O_ARCH
 
     %% Clôture on_complete & couplages croisés
-    B_PARENT -->|on_complete 1..9| O_FULL --> O_GATE --> O_GOV
+    B_PARENT -->|on_complete close-story| O_CLOSE
+    O_CLOSE --> O_FULL --> O_GATE --> O_GOV
     O_GOV -->|validation --check| B_RES
-    B_PARENT --> O_TOK --> O_TLR
+    O_CLOSE --> O_TOK --> O_TLR
     B_CFG -.->|model-catalog.toml| O_TOK
     O_GATE -.->|gate_verdict.json| O_TLR
     B_PARENT -.->|Validation humaine| B_TKT
@@ -332,7 +336,7 @@ Les personnalisations résident exclusivement sous \_bmad/custom/ sans jamais mo
 
 ### **2.3 Clauses de précédence ORCIA sur le socle BMAD amont**
 
-Quatre règles injectées via \_bmad/custom/rules.toml, bmad-build.toml, bmad-build-auto.toml et bmad-code-review.toml surchargent explicitement les instructions génériques BMAD v7.2 :
+Cinq règles injectées via \_bmad/custom/rules.toml, bmad-build.toml, bmad-build-auto.toml et bmad-code-review.toml surchargent explicitement les instructions génériques BMAD v7.2 :
 
 | Clause ORCIA | Comportement BMAD amont surchargé | Comportement imposé sur ORCIA |
 | :---- | :---- | :---- |
@@ -340,6 +344,7 @@ Quatre règles injectées via \_bmad/custom/rules.toml, bmad-build.toml, bmad-bu
 | **Staging de diff workspace-local** | Écriture du diff et des claims dans le répertoire /tmp/ système hors dépôt. | Staging obligatoire sous {project-root}/.agent\_check/tmp/ via scripts/agent\_check.py stage-diff \--base \<baseline\_revision\> pour garantir la lecture fiable par les sous-agents research sandboxés. |
 | **Plafond de boucle de revue (Q-02)** | Arrêt après 5 itérations de boucle bad\_plan. | Arrêt immédiat (HALT \+ escalade) dès review\_loop\_iteration \> 2 sur une même cause racine ; les itérations 3 à 5 sont interdites. |
 | **Hygiène outillage & code-intel (R-CORE-01, R-CORE-12, Q-07)** | Appels shell libres et recherche générique. | .venv/bin/\* obligatoire pour Python ; interdiction de rg et du chaînage && ; interdiction de GitNexus MCP au profit des scripts locaux 0-token (scout\_pack.py, agent\_check.py impact, agent\_search.py). |
+| **Tours de portes isolés (*Isolated Gate Turns*)** | Lancement opportuniste de vérifications en parallèle d'éditions ou de sous-agents. | Toute commande déterministe de porte ou de clôture (agent\_check.py gate \--profile \<post-worker\|post-fixer\|pre-merge\>, static, close-story) s'exécute dans son propre tour isolé, jamais en parallèle avec invoke\_subagent, send\_message ou des éditions de fichiers. |
 
 ##
 
@@ -371,11 +376,12 @@ Quatre règles injectées via \_bmad/custom/rules.toml, bmad-build.toml, bmad-bu
 
 ### **3.3 Rotation de session aux frontières de phase (Q-08)**
 
-Le changement de modèle entre la phase de planification et la phase d'exécution réinitialise le cache KV à 0%. La règle Q-08 formalise donc trois comportements stricts :
+Le changement de modèle entre la phase de planification et la phase d'exécution réinitialise le cache KV à 0%. La règle Q-08 formalise donc quatre comportements stricts :
 
+* **Hygiène d'écriture pré-stop au Checkpoint 1** : finaliser .agent\_check/story\_intent.md, .agent\_check/tmp/scout\_pack-\<story\_id\>.md et {plan\_file} **avant** l'arrêt au Checkpoint 1, et ne jamais réécrire d'artefacts de prompt gelés ou en lecture seule en milieu de vague afin de préserver le préfixe KV-cache.
 * **Rotation au Checkpoint 1 (Approve and stop)** : pour toute story en route="full" ou multi-lots (W\_plan \> 3k tokens, N\_seuil \= 1), l'orchestrateur recommande explicitement **« Approve and stop »** (et non « Approve and continue ») afin de reprendre l'implémentation dans une conversation fraîche sans transporter l'historique de planification.
-* **Préservation du cache chaud en exécution** : ne pas faire de rotation en milieu d'exécution pour une story \<= 25 tours afin de maximiser le cache\_hit\_rate (le plafond absolu du coordinateur reste \<= 45 tours).
-* **Frontières de story et de vague** : ouvrir une conversation fraîche entre chaque story, entre vagues multi-lots et après un temps d'inactivité ; la continuité transite exclusivement par le disque (.agent\_check/story\_intent.md, .agent\_check/scout\_pack.md, \<leaf-stem\>-plan.md, TLR).
+* **Préservation du cache chaud en exécution et partitionnement par vagues** : ne pas faire de rotation en milieu d'exécution pour une story \<= 25 tours afin de maximiser le cache\_hit\_rate (plafond absolu du coordinateur \<= 45 tours). Si une story dépasse \> 3 lots ou \> 25 fichiers, la découper en vagues séquentielles (\<= 6 fichiers/lot) et s'arrêter proprement à chaque frontière de vague après passage de gate \--profile post-worker pour reprendre dans une session fraîche.
+* **Frontières de story et de vague** : ouvrir une conversation fraîche entre chaque story, entre vagues multi-lots et après un temps d'inactivité ; la continuité transite exclusivement par le disque (.agent\_check/story\_intent.md, .agent\_check/tmp/scout\_pack-\<story\_id\>.md, \<leaf-stem\>-plan.md, TLR).
 
 ##
 
@@ -387,9 +393,9 @@ Le flux unifie l'exécution interactive (bmad-build) et l'exécution non supervi
 
 ### **4.1 Phase 0 : Preflight, Scout AST et verrouillage d'intention**
 
-> 1. **Preflight de périmètre (0 token)** : .venv/bin/python scripts/preflight\_story\_scope.py \--story \<story\_or\_plan\> vérifie que le nombre de fichiers impactés ne dépasse pas max\_story\_files \= 15 (sauf \--allow-oversize \--reason "...").
-> 2. **Scout AST local (0 token)** : .venv/bin/python scripts/scout\_pack.py construit .agent\_check/scout\_pack.md et identifie les modules appartenant à TIER1\_DOMAIN\_SPECS. Un sous-agent bmad-scout (flash, \<= 10 tours) n'est lancé qu'en cas d'ambiguïté résiduelle.
-> 3. **Verrouillage d'intention** : l'orchestrateur rédige .agent\_check/story\_intent.md (\< 500 tokens, strictement lecture seule pour les workers) et vérifie la présence de \#\#\# AD-17 Test Delta dans la section \#\# Verification du plan \<leaf-stem\>-plan.md.
+> 1. **Preflight de périmètre et budget de plan (0 token)** : .venv/bin/python scripts/preflight\_story\_scope.py \--story \<story\_or\_plan\> vérifie que le nombre de fichiers impactés ne dépasse pas max\_story\_files \= 15 (sauf \--allow-oversize \--reason "...") et émet un avertissement WARN \[preflight\]: si le plan dépasse 1 600 tokens estimés (cible \<= 1 300 tokens).
+> 2. **Scout AST local (0 token)** : .venv/bin/python scripts/scout\_pack.py \--story \<story\_path\> construit .agent\_check/tmp/scout\_pack-\<story\_id\>.md et identifie les modules appartenant à TIER1\_DOMAIN\_SPECS. Un sous-agent bmad-scout (flash, \<= 10 tours) n'est lancé qu'en cas d'ambiguïté résiduelle.
+> 3. **Verrouillage d'intention & hygiène du plan** : l'orchestrateur rédige .agent\_check/story\_intent.md (\< 500 tokens, strictement lecture seule pour les workers), garde \<leaf-stem\>-plan.md compact (\<= 1 300 tokens) en liant .agent\_check/tmp/scout\_pack-\<story\_id\>.md par chemin plutôt qu'en collant l'inventaire de symboles inline, annote baseline\_revision: en frontmatter avec \# pragma: allowlist secret (anti-rebond detect-secrets), et vérifie la présence de \#\#\# AD-17 Test Delta dans la section \#\# Verification.
 
 ###
 
@@ -409,20 +415,21 @@ Le flux unifie l'exécution interactive (bmad-build) et l'exécution non supervi
 
 ###
 
-### **4.4 Séquence de clôture on\_complete (9 étapes séquentielles)**
+### **4.4 Séquence de clôture on\_complete (close-story 1–8 \+ Step 9 local)**
 
-La clôture est protégée par deux garde-fous stricts : le **Completion Guard** (exécutée uniquement si le statut final est built ou done et le fichier plan existe sur disque ; court-circuitée sur tout HALT blocked/dropped) et le **Baseline Revision Guard** (interdiction de passer \--base-rev "" ou NO\_VCS à agent\_check.py).
-Les 9 commandes s'exécutent strictement une par une (jamais chaînées par &&) :
+La clôture est protégée par deux garde-fous stricts appliqués en mode *fail-closed* : le **Completion Guard** (exécutée uniquement si le statut final est built ou done et le fichier plan existe sur disque ; court-circuitée sur tout HALT blocked/dropped) et le **Baseline Revision Guard** (interdiction de passer \--base-rev "" ou NO\_VCS à agent\_check.py).
+L'orchestrateur exécute deux étapes séquentielles dans des tours isolés (jamais chaînées par &&) :
 
-> 1. .venv/bin/python scripts/agent\_check.py full \--base-rev \<baseline\_rev\> \--skip-docs-site — exécute tests/unit, tests/evals, tests/security, tests/contract et les tests PG18 impactés sous couverture parallèle, génère .agent\_check/coverage.xml, vérifie diff-cover \>= 80% et Tier-1, puis exécute Vitest complet.
-> 2. .venv/bin/python scripts/agent\_check.py gate \--profile pre-merge \--base-rev \<baseline\_rev\> \--skip-docs-site — valide tous les garde-fous statiques (mypy full, lint-imports, lint-spine, rules-lint, governance-lint, fixture-index, openapi-check, vitest-openapi-mocks, coverage-gate, diff-cover) et écrit .agent\_check/gate\_verdict.json.
-> 3. .venv/bin/python scripts/agent\_check.py budget — valide les budgets muraux bruts \--no-cov et le plafond \<= 1.0 s par test unitaire (volontairement séparé de l'étape 1 instrumentée).
-> 4. .venv/bin/python scripts/agent\_token\_report.py \--transcripts-dir "\${ORCIA\_TRANSCRIPTS\_DIR:-\$HOME/.gemini/antigravity/brain}" \--conv \<root\_conv\_uuid\> \--format json \--output .agent\_check/token\_report.json — produit la télémétrie de tokens (sans redirection shell \> pour éviter toute corruption si le dossier est absent).
-> 5. .venv/bin/python scripts/generate\_story\_tlr.py \--plan "{plan\_file}" \--domain "\<Domain (feature\|fix\|chore)\>" \--gate-verdict .agent\_check/gate\_verdict.json \--token-report-json .agent\_check/token\_report.json \--sync-index — génère le *Tech Lead Report* à 0 token et met à jour son index.
-> 6. pnpm site:sync — synchronise le manifeste web, le catalogue et l'index des capacités.
-> 7. .venv/bin/python scripts/check\_implementation\_docs.py — vérifie la conformité structurelle du TLR et de son README.md.
-> 8. pnpm site:check — contrôle l'intégrité du catalogue et des manifestes générés.
-> 9. **Commit de clôture sélectif & propreté Git** — indexe uniquement les artefacts de clôture (\<tlr\>, docs/implementation-artifacts/tech-lead-reports/README.md, apps/web/src/generated/orciaSiteManifest.ts, docs/site-catalog/index.html, docs/product/capabilities-index.md), crée un commit local docs(tlr): ... si le diff indexé est non vide, vérifie que git status \--porcelain est vide, et **ne lance jamais git push**.
+> 1. **Étapes 1–8 consolidées (100% déterministe, fail-closed)** : .venv/bin/python scripts/agent\_check.py close-story \--plan "{plan\_file}" \--story \<story\_id\> \--domain "\<Domain (feature\|fix\|chore)\>" \--conv \<plan\_uuid\>,\<exec\_uuid\> \--transcripts-dir "\${ORCIA\_TRANSCRIPTS\_DIR:-\$HOME/.gemini/antigravity/brain}" \[\--mutmut-results .agent\_check/tmp/mutmut-results-\<story\_id\>.json\]. Avant toute exécution, scripts/agent\_check\_lib/close\_story.py vérifie que status est built ou done et que baseline\_revision est non vide et différent de NO\_VCS (exit non nul, 0 effet de bord sinon), puis enchaîne séquentiellement :
+>    * 1.1 agent\_check.py full \--base-rev \<baseline\_rev\> \--skip-docs-site — exécute tests/unit, tests/evals, tests/security, tests/contract et les tests PG18 impactés sous couverture parallèle, génère .agent\_check/coverage.xml, vérifie diff-cover \>= 80% et Tier-1, puis exécute Vitest complet.
+>    * 1.2 agent\_check.py gate \--profile pre-merge \--base-rev \<baseline\_rev\> \--skip-docs-site — valide tous les garde-fous statiques (mypy full, lint-imports, lint-spine, rules-lint, governance-lint, fixture-index, openapi-check, vitest-openapi-mocks, coverage-gate, diff-cover) et écrit .agent\_check/gate\_verdict.json.
+>    * 1.3 agent\_check.py budget — valide les budgets muraux bruts \--no-cov et le plafond \<= 1.0 s par test unitaire (séparé de l'étape 1.1 instrumentée).
+>    * 1.4 scripts/agent\_token\_report.py — agrège les UUIDs \--conv répétés ou séparés par virgule (Plan \+ Exec Q-08 avec sous-agents dédupliqués) et écrit .agent\_check/token\_report.json (sans redirection shell \> pour éviter toute corruption si le dossier est absent).
+>    * 1.5 scripts/generate\_story\_tlr.py \--sync-index — génère le *Tech Lead Report* à 0 token avec nom canonique dédupliqué via derive\_tlr\_filename (sans préfixe story- ni segments répétés) et met à jour son index.
+>    * 1.6 pnpm site:sync — synchronise le manifeste web, le catalogue et l'index des capacités.
+>    * 1.7 scripts/check\_implementation\_docs.py — vérifie la conformité structurelle du TLR et de son README.md, et impose pour les rapports actifs non exemptés (hors telemetry\_exempt: true) datés \>= 2026-12-11 un verdict profile=pre-merge et un tableau \#\#\# 3.4 de télémétrie tout en préservant les rapports historiques immuables \<= 2026-12-10 et archive-v6/.
+>    * 1.8 pnpm site:check — contrôle l'intégrité du catalogue et des manifestes générés.
+> 2. **Étape 9 — Commit de clôture sélectif & propreté Git** — si la story a été commitée en Step 5 / step-oneshot, indexe uniquement les artefacts de clôture (\<tlr\>, docs/implementation-artifacts/tech-lead-reports/README.md, apps/web/src/generated/orciaSiteManifest.ts, docs/site-catalog/index.html, docs/product/capabilities-index.md), vérifie git diff \--cached \--quiet (crée un commit local docs(tlr): ... si non vide, **sans jamais lancer git push**), puis vérifie que git status \--porcelain est vide. Si l'utilisateur a différé le commit de la story, conserve les artefacts générés sur disque sans commit de clôture.
 
 La transition finale vers done reste exclusivement humaine via tickets.py mark \<container-dir\> \<ref\> done.
 
@@ -475,7 +482,7 @@ scripts/agent\_check.py stage-diff \--base \<sha\> génère un diff unifié filt
 ### **6.1 Propriété des artefacts et plafonds de tentatives**
 
 * **.agent\_check/story\_intent.md** appartient exclusivement au Parent Orchestrator (Phase 0, \< 500 tokens) et est **en lecture seule** pour bmad-dev-worker et bmad-fixer-worker.
-* **Suivi déterministe des retries** : le Parent applique max\_consecutive\_failures \= 2 (sur une même cause racine) et max\_fixer\_calls\_per\_story \= 3 sur l'ensemble des portes post-worker / post-fixer.
+* **Suivi déterministe des retries (`fixer-guard`)** : les plafonds max\_consecutive\_failures \= 2 (sur une même cause racine) et max\_fixer\_calls\_per\_story \= 3 sur l'ensemble des portes post-worker / post-fixer sont appliqués de manière déterministe via scripts/agent\_check.py fixer-guard \--story \<id\> \--check\|\--record-dispatch\|\--record-outcome (\--success\|\--failure) ; un code retour exit 2 (HALT\_OPERATOR\_REQUIRED) déclenche immédiatement un HALT avec escalade sans lancer de fixer.
 * **Plafond de boucle de revue (Q-02)** : tout dépassement de review\_loop\_iteration \> 2 déclenche un HALT immédiat avec escalade.
 
 ###
@@ -493,12 +500,11 @@ Cette machine à états formalise l'ensemble des transitions déterministes pilo
 
 #### **Variables d'état et invariants (tenus exclusivement par le Parent Orchestrator)**
 
-* **consecutive\_failures** (initialisé à 0\) : compteur d'échecs consécutifs sur une **même cause racine** ; plafond strict max\_consecutive\_failures \= 2 (remis à 0 dès qu'une porte passe, ou à 1 si la cause racine change).
-* **fixer\_calls** (initialisé à 0\) : compteur cumulé d'appels à bmad-fixer-worker sur la story ; plafond strict max\_fixer\_calls\_per\_story \= 3\. Le fixer est **stateless et séquentiel** (1 seul actif à la fois, 1 tentative/appel) et ne compte jamais ses propres retries.
+* **consecutive\_failures** (initialisé à 0\) et **fixer\_calls** (initialisé à 0\) : suivis de façon déterministe par scripts/agent\_check.py fixer-guard \--story \<id\> (plafonds stricts max\_consecutive\_failures \= 2 sur une même cause racine, remis à 0 dès qu'une porte passe ou à 1 si la cause change, et max\_fixer\_calls\_per\_story \= 3 sur la story). Le Parent exécute fixer-guard \--check avant chaque dispatch (exit 2 \= HALT\_OPERATOR\_REQUIRED), puis \--record-dispatch et \--record-outcome (\--success\|\--failure) après gate \--profile post-fixer. Le fixer est **stateless et séquentiel** (1 seul actif à la fois, 1 tentative/appel) et ne compte jamais ses propres retries.
 * **review\_loop\_iteration** (initialisé à 0\) : compteur de boucles bad\_plan / intent\_gap issues de la revue ; plafond strict **Q-02** à \<= 2 (tout dépassement \> 2 déclenche un HALT \+ escalade immédiat ; les itérations 3 à 5 de BMAD amont sont interdites).
 * **gate\_verdict.json** et **last\_failure.json** (.agent\_check/state/last\_failure.json) : verdict machine indépendant des déclarations du worker (signalant explicitement worker\_claim\_contradicted) et état alimentant la règle de rebond bounce.py (ONLY\_FAILED\_CHECK vs STAGE1\_STAGE2\_AND\_FAILED).
 * **story\_intent.md** (.agent\_check/story\_intent.md, \< 500 tokens) : contrat d'intention gelé en **lecture seule** pour bmad-dev-worker et bmad-fixer-worker.
-* **Completion Guard** : la séquence on\_complete (9 étapes) ne s'exécute que si le statut terminal atteint built (ou done) avec le fichier plan présent sur disque ; tout HALT (blocked / dropped) court-circuite intégralement on\_complete.
+* **Completion Guard & Baseline Revision Guard** : close-story (étapes 1–8) et Step 9 ne s'exécutent que si le statut terminal atteint built (ou done), le fichier plan existe sur disque et baseline\_revision est non vide et différent de NO\_VCS ; tout HALT (blocked / dropped) ou precondition invalide court-circuite intégralement la clôture.
 
 ####
 
@@ -530,29 +536,28 @@ Cette machine à états formalise l'ensemble des transitions déterministes pilo
                                   │ PASS                  │ FAIL (écrit last_failure.json)
                                   │                       ▼
                                   │         ┌─────────────────────────────────────────────┐
-                                  │         │  EVAL_FIX_BUDGET (Parent Orchestrator)      │
-                                  │         │  - même cause racine ? consecutive += 1     │
-                                  │         │    sinon consecutive = 1                    │
-                                  │         │  - sélection rebond : bounce.py             │
-                                  │         │    (ONLY_FAILED_CHECK / STAGE1+2+FAILED)    │
+                                  │         │  EVAL_FIX_BUDGET [ORCIA | DET]              │
+                                  │         │  agent_check.py fixer-guard --story <id>    │
+                                  │         │  --check (max_consec<=2, fixer_calls<3)     │
+                                  │         │  + bounce.py (ONLY_FAILED / STAGE1+2+FAIL)  │
                                   │         └───────┬──────────────────────────┬──────────┘
                                   │                 │                          │
-                                  │                 │ consecutive <= 2         │ consecutive > 2
-                                  │                 │ ET fixer_calls < 3       │ OU fixer_calls >= 3
+                                  │                 │ exit 0                   │ exit 2
+                                  │                 │                          │ (HALT_OPERATOR_REQUIRED)
                                   │                 ▼                          │
                                   │   ┌───────────────────────────────────┐    │
                                   │   │  FIXER_RUN [BMAD | LLM]           │    │
+                                  │   │  fixer-guard --record-dispatch    │    │
                                   │   │  bmad-fixer-worker (flash)        │    │
                                   │   │  stateless, séquentiel (1 actif), │    │
                                   │   │  1 tentative sur digest minimal   │    │
-                                  │   │  fixer_calls += 1                 │    │
                                   │   └─────────────────┬─────────────────┘    │
                                   │                     │                      │
                                   │                     ▼                      │
                                   │   ┌───────────────────────────────────┐    │
                                   │   │  GATE_POST_FIXER [ORCIA | DET]    │    │
-                                  │   │  agent_check.py gate              │    │
-                                  │   │  --profile post-fixer             │    │
+                                  │   │  gate --profile post-fixer (isolé)│    │
+                                  │   │  + fixer-guard --record-outcome   │    │
                                   │   └────────┬────────────────┬─────────┘    │
                                   │            │ PASS           │ FAIL         │
                                   │            │ (reset         └──────↺───────┘ (retour EVAL_FIX_BUDGET)
@@ -604,10 +609,11 @@ Cette machine à états formalise l'ensemble des transitions déterministes pilo
                           │                        ou HALT opérateur        └─────────────────────────┘
                           ▼
 ┌──────────────────────────────────────────────────────────┐
-│  ON_COMPLETE (status: built — Completion Guard validé)   │
-│  9 étapes séquentielles 100% déterministes (sans &&)     │
-│  full -> pre-merge -> budget -> token-report -> TLR      │
-│  -> site:sync -> check_docs -> site:check -> commit local│
+│  ON_COMPLETE (status: built — Completion & Base Guards)  │
+│  1. close-story (1..8 fail-closed) : full -> pre-merge   │
+│     -> budget -> token-report -> TLR -> site:sync        │
+│     -> check_docs -> site:check                          │
+│  2. Step 9 : commit local sélectif + git status vide     │
 └─────────────────────────────┬────────────────────────────┘
                               │ validation humaine exclusive :
                               │ _bmad/method/scripts/tickets.py mark <dir> <ref> done
@@ -625,19 +631,19 @@ Cette machine à états formalise l'ensemble des transitions déterministes pilo
 | :---- | :---- | :---- | :---- |
 | DEV\_WORKER\_RUN | Fin du lot bmad-dev-worker | GATE\_POST\_WORKER | Exécution systématique à 0 token (agent\_check.py gate \--profile post-worker). |
 | GATE\_POST\_WORKER | passed \== true | IN\_REVIEW | consecutive\_failures \= 0 ; lancement stage-diff \+ lentilles T-D3. |
-| GATE\_POST\_WORKER | passed \== false | EVAL\_FIX\_BUDGET | Écriture gate\_verdict.json (worker\_claim\_contradicted si applicable) et last\_failure.json. |
-| EVAL\_FIX\_BUDGET | consecutive\_failures \<= 2 ET fixer\_calls \< 3 | FIXER\_RUN | Dispatch séquentiel d'un bmad-fixer-worker (flash, stateless, digest minimal) ; fixer\_calls \+= 1\. |
-| EVAL\_FIX\_BUDGET | consecutive\_failures \> 2 OU fixer\_calls \>= 3 | ESCALADE\_R\_ROUTE\_03 | Arrêt immédiat des tentatives automatiques de réparation. |
-| GATE\_POST\_FIXER | passed \== true | IN\_REVIEW | consecutive\_failures \= 0 ; conservation du cumul fixer\_calls pour la suite de la story. |
-| GATE\_POST\_FIXER | passed \== false | EVAL\_FIX\_BUDGET | Incrément consecutive\_failures si même cause racine (sinon réinitialisé à 1\) ; application bounce.py. |
-| TRIAGE\_PARENT | Aucun finding bloquant (OK / defer / false) | ON\_COMPLETE | Passage au statut built ; exécution séquentielle des 9 étapes de clôture. |
+| GATE\_POST\_WORKER | passed \== false | EVAL\_FIX\_BUDGET | Écriture gate\_verdict.json (worker\_claim\_contradicted si applicable), last\_failure.json et contrôle agent\_check.py fixer-guard \--check. |
+| EVAL\_FIX\_BUDGET | fixer-guard \--check \=\= exit 0 | FIXER\_RUN | Appel fixer-guard \--record-dispatch puis dispatch séquentiel d'un bmad-fixer-worker (flash, stateless, digest minimal). |
+| EVAL\_FIX\_BUDGET | fixer-guard \--check \=\= exit 2 (HALT\_OPERATOR\_REQUIRED) | ESCALADE\_R\_ROUTE\_03 | Arrêt immédiat des tentatives automatiques (consecutive\_failures \> 2 ou fixer\_calls \>= 3). |
+| GATE\_POST\_FIXER | passed \== true | IN\_REVIEW | fixer-guard \--record-outcome \--success (consecutive\_failures \= 0 ; conservation du cumul fixer\_calls). |
+| GATE\_POST\_FIXER | passed \== false | EVAL\_FIX\_BUDGET | fixer-guard \--record-outcome \--failure (incrément ou réinitialisation à 1 si nouvelle cause) ; application bounce.py. |
+| TRIAGE\_PARENT | Aucun finding bloquant (OK / defer / false) | ON\_COMPLETE | Passage au statut built ; exécution de close-story (1–8) puis Step 9 local. |
 | TRIAGE\_PARENT | Finding patch ciblé | EVAL\_FIX\_BUDGET | Correction bornée dans le budget fixer\_calls restant puis re-vérification post-fixer. |
 | TRIAGE\_PARENT | Finding bad\_plan ou intent\_gap | EVAL\_Q02 | review\_loop\_iteration \+= 1 (journalisé dans \#\# Review Triage Log). |
 | EVAL\_Q02 | review\_loop\_iteration \<= 2 | DEV\_WORKER\_RUN / EVAL\_FIX\_BUDGET | Reprise ciblée après ajustement du plan ou de l'implémentation. |
 | EVAL\_Q02 | review\_loop\_iteration \> 2 (Q-02) | ESCALADE\_R\_ROUTE\_03 | Plafond strict ORCIA (les itérations 3 à 5 de BMAD amont sont interdites). |
 | ESCALADE\_R\_ROUTE\_03 | Ambiguïté de design, de contrat ou de spécification | ARCHITECT\_DIAGNOSTIC | Routage vers bmad-architect-worker (research, pro, \<= 20 tours, docs-only sous docs/ et \_bmad/). |
 | ESCALADE\_R\_ROUTE\_03 | Blocage code, runtime ou environnement | HALT\_OPERATEUR | status \= blocked (ou dropped) ; Completion Guard saute on\_complete ; remise du diagnostic en 3 points. |
-| ON\_COMPLETE | 9 étapes vertes \+ git status \--porcelain vide | DONE (après action humaine) | Commit local docs(tlr): ... sans git push ; passage built → done uniquement via tickets.py. |
+| ON\_COMPLETE | close-story (1–8) vert \+ Step 9 commit local \+ git status \--porcelain vide | DONE (après action humaine) | Commit local docs(tlr): ... sans git push ; passage built → done uniquement via tickets.py. |
 
 ####
 
@@ -653,13 +659,13 @@ stateDiagram-v2
     GATE_POST_WORKER --> EVAL_FIX_BUDGET : FAIL (gate_verdict.json + last_failure.json)
 
     state EVAL_FIX_BUDGET <<choice>>
-    EVAL_FIX_BUDGET --> FIXER_RUN : consecutive <= 2 && fixer_calls < 3
-    EVAL_FIX_BUDGET --> ESCALADE_R_ROUTE_03 : consecutive > 2 || fixer_calls >= 3
+    EVAL_FIX_BUDGET --> FIXER_RUN : fixer-guard --check == 0 (consecutive <= 2 && fixer_calls < 3)
+    EVAL_FIX_BUDGET --> ESCALADE_R_ROUTE_03 : fixer-guard --check == 2 (HALT_OPERATOR_REQUIRED)
 
-    FIXER_RUN --> GATE_POST_FIXER : bmad-fixer-worker (flash, 1 tentative, fixer_calls++)
+    FIXER_RUN --> GATE_POST_FIXER : fixer-guard --record-dispatch + bmad-fixer-worker (flash, 1 tentative)
 
-    GATE_POST_FIXER --> IN_REVIEW : PASS (consecutive = 0)
-    GATE_POST_FIXER --> EVAL_FIX_BUDGET : FAIL (bounce.py + maj consecutive)
+    GATE_POST_FIXER --> IN_REVIEW : PASS (fixer-guard --record-outcome --success)
+    GATE_POST_FIXER --> EVAL_FIX_BUDGET : FAIL (fixer-guard --record-outcome --failure + bounce.py)
 
     IN_REVIEW --> TRIAGE_PARENT : stage-diff + lentilles T-D3
 
@@ -681,7 +687,7 @@ stateDiagram-v2
 
     HALT_OPERATEUR --> [*] : status blocked|dropped (on_complete court-circuite + diagnostic 3 pts)
 
-    ON_COMPLETE --> BUILT : 9 etapes deterministes + commit local (sans git push)
+    ON_COMPLETE --> BUILT : close-story (1..8 fail-closed) + Step 9 commit local (sans git push)
     BUILT --> DONE : Humain -> tickets.py mark done
     DONE --> [*]
 ```
@@ -719,7 +725,11 @@ Deux linters dédiés exécutés dès Stage 1 et en pre-merge empêchent la dég
 
 ### **7.3 Modèle de coût pondéré et audit de transcripts (agent\_token\_report.py)**
 
-Outil strictement dev-only (jamais en CI), scripts/agent\_token\_report.py agrège les transcripts JSONL d'une conversation racine et de ses sous-agents (sender=\<parent\_uuid\>), puis calcule le coût pondéré normalisé (1.0 \= 1 token d'entrée frais sur un modèle quick) en s'appuyant sur le catalogue BMAD .agents/skills/bmad/assets/model-catalog.toml :
+Outil strictement dev-only (jamais en CI), scripts/agent\_token\_report.py agrège les transcripts JSONL d'une ou plusieurs conversations racines et de leurs sous-agents (sender=\<parent\_uuid\>), puis calcule le coût pondéré normalisé (1.0 \= 1 token d'entrée frais sur un modèle quick) en s'appuyant sur le catalogue BMAD .agents/skills/bmad/assets/model-catalog.toml :
+
+* **Agrégation multi-sessions Q-08** : l'option \--conv accepte des UUIDs répétés ou séparés par des virgules (\--conv \<plan\_uuid\>,\<exec\_uuid\>, également relayée par close-story) afin de cumuler les sessions Plan et Exec en dédupliquant les sous-agents partagés.
+* **Élévation dynamique des paliers \*-xhigh** : scripts/agent\_check\_lib/model\_catalog.py (classify\_catalog\_model) classe automatiquement tout modèle à suffixe xhigh (ex. gemini-4-hydrogen-tiered-xhigh) au palier deep (3.0×) sans modifier le fichier amont .agents/skills/bmad/assets/model-catalog.toml (parité 1:1 préservée avec FALLBACK\_MODEL\_CATALOG).
+* **Détection de *split-brain* (step\_index\_inversions)** : scripts/agent\_check\_lib/token\_parser.py comptabilise les transitions non monotones de step\_index (step\_index\_inversions) ; les rapports JSON et Markdown exposent le compteur par conversation et au global, avec une bannière > WARNING: Split-brain transcript detected dès qu'une inversion est détectée.
 
 | Paramètre de coût / Palier | Poids par défaut | Notes |
 | :---- | :---- | :---- |
@@ -729,7 +739,7 @@ Outil strictement dev-only (jamais en CI), scripts/agent\_token\_report.py agrè
 | Palier router | 0.5× | Ex. gemini-decision, jev |
 | Palier quick (alias flash) | 1.0× | Ex. gemini-flash, claude-haiku, gpt-mini |
 | Palier standard | 1.5× | Ex. claude-sonnet, claude-opus, gemini-neon |
-| Palier deep (alias pro) | 3.0× | Ex. gemini-pro, gemini-carbon, claude-fable, gpt-astra |
+| Palier deep (alias pro) | 3.0× | Ex. gemini-pro, gemini-carbon, claude-fable, gpt-astra \+ modèles \*-xhigh |
 | Modèle non reconnu (unknown) | 1.0× | Signalé explicitement dans unrecognized\_models |
 
 ##
@@ -780,7 +790,7 @@ L'adaptateur résout automatiquement la racine du dépôt (.git ou scripts/agent
 
 | Sous-commande | Script cible dans le dépôt hôte | Usage dans le cycle de vie |
 | :---- | :---- | :---- |
-| preflight | scripts/preflight\_story\_scope.py | Phase 0 — contrôle du plafond max\_story\_files |
+| preflight | scripts/preflight\_story\_scope.py | Phase 0 — contrôle max\_story\_files et budget tokens plan (\> 1 600 avertissement / \<= 1 300 cible) |
 | scout | scripts/scout\_pack.py | Phase 0 — génération du pack AST et détection Tier-1 |
 | gate | scripts/agent\_check.py gate | Step 3 (post-worker, post-fixer) et clôture (pre-merge) |
 | lint-tests | scripts/lint\_tests.py | Stage 1 & gate — anti-padding AST, noms, mocks, Playwright |
@@ -912,8 +922,10 @@ Pour passer de l'**adaptateur interne ORCIA** actuel à un **module BMOD autonom
 | **Dispatch vers scripts/ du dépôt hôte** | eng\_guardrails\_cli.py (SUBCOMMAND\_SCRIPTS pointe vers scripts/\*.py) | Empaqueter les scripts agnostiques (guardrails\_config.py, bounded\_exec.py, stage\_diff.py, check\_agent\_rules.py, lint\_spine.py, token\_parser.py, agent\_token\_report.py, tlr\_generator\_lib) dans un package Python versionné (orcia-eng-guardrails ou bmod-eng-guardrails/scripts/), et ne garder dans le dépôt hôte que le plugin de stack. |
 | **Defaults et modules ORCIA en dur** | tier1\_risk.py (TIER1\_WAVE1\_HARDENED\_MODULES, TIER1\_MODULE\_RATCHET\_FLOORS), static\_gates.py (TS\_PACKAGE\_FILTERS, orcia-\*), gate\_runner.py (\_FULL\_MYPY\_PKGS, audits tests/unit/test\_\*), impact.py (DEFAULT\_ALWAYS\_RUN\_AUDITS, \_LIFESPAN\_HUB\_MODULES) | Déplacer les listes de packages, d'audits obligatoires, de modules durcis et de cliquets dans \_bmad/custom/eng-guardrails.toml (ou scripts/ratchets.toml) avec des valeurs par défaut vides hors ORCIA. |
 | **Commandes gate spécifiques Python/TS** | gate\_runner.py (ruff, mypy, lint-imports, pnpm site:check) | Introduire une table \[\[gate.profiles.\<name\>\]\] déclarative dans eng-guardrails.toml (ou des adaptateurs par stack: python-ts, ts-react, java-quarkus, go) tout en conservant le contrat JSON unique gate\_verdict.json. |
-| **Chemins de playbooks et spine codés en dur** | rules.toml, bmad-code-review.toml, gate\_contracts.py (architecture-ORCIA-2026-10-24/ARCHITECTURE-SPINE.md, docs/agent-playbooks/layers/\*.md) | Paramétrer spine\_workspace, governance\_ssot et layer\_playbooks dans \[modules.eng-guardrails\] afin de supprimer toute référence au slug ORCIA. |
+| **Chemins de playbooks et spine codés en dur** | rules.toml, bmad-code-review.toml, gate\_contracts.py (docs/architecture/ARCHITECTURE-SPINE.md, docs/agent-playbooks/layers/\*.md) | Paramétrer spine\_workspace, governance\_ssot et layer\_playbooks dans \[modules.eng-guardrails\] afin de supprimer toute référence au slug ORCIA. |
 | **Source locale file:./.agents/skills** | bmod-eng-guardrails/bmod.toml | Publier le module sur un dépôt Git interne (github:\<org\>/bmod-eng-guardrails/skills) avec stamp\_release.py et validate\_manifests.py en CI pour bénéficier de bmad status et npx skills update. |
+
+> **Note d'évolution CLI** : `eng_guardrails_cli.py` expose actuellement 11 sous-commandes ; les commandes ORCIA locales `close-story` et `fixer-guard` (portées aujourd'hui directement par `scripts/agent_check.py`) constituent des candidates naturelles pour une exposition future dans le CLI BMOD lors de la phase de découplage.
 
 ##
 
