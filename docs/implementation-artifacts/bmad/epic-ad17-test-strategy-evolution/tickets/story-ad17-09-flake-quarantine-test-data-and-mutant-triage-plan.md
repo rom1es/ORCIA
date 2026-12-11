@@ -3,7 +3,7 @@ title: 'AD17-09: Flake quarantine, test data & mutant triage'
 type: feature
 ticket: 9
 created: '2026-12-11'
-status: built
+status: done
 baseline_revision: '833f48e684441202fee0172bbe406f34f6720aa1'  # pragma: allowlist secret
 route: full
 route_source: pinned
