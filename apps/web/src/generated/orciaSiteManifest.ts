@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-10",
+  "lastSyncedDate": "2026-12-11",
   "stats": {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 142,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 320,
+    "techLeadReportsCount": 321,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -564,6 +564,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-11",
+      "phaseOrStory": "1",
+      "reportFile": "2026-12-11-story-1-deterministic-closure-and-plan-hygiene-tech-lead-report.md",
+      "domain": "Tooling & Agentic Governance (feature)",
+      "summary": "Replace 8-step LLM closure with fail-closed agent_check.py close-story (exposing --conv forwarding for Story 2), enforce v7 TLR telemetry checks, deduplicate TLR filenames, warn on oversized plan…"
+    },
     {
       "date": "2026-12-10",
       "phaseOrStory": "story-guardrails-search-and-scope-archive-exclusions",
