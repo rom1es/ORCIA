@@ -124,16 +124,17 @@ def test_run_combined_diff_cover_passes_zero_changes_and_fails_on_low_cov(tmp_pa
     assert rc_skip == 0
     assert "0 Python source lines changed" in msg_skip
 
+    def _fake_dc_cmd(cmd: list[str], cwd: Path, _env: dict[str, str]) -> CommandResult:
+        if "xml" in cmd:
+            xml_file = cwd / ".agent_check" / "coverage.xml"
+            xml_file.parent.mkdir(parents=True, exist_ok=True)
+            xml_file.write_text("<coverage/>\n", encoding="utf-8")
+        if "diff_cover.diff_cover_tool" in cmd:
+            return CommandResult(1, "Total: 50%", "")
+        return CommandResult(0, "", "")
+
     with patch("scripts.agent_check_lib.coverage_gate.build_diff_cover_patch", return_value=True):
-        rc_fail, _ = run_combined_diff_cover(
-            env_info,
-            run_cmd_fn=lambda cmd, *_a: (
-                CommandResult(1, "Total: 50%", "")
-                if "diff_cover.diff_cover_tool" in cmd
-                else CommandResult(0, "", "")
-            ),
-            cov_env={},
-        )
+        rc_fail, _ = run_combined_diff_cover(env_info, run_cmd_fn=_fake_dc_cmd, cov_env={})
         assert rc_fail == 1
 
 
@@ -253,6 +254,37 @@ def test_impact_selector_selects_pg18_integration_and_epic30_31_recall(
         )
         pool = plan.integration_tests if is_pg18 else plan.python_tests
         assert expected_test in pool, f"Recall miss for {touched_rel}: expected {expected_test}"
+
+    # AD17-08: Critical Tier-1 recall across unit, security, and PG18 suites (reusing `graph`)
+    tier1_recall_cases: list[tuple[str, str, str]] = [
+        (
+            "apps/api/src/orcia_api/routers/auth.py",
+            "tests/security/test_authentication_enforcement.py",
+            "tests/integration/api/test_auth_pg_rehydration_postgres18.py",
+        ),
+        (
+            "packages/orcia-core/src/orcia_core/agents/governed_tool_router.py",
+            "tests/security/test_agent_authorization_and_tool_execution_matrix.py",
+            "tests/integration/api/test_assistant_unified_turn_engine_and_mcp_postgres18.py",
+        ),
+        (
+            "packages/orcia-core/src/orcia_core/permissions/broker.py",
+            "tests/security/test_agent_authorization_and_tool_execution_matrix.py",
+            "tests/integration/api/test_auth_pg_rehydration_postgres18.py",
+        ),
+        (
+            "apps/worker/src/orcia_worker/outbox_relay.py",
+            "tests/security/test_secret_pii_telemetry_redaction_matrix.py",
+            "tests/integration/test_story_3_2c_outbox_postgres18.py",
+        ),
+    ]
+    for touched_rel, expected_sec, expected_pg18 in tier1_recall_cases:
+        plan = select_impacted_targets(
+            REPO_ROOT, touched_files=[touched_rel], precomputed_graph=graph
+        )
+        assert any(t.startswith("tests/unit/") for t in plan.python_tests), touched_rel
+        assert expected_sec in plan.python_tests, f"Security recall miss for {touched_rel}"
+        assert expected_pg18 in plan.integration_tests, f"PG18 recall miss for {touched_rel}"
 
 
 def test_coverage_gate_tier1_hard_enforcement_and_module_ratchet_floors(
@@ -451,3 +483,103 @@ def test_impact_bfs_traverses_non_apirouter_router_helpers_and_prunes_apirouter(
         is False
     )
     assert _is_public_router_rel("apps/api/src/orcia_api/routers/workflows.py", REPO_ROOT) is True
+
+
+@pytest.mark.story("AD17-08")
+def test_tier1_hermetic_impact_recall_and_corrupt_coverage_xml_fail_closed(tmp_path: Path) -> None:
+    """Fast hermetic Tier-1 unit/security/PG18 impact recall & fail-closed XML checks."""
+    repo = tmp_path / "tier1_hermetic"
+    files = {
+        "pyproject.toml": (
+            '[tool.pytest.ini_options]\npythonpath = ["packages/orcia-core/src", '
+            '"apps/api/src", "apps/worker/src", "."]\n'
+        ),
+        "apps/api/src/orcia_api/routers/auth.py": "def login() -> bool:\n    return True\n",
+        "packages/orcia-core/src/orcia_core/agents/governed_tool_router.py": (
+            "def route() -> int:\n    return 1\n"
+        ),
+        "packages/orcia-core/src/orcia_core/permissions/broker.py": (
+            "def allow() -> bool:\n    return True\n"
+        ),
+        "apps/worker/src/orcia_worker/outbox_relay.py": "def relay() -> int:\n    return 1\n",
+        "tests/unit/test_tier1_unit.py": (
+            "from orcia_api.routers.auth import login\n"
+            "from orcia_core.agents.governed_tool_router import route\n"
+            "from orcia_core.permissions.broker import allow\n"
+            "from orcia_worker.outbox_relay import relay\n"
+            "def test_ok(): assert login() and allow() and route() == 1 and relay() == 1\n"
+        ),
+        "tests/security/test_tier1_sec.py": (
+            "from orcia_api.routers.auth import login\n"
+            "from orcia_core.agents.governed_tool_router import route\n"
+            "from orcia_core.permissions.broker import allow\n"
+            "from orcia_worker.outbox_relay import relay\n"
+            "def test_sec(): assert login() and allow() and route() == 1 and relay() == 1\n"
+        ),
+        "tests/integration/test_tier1_pg18.py": (
+            "from orcia_api.routers.auth import login\n"
+            "from orcia_core.agents.governed_tool_router import route\n"
+            "from orcia_core.permissions.broker import allow\n"
+            "from orcia_worker.outbox_relay import relay\n"
+            "def test_pg(): assert login() and allow() and route() == 1 and relay() == 1\n"
+        ),
+    }
+    for rel, content in files.items():
+        p = repo / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(content, encoding="utf-8")
+
+    for tier1_rel in (
+        "apps/api/src/orcia_api/routers/auth.py",
+        "packages/orcia-core/src/orcia_core/agents/governed_tool_router.py",
+        "packages/orcia-core/src/orcia_core/permissions/broker.py",
+        "apps/worker/src/orcia_worker/outbox_relay.py",
+    ):
+        plan = select_impacted_targets(repo, touched_files=[tier1_rel], always_run_audits=())
+        assert "tests/unit/test_tier1_unit.py" in plan.python_tests
+        assert "tests/security/test_tier1_sec.py" in plan.python_tests
+        assert "tests/integration/test_tier1_pg18.py" in plan.integration_tests
+
+    rc_miss, rep_miss = evaluate_tier1_coverage_xml(tmp_path / "missing.xml", fail_on_missing=True)
+    assert rc_miss == 1
+    assert "[tier1-coverage] failed: missing coverage XML" in rep_miss
+
+    for bad_name, bad_body in (
+        ("trunc.xml", "<coverage><broken"),
+        ("wrong_root.xml", "<html/>"),
+    ):
+        bad_xml = tmp_path / bad_name
+        bad_xml.write_text(bad_body, encoding="utf-8")
+        rc_bad, rep_bad = evaluate_tier1_coverage_xml(bad_xml, fail_on_missing=True)
+        assert rc_bad == 1
+        assert "[tier1-coverage] failed: corrupt coverage XML" in rep_bad
+
+    env_info = ToolchainEnv(
+        repo_root=repo,
+        venv_dir=repo / ".venv",
+        python_bin=Path(sys.executable),
+        ruff_bin=Path("ruff"),
+        mypy_bin=Path("mypy"),
+        lint_imports_bin=Path("lint-imports"),
+        pnpm_bin="pnpm",
+        node_bin="node",
+        pythonpath=str(repo),
+    )
+    xml_out = repo / ".agent_check" / "coverage.xml"
+    with patch("scripts.agent_check_lib.coverage_gate.build_diff_cover_patch", return_value=True):
+        rc_no_xml, _ = run_combined_diff_cover(
+            env_info, run_cmd_fn=lambda *_a: CommandResult(0, "", ""), cov_env={}
+        )
+        assert rc_no_xml == 1
+        assert not xml_out.exists()
+
+        def _write_corrupt(cmd: list[str], _cwd: Path, _env: dict[str, str]) -> CommandResult:
+            if "xml" in cmd:
+                xml_out.write_text("<coverage><broken", encoding="utf-8")
+            elif "diff_cover.diff_cover_tool" in cmd:
+                return CommandResult(0, "Coverage: 100%", "")
+            return CommandResult(0, "", "")
+
+        rc_corrupt, _ = run_combined_diff_cover(env_info, run_cmd_fn=_write_corrupt, cov_env={})
+        assert rc_corrupt == 1
+        assert not xml_out.exists()

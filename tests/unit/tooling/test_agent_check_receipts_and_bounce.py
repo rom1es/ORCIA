@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 from pathlib import Path
 
@@ -174,3 +175,82 @@ def test_detect_changed_files_and_bounce_rule(tmp_path: Path) -> None:
     )
     decision_code = evaluate_bounce_rule(repo)
     assert decision_code.mode == BounceDecision.STAGE1_STAGE2_AND_FAILED
+
+
+@pytest.mark.story("AD17-08")
+def test_receipt_invalidation_covers_venv_config_orcia_env_and_runner_lib_axes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = _init_temp_git_repo(tmp_path)
+    (repo / "scripts" / "test_budgets.json").write_text(
+        '{"slow_unit_test_allowlist": []}\n', encoding="utf-8"
+    )
+    (repo / "scripts" / "lint_tests_ratchet.json").write_text(
+        '{"no_assertion_tests_allowlist": []}\n', encoding="utf-8"
+    )
+    (repo / "scripts" / "agent_check_lib" / "helper.py").write_text("X = 1\n", encoding="utf-8")
+    monkeypatch.delenv("ORCIA_SENSITIVE_TOKEN", raising=False)
+    env_info = resolve_toolchain_env(repo)
+
+    d0 = compute_worktree_digest(repo, env_info, node_version="v22.0.0")
+    write_receipt(repo, "static", d0, summary="ok")
+    assert has_matching_receipt(repo, "static", d0) is True
+
+    # Unrelated env var leaves digest unchanged
+    monkeypatch.setenv("UNRELATED_DIAGNOSTIC_FLAG", "noise-123")
+    assert compute_worktree_digest(repo, env_info, node_version="v22.0.0") == d0
+    assert has_matching_receipt(repo, "static", d0) is True
+
+    # Axis 1: ORCIA_* env add / edit / remove invalidates & never leaks raw secret
+    monkeypatch.setenv("ORCIA_SENSITIVE_TOKEN", "raw-secret-token-alpha")
+    d_env_add = compute_worktree_digest(repo, env_info, node_version="v22.0.0")
+    assert d_env_add != d0
+    assert has_matching_receipt(repo, "static", d_env_add) is False
+    env_receipt = write_receipt(repo, "static", d_env_add, summary="with-env")
+    assert "raw-secret-token-alpha" not in env_receipt.read_text(encoding="utf-8")
+
+    monkeypatch.setenv("ORCIA_SENSITIVE_TOKEN", "raw-secret-token-beta")
+    d_env_edit = compute_worktree_digest(repo, env_info, node_version="v22.0.0")
+    assert d_env_edit != d_env_add
+    assert has_matching_receipt(repo, "static", d_env_edit) is False
+
+    monkeypatch.delenv("ORCIA_SENSITIVE_TOKEN")
+    d_env_del = compute_worktree_digest(repo, env_info, node_version="v22.0.0")
+    assert d_env_del == d0
+
+    # Axis 2: .venv/*.dist-info add / edit / remove invalidates
+    sp = repo / ".venv" / "lib" / "python3.12" / "site-packages"
+    extra_dist = sp / "pytest_cov-6.0.0.dist-info"
+    extra_dist.mkdir(parents=True)
+    (extra_dist / "METADATA").write_text("Name: pytest-cov\nVersion: 6.0.0\n", encoding="utf-8")
+    d_venv_add = compute_worktree_digest(repo, env_info, node_version="v22.0.0")
+    assert d_venv_add != d0
+    assert has_matching_receipt(repo, "static", d_venv_add) is False
+
+    (extra_dist / "METADATA").write_text("Name: pytest-cov\nVersion: 6.1.0\n", encoding="utf-8")
+    d_venv_edit = compute_worktree_digest(repo, env_info, node_version="v22.0.0")
+    assert d_venv_edit != d_venv_add
+
+    shutil.rmtree(extra_dist)
+    assert compute_worktree_digest(repo, env_info, node_version="v22.0.0") == d0
+
+    # Axis 3: Governance JSON configs invalidate
+    (repo / "scripts" / "test_budgets.json").write_text(
+        '{"slow_unit_test_allowlist": ["tests/unit/a.py::test_slow"]}\n', encoding="utf-8"
+    )
+    d_budgets = compute_worktree_digest(repo, env_info, node_version="v22.0.0")
+    assert d_budgets != d0
+    assert has_matching_receipt(repo, "static", d_budgets) is False
+
+    (repo / "scripts" / "lint_tests_ratchet.json").write_text(
+        '{"no_assertion_tests_allowlist": ["tests/unit/a.py::test_x"]}\n', encoding="utf-8"
+    )
+    d_ratchet = compute_worktree_digest(repo, env_info, node_version="v22.0.0")
+    assert d_ratchet != d_budgets
+    assert has_matching_receipt(repo, "static", d_ratchet) is False
+
+    # Axis 4: scripts/agent_check_lib/*.py edits invalidate
+    (repo / "scripts" / "agent_check_lib" / "helper.py").write_text("X = 2\n", encoding="utf-8")
+    d_lib = compute_worktree_digest(repo, env_info, node_version="v22.0.0")
+    assert d_lib != d_ratchet
+    assert has_matching_receipt(repo, "static", d_lib) is False

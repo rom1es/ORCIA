@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
 from pathlib import Path
 from unittest.mock import patch
@@ -300,3 +301,88 @@ def test_run_with_bounce_all_full_and_fuzz_dispatch(tmp_path: Path) -> None:
             )
             == 0
         )
+
+
+@pytest.mark.story("AD17-08")
+def test_stage_full_fail_closed_on_infra_errors_and_corrupt_xml_writes_zero_receipts(
+    tmp_path: Path,
+) -> None:
+    repo, env_info = _setup_repo(tmp_path)
+    (repo / ".gitignore").write_text(".agent_check/\n.venv/\n", encoding="utf-8")
+    mod = repo / "packages" / "a" / "src" / "pkg_a" / "mod.py"
+    mod.parent.mkdir(parents=True, exist_ok=True)
+    mod.write_text("VALUE = 1\n", encoding="utf-8")
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.email", "test@orcia.local"], cwd=repo, check=True)
+    subprocess.run(["git", "config", "user.name", "ORCIA Test"], cwd=repo, check=True)
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "init"], cwd=repo, check=True)
+    mod.write_text("VALUE = 2\n", encoding="utf-8")
+
+    cov_xml = repo / ".agent_check" / "coverage.xml"
+    receipts_dir = repo / ".agent_check" / "receipts"
+    failure_state = repo / ".agent_check" / "state" / "last_failure.json"
+
+    def _seed_stale_artifacts() -> None:
+        cov_xml.parent.mkdir(parents=True, exist_ok=True)
+        cov_xml.write_text("<coverage/>\n", encoding="utf-8")
+        (repo / ".coverage.worker1").write_text("stale", encoding="utf-8")
+        failure_state.unlink(missing_ok=True)
+
+    # 1. Subprocess infra failures in run_pytest_suite (exit 127 & timeout)
+    for err_res in (
+        CommandResult(127, "", "pytest not found"),
+        CommandResult(1, "", "timed out", timed_out=True),
+    ):
+        _seed_stale_artifacts()
+        with patch("scripts.agent_check_lib.runner_exec.run_cmd", return_value=err_res):
+            assert run_stage_full(env_info, no_skip=True, skip_docs_site=True) == 1
+        assert not cov_xml.exists()
+        assert list(repo.glob(".coverage*")) == []
+        assert failure_state.is_file()
+        assert not receipts_dir.exists() or list(receipts_dir.glob("*")) == []
+
+    # 2. coverage combine / xml missing / corrupt XML / diff-cover timeout in Stage 3
+    scenarios: list[tuple[str, str]] = [
+        ("combine_127", "full:coverage-combine"),
+        ("xml_no_file", "full:coverage-xml"),
+        ("xml_corrupt", "full:tier1-coverage"),
+        ("diff_timeout", "full:diff-cover"),
+    ]
+    for mode, expected_check in scenarios:
+        _seed_stale_artifacts()
+
+        def _fake_dc(
+            cmd: list[str], _cwd: Path, _env: dict[str, str], m: str = mode
+        ) -> CommandResult:
+            if "combine" in cmd:
+                return (
+                    CommandResult(127, "", "combine missing")
+                    if m == "combine_127"
+                    else CommandResult(0, "", "")
+                )
+            if "xml" in cmd:
+                if m == "xml_corrupt":
+                    cov_xml.write_text("<coverage><broken", encoding="utf-8")
+                elif m == "diff_timeout":
+                    cov_xml.write_text("<coverage/>\n", encoding="utf-8")
+                return CommandResult(0, "", "")
+            if "diff_cover.diff_cover_tool" in cmd:
+                return (
+                    CommandResult(1, "", "timed out", timed_out=True)
+                    if m == "diff_timeout"
+                    else CommandResult(0, "Coverage: 100%", "")
+                )
+            return CommandResult(0, "", "")
+
+        with (
+            patch("scripts.agent_check_lib.stages.run_pytest_suite", return_value=(0, "PASS")),
+            patch("scripts.agent_check_lib.stages._run_cmd", side_effect=_fake_dc),
+        ):
+            assert run_stage_full(env_info, no_skip=True, skip_docs_site=True) == 1
+        assert not cov_xml.exists()
+        assert list(repo.glob(".coverage*")) == []
+        assert (
+            json.loads(failure_state.read_text(encoding="utf-8"))["failed_check"] == expected_check
+        )
+        assert not receipts_dir.exists() or list(receipts_dir.glob("*")) == []

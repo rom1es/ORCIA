@@ -171,8 +171,17 @@ def evaluate_tier1_coverage_xml(
 
     specs = TIER1_DOMAIN_SPECS if domain_specs is None else domain_specs
     active_floors = TIER1_MODULE_RATCHET_FLOORS if ratchet_floors is None else ratchet_floors
-    tree = ET.parse(xml_path)
+    try:
+        tree = ET.parse(xml_path)
+    except (ET.ParseError, OSError) as exc:
+        return 1, f"[tier1-coverage] failed: corrupt coverage XML at {xml_path}: {exc}"
     root = tree.getroot()
+    if root.tag != "coverage":
+        return (
+            1,
+            f"[tier1-coverage] failed: corrupt coverage XML at {xml_path}: "
+            f"unexpected root tag <{root.tag}>",
+        )
     by_domain: dict[str, dict[str, Tier1ModuleCoverage]] = {domain: {} for domain in specs}
 
     for cls_elem in root.findall(".//class"):

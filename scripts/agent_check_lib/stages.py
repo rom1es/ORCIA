@@ -181,6 +181,7 @@ def run_stage_full(
         if can_skip_unit:
             print(format_skip_line("full-unit", digest))
         else:
+            coverage_xml_path.unlink(missing_ok=True)
             rc, msg = run_pytest_suite(
                 env_info, stage="full-unit", check_key="pytest:tests/unit",
                 targets=["tests/unit"],
@@ -250,6 +251,7 @@ def run_stage_full(
             if msg_dc:
                 print(msg_dc)
             if rc_dc != 0:
+                coverage_xml_path.unlink(missing_ok=True)
                 return rc_dc
             write_receipt(root, "full-unit", digest, summary="tests/unit")
             if has_py_changes:
