@@ -52,7 +52,19 @@ jobs:
       - name: Pytest Performance SLAs (--no-cov)
         env:
           ORCIA_USE_CASSETTE_LLM: "true"
-        run: .venv/bin/pytest tests/integration -m perf --no-cov -q --tb=short
+          ORCIA_PERF_REPORT_PATH: .agent_check/perf_benchmarks_report.json
+        run: |
+          rm -f .agent_check/perf_benchmarks_report.json
+          .venv/bin/pytest tests/integration -m perf --no-cov -q --tb=short
+
+      - name: Upload Statistical Perf Benchmark Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-benchmarks-pg18-${{ github.sha }}
+          path: .agent_check/perf_benchmarks_report.json
+          if-no-files-found: error
+          retention-days: 30
 
   mutation-tier1-gate:
     name: Nightly Tier-1 Mutation Gate (${{ matrix.package }} >= 75%)
