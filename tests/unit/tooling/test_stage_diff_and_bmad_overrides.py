@@ -24,13 +24,9 @@ CONFIG_UTILS_PATH = REPO_ROOT / "_bmad" / "scripts" / "config_utils.py"
 
 
 def _git(repo: Path, *args: str) -> str:
-    proc = subprocess.run(
-        ["git", "-C", str(repo), *args],
-        check=True,
-        capture_output=True,
-        text=True,
-    )
-    return proc.stdout.strip()
+    return subprocess.run(
+        ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True
+    ).stdout.strip()
 
 
 def _seed_stage_diff_repo(tmp_path: Path) -> tuple[Path, str]:
@@ -299,7 +295,7 @@ def test_bmad_custom_persistent_facts_explicitly_supersede_upstream_defaults(ski
         assert "implementation_handoff" in wf
         assert len(wf["quick_lenses"]) >= 1
         assert any(lens["id"] == "arch-orcia" for lens in wf["thorough_lenses"])
-        assert "--output .agent_check/token_report.json" in wf["on_complete"]
+        assert "agent_check.py close-story" in wf["on_complete"]
         assert "> .agent_check/token_report.json" not in wf["on_complete"]
 
 
@@ -354,6 +350,13 @@ def test_bmad_build_stateless_fixer_precedence_and_worker_hygiene(skill: str) ->
     assert 'Model="flash"' in facts_text and "1 focused attempt" in facts_text
     steps_text = "\n".join(wf["activation_steps_append"])
     assert "gate_verdict.json" in steps_text and "1-line `post-worker` verdict" in steps_text
+    assert "Isolated Gate Turns" in facts_text and "isolated turn" in facts_text
+    assert ("Approve and stop" in facts_text) is (skill == "bmad-build")
+    assert skill == "bmad-build" or "wave-boundary stop" in facts_text
+    assert ".agent_check/tmp/scout_pack-<story_id>.md" in steps_text and "<= 1,300" in steps_text
+    assert "baseline_revision:" in steps_text and "# pragma: allowlist secret" in steps_text
+    assert "agent_check.py close-story" in str(wf["on_complete"])
+    assert "Step 9" in str(wf["on_complete"])
     handoff = wf["implementation_handoff"]
     for tok in (
         "agent_check.py impact --files",

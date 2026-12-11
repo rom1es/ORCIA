@@ -7,6 +7,7 @@ status: done
 route: full
 baseline_commit: "de666aa12a97949a606d3ed992497b0c201c9fcc"  # pragma: allowlist secret
 review_loop_iteration: 0
+telemetry_exempt: true
 ---
 
 # AD17-07 — Statistical Performance Benchmarks & Per-Operation SLOs

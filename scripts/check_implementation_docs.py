@@ -18,12 +18,26 @@ import sys
 from pathlib import Path
 from typing import Any
 
+_REPO_ROOT = Path(__file__).resolve().parent.parent
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from scripts.tlr_generator_lib.parsers import parse_yaml_frontmatter  # noqa: E402
+
 DOCS_DIR = (
     Path(__file__).resolve().parent.parent
     / "docs"
     / "implementation-artifacts"
     / "tech-lead-reports"
 )
+
+_V7_TELEMETRY_CUTOFF = "2026-12-11"
+_DATE_VALUE_RE = re.compile(r"^20\d{2}-\d{2}-\d{2}$")
+_DATE_BODY_RE = re.compile(r"^\s*-\s*\*\*Date\*\*\s*:\s*(20\d{2}-\d{2}-\d{2})\b", re.MULTILINE)
+_DATE_FILE_RE = re.compile(r"^(20\d{2}-\d{2}-\d{2})-")
+_PRE_MERGE_RE = re.compile(r"\bprofile=pre-merge\b")
+_SEC_34_RE = re.compile(r"^###\s+3\.4\b", re.MULTILINE)
+_NEXT_HEADING_RE = re.compile(r"^#{2,3}\s+", re.MULTILINE)
 
 MANDATORY_SECTIONS = [
     re.compile(
@@ -44,8 +58,39 @@ MANDATORY_SECTIONS = [
 _NAME_PATTERN = re.compile(r"^[\w\-]+-tech-lead-report\.md$", re.UNICODE)
 
 
-def _validate_dir_reports(report_dir: Path, *, prefix: str = "") -> tuple[int, list[str]]:
-    """Validate TLR filenames and mandatory sections inside one non-recursive directory."""
+def _extract_report_date(file_path: Path, fm: dict[str, Any], body: str) -> str | None:
+    fm_date = str(fm.get("date") or "").strip()
+    if _DATE_VALUE_RE.fullmatch(fm_date):
+        return fm_date
+    if body_m := _DATE_BODY_RE.search(body):
+        return body_m.group(1)
+    if file_m := _DATE_FILE_RE.match(file_path.name):
+        return file_m.group(1)
+    return None
+
+
+def _has_sec_34_table(body: str) -> bool:
+    sec_m = _SEC_34_RE.search(body)
+    if not sec_m:
+        return False
+    tail = body[sec_m.end() :]
+    next_h = _NEXT_HEADING_RE.search(tail)
+    section = tail[: next_h.start()] if next_h else tail
+    pipe_rows = [
+        ln.strip()
+        for ln in section.splitlines()
+        if ln.strip().startswith("|") and ln.strip().endswith("|")
+    ]
+    return len(pipe_rows) >= 2
+
+
+def _validate_dir_reports(
+    report_dir: Path,
+    *,
+    prefix: str = "",
+    enforce_v7_telemetry: bool = True,
+) -> tuple[int, list[str]]:
+    """Validate TLR filenames, mandatory sections, and v7 telemetry inside one directory."""
     files = [
         f
         for f in report_dir.glob("*.md")
@@ -65,6 +110,24 @@ def _validate_dir_reports(report_dir: Path, *, prefix: str = "") -> tuple[int, l
                 errors.append(
                     f"[{label}] Missing mandatory section matching: {section_pattern.pattern}"
                 )
+
+        if not enforce_v7_telemetry:
+            continue
+        fm, body = parse_yaml_frontmatter(content)
+        exempt_raw = fm.get("telemetry_exempt")
+        is_exempt = exempt_raw is True or str(exempt_raw or "").strip().lower() == "true"
+        report_date = _extract_report_date(file_path, fm, body)
+        if not is_exempt and report_date is not None and report_date >= _V7_TELEMETRY_CUTOFF:
+            if not _PRE_MERGE_RE.search(content):
+                errors.append(
+                    f"[{label}] Missing required 'profile=pre-merge' gate verdict "
+                    f"for active report dated {report_date} (>= {_V7_TELEMETRY_CUTOFF})"
+                )
+            if not _has_sec_34_table(body):
+                errors.append(
+                    f"[{label}] Missing required '### 3.4' telemetry table "
+                    f"for active report dated {report_date} (>= {_V7_TELEMETRY_CUTOFF})"
+                )
     return len(files), errors
 
 
@@ -83,12 +146,12 @@ def check_docs(
     import generate_tlr_index  # type: ignore[import-not-found]
 
     archive_subdir = str(getattr(generate_tlr_index, "ARCHIVE_SUBDIR_NAME", "archive-v6"))
-    root_count, errors = _validate_dir_reports(docs_dir)
+    root_count, errors = _validate_dir_reports(docs_dir, enforce_v7_telemetry=True)
     archive_dir = docs_dir / archive_subdir
     archive_count = 0
     if archive_dir.is_dir():
         archive_count, archive_errors = _validate_dir_reports(
-            archive_dir, prefix=f"{archive_subdir}/"
+            archive_dir, prefix=f"{archive_subdir}/", enforce_v7_telemetry=False
         )
         errors.extend(archive_errors)
 

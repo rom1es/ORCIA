@@ -7,6 +7,7 @@ status: done
 route: dispatch
 baseline_commit: "094a2b2a647742b0097b2d9d38e846e725e249df"  # pragma: allowlist secret
 review_loop_iteration: 1
+telemetry_exempt: true
 ---
 
 # AD17-06 — Split L4a/L4b Evals & Budget-Capped Live Model Evaluations

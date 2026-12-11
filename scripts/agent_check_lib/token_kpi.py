@@ -20,6 +20,7 @@ class KpiStatsLike(Protocol):
     edit_file_failure_count: int
     parent_message_turns: int
     has_reused_turn_gap: bool
+    step_index_inversions: int
     subagent_invocations: dict[str, int]
 
 
@@ -142,3 +143,33 @@ def count_reused_worker_sessions(stats_list: Sequence[KpiStatsLike]) -> int:
         ):
             reused.add(stats.conv_id)
     return len(reused)
+
+
+def normalize_conv_ids(raw_convs: str | Sequence[str] | None) -> list[str]:
+    """Split comma-separated `--conv` values, strip whitespace, and deduplicate in order."""
+    if raw_convs is None:
+        return []
+    items = [raw_convs] if isinstance(raw_convs, str) else list(raw_convs)
+    seen: set[str] = set()
+    result: list[str] = []
+    for item in items:
+        for part in str(item).split(","):
+            clean = part.strip()
+            if clean and clean not in seen:
+                seen.add(clean)
+                result.append(clean)
+    return result
+
+
+def record_step_index_transition(
+    rec: Mapping[str, Any],
+    stats: KpiStatsLike,
+    last_step_index: int | None,
+) -> int | None:
+    """Detect non-monotonic `step_index` transitions (`curr <= prev`) across transcript rows."""
+    curr = rec.get("step_index")
+    if isinstance(curr, bool) or not isinstance(curr, int):
+        return last_step_index
+    if last_step_index is not None and curr <= last_step_index:
+        stats.step_index_inversions += 1
+    return curr

@@ -26,33 +26,27 @@ def _make_files(root: Path, rels: list[str]) -> None:
 
 def _seed_clean_governance_repo(tmp_path: Path) -> Path:
     repo = tmp_path / "gov_repo"
-    (repo / ".agents" / "skills").mkdir(parents=True)
-    (repo / "_bmad" / "custom").mkdir(parents=True)
-    (repo / "docs" / "agent-playbooks" / "layers").mkdir(parents=True)
-    (repo / "docs" / "implementation-artifacts").mkdir(parents=True)
-    (repo / "scripts" / "agent_check_lib").mkdir(parents=True)
-
-    (repo / "AGENTS.md").write_text(
-        "# ORCIA\n\n- [R-CORE-02] diff-cover >= 80%\n",
-        encoding="utf-8",
-    )
-    (repo / "docs" / "agent-playbooks" / "GOVERNANCE-SSOT.md").write_text(
-        "# SSOT\ndiff-cover >= 80%, Tier-1 branch >= 80%, mutmut >= 75%.\n"
-        "Overrides live in `_bmad/custom/*.toml`.\n",
-        encoding="utf-8",
-    )
-    (repo / "docs" / "agent-playbooks" / "layers" / "backend.md").write_text(
-        "# Backend\nUse `--fail-under=80`.\n", encoding="utf-8"
-    )
-    (repo / "docs" / "agent-playbooks" / "layers" / "frontend.md").write_text(
-        "# Frontend\n", encoding="utf-8"
-    )
-    (repo / "docs" / "implementation-artifacts" / "TECH-LEAD-REPORT-TEMPLATE.md").write_text(
-        "diff-cover >= 80%\n", encoding="utf-8"
-    )
-    (repo / "scripts" / "scout_pack.py").write_text(
-        'RULE = "Tier-1 (branches>=80%, mutmut>=75%)"\n', encoding="utf-8"
-    )
+    for d in (
+        repo / ".agents" / "skills",
+        repo / "_bmad" / "custom",
+        repo / "docs" / "agent-playbooks" / "layers",
+        repo / "docs" / "implementation-artifacts",
+        repo / "scripts" / "agent_check_lib",
+    ):
+        d.mkdir(parents=True)
+    seed_files = {
+        "AGENTS.md": "# ORCIA\n\n- [R-CORE-02] diff-cover >= 80%\n",
+        "docs/agent-playbooks/GOVERNANCE-SSOT.md": (
+            "# SSOT\ndiff-cover >= 80%, Tier-1 branch >= 80%, mutmut >= 75%.\n"
+            "Overrides live in `_bmad/custom/*.toml`.\n"
+        ),
+        "docs/agent-playbooks/layers/backend.md": "# Backend\nUse `--fail-under=80`.\n",
+        "docs/agent-playbooks/layers/frontend.md": "# Frontend\n",
+        "docs/implementation-artifacts/TECH-LEAD-REPORT-TEMPLATE.md": "diff-cover >= 80%\n",
+        "scripts/scout_pack.py": 'RULE = "Tier-1 (branches>=80%, mutmut>=75%)"\n',
+    }
+    for rel, txt in seed_files.items():
+        (repo / rel).write_text(txt, encoding="utf-8")
     return repo
 
 
@@ -106,53 +100,31 @@ def test_preflight_scope_ceiling_override_and_impact_json_merge(
 
     # 12 spec files + 4 from --impact-json dict (nodes/files) = 16 > 15
     impact_json = repo / "impact.json"
-    impact_json.write_text(
-        json.dumps(
-            {
-                "nodes": [
-                    {"file": "apps/api/a.py"},
-                    {"path": "apps/api/b.py"},
-                    {"file": "packages/core/mod_0.py"},  # duplicate deduped
-                ]
-            }
-        ),
-        encoding="utf-8",
-    )
-    rc_fail = preflight_main(
-        [
-            "--story",
-            str(story),
-            "--impact-json",
-            str(impact_json),
-            "--impact-files",
-            "apps/api/c.py",
-            "apps/api/d.py",
-            "--root",
-            str(repo),
-        ]
-    )
+    nodes = [
+        {"file": "apps/api/a.py"},
+        {"path": "apps/api/b.py"},
+        {"file": "packages/core/mod_0.py"},
+    ]
+    impact_json.write_text(json.dumps({"nodes": nodes}), encoding="utf-8")
+    imp_args = [
+        "--story",
+        str(story),
+        "--impact-json",
+        str(impact_json),
+        "--impact-files",
+        "apps/api/c.py",
+        "apps/api/d.py",
+        "--root",
+        str(repo),
+    ]
+    rc_fail = preflight_main(imp_args)
     assert rc_fail == 1
     fail_payload = json.loads(capsys.readouterr().out)
     assert fail_payload["passed"] is False
     assert fail_payload["estimated_files"] == 16
 
     # --allow-oversize without non-empty --reason still fails closed
-    rc_blank = preflight_main(
-        [
-            "--story",
-            str(story),
-            "--impact-json",
-            str(impact_json),
-            "--impact-files",
-            "apps/api/c.py",
-            "apps/api/d.py",
-            "--allow-oversize",
-            "--reason",
-            "   ",
-            "--root",
-            str(repo),
-        ]
-    )
+    rc_blank = preflight_main([*imp_args, "--allow-oversize", "--reason", "   "])
     assert rc_blank == 1
     assert json.loads(capsys.readouterr().out)["passed"] is False
 
@@ -351,16 +323,12 @@ def test_preflight_filters_diff_excluded_archive_paths_with_segment_boundary(
         encoding="utf-8",
     )
     impact = repo / "impact.json"
-    impact.write_text(
-        json.dumps(
-            [
-                "docs/implementation-artifacts/archive-v6/imp.md",
-                "docs/implementation-artifacts/bmad/archive/imp2.md",
-                "scripts/active_tool.py",
-            ]
-        ),
-        encoding="utf-8",
-    )
+    impact_paths = [
+        "docs/implementation-artifacts/archive-v6/imp.md",
+        "docs/implementation-artifacts/bmad/archive/imp2.md",
+        "scripts/active_tool.py",
+    ]
+    impact.write_text(json.dumps(impact_paths), encoding="utf-8")
     rc = preflight_main(
         [
             "--story",
@@ -390,3 +358,31 @@ def test_preflight_filters_diff_excluded_archive_paths_with_segment_boundary(
     assert preflight_main(["--story", str(story), "--root", str(repo)]) == 1
     miss_payload = json.loads(capsys.readouterr().out)
     assert miss_payload["missing_paths"] == ["docs/implementation-artifacts/archive-v60/miss.md"]
+
+
+def test_preflight_warns_above_1600_estimated_tokens_and_stays_clean_below(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = tmp_path / "repo"
+    _make_files(repo, ["scripts/active_tool.py"])
+    small = repo / "small-plan.md"
+    small.write_text("- `scripts/active_tool.py`\n", encoding="utf-8")
+    assert preflight_main(["--story", str(small), "--root", str(repo)]) == 0
+    small_cap = capsys.readouterr()
+    assert set(json.loads(small_cap.out)) == {
+        "passed",
+        "estimated_files",
+        "missing_paths",
+        "reason",
+    }
+    assert small_cap.err == ""
+
+    large = repo / "large-plan.md"
+    large.write_text("- `scripts/active_tool.py`\n" + ("word " * 1300), encoding="utf-8")
+    assert preflight_main(["--story", str(large), "--root", str(repo)]) == 0
+    large_cap = capsys.readouterr()
+    payload = json.loads(large_cap.out)
+    assert payload["passed"] is True
+    assert payload["estimated_tokens"] > 1600
+    assert any("1,300" in w for w in payload["warnings"])
+    assert "1,300" in large_cap.err

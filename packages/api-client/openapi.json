@@ -24919,7 +24919,7 @@
             "type": "boolean"
           },
           "workflow": {
-            "$ref": "#/components/schemas/WorkflowDefinitionV2-Input"
+            "$ref": "#/components/schemas/WorkflowDefinitionV2"
           }
         },
         "required": [
@@ -24935,7 +24935,7 @@
             "type": "boolean"
           },
           "workflow": {
-            "$ref": "#/components/schemas/WorkflowDefinitionV2-Output"
+            "$ref": "#/components/schemas/WorkflowDefinitionV2"
           }
         },
         "required": [
@@ -26374,58 +26374,7 @@
         "title": "StartWorkflowV2RunRequest",
         "type": "object"
       },
-      "StepControlsPipeline-Input": {
-        "properties": {
-          "delegated_to_step_num": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Delegated To Step Num"
-          },
-          "delegation_note": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Delegation Note"
-          },
-          "deterministic": {
-            "items": {
-              "$ref": "#/components/schemas/DeterministicControlSpec"
-            },
-            "title": "Deterministic",
-            "type": "array"
-          },
-          "non_deterministic": {
-            "items": {
-              "$ref": "#/components/schemas/NonDeterministicControlSpec"
-            },
-            "title": "Non Deterministic",
-            "type": "array"
-          },
-          "sandbox_dry_run": {
-            "default": true,
-            "title": "Sandbox Dry Run",
-            "type": "boolean"
-          },
-          "strategy": {
-            "$ref": "#/components/schemas/GateExecutionStrategy",
-            "default": "fail_fast"
-          }
-        },
-        "title": "StepControlsPipeline",
-        "type": "object"
-      },
-      "StepControlsPipeline-Output": {
+      "StepControlsPipeline": {
         "properties": {
           "delegated_to_step_num": {
             "anyOf": [
@@ -32022,7 +31971,7 @@
             "title": "Badge Label"
           },
           "controls": {
-            "$ref": "#/components/schemas/StepControlsPipeline-Output"
+            "$ref": "#/components/schemas/StepControlsPipeline"
           },
           "detail_markdown": {
             "default": "",
@@ -33127,7 +33076,7 @@
         "title": "WorkflowDefinitionResponseItem",
         "type": "object"
       },
-      "WorkflowDefinitionV2-Input": {
+      "WorkflowDefinitionV2": {
         "description": "Bounded executable DBOS workflow attachable to a VSM step.",
         "properties": {
           "allowed_delegate_agents": {
@@ -33141,153 +33090,7 @@
             "$ref": "#/components/schemas/WorkflowContract"
           },
           "controls": {
-            "$ref": "#/components/schemas/StepControlsPipeline-Input"
-          },
-          "effort": {
-            "$ref": "#/components/schemas/EffortLevel",
-            "default": "default"
-          },
-          "execution_mode": {
-            "$ref": "#/components/schemas/ExecutionMode",
-            "default": "native_orcia"
-          },
-          "external_completion_event": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Outbox event triggering the ORCIA Gatekeeper after external work",
-            "title": "External Completion Event"
-          },
-          "external_tool_label": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "description": "Informational label when EXTERNAL_DELEGATED_GATE",
-            "title": "External Tool Label"
-          },
-          "global_system_prompt_or_ref": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Global System Prompt Or Ref"
-          },
-          "guardrails": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Guardrails",
-            "type": "array"
-          },
-          "id": {
-            "title": "Id",
-            "type": "string"
-          },
-          "knowledge_feedback_target_agent": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Knowledge Feedback Target Agent"
-          },
-          "linked_vsm_step_nums": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Linked Vsm Step Nums",
-            "type": "array"
-          },
-          "model_override": {
-            "default": "team_default",
-            "title": "Model Override",
-            "type": "string"
-          },
-          "orchestration_type": {
-            "$ref": "#/components/schemas/ProcessOrchestrationType",
-            "default": "deterministic_dbos"
-          },
-          "pack_id": {
-            "title": "Pack Id",
-            "type": "string"
-          },
-          "reflexive_objective": {
-            "anyOf": [
-              {
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reflexive Objective"
-          },
-          "slug": {
-            "title": "Slug",
-            "type": "string"
-          },
-          "status": {
-            "$ref": "#/components/schemas/WorkflowLifecycleStatus",
-            "default": "draft"
-          },
-          "sub_steps": {
-            "items": {
-              "$ref": "#/components/schemas/DeterministicSubStepSpec"
-            },
-            "title": "Sub Steps",
-            "type": "array"
-          },
-          "title": {
-            "title": "Title",
-            "type": "string"
-          },
-          "version": {
-            "default": "1.0.0",
-            "title": "Version",
-            "type": "string"
-          }
-        },
-        "required": [
-          "id",
-          "slug",
-          "title",
-          "pack_id"
-        ],
-        "title": "WorkflowDefinitionV2",
-        "type": "object"
-      },
-      "WorkflowDefinitionV2-Output": {
-        "description": "Bounded executable DBOS workflow attachable to a VSM step.",
-        "properties": {
-          "allowed_delegate_agents": {
-            "items": {
-              "type": "string"
-            },
-            "title": "Allowed Delegate Agents",
-            "type": "array"
-          },
-          "contract": {
-            "$ref": "#/components/schemas/WorkflowContract"
-          },
-          "controls": {
-            "$ref": "#/components/schemas/StepControlsPipeline-Output"
+            "$ref": "#/components/schemas/StepControlsPipeline"
           },
           "effort": {
             "$ref": "#/components/schemas/EffortLevel",
@@ -34291,7 +34094,7 @@
         "properties": {
           "items": {
             "items": {
-              "$ref": "#/components/schemas/WorkflowDefinitionV2-Output"
+              "$ref": "#/components/schemas/WorkflowDefinitionV2"
             },
             "title": "Items",
             "type": "array"
@@ -71584,7 +71387,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/WorkflowDefinitionV2-Output"
+                  "$ref": "#/components/schemas/WorkflowDefinitionV2"
                 }
               }
             },

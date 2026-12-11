@@ -30,6 +30,7 @@ from scripts.agent_check_lib.model_catalog import (  # noqa: E402
 )
 from scripts.agent_check_lib.token_kpi import (  # noqa: E402
     count_reused_worker_sessions,
+    normalize_conv_ids,
 )
 from scripts.agent_check_lib.token_parser import (  # noqa: E402
     TEST_ACTIVITIES,
@@ -183,6 +184,7 @@ def aggregate_reports(
             "turns": s.turns,
             "peak_context_tokens": s.peak_context_tokens,
             "edit_file_failure_count": s.edit_file_failure_count,
+            "step_index_inversions": s.step_index_inversions,
         }
         for s in sorted(stats_list, key=lambda item: (-item.peak_context_tokens, item.conv_id))
     ]
@@ -220,6 +222,7 @@ def aggregate_reports(
         "per_conversation_peaks": per_conversation_peaks,
         "edit_file_failure_count": sum(s.edit_file_failure_count for s in stats_list),
         "reused_worker_session_count": count_reused_worker_sessions(stats_list),
+        "step_index_inversions": sum(s.step_index_inversions for s in stats_list),
         "model_breakdown": model_breakdown,
         "activity_breakdown": act_breakdown,
     }
@@ -269,6 +272,11 @@ def format_markdown(r: dict[str, Any]) -> str:
         rendered_unrec = ", ".join(f"`{m}`" for m in unrecognized)
         lines.append(
             f"- Unrecognized Models (`unknown` tier, `1.0x` default weight): {rendered_unrec}"
+        )
+    inversions = int(r.get("step_index_inversions", 0))
+    if inversions > 0:
+        lines.append(
+            f"> WARNING: Split-brain transcript detected: `{inversions}` `step_index_inversions`."
         )
     lines.extend(
         [
@@ -351,11 +359,16 @@ def main(argv: list[str] | None = None) -> int:
             args.output.unlink(missing_ok=True)
         print(f"SKIP: transcripts directory not found: {tdir}", file=sys.stderr)
         return 0
-    files = discover_transcript_files(
-        tdir,
-        story=args.story,
-        convs=args.conv,
-        include_subagents=not args.no_subagents,
+    convs = normalize_conv_ids(args.conv)
+    files = (
+        []
+        if args.conv and not convs and not args.story
+        else discover_transcript_files(
+            tdir,
+            story=args.story,
+            convs=convs,
+            include_subagents=not args.no_subagents,
+        )
     )
     cost_cfg = load_cost_config(args.cost_config)
     report = aggregate_reports([analyze_transcript(f) for f in files], cost_config=cost_cfg)

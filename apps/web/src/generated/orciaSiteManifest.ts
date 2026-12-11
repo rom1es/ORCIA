@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 329,
+    "techLeadReportsCount": 331,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -605,6 +605,20 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-11-story-AD17-04-ad17-04-build-l2-sse-reconnection-transient-pg18-redis-degradati-tech-lead-report.md",
       "domain": "General (feature)",
       "summary": "Extend the L2 resilience suite to verify SSE drop and cursor-based reconnection recovery, controlled degradation during transient Redis/PG18 unavailability, and LLM timeout plus late-response handlin…"
+    },
+    {
+      "date": "2026-12-11",
+      "phaseOrStory": "2",
+      "reportFile": "2026-12-11-story-2-telemetry-accuracy-and-split-brain-detection-tech-lead-report.md",
+      "domain": "Tooling & Agentic Governance (feature)",
+      "summary": "Aggregate Plan and Exec Q-08 sessions via repeatable or comma-separated --conv UUIDs (including Story 1's close-story CLI passthrough), weight xhigh-tiered models as deep, and detect step_in…"
+    },
+    {
+      "date": "2026-12-11",
+      "phaseOrStory": "1",
+      "reportFile": "2026-12-11-story-1-deterministic-closure-and-plan-hygiene-tech-lead-report.md",
+      "domain": "Tooling & Agentic Governance (feature)",
+      "summary": "Replace 8-step LLM closure with fail-closed agent_check.py close-story (exposing --conv forwarding for Story 2), enforce v7 TLR telemetry checks, deduplicate TLR filenames, warn on oversized plan…"
     },
     {
       "date": "2026-12-10",

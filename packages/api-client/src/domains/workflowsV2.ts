@@ -31,7 +31,7 @@ import {
 type RequestJsonFn = ReturnType<typeof createRequestJson>;
 type RequestBinaryFn = ReturnType<typeof createRequestBinary>;
 
-export type ApiWorkflowDefinitionV2 = components["schemas"]["WorkflowDefinitionV2-Output"];
+export type ApiWorkflowDefinitionV2 = components["schemas"]["WorkflowDefinitionV2"];
 export type ApiValueStreamMapSpec = components["schemas"]["ValueStreamMapSpec"];
 export type ApiImpactAssessmentResult = components["schemas"]["ImpactAssessmentResult"];
 export type {

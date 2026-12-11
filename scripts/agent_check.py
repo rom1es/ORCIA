@@ -19,6 +19,7 @@ from scripts.agent_check_lib.bounded_exec import (  # noqa: E402
 )
 from scripts.agent_check_lib.budgets import run_stage_budget  # noqa: E402
 from scripts.agent_check_lib.changes import normalize_file_args  # noqa: E402
+from scripts.agent_check_lib.close_story import main as close_story_main  # noqa: E402
 from scripts.agent_check_lib.env import resolve_toolchain_env  # noqa: E402
 from scripts.agent_check_lib.fixer_guard import main as fixer_guard_main  # noqa: E402
 from scripts.agent_check_lib.gate_runner import run_deterministic_gates  # noqa: E402
@@ -34,7 +35,7 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="agent_check.py",
         description=(
             "ORCIA token-first staged check runner "
-            "(static|impact|full|all|fuzz|budget|gate|e2e-shards|preflight|run|search|stage-diff|fixer-guard)."
+            "(static|impact|full|all|fuzz|budget|gate|e2e-shards|preflight|run|search|stage-diff|fixer-guard|close-story)."
         ),
     )
     parser.add_argument(
@@ -188,6 +189,12 @@ def _dispatch_subcommand(argv: list[str]) -> int | None:
         has_help = any(arg in {"-h", "--help"} for arg in rest)
         fg_argv = rest if (has_root or has_help) else ["--root", str(_REPO_ROOT), *rest]
         return fixer_guard_main(fg_argv)
+    if argv[0] == "close-story":
+        rest = argv[1:]
+        has_root = any(arg == "--root" or arg.startswith("--root=") for arg in rest)
+        has_help = any(arg in {"-h", "--help"} for arg in rest)
+        cs_argv = rest if (has_root or has_help) else ["--root", str(_REPO_ROOT), *rest]
+        return close_story_main(cs_argv)
     return None
 
 

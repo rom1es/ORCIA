@@ -143,8 +143,29 @@ def load_impact_json(impact_path: Path) -> set[str]:
     return paths
 
 
-def _verdict(passed: bool, est: int, missing: list[str], reason: str) -> dict[str, object]:
-    return {"passed": passed, "estimated_files": est, "missing_paths": missing, "reason": reason}
+MAX_PLAN_ESTIMATED_TOKENS = 1600
+TARGET_PLAN_TOKENS = 1300
+
+
+def _verdict(
+    passed: bool,
+    est: int,
+    missing: list[str],
+    reason: str,
+    *,
+    estimated_tokens: int | None = None,
+    warnings: list[str] | None = None,
+) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "passed": passed,
+        "estimated_files": est,
+        "missing_paths": missing,
+        "reason": reason,
+    }
+    if estimated_tokens is not None and warnings:
+        payload["estimated_tokens"] = estimated_tokens
+        payload["warnings"] = warnings
+    return payload
 
 
 def evaluate_story_scope(
@@ -163,7 +184,15 @@ def evaluate_story_scope(
     effective_max = max_files if max_files is not None else cfg.max_story_files
     if not story_path.is_file():
         return _verdict(False, 0, [], f"Story file not found: {story_path}")
-    spec_paths, required = extract_story_paths(story_path.read_text(encoding="utf-8"))
+    story_text = story_path.read_text(encoding="utf-8")
+    est_tokens = (len(story_text) + 3) // 4
+    warnings: list[str] = []
+    if est_tokens > MAX_PLAN_ESTIMATED_TOKENS:
+        warnings.append(
+            f"Plan oversize warning: estimated {est_tokens:,} tokens "
+            f"(> {MAX_PLAN_ESTIMATED_TOKENS:,} threshold; target <= {TARGET_PLAN_TOKENS:,} tokens)."
+        )
+    spec_paths, required = extract_story_paths(story_text)
     excludes = cfg.diff_excludes
     spec_paths = {p for p in spec_paths if not is_diff_excluded(p, excludes)}
     required = {p for p in required if not is_diff_excluded(p, excludes)}
@@ -171,13 +200,27 @@ def evaluate_story_scope(
     merged = set(spec_paths)
     if impact_json is not None:
         if not impact_json.is_file():
-            return _verdict(False, len(merged), missing, f"Impact JSON not found: {impact_json}")
+            return _verdict(
+                False,
+                len(merged),
+                missing,
+                f"Impact JSON not found: {impact_json}",
+                estimated_tokens=est_tokens,
+                warnings=warnings,
+            )
         try:
             merged.update(
                 p for p in load_impact_json(impact_json) if not is_diff_excluded(p, excludes)
             )
         except (OSError, json.JSONDecodeError, ValueError) as exc:
-            return _verdict(False, len(merged), missing, f"Invalid --impact-json: {exc}")
+            return _verdict(
+                False,
+                len(merged),
+                missing,
+                f"Invalid --impact-json: {exc}",
+                estimated_tokens=est_tokens,
+                warnings=warnings,
+            )
     merged.update(
         norm
         for x in (impact_files or [])
@@ -187,17 +230,39 @@ def evaluate_story_scope(
     est, clean_reason = len(merged), reason.strip()
     if missing:
         return _verdict(
-            False, est, missing, f"Missing {len(missing)} path(s): {', '.join(missing[:5])}"
+            False,
+            est,
+            missing,
+            f"Missing {len(missing)} path(s): {', '.join(missing[:5])}",
+            estimated_tokens=est_tokens,
+            warnings=warnings,
         )
     if est > effective_max:
         if allow_oversize and clean_reason:
             return _verdict(
-                True, est, [], f"Oversize override ({est} > {effective_max}): {clean_reason}"
+                True,
+                est,
+                [],
+                f"Oversize override ({est} > {effective_max}): {clean_reason}",
+                estimated_tokens=est_tokens,
+                warnings=warnings,
             )
         return _verdict(
-            False, est, [], f"Scope {est} > {effective_max}; pass --allow-oversize --reason"
+            False,
+            est,
+            [],
+            f"Scope {est} > {effective_max}; pass --allow-oversize --reason",
+            estimated_tokens=est_tokens,
+            warnings=warnings,
         )
-    return _verdict(True, est, [], clean_reason or f"OK ({est} <= {effective_max} files)")
+    return _verdict(
+        True,
+        est,
+        [],
+        clean_reason or f"OK ({est} <= {effective_max} files)",
+        estimated_tokens=est_tokens,
+        warnings=warnings,
+    )
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -230,6 +295,10 @@ def main(argv: list[str] | None = None) -> int:
         reason=args.reason,
         config_path=args.config,
     )
+    raw_warnings = verdict.get("warnings")
+    if isinstance(raw_warnings, list):
+        for warn in raw_warnings:
+            print(f"WARN [preflight]: {warn}", file=sys.stderr)
     print(json.dumps(verdict, separators=(",", ":")))
     return 0 if bool(verdict["passed"]) else 1
 

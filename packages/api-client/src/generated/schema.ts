@@ -3766,11 +3766,11 @@ export interface components {
     };
     SaveWorkflowV2Request: {
       publish?: boolean;
-      workflow: components["schemas"]["WorkflowDefinitionV2-Input"];
+      workflow: components["schemas"]["WorkflowDefinitionV2"];
     };
     SaveWorkflowV2Response: {
       forked_as_draft: boolean;
-      workflow: components["schemas"]["WorkflowDefinitionV2-Output"];
+      workflow: components["schemas"]["WorkflowDefinitionV2"];
     };
     ScopeBudgetResponse: {
       created_at?: string | null;
@@ -3985,15 +3985,7 @@ export interface components {
       reentry_mode?: string;
       workspace_id?: string | null;
     };
-    "StepControlsPipeline-Input": {
-      delegated_to_step_num?: string | null;
-      delegation_note?: string | null;
-      deterministic?: (components["schemas"]["DeterministicControlSpec"])[];
-      non_deterministic?: (components["schemas"]["NonDeterministicControlSpec"])[];
-      sandbox_dry_run?: boolean;
-      strategy?: components["schemas"]["GateExecutionStrategy"];
-    };
-    "StepControlsPipeline-Output": {
+    StepControlsPipeline: {
       delegated_to_step_num?: string | null;
       delegation_note?: string | null;
       deterministic?: (components["schemas"]["DeterministicControlSpec"])[];
@@ -4755,7 +4747,7 @@ export interface components {
       actor_ia_short?: string | null;
       agent_ref?: string | null;
       badge_label?: string | null;
-      controls?: components["schemas"]["StepControlsPipeline-Output"];
+      controls?: components["schemas"]["StepControlsPipeline"];
       detail_markdown?: string;
       human_co_author?: string | null;
       humans_actuel?: (Record<string, string>)[];
@@ -4917,33 +4909,10 @@ export interface components {
       version: string;
       workspace_id?: string | null;
     };
-    "WorkflowDefinitionV2-Input": {
+    WorkflowDefinitionV2: {
       allowed_delegate_agents?: (string)[];
       contract?: components["schemas"]["WorkflowContract"];
-      controls?: components["schemas"]["StepControlsPipeline-Input"];
-      effort?: components["schemas"]["EffortLevel"];
-      execution_mode?: components["schemas"]["ExecutionMode"];
-      external_completion_event?: string | null;
-      external_tool_label?: string | null;
-      global_system_prompt_or_ref?: string | null;
-      guardrails?: (string)[];
-      id: string;
-      knowledge_feedback_target_agent?: string | null;
-      linked_vsm_step_nums?: (string)[];
-      model_override?: string;
-      orchestration_type?: components["schemas"]["ProcessOrchestrationType"];
-      pack_id: string;
-      reflexive_objective?: string | null;
-      slug: string;
-      status?: components["schemas"]["WorkflowLifecycleStatus"];
-      sub_steps?: (components["schemas"]["DeterministicSubStepSpec"])[];
-      title: string;
-      version?: string;
-    };
-    "WorkflowDefinitionV2-Output": {
-      allowed_delegate_agents?: (string)[];
-      contract?: components["schemas"]["WorkflowContract"];
-      controls?: components["schemas"]["StepControlsPipeline-Output"];
+      controls?: components["schemas"]["StepControlsPipeline"];
       effort?: components["schemas"]["EffortLevel"];
       execution_mode?: components["schemas"]["ExecutionMode"];
       external_completion_event?: string | null;
@@ -5086,7 +5055,7 @@ export interface components {
       rule_code: string;
     };
     WorkflowsV2ListResponse: {
-      items: (components["schemas"]["WorkflowDefinitionV2-Output"])[];
+      items: (components["schemas"]["WorkflowDefinitionV2"])[];
     };
     WorkspaceBootstrapInputItem: {
       name: string;
@@ -7084,7 +7053,7 @@ export interface paths {
     };
     get: {
       responses: {
-        200: components["schemas"]["WorkflowDefinitionV2-Output"];
+        200: components["schemas"]["WorkflowDefinitionV2"];
       };
     };
     put: {
@@ -7821,8 +7790,7 @@ export type StarlarkVerdictSchema = components["schemas"]["StarlarkVerdictSchema
 export type StartAutonomousRunRequest = components["schemas"]["StartAutonomousRunRequest"];
 export type StartReflexiveExecutionRequest = components["schemas"]["StartReflexiveExecutionRequest"];
 export type StartWorkflowV2RunRequest = components["schemas"]["StartWorkflowV2RunRequest"];
-export type StepControlsPipeline_Input = components["schemas"]["StepControlsPipeline-Input"];
-export type StepControlsPipeline_Output = components["schemas"]["StepControlsPipeline-Output"];
+export type StepControlsPipeline = components["schemas"]["StepControlsPipeline"];
 export type StepExecuteRequest = components["schemas"]["StepExecuteRequest"];
 export type StepExecuteResponse = components["schemas"]["StepExecuteResponse"];
 export type StepExecutionSchemaItem = components["schemas"]["StepExecutionSchemaItem"];
@@ -7915,8 +7883,7 @@ export type WorkflowBaselineResponse = components["schemas"]["WorkflowBaselineRe
 export type WorkflowCognitiveMetricsSchema = components["schemas"]["WorkflowCognitiveMetricsSchema"];
 export type WorkflowContract = components["schemas"]["WorkflowContract"];
 export type WorkflowDefinitionResponseItem = components["schemas"]["WorkflowDefinitionResponseItem"];
-export type WorkflowDefinitionV2_Input = components["schemas"]["WorkflowDefinitionV2-Input"];
-export type WorkflowDefinitionV2_Output = components["schemas"]["WorkflowDefinitionV2-Output"];
+export type WorkflowDefinitionV2 = components["schemas"]["WorkflowDefinitionV2"];
 export type WorkflowLifecycleStatus = components["schemas"]["WorkflowLifecycleStatus"];
 export type WorkflowManifestRegisterRequest = components["schemas"]["WorkflowManifestRegisterRequest"];
 export type WorkflowManifestRegisterResponse = components["schemas"]["WorkflowManifestRegisterResponse"];
