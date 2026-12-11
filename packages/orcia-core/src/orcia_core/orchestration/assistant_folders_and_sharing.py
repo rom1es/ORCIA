@@ -92,6 +92,8 @@ class AssistantFoldersAndSharingService(_AssistantFoldersAsyncOpsMixin, _Assista
         existing: AssistantFolderRecord | None,
     ) -> AssistantFolderRecord:
         ensure_not_observer(user)
+        if existing is not None and existing.workspace_id != workspace_id:
+            raise ResourceNotFoundError(detail_override=f"Dossier introuvable : {folder_id}")
         clean_title = title.strip()
         if not clean_title:
             raise ValidationDomainError(detail_code="ERR_FOLDER_EMPTY_TITLE")
@@ -174,6 +176,12 @@ class AssistantFoldersAndSharingService(_AssistantFoldersAsyncOpsMixin, _Assista
             )
         assert self._sql_repo is not None
         ensure_not_observer(user)
+        if folder_id is not None:
+            existing_folder = await self._sql_repo.get_folder(
+                workspace_id=workspace_id, folder_id=folder_id
+            )
+            if existing_folder is None:
+                raise ResourceNotFoundError(detail_override=f"Dossier introuvable : {folder_id}")
         self.register_workspace_members(workspace_id, [user.id])
         draft = AssistantThreadSummary(
             thread_id=thread_id or new_uuid7_str(),

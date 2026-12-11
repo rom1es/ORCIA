@@ -26,6 +26,7 @@ SQL_UPSERT_FOLDER = sa.text(
         working_attachments_uris = EXCLUDED.working_attachments_uris,
         evidence_tags = EXCLUDED.evidence_tags,
         updated_at = NOW()
+    WHERE assistant_folders.workspace_id = EXCLUDED.workspace_id
     RETURNING folder_id, workspace_id, owner_user_id, title,
               pinned_notes_markdown, visibility_mode,
               consolidated_summary, has_restricted_sources,
@@ -52,6 +53,7 @@ SQL_UPSERT_THREAD = sa.text(
         last_author_user_id = EXCLUDED.last_author_user_id,
         last_author_passthrough_identity = EXCLUDED.last_author_passthrough_identity,
         updated_at = NOW()
+    WHERE assistant_threads.workspace_id = EXCLUDED.workspace_id
     RETURNING thread_id, workspace_id, folder_id, creator_user_id,
               title, thread_summary, turn_count,
               last_author_user_id, last_author_passthrough_identity

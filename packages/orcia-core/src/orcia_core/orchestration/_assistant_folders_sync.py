@@ -114,8 +114,10 @@ class _AssistantFoldersSyncMixin:
     ) -> AssistantThreadSummary:
         """Create a discussion thread inside a `📁 Dossier` (or standalone)."""
         ensure_not_observer(user)
-        if folder_id is not None and folder_id not in self._folders:
-            raise ResourceNotFoundError(detail_override=f"Dossier introuvable : {folder_id}")
+        if folder_id is not None:
+            folder = self._folders.get(folder_id)
+            if folder is None or folder.workspace_id != workspace_id:
+                raise ResourceNotFoundError(detail_override=f"Dossier introuvable : {folder_id}")
         self.register_workspace_members(workspace_id, [user.id])
         resolved_thread_id = thread_id or new_uuid7_str()
         thread = AssistantThreadSummary(

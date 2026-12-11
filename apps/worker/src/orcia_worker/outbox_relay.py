@@ -10,7 +10,7 @@ from __future__ import annotations
 import asyncio
 import os
 from collections.abc import Awaitable, Callable
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import TYPE_CHECKING, Any
 
 import dramatiq
@@ -21,6 +21,7 @@ from orcia_core.observability.logging import (
     bind_trace_context,
     ensure_logging_configured,
     get_logger,
+    scrub_sensitive_dict,
 )
 from orcia_core.orchestration import (
     DbosSqlAlchemyUnitOfWork,
@@ -77,6 +78,7 @@ class OutboxEventBus:
 
     def publish_idempotent(self, event: DomainEvent) -> int:
         """Deliver `event` to matching subscribers with `0` duplicates per `event_id`."""
+        event = replace(event, payload=scrub_sensitive_dict(dict(event.payload)))
         bind_trace_context(event.trace_id, workspace_id=event.workspace_id, run_id=event.run_id)
         handlers = list(self._subscribers.get(event.event_type, [])) + list(
             self._subscribers.get("*", [])
@@ -93,6 +95,7 @@ class OutboxEventBus:
 
     async def publish_idempotent_async(self, event: DomainEvent) -> None:
         """Async callback for `SqlDomainEventsOutboxRepository.claim_and_relay_pending_batch`."""
+        event = replace(event, payload=scrub_sensitive_dict(dict(event.payload)))
         self.publish_idempotent(event)
         if self.audit_subscriber is not None:
             await self.audit_subscriber.on_domain_event(event)

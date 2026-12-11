@@ -7,7 +7,7 @@ from typing import Any
 from uuid import NAMESPACE_URL, UUID, uuid5
 
 from orcia_core.kernel.events import DomainEvent
-from orcia_core.observability.logging import get_current_trace_id, get_logger
+from orcia_core.observability.logging import get_current_trace_id, get_logger, scrub_sensitive_text
 from orcia_core.permissions.connector_invoker import scrub_connector_secrets
 from orcia_core.ports.assistant_tool_executor_port import (
     AssistantToolExecutionRequest,
@@ -139,28 +139,24 @@ def build_tool_sse_events(
         )
     ]
     if approval_proposal is not None:
-        events.append(
-            AssistantToolSseEvent(
-                event="approval_required",
-                data={
-                    **approval_proposal,
-                    "proposal_id": str(
-                        approval_proposal.get("proposal_id") or request.tool_call_id
-                    ),
-                    "action_kind": str(
-                        approval_proposal.get("transition_action") or "CONTINUE_IN_PROCESS"
-                    ),
-                    "target_uri": str(approval_proposal.get("target_uri") or ""),
-                    "workflow_ref": str(
-                        approval_proposal.get("human_arbitration_uri")
-                        or "orcia://system/workflows/hitl-gate"
-                    ),
-                    "requires_human_anchor": True,
-                    "turn_id": request.turn_id,
-                    "trace_id": request.trace_id,
-                },
-            )
+        proposal_payload = scrub_connector_secrets(
+            {
+                **approval_proposal,
+                "proposal_id": str(approval_proposal.get("proposal_id") or request.tool_call_id),
+                "action_kind": str(
+                    approval_proposal.get("transition_action") or "CONTINUE_IN_PROCESS"
+                ),
+                "target_uri": str(approval_proposal.get("target_uri") or ""),
+                "workflow_ref": str(
+                    approval_proposal.get("human_arbitration_uri")
+                    or "orcia://system/workflows/hitl-gate"
+                ),
+                "requires_human_anchor": True,
+                "turn_id": request.turn_id,
+                "trace_id": request.trace_id,
+            }
         )
+        events.append(AssistantToolSseEvent(event="approval_required", data=proposal_payload))
     mapped_status = (
         "ok"
         if verdict in ("EXECUTED", "DEDUPLICATED")
@@ -178,8 +174,8 @@ def build_tool_sse_events(
                 "status": mapped_status,
                 "deduplicated": deduplicated,
                 "reason_code": reason_code,
-                "summary": summary,
-                "evidence_refs": list(evidence_refs),
+                "summary": scrub_sensitive_text(summary),
+                "evidence_refs": [scrub_sensitive_text(str(ref)) for ref in evidence_refs],
                 "audit_event_id": audit_event_id,
                 "latency_ms": round(latency_ms, 2),
                 "trace_id": request.trace_id,
