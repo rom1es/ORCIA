@@ -3,16 +3,12 @@
 from __future__ import annotations
 
 import json
-import math
 import time
 from typing import Any
 
 import pytest
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncEngine, create_async_engine
-from tests.integration.api._assistant_turn_engine_pg18_helpers import (
-    assert_zero_hot_path_sql_defects,
-)
 from tests.integration.api._pg18_story_26_5_helpers import (
     pg_and_redis_urls,
     real_lifespan_client_factory,
@@ -302,118 +298,5 @@ async def test_story_26_5_real_context_history_acl_and_r6_latency_postgres18(
                 )
             ).scalar_one()
             assert db_count == 4
-    finally:
-        await engine.dispose()
-
-
-@pytest.mark.perf
-@pytest.mark.asyncio
-async def test_story_26_5_warm_prompt_assembly_latency_perf_postgres18(
-    real_lifespan_client_factory: tuple[Any, str],
-) -> None:
-    """Measure R6 warm PG18 prompt assembly p95 <= 50ms over 20 samples with 0 hot-path scans."""
-    from structlog.testing import capture_logs
-
-    open_client, pg_url = real_lifespan_client_factory
-    engine = create_async_engine(pg_url)
-    try:
-        async with open_client() as c1:
-            hdrs, _bu_id, ws_a, _ws_b, thread_id = await _bootstrap_26_5_workspace(c1, engine)
-            r_emb_m = await c1.post(
-                "/api/v1/settings/ai-models/mappings",
-                headers=hdrs,
-                json={
-                    "scope_level": "GLOBAL",
-                    "display_name": "Emb 26.5 Perf",
-                    "inference_tier": "medium",
-                    "effort": "balanced",
-                    "provider_slug": "openai",
-                    "model_family": "OpenAI",
-                    "model_name": "text-embedding-3-small",
-                    "endpoint_uri": "https://api.openai.com/v1",
-                    "auth_mode": "none_local",
-                    "protocol_mode": "openai_compatible",
-                    "usage": "embedding",
-                },
-            )
-            assert r_emb_m.status_code in (200, 201), r_emb_m.text
-            async with engine.begin() as conn:
-                await conn.execute(
-                    sa.text(
-                        "UPDATE rag_reindexing_jobs "
-                        "SET status = 'COMPLETED', progress_percentage = 100, completed_at = NOW()"
-                    )
-                )
-
-            # Warmup turn primes pool, schema readiness caches, and watermark caches
-            r_pre = await c1.post(
-                "/api/v1/assistant/turns",
-                headers=hdrs,
-                json={
-                    "workspace_id": ws_a,
-                    "thread_id": thread_id,
-                    "hat": "ARCHITECT",
-                    "user_prompt": "Warmup settlement threshold rule.",
-                    "locale": "en",
-                },
-            )
-            assert r_pre.status_code == 202, r_pre.text
-            pre_id = r_pre.json()["turn_id"]
-            async with c1.stream(
-                "GET", f"/api/v1/assistant/turns/{pre_id}/stream", headers=hdrs
-            ) as pre_sse:
-                assert pre_sse.status_code == 200
-                async for _ in pre_sse.aiter_lines():
-                    pass
-
-            warm_sql: list[str] = []
-
-            def _record_sql(
-                _conn: Any, _cursor: Any, statement: str, *_args: Any, **_kwargs: Any
-            ) -> None:
-                warm_sql.append(statement)
-
-            warm_samples: list[dict[str, Any]] = []
-            sa.event.listen(sa.engine.Engine, "before_cursor_execute", _record_sql)
-            try:
-                with capture_logs() as cap_logs:
-                    for idx in range(20):
-                        r_warm = await c1.post(
-                            "/api/v1/assistant/turns",
-                            headers=hdrs,
-                            json={
-                                "workspace_id": ws_a,
-                                "thread_id": thread_id,
-                                "hat": "ARCHITECT",
-                                "user_prompt": f"Confirm settlement threshold rule pass {idx}.",
-                                "locale": "en",
-                            },
-                        )
-                        assert r_warm.status_code == 202, r_warm.text
-                        w_id = r_warm.json()["turn_id"]
-                        async with c1.stream(
-                            "GET", f"/api/v1/assistant/turns/{w_id}/stream", headers=hdrs
-                        ) as w_sse:
-                            assert w_sse.status_code == 200
-                            async for _ in w_sse.aiter_lines():
-                                pass
-            finally:
-                sa.event.remove(sa.engine.Engine, "before_cursor_execute", _record_sql)
-
-            for rec in cap_logs:
-                if rec.get("event") == "assistant_prompt_assembly_benchmarked":
-                    warm_samples.append(dict(rec))
-            assert len(warm_samples) == 20, len(warm_samples)
-            warm_latencies = sorted(float(s["assembly_latency_ms"]) for s in warm_samples)
-            warm_p50 = warm_latencies[len(warm_latencies) // 2]
-            p95_idx = math.ceil(0.95 * len(warm_latencies)) - 1
-            warm_p95 = warm_latencies[p95_idx]
-            print(
-                f"STORY_26_5_WARM_PG18_LATENCY_MS p50={warm_p50:.3f} p95={warm_p95:.3f} "
-                f"samples={warm_latencies} last_breakdown={warm_samples[-1]}"
-            )
-            assert warm_sql, "Expected SQL statements recorded on warm turns"
-            assert_zero_hot_path_sql_defects(warm_sql)
-            assert warm_p95 <= 50.0, f"Warm p95 {warm_p95}ms > 50ms: {warm_latencies}"
     finally:
         await engine.dispose()

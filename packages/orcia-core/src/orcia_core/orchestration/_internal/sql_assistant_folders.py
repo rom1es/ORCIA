@@ -31,6 +31,7 @@ from orcia_core.orchestration._internal._sql_assistant_folders_queries import (
     resolve_workspace_uuid,
     row_to_folder,
 )
+from orcia_core.orchestration.errors import ResourceNotFoundError
 from orcia_core.permissions.models import UserIdentity
 
 _READY_ASSISTANT_FOLDER_ENGINES: weakref.WeakSet[Any] = weakref.WeakSet()
@@ -99,8 +100,12 @@ class SqlAssistantFoldersRepository:
                     )
                 )
                 .mappings()
-                .one()
+                .first()
             )
+            if row is None:
+                raise ResourceNotFoundError(
+                    detail_override=f"Dossier introuvable : {folder.folder_id}"
+                )
             shares = await load_shares_for_folder(conn, folder_uuid)
             return row_to_folder(row, shares)
 

@@ -5,8 +5,8 @@ Hybrid TS (pnpm/Turborepo, Vite/TanStack Router, React, Tailwind) + Python (uv: 
 ## Core Invariants
 
 - **[R-CORE-01]** Use `.venv/bin/*` (`python`, `pytest`, `ruff`, `mypy`, `alembic`, `lint-imports`); never global/system tools.
-- **[R-CORE-02]** Strict TDD, scoped `AD-17` (impacted layers; explicit `N/A`), executable `diff-cover >=80%` + Tier-1 targets, zero padding (extend canonical matrices; no `*_cov.py`/no-assertion/mock-only tests), vertical wiring (`web->api-client->api->core->PG18`).
-- **[R-CORE-03]** Never mock PG18/Redis in integration (`SharedIntegrationTopology` + `DeterministicCassetteLLM`, `$0`); keep fast unit suites (`L1a`) socket/DB-hermetic; never use `pytest --cov` with `testcontainers` (`coverage run --parallel-mode` + `--no-cov` in Stage 3/CI; never trace `@pytest.mark.perf`).
+- **[R-CORE-02]** Strict TDD, scoped `AD-17` (impacted layers; explicit `N/A`; N:N cap traceability), executable `diff-cover >=80%` + Tier-1 targets, zero padding (extend canonical matrices; no `*_cov.py`/no-assertion/mock-only tests), vertical wiring (`web->api-client->api->core->PG18`).
+- **[R-CORE-03]** Never mock PG18/Redis in integration (`SharedIntegrationTopology`; `L4a` PR `DeterministicCassetteLLM`, `$0`); keep fast unit suites (`L1a`) socket/DB-hermetic; never use `pytest --cov` with `testcontainers` (`coverage run --parallel-mode` + `--no-cov` in Stage 3/CI; never trace `@pytest.mark.perf`).
 - **[R-CORE-04]** Modular DAG (`lint-imports`): `orcia_kernel<-orcia_core<-orcia_connectors<-orcia_api/orcia_worker`; no cycles, cross-domain `_internal`, or SDKs in kernel/domain/ports; DTOs in `orcia_api/schemas/`, errors in `<domain>/errors.py`, Composition Root DI, `InMemory*` in `tests/unit/fakes/`, side effects via `domain_events_outbox`.
 - **[R-CORE-06]** No deps outside `ARCHITECTURE-SPINE.md` without updating it (`lint_spine.py` = `0`).
 - **[R-CORE-07]** No orphan `TODO`/`FIXME`; every `TODO(key)` cites an active BMAD v7 ticket or backlog entry (`docs/implementation-artifacts/bmad/`).

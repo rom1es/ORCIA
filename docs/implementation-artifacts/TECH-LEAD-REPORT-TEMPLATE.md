@@ -63,11 +63,11 @@ review_loop_iteration: 0
 | AC1  | [Measurable criterion]        |
 
 ### 1.4 I/O, Edge Cases & Single Canonical Layer Matrix *(optional for trivial changes)*
-> Every invariant, boundary, or failure mode MUST map to **one** canonical exhaustive layer (plus at most one thin entry-point wiring check). Never mirror the same matrix across `tests/unit/` and `tests/security/`.
+> Every invariant, boundary, or failure mode MUST map to **one** canonical exhaustive matrix at a given assertion layer (plus at most one thin entry-point wiring check). Never mirror identical matrices across `tests/unit/` and `tests/security/`. Distinct cross-boundary verification (e.g., domain logic in `L1a`, SQL/lock semantics in `L2`, policy in `Security`) is permitted when each layer locks a different boundary defect.
 
-| Input / Condition       | Expected Output / Guard          | Canonical Layer & Action (`L1a \| L1b \| Security \| L2 \| L3 \| L4 \| L5` + `Extend <file>` / `Create`) |
-| :---------------------- | :------------------------------- | :------------------------------------------------------------------------------------------------------- |
-| [Edge case / invariant] | [Expected behavior / error code] | [`L1a` / `Security` / `L2` — `Extend <canonical_file>`]                                                  |
+| Input / Condition       | Expected Output / Guard          | Canonical Layer & Action (`L1a \| L1b \| Security \| L2 \| L3 \| L4a \| L4b \| L5` + `Extend <file>` / `Create`) |
+| :---------------------- | :------------------------------- | :---------------------------------------------------------------------------------------------------------------- |
+| [Edge case / invariant] | [Expected behavior / error code] | [`L1a` / `Security` / `L2` — `Extend <canonical_file>`]                                                           |
 <!-- frozen-after-approval:end -->
 
 ---
@@ -98,12 +98,12 @@ review_loop_iteration: 0
 | **L1b — TS / Vitest**           | `[Extend / Create / Consolidate / N/A]`                  | `apps/web/...` / `packages/ui/...` | [Component / `F5` invariant or `N/A: ...`]                               | Zero `isJsdom` short-circuits, fail-closed OpenAPI mocks                                                                                            |
 | **L2 — PG18 / Redis / S3**      | `[Extend / Create / Consolidate / N/A]`                  | `tests/integration/...`            | [SQL / persistence invariant or `N/A: no SQL/persistence change`]        | Mandatory `SharedIntegrationTopology` (`_shared_topology_fixture.py`), real `SELECT` / Alembic catalog assertions, `--no-cov` with `testcontainers` |
 | **L3 — Contract & Conformance** | `[Extend / Create / N/A]`                                | `tests/contract/...`               | [OpenAPI 0-diff / RFC 9457 or `N/A: no schema/port change`]              | Session-scoped read-only `create_app()`, `contract_fuzz` excluded from fast runs                                                                    |
-| **L4 — Cognitive Evals (`$0`)** | `[Extend / Create / N/A]`                                | `tests/evals/...`                  | [Citation / prompt / ontology invariant or `N/A: no prompt/eval change`] | `DeterministicCassetteLLM`, `$0` cost                                                                                                               |
+| **L4a / L4b — Cognitive Evals** | `[Extend / Create / N/A]`                                | `tests/evals/...`                  | [Citation / prompt / ontology invariant or `N/A: no prompt/eval change`] | `L4a`: `DeterministicCassetteLLM` (`$0` PR CI); `L4b`: budget-capped Nightly live evals (`eval_live`, never PR CI)                                 |
 | **Security / Red-Team**         | `[Extend / Create / Consolidate / N/A]`                  | `tests/security/...`               | [Single canonical security matrix or `N/A: no security boundary change`] | Zero `unit/` vs `security/` mirror duplication                                                                                                      |
-| **L5 — Playwright E2E**         | `[Extend / Create / Consolidate / N/A]`                  | `apps/web/e2e/...`                 | [Explicit AC user flow or `N/A: not required by story ACs`]              | Zero `waitForTimeout`, zero untracked `.skip`/`.only`, `@mobile` explicit, no repeated Day-0 boot smoke                                             |
+| **L5 — Playwright E2E**         | `[Extend / Create / Consolidate / N/A]`                  | `apps/web/e2e/...`                 | [Explicit AC or Technical/Business/Critical-Journey risk trigger, or `N/A`] | Zero `waitForTimeout`, zero untracked `.skip`/`.only`, `@mobile` explicit, no repeated Day-0 boot smoke                                           |
 
 - [ ] Implement only the scoped `Extend` / `Create` test tasks listed in the table above (no unrequested layers or coverage padding).
-- [ ] *(If `Consolidate/Delete` is listed above)* Prove zero safety regression with `mutmut` (`0` new surviving mutants) before removing or merging assertions.
+- [ ] *(If Tier-1 / Security / semantics-changing `Consolidate/Delete` is listed above)* Obtain Architect (`pro`) approval and prove zero safety regression with `mutmut` (`0` new surviving mutants) before removing or merging assertions (non-critical parametrization preserving 100% of assertions is Tech Lead delegated per `docs/testing-strategy.md` §5.1).
 - [ ] *(If capabilities, routes, or E2E mappings changed)* Update `docs/product/capabilities.yaml` `tests:` and run `pnpm site:sync && pnpm site:check`.
 
 ---
@@ -117,7 +117,7 @@ review_loop_iteration: 0
 
 ### 3.2 Quantitative Metrics, Honest Coverage & Static Quality
 - **Executable Diff Coverage**: `diff-cover` on executable lines (`>= 80%` required, excluding declarative omits): `[XX.X%]`
-- **Tier-1 Branch & Mutation Coverage** *(required for Tier-1 modules or any `Consolidate/Delete`)*:
+- **Tier-1 Branch & Mutation Coverage** *(required for Tier-1 modules or Tier-1 / Security / semantics-changing `Consolidate/Delete`)*:
   - Branch coverage on touched Tier-1 modules (`>= 80%` target): `[XX.X% or N/A]`
   - `mutmut` mutation score (`>= 75%` Tier-1 target / `0` new surviving mutants on consolidation): `[XX.X% / 0 new survivors or N/A]`
 - **Test Hygiene & Runtime Budget**:

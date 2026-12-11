@@ -257,17 +257,21 @@ pythonpath = [
 ]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
-addopts = "-ra -q -m 'not contract_fuzz and not perf'"
+addopts = "-ra -q -m 'not contract_fuzz and not perf and not eval_live'"
 markers = [
     "unit: fast isolated unit tests (< 100ms target, <= 1.0s budget)",
     "integration: real container integration tests (PG18, Redis, SeaweedFS)",
+    "resilience: L2 distributed concurrency, crash recovery, ordering, and fault-injection integration tests",
     "security: canonical security & red-team matrices",
     "contract: OpenAPI 3.1, RFC 9457, and connector conformance tests",
-    "eval: $0 deterministic cognitive, citation, and ontology evals",
+    "eval: $0 deterministic L4a cognitive, citation, and ontology evals",
+    "eval_live: L4b budget-capped live model evaluations excluded from PR CI and default fast runs",
     "perf: latency and SLA benchmarks excluded from fast runs and coverage",
     "contract_fuzz: slow Schemathesis OpenAPI property fuzzing excluded from default fast runs",
     "story: story traceability tag for domain-named tests",
     "allow_local_socket: allow ephemeral loopback TCP sockets on non-infra ports in fast-suite tests",
+    "no_throw_invariant: narrow zero-assertion exemption requiring reason=... and category='idempotence'|'parser_acceptance'",
+    "quarantine: time-boxed flaky test quarantine requiring a valid non-expired entry in scripts/test_quarantine.json",
 ]
 
 [tool.coverage.run]
@@ -283,7 +287,7 @@ concurrency = ["greenlet", "thread"]
 omit = [
     "*/tests/*",
     "*/__pycache__/*",
-    "apps/api/src/orcia_api/schemas/*",
+    "apps/api/src/orcia_api/schemas/e2e_test_hooks.py",
     "apps/api/src/orcia_api/locales/*",
     "packages/orcia-core/src/orcia_core/**/*_locales.py",
     "*/*_error_catalog.py",

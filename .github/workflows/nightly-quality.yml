@@ -3,6 +3,22 @@ name: nightly-quality
 # Nightly 3-Tier Quality Sweep: PG18 @pytest.mark.perf SLAs (--no-cov) & Tier-1 mutmut >= 75%.
 on:
   workflow_dispatch:
+    inputs:
+      run_live_evals:
+        description: "Run budget-capped L4b live model evals (requires provider secrets)"
+        required: false
+        type: boolean
+        default: false
+      l4b_model_id:
+        description: "Override ORCIA_L4B_MODEL_ID for L4b live eval run"
+        required: false
+        type: string
+        default: ""
+      l4b_max_budget_usd:
+        description: "Fail-closed USD spend cap (ORCIA_L4B_MAX_BUDGET_USD)"
+        required: false
+        type: string
+        default: "1.00"
   schedule:
     - cron: "0 2 * * *"
 
@@ -36,7 +52,19 @@ jobs:
       - name: Pytest Performance SLAs (--no-cov)
         env:
           ORCIA_USE_CASSETTE_LLM: "true"
-        run: .venv/bin/pytest tests/integration -m perf --no-cov -q --tb=short
+          ORCIA_PERF_REPORT_PATH: .agent_check/perf_benchmarks_report.json
+        run: |
+          rm -f .agent_check/perf_benchmarks_report.json
+          .venv/bin/pytest tests/integration -m perf --no-cov -q --tb=short
+
+      - name: Upload Statistical Perf Benchmark Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-benchmarks-pg18-${{ github.sha }}
+          path: .agent_check/perf_benchmarks_report.json
+          if-no-files-found: error
+          retention-days: 30
 
   mutation-tier1-gate:
     name: Nightly Tier-1 Mutation Gate (${{ matrix.package }} >= 75%)
@@ -59,6 +87,90 @@ jobs:
         run: uv sync --all-packages --extra dev
 
       - name: Fail-Closed Mutmut Gate (${{ matrix.package }} >= 75%)
+        id: mutmut
         env:
           ORCIA_USE_CASSETTE_LLM: "true"
-        run: .venv/bin/python scripts/run_mutmut_gate.py --package ${{ matrix.package }} --min-score 75
+        run: |
+          PKG_SLUG="$(echo "${{ matrix.package }}" | tr '/_' '-')"
+          echo "pkg_slug=${PKG_SLUG}" >> "$GITHUB_OUTPUT"
+          .venv/bin/python scripts/run_mutmut_gate.py --package ${{ matrix.package }} --min-score 75 --triage-report ".agent_check/mutmut-triage-${PKG_SLUG}.json"
+
+      - name: Upload Tier-1 Mutmut Triage Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutmut-triage-${{ steps.mutmut.outputs.pkg_slug }}-${{ github.sha }}
+          path: .agent_check/mutmut-triage-*.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  live-model-evals-l4b:
+    name: Nightly L4b Live Model Evals (Budget-Capped)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "**/pyproject.toml"
+
+      - name: Dépendances Python (.venv, extras dev)
+        run: uv sync --all-packages --extra dev
+
+      - name: Pytest Live Model Evals (L4b, Budget-Capped)
+        env:
+          ORCIA_L4B_LIVE_ENABLED: ${{ inputs.run_live_evals == true && 'true' || vars.ORCIA_L4B_LIVE_ENABLED || 'false' }}
+          ORCIA_L4B_PROVIDER: ${{ vars.ORCIA_L4B_PROVIDER || 'openai_compatible' }}
+          ORCIA_L4B_ENDPOINT_URI: ${{ secrets.ORCIA_L4B_ENDPOINT_URI }}
+          ORCIA_L4B_API_KEY: ${{ secrets.ORCIA_L4B_API_KEY }}
+          ORCIA_L4B_MODEL_ID: ${{ inputs.l4b_model_id || vars.ORCIA_L4B_MODEL_ID || '' }}
+          ORCIA_L4B_MODEL_VERSION: ${{ vars.ORCIA_L4B_MODEL_VERSION || '' }}
+          ORCIA_L4B_MAX_BUDGET_USD: ${{ inputs.l4b_max_budget_usd || vars.ORCIA_L4B_MAX_BUDGET_USD || '1.00' }}
+          ORCIA_L4B_MAX_TOKENS: ${{ vars.ORCIA_L4B_MAX_TOKENS || '12000' }}
+          ORCIA_L4B_INPUT_PRICE_PER_1M_USD: ${{ vars.ORCIA_L4B_INPUT_PRICE_PER_1M_USD || '2.50' }}
+          ORCIA_L4B_OUTPUT_PRICE_PER_1M_USD: ${{ vars.ORCIA_L4B_OUTPUT_PRICE_PER_1M_USD || '10.00' }}
+          ORCIA_L4B_REPORT_PATH: .agent_check/l4b_live_eval_report.json
+        run: .venv/bin/pytest tests/evals -m eval_live --no-cov -rs -q --tb=short
+
+      - name: Upload L4b Live Eval Drift Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: l4b-live-eval-drift-${{ github.sha }}
+          path: .agent_check/l4b_live_eval_report.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  nightly-reliability-summary:
+    name: Nightly Reliability & Triage Summary
+    needs: [perf-benchmarks-pg18, mutation-tier1-gate, live-model-evals-l4b]
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Nightly Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: nightly-artifacts
+          merge-multiple: true
+
+      - name: Generate Nightly Reliability Summary
+        run: |
+          python3 scripts/ci_reliability_summary.py nightly \
+            --input-dir nightly-artifacts \
+            --output nightly-artifacts/nightly-reliability-summary.json \
+            --github-step-summary "${GITHUB_STEP_SUMMARY:-}"
+
+      - name: Upload Nightly Reliability Summary
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-reliability-summary-${{ github.sha }}
+          path: nightly-artifacts/nightly-reliability-summary.json
+          if-no-files-found: error
+          retention-days: 30

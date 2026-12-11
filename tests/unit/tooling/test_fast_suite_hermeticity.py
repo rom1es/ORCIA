@@ -21,6 +21,7 @@ from tests._fast_suite_socket_guard import (
     fast_suite_infra_env_guard,
     fast_suite_socket_guard,
     is_fast_suite_guarded,
+    is_live_eval_socket_opt_in,
 )
 
 from orcia_api.dependencies._core_providers import should_auto_init_infra
@@ -253,3 +254,27 @@ def test_fast_suite_neutralizes_dotenv_infra_vars_and_preserves_monkeypatch(
         "REDIS_HOST": "127.0.0.1",
         "REDIS_PORT": "6380",
     }
+
+
+@pytest.mark.story("AD17-06")
+def test_eval_live_socket_opt_in_and_runtime_guard_when_disabled(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """`eval_live` tests remain socket-guarded unless `ORCIA_L4B_LIVE_ENABLED` opts in."""
+    for raw in ("1", "yes", " TRUE "):
+        assert is_live_eval_socket_opt_in({"ORCIA_L4B_LIVE_ENABLED": raw}) is True
+    for raw in ("false", ""):
+        assert is_live_eval_socket_opt_in({"ORCIA_L4B_LIVE_ENABLED": raw}) is False
+    assert is_live_eval_socket_opt_in({}) is False
+
+    for val in (None, "false"):
+        if val is None:
+            monkeypatch.delenv("ORCIA_L4B_LIVE_ENABLED", raising=False)
+        else:
+            monkeypatch.setenv("ORCIA_L4B_LIVE_ENABLED", val)
+        assert is_fast_suite_guarded("tests/evals/test_live_model_evals_drift.py", {"eval_live"})
+        with (
+            fast_suite_socket_guard(nodeid="tests/evals/test_live.py::test_live_probe"),
+            pytest.raises(FastSuiteNetworkBlockedError, match=r"93\.184\.216\.34:443"),
+        ):
+            socket.create_connection(("93.184.216.34", 443), timeout=0.1)

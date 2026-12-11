@@ -16,32 +16,39 @@ from scripts.agent_check_lib.impact import select_impacted_targets
 from scripts.agent_check_lib.output import format_pass_line
 from scripts.agent_check_lib.runner_exec import CommandResult, emit_check_failure
 from scripts.agent_check_lib.tier1_risk import (
-    TIER1_DEFAULT_ENFORCED_DOMAINS as TIER1_DEFAULT_ENFORCED_DOMAINS,
+    TIER1_ABSOLUTE_MODULE_FLOOR_PERCENT,
+    TIER1_DEFAULT_ENFORCED_DOMAINS,
+    TIER1_DOMAIN_SPECS,
+    TIER1_ENFORCED_DOMAINS,
+    TIER1_MODULE_RATCHET_FLOORS,
+    TIER1_TARGET_BRANCH_PERCENT,
+    TIER1_WAVE1_HARDENED_MODULES,
+    Tier1ModuleCoverage,
+    evaluate_tier1_coverage_xml,
+    match_tier1_domain,
 )
-from scripts.agent_check_lib.tier1_risk import (
-    TIER1_DOMAIN_SPECS as TIER1_DOMAIN_SPECS,
-)
-from scripts.agent_check_lib.tier1_risk import (
-    TIER1_ENFORCED_DOMAINS as TIER1_ENFORCED_DOMAINS,
-)
-from scripts.agent_check_lib.tier1_risk import (
-    TIER1_MODULE_RATCHET_FLOORS as TIER1_MODULE_RATCHET_FLOORS,
-)
-from scripts.agent_check_lib.tier1_risk import (
-    TIER1_TARGET_BRANCH_PERCENT as TIER1_TARGET_BRANCH_PERCENT,
-)
-from scripts.agent_check_lib.tier1_risk import (
-    TIER1_WAVE1_HARDENED_MODULES as TIER1_WAVE1_HARDENED_MODULES,
-)
-from scripts.agent_check_lib.tier1_risk import (
-    Tier1ModuleCoverage as Tier1ModuleCoverage,
-)
-from scripts.agent_check_lib.tier1_risk import (
-    evaluate_tier1_coverage_xml as evaluate_tier1_coverage_xml,
-)
-from scripts.agent_check_lib.tier1_risk import (
-    match_tier1_domain as match_tier1_domain,
-)
+
+__all__ = [
+    "COV_SOURCE_DIRS",
+    "DIFF_COVER_MIN_PERCENT",
+    "SITECUSTOMIZE_HOOK",
+    "TIER1_ABSOLUTE_MODULE_FLOOR_PERCENT",
+    "TIER1_DEFAULT_ENFORCED_DOMAINS",
+    "TIER1_DOMAIN_SPECS",
+    "TIER1_ENFORCED_DOMAINS",
+    "TIER1_MODULE_RATCHET_FLOORS",
+    "TIER1_TARGET_BRANCH_PERCENT",
+    "TIER1_WAVE1_HARDENED_MODULES",
+    "Tier1ModuleCoverage",
+    "build_diff_cover_patch",
+    "cleanup_coverage_artifacts",
+    "evaluate_tier1_coverage_xml",
+    "main",
+    "match_tier1_domain",
+    "prepare_coverage_env",
+    "resolve_impacted_pg18_tests",
+    "run_combined_diff_cover",
+]
 
 COV_SOURCE_DIRS: tuple[str, ...] = ("packages", "apps", "scripts")
 DIFF_COVER_MIN_PERCENT = 80
@@ -213,6 +220,13 @@ def build_diff_cover_patch(repo_root: Path, *, out_path: Path, base_rev: str | N
     return True
 
 
+def _fail_cov(
+    root: Path, xml_path: Path, gate_name: str, res: CommandResult, t0: float
+) -> tuple[int, str]:
+    xml_path.unlink(missing_ok=True)
+    return emit_check_failure(root, "full", gate_name, res, time.monotonic() - t0), ""
+
+
 def run_combined_diff_cover(
     env_info: ToolchainEnv,
     *,
@@ -229,41 +243,33 @@ def run_combined_diff_cover(
     if not build_diff_cover_patch(root, out_path=patch_path, base_rev=base_rev):
         return 0, format_pass_line("full-diff-cover", "0 Python source lines changed", 0.0)
 
+    xml_path = root / ".agent_check" / "coverage.xml"
     combine_res = run_cmd_fn([str(env_info.python_bin), "-m", "coverage", "combine"], root, cov_env)
     if combine_res.returncode != 0:
-        rc = emit_check_failure(
-            root, "full", "coverage-combine", combine_res, time.monotonic() - t0
-        )
-        return rc, ""
+        return _fail_cov(root, xml_path, "coverage-combine", combine_res, t0)
 
-    xml_path = root / ".agent_check" / "coverage.xml"
     xml_path.parent.mkdir(parents=True, exist_ok=True)
-    xml_res = run_cmd_fn(
-        [str(env_info.python_bin), "-m", "coverage", "xml", "-o", str(xml_path)],
-        root,
-        cov_env,
-    )
+    xml_cmd = [str(env_info.python_bin), "-m", "coverage", "xml", "-o", str(xml_path)]
+    xml_res = run_cmd_fn(xml_cmd, root, cov_env)
     if xml_res.returncode != 0:
-        rc = emit_check_failure(root, "full", "coverage-xml", xml_res, time.monotonic() - t0)
-        return rc, ""
+        return _fail_cov(root, xml_path, "coverage-xml", xml_res, t0)
+    if not xml_path.is_file():
+        missing_res = CommandResult(1, "", f"missing coverage XML at {xml_path}")
+        return _fail_cov(root, xml_path, "coverage-xml", missing_res, t0)
 
-    dc_res = run_cmd_fn(
-        [
-            str(env_info.python_bin),
-            "-m",
-            "diff_cover.diff_cover_tool",
-            str(xml_path),
-            "--diff-file",
-            str(patch_path),
-            f"--fail-under={cfg.diff_cover_min}",
-        ],
-        root,
-        cov_env,
-    )
+    dc_cmd = [
+        str(env_info.python_bin),
+        "-m",
+        "diff_cover.diff_cover_tool",
+        str(xml_path),
+        "--diff-file",
+        str(patch_path),
+        f"--fail-under={cfg.diff_cover_min}",
+    ]
+    dc_res = run_cmd_fn(dc_cmd, root, cov_env)
     elapsed = time.monotonic() - t0
     if dc_res.returncode != 0:
-        rc = emit_check_failure(root, "full", "diff-cover", dc_res, elapsed)
-        return rc, ""
+        return _fail_cov(root, xml_path, "diff-cover", dc_res, t0)
 
     cov_line = next(
         (ln.strip() for ln in dc_res.stdout.splitlines() if "Coverage:" in ln),
@@ -273,7 +279,9 @@ def run_combined_diff_cover(
         xml_path,
         enforce_domains=TIER1_DEFAULT_ENFORCED_DOMAINS,
         target_percent=cfg.tier1_branch_min,
+        absolute_module_floor=TIER1_ABSOLUTE_MODULE_FLOOR_PERCENT,
         domain_specs=cfg.tier1_domain_specs,
+        fail_on_missing=True,
         touched_files=(
             _resolve_branch_touched_files(root, base_rev=base_rev)
             if (root / ".git").exists()
@@ -283,14 +291,9 @@ def run_combined_diff_cover(
     if tier1_report:
         print(tier1_report)
     if tier1_rc != 0:
-        rc = emit_check_failure(
-            root,
-            "full",
-            "tier1-coverage",
-            CommandResult(tier1_rc, tier1_report, ""),
-            time.monotonic() - t0,
+        return _fail_cov(
+            root, xml_path, "tier1-coverage", CommandResult(tier1_rc, tier1_report, ""), t0
         )
-        return rc, ""
     return 0, format_pass_line("full-diff-cover", cov_line, elapsed)
 
 
@@ -322,32 +325,21 @@ def resolve_impacted_pg18_tests(repo_root: Path, *, base_rev: str | None = None)
 def main(argv: list[str] | None = None) -> int:
     """CLI entry point for reporting or enforcing Tier-1 branch coverage from Cobertura XML."""
     parser = argparse.ArgumentParser(description="ORCIA Tier-1 branch coverage gate.")
-    parser.add_argument("--xml", required=True, type=Path, help="Path to Cobertura coverage XML.")
+    parser.add_argument("--xml", required=True, type=Path, help="Cobertura coverage XML path.")
+    parser.add_argument("--mode", choices=("report-only", "enforce"), default="report-only")
+    parser.add_argument("--enforce-domain", action="append", default=[], help="Tier-1 domain.")
+    parser.add_argument("--target", type=float, default=None, help="Min branch %% (default 80).")
     parser.add_argument(
-        "--mode",
-        choices=("report-only", "enforce"),
-        default="report-only",
-        help="report-only exits 0; enforce fails when --enforce-domain modules are below target.",
-    )
-    parser.add_argument(
-        "--enforce-domain",
-        action="append",
-        default=[],
-        help="Tier-1 domain to enforce when --mode=enforce.",
-    )
-    parser.add_argument(
-        "--target",
+        "--absolute-module-floor",
         type=float,
-        default=None,
-        help="Minimum branch coverage percent (default: from config or 80.0).",
+        default=TIER1_ABSOLUTE_MODULE_FLOOR_PERCENT,
+        help="Hard per-module branch floor percent (default: 70.0).",
     )
-    parser.add_argument("--config", type=Path, default=None, help="Optional guardrails TOML path.")
+    parser.add_argument("--config", type=Path, default=None, help="Optional guardrails TOML.")
     parser.add_argument("--repo-root", type=Path, default=None, help="Optional repository root.")
-    parser.add_argument("--fail-on-missing", action="store_true", help="Fail if XML is missing.")
+    parser.add_argument("--fail-on-missing", action="store_true", help="Fail if XML missing.")
     parser.add_argument("--touched-files", nargs="*", default=None, help="Repo-relative files.")
-    parser.add_argument(
-        "--touched-only", action="store_true", help="Enforce on changed files only."
-    )
+    parser.add_argument("--touched-only", action="store_true", help="Changed files only.")
     parser.add_argument("--base-rev", default=None, help="Base Git revision for --touched-only.")
     args = parser.parse_args(argv)
     cfg = (
@@ -375,6 +367,7 @@ def main(argv: list[str] | None = None) -> int:
         args.xml,
         enforce_domains=enforced,
         target_percent=cfg.tier1_branch_min if args.target is None else args.target,
+        absolute_module_floor=args.absolute_module_floor,
         domain_specs=cfg.tier1_domain_specs,
         fail_on_missing=bool(args.fail_on_missing),
         touched_files=touched,

@@ -66,20 +66,11 @@ def resolve_target_uri_from_request(
     return descriptor.source_uri_or_scope.strip()
 
 
-_ALLOWED_ROLES: frozenset[str] = frozenset(
-    {
-        "PLATFORM_ADMIN",
-        "SECOPS",
-        "BU_DIRECTOR",
-        "BU_LEAD",
-        "TEAM_LEAD",
-        "ONTOLOGY_LEAD",
-        "CONTRIBUTOR",
-        "GATE_REVIEWER",
-        "ONTOLOGY_STEWARD_L3",
-        "OBSERVER",
-    }
-)
+_ALLOWED_ROLES: frozenset[str] = frozenset({
+    "PLATFORM_ADMIN", "SECOPS", "BU_DIRECTOR", "BU_LEAD", "TEAM_LEAD",
+    "ONTOLOGY_LEAD", "CONTRIBUTOR", "GATE_REVIEWER", "ONTOLOGY_STEWARD_L3", "OBSERVER",
+})  # fmt: skip
+_ALL_PERMS: frozenset[str] = frozenset({"read", "execute", "admin"})
 
 
 def _build_user_identity(request: AssistantToolExecutionRequest) -> UserIdentity:
@@ -96,6 +87,23 @@ def _build_user_identity(request: AssistantToolExecutionRequest) -> UserIdentity
         platform_role=role,  # type: ignore[arg-type]
         primary_org_unit_id="",
         roles=tuple(request.user_roles),
+    )
+
+
+def _evaluate_delegated_permissions(
+    request: AssistantToolExecutionRequest, descriptor: AuthorizedToolDescriptor
+) -> ToolGuardVerdict | None:
+    if request.delegated_permissions is None:
+        return None
+    allowed = {p.strip().lower() for p in request.delegated_permissions if p.strip()}
+    perm = descriptor.required_permission.strip().lower()
+    req_exec = not descriptor.read_only or perm == "execute"
+    required = {"admin"} if perm == "admin" else ({"execute", "admin"} if req_exec else _ALL_PERMS)
+    if allowed & required:
+        return None
+    detail = f"Delegated permissions {sorted(allowed)} exclude scope for '{descriptor.tool_name}'."
+    return ToolGuardVerdict(
+        allowed=False, reason_code="ERR_DELEGATION_SCOPE_EXCEEDED", detail=detail
     )
 
 
@@ -169,6 +177,10 @@ async def evaluate_permission_broker_step(
                         reason_code=exc.error_code,
                         detail=str(exc),
                     )
+
+    delegation_denial = _evaluate_delegated_permissions(request, descriptor)
+    if delegation_denial is not None:
+        return delegation_denial
 
     is_external_scheme = "://" in target_uri and not target_uri.startswith(
         ("orcia://", "local://", "pack://")

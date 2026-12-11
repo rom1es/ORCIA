@@ -71,8 +71,12 @@ async def create_thread_sql(
                 )
             )
             .mappings()
-            .one()
+            .first()
         )
+        if row is None:
+            raise ResourceNotFoundError(
+                detail_override=f"Discussion introuvable : {thread.thread_id}"
+            )
         return row_to_thread(row)
 
 

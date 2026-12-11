@@ -15,7 +15,7 @@ from collections.abc import Callable
 from datetime import UTC, datetime
 from typing import Any
 
-from orcia_core.observability.logging import get_logger
+from orcia_core.observability.logging import get_logger, scrub_sensitive_dict
 from orcia_core.orchestration.presence_and_sse import (
     InMemorySseBrokerAdapter,
     SseBroadcastPort,
@@ -36,7 +36,7 @@ def serialize_sse_envelope(env: SseEventEnvelope) -> str:
             "workspace_id": env.workspace_id,
             "run_id": env.run_id,
             "step_execution_id": env.step_execution_id,
-            "payload": env.payload,
+            "payload": scrub_sensitive_dict(dict(env.payload)),
             "published_at_iso": env.published_at_iso,
             "dispatch_latency_ms": env.dispatch_latency_ms,
         },
@@ -102,7 +102,7 @@ class RedisSseBrokerAdapter(SseBroadcastPort):
             workspace_id=workspace_id,
             run_id=run_id,
             step_execution_id=step_execution_id,
-            payload=dict(payload),
+            payload=scrub_sensitive_dict(dict(payload)),
             published_at_iso=now_iso,
             dispatch_latency_ms=latency_ms,
         )

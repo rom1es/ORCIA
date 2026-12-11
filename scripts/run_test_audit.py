@@ -351,8 +351,11 @@ def main(argv: list[str] | None = None) -> int:
             "--durations=40",
             f"--junitxml={out_dir / 'junit-fast.xml'}",
         ]
-        if not args.include_fuzz:
-            pytest_cmd.extend(["-m", "not contract_fuzz"])
+        pytest_cmd.extend(
+            ["-m", "not eval_live"]
+            if args.include_fuzz
+            else ["-m", "not contract_fuzz and not eval_live"]
+        )
         steps.append(
             _run_cmd(
                 "pytest-fast-cov",

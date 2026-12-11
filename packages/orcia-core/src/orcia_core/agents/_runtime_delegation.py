@@ -6,6 +6,7 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Any
 
+from orcia_core.agents._assistant_tool_sanitization import neutralize_untrusted_text
 from orcia_core.agents._runtime_helpers import build_child_delegation_config
 from orcia_core.agents.reflexive_schemas import (
     MAX_DELEGATION_DEPTH_CAP,
@@ -85,7 +86,7 @@ async def execute_delegation_turn(
             turn_index=turn_idx,
             action_kind="sub_agent_result",
             summary=f"Returned from @{target_slug}",
-            excerpt=child_snap.final_markdown,
+            excerpt=neutralize_untrusted_text(child_snap.final_markdown),
             metadata={"child_execution_id": child_snap.execution_id},
         )
     )

@@ -13,6 +13,7 @@ import structlog
 from orcia_core.kernel.secret_ports import SecretRef
 
 REDACTED_PLACEHOLDER = "[REDACTED_SECRET]"
+REDACTED_PII_PLACEHOLDER = "[REDACTED_PII]"
 MAX_REGISTERED_SECRET_VALUES = 2048
 
 _LOG_LEVEL_MAP: dict[str, int] = {
@@ -48,6 +49,32 @@ _INLINE_KV_SECRET_RE = re.compile(
     r"(?i)\b(ORCIA_BOOTSTRAP_TOKEN|password|passwd|secret|api_key|"
     r"bearer_token|access_token|refresh_token|auth_token|token|jwt|pat)"
     r"\s*([:=])\s*(['\"]?)([^\s'\",;)}\]]+)\3"
+)
+
+_PII_KEY_RE = re.compile(
+    r"(?:^|[_. -])(iban|ssn|nir|social[_-]?security|credit[_-]?card|"
+    r"card[_-]?number|pan|phone(?:[_-]?number)?|mobile|telephone|"
+    r"email|e[_-]?mail|pii|canary[_-]?pii)(?:$|[_. -])",
+    re.IGNORECASE,
+)
+
+_PII_CAMEL_KEY_RE = re.compile(
+    r"(?:Email|Phone(?:Number)?|Iban|Ssn|Nir|CreditCard|CardNumber|Mobile|Telephone)"
+    r"(?:$|(?=[A-Z_. -]))"
+)
+
+_INLINE_PII_RE = re.compile(
+    r"\bCANARY_PII_[A-Za-z0-9_\-]+\b|"
+    r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b|"
+    r"\b[A-Z]{2}\d{2}(?:[\s\-]?[A-Z0-9]{4}){2,7}(?:[\s\-]?[A-Z0-9]{1,4})?\b|"
+    r"\b(?:4\d{3}|5[1-5]\d{2}|6011|3[47]\d{2})(?:[\s\-]?\d{4}){3}\b|"
+    r"\b3[47]\d{2}[\s\-]?\d{6}[\s\-]?\d{5}\b|"
+    r"\b[12]\s\d{2}\s(?:0[1-9]|1[0-2])\s(?:\d{2}|2[AB])\s\d{3}\s\d{3}(?:\s\d{2})?\b|"
+    r"\b[12]\d{2}(?:0[1-9]|1[0-2])2[AB]\d{6}(?:\d{2})?\b|"
+    r"\b\d{3}-\d{2}-\d{4}\b|"
+    r"(?:\+\d{1,3}[\s.\-]?\(?\d{1,4}\)?|\b0[1-9])(?:[\s.\-]?\d{2}){4}\b|"
+    r"\+\d{1,3}[\s.\-]?\(?\d{3}\)?[\s.\-]?\d{3}[\s.\-]?\d{4}\b|"
+    r"\b0[1-9]\d{8}\b"
 )
 
 _REGISTERED_SECRET_VALUES: OrderedDict[str, None] = OrderedDict()
@@ -119,8 +146,7 @@ def clear_sensitive_secret_values() -> None:
         _REGISTERED_SECRET_VALUES.clear()
 
 
-def scrub_sensitive_text(text: str) -> str:
-    """Replace inline credentials, JWTs, PATs, SecretRef, or registered secrets."""
+def _scrub_secrets_only_text(text: str) -> str:
     redacted = _INLINE_SECRET_RE.sub(REDACTED_PLACEHOLDER, text)
     redacted = _INLINE_KV_SECRET_RE.sub(rf"\1\2{REDACTED_PLACEHOLDER}", redacted)
     with _SECRET_VALUES_LOCK:
@@ -129,6 +155,12 @@ def scrub_sensitive_text(text: str) -> str:
         if secret_val and secret_val in redacted:
             redacted = redacted.replace(secret_val, REDACTED_PLACEHOLDER)
     return redacted
+
+
+def scrub_sensitive_text(text: str) -> str:
+    """Replace inline credentials, JWTs, PATs, SecretRef, registered secrets, and PII."""
+    redacted = _scrub_secrets_only_text(text)
+    return _INLINE_PII_RE.sub(REDACTED_PII_PLACEHOLDER, redacted)
 
 
 def _scrub_value(val: object) -> object:
@@ -143,18 +175,39 @@ def _scrub_value(val: object) -> object:
     return val
 
 
+def _is_pii_key(key_str: str) -> bool:
+    return bool(_PII_KEY_RE.search(key_str) or _PII_CAMEL_KEY_RE.search(key_str))
+
+
+def _scrub_pii_keyed_value(val: object) -> object:
+    if isinstance(val, SecretRef):
+        return REDACTED_PLACEHOLDER
+    if isinstance(val, str) and (
+        val == REDACTED_PLACEHOLDER or _scrub_secrets_only_text(val) != val
+    ):
+        return REDACTED_PLACEHOLDER
+    return REDACTED_PII_PLACEHOLDER if val is not None else None
+
+
 def scrub_sensitive_dict(
     payload: dict[str, object],
     *,
     allowed_keys: frozenset[str] | None = None,
 ) -> dict[str, object]:
-    """Scrub secret keys/values recursively and optionally enforce an allowlist (`NFR-SEC-4`)."""
+    """Scrub secret & PII keys/values recursively; exempt `actor_email` from PII-only mask."""
     sanitized: dict[str, object] = {}
     for key, val in payload.items():
         if allowed_keys is not None and key not in allowed_keys:
             continue
-        if _SENSITIVE_KEY_RE.search(str(key)):
+        key_str = str(key)
+        if _SENSITIVE_KEY_RE.search(key_str):
             sanitized[key] = REDACTED_PLACEHOLDER
+        elif key_str.lower() == "actor_email":
+            sanitized[key] = (
+                _scrub_secrets_only_text(val) if isinstance(val, str) else _scrub_value(val)
+            )
+        elif _is_pii_key(key_str):
+            sanitized[key] = _scrub_pii_keyed_value(val)
         else:
             sanitized[key] = _scrub_value(val)
     return sanitized
@@ -165,12 +218,19 @@ def mask_secrets_processor(
     _method_name: str,
     event_dict: structlog.typing.EventDict,
 ) -> structlog.typing.EventDict:
-    """Structlog processor masking secrets in `message`, `ctx`, `exception`, and top-level keys."""
+    """Structlog processor masking secrets & PII in `message`, `ctx`, `exception`, and keys."""
     for key, val in list(event_dict.items()):
-        if (key not in _ECS_RESERVED_KEYS and _SENSITIVE_KEY_RE.search(str(key))) or isinstance(
+        key_str = str(key)
+        if (key not in _ECS_RESERVED_KEYS and _SENSITIVE_KEY_RE.search(key_str)) or isinstance(
             val, SecretRef
         ):
             event_dict[key] = REDACTED_PLACEHOLDER
+        elif key_str.lower() == "actor_email":
+            event_dict[key] = (
+                _scrub_secrets_only_text(val) if isinstance(val, str) else _scrub_value(val)
+            )
+        elif key not in _ECS_RESERVED_KEYS and _is_pii_key(key_str):
+            event_dict[key] = _scrub_pii_keyed_value(val)
         elif isinstance(val, str):
             event_dict[key] = scrub_sensitive_text(val)
         elif isinstance(val, dict):

@@ -9,7 +9,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Literal, Protocol, runtime_checkable
 
-from orcia_core.observability.logging import get_logger
+from orcia_core.observability.logging import get_logger, scrub_sensitive_dict
 from orcia_core.orchestration._orchestration_runtime_locales import (
     OUTBOX_SSE_LOCALES,
     get_runtime_copy,
@@ -103,7 +103,7 @@ class InMemorySseBrokerAdapter(SseBroadcastPort):
             workspace_id=workspace_id,
             run_id=run_id,
             step_execution_id=step_execution_id,
-            payload=dict(payload),
+            payload=scrub_sensitive_dict(dict(payload)),
             published_at_iso=now_iso,
             dispatch_latency_ms=latency_ms,
         )

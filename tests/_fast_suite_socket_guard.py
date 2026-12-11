@@ -34,6 +34,7 @@ BLOCKED_INFRA_PORTS: frozenset[int] = frozenset(
     }
 )
 EXEMPT_MARKERS: frozenset[str] = frozenset({"integration", "pg18", "e2e", "perf", "contract_fuzz"})
+LIVE_EVAL_OPT_IN_ENV_VAR: str = "ORCIA_L4B_LIVE_ENABLED"
 LOOPBACK_HOSTS: frozenset[str] = frozenset({"127.0.0.1", "::1", "::ffff:127.0.0.1", "localhost"})
 
 
@@ -41,12 +42,25 @@ class FastSuiteNetworkBlockedError(RuntimeError):
     """Raised when a fast-suite test attempts a TCP connection to an external or infra socket."""
 
 
-def is_fast_suite_guarded(node_path: str, marker_names: AbstractSet[str]) -> bool:
+def is_live_eval_socket_opt_in(environ: Mapping[str, str] | None = None) -> bool:
+    """Return True iff the L4b live-eval socket opt-in env var is explicitly enabled."""
+    target: Mapping[str, str] = os.environ if environ is None else environ
+    return target.get(LIVE_EVAL_OPT_IN_ENV_VAR, "").strip().lower() in {"1", "true", "yes"}
+
+
+def is_fast_suite_guarded(
+    node_path: str,
+    marker_names: AbstractSet[str],
+    *,
+    environ: Mapping[str, str] | None = None,
+) -> bool:
     """Return True when a pytest item belongs to the hermetic fast-suite."""
     norm = node_path.replace("\\", "/")
     if norm.startswith("tests/integration/") or "/tests/integration/" in f"/{norm}":
         return False
-    return not (marker_names & EXEMPT_MARKERS)
+    if marker_names & EXEMPT_MARKERS:
+        return False
+    return not ("eval_live" in marker_names and is_live_eval_socket_opt_in(environ))
 
 
 def neutralize_fast_suite_infra_env(

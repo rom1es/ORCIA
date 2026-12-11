@@ -131,6 +131,7 @@ class AssistantToolExecutionRequest:
     locale: str = "fr"
     execution_identity: Literal["passthrough", "service_principal"] = "passthrough"
     granted_external_roles: tuple[str, ...] = ()
+    delegated_permissions: frozenset[str] | None = None
     user_identity: Any | None = None
 
 

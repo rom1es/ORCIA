@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 import tomllib
 from pathlib import Path
 
@@ -13,6 +14,7 @@ from scripts.agent_check_lib import mutmut_gate
 from scripts.agent_check_lib.mutmut_gate import (
     MutmutSummary,
     evaluate_mutmut_gate,
+    execute_mutmut_gate,
     main,
     parse_mutmut_results,
     run_mutmut_gate,
@@ -395,3 +397,133 @@ def test_run_mutmut_gate_rejects_mismatched_baseline_metadata(
         )
         assert rc == 2
         assert expected in capsys.readouterr().out
+
+
+@pytest.mark.story("AD17-08")
+def test_execute_mutmut_gate_synthetic_surviving_mutant_subprocess_end_to_end(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Zero-mock end-to-end synthetic surviving-mutant rejection and kill verification."""
+    repo = _init_fake_repo(tmp_path)
+    monkeypatch.delenv("ORCIA_VENV", raising=False)
+    mod_file = repo / "packages" / "orcia-core" / "src" / "orcia_core" / "synth_guard.py"
+    mod_file.parent.mkdir(parents=True, exist_ok=True)
+    mod_file.write_text(
+        "def is_allowed(flag: bool, count: int) -> bool:\n"
+        "    if not flag:\n"
+        "        return False\n"
+        "    return count > 0\n",
+        encoding="utf-8",
+    )
+    test_file = repo / "tests" / "unit" / "test_synth_guard.py"
+    test_file.write_text(
+        "def test_flag_and_positive(is_allowed):\n"
+        "    assert is_allowed(False, 1) is False\n"
+        "    assert is_allowed(True, 1) is True\n",
+        encoding="utf-8",
+    )
+
+    shim_code = f"""#!{sys.executable}
+import sys, tomllib
+from pathlib import Path
+
+cwd = Path.cwd()
+mutants_dir = cwd / "mutants"
+mutants_dir.mkdir(exist_ok=True)
+results_file = mutants_dir / "results.txt"
+if sys.argv[1] == "results":
+    print(results_file.read_text(encoding="utf-8"), end="")
+    raise SystemExit(0)
+
+cfg = tomllib.loads((cwd / "pyproject.toml").read_text(encoding="utf-8"))["tool"]["mutmut"]
+src_text = (cwd / cfg["only_mutate"][0]).read_text(encoding="utf-8")
+sel_rel = cfg["pytest_add_cli_args_test_selection"][0]
+test_text = (mutants_dir / sel_rel).resolve().read_text(encoding="utf-8")
+
+def run_variant(code: str) -> bool:
+    mod_ns: dict[str, object] = {{}}
+    exec(compile(code, "synth_guard.py", "exec"), mod_ns)
+    test_ns: dict[str, object] = {{}}
+    exec(compile(test_text, "test_synth_guard.py", "exec"), test_ns)
+    try:
+        for name, fn in test_ns.items():
+            if name.startswith("test_") and callable(fn):
+                fn(mod_ns["is_allowed"])
+        return True
+    except AssertionError:
+        return False
+
+assert run_variant(src_text), "original must pass"
+m1 = src_text.replace("return False", "return True", 1)
+m2 = src_text.replace("count > 0", "count >= 0", 1)
+variants = [
+    ("orcia_core.synth_guard.x_is_allowed__mutmut_1", m1),
+    ("orcia_core.synth_guard.x_is_allowed__mutmut_2", m2),
+]
+lines = [f"{{name}}: {{'survived' if run_variant(body) else 'killed'}}" for name, body in variants]
+results_file.write_text("\\n".join(lines) + "\\n", encoding="utf-8")
+"""
+    mutmut_exe = repo / ".venv" / "bin" / "mutmut"
+    mutmut_exe.write_text(shim_code, encoding="utf-8")
+    mutmut_exe.chmod(0o755)
+
+    empty_baseline = repo / "baseline.json"
+    empty_baseline.write_text(
+        json.dumps(
+            {
+                "package": "packages/orcia-core",
+                "only_mutate": ["src/orcia_core/synth_guard.py"],
+                "survivors": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    res_fail = execute_mutmut_gate(
+        repo,
+        package_dir="packages/orcia-core",
+        only_mutate=["packages/orcia-core/src/orcia_core/synth_guard.py"],
+        test_paths=["tests/unit/test_synth_guard.py"],
+        min_score=75.0,
+    )
+    assert res_fail.exit_code == 1 and res_fail.passed is False
+    assert res_fail.summary.killed == 1 and res_fail.summary.survived == 1
+    assert res_fail.survivors == ["orcia_core.synth_guard.x_is_allowed__mutmut_2"]
+    assert any("50.0% < required 75.0%" in r for r in res_fail.reasons)
+    assert list((repo / ".agent_check" / "tmp").glob("mutmut-*")) == []
+    assert not (repo / "packages" / "orcia-core" / "mutants").exists()
+
+    rc_base = run_mutmut_gate(
+        repo,
+        package_dir="packages/orcia-core",
+        only_mutate=["src/orcia_core/synth_guard.py"],
+        test_paths=["tests/unit/test_synth_guard.py"],
+        baseline_survivors=empty_baseline,
+    )
+    assert rc_base == 1
+    assert "orcia_core.synth_guard.x_is_allowed__mutmut_2" in capsys.readouterr().out
+    assert list((repo / ".agent_check" / "tmp").glob("mutmut-*")) == []
+
+    # Strengthen test to kill mutant_2 -> passes min_score=75.0 and empty baseline
+    test_file.write_text(
+        "def test_flag_and_boundary(is_allowed):\n"
+        "    assert is_allowed(False, 1) is False\n"
+        "    assert is_allowed(True, 1) is True\n"
+        "    assert is_allowed(True, 0) is False\n",
+        encoding="utf-8",
+    )
+    res_pass = execute_mutmut_gate(
+        repo,
+        package_dir="packages/orcia-core",
+        only_mutate=["src/orcia_core/synth_guard.py"],
+        test_paths=["tests/unit/test_synth_guard.py"],
+        baseline_survivors=empty_baseline,
+        min_score=75.0,
+    )
+    assert res_pass.exit_code == 0 and res_pass.passed is True
+    assert res_pass.summary.killed == 2 and res_pass.summary.survived == 0
+    assert res_pass.survivors == [] and res_pass.new_survivors == []
+    assert list((repo / ".agent_check" / "tmp").glob("mutmut-*")) == []
+    assert not (repo / "packages" / "orcia-core" / "mutants").exists()

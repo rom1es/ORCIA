@@ -81,13 +81,19 @@ class NonDeterministicReflexiveRuntime(AssistantReflexiveSessionMixin):
         """Return count of currently active in-flight coroutines (`0` while paused on write)."""
         return len(self._running_tasks)
 
-    async def get_session_snapshot(self, execution_id: str) -> ReflexiveSessionSnapshot | None:
+    async def get_session_snapshot(
+        self, execution_id: str, workspace_id: str | None = None
+    ) -> ReflexiveSessionSnapshot | None:
         """Load `ReflexiveSessionSnapshot` from active flight or persistent store (`F5`)."""
         in_flight = self._active_snapshots.get(execution_id)
         if in_flight is not None:
-            return in_flight
-        raw = await self._session_store.load_session_record(execution_id)
-        return None if raw is None else ReflexiveSessionSnapshot.model_validate(raw)
+            snap: ReflexiveSessionSnapshot | None = in_flight
+        else:
+            raw = await self._session_store.load_session_record(execution_id)
+            snap = None if raw is None else ReflexiveSessionSnapshot.model_validate(raw)
+        if snap is not None and workspace_id is not None and snap.workspace_id != workspace_id:
+            return None
+        return snap
 
     def start_background_execution(
         self,

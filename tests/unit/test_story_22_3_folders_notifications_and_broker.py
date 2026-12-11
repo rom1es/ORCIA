@@ -324,3 +324,42 @@ async def test_story_22_3_async_fallbacks_and_edge_errors() -> None:
         await broker.apply_ticket_action_async(owner, "missing-ticket", "PAUSE")
     assert len(await broker.list_tickets_async()) >= 1
     assert len(await broker.list_policies_async()) >= 1
+
+
+@pytest.mark.story("AD17-02")
+def test_permission_broker_service_guards_unmatched_policy_and_cache_ops() -> None:
+    """Cover observer/scope guards, unmatched policy 404, and engine/cache helpers."""
+    from orcia_core.permissions.broker import PermissionBrokerService
+    from orcia_core.permissions.errors import ObserverModeReadOnlyError, ResourceNotFoundError
+    from orcia_core.permissions.evaluator import MatrixPermissionEvaluator
+
+    broker = build_default_permission_broker_service(
+        evaluator=MatrixPermissionEvaluator(org_units=(), workspaces=())
+    )
+    observer = _user("0195f000-0000-7000-8000-000000006099", "Obs", "obs@orcia.io", "OBSERVER")
+    bu_dir = _user("0195f000-0000-7000-8000-000000006098", "Dir", "dir@orcia.io", "BU_DIRECTOR")
+    contrib = _user("0195f000-0000-7000-8000-000000006097", "Contrib", "c@orcia.io")
+
+    for read_only_actor in (observer, bu_dir):
+        with pytest.raises(ObserverModeReadOnlyError):
+            broker.check_or_intercept_access(
+                read_only_actor,
+                target_uri="git://gitlab.internal/org/app",
+            )
+
+    broker.invalidate_policies_cache()
+    broker.set_engine(object())
+    broker.set_engine(None)
+    assert len(broker.list_policies()) >= 1
+
+    with pytest.raises(Exception) as denied_scope_exc:
+        broker.check_or_intercept_access(
+            contrib,
+            target_uri="git://gitlab.internal/org/app",
+            workspace_id="ws-unknown-999",
+        )
+    assert denied_scope_exc.value is not None
+
+    empty_broker = PermissionBrokerService(policies=())
+    with pytest.raises(ResourceNotFoundError):
+        empty_broker.resolve_matching_policy("git://gitlab.internal/org/app")

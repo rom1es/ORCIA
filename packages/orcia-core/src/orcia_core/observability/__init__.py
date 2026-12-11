@@ -7,6 +7,8 @@ from orcia_core.observability.fingerprint import (
 )
 from orcia_core.observability.log_sink_factory import build_log_sink_from_env
 from orcia_core.observability.logging import (
+    REDACTED_PII_PLACEHOLDER,
+    REDACTED_PLACEHOLDER,
     HealthProbeLogFilter,
     TraceContext,
     bind_trace_context,
@@ -27,6 +29,7 @@ from orcia_core.observability.logging import (
     scrub_sensitive_text,
 )
 from orcia_core.observability.tracing import (
+    RedactingSpanExporter,
     configure_tracing,
     instrument_runtime,
     shutdown_tracing,
@@ -35,6 +38,9 @@ from orcia_core.observability.tracing import (
 __all__ = [
     "ElasticsearchLogSinkAdapter",
     "HealthProbeLogFilter",
+    "REDACTED_PII_PLACEHOLDER",
+    "REDACTED_PLACEHOLDER",
+    "RedactingSpanExporter",
     "TraceContext",
     "bind_trace_context",
     "build_log_sink_from_env",

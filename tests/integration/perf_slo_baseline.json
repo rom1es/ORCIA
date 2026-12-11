@@ -1,0 +1,43 @@
+{
+  "schema_version": 1,
+  "min_warmup_iterations": 5,
+  "min_measured_samples": 100,
+  "operations": {
+    "sql_prompt_assembly_warm": {
+      "category": "sql",
+      "description": "Warm PG18 AssistantTurnEngine prompt assembly + RAG/ontology/blackboard SQL hot path",
+      "warmup_iterations": 5,
+      "sample_count": 100,
+      "slo_p95_ms": 50.0,
+      "slo_p99_ms": 100.0,
+      "baseline_p50_ms": 23.0,
+      "baseline_p95_ms": 31.0,
+      "baseline_p99_ms": 35.0,
+      "max_p95_regression_ratio": 2.0
+    },
+    "http_assistant_workspace_overview_warm": {
+      "category": "http",
+      "description": "Warm FastAPI GET /api/v1/assistant/workspaces/{ws_id}/overview hydrated from PG18",
+      "warmup_iterations": 10,
+      "sample_count": 100,
+      "slo_p95_ms": 50.0,
+      "slo_p99_ms": 100.0,
+      "baseline_p50_ms": 16.0,
+      "baseline_p95_ms": 20.0,
+      "baseline_p99_ms": 24.0,
+      "max_p95_regression_ratio": 2.5
+    },
+    "orchestration_step_commit_warm": {
+      "category": "orchestration",
+      "description": "Warm DbosDurableWorkflowEngine.persist_step_and_commit_snapshot PG18 step + snapshot + outbox commit",
+      "warmup_iterations": 10,
+      "sample_count": 100,
+      "slo_p95_ms": 50.0,
+      "slo_p99_ms": 100.0,
+      "baseline_p50_ms": 16.0,
+      "baseline_p95_ms": 21.0,
+      "baseline_p99_ms": 23.0,
+      "max_p95_regression_ratio": 2.4
+    }
+  }
+}

@@ -160,3 +160,61 @@ async def test_sql_domain_events_outbox_repository_unit_paths() -> None:
     listed = await repo.list_events_by_run(evt.run_id or "")
     assert len(listed) == 1
     assert listed[0].event_id == evt.event_id
+
+
+@pytest.mark.story("AD17-02")
+@pytest.mark.asyncio
+async def test_outbox_event_bus_async_subscribers_and_post_publish_dedup() -> None:
+    """Exercise `publish_idempotent_async` sinks, WorkflowPublished callbacks, and relay dedup."""
+    from orcia_kernel.events import DomainEvent
+
+    sync_calls: list[str] = []
+    async_calls: list[str] = []
+
+    class _FakeAuditSub:
+        async def on_domain_event(self, event: DomainEvent) -> None:
+            sync_calls.append(f"audit:{event.event_id}")
+
+    class _FakeNotifSvc:
+        async def consume_outbox_event_async(self, event: DomainEvent) -> None:
+            sync_calls.append(f"notif:{event.event_id}")
+
+    async def _async_wf_cb(event: DomainEvent) -> None:
+        async_calls.append(event.event_id)
+
+    wf_event = DomainEvent(
+        event_id="evt-wf-1",
+        event_type="WorkflowPublished",
+        aggregate_type="workflow",
+        aggregate_id="wf-1",
+        run_id="run-1",
+        workspace_id="ws-1",
+        trace_id="4bf92f3577b34da6a3ce929d0e0e4736",
+        payload={},
+    )
+    bus = OutboxEventBus(
+        audit_subscriber=_FakeAuditSub(),  # type: ignore[arg-type]
+        notification_service=_FakeNotifSvc(),  # type: ignore[arg-type]
+        on_workflow_published=_async_wf_cb,
+    )
+    await bus.publish_idempotent_async(wf_event)
+    assert "audit:evt-wf-1" in sync_calls
+    assert "notif:evt-wf-1" in sync_calls
+    assert async_calls == ["evt-wf-1"]
+    assert len(bus.workflow_published_queue) == 1
+
+    # Sync callback branch on WorkflowPublished
+    sync_wf_calls: list[str] = []
+    bus_sync = OutboxEventBus(on_workflow_published=lambda e: sync_wf_calls.append(e.event_id))
+    await bus_sync.publish_idempotent_async(wf_event)
+    assert sync_wf_calls == ["evt-wf-1"]
+
+    # Post-publish duplicate enqueue is a no-op on both DramatiqOutboxRelay and DbosOutboxRelay
+    for relay in (
+        DramatiqOutboxRelay(event_bus=OutboxEventBus()),
+        DbosOutboxRelay(event_bus=OutboxEventBus()),
+    ):
+        relay.enqueue_in_transaction(wf_event)
+        assert relay.relay_pending_batch(batch_size=10) == 1
+        relay.enqueue_in_transaction(wf_event)
+        assert relay.relay_pending_batch(batch_size=10) == 0

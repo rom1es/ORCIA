@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 322,
+    "techLeadReportsCount": 331,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -566,6 +566,48 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
   "techLeadReports": [
     {
       "date": "2026-12-11",
+      "phaseOrStory": "AD17-07",
+      "reportFile": "2026-12-11-story-ad17-07-statistical-perf-benchmarks-and-per-op-slos-tech-lead-report.md",
+      "domain": "Performance Benchmarks & CI Governance (feature)",
+      "summary": "Upgrade @pytest.mark.perf to >= 100-sample warm statistical benchmarks with dispersion metrics, tracked baseline JSON, and per-operation SQL/HTTP/orchestration SLOs."
+    },
+    {
+      "date": "2026-12-11",
+      "phaseOrStory": "AD17-06",
+      "reportFile": "2026-12-11-story-ad17-06-l4a-l4b-split-and-budgeted-live-model-evals-tech-lead-report.md",
+      "domain": "Evals & CI Governance (feature)",
+      "summary": "Split L4a ($0 cassette) from L4b (eval_live) evaluations and add a budget-capped live model evaluation harness with version drift tracking in Nightly CI."
+    },
+    {
+      "date": "2026-12-11",
+      "phaseOrStory": "AD17-09",
+      "reportFile": "2026-12-11-story-AD17-09-ad17-09-formalize-flaky-test-quarantine-protocol-test-data-strat-tech-lead-report.md",
+      "domain": "Testing Governance (feature)",
+      "summary": "Preserve zero Playwright CI retries while adding Nightly flake detection, a lint-enforced time-boxed quarantine registry with owner/ticket/expiry, Test Data Strategy documentation in AD-17, and per-m…"
+    },
+    {
+      "date": "2026-12-11",
+      "phaseOrStory": "AD17-08",
+      "reportFile": "2026-12-11-story-AD17-08-ad17-08-harden-agent-check-runner-meta-tests-for-critical-impact-tech-lead-report.md",
+      "domain": "feature",
+      "summary": "Expand tests/unit/tooling/ with end-to-end sentinel verification covering critical Tier-1 impact selection, code/dependency/config/ORCIA_* receipt invalidation, fail-closed missing/corrupt coverage X…"
+    },
+    {
+      "date": "2026-12-11",
+      "phaseOrStory": "AD17-05",
+      "reportFile": "2026-12-11-story-AD17-05-ad17-05-build-canonical-agent-authorization-tool-execution-redac-tech-lead-report.md",
+      "domain": "Security & Governance (feature)",
+      "summary": "Create a canonical Agent Authorization and Tool Execution security matrix in tests/security/ covering runtime requester-delegation intersection, human-approval gates, confused-deputy privilege escala…"
+    },
+    {
+      "date": "2026-12-11",
+      "phaseOrStory": "AD17-04",
+      "reportFile": "2026-12-11-story-AD17-04-ad17-04-build-l2-sse-reconnection-transient-pg18-redis-degradati-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Extend the L2 resilience suite to verify SSE drop and cursor-based reconnection recovery, controlled degradation during transient Redis/PG18 unavailability, and LLM timeout plus late-response handlin…"
+    },
+    {
+      "date": "2026-12-11",
       "phaseOrStory": "2",
       "reportFile": "2026-12-11-story-2-telemetry-accuracy-and-split-brain-detection-tech-lead-report.md",
       "domain": "Tooling & Agentic Governance (feature)",
@@ -587,6 +629,20 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     },
     {
       "date": "2026-12-10",
+      "phaseOrStory": "AD17-02",
+      "reportFile": "2026-12-10-story-AD17-02-ad17-02-expose-pydantic-schema-validator-coverage-enforce-absolu-tech-lead-report.md",
+      "domain": "Coverage & Test Linting Governance",
+      "summary": "Replace blanket apps/api/src/orcia_api/schemas/* coverage omission so validators and helpers are measured, enforce a >= 70% absolute per-module floor plus expanded Tier-1 specs in tier1_risk.py, and…"
+    },
+    {
+      "date": "2026-12-10",
+      "phaseOrStory": "AD17-01",
+      "reportFile": "2026-12-10-story-AD17-01-ad17-01-refine-ad-17-strategy-precision-proportional-consolidati-tech-lead-report.md",
+      "domain": "Governance & Testing Strategy (doc)",
+      "summary": "Update docs/testing-strategy.md and sync AGENTS.md, TECH-LEAD-REPORT-TEMPLATE.md, playbooks, and _bmad/custom/rules.toml with Complete (N:N) traceability, F5 state classes, expanded L5 triggers, prop…"
+    },
+    {
+      "date": "2026-12-10",
       "phaseOrStory": "4",
       "reportFile": "2026-12-10-story-4-tlr-archive-split-orc-01-and-orc-02-reconciliation-and-showcase-tech-lead-report.md",
       "domain": "TLR Archive Split, ORC-01/02 Reconciliation & Showcase Sync (chore)",
@@ -598,6 +654,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-10-story-3-bmad-v6-cold-archiving-and-companion-normalization-tech-lead-report.md",
       "domain": "BMAD v6 Cold Archiving, Closed v7 Epics & Companion Normalization (chore)",
       "summary": "Archive closed BMAD v6 artifacts and sprint-status files into archive-v6/, promote docs/strategy/strategie-agentique-hybride.md, archive closed v7 epics into bmad/archive/, and normalize living UX/Sp…"
+    },
+    {
+      "date": "2026-12-10",
+      "phaseOrStory": "3",
+      "reportFile": "2026-12-10-story-3-ad17-03-build-l2-distributed-concurrency-crash-before-ack-and-ev-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Register the resilience pytest marker on L2 SharedIntegrationTopology and implement real multi-worker PG18/Redis contention (FOR UPDATE SKIP LOCKED, SET NX), crash-after-side-effect-before-ack DBOS i…"
     },
     {
       "date": "2026-12-10",

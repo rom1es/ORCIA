@@ -10,6 +10,8 @@ from typing import Any
 import structlog
 
 from orcia_core.observability._internal.ecs_formatter import (
+    REDACTED_PII_PLACEHOLDER,
+    REDACTED_PLACEHOLDER,
     clear_sensitive_secret_values,
     mask_secrets_processor,
     register_sensitive_secret_value,
@@ -188,6 +190,8 @@ def get_logger(name: str = "orcia") -> structlog.stdlib.BoundLogger:
 __all__ = [
     "HEX_32_RE",
     "HealthProbeLogFilter",
+    "REDACTED_PII_PLACEHOLDER",
+    "REDACTED_PLACEHOLDER",
     "TRACEPARENT_RE",
     "TraceContext",
     "bind_trace_context",

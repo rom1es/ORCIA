@@ -11,8 +11,11 @@ from pathlib import Path
 
 from scripts.agent_check_lib._mutmut_ephemeral import (
     MutmutValidationError,
+    build_survivor_triage_report,
+    format_triage_lines,
     prepare_gate_workspace,
     write_survivors_report,
+    write_triage_report,
 )
 from scripts.agent_check_lib.env import resolve_repo_root, resolve_venv_dir
 
@@ -177,6 +180,7 @@ def execute_mutmut_gate(
     test_paths: list[str] | None = None,
     write_survivors: Path | None = None,
     baseline_survivors: Path | None = None,
+    triage_report: Path | None = None,
     max_children: int | None = None,
     min_score: float | None = None,
     keep_mutants: bool = False,
@@ -228,6 +232,7 @@ def execute_mutmut_gate(
         run_cmd.extend(targets)
 
     write_path = _resolve_optional_path(repo_root, write_survivors)
+    triage_path = _resolve_optional_path(repo_root, triage_report)
     try:
         run_proc = runner(run_cmd, work_dir)
         results_proc = runner([mutmut_bin, "results", "--all", "true"], work_dir)
@@ -271,6 +276,20 @@ def execute_mutmut_gate(
                 summary=summary,
                 survivors=survivors,
             )
+        if triage_path is not None or survivors:
+            triage_payload = build_survivor_triage_report(
+                package_dir=package_dir,
+                only_mutate=normalized_only_mutate,
+                test_paths=raw_tp_list,
+                summary=summary,
+                survivors=survivors,
+                new_survivors=new_survivors,
+                passed=ok,
+            )
+            if triage_path is not None:
+                write_triage_report(triage_path, triage_payload)
+            for line in format_triage_lines(triage_payload):
+                print(line)
         return MutmutRunResult(
             package_dir=package_dir,
             only_mutate=normalized_only_mutate,
@@ -300,6 +319,7 @@ def run_mutmut_gate(
     test_paths: list[str] | None = None,
     write_survivors: Path | None = None,
     baseline_survivors: Path | None = None,
+    triage_report: Path | None = None,
     max_children: int | None = None,
     min_score: float | None = None,
     keep_mutants: bool = False,
@@ -314,6 +334,7 @@ def run_mutmut_gate(
         test_paths=test_paths,
         write_survivors=write_survivors,
         baseline_survivors=baseline_survivors,
+        triage_report=triage_report,
         max_children=max_children,
         min_score=min_score,
         keep_mutants=keep_mutants,
@@ -333,6 +354,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--test-path", action="append", default=None, help="Test path.")
     parser.add_argument("--write-survivors", type=Path, default=None, help="Survivor report JSON.")
     parser.add_argument("--baseline-survivors", type=Path, default=None, help="Baseline JSON.")
+    parser.add_argument("--triage-report", type=Path, default=None, help="Tier-1 triage JSON.")
     parser.add_argument(
         "--min-score", type=float, default=None, help="Minimum mutation score (%%)."
     )
@@ -361,6 +383,7 @@ def main(argv: list[str] | None = None) -> int:
         test_paths=list(args.test_path) if args.test_path is not None else None,
         write_survivors=args.write_survivors,
         baseline_survivors=args.baseline_survivors,
+        triage_report=args.triage_report,
         max_children=args.max_children,
         min_score=args.min_score,
         keep_mutants=bool(args.keep_mutants),

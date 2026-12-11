@@ -7,6 +7,18 @@ import re
 from pathlib import Path
 
 from scripts.lint_tests_lib.fast_suite_app import parse_python_ast_cached
+from scripts.lint_tests_lib.no_throw_marker import (
+    ALLOWED_NO_THROW_CATEGORIES as ALLOWED_NO_THROW_CATEGORIES,
+)
+from scripts.lint_tests_lib.no_throw_marker import (
+    check_invalid_no_throw_invariant_markers as check_invalid_no_throw_invariant_markers,
+)
+from scripts.lint_tests_lib.no_throw_marker import (
+    find_invalid_no_throw_invariant_markers as find_invalid_no_throw_invariant_markers,
+)
+from scripts.lint_tests_lib.no_throw_marker import (
+    inspect_no_throw_invariant_marker,
+)
 
 MAX_MOCKS_PER_TEST = 10
 MIN_TAUTOLOGICAL_MOCKS = 3
@@ -157,6 +169,9 @@ def find_no_assertion_tests(repo_root: Path) -> list[str]:
         rel = path.relative_to(repo_root).as_posix()
         tests, helpers = _iter_test_functions(tree)
         for fn in tests:
+            is_valid_no_throw, _ = inspect_no_throw_invariant_marker(fn)
+            if is_valid_no_throw:
+                continue
             if _has_direct_assertion(fn):
                 continue
             called = _called_local_names(fn)
