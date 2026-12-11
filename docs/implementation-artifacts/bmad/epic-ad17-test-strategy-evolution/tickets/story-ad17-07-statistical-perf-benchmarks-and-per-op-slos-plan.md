@@ -3,14 +3,14 @@ title: 'AD17-07: Upgrade @pytest.mark.perf to >= 100-sample warm benchmarks with
 type: feature
 ticket: 7
 created: '2026-12-11'
-status: in-progress
+status: done
 baseline_revision: 'de666aa12a97949a606d3ed992497b0c201c9fcc'  # pragma: allowlist secret
 route: full
 route_source: pinned
 risk: medium
 review: quick
 review_source: auto
-lenses_ran: []
+lenses_ran: [quick]
 review_loop_iteration: 0
 context:
   - tests/integration/api/test_assistant_prompt_assembly_perf_postgres18.py
@@ -62,11 +62,11 @@ context:
 
 **Execution:**
 - [x] Phase 0 artifacts (`scout_pack`, `.agent_check/story_intent.md`, plan, pre-edit TLR §1–§2).
-- [ ] Create `tests/integration/perf_slo_baseline.json` and `tests/integration/_perf_benchmark.py`.
-- [ ] Migrate `test_assistant_prompt_assembly_perf_postgres18.py`, deduplicate `test_story_26_5_real_context_and_history_postgres18.py`, and create `test_critical_operations_perf_postgres18.py`.
-- [ ] Update `.github/workflows/nightly-quality.yml` and `docs/testing-strategy.md`; create `tests/unit/tooling/test_perf_benchmark_stats.py`.
-- [ ] Run unit tests and real PG18 `-m perf --no-cov` suite, calibrate `perf_slo_baseline.json` if needed, verify collection & OpenAPI 0-diff.
-- [ ] Commit implementation, run `lint_tests.py`, `post-worker` gate, `quick` review, `full`, `budget`, `pre-merge` gate, finalize TLR §3, `pnpm site:sync && pnpm site:check`, and close.
+- [x] Create `tests/integration/perf_slo_baseline.json` and `tests/integration/_perf_benchmark.py`.
+- [x] Migrate `test_assistant_prompt_assembly_perf_postgres18.py`, deduplicate `test_story_26_5_real_context_and_history_postgres18.py`, and create `test_critical_operations_perf_postgres18.py`.
+- [x] Update `.github/workflows/nightly-quality.yml` and `docs/testing-strategy.md`; create `tests/unit/tooling/test_perf_benchmark_stats.py`.
+- [x] Run unit tests and real PG18 `-m perf --no-cov` suite, calibrate `perf_slo_baseline.json`, verify collection & OpenAPI 0-diff.
+- [x] Commit implementation (`421ebe62`), run `lint_tests.py`, `post-worker` gate, `quick` review, `full`, `budget`, `pre-merge` gate, finalize TLR §3, `pnpm site:sync && pnpm site:check`, and close.
 
 **Acceptance Criteria:**
 - REQ-17: WHEN `@pytest.mark.perf` benchmarks run, `run_async_benchmark` executes explicit warm-up (`>= 5`) plus `>= 100` measured samples and records `p50`, `p95`, `p99`, `stddev`, and `IQR`.
@@ -75,9 +75,20 @@ context:
 
 ## Implementation Notes
 
+- **Calibrated Real PG18 Measurements (`--no-cov`):**
+  - `sql_prompt_assembly_warm` (`warmup=5`, `n=100`): `p50=22.755 ms`, `p95=29.903 ms`, `p99=34.778 ms`, `iqr=4.010 ms`, `stddev=4.071 ms`, `ratio=0.96x` (`limit_p95=50.000 ms`, `3356` measured SQL statements, `0` hot-path SQL defects).
+  - `http_assistant_workspace_overview_warm` (`warmup=10`, `n=100`): `p50=16.035 ms`, `p95=20.435 ms`, `p99=22.802 ms`, `iqr=2.199 ms`, `stddev=2.077 ms`, `ratio=1.02x` (`limit_p95=50.000 ms`).
+  - `orchestration_step_commit_warm` (`warmup=10`, `n=100`): `p50=15.855 ms`, `p95=20.642 ms`, `p99=23.858 ms`, `iqr=3.030 ms`, `stddev=2.942 ms`, `ratio=0.98x` (`limit_p95=50.000 ms`, `110` snapshots, `220` outbox rows).
+- **Rate-Limiter Override & Directory Placement:** Set `ORCIA_ASSISTANT_RATE_LIMIT_MAX=500` in `test_assistant_prompt_assembly_perf_postgres18.py` so `>= 105` consecutive turns do not trigger the default 60 req/60s sliding-window limit; placed `test_critical_operations_perf_postgres18.py` in `tests/integration/api/` so `tests/conftest.py` does not auto-attach `@pytest.mark.resilience`.
+- **Site Sync & Validation:** Ran `pnpm site:sync` before `agent_check.py full` so `test_sync_site_catalog_check_is_up_to_date` passed (`full-unit` `82.62s`), followed by `agent_check.py budget` (`tests/unit` `81.55s <= 120s`, `evals_security_contract` `30.56s <= 45s`, all unit tests `<= 1.0s`) and `pre-merge` gate (`13/13`).
+
 ## Plan Change Log
 
 ## Review Triage Log
+
+| # | Lens | Location | Verdict | Route | Evidence |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `quick` (`flash`) | Staged diff `.agent_check/tmp/diff-de666aa12a97.diff` | `PASS` | `none` | `{"verdict": "PASS", "findings": []}` — `REQ-17`, `REQ-18`, `OKR-3`, `INV-2`, `INV-4`, `R-CORE-03` verified clean with zero findings. |
 
 ## Verification
 

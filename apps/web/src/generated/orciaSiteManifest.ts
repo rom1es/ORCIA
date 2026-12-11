@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 323,
+    "techLeadReportsCount": 324,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -564,6 +564,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-11",
+      "phaseOrStory": "AD17-07",
+      "reportFile": "2026-12-11-story-ad17-07-statistical-perf-benchmarks-and-per-op-slos-tech-lead-report.md",
+      "domain": "Performance Benchmarks & CI Governance (feature)",
+      "summary": "Upgrade @pytest.mark.perf to >= 100-sample warm statistical benchmarks with dispersion metrics, tracked baseline JSON, and per-operation SQL/HTTP/orchestration SLOs."
+    },
     {
       "date": "2026-12-11",
       "phaseOrStory": "AD17-06",
