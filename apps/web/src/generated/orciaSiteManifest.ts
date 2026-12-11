@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 324,
+    "techLeadReportsCount": 325,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -577,6 +577,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-11-story-ad17-06-l4a-l4b-split-and-budgeted-live-model-evals-tech-lead-report.md",
       "domain": "Evals & CI Governance (feature)",
       "summary": "Split L4a ($0 cassette) from L4b (eval_live) evaluations and add a budget-capped live model evaluation harness with version drift tracking in Nightly CI."
+    },
+    {
+      "date": "2026-12-11",
+      "phaseOrStory": "AD17-09",
+      "reportFile": "2026-12-11-story-AD17-09-ad17-09-formalize-flaky-test-quarantine-protocol-test-data-strat-tech-lead-report.md",
+      "domain": "Testing Governance (feature)",
+      "summary": "Preserve zero Playwright CI retries while adding Nightly flake detection, a lint-enforced time-boxed quarantine registry with owner/ticket/expiry, Test Data Strategy documentation in AD-17, and per-m…"
     },
     {
       "date": "2026-12-11",
