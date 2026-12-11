@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 320,
+    "techLeadReportsCount": 321,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -570,6 +570,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-11-story-AD17-05-ad17-05-build-canonical-agent-authorization-tool-execution-redac-tech-lead-report.md",
       "domain": "Security & Governance (feature)",
       "summary": "Create a canonical Agent Authorization and Tool Execution security matrix in tests/security/ covering runtime requester-delegation intersection, human-approval gates, confused-deputy privilege escala…"
+    },
+    {
+      "date": "2026-12-11",
+      "phaseOrStory": "AD17-04",
+      "reportFile": "2026-12-11-story-AD17-04-ad17-04-build-l2-sse-reconnection-transient-pg18-redis-degradati-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Extend the L2 resilience suite to verify SSE drop and cursor-based reconnection recovery, controlled degradation during transient Redis/PG18 unavailability, and LLM timeout plus late-response handlin…"
     },
     {
       "date": "2026-12-10",
