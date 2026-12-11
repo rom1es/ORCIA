@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 321,
+    "techLeadReportsCount": 322,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -564,6 +564,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-11",
+      "phaseOrStory": "2",
+      "reportFile": "2026-12-11-story-2-telemetry-accuracy-and-split-brain-detection-tech-lead-report.md",
+      "domain": "Tooling & Agentic Governance (feature)",
+      "summary": "Aggregate Plan and Exec Q-08 sessions via repeatable or comma-separated --conv UUIDs (including Story 1's close-story CLI passthrough), weight xhigh-tiered models as deep, and detect step_in…"
+    },
     {
       "date": "2026-12-11",
       "phaseOrStory": "1",
