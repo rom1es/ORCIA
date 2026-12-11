@@ -12,6 +12,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from datetime import date
 from pathlib import Path
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -51,6 +52,10 @@ from scripts.lint_tests_lib.diff_and_routes import (  # noqa: E402
 from scripts.lint_tests_lib.fast_suite_app import (  # noqa: E402
     check_fast_suite_app_violations,
     find_fast_suite_app_violations,
+)
+from scripts.lint_tests_lib.quarantine import (  # noqa: E402
+    DEFAULT_QUARANTINE_PATH,
+    check_test_quarantine,
 )
 
 DEFAULT_RATCHET_PATH = Path("scripts/lint_tests_ratchet.json")
@@ -106,6 +111,8 @@ def run_ratchet(
     *,
     strict: bool = True,
     diff_text: str | None = None,
+    quarantine_path: Path | None = None,
+    today: date | None = None,
 ) -> tuple[int, list[str]]:
     """Execute all anti-bloat, anti-padding & security checks; return `(rc, lines)`."""
     cfg = load_ratchet_config(ratchet_path)
@@ -184,6 +191,9 @@ def run_ratchet(
             f"create_app()/lazy-app/app.openapi(): {entry}"
         )
 
+    for entry in check_test_quarantine(repo_root, quarantine_path=quarantine_path, today=today):
+        failures.append(f"[quarantine] {entry}")
+
     test_loc, prod_loc, ratio = compute_proportionality_report(repo_root)
     lines = [
         f"INFO [lint-tests] proportionality: test_loc={test_loc} "
@@ -235,6 +245,12 @@ def main(argv: list[str] | None = None) -> int:
         default=DEFAULT_RATCHET_PATH,
         help="Path to ratchet JSON allowlist",
     )
+    parser.add_argument(
+        "--quarantine-file",
+        type=Path,
+        default=None,
+        help=f"Optional path to quarantine registry JSON (default: {DEFAULT_QUARANTINE_PATH})",
+    )
     args = parser.parse_args(argv)
     repo_root = Path(__file__).resolve().parents[1]
     ratchet_path = (
@@ -259,7 +275,15 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     strict_mode = bool(args.strict or not args.ratchet)
-    rc, lines = run_ratchet(repo_root, ratchet_path, strict=strict_mode)
+    if args.quarantine_file is not None:
+        q_path = (
+            args.quarantine_file
+            if args.quarantine_file.is_absolute()
+            else repo_root / args.quarantine_file
+        )
+        rc, lines = run_ratchet(repo_root, ratchet_path, strict=strict_mode, quarantine_path=q_path)
+    else:
+        rc, lines = run_ratchet(repo_root, ratchet_path, strict=strict_mode)
     for ln in lines:
         print(ln)
     return rc

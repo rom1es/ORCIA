@@ -134,6 +134,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      - uses: actions/checkout@v4
+
       - name: Download shard artifacts
         uses: actions/download-artifact@v4
         with:
@@ -141,20 +143,13 @@ jobs:
           path: e2e-consolidated
           merge-multiple: true
 
-      - name: Fusion JSON et vérification captures PNG
+      - name: Consolidate E2E JSON, PNG count & reliability summary
         run: |
-          python3 - <<'PY'
-          import json, pathlib
-          root = pathlib.Path("e2e-consolidated")
-          shards = sorted(root.rglob("playwright-results-shard-*.json"))
-          merged_suites = []
-          for shard_file in shards:
-              data = json.loads(shard_file.read_text(encoding="utf-8"))
-              merged_suites.extend(data.get("suites", []))
-          out = pathlib.Path("e2e-consolidated/playwright-results-merged.json")
-          out.write_text(json.dumps({"shards": len(shards), "suites": merged_suites}, indent=2), encoding="utf-8")
-          print(f"Merged {len(shards)} shards, PNG count={len(list(root.rglob('*.png')))}")
-          PY
+          python3 scripts/ci_reliability_summary.py e2e \
+            --input-dir e2e-consolidated \
+            --merged-output e2e-consolidated/playwright-results-merged.json \
+            --output e2e-consolidated/e2e-reliability-summary.json \
+            --github-step-summary "${GITHUB_STEP_SUMMARY:-}"
 
       - name: Upload rapport E2E consolidé
         if: always()

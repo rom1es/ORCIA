@@ -87,9 +87,22 @@ jobs:
         run: uv sync --all-packages --extra dev
 
       - name: Fail-Closed Mutmut Gate (${{ matrix.package }} >= 75%)
+        id: mutmut
         env:
           ORCIA_USE_CASSETTE_LLM: "true"
-        run: .venv/bin/python scripts/run_mutmut_gate.py --package ${{ matrix.package }} --min-score 75
+        run: |
+          PKG_SLUG="$(echo "${{ matrix.package }}" | tr '/_' '-')"
+          echo "pkg_slug=${PKG_SLUG}" >> "$GITHUB_OUTPUT"
+          .venv/bin/python scripts/run_mutmut_gate.py --package ${{ matrix.package }} --min-score 75 --triage-report ".agent_check/mutmut-triage-${PKG_SLUG}.json"
+
+      - name: Upload Tier-1 Mutmut Triage Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutmut-triage-${{ steps.mutmut.outputs.pkg_slug }}-${{ github.sha }}
+          path: .agent_check/mutmut-triage-*.json
+          if-no-files-found: ignore
+          retention-days: 30
 
   live-model-evals-l4b:
     name: Nightly L4b Live Model Evals (Budget-Capped)
@@ -129,4 +142,35 @@ jobs:
           name: l4b-live-eval-drift-${{ github.sha }}
           path: .agent_check/l4b_live_eval_report.json
           if-no-files-found: ignore
+          retention-days: 30
+
+  nightly-reliability-summary:
+    name: Nightly Reliability & Triage Summary
+    needs: [perf-benchmarks-pg18, mutation-tier1-gate, live-model-evals-l4b]
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Download Nightly Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: nightly-artifacts
+          merge-multiple: true
+
+      - name: Generate Nightly Reliability Summary
+        run: |
+          python3 scripts/ci_reliability_summary.py nightly \
+            --input-dir nightly-artifacts \
+            --output nightly-artifacts/nightly-reliability-summary.json \
+            --github-step-summary "${GITHUB_STEP_SUMMARY:-}"
+
+      - name: Upload Nightly Reliability Summary
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-reliability-summary-${{ github.sha }}
+          path: nightly-artifacts/nightly-reliability-summary.json
+          if-no-files-found: error
           retention-days: 30

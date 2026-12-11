@@ -271,6 +271,7 @@ markers = [
     "story: story traceability tag for domain-named tests",
     "allow_local_socket: allow ephemeral loopback TCP sockets on non-infra ports in fast-suite tests",
     "no_throw_invariant: narrow zero-assertion exemption requiring reason=... and category='idempotence'|'parser_acceptance'",
+    "quarantine: time-boxed flaky test quarantine requiring a valid non-expired entry in scripts/test_quarantine.json",
 ]
 
 [tool.coverage.run]

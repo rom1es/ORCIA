@@ -10,6 +10,8 @@ import tomllib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from scripts.agent_check_lib.tier1_risk import match_tier1_domain
+
 if TYPE_CHECKING:
     from scripts.agent_check_lib.mutmut_gate import MutmutSummary
 
@@ -202,6 +204,109 @@ def write_survivors_report(
         "survivors": survivors,
     }
     path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+
+def _resolve_mutant_module(mutant_name: str, *, only_mutate: list[str]) -> str:
+    """Map a `mutmut` mutant identifier back to its relative source module path."""
+    candidates: list[tuple[str, str]] = []
+    for raw in only_mutate:
+        rel_mod = raw.strip().replace("\\", "/").lstrip("./")
+        if rel_mod.startswith("src/"):
+            rel_mod = rel_mod[len("src/") :]
+        if not rel_mod.endswith(".py"):
+            continue
+        dotted = rel_mod.removesuffix(".py").replace("/", ".")
+        if dotted.endswith(".__init__"):
+            dotted = dotted.removesuffix(".__init__")
+        if dotted:
+            candidates.append((dotted, rel_mod))
+    candidates.sort(key=lambda item: len(item[0]), reverse=True)
+    for dotted, rel_mod in candidates:
+        if mutant_name == dotted or mutant_name.startswith(f"{dotted}."):
+            return rel_mod
+    if "__mutmut_" in mutant_name:
+        prefix = mutant_name.split("__mutmut_", 1)[0]
+        if "." in prefix:
+            return prefix.rsplit(".", 1)[0].replace(".", "/") + ".py"
+    return "<unknown>"
+
+
+def build_survivor_triage_report(
+    *,
+    package_dir: str,
+    only_mutate: list[str],
+    test_paths: list[str],
+    summary: MutmutSummary,
+    survivors: list[str],
+    new_survivors: list[str],
+    passed: bool,
+) -> dict[str, object]:
+    """Group surviving mutants by module, prioritizing Tier-1/Security boundaries first."""
+    grouped: dict[str, list[str]] = {}
+    for mutant in survivors:
+        grouped.setdefault(_resolve_mutant_module(mutant, only_mutate=only_mutate), []).append(
+            mutant
+        )
+    modules: list[dict[str, object]] = []
+    tier1_survived = 0
+    for mod, mod_survivors in grouped.items():
+        domain = match_tier1_domain(mod)
+        tier1_survived += len(mod_survivors) if domain is not None else 0
+        modules.append(
+            {
+                "module": mod,
+                "tier1_domain": domain,
+                "risk_tier": "tier1" if domain is not None else "standard",
+                "survived": len(mod_survivors),
+                "survivors": sorted(mod_survivors),
+            }
+        )
+    modules.sort(
+        key=lambda item: (
+            item["tier1_domain"] is None,
+            str(item["tier1_domain"] or ""),
+            -len(item["survivors"]) if isinstance(item["survivors"], list) else 0,
+            str(item["module"]),
+        )
+    )
+    return {
+        "schema_version": 1,
+        "package": package_dir,
+        "only_mutate": list(only_mutate),
+        "test_paths": list(test_paths),
+        "passed": passed,
+        "killed": summary.killed,
+        "survived": summary.survived,
+        "suspicious": summary.suspicious,
+        "score_percent": round(summary.score_percent, 2),
+        "tier1_survived": tier1_survived,
+        "standard_survived": len(survivors) - tier1_survived,
+        "new_survivors": list(new_survivors),
+        "modules": modules,
+    }
+
+
+def write_triage_report(path: Path, payload: dict[str, object]) -> None:
+    """Persist Tier-1-grouped surviving-mutant triage payload as JSON."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+
+
+def format_triage_lines(payload: dict[str, object]) -> list[str]:
+    """Format Tier-1-leading stdout triage lines from a triage payload."""
+    modules = payload.get("modules")
+    if not isinstance(modules, list):
+        return []
+    lines: list[str] = []
+    for m in modules:
+        if not isinstance(m, dict):
+            continue
+        dom = m.get("tier1_domain")
+        tag = f"[TIER-1:{dom}]" if isinstance(dom, str) and dom else "[STANDARD]"
+        surv = [str(s) for s in m["survivors"]] if isinstance(m.get("survivors"), list) else []
+        mod_name, cnt = m.get("module", "<unknown>"), m.get("survived", 0)
+        lines.append(f"  triage {tag} {mod_name} ({cnt}): {', '.join(surv)}")
+    return lines
 
 
 def prepare_gate_workspace(

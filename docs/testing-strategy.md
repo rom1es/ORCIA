@@ -146,12 +146,29 @@ Run mutation testing through the fail-closed monorepo gate wrapper (backed by `s
 - **Playwright E2E (`L5`)**: triggered by Explicit Story ACs, Technical Risk (SSE/streaming, auth/RBAC/cookie/reload, cross-route SDK wiring), or Business / Critical-Journey Risk (§2); runs against the isolated dual-server stack (`orcia_e2e` ephemeral PG18 + Redis via `infra/scripts/e2e/e2e_stack.py`, API `:8100` with `ORCIA_USE_CASSETTE_LLM=true` and zero `ORCIA_E2E_SEED_FIXTURES`, Vite `:3101`).
   - **Zero `waitForTimeout(...)`**: wait on locators, network responses, or DOM state.
   - **Zero `.only` and zero untracked `.skip` / `.fixme`**.
+  - **Zero-Retry Policy**: `retries: 0` in `apps/web/playwright.config.ts` and `--retries=0` in `.github/workflows/e2e.yml` so flaky tests fail visibly rather than being masked by silent retries (see `§4.6`).
   - **Desktop vs Mobile Separation**: `mobile-companion` executes ONLY specs explicitly tagged `@mobile` (`grep: /@mobile/` in `apps/web/playwright.config.ts`; `desktop-cockpit` uses `grepInvert: /@mobile/`), with zero untracked `.skip` guards, API admin bootstrap in non-Day-0 specs, and a `90000 ms` test timeout.
   - **No Repeated Smoke**: do not duplicate Day-0 admin boot or global shell smoke checks across feature specs.
 
 ### 4.5 Cognitive Evals (`L4a` Cassette vs. `L4b` Live Model Evals)
 - **`L4a` (`eval`, PR-Blocking, `$0`)**: every non-`eval_live` test under `tests/evals/` auto-receives `eval` in `tests/conftest.py`, runs under `DeterministicCassetteLLM` and `_enforce_fast_suite_socket_hermeticity` with zero outbound network access, and gates PR CI.
 - **`L4b` (`eval_live`, Nightly / Manual Dispatch)**: tests decorated with `@pytest.mark.eval_live` do NOT receive `eval` in `tests/conftest.py` and are deselected by `pyproject.toml` `addopts`, PR `ci.yml`, `agent_check_lib`, and `run_test_audit.py`. Sockets remain blocked unless `ORCIA_L4B_LIVE_ENABLED=true`. Execution enforces fail-closed `ORCIA_L4B_MAX_BUDGET_USD` / `ORCIA_L4B_MAX_TOKENS` caps, records `model_id`/`model_version` drift metadata without leaking secrets, and skips cleanly when live credentials are unset.
+
+### 4.6 Flake Quarantine Protocol & CI Reliability Telemetry
+- **Zero Silent Retries**: Playwright CI runs with `retries: 0` (`apps/web/playwright.config.ts`) and `--retries=0` (`.github/workflows/e2e.yml`). Flakes must be fixed at the root cause or explicitly quarantined through the governed registry.
+- **Registry Contract (`scripts/test_quarantine.json`)**: Every quarantined Python (`@pytest.mark.quarantine`) or Playwright (`@quarantine` tag or `test.skip`/`test.fixme` mentioning `quarantine` or `flaky`) test MUST have a matching entry in `scripts/test_quarantine.json` (`schema_version: 1`, `entries: [...]`) with:
+  - `test_id`: unique repo-relative test key (`<rel>::<test_fn>` or `<rel>`),
+  - `owner`: concrete assignee (placeholders `tbd`, `none`, `unknown`, `n/a` are rejected),
+  - `ticket`: tracking key (`KEY-123`, `#123`, or `ACTION_ITEM-123`),
+  - `expires_on`: strict ISO-8601 date (`YYYY-MM-DD`),
+  - optional `reason`: non-empty explanation.
+- **Fail-Closed Enforcement (`scripts/lint_tests.py` `[quarantine]`)**: Unregistered quarantine markers, malformed schemas, placeholder owners, invalid ticket IDs, or expired `expires_on` dates fail CI immediately (`[quarantine]`).
+- **CI Reliability & Mutant Triage Telemetry**: `scripts/ci_reliability_summary.py` emits per-suite pass and flake rates (`e2e-reliability-summary.json` in `e2e.yml`, `nightly-reliability-summary.json` in `nightly-quality.yml`), and `scripts/run_mutmut_gate.py --triage-report` groups surviving mutants with Tier-1 / Security boundary modules listed first (`[TIER-1:<domain>]`).
+
+### 4.7 Test Data Strategy & Golden Dataset Hygiene
+- **Factories & Ephemeral Isolation**: Unit tests (`L1a`) construct inputs via deterministic helpers and in-memory fakes under `tests/unit/fakes/`. Integration tests (`L2`) use `SharedIntegrationTopology` per-test template database cloning with unique `UUIDv7` / scoped identifiers and zero shared mutable rows. E2E (`L5`) runs with `ORCIA_E2E_SEED_FIXTURES` disabled against an ephemeral Day-0 stack.
+- **Golden Dataset Versioning (`tests/evals/golden/*.jsonl`)**: Version golden prompt/citation/ontology evaluation datasets in Git alongside `DeterministicCassetteLLM` (`L4a`), reviewing diffs whenever prompt contracts or scoring rubrics change, and keeping `L4b` live-eval subsets strictly bounded.
+- **PII & Canary Secret Hygiene**: Never commit real customer PII, production dumps, or live credentials in test fixtures, golden JSONL files, or LLM cassettes. Use non-routable synthetic domains (`@example.invalid`) and explicit synthetic canary tokens (e.g., `TENANT_B_CANARY`, `.secrets.baseline` allowlisted markers) verified by `tests/security/`.
 
 ---
 
@@ -180,7 +197,7 @@ Any story or cleanup batch that merges, parametrizes, or deletes existing tests 
 | #      | Guardrail                                              | Enforcement Mechanism                                                                                                           | Defect Prevented                                                                                                                                                                                                                                                   |
 | :----- | :----------------------------------------------------- | :------------------------------------------------------------------------------------------------------------------------------ | :----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **1**  | **Complete (N:N) Capability <-> Route <-> Test**       | `infra/scripts/capabilities_registry.py`, `pnpm site:check`                                                                     | Orphan API/SPA routes or `live` capabilities without real test files.                                                                                                                                                                                              |
-| **2**  | **Anti-Bloat, Anti-Padding & Security Test Lint**      | `scripts/lint_tests.py` (strict default)                                                                                        | Fake SQL engines in `tests/unit/`, new `test_story_*` files, unguarded workspace/run routes, zero-assertion tests, `> 10` mocks ratchet, padding names (`*_cov.py` / `*_for_90_coverage`), Playwright `waitForTimeout`/`.only`, and unapproved assertion removals. |
+| **2**  | **Anti-Bloat, Anti-Padding & Security Test Lint**      | `scripts/lint_tests.py` (strict default)                                                                                        | Fake SQL engines in `tests/unit/`, new `test_story_*` files, unguarded workspace/run routes, zero-assertion tests, `> 10` mocks ratchet, padding names (`*_cov.py` / `*_for_90_coverage`), Playwright `waitForTimeout`/`.only`/untracked `.skip`, expired/unregistered quarantine entries (`scripts/test_quarantine.json` `[quarantine]`), and unapproved assertion removals. |
 | **3**  | **Runtime Budget Gate**                                | `scripts/agent_check.py budget` + `scripts/test_budgets.json` (Local + CI PR)                                                   | Slow unit tests (`<= 1.0 s` strict locally; wall-time + relaxed per-test cap in CI PR) and wall-time drift (`tests/unit <= 120 s`, `evals+security+contract+conformance <= 45 s`). |
 | **4**  | **Honest Executable Diff-Cover & Tier-1 Mutation**     | `coverage combine` + `diff-cover >= 80%` + `tier1_risk.py` (PR) & `scripts/run_mutmut_gate.py` (`>= 75%`, Nightly + local TLR) | Coverage illusion from declarative files and under-tested Auth/LLM/deletion/pack logic (all `4` Tier-1 domains hard-blocked at `>= 80%` branch with `0` remaining ratchets; `mutmut` is scheduled Nightly CI + local TLR proof, not blocking per-PR). |
 | **5**  | **UI Wiring & Fail-Closed OpenAPI Mocks**              | `zero-dead-buttons-and-silent-catches-audit.test.tsx`, `vitest.setup.ts`, `generate_vitest_openapi_mocks.py --check`            | Dead UI buttons, `.catch(() => undefined)`, mismatched `data-testid`, or empty `{}` mock responses.                                                                                                                                                                |
@@ -205,7 +222,7 @@ Any story or cleanup batch that merges, parametrizes, or deletes existing tests 
 - **File Size vs Cohesion (`<= 300–400` L)**: keep test files readable by splitting along **coherent subdomains or capabilities**, never by creating a new file per story. Prefer compact `@pytest.mark.parametrize` tables over duplicated test functions.
 
 ### 7.2 Canonical Pytest Marker Taxonomy
-All Python tests MUST use only registered markers from `pyproject.toml`. `pytest_collection_modifyitems` in `tests/conftest.py` automatically attaches canonical layer markers (`unit`, `security`, `contract`, `eval`, `integration`) by top-level `tests/<layer>/` directory and attaches `resilience` (alongside `integration`) for `tests/integration/resilience/`, while `perf`, `contract_fuzz`, `allow_local_socket`, `no_throw_invariant`, and `story("<id>")` are applied explicitly.
+All Python tests MUST use only registered markers from `pyproject.toml`. `pytest_collection_modifyitems` in `tests/conftest.py` automatically attaches canonical layer markers (`unit`, `security`, `contract`, `eval`, `integration`) by top-level `tests/<layer>/` directory and attaches `resilience` (alongside `integration`) for `tests/integration/resilience/`, while `perf`, `contract_fuzz`, `allow_local_socket`, `no_throw_invariant`, `quarantine`, and `story("<id>")` are applied explicitly.
 
 | Marker               | Purpose                                                                      | Default Fast Run                    | Coverage Allowed                                                  |
 | :------------------- | :--------------------------------------------------------------------------- | :---------------------------------- | :---------------------------------------------------------------- |
@@ -219,6 +236,7 @@ All Python tests MUST use only registered markers from `pyproject.toml`. `pytest
 | `perf`               | SQL hot-path invariants (CI PR) & latency SLAs (`>= 20` samples, Nightly)    | Excluded (`-m "not perf"`)          | **Never** (`--no-cov` mandatory)                                  |
 | `contract_fuzz`      | Heavy Schemathesis fuzzing (`agent_check.py fuzz`)                           | Excluded (`-m "not contract_fuzz"`) | No                                                                |
 | `allow_local_socket` | Permits non-infra ephemeral loopback binds inside socket-hermetic fast suite | Included                            | Yes                                                               |
+| `quarantine`         | Time-boxed flaky test quarantine requiring valid non-expired `scripts/test_quarantine.json` entry (§4.6) | Included (tracked via `scripts/lint_tests.py`) | Yes                                                               |
 | `story("<id>")`      | Optional traceability metadata                                               | N/A                                 | N/A                                                               |
 
 ---
@@ -289,7 +307,7 @@ flowchart LR
         G["python-coverage-gate (10m)\ncoverage combine + Tier-1 enforce\n0 ratchets + PR diff-cover >= 80%"]
         B["build-web-e2e (10m)\n@orcia/web dist artifact"]
         E["playwright-e2e-sharded\n4 shards x 30m (--retries=0)"]
-        M["e2e-merge-and-check (10m)\nmerge shard JSON + PNG report"]
+        M["e2e-merge-and-check (10m)\nmerge shard JSON + PNG + e2e-reliability-summary.json"]
         S --> U --> G
         S --> I --> G
         S --> B --> E --> M
@@ -297,12 +315,16 @@ flowchart LR
 
     subgraph Nightly["Nightly Quality Sweep (nightly-quality.yml)"]
         P["perf-benchmarks-pg18 (30m)\npytest tests/integration -m perf --no-cov"]
-        MT["mutation-tier1-gate (30m)\nrun_mutmut_gate.py --min-score 75\napps/api & packages/orcia-core"]
+        MT["mutation-tier1-gate (30m)\nrun_mutmut_gate.py --min-score 75 --triage-report\napps/api & packages/orcia-core"]
         L4B["live-model-evals-l4b (15m)\npytest tests/evals -m eval_live --no-cov\nORCIA_L4B_MAX_BUDGET_USD + drift artifact"]
+        NS["nightly-reliability-summary (10m)\nci_reliability_summary.py nightly\nnightly-reliability-summary.json"]
+        P --> NS
+        MT --> NS
+        L4B --> NS
     end
 ```
 
 - **Parallel Python Coverage & PR Budget**: `static-and-contracts` runs `site:check` and Vitest, then fans out to `python-unit-evals-security` (which also enforces `agent_check.py budget --max-unit-test-s 2.5`) and `python-integration-pg18`. Both Python jobs initialize `.agent_check/cov_hook/sitecustomize.py` via `coverage_gate.prepare_coverage_env()` and export `COVERAGE_PROCESS_START` so `coverage run --parallel-mode --branch` traces xdist workers cleanly (`--no-cov` avoids `pytest-cov` + `testcontainers` greenlet stalls).
 - **PG18 Worker Scaling & Unmarked PR SQL Invariants**: `python-integration-pg18` runs at `-n 4 --dist loadfile` using pre-templated DBOS (`orcia_dbos_template`) and per-container locking, including unmarked PR SQL hot-path invariants (`test_assistant_hot_path_sql_invariants_postgres18.py`).
-- **Fan-In Coverage Gate & Sharded E2E**: `python-coverage-gate` combines `.coverage.unit` + `.coverage.integration` into `coverage-combined.xml`, enforces `>= 80%` branch across all `4` Tier-1 domains (`0` remaining ratchets), and checks `diff-cover >= 80%` on pull requests. Meanwhile, `e2e.yml` builds `@orcia/web` once in `build-web-e2e`, executes `4` Playwright shards, and consolidates reports in `e2e-merge-and-check` (`site:check` is not duplicated after E2E).
-- **Nightly Quality Sweep (`.github/workflows/nightly-quality.yml`)**: runs `@pytest.mark.perf --no-cov` PG18 statistical latency benchmarks (`perf-benchmarks-pg18`, uploading `perf-benchmarks-pg18-<sha>`), fail-closed `run_mutmut_gate.py --min-score 75` across `apps/api` and `packages/orcia-core` (`mutation-tier1-gate`), and budget-capped `L4b` live model evaluations (`live-model-evals-l4b` via `-m eval_live --no-cov`, `ORCIA_L4B_MAX_BUDGET_USD`, uploading `l4b-live-eval-drift-<sha>`).
+- **Fan-In Coverage Gate & Sharded E2E**: `python-coverage-gate` combines `.coverage.unit` + `.coverage.integration` into `coverage-combined.xml`, enforces `>= 80%` branch across all `4` Tier-1 domains (`0` remaining ratchets), and checks `diff-cover >= 80%` on pull requests. Meanwhile, `e2e.yml` builds `@orcia/web` once in `build-web-e2e`, executes `4` Playwright shards (`--retries=0`), and consolidates `playwright-results-merged.json` + `e2e-reliability-summary.json` in `e2e-merge-and-check` via `scripts/ci_reliability_summary.py` (`site:check` is not duplicated after E2E).
+- **Nightly Quality Sweep (`.github/workflows/nightly-quality.yml`)**: runs `@pytest.mark.perf --no-cov` PG18 statistical latency benchmarks (`perf-benchmarks-pg18`, uploading `perf-benchmarks-pg18-<sha>`), fail-closed `run_mutmut_gate.py --min-score 75 --triage-report` across `apps/api` and `packages/orcia-core` (`mutation-tier1-gate`, uploading `mutmut-triage-<pkg>-<sha>` even on failure), budget-capped `L4b` live model evaluations (`live-model-evals-l4b` via `-m eval_live --no-cov`, `ORCIA_L4B_MAX_BUDGET_USD`, uploading `l4b-live-eval-drift-<sha>`), and fans into `nightly-reliability-summary` (`scripts/ci_reliability_summary.py nightly`).
