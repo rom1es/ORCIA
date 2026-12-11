@@ -150,4 +150,3 @@
 1. **Isolation stricte `@orcia/ui` (`AD-19`)** : `ActivityLogExplorerView.tsx` n'importe ni `@tanstack/react-router`, ni `@orcia/api-client`, ni aucune couleur hexadécimale brute (`ui-isolation.test.ts` vert).
 2. **Protection Anti-LastPass** : Les 3 champs `<input>` de `ActivityLogExplorerView.tsx` (`activity-user-search-input`, `activity-date-from-input`, `activity-date-to-input`) portent tous `autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-bwignore="true" data-form-type="other"`.
 3. **Zéro conflit inter-worktrees** : `packages/ui/src/primitives/DesignSystemControls.tsx` et `apps/web/src/__tests__/design-system-look-and-feel-isolation.test.tsx` n'ont subi aucune modification.
-

@@ -1,0 +1,3 @@
+- source_plan: `docs/implementation-artifacts/bmad/epic-bmad-v6-to-v7-artifacts-cleanup/tickets/story-tlr-archive-split-orc-01-and-orc-02-reconciliation-and-showc-plan.md`
+  summary: Gitignored symlinked `.secrets.baseline` dependency for moved immutable v6 TLR `archive-v6/17-3-...md:50` (`detect-secrets`).
+  evidence: Verified in `scripts/agent_check_lib/static_gates.py:173-190` and `.pre-commit-config.yaml:13-18`; local `agent_check.py static` passes (`12/12`) after updating `.secrets.baseline`, and CI does not run `detect-secrets`, but non-symlinked clones running `pre-commit` on the rename commit would fail unless `.secrets.baseline` is synced or `archive-v6/` is excluded in `.pre-commit-config.yaml`.

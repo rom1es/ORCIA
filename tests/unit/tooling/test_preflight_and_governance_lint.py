@@ -7,6 +7,7 @@ from pathlib import Path
 
 import pytest
 from scripts.agent_check import main as agent_check_main
+from scripts.agent_check_lib.guardrails_config import is_diff_excluded
 from scripts.check_agent_rules import MAX_ALWAYS_ON_TOTAL_BYTES, lint_agent_rules
 from scripts.check_agent_rules import main as rules_main
 from scripts.lint_agent_governance import MAX_AGENTS_BYTES, lint_agent_governance
@@ -314,3 +315,78 @@ def test_governance_ssot_and_agents_diff_read_carveout_within_budgets(
     assert "stateless `bmad-fixer-worker`" in sec4
     assert "W_plan > 3k" in sec5
     assert "Approve and stop" in sec5
+
+
+def test_preflight_filters_diff_excluded_archive_paths_with_segment_boundary(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    excludes = (
+        "docs/implementation-artifacts/archive-v6/**",
+        "docs/implementation-artifacts/bmad/archive/**",
+        "packages/*/dist/*",
+    )
+    assert is_diff_excluded("./docs\\implementation-artifacts\\archive-v6\\old.md", excludes)
+    assert is_diff_excluded("docs/implementation-artifacts/bmad/archive/ep.md", excludes)
+    assert is_diff_excluded("packages/ui/dist/bundle.js", excludes)
+    assert not is_diff_excluded("docs/implementation-artifacts/archive-v60/doc.md", excludes)
+    assert not is_diff_excluded(".", excludes)
+    assert is_diff_excluded("docs/sub/readme.md", ("docs/*/**",))
+    assert not is_diff_excluded("docs/readme.md", ("docs/*/**",))
+
+    repo = tmp_path / "repo"
+    (repo / "_bmad" / "custom").mkdir(parents=True)
+    (repo / "_bmad" / "custom" / "eng-guardrails.toml").write_text(
+        (REPO_ROOT / "_bmad" / "custom" / "eng-guardrails.toml").read_text(encoding="utf-8"),
+        encoding="utf-8",
+    )
+    _make_files(
+        repo, ["scripts/active_tool.py", "docs/implementation-artifacts/archive-v60/doc.md"]
+    )
+    story = repo / "story.md"
+    story.write_text(
+        "- `scripts/active_tool.py`\n"
+        "- `docs/implementation-artifacts/archive-v6/missing_v6.md`\n"
+        "- `docs/implementation-artifacts/bmad/archive/missing_ep.md`\n"
+        "- `docs/implementation-artifacts/archive-v60/doc.md`\n",
+        encoding="utf-8",
+    )
+    impact = repo / "impact.json"
+    impact.write_text(
+        json.dumps(
+            [
+                "docs/implementation-artifacts/archive-v6/imp.md",
+                "docs/implementation-artifacts/bmad/archive/imp2.md",
+                "scripts/active_tool.py",
+            ]
+        ),
+        encoding="utf-8",
+    )
+    rc = preflight_main(
+        [
+            "--story",
+            str(story),
+            "--impact-json",
+            str(impact),
+            "--impact-files",
+            "docs/implementation-artifacts/archive-v6/cli.md",
+            "--root",
+            str(repo),
+        ]
+    )
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload == {
+        "passed": True,
+        "estimated_files": 2,
+        "missing_paths": [],
+        "reason": "OK (2 <= 15 files)",
+    }
+
+    story.write_text(
+        story.read_text(encoding="utf-8")
+        + "- `docs/implementation-artifacts/archive-v60/miss.md`\n",
+        encoding="utf-8",
+    )
+    assert preflight_main(["--story", str(story), "--root", str(repo)]) == 1
+    miss_payload = json.loads(capsys.readouterr().out)
+    assert miss_payload["missing_paths"] == ["docs/implementation-artifacts/archive-v60/miss.md"]

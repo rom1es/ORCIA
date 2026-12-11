@@ -2,13 +2,17 @@
 
 from __future__ import annotations
 
+import fnmatch
 import tomllib
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from scripts.agent_check_lib.changes import normalize_rel_posix_path
 from scripts.agent_check_lib.tier1_risk import TIER1_DOMAIN_SPECS
+
+_GLOB_CHARS = ("*", "?", "[")
 
 DEFAULT_STACK = "python-ts"
 DEFAULT_DIFF_COVER_MIN = 80
@@ -206,3 +210,31 @@ def load_guardrails_config(repo_root: Path, *, config_path: Path | None = None) 
         ),
         barrel_hub_modules=hub_modules,
     )
+
+
+def is_diff_excluded(path: str, excludes: Iterable[str]) -> bool:
+    """Return True when repo-relative `path` matches any `diff_excludes` glob or prefix."""
+    norm = normalize_rel_posix_path(path).rstrip("/")
+    if not norm or norm == ".":
+        return False
+    for raw in excludes:
+        pat = normalize_rel_posix_path(raw)
+        if not pat or pat == ".":
+            continue
+        if pat.endswith(("/**", "/*", "/")):
+            prefix = (
+                pat[:-3] if pat.endswith("/**") else pat[:-2] if pat.endswith("/*") else pat
+            ).rstrip("/")
+            if not prefix:
+                continue
+            if any(ch in prefix for ch in _GLOB_CHARS):
+                if fnmatch.fnmatchcase(norm, f"{prefix}/*"):
+                    return True
+            elif norm == prefix or norm.startswith(f"{prefix}/"):
+                return True
+            continue
+        if fnmatch.fnmatchcase(norm, pat) or (
+            not any(ch in pat for ch in _GLOB_CHARS) and norm.startswith(f"{pat}/")
+        ):
+            return True
+    return False

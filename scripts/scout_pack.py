@@ -18,7 +18,10 @@ if str(_REPO_ROOT) not in sys.path:
 
 from scripts.agent_check_lib.changes import normalize_file_args  # noqa: E402
 from scripts.agent_check_lib.env import resolve_repo_root  # noqa: E402
-from scripts.agent_check_lib.guardrails_config import load_guardrails_config  # noqa: E402
+from scripts.agent_check_lib.guardrails_config import (  # noqa: E402
+    is_diff_excluded,
+    load_guardrails_config,
+)
 from scripts.agent_check_lib.impact import select_impacted_targets  # noqa: E402
 from scripts.agent_check_lib.scout_story import (  # noqa: E402
     ScoutStoryError,
@@ -203,13 +206,12 @@ def build_scout_pack(
     """Build compact Markdown scout pack for TLR §1.2 and §2.5."""
     cfg = load_guardrails_config(repo_root, config_path=config_path)
     effective_max_files = max_files if max_files is not None else cfg.max_story_files
+    targets = [t for t in targets if not is_diff_excluded(t, cfg.diff_excludes)]
     tokens = _tokenize(queries, targets)
     plan = select_impacted_targets(
         repo_root, touched_files=targets, barrel_hub_modules=cfg.barrel_hub_modules
     )
-    tier1_hits = [
-        t for t in targets if match_tier1_domain(t, domain_specs=cfg.tier1_domain_specs) is not None
-    ]
+    tier1_hits = [t for t in targets if match_tier1_domain(t, domain_specs=cfg.tier1_domain_specs)]
     mutmut_hint = "mutmut>=75%"
     risk_hint = (
         f"Tier-1 (branches>={cfg.tier1_branch_min:g}%, {mutmut_hint})"
@@ -218,10 +220,7 @@ def build_scout_pack(
     )
     scope_suffix = " (OVER CEILING)" if len(targets) > effective_max_files else ""
 
-    lines: list[str] = [
-        "# Deterministic Scout Pack (Phase 0 — 0 Token Pre-Pass)",
-        "",
-    ]
+    lines: list[str] = ["# Deterministic Scout Pack (Phase 0 — 0 Token Pre-Pass)", ""]
     if story_id or story_source or generated_at:
         ts = generated_at or datetime.now(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
         lines.append(f"- **Generated At (UTC)**: `{ts}`")
@@ -358,6 +357,9 @@ def main(argv: list[str] | None = None) -> int:
     else:
         targets = normalize_file_args(repo_root, args.targets)
         queries = list(args.query)
+
+    cfg = load_guardrails_config(repo_root, config_path=args.config)
+    targets = [t for t in targets if not is_diff_excluded(t, cfg.diff_excludes)]
 
     pack = build_scout_pack(
         repo_root,

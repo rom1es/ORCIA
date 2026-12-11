@@ -55,8 +55,7 @@ Completes `ACTION_ITEM-24.2` (`UX24-06` and `UX24-07`) on `CAP-032`.
 
 ## References
 
-- sprint-status — `docs/implementation-artifacts/sprint-status.yaml` (`ACTION_ITEM-33.2`)
-- spine — `docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24/ARCHITECTURE-SPINE.md`
+- spine — `docs/architecture/ARCHITECTURE-SPINE.md`
 - capabilities — `docs/product/capabilities-index.md` (`CAP-032`)
 
 ## Notes

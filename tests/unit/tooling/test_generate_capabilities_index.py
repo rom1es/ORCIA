@@ -1,4 +1,4 @@
-"""Unit tests for `scripts/generate_capabilities_index.py` and archive hygiene."""
+"""Unit tests for `scripts/generate_capabilities_index.py` and v6/v7 archive hygiene."""
 
 from __future__ import annotations
 
@@ -8,20 +8,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-import yaml
+import yaml  # type: ignore[import-untyped]
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 GEN_SCRIPT = REPO_ROOT / "scripts" / "generate_capabilities_index.py"
 LIVE_REGISTRY = REPO_ROOT / "docs" / "product" / "capabilities.yaml"
 LIVE_INDEX = REPO_ROOT / "docs" / "product" / "capabilities-index.md"
-LIVE_SPRINT_STATUS = REPO_ROOT / "docs" / "implementation-artifacts" / "sprint-status.yaml"
-ARCHIVE_SPRINT_STATUS = (
-    REPO_ROOT
-    / "docs"
-    / "implementation-artifacts"
-    / "archive"
-    / "sprint-status-epics-01-32-archive.yaml"
-)
 
 
 def _load_generator() -> Any:
@@ -150,34 +142,67 @@ def test_live_capabilities_index_parity_and_size_budget() -> None:
         assert f"| `{cap['id']}` |" in index_text
 
 
-def test_sprint_status_archive_hygiene_and_no_duplicates() -> None:
-    live = yaml.safe_load(LIVE_SPRINT_STATUS.read_text(encoding="utf-8"))
-    archive = yaml.safe_load(ARCHIVE_SPRINT_STATUS.read_text(encoding="utf-8"))
+def test_v6_and_closed_v7_archive_isolation_hygiene() -> None:
+    impl_root = REPO_ROOT / "docs" / "implementation-artifacts"
+    planning_root = REPO_ROOT / "docs" / "planning-artifacts"
+    archive_v6 = impl_root / "archive-v6"
+    bmad_root = impl_root / "bmad"
+    bmad_archive = bmad_root / "archive"
 
-    live_dev = live.get("development_status", {})
-    arch_dev = archive.get("development_status", {})
-    assert set(live_dev) & set(arch_dev) == set()
+    assert not (impl_root / "archive").exists()
+    assert list(impl_root.glob("spec-*.md")) == []
+    assert list(impl_root.glob("epic-*.md")) == []
+    assert list(impl_root.glob("*-status*.yaml")) == []
+    assert not (impl_root / "migration-v7").exists()
+    assert not (impl_root / "test-optimization-2026-11-27").exists()
+    assert not (impl_root / "3-2s-dbos-spike-report.md").exists()
+    assert not (planning_root / "epics.md").exists()
+    assert not (planning_root / "epics").exists()
+    assert not (planning_root / "product-brief.md").exists()
+    assert not (planning_root / "research").exists()
+    assert list(planning_root.glob("sprint-change-proposal-*.md")) == []
+    assert (REPO_ROOT / "docs" / "strategy" / "strategie-agentique-hybride.md").is_file()
+    assert (archive_v6 / "product-brief.md").is_file()
+    assert len(list(archive_v6.glob("*-status*.yaml"))) == 2
+    assert (archive_v6 / "epics.md").is_file()
+    assert (archive_v6 / "epics").is_dir()
+    assert (archive_v6 / "migration-v7").is_dir()
+    assert (archive_v6 / "test-optimization-2026-11-27").is_dir()
+    assert (archive_v6 / "3-2s-dbos-spike-report.md").is_file()
+    assert (archive_v6 / "research" / "rework-from-exemple-2026-10-30.md").is_file()
+    assert (
+        bmad_archive / "epic-test-estate-optimization" / "epic-test-estate-optimization.md"
+    ).is_file()
+    assert not (bmad_archive / "epic-test-estate-optimization" / "deferred-work.md").exists()
+    assert (bmad_archive / "epic-test-estate-optimization" / "tickets" / "tickets.toml").is_file()
+    assert (
+        bmad_archive
+        / "epic-agent-orchestration-optimization"
+        / "epic-agent-orchestration-optimization.md"
+    ).is_file()
+    assert "ORC-01 to ORC-03" in (
+        bmad_archive
+        / "epic-agent-orchestration-optimization"
+        / "epic-agent-orchestration-optimization.md"
+    ).read_text(encoding="utf-8")
+    assert (
+        bmad_archive / "epic-agent-orchestration-optimization" / "tickets" / "tickets.toml"
+    ).is_file()
+    assert not (bmad_root / "epic-test-estate-optimization").exists()
+    assert not (bmad_root / "epic-agent-orchestration-optimization").exists()
 
-    # Zero non-done epics/stories in archive
-    for key, val in arch_dev.items():
-        if key.endswith("-retrospective"):
-            assert val in ("done", "optional")
-        else:
-            assert val == "done"
-
-    # Zero closed epics in live (epic-N: done with all stories done)
-    epics = [k for k in live_dev if k.startswith("epic-") and not k.endswith("-retrospective")]
-    for ep in epics:
-        ep_num = ep.split("-", 1)[1]
-        stories = [v for k, v in live_dev.items() if k.startswith(f"{ep_num}-")]
-        assert not (live_dev[ep] == "done" and all(s == "done" for s in stories)), ep
-
-    live_ai = live.get("action_items", [])
-    arch_ai = archive.get("action_items", [])
-    live_ids = {item["id"] for item in live_ai}
-    arch_ids = {item["id"] for item in arch_ai}
-    assert len(live_ids) == len(live_ai)
-    assert len(arch_ids) == len(arch_ai)
-    assert live_ids & arch_ids == set()
-    assert all(item["status"] != "done" for item in live_ai)
-    assert all(item["status"] == "done" for item in arch_ai)
+    ux_dir = planning_root / "ux-designs" / "ux-ORCIA-2026-10-24"
+    assert "status: active" in (ux_dir / "DESIGN.md").read_text(encoding="utf-8")
+    exp_text = (ux_dir / "EXPERIENCE.md").read_text(encoding="utf-8")
+    assert "status: active" in exp_text
+    assert "../../../implementation-artifacts/archive-v6/product-brief.md" in exp_text
+    assert (
+        "../../../implementation-artifacts/archive-v6/research/rework-from-exemple-2026-10-30.md"
+        in exp_text
+    )
+    assert "file://" not in exp_text
+    spine_text = (REPO_ROOT / "docs" / "architecture" / "ARCHITECTURE-SPINE.md").read_text(
+        encoding="utf-8"
+    )
+    assert "docs/implementation-artifacts/archive-v6/product-brief.md" in spine_text
+    assert "file://" not in spine_text

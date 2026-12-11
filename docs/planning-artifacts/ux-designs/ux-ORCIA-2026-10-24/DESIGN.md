@@ -1,9 +1,9 @@
 ---
 name: ORCIA
 title: ORCIA — Visual Identity & Design System (Direction C : Enterprise Adaptive Hybrid)
-status: draft
+status: active
 created: 2026-10-24
-updated: 2026-11-25
+updated: 2026-12-10
 description: Human-Led, Agent-Accelerated enterprise and personal process execution platform built on shadcn/ui (Radix + Tailwind CSS) with Direction C Sobriety 4-Zone layout (Left Sidebar with single Active Space selector, 9 navigation entries & bottom-left My Account popover + TopHeaderBar with [O] ORCIA › Screen, Breadcrumb, Search, Notifications & Help + Clean Central Canvas + Right Zone 4 Contextual Help Column).
 colors:
   sidebar-bg: '#FFFFFF'

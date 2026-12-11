@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+from scripts.agent_check_lib.guardrails_config import load_guardrails_config
 from scripts.agent_search import main as search_main
 from scripts.agent_search import search_repo
 
@@ -106,3 +107,41 @@ def test_agent_search_cli_supports_positional_and_flag_patterns(
         search_main(["--unknown-flag"])
     assert unknown_exc.value.code != 0
     assert expected_example in capsys.readouterr().err
+
+
+def test_agent_search_excludes_cold_archive_dirs_from_repo_rgignore(tmp_path: Path) -> None:
+    """Repo `.rgignore` excludes cold archive dirs while preserving prefix-similar siblings."""
+    repo_root = Path(__file__).resolve().parents[3]
+    (tmp_path / ".rgignore").write_text(
+        (repo_root / ".rgignore").read_text(encoding="utf-8"), encoding="utf-8"
+    )
+    for rel in (
+        "docs/implementation-artifacts/archive-v6/old.md",
+        "docs/implementation-artifacts/bmad/archive/epic-01.md",
+        "docs/implementation-artifacts/tech-lead-reports/archive-v6/old-tlr.md",
+        "docs/implementation-artifacts/tech-lead-reports/active-tlr.md",
+        "docs/implementation-artifacts/archive-v60/active.md",
+        "docs/implementation-artifacts/active.md",
+    ):
+        target = tmp_path / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(f"ARCHIVE_SEARCH_TOK in {Path(rel).name}\n", encoding="utf-8")
+
+    hits = search_repo(pattern="ARCHIVE_SEARCH_TOK", root=tmp_path)
+    assert hits == [
+        "docs/implementation-artifacts/active.md:1:ARCHIVE_SEARCH_TOK in active.md",
+        "docs/implementation-artifacts/archive-v60/active.md:1:ARCHIVE_SEARCH_TOK in active.md",
+        "docs/implementation-artifacts/tech-lead-reports/active-tlr.md"
+        ":1:ARCHIVE_SEARCH_TOK in active-tlr.md",
+    ]
+    for excluded_dir in (
+        "docs/implementation-artifacts/archive-v6",
+        "docs/implementation-artifacts/bmad/archive",
+        "docs/implementation-artifacts/tech-lead-reports/archive-v6",
+    ):
+        assert search_repo(pattern="ARCHIVE_SEARCH_TOK", root=tmp_path, paths=[excluded_dir]) == []
+
+    assert (
+        "docs/implementation-artifacts/tech-lead-reports/archive-v6/**"
+        in load_guardrails_config(repo_root).diff_excludes
+    )

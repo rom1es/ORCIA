@@ -3,7 +3,7 @@ date: 2026-12-06
 story: "1"
 domain: "feature"
 summary: "Exclude plan/claims/TLR artifacts from stage-diff by default (with --include-planning-artifacts opt-out), fix the .lstrip('./') dot-stripping bug across all 6 script sites via a shared helper, add po…"
-status: built
+status: done
 route: dispatch
 baseline_commit: "354d34cdb0c046e2481f205f208c5b2c8d1cd022" # pragma: allowlist secret
 review_loop_iteration: 0

@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 325,
+    "techLeadReportsCount": 329,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -608,6 +608,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     },
     {
       "date": "2026-12-10",
+      "phaseOrStory": "story-guardrails-search-and-scope-archive-exclusions",
+      "reportFile": "2026-12-10-story-story-guardrails-search-and-scope-archive-exclusions-guardrails-search-and-scope-archive-exclusions-tech-lead-report.md",
+      "domain": "Tooling & Guardrails (chore)",
+      "summary": "Exclude cold archive directories across diff staging, repository search, transcript R-READ-02 telemetry, scout packs, and story preflight scope checks."
+    },
+    {
+      "date": "2026-12-10",
       "phaseOrStory": "AD17-02",
       "reportFile": "2026-12-10-story-AD17-02-ad17-02-expose-pydantic-schema-validator-coverage-enforce-absolu-tech-lead-report.md",
       "domain": "Coverage & Test Linting Governance",
@@ -622,10 +629,31 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     },
     {
       "date": "2026-12-10",
+      "phaseOrStory": "4",
+      "reportFile": "2026-12-10-story-4-tlr-archive-split-orc-01-and-orc-02-reconciliation-and-showcase-tech-lead-report.md",
+      "domain": "TLR Archive Split, ORC-01/02 Reconciliation & Showcase Sync (chore)",
+      "summary": "Reconcile ORC-01 and ORC-02 TLR status to done, move 303 pre-v7 TLRs (< 2026-12-05) into tech-lead-reports/archive-v6/, and maintain dual TLR indices merged in sync_site_catalog.py."
+    },
+    {
+      "date": "2026-12-10",
+      "phaseOrStory": "3",
+      "reportFile": "2026-12-10-story-3-bmad-v6-cold-archiving-and-companion-normalization-tech-lead-report.md",
+      "domain": "BMAD v6 Cold Archiving, Closed v7 Epics & Companion Normalization (chore)",
+      "summary": "Archive closed BMAD v6 artifacts and sprint-status files into archive-v6/, promote docs/strategy/strategie-agentique-hybride.md, archive closed v7 epics into bmad/archive/, and normalize living UX/Sp…"
+    },
+    {
+      "date": "2026-12-10",
       "phaseOrStory": "3",
       "reportFile": "2026-12-10-story-3-ad17-03-build-l2-distributed-concurrency-crash-before-ack-and-ev-tech-lead-report.md",
       "domain": "General (feature)",
       "summary": "Register the resilience pytest marker on L2 SharedIntegrationTopology and implement real multi-worker PG18/Redis contention (FOR UPDATE SKIP LOCKED, SET NX), crash-after-side-effect-before-ack DBOS i…"
+    },
+    {
+      "date": "2026-12-10",
+      "phaseOrStory": "2",
+      "reportFile": "2026-12-10-story-2-architecture-relocation-tech-lead-report.md",
+      "domain": "Architecture & Governance (chore)",
+      "summary": "Relocate living architecture spine, architecture doc, FAQ, and ADRs into docs/architecture/, archive the 2026-10-27 validation report, and rewrite every active consumer reference."
     },
     {
       "date": "2026-12-08",

@@ -55,7 +55,7 @@ review_loop_iteration: 0
 - **Refactoring Opportunities & Emerging Technical Debt Mitigation**:
   - [Shared primitives extracted or reused (`packages/orcia-core`, `packages/api-client`, `@orcia/ui` components)]
   - [File line-count control (`<= 300–400` lines; split test suites by coherent subdomain, never by story; split monolithic UI test files `> 1,000` L if touched)]
-  - [Technical debt / refactoring tickets created (`action_items` entries in `sprint-status.yaml`)]
+  - [Technical debt / refactoring tickets created (`docs/implementation-artifacts/bmad/backlog/tickets.toml` or `deferred-work.md`)]
 
 ### 1.3 Acceptance Criteria *(optional for trivial changes)*
 | #    | Given / When / Then Criterion |

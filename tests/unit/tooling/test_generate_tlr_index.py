@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import sys
 from pathlib import Path
+from typing import Any
 
 import pytest
 
@@ -14,7 +15,7 @@ CHECK_SCRIPT = REPO_ROOT / "scripts" / "check_implementation_docs.py"
 PARSERS_DIR = REPO_ROOT / "infra" / "scripts"
 
 
-def _load_module(path: Path, name: str):
+def _load_module(path: Path, name: str) -> Any:
     if str(path.parent) not in sys.path:
         sys.path.insert(0, str(path.parent))
     if name in sys.modules:
@@ -179,3 +180,110 @@ async def test_frontmatter_and_frozen_comments_compatible_with_consumers(tmp_pat
         export_root_dir=tmp_path / "export",
     )
     assert report.tech_lead_reports_count == 1
+
+
+def test_dual_index_generation_archive_links_and_drift(tmp_path: Path) -> None:
+    gen = _load_module(GEN_SCRIPT, "generate_tlr_index")
+    reports_dir = tmp_path / "docs" / "implementation-artifacts" / "tech-lead-reports"
+    archive_dir = reports_dir / "archive-v6"
+    archive_dir.mkdir(parents=True)
+
+    (reports_dir / "2026-12-06-active-tech-lead-report.md").write_text(
+        "---\ndate: 2026-12-06\nstory: Story 1.0\ndomain: Core\nsummary: Active\n---\n"
+        + _valid_body("Active", "2026-12-06"),
+        encoding="utf-8",
+    )
+    (archive_dir / "2026-11-20-old-tech-lead-report.md").write_text(
+        _valid_body("Old", "2026-11-20"),
+        encoding="utf-8",
+    )
+    legacy_path = tmp_path / "legacy.json"
+    legacy_path.write_text(
+        json.dumps(
+            {
+                "2026-11-20-old-tech-lead-report.md": {
+                    "date": "2026-11-20",
+                    "story": "Story 0.1",
+                    "domain": "Legacy",
+                    "summary": "Archived legacy summary",
+                }
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    flat_root = gen.render_tlr_index(reports_dir, legacy_path=legacy_path)
+    assert "2026-12-06-active-tech-lead-report.md" in flat_root
+    assert "2026-11-20-old-tech-lead-report.md" not in flat_root
+    assert "(../TECH-LEAD-REPORT-TEMPLATE.md)" in flat_root
+
+    arch_md = gen.render_tlr_index(archive_dir, legacy_path=legacy_path, is_archive=True)
+    assert "2026-11-20-old-tech-lead-report.md" in arch_md
+    assert "Archived legacy summary" in arch_md
+    assert "(../../TECH-LEAD-REPORT-TEMPLATE.md)" in arch_md
+    assert "(../README.md)" in arch_md
+
+    assert gen.run(reports_dir, legacy_path=legacy_path, check=False) == 0
+    assert gen.run(reports_dir, legacy_path=legacy_path, check=True) == 0
+
+    archive_readme = archive_dir / "README.md"
+    archive_readme.write_text("stale archive\n", encoding="utf-8")
+    assert gen.run(reports_dir, legacy_path=legacy_path, check=True) == 1
+    archive_readme.unlink()
+    assert gen.run(reports_dir, legacy_path=legacy_path, check=True) == 1
+
+
+def test_check_docs_validates_archive_reports_and_drift(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    gen = _load_module(GEN_SCRIPT, "generate_tlr_index")
+    chk = _load_module(CHECK_SCRIPT, "check_implementation_docs")
+    assert chk.check_docs(docs_dir=tmp_path / "missing") == 1
+
+    reports_dir = tmp_path / "reports"
+    archive_dir = reports_dir / "archive-v6"
+    archive_dir.mkdir(parents=True)
+    assert chk.check_docs(docs_dir=reports_dir) == 0
+
+    (reports_dir / "2026-12-06-ok-tech-lead-report.md").write_text(
+        _valid_body("Active", "2026-12-06"), encoding="utf-8"
+    )
+    (archive_dir / "2026-11-15-ok-tech-lead-report.md").write_text(
+        _valid_body("Archived", "2026-11-15"), encoding="utf-8"
+    )
+    (archive_dir / "_annex-notes.md").write_text("# Annex\n", encoding="utf-8")
+    legacy_path = tmp_path / "legacy.json"
+    legacy_path.write_text("{}", encoding="utf-8")
+
+    assert gen.run(reports_dir, legacy_path=legacy_path, check=False) == 0
+    assert chk.check_docs(docs_dir=reports_dir, legacy_path=legacy_path) == 0
+
+    (archive_dir / "README.md").write_text("stale\n", encoding="utf-8")
+    assert chk.check_docs(docs_dir=reports_dir, legacy_path=legacy_path) == 1
+    assert "archive-v6/README.md" in capsys.readouterr().out
+
+    assert gen.run(reports_dir, legacy_path=legacy_path, check=False) == 0
+    (archive_dir / "bad-name.md").write_text("broken\n", encoding="utf-8")
+    assert chk.check_docs(docs_dir=reports_dir, legacy_path=legacy_path) == 1
+    assert "[archive-v6/bad-name.md]" in capsys.readouterr().out
+
+
+def test_reconciled_tlr_statuses_and_archive_split_invariants() -> None:
+    gen = _load_module(GEN_SCRIPT, "generate_tlr_index")
+    chk = _load_module(CHECK_SCRIPT, "check_implementation_docs")
+    reports_dir = REPO_ROOT / "docs" / "implementation-artifacts" / "tech-lead-reports"
+    archive_dir = reports_dir / "archive-v6"
+
+    for slug_prefix in ("2026-12-06-story-1-orc-01-", "2026-12-06-story-2-orc-02-"):
+        matches = list(reports_dir.glob(f"{slug_prefix}*-tech-lead-report.md"))
+        assert len(matches) == 1
+        fm = gen._parse_frontmatter(matches[0].read_text(encoding="utf-8"))
+        assert fm.get("status") == "done"
+
+    active_entries = gen.collect_entries(reports_dir)
+    archived_entries = gen.collect_entries(archive_dir)
+    assert len(active_entries) >= 16
+    assert all(entry.date >= "2026-12-05" for entry in active_entries)
+    assert len(archived_entries) == 303
+    assert all(entry.date < "2026-12-05" for entry in archived_entries)
+    assert chk.check_docs(docs_dir=reports_dir) == 0

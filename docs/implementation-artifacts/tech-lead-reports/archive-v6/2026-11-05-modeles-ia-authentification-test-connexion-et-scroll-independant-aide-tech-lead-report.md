@@ -137,4 +137,3 @@ L'utilisateur a inspecté l'onglet **`Modèles IA`** dans `Configuration de la P
 - **Couche 1 — Tests Unitaires (`Vitest`)** : Validation de l'isolation CSS `overflowY: "auto"` sur `four-zone-central-workspace` et `four-zone-contextual-help-column`, de l'épinglage en tête (`children[0]`) de la section `activeSectionId` avec `window.scrollTo` non appelé, et des cas d'erreur/succès du bouton `test-llm-connection-btn`.
 - **Couche 3 — Contrat OpenAPI (`export_openapi.py`)** : Schémas `LlmConnectionTestRequest` et `LlmConnectionTestResponse` synchronisés dans `packages/api-client/src/generated/`.
 - **Couche 5 — Survie au `F5` (`unmount()` + `render()`)** : Le test de survie au rechargement complet de la page (`survives full F5 page reload`) passe à 100 % avec le nouveau composant `SettingsAiModelsSection`.
-

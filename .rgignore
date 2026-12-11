@@ -15,3 +15,6 @@ playwright-report/
 test-results/
 coverage/
 .hypothesis/
+docs/implementation-artifacts/archive-v6/
+docs/implementation-artifacts/bmad/archive/
+docs/implementation-artifacts/tech-lead-reports/archive-v6/
