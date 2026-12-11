@@ -117,7 +117,7 @@ jobs:
           COVERAGE_FILE="$(pwd)/.coverage.unit" \
           .venv/bin/coverage run --parallel-mode --branch -m pytest \
             tests/unit tests/contract tests/conformance tests/evals tests/security \
-            -n auto --dist loadfile --no-cov -m "not contract_fuzz and not perf" -q
+            -n auto --dist loadfile --no-cov -m "not contract_fuzz and not perf and not eval_live" -q
           COVERAGE_FILE="$(pwd)/.coverage.unit" .venv/bin/coverage combine
           .venv/bin/coverage xml --data-file=.coverage.unit -o coverage-unit.xml
           rm -rf .agent_check/cov_hook

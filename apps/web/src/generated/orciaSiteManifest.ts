@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 321,
+    "techLeadReportsCount": 322,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -564,6 +564,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-11",
+      "phaseOrStory": "AD17-06",
+      "reportFile": "2026-12-11-story-ad17-06-l4a-l4b-split-and-budgeted-live-model-evals-tech-lead-report.md",
+      "domain": "Evals & CI Governance (feature)",
+      "summary": "Split L4a ($0 cassette) from L4b (eval_live) evaluations and add a budget-capped live model evaluation harness with version drift tracking in Nightly CI."
+    },
     {
       "date": "2026-12-11",
       "phaseOrStory": "AD17-05",

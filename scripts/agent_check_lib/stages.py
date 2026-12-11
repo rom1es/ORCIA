@@ -109,9 +109,16 @@ def run_stage_impact(
     t0 = time.monotonic()
     if plan.python_tests:
         impact_extra = (
-            ["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz and not perf"]
+            [
+                "-n",
+                "4",
+                "--dist",
+                "loadfile",
+                "-m",
+                "not contract_fuzz and not perf and not eval_live",
+            ]
             if len(plan.python_tests) >= 20
-            else ["-m", "not contract_fuzz and not perf"]
+            else ["-m", "not contract_fuzz and not perf and not eval_live"]
         )
         rc, msg = run_pytest_suite(
             env_info,
@@ -178,7 +185,12 @@ def run_stage_full(
                 env_info, stage="full-unit", check_key="pytest:tests/unit",
                 targets=["tests/unit"],
                 extra_args=[
-                    "-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz and not perf",
+                    "-n",
+                    "4",
+                    "--dist",
+                    "loadfile",
+                    "-m",
+                    "not contract_fuzz and not perf and not eval_live",
                 ],
                 coverage_parallel=True, env_override=cov_env,
             )  # fmt: skip
@@ -191,7 +203,10 @@ def run_stage_full(
         rc2, msg2 = run_pytest_suite(
             env_info, stage="full", check_key="pytest:evals-security-contract",
             targets=["tests/evals", "tests/security", "tests/contract", "tests/conformance"],
-            extra_args=["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz and not perf"],
+            extra_args=[
+                "-n", "4", "--dist", "loadfile",
+                "-m", "not contract_fuzz and not perf and not eval_live",
+            ],
             coverage_parallel=not can_skip_unit, env_override=esc_env,
         )  # fmt: skip
         print(msg2)
@@ -204,9 +219,16 @@ def run_stage_full(
                 print(format_skip_line("full-pg18", digest))
             else:
                 pg18_extra = (
-                    ["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz and not perf"]
+                    [
+                        "-n",
+                        "4",
+                        "--dist",
+                        "loadfile",
+                        "-m",
+                        "not contract_fuzz and not perf and not eval_live",
+                    ]
                     if len(impacted_pg18) > 1
-                    else ["-m", "not contract_fuzz and not perf"]
+                    else ["-m", "not contract_fuzz and not perf and not eval_live"]
                 )
                 rc_pg, msg_pg = run_pytest_suite(
                     env_info, stage="full-pg18", check_key="pytest:tests/integration",

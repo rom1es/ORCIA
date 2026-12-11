@@ -69,7 +69,7 @@ def _run_failed_check_target(
                 stage="bounce",
                 check_key=failed_check,
                 targets=sorted(resolved),
-                extra_args=["-m", "not contract_fuzz and not perf"],
+                extra_args=["-m", "not contract_fuzz and not perf and not eval_live"],
                 maxfail=maxfail,
             )
             print(msg)
@@ -83,7 +83,14 @@ def _run_failed_check_target(
             stage="full-unit",
             check_key=failed_check,
             targets=["tests/unit"],
-            extra_args=["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz and not perf"],
+            extra_args=[
+                "-n",
+                "4",
+                "--dist",
+                "loadfile",
+                "-m",
+                "not contract_fuzz and not perf and not eval_live",
+            ],
             maxfail=maxfail,
         )
         print(msg)
@@ -97,7 +104,14 @@ def _run_failed_check_target(
             stage="full",
             check_key=failed_check,
             targets=["tests/evals", "tests/security", "tests/contract", "tests/conformance"],
-            extra_args=["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz and not perf"],
+            extra_args=[
+                "-n",
+                "4",
+                "--dist",
+                "loadfile",
+                "-m",
+                "not contract_fuzz and not perf and not eval_live",
+            ],
             maxfail=maxfail,
         )
         print(msg)
@@ -123,9 +137,16 @@ def _run_failed_check_target(
             clear_failure_state(root)
             return 0
         extra = (
-            ["-n", "4", "--dist", "loadfile", "-m", "not contract_fuzz and not perf"]
+            [
+                "-n",
+                "4",
+                "--dist",
+                "loadfile",
+                "-m",
+                "not contract_fuzz and not perf and not eval_live",
+            ]
             if len(impacted_pg18) > 1
-            else ["-m", "not contract_fuzz and not perf"]
+            else ["-m", "not contract_fuzz and not perf and not eval_live"]
         )
         rc, msg = run_pytest_fn(
             env_info,
