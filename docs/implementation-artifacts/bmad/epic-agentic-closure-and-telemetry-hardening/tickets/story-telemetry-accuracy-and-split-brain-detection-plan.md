@@ -3,7 +3,7 @@ title: 'Telemetry Accuracy and Split-Brain Detection'
 type: feature
 ticket: '2'
 created: '2026-12-11'
-status: built
+status: done
 baseline_revision: '1eb785873948fb2ad9771a671290b3abae9b13f1'  # pragma: allowlist secret
 route: full
 route_source: pinned
