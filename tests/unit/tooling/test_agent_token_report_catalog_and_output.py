@@ -136,9 +136,8 @@ def test_fallback_model_catalog_matches_bmad_model_catalog_toml_1_to_1() -> None
 
 def test_classify_model_tier_matches_every_entry_in_model_catalog(tmp_path: Path) -> None:
     raw = tomllib.loads(DEFAULT_MODEL_CATALOG_PATH.read_text(encoding="utf-8"))
-    fallback_cfg = CostModelConfig(
-        catalog_entries=load_model_catalog_entries(tmp_path / "missing-catalog.toml")
-    )
+    missing_entries = load_model_catalog_entries(tmp_path / "missing-catalog.toml")
+    fallback_cfg = CostModelConfig(catalog_entries=missing_entries)
     live_cfg = CostModelConfig()
 
     for entry in raw["models"]:
@@ -155,7 +154,9 @@ def test_classify_model_tier_matches_every_entry_in_model_catalog(tmp_path: Path
     [
         ("gemini-4-neon-high", "standard"),
         ("gemini-4-hydrogen-high", "quick"),
-        ("gemini-4-hydrogen-tiered-xhigh", "quick"),
+        ("gemini-4-hydrogen-tiered-xhigh", "deep"),
+        ("gemini-4-neon-xhigh", "deep"),
+        ("gemini-4-hydrogen-tiered-high", "quick"),
         ("claude-opus-4-6", "standard"),
         ("claude-sonnet-4-6", "standard"),
         ("claude-fable-1", "deep"),
@@ -166,7 +167,9 @@ def test_classify_model_tier_matches_every_entry_in_model_catalog(tmp_path: Path
         ("grok-non-reasoning", "quick"),
         ("grok-reasoning", "deep"),
         ("my-private-model-v1", "unknown"),
+        ("my-private-model-xhigh", "unknown"),
         ("local/claude-opus-4-6", "unknown"),
+        ("local/gemini-4-hydrogen-tiered-xhigh", "unknown"),
         ("unknown", "unknown"),
     ],
 )
@@ -196,15 +199,32 @@ def test_unrecognized_models_are_flagged_explicitly_in_json_and_markdown(
 
     assert report_main(["--transcripts-dir", str(tdir), "--format", "markdown"]) == 0
     md = capsys.readouterr().out
-    expected_warn = (
-        "Unrecognized Models (`unknown` tier, `1.0x` default weight): `my-private-model-v1`"
+    assert (
+        "Unrecognized Models (`unknown` tier, `1.0x` default weight): `my-private-model-v1`" in md
     )
-    assert expected_warn in md
     assert "| `my-private-model-v1` | `unknown` |" in md
 
 
+def test_xhigh_tiered_models_weight_deep_3x_vs_quick_1x_and_unknown_1x(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tdir = tmp_path / "brain"
+    xh, hi = "gemini-4-hydrogen-tiered-xhigh", "gemini-4-hydrogen-tiered-high"
+    unk = "my-private-model-xhigh"
+    rows = [_planner(xh, 100, 0, 25), _planner(hi, 100, 0, 25), _planner(unk, 100, 0, 25)]
+    _write_jsonl(tdir / "conv-xhigh" / "transcript.jsonl", rows)
+    assert report_main(["--transcripts-dir", str(tdir), "--format", "json"]) == 0
+    data = json.loads(capsys.readouterr().out)
+    mb, tiers = data["model_breakdown"], data["weighted_cost_by_tier"]
+    assert (mb[xh]["tier"], mb[hi]["tier"], mb[unk]["tier"]) == ("deep", "quick", "unknown")
+    assert tiers["deep"] == pytest.approx(600.0)
+    assert tiers["quick"] == pytest.approx(200.0)
+    assert tiers["unknown"] == pytest.approx(200.0)
+    assert data["unrecognized_models"] == [unk]
+
+
 def _planner_with_cmd(
-    model: str, fresh: int, cached: int, tool_name: str, cmd: str, *, key: str = "CommandLine"
+    model: str, fresh: int, cached: int, tool: str, cmd: str, *, key: str = "CommandLine"
 ) -> dict[str, object]:
     return {
         "type": "PLANNER_RESPONSE",
@@ -212,7 +232,7 @@ def _planner_with_cmd(
         "input_tokens": fresh,
         "cache_read_tokens": cached,
         "output_tokens": 50,
-        "tool_calls": [{"name": tool_name, "arguments": {key: cmd}}],
+        "tool_calls": [{"name": tool, "arguments": {key: cmd}}],
     }
 
 
@@ -220,42 +240,22 @@ def test_kv_cache_cliff_and_shell_hygiene_telemetry_in_json_and_markdown(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     tdir = tmp_path / "brain"
+    m, p = "gemini-4-neon-high", _planner_with_cmd
+    search_cmd = ".venv/bin/python scripts/agent_search.py pattern"
     _write_jsonl(
         tdir / "conv-hygiene" / "transcript.jsonl",
         [
-            # Turn 1 cold start (>= 50k fresh, 0% cached): MUST NOT count as cliff
-            _planner("gemini-4-neon-high", fresh=80_000, cached=0, out=100),
-            # Turn 2 warm enough (hit rate == 0.20 exactly): MUST NOT count as cliff
-            _planner("gemini-4-neon-high", fresh=50_000, cached=12_500, out=100),
-            # Turn 3 fresh < 50_000: MUST NOT count as cliff
-            _planner("gemini-4-neon-high", fresh=49_999, cached=0, out=100),
-            # Turn 4 cliff (fresh >= 50_000, hit rate < 0.20) + && chain + raw grep
-            _planner_with_cmd(
-                "gemini-4-neon-high", 60_000, 5_000, "run_command", "pytest -q && ruff check"
-            ),
-            # Turn 5 cliff + raw grep -rn and chained ; rg
-            _planner_with_cmd("gemini-4-neon-high", 50_000, 0, "bash", "grep -rn foo scripts/"),
-            _planner_with_cmd("gemini-4-neon-high", 1_000, 5_000, "shell", "echo ok; rg bar app/"),
-            _planner_with_cmd(
-                "gemini-4-neon-high", 1_000, 5_000, "bash", "egrep -n pat x.py", key="command"
-            ),
-            _planner_with_cmd(
-                "gemini-4-neon-high", 1_000, 5_000, "bash", "fgrep -n pat x.py", key="command"
-            ),
-            _planner_with_cmd(
-                "gemini-4-neon-high", 1_000, 5_000, "run_command", "echo ok && grep foo bar"
-            ),
-            # Negative shell hygiene cases: agent_search.py and piped grep must NOT trigger
-            _planner_with_cmd(
-                "gemini-4-neon-high",
-                1_000,
-                5_000,
-                "run_command",
-                ".venv/bin/python scripts/agent_search.py pattern",
-            ),
-            _planner_with_cmd(
-                "gemini-4-neon-high", 1_000, 5_000, "run_command", "pytest -q | grep FAILED"
-            ),
+            _planner(m, fresh=80_000, cached=0, out=100),  # Turn 1 cold start: not cliff
+            _planner(m, fresh=50_000, cached=12_500, out=100),  # hit rate == 0.20: not cliff
+            _planner(m, fresh=49_999, cached=0, out=100),  # fresh < 50k: not cliff
+            p(m, 60_000, 5_000, "run_command", "pytest -q && ruff check"),  # cliff + &&
+            p(m, 50_000, 0, "bash", "grep -rn foo scripts/"),  # cliff + raw grep
+            p(m, 1_000, 5_000, "shell", "echo ok; rg bar app/"),
+            p(m, 1_000, 5_000, "bash", "egrep -n pat x.py", key="command"),
+            p(m, 1_000, 5_000, "bash", "fgrep -n pat x.py", key="command"),
+            p(m, 1_000, 5_000, "run_command", "echo ok && grep foo bar"),
+            p(m, 1_000, 5_000, "run_command", search_cmd),
+            p(m, 1_000, 5_000, "run_command", "pytest -q | grep FAILED"),
         ],
     )
 

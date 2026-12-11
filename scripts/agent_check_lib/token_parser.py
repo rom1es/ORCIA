@@ -6,6 +6,7 @@ import ast
 import json
 import re
 from collections import defaultdict
+from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -18,7 +19,9 @@ from scripts.agent_check_lib.token_kpi import (
     extract_parent_from_text,
     extract_send_message_recipient,
     first_val,
+    normalize_conv_ids,
     record_non_llm_kpi_signals,
+    record_step_index_transition,
 )
 
 TEST_CMD_RE = re.compile(
@@ -88,6 +91,7 @@ class ConversationStats:
     edit_file_failure_count: int = 0
     parent_message_turns: int = 0
     has_reused_turn_gap: bool = False
+    step_index_inversions: int = 0
     subagent_invocations: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     activity_turns: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     activity_input_tokens: dict[str, int] = field(default_factory=lambda: defaultdict(int))
@@ -262,6 +266,7 @@ def analyze_transcript(jsonl_path: Path) -> ConversationStats:
     stats = ConversationStats(conv_id=cid)
     seen: dict[str, list[tuple[int | None, int | None]]] = defaultdict(list)
     last_turn_ts: datetime | None = None
+    last_step_index: int | None = None
 
     for line_idx, raw in enumerate(jsonl_path.read_text("utf-8", "replace").splitlines()):
         if not raw.strip():
@@ -279,6 +284,7 @@ def analyze_transcript(jsonl_path: Path) -> ConversationStats:
         ):
             stats.parent_conv_id = extract_parent_from_text(str(rec.get("content") or ""), cid)
         last_turn_ts = record_non_llm_kpi_signals(rec, stats, last_turn_ts)
+        last_step_index = record_step_index_transition(rec, stats, last_step_index)
         if not _is_llm_turn_record(rec):
             continue
         stats.turns += 1
@@ -363,13 +369,13 @@ def discover_transcript_files(
     tdir: Path,
     *,
     story: str | None = None,
-    convs: list[str] | None = None,
+    convs: Sequence[str] | None = None,
     include_subagents: bool = True,
 ) -> list[Path]:
     """Locate canonical transcript JSONLs, optionally expanding spawned subagent transcripts."""
     if not tdir.is_dir():
         return []
-    conv_filters = [c for c in (convs or []) if c]
+    conv_filters = normalize_conv_ids(convs)
     canonical = _canonical_transcripts(tdir)
     matched = [p for p in canonical if _matches(p, story=story, convs=conv_filters)]
     if not include_subagents or (not conv_filters and not story):

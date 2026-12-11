@@ -6,13 +6,14 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
 from scripts.agent_check_lib.env import ToolchainEnv, resolve_toolchain_env
 from scripts.agent_check_lib.runner_exec import CommandResult, run_cmd
+from scripts.agent_check_lib.token_kpi import normalize_conv_ids
 from scripts.tlr_generator_lib.parsers import parse_yaml_frontmatter
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -89,7 +90,7 @@ def build_close_story_steps(
     base_rev: str,
     story: str | None = None,
     domain: str = "General (feature)",
-    conv: str | None = None,
+    conv: str | Sequence[str] | None = None,
     transcripts_dir: str | None = None,
     mutmut_results: Path | None = None,
     date: str | None = None,
@@ -106,7 +107,7 @@ def build_close_story_steps(
         or str(fm.get("ticket") or "").strip()
         or plan_path.stem.removesuffix("-plan")
     )
-    clean_conv = (conv or "").strip()
+    conv_ids = normalize_conv_ids(conv)
 
     token_cmd = [
         py,
@@ -114,8 +115,9 @@ def build_close_story_steps(
         "--transcripts-dir",
         _resolve_transcripts_dir(transcripts_dir),
     ]
-    if clean_conv:
-        token_cmd.extend(["--conv", clean_conv])
+    if conv_ids:
+        for cid in conv_ids:
+            token_cmd.extend(["--conv", cid])
     elif token_story:
         token_cmd.extend(["--story", token_story])
     token_cmd.extend(["--format", "json", "--output", ".agent_check/token_report.json"])
@@ -181,7 +183,7 @@ def run_close_story(
     repo_root: Path,
     story: str | None = None,
     domain: str = "General (feature)",
-    conv: str | None = None,
+    conv: str | Sequence[str] | None = None,
     transcripts_dir: str | None = None,
     mutmut_results: Path | None = None,
     base_rev: str | None = None,
@@ -256,7 +258,12 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--domain", default="General (feature)", help="Explicit domain label for TLR index."
     )
-    parser.add_argument("--conv", default=None, help="Root conversation UUID for token telemetry.")
+    parser.add_argument(
+        "--conv",
+        action="append",
+        default=[],
+        help="Root conversation UUID(s) for token telemetry (repeatable or comma-separated).",
+    )
     parser.add_argument("--transcripts-dir", default=None, help="Override transcripts directory.")
     parser.add_argument("--mutmut-results", type=Path, default=None, help="Optional mutmut JSON.")
     parser.add_argument("--base-rev", default=None, help="Override `baseline_revision` SHA.")

@@ -172,5 +172,5 @@ def classify_catalog_model(
     catalog = entries if entries is not None else load_model_catalog_entries()
     for entry in catalog:
         if entry.tokens.issubset(tokens):
-            return entry.tier
+            return "deep" if "xhigh" in tokens else entry.tier
     return "unknown"

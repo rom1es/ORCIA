@@ -196,3 +196,91 @@ def test_close_story_aborts_before_running_any_step_on_bad_preconditions(
     err = capsys.readouterr().err
     assert "FAIL [close-story]:" in err
     assert expected_err in err
+
+
+@pytest.mark.parametrize(
+    ("conv_flags", "expected_token_tail"),
+    [
+        (
+            ["--conv", "conv-plan", "--conv", "conv-exec"],
+            ["--conv", "conv-plan", "--conv", "conv-exec"],
+        ),
+        (
+            ["--conv", "conv-plan, conv-exec", "--conv", "conv-exec,conv-extra"],
+            ["--conv", "conv-plan", "--conv", "conv-exec", "--conv", "conv-extra"],
+        ),
+        (["--conv", " , "], ["--story", "1"]),
+    ],
+)
+def test_close_story_forwards_repeated_and_comma_conv_ids(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    conv_flags: list[str],
+    expected_token_tail: list[str],
+) -> None:
+    repo, plan_path, env_info = _seed_close_repo(tmp_path, status="built")
+    recorded: list[list[str]] = []
+
+    def _fake_runner(cmd: list[str], _cwd: Path, _env: dict[str, str]) -> CommandResult:
+        recorded.append(cmd)
+        return CommandResult(returncode=0, stdout="ok\n", stderr="")
+
+    monkeypatch.setattr("scripts.agent_check_lib.close_story._default_runner", _fake_runner)
+    monkeypatch.setattr(
+        "scripts.agent_check_lib.close_story.resolve_toolchain_env", lambda _r: env_info
+    )
+
+    rc = agent_check_main(
+        [
+            "close-story",
+            "--root",
+            str(repo),
+            "--plan",
+            str(plan_path),
+            "--story",
+            "1",
+            "--transcripts-dir",
+            str(tmp_path / "brain"),
+            *conv_flags,
+        ]
+    )
+    assert rc == 0
+    assert recorded[3][1:] == [
+        "scripts/agent_token_report.py",
+        "--transcripts-dir",
+        str(tmp_path / "brain"),
+        *expected_token_tail,
+        "--format",
+        "json",
+        "--output",
+        ".agent_check/token_report.json",
+    ]
+
+
+def test_run_close_story_accepts_comma_conv_string(tmp_path: Path) -> None:
+    repo, plan_path, env_info = _seed_close_repo(tmp_path, status="done")
+    recorded: list[list[str]] = []
+
+    def _fake_runner(cmd: list[str], _cwd: Path, _env: dict[str, str]) -> CommandResult:
+        recorded.append(cmd)
+        return CommandResult(returncode=0, stdout="ok\n", stderr="")
+
+    res = run_close_story(
+        plan_path=plan_path,
+        repo_root=repo,
+        story="1",
+        conv="conv-a, conv-b",
+        transcripts_dir=str(tmp_path / "brain"),
+        env_info=env_info,
+        runner=_fake_runner,
+    )
+    assert res.passed is True
+    assert recorded[3][1:8] == [
+        "scripts/agent_token_report.py",
+        "--transcripts-dir",
+        str(tmp_path / "brain"),
+        "--conv",
+        "conv-a",
+        "--conv",
+        "conv-b",
+    ]
