@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 322,
+    "techLeadReportsCount": 323,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -570,6 +570,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-11-story-ad17-06-l4a-l4b-split-and-budgeted-live-model-evals-tech-lead-report.md",
       "domain": "Evals & CI Governance (feature)",
       "summary": "Split L4a ($0 cassette) from L4b (eval_live) evaluations and add a budget-capped live model evaluation harness with version drift tracking in Nightly CI."
+    },
+    {
+      "date": "2026-12-11",
+      "phaseOrStory": "AD17-08",
+      "reportFile": "2026-12-11-story-AD17-08-ad17-08-harden-agent-check-runner-meta-tests-for-critical-impact-tech-lead-report.md",
+      "domain": "feature",
+      "summary": "Expand tests/unit/tooling/ with end-to-end sentinel verification covering critical Tier-1 impact selection, code/dependency/config/ORCIA_* receipt invalidation, fail-closed missing/corrupt coverage X…"
     },
     {
       "date": "2026-12-11",
