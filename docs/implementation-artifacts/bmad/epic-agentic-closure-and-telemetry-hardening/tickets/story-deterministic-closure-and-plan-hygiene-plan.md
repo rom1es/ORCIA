@@ -3,7 +3,7 @@ title: 'Deterministic Closure and Plan Hygiene'
 type: feature
 ticket: '1'
 created: '2026-12-10'
-status: built
+status: done
 baseline_revision: 'f013f909a8e13307617750db554352964dbace0d'  # pragma: allowlist secret
 route: full
 route_source: pinned
