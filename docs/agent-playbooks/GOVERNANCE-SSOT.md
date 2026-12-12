@@ -55,3 +55,12 @@ Canonical parameter authority for AD-17 quality targets, model routing, review c
 - **Story/Wave Boundaries & `Q-08` Wave Partitioning**: Partition multi-lot execution into `Q-08` waves whenever a story spans `> 3` lots or `> 25` files, and close/start a fresh conversation between individual stories, multi-lot waves, and after idle gaps. Rely on disk handoffs (TLR, `.agent_check/story_intent.md`, `.agent_check/scout_pack.md`, `.agent_check/tmp/scout_pack-<story_id>.md`, review reports) rather than stale conversation context.
 - **Ad-Hoc Heavy Planning Rotation & Compact Plans**: Apply `Q-08` rotation before execution whenever ad-hoc planning context exceeds `> 40-50k` tokens, keep handoff plans compact (`<= 1,300` tokens), and never reuse a heavy planning or execution thread for post-merge Git or worktree housekeeping.
 - **Worktree CWD Self-Deletion Safety (`R-CORE-13`)**: Never delete the git worktree matching active `PWD` without explicitly warning the operator to rotate sessions immediately.
+
+## 6. Read & Edit Waste Discipline
+
+- **[R-READ-05]** **Exec Coordinator Zero Source-Read**: After Checkpoint 1 (`Q-08`), the Execution Orchestrator reads only `<leaf-stem>-plan.md`, `.agent_check/story_intent.md`, and deterministic gate/verdict summaries — never source or test files owned by `bmad-dev-worker`.
+- **[R-READ-06]** **Diff-Anchored Reviewers**: Review lenses anchor inspection strictly on `.agent_check/tmp/diff-<sha>.diff` hunks and targeted symbol line ranges rather than re-reading entire modified modules.
+- **[R-EDIT-01]** **Batched Multi-Site Edits & No Confirmatory Re-Reads**: `bmad-dev-worker` and `bmad-fixer-worker` batch multiple edits in the same file into a single `edit_file(Edits=[...])` call and rely on tool success + `.venv/bin/python scripts/agent_check.py impact` instead of confirmatory `read_file` calls.
+- **[R-READ-07]** **Strict Non-Overlapping Pagination**: When paginating `read_file`, set `StartLine = prev_EndLine + 1` (e.g., `1–150` then `151–300`, never repeating `prev_EndLine`).
+- **[R-READ-08]** **0-Token Lookup Before Large Reads**: Run `.venv/bin/python scripts/agent_search.py` before `read_file` on files `> 150` lines to hit the exact line window on the first read.
+- **[R-READ-09]** **Single Verdict Read**: Prefer compact CLI stdout summaries and read `.agent_check/gate_verdict.json` at most once per gate execution.

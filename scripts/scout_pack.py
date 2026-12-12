@@ -25,14 +25,14 @@ from scripts.agent_check_lib.guardrails_config import (  # noqa: E402
 from scripts.agent_check_lib.impact import select_impacted_targets  # noqa: E402
 from scripts.agent_check_lib.scout_story import (  # noqa: E402
     ScoutStoryError,
+    SymbolSlice,
+    extract_py_symbol_slices,
+    extract_ts_symbol_slices,
+    format_symbol_manifest_table,
     resolve_story_scout_inputs,
 )
 from scripts.agent_check_lib.tier1_risk import match_tier1_domain  # noqa: E402
 
-TS_EXPORT_RE = re.compile(
-    r"^\s*export\s+(?:default\s+)?(?:async\s+)?"
-    r"(?:function|const|class|interface|type|enum)\s+([A-Za-z0-9_]+)"
-)
 SHARED_TOPO_MARKERS: tuple[str, ...] = (
     "SharedIntegrationTopology",
     "shared_integration_topology",
@@ -58,41 +58,6 @@ def _tokenize(raw_queries: list[str], targets: list[str]) -> list[str]:
                 if len(tok) >= 4 and tok not in stop:
                     tokens.add(tok)
     return sorted(tokens)
-
-
-def _extract_py_symbols(path: Path, *, limit: int = 18) -> tuple[int, list[str]]:
-    text = path.read_text(encoding="utf-8", errors="replace")
-    line_count = len(text.splitlines())
-    try:
-        tree = ast.parse(text, filename=str(path))
-    except SyntaxError:
-        return line_count, ["<syntax-error>"]
-    symbols: list[str] = []
-    for node in tree.body:
-        if isinstance(node, ast.ClassDef):
-            end = node.end_lineno or node.lineno
-            symbols.append(f"class `{node.name}` (L{node.lineno}-L{end})")
-        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
-            if node.name.startswith("__") and node.name.endswith("__"):
-                continue
-            end = node.end_lineno or node.lineno
-            prefix = "async def" if isinstance(node, ast.AsyncFunctionDef) else "def"
-            symbols.append(f"{prefix} `{node.name}` (L{node.lineno}-L{end})")
-        if len(symbols) >= limit:
-            break
-    return line_count, symbols
-
-
-def _extract_ts_symbols(path: Path, *, limit: int = 18) -> tuple[int, list[str]]:
-    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
-    symbols: list[str] = []
-    for idx, line in enumerate(lines, start=1):
-        match = TS_EXPORT_RE.match(line)
-        if match:
-            symbols.append(f"export `{match.group(1)}` (L{idx})")
-            if len(symbols) >= limit:
-                break
-    return len(lines), symbols
 
 
 def _has_parametrize(node: ast.FunctionDef | ast.AsyncFunctionDef) -> bool:
@@ -241,21 +206,26 @@ def build_scout_pack(
     lines.extend(["", "## 1. Target Symbols & Line Ranges"])
     if not targets:
         lines.append("- *(no target files passed; pass `--targets ...` or modify worktree)*")
+    all_slices: list[SymbolSlice] = []
     for rel in targets:
         abs_path = repo_root / rel
         if not abs_path.is_file():
             lines.append(f"- `{rel}` *(missing on disk)*")
             continue
         if rel.endswith(".py"):
-            n_lines, syms = _extract_py_symbols(abs_path)
+            n_lines, file_slices = extract_py_symbol_slices(abs_path, rel)
         elif rel.endswith((".ts", ".tsx")):
-            n_lines, syms = _extract_ts_symbols(abs_path)
+            n_lines, file_slices = extract_ts_symbol_slices(abs_path, rel)
         else:
             n_lines = len(abs_path.read_text(encoding="utf-8", errors="replace").splitlines())
-            syms = []
+            file_slices = []
+        all_slices.extend(file_slices)
         read_hint = "bounded-read required (>200 L)" if n_lines > 200 else "compact"
-        sym_str = ", ".join(syms) if syms else "*(no top-level exported symbols)*"
-        lines.append(f"- `{rel}` (`{n_lines}` L, {read_hint}): {sym_str}")
+        sym_summary = (
+            f"{len(file_slices)} symbol(s)" if file_slices else "*(no top-level exported symbols)*"
+        )
+        lines.append(f"- `{rel}` (`{n_lines}` L, {read_hint}): {sym_summary}")
+    lines.extend(format_symbol_manifest_table(all_slices))
 
     impacted_domain = [
         rel for rel in plan.python_tests if plan.reasons.get(rel) != ["always_run_audit"]
