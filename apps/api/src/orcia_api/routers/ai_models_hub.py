@@ -187,6 +187,9 @@ async def update_ai_model_mapping(
                 mapping_id,
                 cipher=auth_svc.vault_cipher,
                 display_name=payload.display_name,
+                inference_tier=payload.inference_tier,
+                effort=payload.effort,
+                model_name=payload.model_name,
                 fallback_model_name=payload.fallback_model_name,
                 endpoint_uri=payload.endpoint_uri,
                 auth_mode=payload.auth_mode,
@@ -205,6 +208,9 @@ async def update_ai_model_mapping(
         rec = hub_svc.update_mapping(
             mapping_id,
             display_name=payload.display_name,
+            inference_tier=payload.inference_tier,
+            effort=payload.effort,
+            model_name=payload.model_name,
             fallback_model_name=payload.fallback_model_name,
             endpoint_uri=payload.endpoint_uri,
             auth_mode=payload.auth_mode,
@@ -243,16 +249,12 @@ async def discover_ai_models_post(
     provider_slug = payload.provider_slug
 
     if payload.mapping_id and not effective_key:
-        rec, decrypted_key = await resolve_mapping_decrypted_key(
+        rec, effective_key = await resolve_mapping_decrypted_key(
             request, payload.mapping_id, auth_svc, hub_svc
         )
-        effective_key = decrypted_key
-        if not endpoint_uri:
-            endpoint_uri = rec.endpoint_uri
-        if not protocol_mode:
-            protocol_mode = rec.protocol_mode
-        if not provider_slug:
-            provider_slug = rec.provider_slug
+        endpoint_uri = endpoint_uri or rec.endpoint_uri
+        protocol_mode = protocol_mode or rec.protocol_mode
+        provider_slug = provider_slug or rec.provider_slug
 
     return await execute_models_discovery(
         request,
@@ -277,12 +279,10 @@ async def discover_ai_models_get(
     """GET discovery endpoint for local or existing models without sending secrets in URL."""
     effective_key: str | None = None
     if mapping_id:
-        rec, decrypted_key = await resolve_mapping_decrypted_key(
+        rec, effective_key = await resolve_mapping_decrypted_key(
             request, mapping_id, auth_svc, hub_svc
         )
-        effective_key = decrypted_key
-        if not provider:
-            provider = rec.provider_slug
+        provider = provider or rec.provider_slug
 
     return await execute_models_discovery(
         request,

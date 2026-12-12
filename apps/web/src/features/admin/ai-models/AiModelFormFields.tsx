@@ -240,7 +240,7 @@ export function AiModelFormFields({
       </div>
 
       {usage === "chat" && (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px" }}>
+        <div style={{ display: "flex", flexDirection: "column", gap: "6px" }}>
           <EffortSelector
             selectedTier={selectedTier}
             selectedEffort={selectedEffort}
@@ -248,6 +248,17 @@ export function AiModelFormFields({
             onTierChange={setSelectedTier}
             onEffortChange={setSelectedEffort}
           />
+          <p
+            data-testid="ai-model-tier-effort-helper"
+            style={{
+              margin: 0,
+              fontSize: "11px",
+              lineHeight: 1.4,
+              color: "var(--color-muted-foreground)",
+            }}
+          >
+            {labels.tierEffortHelper}
+          </p>
         </div>
       )}
 

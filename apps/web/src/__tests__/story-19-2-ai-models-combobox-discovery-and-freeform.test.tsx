@@ -1,3 +1,4 @@
+import type { AiModelMappingItemResponse } from "@orcia/api-client";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -294,5 +295,75 @@ describe("Story 19.2 — AI Models Combobox Discovery, Filtering & Freeform Inpu
 
     fireEvent.change(primaryInput, { target: { value: "gemini-model-204" } });
     expect(screen.queryByTestId("ai-model-primary-model-input-truncated-hint")).toBeNull();
+  });
+
+  it("keeps primary model combobox and discovery enabled in edit mode and submits picked model_name", async () => {
+    const discoverSpy = vi.spyOn(presets, "discoverProviderModelsViaApi").mockResolvedValue({
+      ok: true,
+      models: [
+        { id: "gemini-2.5-flash", display_name: "Gemini 2.5 Flash", usage_hint: "chat" },
+        { id: "gemini-4-neon", display_name: "Gemini 4 Neon", usage_hint: "chat" },
+      ],
+    });
+    const onSubmitPatch = vi.fn().mockResolvedValue(true);
+    const existing: AiModelMappingItemResponse = {
+      id: "01932900-0001-7000-8000-000000000777",
+      scope_level: "GLOBAL",
+      scope_id: "",
+      display_name: "Gemini Edit",
+      inference_tier: "medium",
+      effort: "balanced",
+      provider_slug: "google",
+      model_family: "Google Gemini",
+      model_name: "gemini-2.5-flash",
+      fallback_model_name: null,
+      endpoint_uri: "https://generativelanguage.googleapis.com/v1beta",
+      auth_mode: "api_key",
+      protocol_mode: "gemini_native",
+      env_var_name: null,
+      fallback_order: 1,
+      max_tokens_budget: 8192,
+      max_cost_usd: 10,
+      is_active: true,
+      draining: false,
+      health_status: "OPERATIONAL",
+      last_tested_at: null,
+      last_latency_ms: null,
+      created_at: "2026-11-23T10:00:00Z",
+      updated_at: "2026-11-23T10:00:00Z",
+      secret_status: { configured: true, fingerprint: "sha256:x", masked_hint: "••••••••1234", updated_at: "2026-11-23T10:00:00Z", updated_by: "admin" },
+    };
+
+    render(
+      <AiModelConfigModal
+        open={true}
+        onOpenChange={vi.fn()}
+        mode="edit"
+        initialMapping={existing}
+        labels={AI_MODELS_HUB_FR}
+        tierLabels={mockTierLabels}
+        isFr={true}
+        onSubmitCreate={vi.fn()}
+        onSubmitPatch={onSubmitPatch}
+      />,
+    );
+
+    await waitFor(() => expect(discoverSpy).toHaveBeenCalled(), { timeout: 1500 });
+    const primaryInput = screen.getByTestId("ai-model-primary-model-input") as HTMLInputElement;
+    expect(primaryInput.disabled).toBe(false);
+    expect((screen.getByTestId("ai-model-primary-model-input-refresh-btn") as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByTestId("ai-model-primary-model-input-toggle-btn") as HTMLButtonElement).disabled).toBe(false);
+
+    fireEvent.change(primaryInput, { target: { value: "" } });
+    fireEvent.focus(primaryInput);
+    await waitFor(() =>
+      expect(screen.getByTestId("ai-model-primary-model-input-option-gemini-4-neon")).toBeDefined(),
+    );
+    fireEvent.mouseDown(screen.getByTestId("ai-model-primary-model-input-option-gemini-4-neon"));
+    expect(primaryInput.value).toBe("gemini-4-neon");
+
+    fireEvent.click(screen.getByTestId("save-ai-model-btn"));
+    await waitFor(() => expect(onSubmitPatch).toHaveBeenCalledTimes(1));
+    expect(onSubmitPatch.mock.calls[0]?.[1]?.model_name).toBe("gemini-4-neon");
   });
 });

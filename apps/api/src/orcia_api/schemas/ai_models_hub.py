@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 from orcia_api.schemas.settings_and_studio import SecretInputPayload, SecretStatusResponse
 
@@ -105,6 +105,9 @@ class AiModelPatchRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     display_name: str | None = Field(default=None, max_length=160)
+    inference_tier: InferenceTierLiteral | None = None
+    effort: InferenceEffortLiteral | None = None
+    model_name: str | None = Field(default=None, min_length=1, max_length=128)
     fallback_model_name: str | None = Field(default=None, max_length=128)
     endpoint_uri: str | None = Field(default=None, max_length=1024)
     auth_mode: LlmAuthModeLiteral | None = None
@@ -115,6 +118,16 @@ class AiModelPatchRequest(BaseModel):
     secret_input: SecretInputRequest | None = None
     supports_tools: bool | None = None
     supports_tools_override: bool | None = None
+
+    @field_validator("model_name")
+    @classmethod
+    def _validate_non_blank_model_name(cls, v: str | None) -> str | None:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("model_name must not be blank or whitespace-only")
+        return cleaned
 
 
 class AiModelTestResponse(BaseModel):

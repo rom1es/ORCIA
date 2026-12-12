@@ -79,7 +79,6 @@ export function AiModelAuthAndEndpointFields({
             testId="ai-model-primary-model-input"
             value={primaryModel}
             onChange={setPrimaryModel}
-            disabled={mode === "edit"}
             models={discoveredModels}
             targetUsage={usage}
             isLoading={isDiscovering}

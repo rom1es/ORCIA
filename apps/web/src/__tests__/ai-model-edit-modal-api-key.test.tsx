@@ -167,4 +167,61 @@ describe("AI Model edit modal API key input & localized preset display names", (
       plaintext_value: "AIza-new-rotated-secret", // pragma: allowlist secret
     });
   });
+
+  it("allows editing primary model, tier, and effort in edit mode and guards blank model_name", async () => {
+    const onSubmitPatch = vi.fn().mockResolvedValue(true);
+
+    render(
+      <I18nProvider initialLocale="fr">
+        <AiModelConfigModal
+          open={true}
+          onOpenChange={vi.fn()}
+          mode="edit"
+          initialMapping={baseMapping}
+          labels={AI_MODELS_HUB_FR}
+          tierLabels={frTierLabels}
+          isFr={true}
+          onSubmitCreate={vi.fn().mockResolvedValue(true)}
+          onSubmitPatch={onSubmitPatch}
+        />
+      </I18nProvider>,
+    );
+
+    const primaryInput = screen.getByTestId("ai-model-primary-model-input") as HTMLInputElement;
+    const refreshBtn = screen.getByTestId("ai-model-primary-model-input-refresh-btn") as HTMLButtonElement;
+    const toggleBtn = screen.getByTestId("ai-model-primary-model-input-toggle-btn") as HTMLButtonElement;
+    expect(primaryInput.disabled).toBe(false);
+    expect(refreshBtn.disabled).toBe(false);
+    expect(toggleBtn.disabled).toBe(false);
+
+    // Blank primary model blocks submit
+    fireEvent.change(primaryInput, { target: { value: "   " } });
+    fireEvent.click(screen.getByTestId("save-ai-model-btn"));
+    expect(onSubmitPatch).not.toHaveBeenCalled();
+    expect(screen.getByTestId("ai-model-config-error")).toBeDefined();
+
+    // Update primary model, tier, and effort
+    fireEvent.change(primaryInput, { target: { value: "  gemini-2.5-pro  " } });
+    fireEvent.change(screen.getByTestId("select-inference-tier"), { target: { value: "complex" } });
+    fireEvent.change(screen.getByTestId("select-inference-effort"), { target: { value: "deep" } });
+    fireEvent.click(screen.getByTestId("save-ai-model-btn"));
+
+    await waitFor(() => expect(onSubmitPatch).toHaveBeenCalledTimes(1));
+    expect(onSubmitPatch.mock.calls[0]?.[1]).toMatchObject({
+      model_name: "gemini-2.5-pro",
+      inference_tier: "complex",
+      effort: "deep",
+    });
+
+    // Switching usage to embedding normalizes tier/effort and hides helper
+    fireEvent.click(screen.getByTestId("ai-model-usage-embedding-btn"));
+    expect(screen.queryByTestId("ai-model-tier-effort-helper")).toBeNull();
+    fireEvent.click(screen.getByTestId("save-ai-model-btn"));
+    await waitFor(() => expect(onSubmitPatch).toHaveBeenCalledTimes(2));
+    expect(onSubmitPatch.mock.calls[1]?.[1]).toMatchObject({
+      usage: "embedding",
+      inference_tier: "auto",
+      effort: "default",
+    });
+  });
 });

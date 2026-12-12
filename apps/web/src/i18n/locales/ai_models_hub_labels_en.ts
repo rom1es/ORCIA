@@ -38,6 +38,9 @@ export const AI_MODELS_HUB_EN: AiModelsHubDictionary = {
   geminiModeA: "OpenAI-Compatible Bridge",
   tierLabel: "Model Tier",
   effortLabel: "Effort level",
+  tierEffortHelper:
+    "Model Tier selects which routing complexity slot this model serves. Effort level sets its default reasoning depth.",
+  primaryModelRequiredError: "Primary model identifier is required.",
   displayNameLabel: "Display name",
   displayNamePlaceholder: "e.g. Claude 3.7 Sonnet (Default)",
   primaryModelLabel: "Primary model identifier",
