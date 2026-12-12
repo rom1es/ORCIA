@@ -127,14 +127,15 @@ Baseline symbols: `.agent_check/tmp/scout_pack-story-native-github-connector-ed2
 
 ### AD-17 Test Delta
 
-| Layer | Scope | Target / Files |
-| --- | --- | --- |
-| L1a Unit & Security | Ed25519, Git URI SSRF matrix, `probe_git_remote`, `/ssh-key` & `/probe` RBAC/leak checks | `tests/security/test_ssrf_policy_matrix.py`, `tests/unit/test_story_17_4_connectors_passthrough_and_rag_referent.py`, `tests/unit/connectors/test_git_deploy_key_and_probe.py` |
-| L1b Contract | OpenAPI 3.1 + `@orcia/api-client` & Vitest OpenAPI mock sync | `tests/contract/test_openapi_contract.py` |
-| L2 PG18 Integration | `SharedIntegrationTopology` Alembic `20261212_321` upgrade/downgrade & PG18 `GITHUB` + SSH key | `tests/integration/api/test_story_17_4_connectors_passthrough_and_rag_referent_postgres18.py` |
-| L3 Frontend | Vitest Admin Connectors provider filtering, SSH key copy, probe, MCP empty state | `apps/web/src/__tests__/story-17-4-connectors-account-passthrough-and-rag-referent.test.tsx`, `apps/web/src/__tests__/story-33-2b-admin-rbac-and-mcp-bench.test.tsx` |
-| L4a/E2E | N/A (deferred beyond L3 Vitest) | N/A |
-| Tier-1 / Mutmut | Branch coverage `>= 80%` and `mutmut >= 75%` (`0` new survivors) on `enterprise_connectors_crypto.py` & `git_probe.py` | `scripts/run_mutmut_gate.py` |
+| Layer | Status | Targets | Justification / Invariants |
+| :--- | :--- | :--- | :--- |
+| `L1a` | `Extend` | `tests/unit/test_story_17_4_connectors_passthrough_and_rag_referent.py`, `tests/unit/connectors/test_git_deploy_key_and_probe.py` | Covers `GITHUB` defaults/auth modes, Ed25519 keypair, `probe_git_remote` scrubbing/`0600` cleanup, `/ssh-key` & `/probe` RBAC/host-binding (`REQ-01`, `REQ-03`, `REQ-04`, `INV-1`, `INV-5`, `mutmut >= 75%`). |
+| `L1b` | `Extend` | `tests/contract/test_openapi_contract.py`, `packages/api-client/openapi.json`, `apps/web/src/__tests__/setup/generatedOpenApiMocks.ts` | Verifies OpenAPI 3.1 schema, `@orcia/api-client`, and Vitest mock sync for `GITHUB`, `SSH_DEPLOY_KEY`, `/ssh-key`, and `/probe` (`REQ-01`, `REQ-03`, `REQ-04`, `INV-5`). |
+| `L2` | `Extend` | `tests/integration/api/test_story_17_4_connectors_passthrough_and_rag_referent_postgres18.py` | Verifies `SharedIntegrationTopology` Alembic `20261212_321` upgrade/populated-downgrade reversibility, PG18 `GITHUB` persistence, AES-256-GCM SSH keys, and live probe credential loading (`REQ-01`, `REQ-03`, `REQ-04`, `INV-1`). |
+| `L3` | `Extend` | `apps/web/src/__tests__/story-17-4-connectors-account-passthrough-and-rag-referent.test.tsx`, `apps/web/src/__tests__/story-33-2b-admin-rbac-and-mcp-bench.test.tsx` | Verifies Admin Connectors provider-filtered auth modes, `GITHUB` default URL, SSH key generation/copy F5 survival, live Git probe UI, and zero hardcoded MCP URL (`REQ-05`, `OKR-1`). |
+| `L4` | `N/A` | N/A | No LLM/agent prompt, tool loop, or cassette flow modified by Story 1; connector probing uses deterministic `git ls-remote`. |
+| `Security` | `Extend` | `tests/security/test_ssrf_policy_matrix.py` | Enforces anti-SSRF host/IPv4-mapped/obfuscated-IPv4/port checks and Git flag-injection rejection across HTTPS, `ssh://`, and SCP `git@` URIs (`REQ-02`, `INV-2`, `mutmut >= 75%`). |
+| `L5` | `N/A` | N/A | Deferred beyond L3 Vitest; Playwright browser E2E for the unified Git source attach flow is scoped to Story 2 (`REQ-06..08`). |
 
 **Commands:**
 - `.venv/bin/python scripts/export_openapi.py` and `.venv/bin/python scripts/generate_vitest_openapi_mocks.py` -- expected: exit 0
