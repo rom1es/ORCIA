@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -199,3 +200,21 @@ def test_repo_i18n_exclusion_and_story1_translated_docs() -> None:
         )
         == 0
     )
+
+
+def test_git_ls_markdown_discovers_utf8_accented_filenames(tmp_path: Path) -> None:
+    """Discover git-tracked UTF-8 accented Markdown files via core.quotepath=false."""
+    subprocess.run(["git", "-C", str(tmp_path), "init"], check=True, capture_output=True)
+    doc = tmp_path / "spec-1-1-amorçage.md"
+    doc.write_text("# Spec\n\nCette étape permet de démarrer la plateforme.\n", encoding="utf-8")
+    subprocess.run(["git", "-C", str(tmp_path), "add", doc.name], check=True, capture_output=True)
+
+    report = run_audit(tmp_path)
+    assert report.files_scanned == 1
+    assert len(report.hits) == 1
+    assert report.hits[0].path == "spec-1-1-amorçage.md"
+
+    doc.write_text("# Spec\n\nThis step bootstraps the platform.\n", encoding="utf-8")
+    clean_report = run_audit(tmp_path)
+    assert clean_report.files_scanned == 1
+    assert clean_report.hits == ()

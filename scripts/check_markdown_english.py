@@ -114,7 +114,7 @@ def is_excluded_path(path_posix: str) -> bool:
 
 
 def _git_ls_markdown(repo_root: Path, rel_target: str | None = None) -> list[Path]:
-    cmd = ["git", "-C", str(repo_root), "ls-files", "--"]
+    cmd = ["git", "-C", str(repo_root), "-c", "core.quotepath=false", "ls-files", "--"]
     cmd.append(rel_target if rel_target is not None else "*.md")
     out = subprocess.check_output(cmd, text=True, encoding="utf-8")
     files: list[Path] = []

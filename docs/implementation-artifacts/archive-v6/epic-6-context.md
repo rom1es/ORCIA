@@ -1,76 +1,76 @@
-# Epic 6 Context: Gouvernance Exécutive, Provenance Auditable Immuable, FinOps Consolidé & Réversibilité Humaine
+# Epic 6 Context: Executive Governance, Immutable Auditable Provenance, Consolidated FinOps & Human Reversibility
 
-> **Document de Référence & Socle Compilé pour les Spécifications 6.1 à 6.4**
-> **Auteurs conjoints** : Winston (`bmad-agent-architect` 🏗️, System Architect) & Sally (`bmad-agent-ux-designer` 🎨, UX Designer)
-> **Branche Git** : `feat/epic-6-audit-ledger-finops-and-human-reversibility`
-> **Statut** : Validé pour Phase 2 (Rédaction des spécifications de Stories)
+> **Reference Document & Compiled Foundation for Specifications 6.1 to 6.4**
+> **Co-authors**: Winston (`bmad-agent-architect` 🏗️, System Architect) & Sally (`bmad-agent-ux-designer` 🎨, UX Designer)
+> **Git Branch**: `feat/epic-6-audit-ledger-finops-and-human-reversibility`
+> **Status**: Validated for Phase 2 (Story Specification Authoring)
 
 ---
 
-## 1. Vision d'Ensemble & Cadre Métier de l'Epic 6
+## 1. Overview & Business Framing of Epic 6
 
-### 1.1 Contexte & Problématique Entreprise
+### 1.1 Context & Enterprise Problem Statement
 
-L'introduction des architectures multi-agents, de l'orchestration de modèles de langage (LLM) et des outils externes (serveurs MCP, protocoles Agent-to-Agent A2A) engendre des défis critiques de gouvernance au sein des organisations :
-1. **Opacité des coûts & dispersion multi-sources** : Un processus combine aujourd'hui des modèles internes hébergés (vLLM, Ollama), des API commerciales (LiteLLM, Azure, Anthropic) et des serveurs d'outils distants (MCP). Les serveurs distants facturent sous des métriques hétérogènes (tokens, euros directs, pages d'OCR, requêtes de recherche API, minutes de GPU). L'organisation a besoin d'une équation économique unifiée sans jamais « additionner des choux et des carottes ».
-2. **Risque de boucle infinie & dérive budgétaire** : Une divergence d'agent ou un échec répété de validation de Gate peut déclencher des auto-relances incontrôlées, épuisant le budget en quelques minutes sans alerte précoce.
-3. **Exigence réglementaire de conformité et de provenance auditable (AI Act, NIS 2, DORA)** : L'entreprise doit être capable de prouver de manière formelle et irrévocable quel expert humain, quel agent, quel modèle précis et quelles sources documentaires exactes (avec leur empreinte SHA-256 et version de contrat `run-lock.json`) ont produit et validé chaque décision ou livrable.
-4. **Dérive cognitive et déresponsabilisation humaine (*Rubber-Stamping*)** : Face à des volumes massifs d'artefacts générés par l'IA, les relecteurs humains risquent de valider mécaniquement les livrables en moins de quelques secondes sans lecture critique, transformant le codebase ou la base documentaire en boîte noire ingouvernable.
+The introduction of multi-agent architectures, large language model (LLM) orchestration, and external tools (MCP servers, Agent-to-Agent A2A protocols) introduces critical governance challenges across organizations:
+1. **Cost opacity & multi-source dispersion**: A process today combines self-hosted internal models (vLLM, Ollama), commercial APIs (LiteLLM, Azure, Anthropic), and remote tool servers (MCP). Remote servers bill under heterogeneous metrics (tokens, direct euros, OCR pages, API search queries, GPU minutes). Organizations need a unified economic equation without ever "adding apples and oranges".
+2. **Risk of infinite loops & budget drift**: Agent divergence or repeated Gate validation failures can trigger uncontrolled auto-retries, exhausting budgets in minutes without early warning.
+3. **Regulatory compliance & auditable provenance requirements (AI Act, NIS 2, DORA)**: Enterprises must be able to formally and irrevocably prove which human expert, which agent, which exact model, and which exact documentary sources (with their SHA-256 fingerprint and `run-lock.json` contract version) produced and validated each decision or deliverable.
+4. **Cognitive drift & human disengagement (*Rubber-Stamping*)**: Confronted with massive volumes of AI-generated artifacts, human reviewers risk mechanically approving deliverables in a few seconds without critical reading, turning the codebase or knowledge base into an ungovernable black box.
 
-### 1.2 Personas & Cas d'Usage Couverts
+### 1.2 Covered Personas & Use Cases
 
-| Persona | Rôle & Besoins dans l'Epic 6 | Cas d'usage principal |
+| Persona | Role & Needs in Epic 6 | Primary Use Case |
 | :--- | :--- | :--- |
-| **Claire (`UJ-8`)** | Directrice de BU / Sponsor Métier | Piloter dans **📊 FinOps** le coût complet des processus (*Setup + Run vs TTM*), vérifier la rentabilité des investissements IA et surveiller les plafonds budgétaires globaux. |
-| **Sophie (`UJ-6`)** | Ingénieure SecOps / Auditeur Conformité | Auditer de manière irrévocable l'historique complet d'une exécution dans le **Registre de provenance** (`audit_ledger`), tracer les essais à chaud d'administrateurs (`ADMIN_CONNECTION_TEST`) et exporter un dossier de preuve légale scellé (`JSON`/`Markdown`). |
-| **Marc (`UJ-5`)** | Tech Lead / Responsable d'Équipe | Surveiller les contre-métriques d'impact cognitif (*Rubber-Stamping*, *Pattern Drift*, *Cadrage Actif*), ajuster les politiques de Gates (passage en échantillonnage ou renforcement des ancres) et débloquer les exécutions suspendues par coupe-circuit. |
-| **Karim (`UJ-9`)** | Administrateur Plateforme / SRE | Configurer les quotas et barèmes de télémétrie des connecteurs distants MCP/A2A, surveiller les alertes de coupe-circuit par connecteur (`CIRCUIT_OPEN`) sans impacter les LLM internes. |
+| **Claire (`UJ-8`)** | BU Director / Business Sponsor | Manage the full process cost (*Setup + Run vs TTM*) in **📊 FinOps**, verify AI investment ROI, and monitor global budget ceilings. |
+| **Sophie (`UJ-6`)** | SecOps Engineer / Compliance Auditor | Irrevocably audit the complete execution history in the **Provenance Ledger** (`audit_ledger`), trace administrator live tests (`ADMIN_CONNECTION_TEST`), and export a sealed legal evidence dossier (`JSON`/`Markdown`). |
+| **Marc (`UJ-5`)** | Tech Lead / Team Lead | Monitor cognitive impact counter-metrics (*Rubber-Stamping*, *Pattern Drift*, *Active Framing*), tune Gate policies (switching to sampling or strengthening anchors), and unblock runs paused by circuit breakers. |
+| **Karim (`UJ-9`)** | Platform Administrator / SRE | Configure quotas and telemetry rate scales for remote MCP/A2A connectors, and monitor per-connector circuit-breaker alerts (`CIRCUIT_OPEN`) without impacting internal LLMs. |
 
-### 1.3 Exigences & Décisions d'Architecture Liées
+### 1.3 Linked Requirements & Architecture Decisions
 
-- **Exigences Fonctionnelles (PRD v2.0)** :
-  - `FR-25` : Traçabilité et journal d'audit immuable de chaque action, étape, Gate et test d'administrateur.
-  - `FR-26` : Comptabilité FinOps consolidée, attribution des coûts internes et externes, coupe-circuits budgétaires et anti-boucles.
-  - `FR-27` : Tableau de bord d'impact cognitif, détection du rubber-stamping, suivi du pattern drift et réversibilité humaine.
-- **Décisions d'Architecture (ARCHITECTURE-SPINE.md)** :
-  - `AD-12` : Journal d'audit immuable, télémétrie FinOps unifiée, coupe-circuit par étape/déclencheur et enrichissement W3C OpenTelemetry TraceContext.
-  - `AD-17` : Stratégie de test à 5 couches (couverture $\ge 90\%$, zéro mock SQLite, tests de contrat et red-team).
-  - `AD-19` : Monolithe modulaire, isolation hexagonale sans dépendance circulaire (`import-linter`), découplage API/Domaine et bus Outbox transactionnel.
-  - `AD-20` : Core agnostique de tout vocabulaire SDLC (`DEBT-ORCH-VOCAB-01`).
-  - `AD-21` : Abstraction cognitive des modèles (`InferenceTier`), niveaux d'effort (`InferenceEffort`) et modèle d'habilitations hiérarchique à 6 verbes avec garde `enforce_scope_mutation_guard`.
-  - `AD-23` : Observabilité 12-factor JSON unifiée sur `stdout` et corrélation distribuée via `trace_id`.
-  - `NFR-SEC-3` : Immuabilité absolue du journal d'audit via trigger PostgreSQL 18 rejetant tout `UPDATE` ou `DELETE`.
-  - `NFR-SEC-4` : Zéro secret en clair dans l'audit ou l'Outbox (`DEC-SEC-01`, `CanaryLeakAuditReport`).
-- **Principes Ergonomiques Direction C** :
-  - `Principe M.2` : Banc de test à chaud tracé sous `ADMIN_CONNECTION_TEST` isolé des runs de production.
-  - `Principe M.3` : Télémétrie multi-métriques des services MCP (`_meta.usage` / `X-Orcia-Usage`), validateur `RemoteUsageSanitizer` et coupe-circuit isolé par connecteur.
-  - `Principe C` : Gabarit unifié des écrans métiers, masquage des compteurs à vide (`total == 0`) et zéro jargon interne dans l'interface.
+- **Functional Requirements (PRD v2.0)**:
+  - `FR-25`: Traceability and immutable audit log of every action, step, Gate, and administrator test.
+  - `FR-26`: Consolidated FinOps accounting, internal and external cost attribution, budget circuit breakers, and anti-loop guards.
+  - `FR-27`: Cognitive impact dashboard, rubber-stamping detection, pattern drift tracking, and human reversibility.
+- **Architecture Decisions (ARCHITECTURE-SPINE.md)**:
+  - `AD-12`: Immutable audit log, unified FinOps telemetry, per-step/per-trigger circuit breaker, and W3C OpenTelemetry TraceContext enrichment.
+  - `AD-17`: 5-layer testing strategy ($\ge 90\%$ coverage, zero SQLite mocks, contract and red-team tests).
+  - `AD-19`: Modular monolith, acyclic hexagonal isolation (`import-linter`), API/Domain decoupling, and transactional Outbox bus.
+  - `AD-20`: Core agnostic of any SDLC vocabulary (`DEBT-ORCH-VOCAB-01`).
+  - `AD-21`: Cognitive model abstraction (`InferenceTier`), effort levels (`InferenceEffort`), and 6-verb hierarchical authorization model with `enforce_scope_mutation_guard`.
+  - `AD-23`: Unified 12-factor JSON observability on `stdout` and distributed correlation via `trace_id`.
+  - `NFR-SEC-3`: Absolute immutability of the audit log via a PostgreSQL 18 trigger rejecting any `UPDATE` or `DELETE`.
+  - `NFR-SEC-4`: Zero plaintext secrets in the audit log or Outbox (`DEC-SEC-01`, `CanaryLeakAuditReport`).
+- **Direction C Ergonomic Principles**:
+  - `Principle M.2`: Live test bench traced under `ADMIN_CONNECTION_TEST`, isolated from production runs.
+  - `Principle M.3`: Multi-metric telemetry for MCP services (`_meta.usage` / `X-Orcia-Usage`), `RemoteUsageSanitizer` validator, and per-connector isolated circuit breaker.
+  - `Principle C`: Unified business screen template, hiding empty counters (`total == 0`) and zero internal jargon in the UI.
 
 ---
 
-## 2. Note de Réconciliation Technique `CAP-ACT-3`
+## 2. Technical Reconciliation Note `CAP-ACT-3`
 
-> **Historique et Constat du Codebase au 2026-11-08 (confirmé au 2026-11-16)** :
-> 1. Aucune migration Alembic n'a créé la table `audit_ledger`.
-> 2. Le dossier `packages/orcia-core/src/orcia_core/audit_finops/` ne contient que `errors.py` et `__init__.py`.
-> 3. L'écran `/finops` (`apps/web/src/routes/finops.tsx`) n'est qu'une coquille générique `ModuleWorkspaceView` exploitant un store local en mémoire volatile (`orcia.finops.overview.v1`).
-> 4. Le **Journal d'activité** (`/activity`, `CAP-065`), livré de manière ad-hoc le 2026-11-05, lit ses événements dans `platformSetupStore.auditEvents` alimenté par le snapshot d'accostage (`bootstrap_accostage.py`), sans registre persistant PostgreSQL.
+> **Codebase History & State as of 2026-11-08 (confirmed on 2026-11-16)**:
+> 1. No Alembic migration has created the `audit_ledger` table.
+> 2. The `packages/orcia-core/src/orcia_core/audit_finops/` directory only contains `errors.py` and `__init__.py`.
+> 3. The `/finops` screen (`apps/web/src/routes/finops.tsx`) is only a generic `ModuleWorkspaceView` shell using a volatile in-memory local store (`orcia.finops.overview.v1`).
+> 4. The **Activity Log** (`/activity`, `CAP-065`), delivered ad-hoc on 2026-11-05, reads its events from `platformSetupStore.auditEvents` fed by the onboarding snapshot (`bootstrap_accostage.py`), without a persistent PostgreSQL ledger.
 >
-> **Arbitrage de Rebasage et Alignement des Capacités** :
-> - **Story 6.1** remplace la source de `/activity` par `GET /api/v1/audit/ledger`. Le composant `@orcia/ui` `ActivityLogExplorerView` et ses filtres sont conservés à 100 % (zéro `data-testid` supprimé), et enrichis d'un tiroir d'inspection de la provenance et d'export scellé (`JSON`/`Markdown`).
-> - `capabilities.yaml` conserve `CAP-065` au statut `partial` jusqu'à la livraison de la Story 6.1, et `CAP-200` (`status: planned`) couvre l'ensemble des Stories 6.1 à 6.4.
+> **Rebasing & Capability Alignment Arbitration**:
+> - **Story 6.1** replaces the `/activity` data source with `GET /api/v1/audit/ledger`. The `@orcia/ui` `ActivityLogExplorerView` component and its filters are 100% preserved (zero `data-testid` removed), and enriched with a provenance inspection drawer and sealed export (`JSON`/`Markdown`).
+> - `capabilities.yaml` keeps `CAP-065` at `partial` status until Story 6.1 delivery, and `CAP-200` (`status: planned`) covers Stories 6.1 through 6.4.
 
 ---
 
-## 3. Décomposition des 4 Stories de l'Epic 6
+## 3. Breakdown of the 4 Stories of Epic 6
 
 ```mermaid
 flowchart TD
-    subgraph Epic6["Epic 6 : Gouvernance, Provenance & FinOps"]
-        S61["Story 6.1 : Registre de Provenance Auditable Immuable\n(audit_ledger, ADMIN_CONNECTION_TEST, Export JSON/MD)"]
-        S62["Story 6.2 : Comptabilité FinOps Complète & Coupe-Circuits\n(Setup + Run vs TTM, PAUSED_BUDGET_EXCEEDED, PAUSED_MAX_RETRIES)"]
-        S63["Story 6.3 : Tableau de Bord d'Impact Cognitif & Réversibilité\n(Cadrage Actif >= 40%, Rubber-Stamping < 5%, Pattern Drift 0%)"]
-        S64["Story 6.4 : Télémétrie MCP Distante & RemoteUsageSanitizer\n(Tokens, Euros, Unités métiers, Coupe-circuit isolé par connecteur)"]
+    subgraph Epic6["Epic 6: Governance, Provenance & FinOps"]
+        S61["Story 6.1: Immutable Auditable Provenance Ledger\n(audit_ledger, ADMIN_CONNECTION_TEST, JSON/MD Export)"]
+        S62["Story 6.2: Complete FinOps Accounting & Circuit Breakers\n(Setup + Run vs TTM, PAUSED_BUDGET_EXCEEDED, PAUSED_MAX_RETRIES)"]
+        S63["Story 6.3: Cognitive Impact & Reversibility Dashboard\n(Active Framing >= 40%, Rubber-Stamping < 5%, Pattern Drift 0%)"]
+        S64["Story 6.4: Remote MCP Telemetry & RemoteUsageSanitizer\n(Tokens, Euros, Business Units, Per-Connector Isolated Circuit Breaker)"]
 
         S61 --> S62
         S61 --> S63
@@ -79,125 +79,125 @@ flowchart TD
     end
 ```
 
-### 3.1 Story 6.1 — Registre de Provenance Auditable Immuable (`audit_ledger` Append-Only), Traçabilité des Tests à Chaud (`ADMIN_CONNECTION_TEST`) & Export de Conformité JSON/Markdown
+### 3.1 Story 6.1 — Immutable Auditable Provenance Ledger (`audit_ledger` Append-Only), Live Test Traceability (`ADMIN_CONNECTION_TEST`) & JSON/Markdown Compliance Export
 
-#### Objectif Métier
-Offrir aux auditeurs internes et ingénieurs SecOps (`Sophie UJ-6`, `Claire UJ-8`) la garantie mathématique et réglementaire qu'aucune action, qu'aucune ressource et qu'aucun test de connexion d'administrateur ne peut être altéré ou supprimé, tout en permettant d'exporter un dossier de preuve certifié pour chaque exécution.
+#### Business Objective
+Provide internal auditors and SecOps engineers (`Sophie UJ-6`, `Claire UJ-8`) with the mathematical and regulatory guarantee that no action, resource, or administrator connection test can be altered or deleted, while enabling export of a certified evidence dossier for every execution.
 
-#### Invariants & Règles Architecturales
-1. **Trigger PostgreSQL 18 d'Immuabilité Absolue** :
-   La table `audit_ledger` est protégée par un trigger `BEFORE UPDATE OR DELETE` levant une exception immédiate (`ERR_AUDIT_LEDGER_IMMUTABLE`). Aucune modification ni purge n'est possible, y compris par l'administrateur de base de données.
-2. **Consommation Asynchrone Idempotente via Outbox** :
-   Le domaine `audit_finops` consomme les événements de `domain_events_outbox` (`StepCompleted`, `GateEvaluated`, `ArtifactProduced`, `RunTerminated`, `SettingsChanged`, `AdminConnectionTested`). L'unicité de `source_event_id` garantit une écriture à zéro doublon (`ON CONFLICT (source_event_id) DO NOTHING`).
-3. **Traçabilité des Tests à Chaud (`ADMIN_CONNECTION_TEST`)** :
-   Lorsqu'un administrateur teste un connecteur ou un modèle IA depuis le banc de test (`Principe M.2`, `Story 19.3`), l'événement est journalisé avec `actor_type: ADMIN_CONNECTION_TEST`, `run_id: NULL` et `actor_id: user.id`. Il n'est jamais imputé au budget de production d'un Espace.
-4. **Scellement Cryptographique & Empreintes** :
-   Chaque entrée d'étape ou de Gate enregistre les condensats SHA-256 du contrat de workflow (`workflow_contract_sha256`), du pré-prompt système (`pre_prompt_sha256`), de l'état figé du run lock (`run_lock_sha256`), ainsi que les références CAS (`SeaweedFS`) des extraits injectés.
-5. **Dossier de Provenance & Export Scellé** :
-   L'endpoint `GET /api/v1/audit/ledger/{run_id}/export?format=json|md` assemble l'arbre chronologique complet du Run et atteste qu'aucune ressource absente de `run-lock.json` n'a été invoquée.
-
----
-
-### 3.2 Story 6.2 — Comptabilité FinOps Complète (Coût de Setup + Coût de Run vs TTM) & Coupe-Circuits Budgétaires / Anti-Boucles
-
-#### Objectif Métier
-Permettre aux directeurs de BU et responsables d'équipe (`Claire UJ-8`, `Marc UJ-5`) de mesurer en continu le retour sur investissement réel de chaque processus (*réduction de $\ge 25\%$ du coût complet* selon l'objectif `SM-1`) tout en éliminant structurellement tout risque d'emballement budgétaire via des coupe-circuits automatiques.
-
-#### Invariants & Règles Architecturales
-1. **Équation Économique Complète à 3 Composantes** :
-   $$\text{Coût Total d'Exécution} = \text{Amortissement Setup} + \text{Coût Run Consolidé} + \text{Temps Humain Valorisé}$$
-   - *Amortissement Setup* : $\frac{\text{Temps de conception du workflow} \times \text{Taux horaire standard}}{\text{Nombre prévisionnel d'exécutions}}$.
-   - *Coût Run Consolidé* : Tokens LLM internes vérifiés + Coûts externes déclarés MCP (en `numeric(12, 6)` USD convertis à l'affichage en `€`).
-   - *Temps Humain Valorisé* : Somme des durées actives passées sur les ancres humaines, revues de Gates et arbitrages.
-   - *Gain de TTM* : Différence temporelle entre le temps total écoulé du run et la baseline déclarée du processus manuel (`finops_workflow_baselines.manual_time_minutes`).
-2. **Coupe-Circuit Budgétaire Hiérarchique à 4 Niveaux (`AD-21`)** :
-   Avant chaque appel LLM coûteux et à chaque transition d'étape, le coupe-circuit vérifie le cumul des dépenses vis-à-vis du plafond du Run (`workflow_runs.budget_max_usd`) et des budgets de portée (`GLOBAL -> BU -> TEAM -> WORKSPACE`).
-   - Si le seuil d'avertissement ($80\%$) est franchi : émission d'un événement Outbox de notification.
-   - Si le plafond dur ($100\%$) est dépassé : suspension immédiate de l'étape en statut `PAUSED_BUDGET_EXCEEDED` et du Run en statut `PAUSED_BUDGET_EXCEEDED`.
-3. **Protection Anti-Boucle Infinie d'Agents** :
-   Le nombre de tentatives de correction par étape (escalades de routeur cognitif ou rejets successifs de Gate) est borné par `max_agent_retries` (défaut : `3`). Au-delà, l'étape et le Run basculent en `PAUSED_MAX_RETRIES`.
-4. **Protocole de Reprise & Extension Budgétaire (`Budget Override`)** :
-   La reprise d'un Run suspendu nécessite une action humaine explicite d'un responsable (`POST /api/v1/runs/{run_id}/budget-override`) précisant le montant de l'extension budgétaire et le motif. Cette action persiste une ligne dans `finops_budget_overrides`, émet `BudgetOverrideApproved` et réveille le workflow DBOS sans perte d'état.
+#### Architectural Invariants & Rules
+1. **PostgreSQL 18 Absolute Immutability Trigger**:
+   The `audit_ledger` table is protected by a `BEFORE UPDATE OR DELETE` trigger raising an immediate exception (`ERR_AUDIT_LEDGER_IMMUTABLE`). No modification or purge is possible, including by the database administrator.
+2. **Idempotent Asynchronous Consumption via Outbox**:
+   The `audit_finops` domain consumes events from `domain_events_outbox` (`StepCompleted`, `GateEvaluated`, `ArtifactProduced`, `RunTerminated`, `SettingsChanged`, `AdminConnectionTested`). Uniqueness of `source_event_id` guarantees zero-duplicate writes (`ON CONFLICT (source_event_id) DO NOTHING`).
+3. **Live Test Traceability (`ADMIN_CONNECTION_TEST`)**:
+   When an administrator tests a connector or AI model from the test bench (`Principle M.2`, `Story 19.3`), the event is logged with `actor_type: ADMIN_CONNECTION_TEST`, `run_id: NULL`, and `actor_id: user.id`. It is never charged to a Workspace production budget.
+4. **Cryptographic Sealing & Fingerprints**:
+   Each step or Gate entry records SHA-256 digests of the workflow contract (`workflow_contract_sha256`), system pre-prompt (`pre_prompt_sha256`), frozen run-lock state (`run_lock_sha256`), as well as CAS (`SeaweedFS`) references of injected excerpts.
+5. **Provenance Dossier & Sealed Export**:
+   The `GET /api/v1/audit/ledger/{run_id}/export?format=json|md` endpoint assembles the full chronological tree of the Run and attests that no resource absent from `run-lock.json` was invoked.
 
 ---
 
-### 3.3 Story 6.3 — Tableau de Bord Exécutif d'Impact Cognitif, Anti-Rubber-Stamping & Indice de Réversibilité Humaine
+### 3.2 Story 6.2 — Complete FinOps Accounting (Setup Cost + Run Cost vs TTM) & Budget / Anti-Loop Circuit Breakers
 
-#### Objectif Métier
-Empêcher que l'accélération par l'IA ne transforme les ingénieurs et experts en simples « tamponneurs passifs » (*rubber-stampers*) ou ne crée une dette technique cachée, en surveillant 3 contre-métriques objectives de maîtrise humaine et en fournissant des recommandations automatiques d'ajustement des politiques de validation.
+#### Business Objective
+Enable BU directors and team leads (`Claire UJ-8`, `Marc UJ-5`) to continuously measure the real return on investment of each process (*$\ge 25\%$ full-cost reduction* per objective `SM-1`) while structurally eliminating budget runaway risk via automatic circuit breakers.
 
-#### Les 3 Indicateurs de Maîtrise Humaine (`FR-27`)
-1. **Ratio de Cadrage Actif d'Expert (*Human-Led Think*, `SM-C2`)** :
-   $$\text{Ratio} = \frac{\text{Temps passé sur Ancrages Humains Obligatoires} + \text{Arbitrages} + \text{Challenges}}{\text{Temps Humain Total de l'Exécution}}$$
-   - *Cible d'excellence* : $\ge 40\%$.
-   - *Comportement* : Si le ratio descend sous $40\%$, alerte ambre indiquant un déséquilibre vers la relecture passive plutôt que le cadrage des intentions.
-2. **Taux de Validation Expéditive / Rubber-Stamping (`SM-C1`)** :
-   Pourcentage d'approbations humaines aux Gates avec l'indicateur `fast_approval_warning: true` (approbation d'un artefact $> 1000$ mots en moins de 15 secondes) ou sans consultation du *Briefing de Revue*.
-   - *Seuil de tolérance* : $< 5\%$.
-   - *Comportement* : Si le taux dépasse $5\%$, alerte rouge pour le Tech Lead et la direction de BU.
-3. **Indice de Dérive d'Architecture / Réversibilité Humaine (`SM-C3`)** :
-   Taux d'écarts structurels constatés par rapport aux décisions verrouillées dans `ARCHITECTURE-SPINE.md` ou aux règles d'Ontologie Niveau 1/2.
-   - *Cible absolue* : $0\%$ d'écart non couvert par une dérogation formelle signée (`workspace_exception_waivers`).
-
-#### Moteur de Recommandations d'Ajustement des Gates
-Lorsqu'un workflow affiche sur une période de 30 jours un taux de succès aux Gates Humaines $> 98\%$ avec un temps médian de revue inférieur au seuil minimal et `0` modification ou commentaire :
-- Le système émet une recommandation actionnable :
-  - *Option A* : Basculer la Gate de politique `mandatory_full` vers `risk_or_exception_based` ou `sampling` (20 % de tirage aléatoire) afin de réduire la fatigue humaine (*Gate Fatigue*).
-  - *Option B* : Renforcer les *Ancrages Humains Obligatoires* en amont du workflow si l'étape est critique.
+#### Architectural Invariants & Rules
+1. **Complete 3-Component Economic Equation**:
+   $$\text{Total Execution Cost} = \text{Setup Amortization} + \text{Consolidated Run Cost} + \text{Valued Human Time}$$
+   - *Setup Amortization*: $\frac{\text{Workflow design time} \times \text{Standard hourly rate}}{\text{Forecasted number of executions}}$.
+   - *Consolidated Run Cost*: Verified internal LLM tokens + Reported external MCP costs (in `numeric(12, 6)` USD converted to `€` on display).
+   - *Valued Human Time*: Sum of active durations spent on human anchors, Gate reviews, and arbitrations.
+   - *TTM Gain*: Time difference between total elapsed run time and the declared manual process baseline (`finops_workflow_baselines.manual_time_minutes`).
+2. **4-Level Hierarchical Budget Circuit Breaker (`AD-21`)**:
+   Before each costly LLM call and on each step transition, the circuit breaker checks cumulative spend against the Run cap (`workflow_runs.budget_max_usd`) and scope budgets (`GLOBAL -> BU -> TEAM -> WORKSPACE`).
+   - If the warning threshold ($80\%$) is crossed: emits a notification Outbox event.
+   - If the hard ceiling ($100\%$) is exceeded: immediate suspension of the step to `PAUSED_BUDGET_EXCEEDED` and of the Run to `PAUSED_BUDGET_EXCEEDED`.
+3. **Agent Infinite-Loop Protection**:
+   The number of correction attempts per step (cognitive router escalations or consecutive Gate rejections) is bounded by `max_agent_retries` (default: `3`). Beyond this, the step and the Run transition to `PAUSED_MAX_RETRIES`.
+4. **Resume & Budget Extension Protocol (`Budget Override`)**:
+   Resuming a paused Run requires an explicit human action by an authorized manager (`POST /api/v1/runs/{run_id}/budget-override`) specifying the budget extension amount and reason. This persists a row in `finops_budget_overrides`, emits `BudgetOverrideApproved`, and wakes the DBOS workflow without state loss.
 
 ---
 
-### 3.4 Story 6.4 — Télémétrie FinOps Multi-Métriques des Services MCP & Agents Distants (`_meta.usage` / `X-Orcia-Usage`), `RemoteUsageSanitizer`, Onglet `🌐 Services & Agents externes` & Coupe-Circuit Isolé par Connecteur (`AD-12`, Principe M.3)
+### 3.3 Story 6.3 — Executive Cognitive Impact Dashboard, Anti-Rubber-Stamping & Human Reversibility Index
 
-#### Objectif Métier
-Intégrer de façon transparente et hautement sécurisée les consommations issues de serveurs d'outils MCP tiers et d'agents distants (A2A), normaliser les différentes métriques de facturation sans confusion dans l'interface, et protéger le système contre toute donnée malveillante ou corrompue grâce au filtre `RemoteUsageSanitizer` et à un coupe-circuit étanche par connecteur.
+#### Business Objective
+Prevent AI acceleration from turning engineers and experts into passive "rubber-stampers" or creating hidden technical debt, by monitoring 3 objective human mastery counter-metrics and providing automated recommendations to adjust validation policies.
 
-#### Les 3 Formats de Métriques & Valorisation
-1. **Format A — Tokens LLM distants** : `input_tokens`, `output_tokens`, `model_name`.
-2. **Format B — Coût monétaire direct** : `cost_amount`, `currency` (`EUR`, `USD`).
-3. **Format C — Unités / Crédits métiers** : `unit_count`, `unit_name` (ex. `pages_ocr`, `recherches_web`, `credits_api`, `secondes_gpu`).
-4. **Trois Modes de Valorisation Configurables sur le Connecteur** :
-   - `NATIVE_TELEMETRY` (par défaut) : Exploite les métadonnées déclarées dans `CallToolResult._meta.usage`, le corps de réponse A2A ou l'en-tête `X-Orcia-Usage`.
-   - `FIXED_SCALE` (barème de référence) : Applique le barème configuré dans ORCIA (`coût fixe par appel` ou `coût fixe par unité`) en l'absence de coût direct retourné.
-   - `VOLUMETRIC_ONLY` : Trace uniquement les volumes d'appels et d'unités sans imputation monétaire.
+#### The 3 Human Mastery Indicators (`FR-27`)
+1. **Active Expert Framing Ratio (*Human-Led Think*, `SM-C2`)**:
+   $$\text{Ratio} = \frac{\text{Time spent on Mandatory Human Anchors} + \text{Arbitrations} + \text{Challenges}}{\text{Total Human Execution Time}}$$
+   - *Excellence target*: $\ge 40\%$.
+   - *Behavior*: If the ratio drops below $40\%$, an amber alert signals an imbalance toward passive review rather than intent framing.
+2. **Quick-Pass Approval / Rubber-Stamping Rate (`SM-C1`)**:
+   Percentage of human Gate approvals carrying the `fast_approval_warning: true` flag (approving an artifact $> 1000$ words in under 15 seconds) or without consulting the *Review Briefing*.
+   - *Tolerance threshold*: $< 5\%$.
+   - *Behavior*: If the rate exceeds $5\%$, a red alert is raised for the Tech Lead and BU leadership.
+3. **Architecture Drift / Human Reversibility Index (`SM-C3`)**:
+   Rate of structural deviations observed against locked decisions in `ARCHITECTURE-SPINE.md` or Level 1/2 Ontology rules.
+   - *Absolute target*: $0\%$ deviation not covered by a signed formal waiver (`workspace_exception_waivers`).
 
-#### Garde-Fou `RemoteUsageSanitizer` (Défense en Profondeur)
-Tout serveur MCP tiers étant considéré comme un composant d'infrastructure non fiable (`AD-19`) :
-- Rejet immédiat de toute valeur négative ($< 0$), `NaN` ou infinie (`Infinity`).
-- Plafond de sécurité par appel : **`max_reported_cost_per_call_eur`** (configurable, défaut : `5,00 €`). Si la valeur déclarée excède ce seuil, elle est automatiquement écrêtée à $5,00$ € et l'événement `RemoteUsageAnomalyCapped` est émis.
-- Conversion unifiée vers le pivot USD `NUMERIC(12, 6)` en base selon le taux de change de référence.
-
-#### Coupe-Circuit Isolé par Connecteur (`CIRCUIT_OPEN`, `AD-12`)
-Chaque connecteur dispose de ses propres plafonds (ex. `max 50 € / mois` ou `500 appels / jour`).
-- Si le connecteur dépasse son quota ou accumule des anomalies : seul son statut bascule à **`CIRCUIT_OPEN`** dans `ConnectorInvoker`.
-- **Isolation garantie** : L'ouverture du coupe-circuit d'un connecteur MCP externe ne bloque **en aucun cas** les modèles LLM internes de l'Espace ni les autres connecteurs.
+#### Gate Adjustment Recommendation Engine
+When a workflow exhibits a Human Gate pass rate $> 98\%$ over a 30-day window with a median review time below the minimum threshold and `0` modifications or comments:
+- The system emits an actionable recommendation:
+  - *Option A*: Switch the Gate from `mandatory_full` policy to `risk_or_exception_based` or `sampling` (20% random draw) to reduce *Gate Fatigue*.
+  - *Option B*: Strengthen upstream *Mandatory Human Anchors* in the workflow if the step is critical.
 
 ---
 
-## 4. Architecture Système, Contrats Hexagonaux & Décisions Winston (🏗️)
+### 3.4 Story 6.4 — Multi-Metric FinOps Telemetry for MCP Services & Remote Agents (`_meta.usage` / `X-Orcia-Usage`), `RemoteUsageSanitizer`, `🌐 External Services & Agents` Tab & Per-Connector Isolated Circuit Breaker (`AD-12`, Principle M.3)
 
-### 4.1 Frontières Acycliques `import-linter` (`AD-19`)
+#### Business Objective
+Seamlessly and securely integrate consumption from third-party MCP tool servers and remote agents (A2A), normalize distinct billing metrics without confusion in the UI, and protect the system against malicious or corrupted data via the `RemoteUsageSanitizer` filter and an isolated per-connector circuit breaker.
 
-Rappel des contrats formels définis dans `pyproject.toml` :
-- **Contract 1** : `orcia_api | orcia_worker` $\rightarrow$ `orcia_connectors` $\rightarrow$ `orcia_core`.
-- **Contract 2 (Hiérarchie interne `orcia_core`)** :
+#### The 3 Metric Formats & Valuation
+1. **Format A — Remote LLM Tokens**: `input_tokens`, `output_tokens`, `model_name`.
+2. **Format B — Direct Monetary Cost**: `cost_amount`, `currency` (`EUR`, `USD`).
+3. **Format C — Business Units / Credits**: `unit_count`, `unit_name` (e.g. `pages_ocr`, `recherches_web`, `credits_api`, `secondes_gpu`).
+4. **Three Configurable Valuation Modes on the Connector**:
+   - `NATIVE_TELEMETRY` (default): Uses metadata declared in `CallToolResult._meta.usage`, the A2A response body, or the `X-Orcia-Usage` header.
+   - `FIXED_SCALE` (reference rate scale): Applies the rate scale configured in ORCIA (`fixed cost per call` or `fixed cost per unit`) when no direct cost is returned.
+   - `VOLUMETRIC_ONLY`: Tracks only call and unit volumes without monetary attribution.
+
+#### `RemoteUsageSanitizer` Safeguard (Defense in Depth)
+Since any third-party MCP server is treated as an untrusted infrastructure component (`AD-19`):
+- Immediate rejection of any negative value ($< 0$), `NaN`, or infinity (`Infinity`).
+- Per-call safety cap: **`max_reported_cost_per_call_eur`** (configurable, default: `5.00 €`). If the declared value exceeds this threshold, it is automatically capped at $5.00$ € and the `RemoteUsageAnomalyCapped` event is emitted.
+- Unified conversion to the `NUMERIC(12, 6)` USD pivot in the database using the reference exchange rate.
+
+#### Per-Connector Isolated Circuit Breaker (`CIRCUIT_OPEN`, `AD-12`)
+Each connector has its own caps (e.g., `max 50 € / month` or `500 calls / day`).
+- If the connector exceeds its quota or accumulates anomalies: only its status transitions to **`CIRCUIT_OPEN`** in `ConnectorInvoker`.
+- **Guaranteed isolation**: Opening an external MCP connector's circuit breaker **never** blocks internal Space LLM models or other connectors.
+
+---
+
+## 4. System Architecture, Hexagonal Contracts & Winston Decisions (🏗️)
+
+### 4.1 Acyclic Boundaries `import-linter` (`AD-19`)
+
+Summary of formal contracts defined in `pyproject.toml`:
+- **Contract 1**: `orcia_api | orcia_worker` $\rightarrow$ `orcia_connectors` $\rightarrow$ `orcia_core`.
+- **Contract 2 (`orcia_core` internal hierarchy)**:
   ```
-  Couche 1 : bootstrap | orchestration | packs
-  Couche 2 : blackboard | ontology | rag | gates | audit_finops | workflows
-  Couche 3 : catalog
-  Couche 4 : permissions
-  Couche 5 : domain | ports | config | observability | storage
-  Couche 6 : kernel
+  Layer 1 : bootstrap | orchestration | packs
+  Layer 2 : blackboard | ontology | rag | gates | audit_finops | workflows
+  Layer 3 : catalog
+  Layer 4 : permissions
+  Layer 5 : domain | ports | config | observability | storage
+  Layer 6 : kernel
   ```
-- **Contract 3 (Noyau pur & zéro framework)** : Interdiction d'importer `fastapi`, `sqlalchemy`, `dramatiq`, `dbos`, `redis`, `litellm`, etc. dans `orcia_core.kernel`, `domain` et `ports`.
+- **Contract 3 (Pure core & zero framework)**: Forbidden to import `fastapi`, `sqlalchemy`, `dramatiq`, `dbos`, `redis`, `litellm`, etc. in `orcia_core.kernel`, `domain`, and `ports`.
 
-#### Contraintes d'Architecture Déduites :
-1. `audit_finops` (Couche 2) **ne doit jamais importer** `orchestration`, `bootstrap` ou `packs` (Couche 1), ni ses pairs de Couche 2 (`gates`, `blackboard`).
-2. `permissions` (Couche 4, où réside `ConnectorInvoker`) est **en dessous** de `audit_finops` : elle **ne doit jamais importer** `audit_finops`.
-3. **Conception de `packages/orcia-core/src/orcia_core/ports/finops_telemetry.py`** :
-   Pour permettre à `permissions` (`ConnectorInvoker`) d'invoquer le sanitizer et de vérifier les quotas sans importer `audit_finops`, toutes les interfaces et structures de données vivent dans `orcia_core.ports` (Couche 5).
+#### Derived Architectural Constraints:
+1. `audit_finops` (Layer 2) **must never import** `orchestration`, `bootstrap`, or `packs` (Layer 1), nor its Layer 2 peers (`gates`, `blackboard`).
+2. `permissions` (Layer 4, where `ConnectorInvoker` resides) sits **below** `audit_finops`: it **must never import** `audit_finops`.
+3. **Design of `packages/orcia-core/src/orcia_core/ports/finops_telemetry.py`**:
+   To allow `permissions` (`ConnectorInvoker`) to invoke the sanitizer and check quotas without importing `audit_finops`, all interfaces and data structures live in `orcia_core.ports` (Layer 5).
 
-### 4.2 Définition Formelle du Port `finops_telemetry.py`
+### 4.2 Formal Definition of the `finops_telemetry.py` Port
 
 ```python
 """Hexagonal telemetry, audit and finops ports (`AD-12`, `AD-19`, `Story 6.4`).
@@ -338,34 +338,34 @@ class AuditLedgerSinkPort(Protocol):
     async def record_entry(self, entry: FinopsCostLedgerEntry) -> str: ...
 ```
 
-### 4.3 Câblage au Composition Root (`apps/api` & `apps/worker`)
+### 4.3 Composition Root Wiring (`apps/api` & `apps/worker`)
 
-Conformément à `AD-19` (Règle 4 : Zéro singleton à l'import, assemblage unique au démarrage) :
-- Les implémentations concrètes résident dans `packages/orcia-core/src/orcia_core/audit_finops/` :
-  - `RemoteUsageSanitizer` implémente `RemoteUsageSanitizerPort`.
-  - `SqlConnectorQuotaGuardService` implémente `ConnectorQuotaGuardPort`.
-  - `SqlBudgetCircuitGuardService` implémente `BudgetCircuitGuardPort`.
-  - `SqlAuditLedgerService` implémente `AuditLedgerSinkPort`.
-- L'instanciation s'effectue dans `apps/api/src/orcia_api/lifespan.py` (`app.state.finops_sanitizer`, `app.state.audit_ledger_service`, etc.) et est distribuée via FastAPI `Depends()`.
-- Côté `apps/worker`, l'abonné Outbox (`apps/worker/src/orcia_worker/outbox_relay.py`) consomme les événements et invoque `SqlAuditLedgerService` via l'`AsyncSession` transactionnelle.
+In accordance with `AD-19` (Rule 4: Zero import-time singletons, single assembly at startup):
+- Concrete implementations live in `packages/orcia-core/src/orcia_core/audit_finops/`:
+  - `RemoteUsageSanitizer` implements `RemoteUsageSanitizerPort`.
+  - `SqlConnectorQuotaGuardService` implements `ConnectorQuotaGuardPort`.
+  - `SqlBudgetCircuitGuardService` implements `BudgetCircuitGuardPort`.
+  - `SqlAuditLedgerService` implements `AuditLedgerSinkPort`.
+- Instantiation occurs in `apps/api/src/orcia_api/lifespan.py` (`app.state.finops_sanitizer`, `app.state.audit_ledger_service`, etc.) and is injected via FastAPI `Depends()`.
+- On the `apps/worker` side, the Outbox subscriber (`apps/worker/src/orcia_worker/outbox_relay.py`) consumes events and invokes `SqlAuditLedgerService` via the transactional `AsyncSession`.
 
-### 4.4 Schéma Relationnel & Migrations Alembic Détaillées
+### 4.4 Relational Schema & Detailed Alembic Migrations
 
-#### Chaîne Linéaire depuis `head = 20261115_2359`
+#### Linear Chain from `head = 20261115_2359`
 
-1. **Migration 6.1 : `20261116_0601_story_6_1_audit_ledger_append_only.py`**
-   - Création de `audit_ledger` avec toutes ses colonnes `UUIDv7`, types `NUMERIC(12, 6)`, index et trigger immuable `prevent_audit_ledger_mutation`.
-   - Élargissement de la contrainte CHECK `domain_events_outbox_event_type_check` vers les 19 événements autorisés.
-2. **Migration 6.2 : `20261116_0602_story_6_2_finops_budgets_baselines_and_pauses.py`**
-   - Élargissement de `workflow_runs.status` avec `'PAUSED_MAX_RETRIES'`.
-   - Élargissement de `step_executions.status` (`ck_step_executions_status`) avec `'PAUSED_BUDGET_EXCEEDED'` et `'PAUSED_MAX_RETRIES'`.
-   - Création de `finops_scope_budgets`, `finops_workflow_baselines`, `finops_budget_overrides`.
-3. **Migration 6.4 : `20261116_0604_story_6_4_remote_connector_quotas_and_telemetry.py`**
-   - Création de `finops_connector_quotas` avec gestion des plafonds, modes de valorisation et états de coupe-circuit.
+1. **Migration 6.1: `20261116_0601_story_6_1_audit_ledger_append_only.py`**
+   - Creation of `audit_ledger` with all `UUIDv7` columns, `NUMERIC(12, 6)` types, indexes, and immutable trigger `prevent_audit_ledger_mutation`.
+   - Expansion of the `domain_events_outbox_event_type_check` CHECK constraint to the 19 allowed events.
+2. **Migration 6.2: `20261116_0602_story_6_2_finops_budgets_baselines_and_pauses.py`**
+   - Expansion of `workflow_runs.status` with `'PAUSED_MAX_RETRIES'`.
+   - Expansion of `step_executions.status` (`ck_step_executions_status`) with `'PAUSED_BUDGET_EXCEEDED'` and `'PAUSED_MAX_RETRIES'`.
+   - Creation of `finops_scope_budgets`, `finops_workflow_baselines`, `finops_budget_overrides`.
+3. **Migration 6.4: `20261116_0604_story_6_4_remote_connector_quotas_and_telemetry.py`**
+   - Creation of `finops_connector_quotas` with ceiling management, valuation modes, and circuit-breaker states.
 
-#### Script de Remise à Zéro Jour 0 (`infra/scripts/maintenance/09_reset_db_first_boot.py`)
-- `audit_ledger` est **déjà sanctuarisé** dans `PROTECTED_TABLES` (ligne 42).
-- Les 4 tables mutables créées par l'Epic 6 sont ajoutées en tête du tuple `ORDERED_MUTABLE_TABLES_TO_CLEAR` :
+#### Day-0 Reset Script (`infra/scripts/maintenance/09_reset_db_first_boot.py`)
+- `audit_ledger` is **already protected** in `PROTECTED_TABLES` (line 42).
+- The 4 mutable tables created by Epic 6 are added at the head of the `ORDERED_MUTABLE_TABLES_TO_CLEAR` tuple:
   ```python
   ORDERED_MUTABLE_TABLES_TO_CLEAR: tuple[str, ...] = (
       "finops_budget_overrides",
@@ -379,140 +379,140 @@ Conformément à `AD-19` (Règle 4 : Zéro singleton à l'import, assemblage uni
 
 ---
 
-## 5. Design d'Expérience Utilisateur & Direction C Sally (🎨)
+## 5. User Experience Design & Sally Direction C (🎨)
 
-### 5.1 Réconciliation `/activity` (`CAP-065`) vs `/finops` (`CAP-200`)
+### 5.1 Reconciliation `/activity` (`CAP-065`) vs `/finops` (`CAP-200`)
 
 ```mermaid
 sequenceDiagram
     autonumber
-    actor Sophie as Sophie (SecOps / Auditeur)
+    actor Sophie as Sophie (SecOps / Auditor)
     participant UI as apps/web (/activity)
     participant API as apps/api (/api/v1/audit/ledger)
     participant DB as PostgreSQL 18 (audit_ledger)
 
-    Note over UI: Maintien strict de 100% des data-testid existants
-    Sophie->>UI: Ouvre le Journal d'activité (/activity)
+    Note over UI: Strict preservation of 100% of existing data-testid attributes
+    Sophie->>UI: Opens Activity Log (/activity)
     UI->>API: GET /api/v1/audit/ledger?scope_path=...&time_window=7D
     API->>DB: SELECT * FROM audit_ledger ORDER BY created_at DESC
-    DB-->>API: Rows paginées
-    API-->>UI: 200 OK (Envelope paginée RFC 9457)
-    UI-->>Sophie: Affichage ActivityLogExplorerView
+    DB-->>API: Paginated rows
+    API-->>UI: 200 OK (Paginated RFC 9457 envelope)
+    UI-->>Sophie: Renders ActivityLogExplorerView
 
-    Sophie->>UI: Clic sur « Inspecter la provenance » (Run #123)
+    Sophie->>UI: Clicks "Inspect provenance" (Run #123)
     UI->>API: GET /api/v1/audit/ledger/run-123/export?format=json
     API->>DB: SELECT * FROM audit_ledger WHERE run_id = 'run-123'
-    DB-->>API: Événements, SHA-256, Acteurs
-    API-->>UI: 200 OK (Dossier certifié de provenance)
-    UI-->>Sophie: Affichage arbre de provenance + Téléchargement .json/.md
+    DB-->>API: Events, SHA-256, Actors
+    API-->>UI: 200 OK (Certified provenance dossier)
+    UI-->>Sophie: Displays provenance tree + .json/.md download
 ```
 
-### 5.2 Écran `📊 FinOps` (`/finops`) — Direction C Standard
+### 5.2 `📊 FinOps` Screen (`/finops`) — Direction C Standard
 
-#### Grille en 3 Niveaux Direction C :
-1. **En-tête Sobre & Contextualisé** :
-   - Titre : `📊 FinOps & Gouvernance Économique`
-   - Sous-titre (1 phrase) : *« Pilotez l'équation économique de vos processus, suivez la consommation des modèles et connecteurs distants, et maîtrisez la réversibilité humaine. »*
-   - Bouton `ContextualInfoTriggerButton` : `<ContextualInfoTriggerButton sectionId="finops-overview" />` (`ⓘ`).
-   - Sélecteur de portée en 3 pilules : `📍 Cet Espace` | `👥 Cette Équipe / BU` | `🌐 Plateforme entière`.
-   - Bouton primaire : `+ Configurer un plafond` ouvrant une modale `OrciaDialog`.
-2. **État Vide Jour 0 (`total == 0` après `pnpm db:reset`)** :
-   - Conformément au `Principe C`, les compteurs `0/0/0/0` et les graphiques sont **masqués**.
-   - Affichage d'une carte blanche épurée en une phrase : *« Aucune consommation n'a encore été enregistrée sur ce périmètre. Les coûts et métriques apparaîtront dès la première exécution d'un processus ou du banc de test. »*
-3. **Quatre Compteurs KPI Sobres (dès que `total >= 1`)** :
-   - **Carte 1 — `COÛT CONSOLIDÉ (€)`** :
-     - Grand chiffre : ex. `142,50 €`
-     - Sous-ligne bicolore sobre : `124,10 € interne vérifié` · `18,40 € déclaré (MCP)`
-   - **Carte 2 — `TOKENS LLM (INTERNES & DISTANTS)`** :
-     - Grand chiffre : ex. `3,42 M`
-     - Sous-ligne : `3,10 M modèles internes` · `320 k agents distants`
-   - **Carte 3 — `APPELS & UNITÉS EXTERNES (MCP)`** :
-     - Grand chiffre : ex. `1 840 appels`
-     - Sous-ligne : `450 pages OCR` · `120 requêtes API` · `0 choux mélangés`
-   - **Carte 4 — `ÉCONOMIES CACHE & COUPE-CIRCUITS`** :
-     - Grand chiffre : ex. `38,20 € économisés`
-     - Badge d'état : `🟢 0 coupe-circuit actif` (ou `🟠 1 connecteur suspendu`)
+#### 3-Level Direction C Grid:
+1. **Sober & Contextualized Header**:
+   - Title: `📊 FinOps & Economic Governance`
+   - Subtitle (1 sentence): *"Steer the economic equation of your processes, track model and remote connector consumption, and master human reversibility."*
+   - `ContextualInfoTriggerButton`: `<ContextualInfoTriggerButton sectionId="finops-overview" />` (`ⓘ`).
+   - 3-pill scope selector: `📍 This Space` | `👥 This Team / BU` | `🌐 Entire Platform`.
+   - Primary button: `+ Configure a ceiling` opening an `OrciaDialog` modal.
+2. **Day-0 Empty State (`total == 0` after `pnpm db:reset`)**:
+   - Per `Principle C`, `0/0/0/0` counters and charts are **hidden**.
+   - Clean single-sentence white card: *"No consumption has been recorded on this scope yet. Costs and metrics will appear upon the first execution of a process or the test bench."*
+3. **Four Sober KPI Counters (as soon as `total >= 1`)**:
+   - **Card 1 — `CONSOLIDATED COST (€)`**:
+     - Large figure: e.g. `142.50 €`
+     - Sober two-tone subline: `124.10 € verified internal` · `18.40 € reported (MCP)`
+   - **Card 2 — `LLM TOKENS (INTERNAL & REMOTE)`**:
+     - Large figure: e.g. `3.42 M`
+     - Subline: `3.10 M internal models` · `320 k remote agents`
+   - **Card 3 — `EXTERNAL CALLS & UNITS (MCP)`**:
+     - Large figure: e.g. `1,840 calls`
+     - Subline: `450 OCR pages` · `120 API queries` · `0 mixed units`
+   - **Card 4 — `CACHE SAVINGS & CIRCUIT BREAKERS`**:
+     - Large figure: e.g. `38.20 € saved`
+     - Status badge: `🟢 0 active circuit breakers` (or `🟠 1 suspended connector`)
 
-#### Les 4 Onglets `OrciaTabBar` (`@radix-ui/react-tabs`)
-- **Onglet 1 : `Vue d'ensemble & Processus`** :
-  - Tableau ventilant chaque processus : *Nom du workflow*, *Exécutions*, *Coût de Setup amorti*, *Coût de Run consolidé*, *Temps humain valorisé*, *Écart de TTM vs Baseline* (ex. `-68 % de délai`), *Statut*.
-  - Section prioritaire des **Exécutions en pause** (`PAUSED_BUDGET_EXCEEDED`, `PAUSED_MAX_RETRIES`) dotée du bouton direct **`Accorder une rallonge budgétaire →`**.
-- **Onglet 2 : `Par Modèle & Niveau d'effort`** :
-  - Tableau croisé des dépenses par Tier cognitif (`simple`, `medium`, `complex`, `auto`) et Effort (`fast`, `balanced`, `deep`).
-  - Taux d'escalade en mode `auto` et volume de cache Redis économisé.
-- **Onglet 3 : `🌐 Services & Agents externes`** :
-  - Tableau exhaustif des serveurs MCP et agents A2A :
-    - Colonnes : *Service / Agent*, *Type*, *Volume d'appels*, *Métrique native consommée*, *Mode de valorisation*, *Coût consolidé (€)*, *Statut coupe-circuit* (`🟢 Opérationnel` / `🔴 Suspendu`), *Action (`↻ Réarmer`)*.
-- **Onglet 4 : `Maîtrise humaine & Qualité`** :
-  - Visualisation des **3 contre-métriques de gouvernance** :
-    - Jauge 1 : *Ratio Cadrage Actif* (Jauge verte si $\ge 40\%$, ambre si $< 40\%$).
-    - Jauge 2 : *Taux de Validation Expéditive / Rubber-Stamping* (Verte si $< 5\%$, rouge si $\ge 5\%$).
-    - Jauge 3 : *Indice de Dérive d'Architecture* (Verte si $0\%$, ambre si écart non acquitté).
-  - Encadré de **Recommandations d'ajustement des Gates** proposant en 1 clic de basculer une Gate en échantillonnage ou d'ajouter une ancre obligatoire.
+#### The 4 `OrciaTabBar` Tabs (`@radix-ui/react-tabs`)
+- **Tab 1: `Overview & Processes`**:
+  - Table breaking down each process: *Workflow Name*, *Executions*, *Amortized Setup Cost*, *Consolidated Run Cost*, *Valued Human Time*, *TTM Delta vs Baseline* (e.g. `-68% lead time`), *Status*.
+  - Priority section for **Paused Runs** (`PAUSED_BUDGET_EXCEEDED`, `PAUSED_MAX_RETRIES`) featuring the direct **`Grant budget extension →`** button.
+- **Tab 2: `By Model & Effort Level`**:
+  - Cross-tabulation of spend by Cognitive Tier (`simple`, `medium`, `complex`, `auto`) and Effort (`fast`, `balanced`, `deep`).
+  - Escalation rate in `auto` mode and Redis cache volume saved.
+- **Tab 3: `🌐 External Services & Agents`**:
+  - Exhaustive table of MCP servers and A2A agents:
+    - Columns: *Service / Agent*, *Type*, *Call Volume*, *Native Metric Consumed*, *Valuation Mode*, *Consolidated Cost (€)*, *Circuit-Breaker Status* (`🟢 Operational` / `🔴 Suspended`), *Action (`↻ Reset`)*.
+- **Tab 4: `Human Mastery & Quality`**:
+  - Visualization of the **3 governance counter-metrics**:
+    - Gauge 1: *Active Framing Ratio* (Green gauge if $\ge 40\%$, amber if $< 40\%$).
+    - Gauge 2: *Quick-Pass Approval / Rubber-Stamping Rate* (Green if $< 5\%$, red if $\ge 5\%$).
+    - Gauge 3: *Architecture Drift Index* (Green if $0\%$, amber if unacknowledged deviation).
+  - **Gate Adjustment Recommendations** box offering 1-click switching of a Gate to sampling or adding a mandatory anchor.
 
-### 5.3 Glossaire Strict Anti-Jargon FR/EN
+### 5.3 Strict Anti-Jargon FR/EN Glossary
 
-| Code / Concept Interne | Libellé Métier Français (`fr.ts`) | Libellé Métier Anglais (`en.ts`) | Règle d'usage |
+| Internal Code / Concept | French Business Label (`fr.ts`) | English Business Label (`en.ts`) | Usage Rule |
 | :--- | :--- | :--- | :--- |
-| `Rubber-Stamping` | Validations expéditives | Quick-pass approvals | Interdiction absolue du terme anglais dans l'UI FR. |
-| `Pattern Drift` | Écarts d'architecture | Architecture deviations | Jamais de terme brut dans les rapports ou badges. |
-| `Human-Led Think` | Cadrage actif d'expert | Active expert framing | Libellé clair pour les décideurs métiers. |
-| `CIRCUIT_OPEN` | Connecteur suspendu | Connector suspended | Badge ambre/rouge compréhensible. |
-| `PAUSED_BUDGET_EXCEEDED` | En pause · Plafond atteint | Paused · Budget exceeded | Statut explicite sur l'exécution. |
-| `PAUSED_MAX_RETRIES` | En pause · Tentatives max atteintes | Paused · Max retries reached | Diagnostic immédiat de l'arrêt. |
-| `ADMIN_CONNECTION_TEST` | Test de connexion administrateur | Administrator connection test | Badge d'acteur dans l'audit. |
-| `_meta.usage` | Télémétrie déclarée par le service | Service-reported telemetry | Évite le jargon de protocole JSON-RPC. |
-| `audit_ledger` | Registre de provenance | Provenance ledger | Titre noble et réglementaire. |
-| `INTERNAL_VERIFIED` | Coût interne vérifié | Verified internal cost | Clarté comptable absolue. |
-| `EXTERNAL_REPORTED` | Coût externe déclaré | Reported external cost | Clarté comptable absolue. |
-| `FIXED_SCALE` | Barème de référence | Reference rate scale | Règle de valorisation transparente. |
+| `Rubber-Stamping` | `Validations expéditives` | Quick-pass approvals | Strict ban on the English term in the FR UI. |
+| `Pattern Drift` | `Écarts d'architecture` | Architecture deviations | Never show raw terms in reports or badges. |
+| `Human-Led Think` | `Cadrage actif d'expert` | Active expert framing | Clear label for business decision-makers. |
+| `CIRCUIT_OPEN` | `Connecteur suspendu` | Connector suspended | Understandable amber/red badge. |
+| `PAUSED_BUDGET_EXCEEDED` | `En pause · Plafond atteint` | Paused · Budget exceeded | Explicit status on the execution. |
+| `PAUSED_MAX_RETRIES` | `En pause · Tentatives max atteintes` | Paused · Max retries reached | Immediate diagnosis of the halt. |
+| `ADMIN_CONNECTION_TEST` | `Test de connexion administrateur` | Administrator connection test | Actor badge in the audit log. |
+| `_meta.usage` | `Télémétrie déclarée par le service` | Service-reported telemetry | Avoids JSON-RPC protocol jargon. |
+| `audit_ledger` | `Registre de provenance` | Provenance ledger | Authoritative, regulatory-grade title. |
+| `INTERNAL_VERIFIED` | `Coût interne vérifié` | Verified internal cost | Absolute accounting clarity. |
+| `EXTERNAL_REPORTED` | `Coût externe déclaré` | Reported external cost | Absolute accounting clarity. |
+| `FIXED_SCALE` | `Barème de référence` | Reference rate scale | Transparent valuation rule. |
 
 ---
 
-## 6. Contrats d'Interface API & Schémas
+## 6. API Interface Contracts & Schemas
 
-### 6.1 Spécification OpenAPI / Pydantic (`apps/api/src/orcia_api/schemas/`)
+### 6.1 OpenAPI / Pydantic Specification (`apps/api/src/orcia_api/schemas/`)
 
-#### 1. Schémas `audit.py`
-- `AuditLedgerEntryResponse` :
+#### 1. `audit.py` Schemas
+- `AuditLedgerEntryResponse`:
   `id: UUID`, `timestamp: datetime`, `actor_type: str`, `actor_name: str`, `actor_email: str | None`, `event_type: str`, `event_type_label: str`, `summary: str`, `scope_path: str`, `cost_usd: float`, `cost_source: str`, `model_id: str | None`, `latency_ms: int`, `trace_id: str`, `has_cas_artifacts: bool`.
-- `AuditProvenanceExportResponse` :
+- `AuditProvenanceExportResponse`:
   `run_id: UUID`, `workflow_title: str`, `exported_at: datetime`, `run_lock_sha256: str`, `pre_prompt_sha256: str`, `workflow_contract_sha256: str`, `compliance_status: "VERIFIED_COMPLIANT" | "DEVIATION_DETECTED"`, `steps: list[AuditStepProvenanceItem]`, `actors_involved: list[str]`, `markdown_attestation: str`.
 
-#### 2. Schémas `finops.py`
-- `FinopsOverviewResponse` :
+#### 2. `finops.py` Schemas
+- `FinopsOverviewResponse`:
   `total_cost_usd: float`, `total_cost_eur: float`, `verified_internal_cost_eur: float`, `reported_external_cost_eur: float`, `total_llm_tokens: int`, `internal_tokens: int`, `remote_tokens: int`, `total_external_calls: int`, `external_units_breakdown: dict[str, float]`, `cache_savings_eur: float`, `active_circuit_breakers_count: int`, `paused_runs_count: int`.
-- `FinopsProcessItemResponse` :
+- `FinopsProcessItemResponse`:
   `workflow_id: UUID`, `workflow_title: str`, `runs_count: int`, `amortized_setup_cost_eur: float`, `run_cost_eur: float`, `human_time_cost_eur: float`, `baseline_manual_cost_eur: float`, `ttm_reduction_pct: float`, `active_budget_override: bool`.
-- `FinopsConnectorTelemetryItemResponse` :
+- `FinopsConnectorTelemetryItemResponse`:
   `connector_id: UUID`, `connector_name: str`, `connector_type: str`, `total_calls: int`, `native_metric_consumed: str`, `valuation_mode: str`, `consolidated_cost_eur: float`, `quota_limit_eur: float`, `quota_used_pct: float`, `circuit_state: str`.
-- `FinopsCognitiveGovernanceResponse` :
+- `FinopsCognitiveGovernanceResponse`:
   `active_framing_ratio: float`, `active_framing_alert: bool`, `rubber_stamping_rate: float`, `rubber_stamping_alert: bool`, `pattern_drift_index: float`, `pattern_drift_alert: bool`, `recommendations: list[GateAdjustmentRecommendation]`.
-- `FinopsBudgetOverrideRequest` :
+- `FinopsBudgetOverrideRequest`:
   `override_amount_usd: float`, `reason: str`.
 
 ---
 
-## 7. Matrice des Tests à 5 Couches `AD-17`
+## 7. `AD-17` 5-Layer Test Matrix
 
-| Couche `AD-17` | Nature du Contrôle | Fichiers de Tests Dédiés | Invariants Testés & Critères de Succès |
+| `AD-17` Layer | Check Type | Dedicated Test Files | Tested Invariants & Success Criteria |
 | :--- | :--- | :--- | :--- |
-| **Couche 1a** | Unitaires Python (`pytest` + `hypothesis`) | `tests/unit/test_story_6_1_audit_ledger_sink_and_immutability.py`<br>`tests/unit/test_story_6_2_finops_budget_guards_and_pauses.py`<br>`tests/unit/test_story_6_3_cognitive_governance_and_drift.py`<br>`tests/unit/test_story_6_4_remote_usage_sanitizer_and_quotas.py` | - Idempotence Outbox par `source_event_id`.<br>- Formules de coûts complets et calcul de TTM.<br>- Propriétés `hypothesis` sur `RemoteUsageSanitizer` (négatifs, `NaN`, overflow, conversion devise).<br>- Suspension `PAUSED_BUDGET_EXCEEDED` et `PAUSED_MAX_RETRIES`.<br>- Couverture $\ge 90\%$. |
-| **Couche 1b** | Unitaires TypeScript (`Vitest`) | `apps/web/src/__tests__/story-6-1-activity-provenance-export-and-f5.test.tsx`<br>`apps/web/src/__tests__/story-6-2-finops-dashboard-kpis-and-modals.test.tsx`<br>`apps/web/src/__tests__/story-6-4-finops-connector-quotas-and-circuit.test.tsx` | - Masquage des 4 KPIs à vide (`total == 0`).<br>- Survie au F5 (`unmount()` + `render()`).<br>- Vérification stricte `zero-dead-buttons-and-silent-catches-audit.test.tsx`.<br>- Zéro couleur hexadécimale en dur hors `tokens.css`. |
-| **Couche 2** | Intégration Verticale (`testcontainers` PG18) | `tests/integration/api/test_story_6_1_audit_ledger_postgres18.py`<br>`tests/integration/api/test_story_6_2_finops_budgets_and_overrides_postgres18.py`<br>`tests/integration/api/test_story_6_4_connector_telemetry_postgres18.py` | - Tentative d'`UPDATE` ou `DELETE` sur `audit_ledger` levant `ERR_AUDIT_LEDGER_IMMUTABLE`.<br>- Câblage réel `AsyncClient` $\rightarrow$ `SELECT` en base sur PostgreSQL 18.<br>- Reprise de workflow suspendu après appel `/budget-override`. |
-| **Couche 3** | Contrats OpenAPI & Architecture | `openapi-typescript` 0-diff<br>`lint-imports` (`pyproject.toml`)<br>`lint_spine.py` | - Zéro divergence sur le schéma OpenAPI 3.1.<br>- 5 contrats `import-linter` validés (`0` violation).<br>- Respect absolu des 19 ADs de `ARCHITECTURE-SPINE.md`. |
-| **Couche 4** | Evals IA Déterministes | `tests/evals/test_story_6_2_cognitive_escalation_finops.py` | - Validation à 0 $ des scénarios d'imputation de coûts lors des escalades cognitives automatiques. |
-| **Sécurité** | Red-Team & Fuite | `tests/security/test_story_6_1_canary_leak_and_scope_guard.py` | - Rejet `HTTP 403 ERR_OBSERVER_MODE_READ_ONLY` par `enforce_scope_mutation_guard`.<br>- Absence totale de fuite du secret canari (`test_canary_secret_absence`). |
-| **Couche 5** | E2E Playwright Bi-Serveur | `apps/web/e2e/12-finops-and-audit-provenance.spec.ts` | - Parcours complet : lancement d'étape $\rightarrow$ enregistrement audit $\rightarrow$ consultation FinOps $\rightarrow$ suspension $\rightarrow$ rallonge budgétaire $\rightarrow$ export Markdown. |
+| **Layer 1a** | Python Unit (`pytest` + `hypothesis`) | `tests/unit/test_story_6_1_audit_ledger_sink_and_immutability.py`<br>`tests/unit/test_story_6_2_finops_budget_guards_and_pauses.py`<br>`tests/unit/test_story_6_3_cognitive_governance_and_drift.py`<br>`tests/unit/test_story_6_4_remote_usage_sanitizer_and_quotas.py` | - Outbox idempotency by `source_event_id`.<br>- Full cost formulas and TTM calculation.<br>- `hypothesis` properties on `RemoteUsageSanitizer` (negatives, `NaN`, overflow, currency conversion).<br>- `PAUSED_BUDGET_EXCEEDED` and `PAUSED_MAX_RETRIES` suspension.<br>- Coverage $\ge 90\%$. |
+| **Layer 1b** | TypeScript Unit (`Vitest`) | `apps/web/src/__tests__/story-6-1-activity-provenance-export-and-f5.test.tsx`<br>`apps/web/src/__tests__/story-6-2-finops-dashboard-kpis-and-modals.test.tsx`<br>`apps/web/src/__tests__/story-6-4-finops-connector-quotas-and-circuit.test.tsx` | - Hiding of the 4 KPIs when empty (`total == 0`).<br>- F5 reload survival (`unmount()` + `render()`).<br>- Strict `zero-dead-buttons-and-silent-catches-audit.test.tsx` check.<br>- Zero hardcoded hex colors outside `tokens.css`. |
+| **Layer 2** | Vertical Integration (`testcontainers` PG18) | `tests/integration/api/test_story_6_1_audit_ledger_postgres18.py`<br>`tests/integration/api/test_story_6_2_finops_budgets_and_overrides_postgres18.py`<br>`tests/integration/api/test_story_6_4_connector_telemetry_postgres18.py` | - Attempted `UPDATE` or `DELETE` on `audit_ledger` raising `ERR_AUDIT_LEDGER_IMMUTABLE`.<br>- Real `AsyncClient` $\rightarrow$ DB `SELECT` wiring on PostgreSQL 18.<br>- Resumption of paused workflow after `/budget-override` call. |
+| **Layer 3** | OpenAPI & Architecture Contracts | `openapi-typescript` 0-diff<br>`lint-imports` (`pyproject.toml`)<br>`lint_spine.py` | - Zero divergence on OpenAPI 3.1 schema.<br>- 5 `import-linter` contracts validated (`0` violations).<br>- Strict compliance with all 19 ADs in `ARCHITECTURE-SPINE.md`. |
+| **Layer 4** | Deterministic AI Evals | `tests/evals/test_story_6_2_cognitive_escalation_finops.py` | - $0 validation of cost attribution scenarios during automatic cognitive escalations. |
+| **Security** | Red-Team & Leak | `tests/security/test_story_6_1_canary_leak_and_scope_guard.py` | - `HTTP 403 ERR_OBSERVER_MODE_READ_ONLY` rejection by `enforce_scope_mutation_guard`.<br>- Zero canary secret leakage (`test_canary_secret_absence`). |
+| **Layer 5** | Dual-Server Playwright E2E | `apps/web/e2e/12-finops-and-audit-provenance.spec.ts` | - End-to-end journey: step launch $\rightarrow$ audit recording $\rightarrow$ FinOps inspection $\rightarrow$ pause $\rightarrow$ budget extension $\rightarrow$ Markdown export. |
 
 ---
 
-## 8. Conclusion & Prochaines Étapes (Lancement Phase 2)
+## 8. Conclusion & Next Steps (Phase 2 Launch)
 
-Le présent document d'analyse préalable, conjointement élaboré par **Winston 🏗️** et **Sally 🎨**, verrouille l'intégralité des contraintes système, des contrats d'interface, des schémas relationnels et des exigences d'ergonomie Direction C de l'Epic 6.
+This pre-analysis document, jointly authored by **Winston 🏗️** and **Sally 🎨**, locks all system constraints, interface contracts, relational schemas, and Direction C ergonomics requirements for Epic 6.
 
-La **Phase 2 (Rédaction des Spécifications de Stories)** a généré les 4 spécifications officielles prêtes pour le développement :
-- `spec-6-1-registre-de-provenance-auditable-immuable-audit_ledger-appen.md` : Registre immuable, tests à chaud `ADMIN_CONNECTION_TEST`, export de provenance et refonte de `/activity`.
-- `spec-6-2-comptabilité-finops-complète-coût-de-setup-coût-de-run-vs-tt.md` : Comptabilité FinOps, amortissement Setup/Run vs TTM, suspension de run et budget override.
-- `spec-6-3-tableau-de-bord-exécutif-d-impact-cognitif-anti-rubber-stamp.md` : Les 3 contre-métriques, alertes et moteur de recommandation de Gates.
-- `spec-6-4-télémétrie-finops-multi-métriques-mcp-agents-distants-remoteu.md` : Validateur `RemoteUsageSanitizer`, télémétrie multi-métriques et coupe-circuit isolé par connecteur.
+**Phase 2 (Story Specification Authoring)** has generated the 4 official specifications ready for development:
+- `spec-6-1-registre-de-provenance-auditable-immuable-audit_ledger-appen.md`: Immutable ledger, `ADMIN_CONNECTION_TEST` live tests, provenance export, and `/activity` overhaul.
+- `spec-6-2-comptabilité-finops-complète-coût-de-setup-coût-de-run-vs-tt.md`: FinOps accounting, Setup/Run amortization vs TTM, run suspension, and budget override.
+- `spec-6-3-tableau-de-bord-exécutif-d-impact-cognitif-anti-rubber-stamp.md`: The 3 counter-metrics, alerts, and Gate recommendation engine.
+- `spec-6-4-télémétrie-finops-multi-métriques-mcp-agents-distants-remoteu.md`: `RemoteUsageSanitizer` validator, multi-metric telemetry, and per-connector isolated circuit breaker.
