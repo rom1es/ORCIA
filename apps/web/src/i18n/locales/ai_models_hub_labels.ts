@@ -79,6 +79,7 @@ export interface AiModelsHubDictionary {
   readonly modelDiscoveryLoading: string;
   readonly modelDiscoveryToggleListAriaLabel: string;
   readonly modelDiscoveryFreeformHint: string;
+  readonly modelDiscoveryTruncatedHint: string;
   readonly chatBadge: string;
   readonly embeddingBadge: string;
   readonly deleteSummaryProvider: string;
@@ -213,6 +214,7 @@ export const AI_MODELS_HUB_FR: AiModelsHubDictionary = {
   modelDiscoveryLoading: "Découverte...",
   modelDiscoveryToggleListAriaLabel: "Afficher la liste des modèles",
   modelDiscoveryFreeformHint: "Vous pouvez saisir un identifiant librement",
+  modelDiscoveryTruncatedHint: "modèles non affichés. Saisissez des lettres pour affiner.",
   chatBadge: "Dialogue",
   embeddingBadge: "Indexation",
   deleteSummaryProvider: "Fournisseur",

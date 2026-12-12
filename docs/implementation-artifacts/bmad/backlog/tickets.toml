@@ -81,3 +81,17 @@ references = ["spine — docs/architecture/ARCHITECTURE-SPINE.md", "capabilities
 notes = ["Root-cause analysis recorded in analysis-gemini-v1-endpoint-discovery-and-embeddings.md; create §1-§2 TLR before code edits per R-CORE-11."]
 refine = false
 plan_checkpoint = true
+
+[[entry]]
+id = 8
+type = "story"
+title = "Harden Gemini native model discovery pagination and remove silent truncation in OrciaModelCombobox"
+description = "Raise MAX_PAGINATED_MODELS to 1000, harden discover_gemini_native() with pageSize=1000, hoisted DNS pinning, MAX_GEMINI_DISCOVERY_PAGES=5, nextPageToken cycle detection, model ID deduplication, and shared monotonic deadline, raise OrciaModelCombobox default maxDisplayedItems to 200 with a bilingual pinned truncation footer, and extend Python/Vitest regression suites."
+verify = "Scoped pytest (test_story_19_2_ai_models_discovery.py, test_gemini_interactions_and_fallback_model.py), ruff, mypy --strict, lint-imports, Vitest (@orcia/ui model-combobox & @orcia/web story-19-2 + i18n parity), tsc --noEmit, and agent_check static/impact pass with diff-cover >= 80%."
+covers = ["CAP-076", "CAP-190"]
+invariants = ["AD-19", "AD-21", "AD-24", "R-CORE-10"]
+risk = "medium"
+references = ["spine — docs/architecture/ARCHITECTURE-SPINE.md", "capabilities — docs/product/capabilities-index.md (CAP-076, CAP-190)", "story — docs/implementation-artifacts/bmad/backlog/story-gemini-discovery-pagination-and-combobox-truncation.md", "plan — docs/implementation-artifacts/bmad/backlog/story-gemini-discovery-pagination-and-combobox-truncation-plan.md"]
+notes = ["Follows Story 7 (/v1 endpoint support); create §1-§2 TLR before code edits per R-CORE-11."]
+refine = false
+plan_checkpoint = true

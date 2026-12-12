@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 from urllib.parse import urlparse
 
@@ -9,6 +10,8 @@ import httpx
 
 from orcia_core.observability.logging import get_logger
 from orcia_core.orchestration._ai_models_discovery_common import (
+    GEMINI_DISCOVERY_PAGE_SIZE,
+    MAX_GEMINI_DISCOVERY_PAGES,
     MAX_PAGINATED_MODELS,
     DiscoveredModel,
     ModelUsageHint,
@@ -43,19 +46,48 @@ async def discover_gemini_native(
     headers: dict[str, str] = {"Accept": "application/json"}
     if api_key:
         headers["x-goog-api-key"] = api_key
+    p_url, p_headers, ext = await prepare_pinned_http_request(
+        http_client, models_url, headers, instance=instance
+    )
     ranked_models: list[tuple[int, DiscoveredModel]] = []
     page_token: str | None = None
+    deadline = time.monotonic() + timeout_seconds
+    pages_fetched = 0
+    seen_tokens: set[str] = set()
+    seen_model_ids: set[str] = set()
 
     while True:
-        params: dict[str, str] = {"pageToken": page_token} if page_token else {}
-        try:
-            p_url, p_headers, ext = await prepare_pinned_http_request(
-                http_client, models_url, headers, instance=instance
+        remaining = deadline - time.monotonic()
+        if remaining <= 0:
+            if pages_fetched > 0:
+                logger.warning(
+                    "model_discovery_gemini_pagination_deadline_exceeded",
+                    endpoint=urlparse(base_url).netloc,
+                    pages_fetched=pages_fetched,
+                    collected_models=len(ranked_models),
+                )
+                break
+            raise ModelDiscoveryNetworkError(
+                detail_override="Timeout while discovering Google Gemini models.",
+                instance=instance,
             )
+        params: dict[str, str] = {"pageSize": str(GEMINI_DISCOVERY_PAGE_SIZE)}
+        if page_token:
+            params["pageToken"] = page_token
+        try:
             res = await http_client.get(
-                p_url, headers=p_headers, params=params, timeout=timeout_seconds, extensions=ext
+                p_url, headers=p_headers, params=params, timeout=remaining, extensions=ext
             )
         except httpx.TimeoutException as exc:
+            if pages_fetched > 0:
+                logger.warning(
+                    "model_discovery_gemini_pagination_timeout_partial",
+                    endpoint=urlparse(base_url).netloc,
+                    pages_fetched=pages_fetched,
+                    collected_models=len(ranked_models),
+                    error=str(exc),
+                )
+                break
             logger.warning(
                 "model_discovery_gemini_timeout", endpoint=urlparse(base_url).netloc, error=str(exc)
             )
@@ -85,11 +117,17 @@ async def discover_gemini_native(
             )
 
         data: dict[str, Any] = res.json()
+        pages_fetched += 1
         for m in data.get("models", []):
+            if len(ranked_models) >= MAX_PAGINATED_MODELS:
+                break
             raw_name = str(m.get("name") or "")
             if not raw_name:
                 continue
             model_id = raw_name[len("models/") :] if raw_name.startswith("models/") else raw_name
+            if model_id in seen_model_ids:
+                continue
+            seen_model_ids.add(model_id)
             methods = list(m.get("supportedGenerationMethods") or [])
             is_embed = "embedContent" in methods or "batchEmbedContents" in methods
             is_chat = "generateContent" in methods or "createInteraction" in methods
@@ -125,9 +163,27 @@ async def discover_gemini_native(
                     ),
                 )
             )
-        page_token = data.get("nextPageToken")
-        if not page_token or len(ranked_models) >= MAX_PAGINATED_MODELS:
+        raw_next = data.get("nextPageToken")
+        next_token = raw_next if isinstance(raw_next, str) and raw_next else None
+        if not next_token or len(ranked_models) >= MAX_PAGINATED_MODELS:
             break
+        if pages_fetched >= MAX_GEMINI_DISCOVERY_PAGES:
+            logger.warning(
+                "model_discovery_gemini_max_pages_reached",
+                endpoint=urlparse(base_url).netloc,
+                max_pages=MAX_GEMINI_DISCOVERY_PAGES,
+                collected_models=len(ranked_models),
+            )
+            break
+        if next_token in seen_tokens:
+            logger.warning(
+                "model_discovery_gemini_pagination_cycle",
+                endpoint=urlparse(base_url).netloc,
+                pages_fetched=pages_fetched,
+            )
+            break
+        seen_tokens.add(next_token)
+        page_token = next_token
     return [m for _, m in sorted(ranked_models, key=lambda item: (item[0], item[1].id.lower()))]
 
 
@@ -289,6 +345,8 @@ async def discover_openai_compatible(
 
 __all__ = [
     "DiscoveredModel",
+    "GEMINI_DISCOVERY_PAGE_SIZE",
+    "MAX_GEMINI_DISCOVERY_PAGES",
     "MAX_PAGINATED_MODELS",
     "ModelUsageHint",
     "discover_anthropic_messages",

@@ -83,6 +83,7 @@ export const AI_MODELS_HUB_EN: AiModelsHubDictionary = {
   modelDiscoveryLoading: "Discovering...",
   modelDiscoveryToggleListAriaLabel: "Toggle models list",
   modelDiscoveryFreeformHint: "You can enter any model identifier freely",
+  modelDiscoveryTruncatedHint: "more models not shown. Type to filter.",
   chatBadge: "Dialogue",
   embeddingBadge: "Indexing",
   deleteSummaryProvider: "Provider",

@@ -14,6 +14,8 @@ export interface OrciaModelComboboxLabels {
   readonly loadingLabel: string;
   readonly toggleListAriaLabel: string;
   readonly freeformHint?: string;
+  readonly truncatedHintTemplate?: (hiddenCount: number) => string;
+  readonly truncatedHint?: string;
   readonly chatBadge?: string;
   readonly embeddingBadge?: string;
 }

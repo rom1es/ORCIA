@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 332,
+    "techLeadReportsCount": 333,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -564,6 +564,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-12",
+      "phaseOrStory": "8",
+      "reportFile": "2026-12-12-story-8-gemini-discovery-pagination-combobox-tech-lead-report.md",
+      "domain": "AI Models Hub — Gemini Discovery Pagination & Combobox Truncation",
+      "summary": "Harden Gemini native discovery pagination (pageSize=1000, hoisted DNS pinning, 5-page cap, cycle detection, deduplication, shared monotonic deadline) and raise OrciaModelCombobox default limit to 200…"
+    },
     {
       "date": "2026-12-12",
       "phaseOrStory": "7",

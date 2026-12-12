@@ -195,4 +195,104 @@ describe("Story 19.2 — AI Models Combobox Discovery, Filtering & Freeform Inpu
     fireEvent.change(primaryInput, { target: { value: "fallback-custom-model" } });
     expect(primaryInput.value).toBe("fallback-custom-model");
   });
+
+  it("shows 25+ discovered Gemini 3.5/3.8/4 chat and gemini-embedding-2 models without silent truncation", async () => {
+    const geminiModels = [
+      ...Array.from({ length: 18 }, (_, i) => ({
+        id: `gemini-2.0-flash-${String(i).padStart(2, "0")}`,
+        display_name: `Gemini 2.0 ${i}`,
+        usage_hint: "chat" as const,
+      })),
+      { id: "gemini-3.5-flash", display_name: "Gemini 3.5 Flash", usage_hint: "chat" as const },
+      { id: "gemini-3.8-flash", display_name: "Gemini 3.8 Flash", usage_hint: "chat" as const },
+      { id: "gemini-4-argon", display_name: "Gemini 4 Argon", usage_hint: "chat" as const },
+      { id: "gemini-4-carbon", display_name: "Gemini 4 Carbon", usage_hint: "chat" as const },
+      { id: "gemini-4-hydrogen", display_name: "Gemini 4 Hydrogen", usage_hint: "chat" as const },
+      { id: "gemini-4-neon", display_name: "Gemini 4 Neon", usage_hint: "chat" as const },
+      { id: "gemma-4-27b-it", display_name: "Gemma 4 27B IT", usage_hint: "chat" as const },
+      { id: "gemini-embedding-2", display_name: "Gemini Embedding 2", usage_hint: "embedding" as const },
+    ];
+    vi.spyOn(presets, "discoverProviderModelsViaApi").mockResolvedValue({
+      ok: true,
+      models: geminiModels,
+    });
+
+    render(
+      <AiModelConfigModal
+        open={true}
+        onOpenChange={vi.fn()}
+        mode="create"
+        labels={AI_MODELS_HUB_FR}
+        tierLabels={mockTierLabels}
+        isFr={true}
+        onSubmitCreate={vi.fn()}
+        onSubmitPatch={vi.fn()}
+      />,
+    );
+
+    await waitFor(
+      () => {
+        expect(presets.discoverProviderModelsViaApi).toHaveBeenCalled();
+      },
+      { timeout: 1500 },
+    );
+
+    const primaryInput = screen.getByTestId("ai-model-primary-model-input") as HTMLInputElement;
+    fireEvent.focus(primaryInput);
+
+    expect(screen.getByTestId("ai-model-primary-model-input-option-gemini-3.8-flash")).toBeDefined();
+    expect(screen.getByTestId("ai-model-primary-model-input-option-gemini-4-neon")).toBeDefined();
+    expect(screen.getByTestId("ai-model-primary-model-input-option-gemma-4-27b-it")).toBeDefined();
+    expect(screen.queryByTestId("ai-model-primary-model-input-truncated-hint")).toBeNull();
+
+    fireEvent.mouseDown(screen.getByTestId("ai-model-primary-model-input-option-gemini-4-carbon"));
+    expect(primaryInput.value).toBe("gemini-4-carbon");
+
+    fireEvent.click(screen.getByTestId("llm-provider-preset-google"));
+    fireEvent.click(screen.getByTestId("ai-model-usage-embedding-btn"));
+    fireEvent.change(primaryInput, { target: { value: "" } });
+    fireEvent.focus(primaryInput);
+    expect(screen.getByTestId("ai-model-primary-model-input-option-gemini-embedding-2")).toBeDefined();
+  });
+
+  it("renders localized FR truncation footer when >200 models match and clears it when filtered", async () => {
+    const manyChatModels = Array.from({ length: 205 }, (_, i) => ({
+      id: `gemini-model-${String(i).padStart(3, "0")}`,
+      display_name: `Gemini Model ${i}`,
+      usage_hint: "chat" as const,
+    }));
+    vi.spyOn(presets, "discoverProviderModelsViaApi").mockResolvedValue({
+      ok: true,
+      models: manyChatModels,
+    });
+
+    render(
+      <AiModelConfigModal
+        open={true}
+        onOpenChange={vi.fn()}
+        mode="create"
+        labels={AI_MODELS_HUB_FR}
+        tierLabels={mockTierLabels}
+        isFr={true}
+        onSubmitCreate={vi.fn()}
+        onSubmitPatch={vi.fn()}
+      />,
+    );
+
+    await waitFor(
+      () => {
+        expect(presets.discoverProviderModelsViaApi).toHaveBeenCalled();
+      },
+      { timeout: 1500 },
+    );
+
+    const primaryInput = screen.getByTestId("ai-model-primary-model-input") as HTMLInputElement;
+    fireEvent.focus(primaryInput);
+
+    const footer = screen.getByTestId("ai-model-primary-model-input-truncated-hint");
+    expect(footer.textContent).toBe("+5 modèles non affichés. Saisissez des lettres pour affiner.");
+
+    fireEvent.change(primaryInput, { target: { value: "gemini-model-204" } });
+    expect(screen.queryByTestId("ai-model-primary-model-input-truncated-hint")).toBeNull();
+  });
 });

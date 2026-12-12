@@ -7,6 +7,7 @@ export function OrciaModelComboboxDropdown({
   testId,
   value,
   displayedModels,
+  hiddenCount = 0,
   highlightedIndex,
   labels,
   onSelect,
@@ -17,6 +18,7 @@ export function OrciaModelComboboxDropdown({
   readonly testId: string;
   readonly value: string;
   readonly displayedModels: readonly DiscoveredModelOption[];
+  readonly hiddenCount?: number;
   readonly highlightedIndex: number;
   readonly labels: OrciaModelComboboxLabels;
   readonly onSelect: (modelId: string) => void;
@@ -33,16 +35,18 @@ export function OrciaModelComboboxDropdown({
         left: 0,
         right: 0,
         zIndex: 100,
+        display: "flex",
+        flexDirection: "column",
         maxHeight: "240px",
-        overflowY: "auto",
+        overflow: "hidden",
         backgroundColor: "var(--color-surface-card)",
         border: "1px solid var(--color-border)",
         borderRadius: "var(--radius-sm)",
         boxShadow: "var(--shadow-md, 0 4px 12px rgba(0, 0, 0, 0.15))",
-        padding: "4px 0",
       }}
     >
-      {displayedModels.length === 0 ? (
+      <div style={{ overflowY: "auto", flex: 1, padding: "4px 0" }}>
+        {displayedModels.length === 0 ? (
         <div
           data-testid={`${testId}-no-match`}
           style={{
@@ -130,6 +134,24 @@ export function OrciaModelComboboxDropdown({
             </div>
           );
         })
+      )}
+      </div>
+      {hiddenCount > 0 && (
+        <div
+          data-testid={`${testId}-truncated-hint`}
+          style={{
+            padding: "6px 12px",
+            fontSize: "11px",
+            color: "var(--color-muted-foreground)",
+            backgroundColor: "var(--color-surface-secondary)",
+            borderTop: "1px solid var(--color-border)",
+            textAlign: "center",
+          }}
+        >
+          {labels.truncatedHintTemplate
+            ? labels.truncatedHintTemplate(hiddenCount)
+            : labels.truncatedHint || `+${hiddenCount}`}
+        </div>
       )}
     </div>
   );
