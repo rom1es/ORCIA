@@ -555,3 +555,145 @@ async def test_ai_models_delete_pinned_by_active_workflow_run_returns_409_pg18(
                 assert row[1] is False
     finally:
         await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_ai_models_hub_postgres18_patch_model_tier_effort_collision_and_health_reset(
+    database_url: str,
+    app_client_factory,  # type: ignore[no-untyped-def]
+) -> None:
+    headers_admin = {"X-Orcia-Persona": "karim"}
+    engine = create_async_engine(database_url)
+    try:
+        async with engine.begin() as conn:
+            await conn.execute(sa.text("DELETE FROM rag_reindexing_jobs"))
+            await conn.execute(sa.text("DELETE FROM workspace_llm_tier_mappings"))
+        async with app_client_factory() as client:
+            base_chat = {
+                "scope_level": "GLOBAL",
+                "provider_slug": "openai",
+                "model_family": "OpenAI",
+                "endpoint_uri": "https://api.openai.com/v1",
+                "auth_mode": "none_local",
+                "protocol_mode": "openai_compatible",
+            }
+            r_target = await client.post(
+                "/api/v1/settings/ai-models/mappings",
+                headers=headers_admin,
+                json={
+                    **base_chat,
+                    "display_name": "Target Deep",
+                    "inference_tier": "complex",
+                    "effort": "deep",
+                    "model_name": "gpt-4.1",
+                },
+            )
+            assert r_target.status_code == 201, r_target.text
+            assert r_target.json()["fallback_order"] == 1
+
+            r_edit = await client.post(
+                "/api/v1/settings/ai-models/mappings",
+                headers=headers_admin,
+                json={
+                    **base_chat,
+                    "display_name": "Editable Chat",
+                    "inference_tier": "medium",
+                    "effort": "balanced",
+                    "model_name": "gpt-4o",
+                    "supports_tools_override": True,
+                },
+            )
+            assert r_edit.status_code == 201, r_edit.text
+            edit_id = r_edit.json()["id"]
+
+            test_res = await client.post(
+                f"/api/v1/settings/ai-models/mappings/{edit_id}/test",
+                headers=headers_admin,
+            )
+            assert test_res.status_code == 200, test_res.text
+            assert test_res.json()["health_status"] == "OPERATIONAL"
+
+            # 1. Whitespace model_name rejected with 422
+            bad_patch = await client.patch(
+                f"/api/v1/settings/ai-models/mappings/{edit_id}",
+                headers=headers_admin,
+                json={"model_name": "   "},
+            )
+            assert bad_patch.status_code == 422
+
+            # 2. Move into occupied (complex, deep) bucket with same model_name -> fallback_order=2
+            move_patch = await client.patch(
+                f"/api/v1/settings/ai-models/mappings/{edit_id}",
+                headers=headers_admin,
+                json={"model_name": "gpt-4o", "inference_tier": "complex", "effort": "deep"},
+            )
+            assert move_patch.status_code == 200, move_patch.text
+            moved = move_patch.json()
+            assert (moved["inference_tier"], moved["effort"], moved["fallback_order"]) == (
+                "complex",
+                "deep",
+                2,
+            )
+            assert moved["health_status"] == "OPERATIONAL"
+
+            # 3. Change model_name -> health_status='UNTESTED', detected supports_tools re-inferred,
+            #    supports_tools_override preserved
+            model_patch = await client.patch(
+                f"/api/v1/settings/ai-models/mappings/{edit_id}",
+                headers=headers_admin,
+                json={"model_name": "text-embedding-3-small"},
+            )
+            assert model_patch.status_code == 200, model_patch.text
+            changed = model_patch.json()
+            assert changed["model_name"] == "text-embedding-3-small"
+            assert changed["health_status"] == "UNTESTED"
+            assert changed["last_latency_ms"] is None
+            assert changed["supports_tools_override"] is True
+            assert changed["supports_tools"] is True
+
+            async with engine.begin() as conn:
+                db_row = (
+                    await conn.execute(
+                        sa.text(
+                            "SELECT supports_tools, supports_tools_override "
+                            "FROM workspace_llm_tier_mappings WHERE id = :id"
+                        ),
+                        {"id": UUID(edit_id)},
+                    )
+                ).one()
+                assert db_row[0] is False
+                assert db_row[1] is True
+
+            # 4. Active GLOBAL embedding model_name change triggers reindex & normalizes bucket
+            r_emb = await client.post(
+                "/api/v1/settings/ai-models/mappings",
+                headers=headers_admin,
+                json={
+                    **base_chat,
+                    "display_name": "Global Emb",
+                    "inference_tier": "auto",
+                    "effort": "default",
+                    "model_name": "text-embedding-3-small",
+                    "usage": "embedding",
+                },
+            )
+            assert r_emb.status_code == 201, r_emb.text
+            emb_id = r_emb.json()["id"]
+            emb_patch = await client.patch(
+                f"/api/v1/settings/ai-models/mappings/{emb_id}",
+                headers=headers_admin,
+                json={"model_name": "text-embedding-3-large", "inference_tier": "complex"},
+            )
+            assert emb_patch.status_code == 200, emb_patch.text
+            emb_body = emb_patch.json()
+            assert (
+                emb_body["model_name"],
+                emb_body["inference_tier"],
+                emb_body["effort"],
+                emb_body["health_status"],
+            ) == ("text-embedding-3-large", "auto", "default", "UNTESTED")
+            reindex_res = await client.get("/api/v1/settings/ai-models/reindex-status")
+            assert reindex_res.status_code == 200, reindex_res.text
+            assert reindex_res.json()["target_model_name"] == "text-embedding-3-large"
+    finally:
+        await engine.dispose()

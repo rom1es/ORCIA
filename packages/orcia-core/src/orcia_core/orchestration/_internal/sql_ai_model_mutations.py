@@ -7,6 +7,7 @@ from urllib.parse import urlparse
 import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from orcia_core.orchestration._ai_models_governance_helpers import resolve_ai_model_patch_fields
 from orcia_core.orchestration._internal._sql_ai_model_delete_guards import (
     delete_or_drain_ai_model_mapping_pg18,
     evaluate_ai_model_delete_impact_pg18,
@@ -158,6 +159,9 @@ async def update_ai_model_mapping_pg18(
     *,
     cipher: PassthroughVaultCipher,
     display_name: str | None = None,
+    inference_tier: InferenceTier | None = None,
+    effort: InferenceEffort | None = None,
+    model_name: str | None = None,
     fallback_model_name: str | None = None,
     endpoint_uri: str | None = None,
     auth_mode: LlmAuthMode | None = None,
@@ -172,26 +176,47 @@ async def update_ai_model_mapping_pg18(
     actor_id: str = "system",
     instance: str | None = None,
 ) -> AiModelMappingRecord:
-    """Update existing mapping with conditional key rotation, SSRF check & `supports_tools`."""
+    """Update mapping with conditional key rotation, collision-free bucket move & health reset."""
     current = await get_ai_model_mapping_pg18(conn, mapping_id, instance=instance)
-    now = now_iso()
-    effective_usage = usage if usage is not None else current.usage
-    effective_protocol = protocol_mode if protocol_mode is not None else current.protocol_mode
-    effective_active = is_active if is_active is not None else current.is_active
-
-    if effective_usage == "embedding":
-        assert_embedding_usage_supported(
-            provider_slug=current.provider_slug, protocol_mode=effective_protocol
-        )
-        if effective_active and current.scope_level == "GLOBAL":
-            await deactivate_other_global_embeddings(conn, exclude_id=mapping_id)
-
-    clean_url = (
-        validate_safe_llm_endpoint_url(endpoint_uri, instance=instance)
-        if endpoint_uri is not None
-        else current.endpoint_uri
+    resolved = resolve_ai_model_patch_fields(
+        current=current,
+        model_name=model_name,
+        inference_tier=inference_tier,
+        effort=effort,
+        endpoint_uri=endpoint_uri,
+        protocol_mode=protocol_mode,
+        usage=usage,
+        is_active=is_active,
+        supports_tools=supports_tools,
+        instance=instance,
     )
-    host = urlparse(clean_url).netloc or "default"
+    now = now_iso()
+    if (
+        resolved.effective_usage == "embedding"
+        and resolved.effective_active
+        and current.scope_level == "GLOBAL"
+    ):
+        await deactivate_other_global_embeddings(conn, exclude_id=mapping_id)
+
+    if resolved.bucket_changed:
+        max_order_res = await conn.execute(
+            sa.text(
+                "SELECT COALESCE(MAX(fallback_order), 0) + 1 FROM workspace_llm_tier_mappings "
+                "WHERE scope_id = :scope_id AND inference_tier = :tier "
+                "AND effort = :effort AND id <> :id"
+            ),
+            {
+                "scope_id": current.scope_id,
+                "tier": resolved.target_tier,
+                "effort": resolved.target_effort,
+                "id": mapping_id,
+            },
+        )
+        target_fallback_order = int(max_order_res.scalar() or 1)
+    else:
+        target_fallback_order = current.fallback_order
+
+    host = urlparse(resolved.clean_url).netloc or "default"
     sec_status, encrypted_key = apply_ai_model_secret_input(
         cipher,
         mapping_id=mapping_id,
@@ -201,6 +226,11 @@ async def update_ai_model_mapping_pg18(
         secret_input=secret_input,
         now_iso=now,
         actor_id=actor_id,
+    )
+    health_reset_clause = (
+        "health_status = 'UNTESTED', last_tested_at = NULL, last_latency_ms = NULL, "
+        if resolved.model_name_changed
+        else ""
     )
     override_clause = (
         "supports_tools_override = NULL, "
@@ -214,6 +244,8 @@ async def update_ai_model_mapping_pg18(
         sa.text(
             "UPDATE workspace_llm_tier_mappings SET "
             "display_name = COALESCE(:display_name, display_name), "
+            "inference_tier = :inference_tier, effort = :effort, "
+            "fallback_order = :fallback_order, model_name = :model_name, "
             "fallback_model_name = COALESCE(:fallback_model_name, fallback_model_name), "
             "endpoint_uri = :endpoint_uri, auth_mode = COALESCE(:auth_mode, auth_mode), "
             "protocol_mode = COALESCE(:protocol_mode, protocol_mode), "
@@ -221,6 +253,7 @@ async def update_ai_model_mapping_pg18(
             "env_var_name = COALESCE(:env_var_name, env_var_name), "
             "is_active = COALESCE(:is_active, is_active), "
             "supports_tools = COALESCE(:supports_tools, supports_tools), "
+            f"{health_reset_clause}"
             f"{override_clause}"
             "encrypted_api_key = :encrypted_api_key, "
             "secret_fingerprint = :secret_fingerprint, "
@@ -231,14 +264,18 @@ async def update_ai_model_mapping_pg18(
         {
             "id": mapping_id,
             "display_name": display_name.strip() if display_name is not None else None,
+            "inference_tier": resolved.target_tier,
+            "effort": resolved.target_effort,
+            "fallback_order": target_fallback_order,
+            "model_name": resolved.effective_model_name,
             "fallback_model_name": fallback_model_name,
-            "endpoint_uri": clean_url,
+            "endpoint_uri": resolved.clean_url,
             "auth_mode": auth_mode,
             "protocol_mode": protocol_mode,
             "usage": usage,
             "env_var_name": env_var_name,
             "is_active": is_active,
-            "supports_tools": supports_tools,
+            "supports_tools": resolved.inferred_supports_tools,
             **(
                 {}
                 if clear_supports_tools_override

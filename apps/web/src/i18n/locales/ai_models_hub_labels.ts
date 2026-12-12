@@ -37,6 +37,8 @@ export interface AiModelsHubDictionary {
   readonly geminiModeA: string;
   readonly tierLabel: string;
   readonly effortLabel: string;
+  readonly tierEffortHelper: string;
+  readonly primaryModelRequiredError: string;
   readonly displayNameLabel: string;
   readonly displayNamePlaceholder: string;
   readonly primaryModelLabel: string;
@@ -169,6 +171,9 @@ export const AI_MODELS_HUB_FR: AiModelsHubDictionary = {
   geminiModeA: "Passerelle compatible standard",
   tierLabel: "Niveau de modèle",
   effortLabel: "Niveau d'effort",
+  tierEffortHelper:
+    "Niveau de modèle : définit le créneau de routage (simple, standard, approfondi) servi par ce modèle. Niveau d'effort : règle la profondeur de raisonnement par défaut.",
+  primaryModelRequiredError: "L'identifiant du modèle principal est obligatoire.",
   displayNameLabel: "Libellé affiché",
   displayNamePlaceholder: "Ex. Claude 3.7 Sonnet (Défaut)",
   primaryModelLabel: "Identifiant du modèle principal",

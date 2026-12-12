@@ -306,10 +306,13 @@ export interface components {
     AiModelPatchRequest: {
       auth_mode?: "api_key" | "env_var" | "none_local" | null;
       display_name?: string | null;
+      effort?: "default" | "fast" | "balanced" | "deep" | null;
       endpoint_uri?: string | null;
       env_var_name?: string | null;
       fallback_model_name?: string | null;
+      inference_tier?: "simple" | "medium" | "complex" | "auto" | null;
       is_active?: boolean | null;
+      model_name?: string | null;
       protocol_mode?: "openai_compatible" | "gemini_native" | "anthropic_messages" | null;
       secret_input?: components["schemas"]["SecretInputPayload"] | null;
       supports_tools?: boolean | null;

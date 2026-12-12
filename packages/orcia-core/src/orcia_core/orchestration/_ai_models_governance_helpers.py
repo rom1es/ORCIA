@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
+from dataclasses import dataclass, replace
 from urllib.parse import urlparse
 
 from orcia_core.orchestration.ai_models_capabilities import infer_default_supports_tools
@@ -20,6 +20,7 @@ from orcia_core.orchestration.ai_models_records import (
     LlmProtocolMode,
     ScopeLevel,
 )
+from orcia_core.orchestration.errors import ValidationDomainError
 from orcia_core.permissions.crypto import PassthroughVaultCipher
 from orcia_core.permissions.secret_hint import SecretInputSpec, SecretStatusView
 from orcia_core.rag.adapters.embedding_httpx import assert_embedding_usage_supported
@@ -139,6 +140,100 @@ def build_inmemory_mapping_record(
     )
 
 
+@dataclass(frozen=True, slots=True)
+class ResolvedAiModelPatchFields:
+    """Resolved normalized fields and change flags for AI model mapping updates."""
+
+    effective_model_name: str
+    model_name_changed: bool
+    effective_usage: LlmModelUsage
+    effective_protocol: LlmProtocolMode
+    effective_active: bool
+    target_tier: InferenceTier
+    target_effort: InferenceEffort
+    bucket_changed: bool
+    clean_url: str
+    inferred_supports_tools: bool | None
+
+
+def resolve_ai_model_patch_fields(
+    *,
+    current: AiModelMappingRecord,
+    model_name: str | None,
+    inference_tier: InferenceTier | None,
+    effort: InferenceEffort | None,
+    endpoint_uri: str | None,
+    protocol_mode: LlmProtocolMode | None,
+    usage: LlmModelUsage | None,
+    is_active: bool | None,
+    supports_tools: bool | None,
+    instance: str | None,
+) -> ResolvedAiModelPatchFields:
+    """Validate & resolve target model_name, tier/effort bucket, SSRF URL & tool support."""
+    if model_name is not None:
+        cleaned_model_name = model_name.strip()
+        if not cleaned_model_name:
+            raise ValidationDomainError(
+                detail_override="model_name must not be blank or whitespace-only.",
+                instance=instance,
+            )
+        effective_model_name = cleaned_model_name
+    else:
+        effective_model_name = current.model_name
+    model_name_changed = effective_model_name != current.model_name
+
+    effective_usage = usage if usage is not None else current.usage
+    effective_protocol = protocol_mode if protocol_mode is not None else current.protocol_mode
+    effective_active = is_active if is_active is not None else current.is_active
+    target_tier: InferenceTier = (
+        "auto"
+        if effective_usage == "embedding"
+        else (inference_tier if inference_tier is not None else current.inference_tier)
+    )
+    target_effort: InferenceEffort = (
+        "default"
+        if effective_usage == "embedding"
+        else (effort if effort is not None else current.effort)
+    )
+    bucket_changed = (target_tier, target_effort) != (current.inference_tier, current.effort)
+    if effective_usage == "embedding":
+        assert_embedding_usage_supported(
+            provider_slug=current.provider_slug, protocol_mode=effective_protocol
+        )
+    clean_url = (
+        validate_safe_llm_endpoint_url(endpoint_uri, instance=instance)
+        if endpoint_uri is not None
+        else current.endpoint_uri
+    )
+    inferred_tools: bool | None = (
+        supports_tools
+        if supports_tools is not None
+        else (
+            infer_default_supports_tools(
+                endpoint_uri=clean_url,
+                protocol_mode=effective_protocol,
+                provider_slug=current.provider_slug,
+                usage=effective_usage,
+                model_name=effective_model_name,
+            )
+            if model_name_changed
+            else None
+        )
+    )
+    return ResolvedAiModelPatchFields(
+        effective_model_name=effective_model_name,
+        model_name_changed=model_name_changed,
+        effective_usage=effective_usage,
+        effective_protocol=effective_protocol,
+        effective_active=effective_active,
+        target_tier=target_tier,
+        target_effort=target_effort,
+        bucket_changed=bucket_changed,
+        clean_url=clean_url,
+        inferred_supports_tools=inferred_tools,
+    )
+
+
 def apply_inmemory_mapping_update(
     *,
     mappings: dict[str, AiModelMappingRecord] | None = None,
@@ -159,23 +254,47 @@ def apply_inmemory_mapping_update(
     clear_supports_tools_override: bool,
     actor_id: str,
     instance: str | None,
+    model_name: str | None = None,
+    inference_tier: InferenceTier | None = None,
+    effort: InferenceEffort | None = None,
 ) -> AiModelMappingRecord:
-    """Apply validated updates (including `supports_tools_override`) onto `current`."""
-    effective_usage = usage if usage is not None else current.usage
-    effective_protocol = protocol_mode if protocol_mode is not None else current.protocol_mode
-    effective_active = is_active if is_active is not None else current.is_active
-    if effective_usage == "embedding":
-        assert_embedding_usage_supported(
-            provider_slug=current.provider_slug, protocol_mode=effective_protocol
-        )
-        if effective_active and current.scope_level == "GLOBAL" and mappings is not None:
-            deactivate_other_inmemory_embeddings(mappings, now_iso=now_iso, exclude_id=current.id)
-    clean_url = (
-        validate_safe_llm_endpoint_url(endpoint_uri, instance=instance)
-        if endpoint_uri is not None
-        else current.endpoint_uri
+    """Apply validated updates (`model_name`, `tier`, `effort`, `supports_tools_override`)."""
+    resolved = resolve_ai_model_patch_fields(
+        current=current,
+        model_name=model_name,
+        inference_tier=inference_tier,
+        effort=effort,
+        endpoint_uri=endpoint_uri,
+        protocol_mode=protocol_mode,
+        usage=usage,
+        is_active=is_active,
+        supports_tools=supports_tools,
+        instance=instance,
     )
-    host = urlparse(clean_url).netloc or "default"
+    if resolved.bucket_changed:
+        if mappings is not None:
+            occupied_orders = [
+                m.fallback_order
+                for m_id, m in mappings.items()
+                if m_id != current.id
+                and m.scope_id == current.scope_id
+                and m.inference_tier == resolved.target_tier
+                and m.effort == resolved.target_effort
+            ]
+            target_fallback_order = (max(occupied_orders) + 1) if occupied_orders else 1
+        else:
+            target_fallback_order = 1
+    else:
+        target_fallback_order = current.fallback_order
+
+    if (
+        resolved.effective_usage == "embedding"
+        and resolved.effective_active
+        and current.scope_level == "GLOBAL"
+        and mappings is not None
+    ):
+        deactivate_other_inmemory_embeddings(mappings, now_iso=now_iso, exclude_id=current.id)
+    host = urlparse(resolved.clean_url).netloc or "default"
     sec_status, encrypted_key = apply_ai_model_secret_input(
         cipher,
         mapping_id=current.id,
@@ -186,7 +305,11 @@ def apply_inmemory_mapping_update(
         now_iso=now_iso,
         actor_id=actor_id,
     )
-    new_detected = supports_tools if supports_tools is not None else current.supports_tools_detected
+    new_detected = (
+        resolved.inferred_supports_tools
+        if resolved.inferred_supports_tools is not None
+        else current.supports_tools_detected
+    )
     new_override = (
         None
         if clear_supports_tools_override
@@ -200,15 +323,22 @@ def apply_inmemory_mapping_update(
     return replace(
         current,
         display_name=display_name.strip() if display_name is not None else current.display_name,
+        inference_tier=resolved.target_tier,
+        effort=resolved.target_effort,
+        fallback_order=target_fallback_order,
+        model_name=resolved.effective_model_name,
         fallback_model_name=(
             fallback_model_name if fallback_model_name is not None else current.fallback_model_name
         ),
-        endpoint_uri=clean_url,
+        endpoint_uri=resolved.clean_url,
         auth_mode=auth_mode if auth_mode is not None else current.auth_mode,
         protocol_mode=protocol_mode if protocol_mode is not None else current.protocol_mode,
         usage=usage if usage is not None else current.usage,
         env_var_name=env_var_name if env_var_name is not None else current.env_var_name,
         is_active=is_active if is_active is not None else current.is_active,
+        health_status="UNTESTED" if resolved.model_name_changed else current.health_status,
+        last_tested_at=None if resolved.model_name_changed else current.last_tested_at,
+        last_latency_ms=None if resolved.model_name_changed else current.last_latency_ms,
         updated_at=now_iso,
         secret_status=sec_status,
         encrypted_api_key=encrypted_key,

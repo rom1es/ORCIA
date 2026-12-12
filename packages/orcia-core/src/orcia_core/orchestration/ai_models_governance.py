@@ -177,6 +177,9 @@ class AiModelsHubService:
         mapping_id: str,
         *,
         display_name: str | None = None,
+        inference_tier: InferenceTier | None = None,
+        effort: InferenceEffort | None = None,
+        model_name: str | None = None,
         fallback_model_name: str | None = None,
         endpoint_uri: str | None = None,
         auth_mode: LlmAuthMode | None = None,
@@ -191,13 +194,15 @@ class AiModelsHubService:
         actor_id: str = "system",
         instance: str | None = None,
     ) -> AiModelMappingRecord:
-        current = self.get_mapping(mapping_id, instance=instance)
-        updated = apply_inmemory_mapping_update(
+        self._mappings[mapping_id] = apply_inmemory_mapping_update(
             mappings=self._mappings,
             cipher=self._cipher,
-            current=current,
+            current=self.get_mapping(mapping_id, instance=instance),
             now_iso=_now_iso(),
             display_name=display_name,
+            inference_tier=inference_tier,
+            effort=effort,
+            model_name=model_name,
             fallback_model_name=fallback_model_name,
             endpoint_uri=endpoint_uri,
             auth_mode=auth_mode,
@@ -212,8 +217,7 @@ class AiModelsHubService:
             actor_id=actor_id,
             instance=instance,
         )
-        self._mappings[mapping_id] = updated
-        return updated
+        return self._mappings[mapping_id]
 
     def record_test_result(
         self,
@@ -224,15 +228,14 @@ class AiModelsHubService:
         supports_tools: bool | None = None,
         instance: str | None = None,
     ) -> AiModelMappingRecord:
-        updated = apply_inmemory_test_result(
+        self._mappings[mapping_id] = apply_inmemory_test_result(
             self.get_mapping(mapping_id, instance=instance),
             health_status=health_status,
             latency_ms=latency_ms,
             supports_tools=supports_tools,
             now_iso=_now_iso(),
         )
-        self._mappings[mapping_id] = updated
-        return updated
+        return self._mappings[mapping_id]
 
     def evaluate_delete_impact(
         self, mapping_id: str, *, instance: str | None = None
@@ -253,11 +256,10 @@ class AiModelsHubService:
         actor_role: str = "PLATFORM_ADMIN",
         instance: str | None = None,
     ) -> AiModelMappingRecord | None:
-        current = self.get_mapping(mapping_id, instance=instance)
         return apply_inmemory_delete_or_drain(
             mappings=self._mappings,
             impact=self.evaluate_delete_impact(mapping_id, instance=instance),
-            current=current,
+            current=self.get_mapping(mapping_id, instance=instance),
             mapping_id=mapping_id,
             mode=mode,
             actor_role=actor_role,
@@ -271,12 +273,11 @@ class AiModelsHubService:
         current = self.get_mapping(mapping_id, instance=instance)
         if not current.encrypted_api_key:
             return None
-        host = urlparse(current.endpoint_uri).netloc or "default"
         return unpack_encrypted_api_key(
             self._cipher,
             mapping_id=mapping_id,
             packed=current.encrypted_api_key,
-            target_host=host,
+            target_host=urlparse(current.endpoint_uri).netloc or "default",
         )
 
 

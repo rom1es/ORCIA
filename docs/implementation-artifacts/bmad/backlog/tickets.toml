@@ -95,3 +95,17 @@ references = ["spine — docs/architecture/ARCHITECTURE-SPINE.md", "capabilities
 notes = ["Follows Story 7 (/v1 endpoint support); create §1-§2 TLR before code edits per R-CORE-11."]
 refine = false
 plan_checkpoint = true
+
+[[entry]]
+id = 9
+type = "story"
+title = "Enable editing primary model, tier, and effort in AI Models Hub modal and clarify tier vs effort labels"
+description = "Allow editing primary model_name, inference_tier, and effort in AI Models Hub Edit mode (UI combobox + PATCH schema/router + PG18/in-memory persistence with collision-free fallback_order recomputation and health_status/supports_tools refresh), wire distinct FR/EN tier vs effort labels and helper copy, and sync OpenAPI/@orcia/api-client."
+verify = "Scoped Python unit + PG18 integration tests (test_story_17_5_ai_models_hub_*), Vitest AI Models Hub & i18n parity suites, export_openapi.py --check, lint-imports, and agent_check static/impact pass with diff-cover >= 80%."
+covers = ["CAP-076", "CAP-190"]
+invariants = ["AD-19", "AD-21", "AD-24", "R-CORE-10"]
+risk = "medium"
+references = ["spine — docs/architecture/ARCHITECTURE-SPINE.md", "capabilities — docs/product/capabilities-index.md (CAP-076, CAP-190)", "story — docs/implementation-artifacts/bmad/backlog/story-ai-models-edit-tier-effort-primary-model-and-labels.md"]
+notes = ["Create §1-§2 TLR before code edits per R-CORE-11; run .venv/bin/python scripts/export_openapi.py after modifying AiModelPatchRequest."]
+refine = false
+plan_checkpoint = true

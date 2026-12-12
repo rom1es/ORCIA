@@ -5,11 +5,13 @@ import type {
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React, { useState } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { PlatformSetupProvider } from "../components/platformSetupStore";
 import { AiModelConfigModal } from "../features/admin/ai-models/AiModelConfigModal";
 import { AiModelDeleteDialog } from "../features/admin/ai-models/AiModelDeleteDialog";
 import { AiModelsMasterTable } from "../features/admin/ai-models/AiModelsMasterTable";
 import { I18nProvider } from "../i18n";
-import { AI_MODELS_HUB_FR } from "../i18n/locales/ai_models_hub_labels";
+import { AI_MODELS_HUB_EN, AI_MODELS_HUB_FR } from "../i18n/locales/ai_models_hub_labels";
+import { SettingsHubView } from "../routes/settings";
 import { SettingsAiModelsSection } from "../routes/SettingsAiModelsSection";
 import { useAuthSessionStore } from "../stores/authSessionStore";
 import { seedVitestPlatformSetupState } from "./vitest.setup";
@@ -335,5 +337,45 @@ describe("Story 17.5 — AI Models Hub UI Lifecycle, Modals & F5 Survival", () =
     });
     expect(modeBBtn.getAttribute("aria-pressed")).toBe("false");
     expect(modeABtn.getAttribute("aria-pressed")).toBe("true");
+  });
+
+  it("renders distinct FR/EN Model Tier vs Effort level labels and helper copy in SettingsHubView modal", async () => {
+    seedVitestPlatformSetupState(
+      { ai_model_mappings: [] },
+      { email: "admin@orcia.test", displayName: "Admin Test", roles: ["PLATFORM_ADMIN"] },
+    );
+    useAuthSessionStore.getState().loginWithSession({
+      email: "admin@orcia.test", display_name: "Admin Test",
+      roles: ["PLATFORM_ADMIN"], access_token: "mock-vitest-access-token",
+    });
+
+    const { unmount } = render(
+      <I18nProvider initialLocale="fr">
+        <PlatformSetupProvider><SettingsHubView initialTab="models" /></PlatformSetupProvider>
+      </I18nProvider>,
+    );
+    fireEvent.click(await screen.findByTestId("open-create-ai-model-modal-btn"));
+    const selectorFr = screen.getByTestId("cognitive-tier-effort-selector");
+    expect(selectorFr.textContent).toContain("Niveau de modèle");
+    expect(selectorFr.textContent).toContain("Niveau d'effort");
+    expect(selectorFr.textContent).not.toContain("Modèles IA");
+    expect(screen.getByTestId("ai-model-tier-effort-helper").textContent).toBe(
+      AI_MODELS_HUB_FR.tierEffortHelper,
+    );
+    unmount();
+
+    render(
+      <I18nProvider initialLocale="en">
+        <PlatformSetupProvider><SettingsHubView initialTab="models" /></PlatformSetupProvider>
+      </I18nProvider>,
+    );
+    fireEvent.click(await screen.findByTestId("open-create-ai-model-modal-btn"));
+    const selectorEn = screen.getByTestId("cognitive-tier-effort-selector");
+    expect(selectorEn.textContent).toContain("Model Tier");
+    expect(selectorEn.textContent).toContain("Effort level");
+    expect(selectorEn.textContent).not.toContain("AI Models");
+    expect(screen.getByTestId("ai-model-tier-effort-helper").textContent).toBe(
+      AI_MODELS_HUB_EN.tierEffortHelper,
+    );
   });
 });

@@ -2226,6 +2226,23 @@
             ],
             "title": "Display Name"
           },
+          "effort": {
+            "anyOf": [
+              {
+                "enum": [
+                  "default",
+                  "fast",
+                  "balanced",
+                  "deep"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effort"
+          },
           "endpoint_uri": {
             "anyOf": [
               {
@@ -2262,6 +2279,23 @@
             ],
             "title": "Fallback Model Name"
           },
+          "inference_tier": {
+            "anyOf": [
+              {
+                "enum": [
+                  "simple",
+                  "medium",
+                  "complex",
+                  "auto"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Inference Tier"
+          },
           "is_active": {
             "anyOf": [
               {
@@ -2272,6 +2306,19 @@
               }
             ],
             "title": "Is Active"
+          },
+          "model_name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Model Name"
           },
           "protocol_mode": {
             "anyOf": [

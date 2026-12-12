@@ -2,7 +2,12 @@
 
 import Crypto.Cipher.AES  # noqa: F401
 import pytest
+from fastapi import FastAPI
+from fastapi.testclient import TestClient
+from pydantic import ValidationError
+from tests.unit.fakes.in_memory_reindex import InMemoryReindexManager
 
+from orcia_api.schemas.ai_models_hub import AiModelPatchRequest
 from orcia_core.kernel.secret_ports import SecretRef
 from orcia_core.orchestration.ai_models_crypto import (
     pack_encrypted_api_key,
@@ -303,3 +308,92 @@ def test_secret_status_view_and_masked_hint_edge_cases() -> None:
     prov.delete_secret(ref)
     with pytest.raises(ResourceNotFoundError):
         prov.resolve_secret(ref)
+
+
+def test_patch_schema_model_name_tier_effort_and_blank_guard() -> None:
+    req = AiModelPatchRequest(model_name="  gpt-4.1  ", inference_tier="complex", effort="deep")
+    assert (req.model_name, req.inference_tier, req.effort) == ("gpt-4.1", "complex", "deep")
+    for blank in ("", "   ", "\t\n"):
+        with pytest.raises(ValidationError):
+            AiModelPatchRequest(model_name=blank)
+
+
+def test_ai_models_hub_inmemory_edit_model_tier_effort_collision_and_health_reset() -> None:
+    svc = AiModelsHubService()
+    common = dict(
+        scope_level="GLOBAL",
+        scope_id="GLOBAL",
+        provider_slug="openai",
+        model_family="OpenAI",
+        endpoint_uri="https://api.openai.com/v1",
+        auth_mode="none_local",
+    )
+    svc.create_mapping(
+        **common, display_name="D", inference_tier="complex", effort="deep", model_name="gpt-4.1"
+    )
+    m2 = svc.create_mapping(
+        **common, display_name="C", inference_tier="medium", effort="balanced", model_name="gpt-4o"
+    )
+    svc.record_test_result(m2.id, health_status="OPERATIONAL", latency_ms=42)
+    same = svc.update_mapping(m2.id, display_name="Renamed", model_name="gpt-4o")
+    assert (same.health_status, same.last_latency_ms) == ("OPERATIONAL", 42)
+    moved = svc.update_mapping(m2.id, inference_tier="complex", effort="deep")
+    assert (moved.inference_tier, moved.effort, moved.fallback_order) == ("complex", "deep", 2)
+    changed = svc.update_mapping(m2.id, model_name="text-embedding-3-small")
+    assert (
+        changed.model_name,
+        changed.health_status,
+        changed.last_latency_ms,
+        changed.last_tested_at,
+    ) == (
+        "text-embedding-3-small",
+        "UNTESTED",
+        None,
+        None,
+    )
+    assert not changed.supports_tools_detected and not changed.supports_tools
+    assert svc.update_mapping(
+        m2.id, model_name="gpt-4o-mini", supports_tools_override=True
+    ).supports_tools_detected
+    kept = svc.update_mapping(m2.id, model_name="text-embedding-3-large")
+    assert (kept.supports_tools_detected, kept.supports_tools_override, kept.supports_tools) == (
+        False,
+        True,
+        True,
+    )
+    emb = svc.update_mapping(m2.id, usage="embedding", inference_tier="complex", effort="deep")
+    assert (emb.inference_tier, emb.effort) == ("auto", "default")
+    with pytest.raises(ValidationDomainError):
+        svc.update_mapping(m2.id, model_name="   ")
+
+
+def test_patch_active_global_embedding_model_name_triggers_reindex(
+    seeded_test_app: FastAPI,
+) -> None:
+    reindex_mgr = InMemoryReindexManager()
+    seeded_test_app.state.reindex_manager = reindex_mgr
+    client, hdrs = TestClient(seeded_test_app), {"X-Orcia-Persona": "karim"}
+    payload = {
+        "scope_level": "GLOBAL",
+        "inference_tier": "auto",
+        "provider_slug": "openai",
+        "model_family": "OpenAI",
+        "model_name": "text-embedding-3-small",
+        "endpoint_uri": "https://api.openai.com/v1",
+        "auth_mode": "none_local",
+        "usage": "embedding",
+    }
+    created = client.post("/api/v1/settings/ai-models/mappings", headers=hdrs, json=payload)
+    url = f"/api/v1/settings/ai-models/mappings/{created.json()['id']}"
+    assert client.patch(url, headers=hdrs, json={"model_name": "   "}).status_code == 422
+    res = client.patch(
+        url,
+        headers=hdrs,
+        json={"model_name": "  text-embedding-3-large  ", "inference_tier": "complex"},
+    )
+    assert res.status_code == 200, res.text
+    b = res.json()
+    assert b["model_name"] == "text-embedding-3-large"
+    assert (b["inference_tier"], b["effort"], b["health_status"]) == ("auto", "default", "UNTESTED")
+    job = reindex_mgr.get_latest_job()
+    assert job is not None and job.target_model_name == "text-embedding-3-large"

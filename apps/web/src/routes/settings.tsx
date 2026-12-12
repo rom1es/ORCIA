@@ -90,8 +90,8 @@ export function SettingsHubView({ initialTab, requestedTab }: SettingsHubViewPro
   const effectiveTab: SettingsSectionTab | null = tabAccess.allowed ? tabAccess.resolvedTab : null;
 
   const tierAndEffortLabels: InferenceTierAndEffortLabels = {
-    tierLabel: copy.tabs.models,
-    effortLabel: "Effort",
+    tierLabel: dictionary.aiModelsHub.tierLabel,
+    effortLabel: dictionary.aiModelsHub.effortLabel,
     simpleBadge: copy.tierLabels.simple,
     mediumBadge: copy.tierLabels.medium,
     complexBadge: copy.tierLabels.complex,

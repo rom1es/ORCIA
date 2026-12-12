@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 333,
+    "techLeadReportsCount": 334,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -564,6 +564,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-12",
+      "phaseOrStory": "9",
+      "reportFile": "2026-12-12-story-9-ai-models-edit-tier-effort-primary-model-and-labels-tech-lead-report.md",
+      "domain": "AI Models Hub — Edit Primary Model, Tier, Effort & Labels",
+      "summary": "Allow editing primary model_name, inference_tier, and effort in AI Models Hub Edit mode (UI combobox + PATCH schema/router + PG18/in-memory persistence with collision-free fallback_order recomputatio…"
+    },
     {
       "date": "2026-12-12",
       "phaseOrStory": "8",

@@ -201,6 +201,10 @@ export function useAiModelConfigModalState(params: {
       setErrorMessage(labels.anthropicNoEmbeddingWarning);
       return;
     }
+    if ((mode === "create" || mode === "edit") && !primaryModel.trim()) {
+      setErrorMessage(labels.primaryModelRequiredError);
+      return;
+    }
 
     setIsSubmitting(true);
     setErrorMessage(null);
@@ -239,6 +243,9 @@ export function useAiModelConfigModalState(params: {
       } else if (mode === "edit" && initialMapping) {
         const patch: AiModelPatchRequest = {
           display_name: displayName.trim() || null,
+          inference_tier: usage === "embedding" ? "auto" : selectedTier,
+          effort: usage === "embedding" ? "default" : selectedEffort,
+          model_name: primaryModel.trim(),
           fallback_model_name: fallbackModel.trim() || null,
           endpoint_uri: endpointUri.trim() || null,
           auth_mode: authMode,
