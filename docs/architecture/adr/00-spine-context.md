@@ -4,49 +4,49 @@
 
 ## Design Paradigm
 
-ORCIA adopte un paradigme **Monolithe Modulaire Hexagonal (Ports & Adapters) couplé à un Moteur d'Orchestration Durable Transactionnel sur PostgreSQL 18 (`DBOS Transact`)**, structuré dans un **Monorepo Hybride TypeScript + Python** :
+ORCIA adopts a **Hexagonal Modular Monolith (Ports & Adapters) paradigm coupled with a Transactional Durable Orchestration Engine on PostgreSQL 18 (`DBOS Transact`)**, structured inside a **TypeScript + Python Hybrid Monorepo**:
 
-1. **Frontière de Présentation (`apps/web` + `packages/ui`)** : Application **SPA pure `Vite 6 + TanStack Router v1` (TypeScript, React 19)** (`apps/web`) strictement cantonnée à un rôle d'**interface cliente réactive statique (servie par `nginx:alpine` en production, zéro serveur Node.js/RSC/BFF, zéro accès DB direct)** et organisée par **fonctionnalité (`apps/web/src/features/<domaine>/` : `cockpit`, `inbox`, `workspaces`, `catalog`, `ontology`, `gates`, `finops`, `admin`, `M11`)** assemblant les routes typées (`validateSearch` Zod + `QueryClient` loaders), l'`i18n` et les états sur la librairie Design System isolée **`packages/ui` (`@orcia/ui`)** qui héberge exclusivement les tokens CSS sémantiques et l'ensemble des composants UX/UI **Direction C** (*Executive Slate Sidebar* `#0F172A` à 7 modules RBAC + *Crisp Light Workspace* `#F8FAFC` + *Agent Assistant Dock*). `apps/web` consomme exclusivement `@orcia/ui`, le client typé `packages/api-client` (découpé par tag OpenAPI) généré depuis le schéma OpenAPI 3.1 de `apps/api` et un flux unifié Server-Sent Events (SSE) ; `packages/ui` reste pur (zéro appel réseau, zéro dépendance à `@tanstack/react-router` ou `@orcia/api-client`).
-2. **Noyau Applicatif & Monolithe Modulaire (`packages/orcia-kernel`, `packages/orcia-core`, `apps/api` & `apps/worker` en workspace `uv` à 4 packages)** : Backend **Python 3.12+ (FastAPI + Pydantic v2 + SQLAlchemy 2.1 Asyncio)** structuré en graphe strictement acyclique (`AD-19`) : `orcia-kernel` (identifiants UUIDv7, `OrciaDomainError`, primitives FinOps, horloge) $\leftarrow$ 8 domaines bornés dans `orcia-core` (`permissions`, `catalog`, `ontology`, `rag`, `blackboard`, `gates`, `audit_finops`, `orchestration`, chacun doté de son propre `errors.py` et `seeds.py`, sans aucun cycle) $\leftarrow$ `apps/api` (qui détient seul les schémas HTTP/OpenAPI `orcia_api/schemas/` et la table de correspondance RFC 9457) et `apps/worker`. Les frontières sont contrôlées en CI par **`import-linter`**. Un **seul point d'assemblage (*Composition Root*)** instancie les services (`lifespan` $\rightarrow$ `app.state` $\rightarrow$ `Depends()` dans `apps/api` ; `on_startup` dans `apps/worker` — zéro singleton créé au chargement des modules).
-3. **Exécution Durable Transactionnelle, Outbox Événementielle & Déploiement par Rôles (`DBOS Transact` + `apps/worker`)** : Le moteur d'orchestration durable s'appuie sur **DBOS Transact (`dbos` sur PostgreSQL 18)** pour persister transactionnellement chaque transition d'étape (`@DBOS.workflow`, `@DBOS.step`), gérer les pauses humaines de plusieurs semaines (`DBOS.recv`), les réveils par webhooks, le *Replay* non-destructif à partir de l'étape $N$ (`DBOS.fork_workflow`), les déclencheurs planifiés (`@DBOS.scheduled`) et les sous-workflows (`SUB_WORKFLOW <= 3`). Les effets secondaires inter-domaines (`audit_finops`, extraction `ontology`, notifications SSE, sous-workflows) transitent par une **table Outbox transactionnelle PostgreSQL** (`AD-19`), et une image unique est déployée selon **5 rôles de processus** (`api`, `worker-orchestration`, `worker-indexing` dédié à `Docling`, `trigger-dispatcher`, et `sandbox-runner` hors processus via MCP/gRPC).
+1. **Presentation Boundary (`apps/web` + `packages/ui`)**: **Pure SPA application `Vite 6 + TanStack Router v1` (TypeScript, React 19)** (`apps/web`) strictly confined to a **static reactive client UI role (served by `nginx:alpine` in production, zero Node.js/RSC/BFF server, zero direct DB access)** and organized by **feature (`apps/web/src/features/<domain>/`: `cockpit`, `inbox`, `workspaces`, `catalog`, `ontology`, `gates`, `finops`, `admin`, `M11`)** assembling typed routes (`validateSearch` Zod + `QueryClient` loaders), `i18n`, and state on top of the isolated Design System library **`packages/ui` (`@orcia/ui`)**, which exclusively hosts semantic CSS tokens and all **Direction C** UX/UI components (*Executive Slate Sidebar* `#0F172A` with 7 RBAC modules + *Crisp Light Workspace* `#F8FAFC` + *Agent Assistant Dock*). `apps/web` exclusively consumes `@orcia/ui`, the typed client `packages/api-client` (split by OpenAPI tag) generated from `apps/api`'s OpenAPI 3.1 schema, and a unified Server-Sent Events (SSE) stream; `packages/ui` remains pure (zero network calls, zero dependency on `@tanstack/react-router` or `@orcia/api-client`).
+2. **Application Kernel & Modular Monolith (`packages/orcia-kernel`, `packages/orcia-core`, `apps/api` & `apps/worker` in a 4-package `uv` workspace)**: **Python 3.12+ backend (FastAPI + Pydantic v2 + SQLAlchemy 2.1 Asyncio)** structured as a strictly acyclic graph (`AD-19`): `orcia-kernel` (UUIDv7 identifiers, `OrciaDomainError`, FinOps primitives, clock) $\leftarrow$ 8 bounded domains in `orcia-core` (`permissions`, `catalog`, `ontology`, `rag`, `blackboard`, `gates`, `audit_finops`, `orchestration`, each equipped with its own `errors.py` and `seeds.py`, with zero cycles) $\leftarrow$ `apps/api` (which solely owns HTTP/OpenAPI schemas `orcia_api/schemas/` and the RFC 9457 mapping table) and `apps/worker`. Boundaries are enforced in CI by **`import-linter`**. A **single Composition Root** instantiates services (`lifespan` $\rightarrow$ `app.state` $\rightarrow$ `Depends()` in `apps/api`; `on_startup` in `apps/worker` — zero singletons instantiated on module import).
+3. **Transactional Durable Execution, Event Outbox & Role-Based Deployment (`DBOS Transact` + `apps/worker`)**: The durable orchestration engine relies on **DBOS Transact (`dbos` on PostgreSQL 18)** to transactionally persist every step transition (`@DBOS.workflow`, `@DBOS.step`), handle multi-week human pauses (`DBOS.recv`), webhook wakeups, non-destructive *Replay* from step $N$ (`DBOS.fork_workflow`), scheduled triggers (`@DBOS.scheduled`), and sub-workflows (`SUB_WORKFLOW <= 3`). Cross-domain side effects (`audit_finops`, `ontology` extraction, SSE notifications, sub-workflows) flow through a **PostgreSQL transactional Outbox table** (`AD-19`), and a single image is deployed across **5 process roles** (`api`, `worker-orchestration`, `worker-indexing` dedicated to `Docling`, `trigger-dispatcher`, and `sandbox-runner` out-of-process via MCP/gRPC).
 
 ```mermaid
 flowchart TD
-    subgraph Web["apps/web (Vite 6 + TanStack Router v1 — Pure SPA par Feature)"]
-        Routes["src/features/<domaine> + Routes Typées + i18n (FR/EN)"]
+    subgraph Web["apps/web (Vite 6 + TanStack Router v1 — Pure Feature-Based SPA)"]
+        Routes["src/features/<domain> + Typed Routes + i18n (FR/EN)"]
         State["TanStack Query v5 + Zustand v5 + SSE Client"]
     end
 
     subgraph DesignSystem["packages/ui (@orcia/ui)"]
-        DS["Design System Direction C (Tokens CSS + Shell + Composants Cognitifs)"]
+        DS["Direction C Design System (CSS Tokens + Shell + Cognitive Components)"]
     end
 
     subgraph Contracts["packages/api-client"]
-        OAS["OpenAPI 3.1 TypeScript SDK (Découpé par Tag OpenAPI)"]
+        OAS["OpenAPI 3.1 TypeScript SDK (Split by OpenAPI Tag)"]
     end
 
-    subgraph Backend["Monolithe Modulaire Python 3.12+ (4 packages uv + import-linter + OpenTelemetry)"]
+    subgraph Backend["Python 3.12+ Modular Monolith (4 uv packages + import-linter + OpenTelemetry)"]
         API["apps/api (Composition Root lifespan/Depends + orcia_api/schemas + SSE + CAS Proxy)"]
-        Worker["apps/worker (Rôles: worker-orchestration DBOS | worker-indexing Docling | trigger-dispatcher)"]
-        subgraph Core["packages/orcia-core (8 Domaines Acycliques + Ports + Plugins entry_points)"]
+        Worker["apps/worker (Roles: worker-orchestration DBOS | worker-indexing Docling | trigger-dispatcher)"]
+        subgraph Core["packages/orcia-core (8 Acyclic Domains + Ports + entry_points Plugins)"]
             Orch["orchestration (DBOS Engine, JIT Step, Fork Replay & Outbox Publisher)"]
-            BB["blackboard (Snapshots JSONB Append-Only, Memlog & BlackboardPort)"]
+            BB["blackboard (Append-Only JSONB Snapshots, Memlog & BlackboardPort)"]
             Onto["ontology (4-Level Graph & Translator)"]
             Cat["catalog (URI Resolver Plugins, seeds.py, 4-Layer Overrides & BMAD)"]
             RAG["rag (Hybrid pgvector halfvec + PG18 tsvector RRF + Staleness)"]
-            Gate["gates (2-Tier SandboxPort, Lens DAG Agentic, Human)"]
+            Gate["gates (2-Tier SandboxPort, Agentic Lens DAG, Human)"]
             Perm["permissions (RBAC/ABAC Port, seeds.py & Permission Broker)"]
-            Fin["audit_finops (Abonné Outbox: Token/Step Ledger & OTel Trace)"]
+            Fin["audit_finops (Outbox Subscriber: Token/Step Ledger & OTel Trace)"]
         end
-        Kernel["packages/orcia-kernel (UUIDv7, OrciaDomainError + Taxonomie Transient/Functional, ConnectorPort, ClockPort)"]
-        PackSDLC["packages/orcia-pack-sdlc (Pack métier SDLC : BMAD, connecteurs git/jira/confluence, politique FR-13, indexeurs code/Jira — AD-20)"]
+        Kernel["packages/orcia-kernel (UUIDv7, OrciaDomainError + Transient/Functional Taxonomy, ConnectorPort, ClockPort)"]
+        PackSDLC["packages/orcia-pack-sdlc (SDLC business pack: BMAD, git/jira/confluence connectors, FR-13 policy, code/Jira indexers — AD-20)"]
     end
 
-    subgraph Infra["Infrastructure, Stockage Unifié & Sidecar Sandbox"]
-        PG[("PostgreSQL 18 + pgvector 0.8 + Schéma DBOS + Table Outbox")]
-        Redis[("Redis 7 (Pub/Sub SSE + Presence Locks SET NX + Files Dramatiq)")]
-        CAS[("Stockage Objet S3 / SeaweedFS (CAS SHA-256 Apache-2.0)")]
-        Sandbox["Sidecar sandbox-runner (MCP/gRPC — T1: wasmtime-py < 5s | T2: gVisor < 60s)"]
+    subgraph Infra["Infrastructure, Unified Storage & Sandbox Sidecar"]
+        PG[("PostgreSQL 18 + pgvector 0.8 + DBOS Schema + Outbox Table")]
+        Redis[("Redis 7 (SSE Pub/Sub + SET NX Presence Locks + Dramatiq Queues)")]
+        CAS[("S3 / SeaweedFS Object Storage (CAS SHA-256 Apache-2.0)")]
+        Sandbox["sandbox-runner Sidecar (MCP/gRPC — T1: wasmtime-py < 5s | T2: gVisor < 60s)"]
     end
 
     Routes --> DS
@@ -69,77 +69,77 @@ flowchart TD
 
 | Concern | Convention |
 | --- | --- |
-| **Naming (Python Backend)** | Modules, fichiers et fonctions en `snake_case` ; classes Pydantic/SQLAlchemy et Protocols en `PascalCase` ; constantes en `UPPER_SNAKE_CASE`. |
-| **Naming (TypeScript Frontend)** | Composants React en `PascalCase` (`BriefingCard.tsx`) ; hooks en `camelCase` préfixés par `use` (`useRunStream.ts`) ; stores Zustand en `use<Domain>Store.ts`. |
-| **Naming (Base de données)** | Tables au pluriel en `snake_case` (`workflow_runs`, `blackboard_snapshots`, `ontology_concepts`) ; clés primaires `id` au format **UUIDv7** générées côté applicatif (`uuid-utils` en Python / `uuidv7` en TypeScript) et stockées en colonne `uuid` native PostgreSQL 18. |
-| **Naming (Événements SSE)** | Format `<domaine>.<entite>.<verbe_passe>` en minuscules : `run.step.paused`, `task.claim.locked`, `gate.agentic.completed`, `ontology.term.extracted`. |
-| **Formats de données & Dates** | Toutes les dates en UTC ISO-8601 (`YYYY-MM-DDTHH:mm:ss.sssZ`) ; montants FinOps en `numeric(12, 6)` USD ; empreintes de contenu en hexadécimal `sha256:<64-hex>`. |
-| **Enveloppe d'Erreur API** | Format **RFC 9457 Problem Details** (`type`, `title`, `status`, `detail`, `instance`, `error_code`, `trace_id`, `permission_broker_hint`). |
-| **Gestion d'état & Mutations** | État serveur géré exclusivement par **TanStack Query v5** (invalidé en temps réel par les événements SSE) ; état d'interface du Cockpit (panneaux ouverts, mode `READ_ONLY_OBSERVER` vs `CONTRIBUTOR_ACTION_REQUIRED`, onglet mobile) dans **Zustand v5**. |
-| **Observabilité & Logs** | Traces distribuées **OpenTelemetry** (`W3C TraceContext traceparent` via exportateur OTLP) et journalisation 12-factor JSON unifiée sur `stdout` (**Structlog** unifiant la stdlib via `ProcessorFormatter`), corrélées par `trace_id`, `span_id`, `workspace_id`, `run_id` et `step_id`, interrogeables via `LogSinkQueryPort` (`AD-12`, `AD-23`). |
-| **Tests & Vérification (`AD-17`)** | Tests unitaires sous `tests/unit/` ($\ge 90\%$ couverture sur `orcia-kernel` et `orcia-core`), garde-fou hexagonal `import-linter`, intégration sous `tests/integration/` (`testcontainers` PG18/Redis/SeaweedFS), contrats sous `tests/contract/` (`schemathesis`), et E2E sous `apps/web/e2e/` (`Playwright`). |
+| **Naming (Python Backend)** | Modules, files, and functions in `snake_case`; Pydantic/SQLAlchemy classes and Protocols in `PascalCase`; constants in `UPPER_SNAKE_CASE`. |
+| **Naming (TypeScript Frontend)** | React components in `PascalCase` (`BriefingCard.tsx`); hooks in `camelCase` prefixed with `use` (`useRunStream.ts`); Zustand stores in `use<Domain>Store.ts`. |
+| **Naming (Database)** | Plural tables in `snake_case` (`workflow_runs`, `blackboard_snapshots`, `ontology_concepts`); primary keys `id` in **UUIDv7** format generated application-side (`uuid-utils` in Python / `uuidv7` in TypeScript) and stored in a native PostgreSQL 18 `uuid` column. |
+| **Naming (SSE Events)** | Lowercase `<domain>.<entity>.<past_verb>` format: `run.step.paused`, `task.claim.locked`, `gate.agentic.completed`, `ontology.term.extracted`. |
+| **Data Formats & Dates** | All dates in UTC ISO-8601 (`YYYY-MM-DDTHH:mm:ss.sssZ`); FinOps amounts in `numeric(12, 6)` USD; content digests in hexadecimal `sha256:<64-hex>`. |
+| **API Error Envelope** | **RFC 9457 Problem Details** format (`type`, `title`, `status`, `detail`, `instance`, `error_code`, `trace_id`, `permission_broker_hint`). |
+| **State Management & Mutations** | Server state managed exclusively by **TanStack Query v5** (invalidated in real time by SSE events); Cockpit UI state (open panels, `READ_ONLY_OBSERVER` vs. `CONTRIBUTOR_ACTION_REQUIRED` mode, mobile tab) in **Zustand v5**. |
+| **Observability & Logs** | Distributed **OpenTelemetry** traces (`W3C TraceContext traceparent` via OTLP exporter) and unified 12-factor JSON logging on `stdout` (**Structlog** unifying stdlib via `ProcessorFormatter`), correlated by `trace_id`, `span_id`, `workspace_id`, `run_id`, and `step_id`, queryable via `LogSinkQueryPort` (`AD-12`, `AD-23`). |
+| **Testing & Verification (`AD-17`)** | Unit tests under `tests/unit/` ($\ge 90\%$ coverage on `orcia-kernel` and `orcia-core`), hexagonal guardrail `import-linter`, integration under `tests/integration/` (`testcontainers` PG18/Redis/SeaweedFS), contracts under `tests/contract/` (`schemathesis`), and E2E under `apps/web/e2e/` (`Playwright`). |
 
-## Arborescence du Monorepo Hybride (`orcia/`)
+## Hybrid Monorepo Directory Tree (`orcia/`)
 
 ```text
 orcia/
   apps/
-    web/                          # Vite 6 + TanStack Router v1 (SPA pure) — Assemblage, Routage typé, Features, i18n (FR/EN) & État
+    web/                          # Vite 6 + TanStack Router v1 (pure SPA) — Assembly, Typed Routing, Features, i18n (FR/EN) & State
       src/
-        routes/                   # Câblage léger des routes typées (__root.tsx, cockpit, inbox, workspaces, catalog, ontology, gates, finops, admin)
-        features/                 # Modules métier autonomes (cockpit/, inbox/, workspaces/, catalog/, ontology/, gates/, finops/, admin/)
-        i18n/                     # Dictionnaire typé zero-debt (locales/fr.ts, locales/en.ts, I18nProvider)
+        routes/                   # Lightweight typed route wiring (__root.tsx, cockpit, inbox, workspaces, catalog, ontology, gates, finops, admin)
+        features/                 # Autonomous business modules (cockpit/, inbox/, workspaces/, catalog/, ontology/, gates/, finops/, admin/)
+        i18n/                     # Zero-debt typed dictionary (locales/fr.ts, locales/en.ts, I18nProvider)
         hooks/                    # useSseStream, useClaimLock, useAdaptiveGate
-        stores/                   # Stores Zustand globaux (presenceStore, scopeStore)
-    api/                          # Package uv #3 : FastAPI HTTP (lifespan + Depends) + Server-Sent Events (/api/v1/events/stream)
+        stores/                   # Global Zustand stores (presenceStore, scopeStore)
+    api/                          # uv Package #3: FastAPI HTTP (lifespan + Depends) + Server-Sent Events (/api/v1/events/stream)
       src/orcia_api/
-        main.py                   # Point d'assemblage unique (lifespan -> app.state, zéro singleton à l'import)
-        schemas/                  # Contrats HTTP/OpenAPI Pydantic v2 par domaine (déplacés hors de orcia-core)
-        routers/                  # Endpoints REST par domaine + proxy CAS + export OpenAPI 3.1
-        middleware/               # Auth OIDC, RBAC Guard, Presence Lock Guard, OpenTelemetry & registre RFC 9457
-        sse/                      # Broker SSE branché sur Redis Pub/Sub
-    worker/                       # Package uv #4 : Workflows durables DBOS, Relais Outbox & Workers lourds Docling
+        main.py                   # Single Composition Root (lifespan -> app.state, zero import-time singletons)
+        schemas/                  # Per-domain Pydantic v2 HTTP/OpenAPI contracts (moved out of orcia-core)
+        routers/                  # Per-domain REST endpoints + CAS proxy + OpenAPI 3.1 export
+        middleware/               # OIDC Auth, RBAC Guard, Presence Lock Guard, OpenTelemetry & RFC 9457 registry
+        sse/                      # SSE broker backed by Redis Pub/Sub
+    worker/                       # uv Package #4: DBOS durable workflows, Outbox Relay & heavy Docling workers
       src/orcia_worker/
-        main.py                   # Point d'assemblage unique worker (rôles: worker-orchestration, worker-indexing, trigger-dispatcher)
+        main.py                   # Single worker Composition Root (roles: worker-orchestration, worker-indexing, trigger-dispatcher)
         actors/                   # step_runner, agent_executor, gate_evaluator, outbox_relay, docling_indexer, trigger_dispatcher
   packages/
-    ui/                           # Design System dédié (@orcia/ui) — Tokens CSS Direction C & Composants UX/UI purs
+    ui/                           # Dedicated Design System (@orcia/ui) — Direction C CSS Tokens & pure UX/UI Components
       src/
-        styles/                   # tokens.css (Tokens sémantiques Direction C exclusifs)
-        primitives/               # Primitives accessibles (StatusBadge, HumanLedAnchorCard, AutonomousExecutionBadge, boutons, panneaux)
-        shell/                    # Coquille Direction C (AppShell, GlobalSidebar, ScopeSwitcher ⌘W, AssistantDock)
+        styles/                   # tokens.css (Exclusive Direction C semantic tokens)
+        primitives/               # Accessible primitives (StatusBadge, HumanLedAnchorCard, AutonomousExecutionBadge, buttons, panels)
+        shell/                    # Direction C Shell (AppShell, GlobalSidebar, ScopeSwitcher ⌘W, AssistantDock)
         cockpit/                  # Tri-pane Cockpit, Blackboard Canvas
-        cognitive/                # BriefingCard (4 blocs), ChunkedArtifactReviewer, TieBreakMatrixModal
+        cognitive/                # BriefingCard (4 blocks), ChunkedArtifactReviewer, TieBreakMatrixModal
         inbox/                    # UnifiedNotificationInbox, PresenceLockBadge (< 500ms)
-        workspaces/               # WorkspaceControlCenter (4 onglets: Runs, Sources, Workflows/Agents, Équipe)
-        ontology/                 # OntologyGraphViewer (4 niveaux), TermPromotionDrawer
-    orcia-kernel/                 # Package uv #1 : Noyau fondamental pur (0 dépendance externe, vérifié par import-linter)
+        workspaces/               # WorkspaceControlCenter (4 tabs: Runs, Sources, Workflows/Agents, Team)
+        ontology/                 # OntologyGraphViewer (4 levels), TermPromotionDrawer
+    orcia-kernel/                 # uv Package #1: Pure fundamental kernel (0 external dependencies, verified by import-linter)
       src/orcia_kernel/
-        ids.py                    # Primitives UUIDv7, ScopeLevel, empreintes SHA-256
-        enums.py                  # Enums partagés (WorkflowExecutionRegime, WorkflowStepType, WorkflowCriticality)
-        errors.py                 # Classe de base OrciaDomainError (sans sous-classes couplées aux domaines)
-        events.py                 # Enveloppe DomainEvent & contrat TransactionalOutboxPort
-        ports.py                  # Interfaces Protocol transverses (BlackboardPort, LLMPort, ObjectStoragePort, SandboxPort, ClockPort, ConnectorPort, SecretProviderPort, ResourceLeasePort, ContextSourcePort)
-    orcia-core/                   # Package uv #2 : Domaines métier encapsulés (__init__.py public + _internal/ privé) & Adaptateurs
+        ids.py                    # UUIDv7 primitives, ScopeLevel, SHA-256 digests
+        enums.py                  # Shared enums (WorkflowExecutionRegime, WorkflowStepType, WorkflowCriticality)
+        errors.py                 # OrciaDomainError base class (without domain-coupled subclasses)
+        events.py                 # DomainEvent envelope & TransactionalOutboxPort contract
+        ports.py                  # Cross-cutting Protocol interfaces (BlackboardPort, LLMPort, ObjectStoragePort, SandboxPort, ClockPort, ConnectorPort, SecretProviderPort, ResourceLeasePort, ContextSourcePort)
+    orcia-core/                   # uv Package #2: Encapsulated business domains (public __init__.py + private _internal/) & Adapters
       src/orcia_core/
-        orchestration/            # Machine à états des Runs (DBOS), JIT Step Hydrator, Tri-Modal, Sub-Workflows, Fork Replay, errors.py
-        blackboard/               # Snapshots JSONB immuables, Step Memlog, ancres humaines, errors.py
-        catalog/                  # Résolveur URI via entry_points (db://, git://, nexus://, orcia://), 4-Layer Overrides, seeds.py, errors.py
-        ontology/                 # Moteur 4 niveaux (CTE récursives, extracteur sur événement Outbox, traducteur de profil), errors.py
-        rag/                      # Recherche hybride pgvector halfvec(1024) + PG18 tsvector (RRF) & détecteur [STALE_WARNING], errors.py
-        gates/                    # Client Sandbox 2-Tiers (MCP/subprocess), DAG de Lentilles Orthogonales LiteLLM, gates humaines, errors.py
-        permissions/              # RBAC/ABAC granulaire & Permission Broker (KB YAML/Markdown), seeds.py, errors.py
-        audit_finops/             # Abonné Outbox Ledger append-only, calcul de coûts tokens, circuit-breaker & OpenTelemetry, errors.py
-        bootstrap/                # Orchestrateur d'amorçage gouverné agrégeant catalog/seeds.py et permissions/seeds.py
-        db/                       # Session SQLAlchemy 2.1 async (asyncpg), table domain_events_outbox & repositories partagés
-    orcia-pack-sdlc/              # Package uv #5 (AD-20) : Pack métier SDLC — connecteurs git/jira/confluence/nexus, BmadSkillPackAdapter, politique FR-13, marqueurs sdlc.*, indexeurs code/Jira, graphe tripartite
-    api-client/                   # Package TypeScript généré automatiquement depuis OpenAPI 3.1 (apps/api/src/orcia_api/schemas)
+        orchestration/            # Run state machine (DBOS), JIT Step Hydrator, Tri-Modal, Sub-Workflows, Fork Replay, errors.py
+        blackboard/               # Immutable JSONB snapshots, Step Memlog, human anchors, errors.py
+        catalog/                  # URI resolver via entry_points (db://, git://, nexus://, orcia://), 4-Layer Overrides, seeds.py, errors.py
+        ontology/                 # 4-level engine (recursive CTEs, Outbox event extractor, profile translator), errors.py
+        rag/                      # Hybrid pgvector halfvec(1024) + PG18 tsvector (RRF) search & [STALE_WARNING] detector, errors.py
+        gates/                    # 2-Tier Sandbox client (MCP/subprocess), LiteLLM Orthogonal Lens DAG, human gates, errors.py
+        permissions/              # Granular RBAC/ABAC & Permission Broker (YAML/Markdown KB), seeds.py, errors.py
+        audit_finops/             # Append-only Outbox Ledger subscriber, token cost calculation, circuit-breaker & OpenTelemetry, errors.py
+        bootstrap/                # Governed bootstrap orchestrator aggregating catalog/seeds.py and permissions/seeds.py
+        db/                       # SQLAlchemy 2.1 async session (asyncpg), domain_events_outbox table & shared repositories
+    orcia-pack-sdlc/              # uv Package #5 (AD-20): SDLC business pack — git/jira/confluence/nexus connectors, BmadSkillPackAdapter, FR-13 policy, sdlc.* markers, code/Jira indexers, tripartite graph
+    api-client/                   # TypeScript package auto-generated from OpenAPI 3.1 (apps/api/src/orcia_api/schemas)
   infra/
-    docker/                       # Docker Compose dev (PostgreSQL 18 + pgvector, Redis 7, SeaweedFS S3, 5 rôles de conteneurs)
-    sandbox/                      # Sandbox-runner Python (Palier 1 Wasmtime-py < 5s & Palier 2 gVisor/Podman < 60s)
-  docs/                           # Documentation BMAD (Brief, PRD, UX, Architecture Spine, Architecture Doc)
-  pyproject.toml                  # Workspace Python multi-packages uv (orcia-kernel, orcia-core, orcia-api, orcia-worker) + import-linter
-  pnpm-workspace.yaml             # Workspace TypeScript géré par pnpm + Turborepo
+    docker/                       # Dev Docker Compose (PostgreSQL 18 + pgvector, Redis 7, SeaweedFS S3, 5 container roles)
+    sandbox/                      # Python sandbox-runner (Tier 1 Wasmtime-py < 5s & Tier 2 gVisor/Podman < 60s)
+  docs/                           # BMAD Documentation (Brief, PRD, UX, Architecture Spine, Architecture Doc)
+  pyproject.toml                  # Multi-package uv Python workspace (orcia-kernel, orcia-core, orcia-api, orcia-worker) + import-linter
+  pnpm-workspace.yaml             # TypeScript workspace managed by pnpm + Turborepo
   turbo.json
 ```
 
@@ -147,52 +147,52 @@ orcia/
 
 | Capability / Area | Lives in | Governed by |
 | --- | --- | --- |
-| **FR-1** — Instanciation et exécution de Workflows dynamiques (JIT & Bimodal) | `packages/orcia-core/orchestration` + `apps/worker` | `AD-2`, `AD-5`, `AD-13`, `AD-14`, `AD-19` |
-| **FR-2** — Saisie humaine préalable obligatoire (*Ancres Humaines*) | `packages/orcia-core/blackboard` + `packages/ui/src/cockpit` | `AD-1`, `AD-3`, `AD-19` |
-| **FR-3** — Interdiction des choix arbitraires silencieux & *Arbitrage Humain* | `packages/orcia-core/orchestration` + `TieBreakMatrixModal` | `AD-2`, `AD-3`, `AD-13` |
-| **FR-4** — *Briefing de Revue* obligatoire en 4 parties (alimenté par Step Memlog) | `packages/orcia-core/gates` + `BriefingCard` | `AD-10`, `AD-11`, `AD-13` |
-| **FR-5** — *Validation par Découpage* et co-édition granulaire | `packages/orcia-core/blackboard` + `ChunkedArtifactReviewer` | `AD-2`, `AD-3`, `AD-11` |
-| **FR-6** — *Contestation Amont*, arbitrage tripartite et *Replay* ciblé | `packages/orcia-core/orchestration` + `packages/orcia-core/blackboard` | `AD-2`, `AD-8`, `AD-19` |
-| **FR-7** — *Boîte de Notifications Unifiée* et verrouillage (*Claim*) `< 500ms` | `apps/api/src/orcia_api/sse` + `packages/ui/src/inbox` | `AD-4`, `AD-19` |
-| **FR-8** — Séparation stricte `READ_ONLY_OBSERVER` vs `CONTRIBUTOR_ACTION_REQUIRED` | `apps/api/src/orcia_api/middleware` + `packages/orcia-core/permissions` | `AD-4`, `AD-6`, `AD-19` |
-| **FR-9** — Routage des questions inter-rôles et inter-agents | `packages/orcia-core/orchestration` + `apps/api/src/orcia_api/sse` | `AD-2`, `AD-4`, `AD-19` |
-| **FR-10** — Résolution d'URI fédérées (`db://`, `git://`, `nexus://`, `orcia://`) & Packs BMAD | `packages/orcia-core/catalog` | `AD-5`, `AD-6`, `AD-14`, `AD-19` |
-| **FR-11** — Épinglage de versions (`run-lock.json`), Surcharges 4 niveaux et cache CAS `SHA-256` | `packages/orcia-core/catalog` | `AD-5`, `AD-14`, `AD-19` |
-| **FR-12** — Hiérarchie d'*Ontologie* à 4 niveaux et détection de conflits | `packages/orcia-core/ontology` | `AD-7`, `AD-19` |
-| **FR-13** — Extraction ontologique au fil de l'eau et gouvernance de promotion | `packages/orcia-core/ontology` + `packages/ui/src/ontology` | `AD-7`, `AD-19` |
-| **FR-14** — Typage du *Blackboard* et des *Gabarits d'Artefact* par l'Ontologie | `packages/orcia-core/blackboard` + `packages/orcia-core/ontology` | `AD-2`, `AD-7`, `AD-19` |
-| **FR-15** — Traduction sémantique de profil (*Profil Humain*) | `packages/orcia-core/ontology` + `packages/ui/src/cockpit` | `AD-7`, `AD-19` |
-| **FR-16** — Interrogation RAG multi-sources avec traçabilité de version | `packages/orcia-core/rag` | `AD-5`, `AD-8`, `AD-19` |
-| **FR-17** — Détection d'obsolescence documentaire (`[STALE_WARNING]`) | `packages/orcia-core/rag` + `apps/worker` | `AD-8`, `AD-19` |
-| **FR-18** — *Gates Déterministes* en sandbox isolée à 2 paliers (`< 5s` / `< 60s`) | `packages/orcia-core/gates` + `infra/sandbox` | `AD-9`, `AD-19` |
-| **FR-19** — *Gates Agentiques* avec *Orthogonalité des Modèles* et DAG de Lentilles | `packages/orcia-core/gates` (via LiteLLM) | `AD-10`, `AD-19` |
-| **FR-20** — Contrôle d'alignement transverse (Étape $N$ vs Étape 1) et *Pattern Drift* | `packages/orcia-core/gates` | `AD-9`, `AD-10`, `AD-19` |
-| **FR-21** — *Gates Humaines* à politiques adaptatives (`mandatory`, `risk`, `sampling`) | `packages/orcia-core/gates` | `AD-11`, `AD-19` |
-| **FR-22** — Garde-fou anti-approbation mécanique (*Rubber-Stamping* `< 15s`) | `packages/orcia-core/gates` + `packages/ui/src/cognitive` | `AD-11`, `AD-12`, `AD-19` |
-| **FR-23** — Journal d'audit immuable de bout en bout & OpenTelemetry | `packages/orcia-core/audit_finops` | `AD-12`, `AD-19`, `AD-23` |
-| **FR-24** — Tableau de bord *FinOps* et coupe-circuit budgétaire | `packages/orcia-core/audit_finops` + `apps/web/src/features/finops` | `AD-12`, `AD-19` |
-| **FR-25** — Découverte et invocation contrôlée des *Skills*, *MCP* et Packs BMAD | `packages/orcia-core/catalog` + `packages/orcia-core/gates` | `AD-5`, `AD-9`, `AD-10`, `AD-14`, `AD-19` |
-| **FR-26** — Assistant conversationnel de création de workflow | `packages/orcia-core/orchestration` + `packages/ui/src/cockpit` | `AD-1`, `AD-2`, `AD-19` |
-| **FR-27** — RBAC granulaire du catalogue et *Permission Broker* | `packages/orcia-core/permissions` + `apps/web/src/features/gates` | `AD-6`, `AD-12`, `AD-15`, `AD-19` |
-| **FR-28** — Workflows Système d'Initialisation et d'Auto-Amorçage Gouverné (`orcia://system/bootstrap/*`) | `packages/orcia-core/bootstrap` + `packages/orcia-core/orchestration` + `packages/orcia-core/catalog` | `AD-6`, `AD-8`, `AD-9`, `AD-10`, `AD-16`, `AD-19` |
-| **FR-29** — Exécution Autonome sous Contrat, Déclencheurs Événementiels Idempotents (`SetWorkflowID`, Webhooks, Puits de Logs, Cron), Boucle Fermée Post-Action & Audit Post-Hoc | `packages/orcia-core/orchestration` + `apps/api/src/orcia_api/routers/triggers` + `apps/worker` | `AD-3`, `AD-5`, `AD-6`, `AD-11`, `AD-12`, `AD-13`, `AD-18`, `AD-19`, `AD-23` |
-| **FR-30** — Imbrication Fractale de Workflows (`Sub-Workflows` & `Workflow-as-Agent`, profondeur $\le 3$) | `packages/orcia-core/orchestration` + `packages/orcia-core/blackboard` + `packages/orcia-core/catalog` | `AD-2`, `AD-5`, `AD-12`, `AD-18`, `AD-19` |
-| **PRD FR-13** — Discipline `Intention -> Code` (pack SDLC, plugin `orcia.workflow_policies`) | `packages/orcia-pack-sdlc` | `AD-18`, `AD-19`, `AD-20` |
-| **NFR-EXT-1 / NFR-ISO-1** — Connecteur ajouté sans modifier le Core ; Core exécutable sans pack SDLC | `packages/orcia-kernel` (`ConnectorPort`) + registres `entry_points` + job CI `core-without-sdlc` | `AD-5`, `AD-19`, `AD-20` |
-| **NFR-SEC-4** — Aucun secret dans les tables ni les logs (secret témoin) | `packages/orcia-kernel` (`SecretRef`, `SecretProviderPort`) + `orcia_core/observability` | `AD-6`, `AD-12`, `AD-23` |
-| **NFR-OBS-1** — Journalisation 12-factor JSON stdout, puits de logs paramétrable et traces OTel OTLP | `packages/orcia-core/observability` + `apps/api` + `apps/worker` | `AD-12`, `AD-23` |
-| **CAP-190** — Hub Modèles IA fiable, découverte 0 token, test réel et embeddings réels (`EmbeddingPort`) | `packages/orcia-core/rag` + `apps/api/src/orcia_api/routers/ai_models_hub.py` + `apps/web/src/features/admin/ai-models` | `AD-8`, `AD-16`, `AD-21`, `AD-24` |
+| **FR-1** — Dynamic Workflow Instantiation and Execution (JIT & Bimodal) | `packages/orcia-core/orchestration` + `apps/worker` | `AD-2`, `AD-5`, `AD-13`, `AD-14`, `AD-19` |
+| **FR-2** — Mandatory Prior Human Input (*Human Anchors*) | `packages/orcia-core/blackboard` + `packages/ui/src/cockpit` | `AD-1`, `AD-3`, `AD-19` |
+| **FR-3** — Prohibition of Silent Arbitrary Choices & *Human Arbitration* | `packages/orcia-core/orchestration` + `TieBreakMatrixModal` | `AD-2`, `AD-3`, `AD-13` |
+| **FR-4** — Mandatory 4-Part *Review Briefing* (fed by Step Memlog) | `packages/orcia-core/gates` + `BriefingCard` | `AD-10`, `AD-11`, `AD-13` |
+| **FR-5** — *Chunked Approval* and Granular Co-Editing | `packages/orcia-core/blackboard` + `ChunkedArtifactReviewer` | `AD-2`, `AD-3`, `AD-11` |
+| **FR-6** — *Upstream Challenge*, Tripartite Arbitration, and Targeted *Replay* | `packages/orcia-core/orchestration` + `packages/orcia-core/blackboard` | `AD-2`, `AD-8`, `AD-19` |
+| **FR-7** — *Unified Notifications Inbox* and `< 500ms` Locking (*Claim*) | `apps/api/src/orcia_api/sse` + `packages/ui/src/inbox` | `AD-4`, `AD-19` |
+| **FR-8** — Strict Separation `READ_ONLY_OBSERVER` vs. `CONTRIBUTOR_ACTION_REQUIRED` | `apps/api/src/orcia_api/middleware` + `packages/orcia-core/permissions` | `AD-4`, `AD-6`, `AD-19` |
+| **FR-9** — Cross-Role and Cross-Agent Question Routing | `packages/orcia-core/orchestration` + `apps/api/src/orcia_api/sse` | `AD-2`, `AD-4`, `AD-19` |
+| **FR-10** — Federated URI Resolution (`db://`, `git://`, `nexus://`, `orcia://`) & BMAD Packs | `packages/orcia-core/catalog` | `AD-5`, `AD-6`, `AD-14`, `AD-19` |
+| **FR-11** — Version Pinning (`run-lock.json`), 4-Level Overrides, and `SHA-256` CAS Cache | `packages/orcia-core/catalog` | `AD-5`, `AD-14`, `AD-19` |
+| **FR-12** — 4-Level *Ontology* Hierarchy and Conflict Detection | `packages/orcia-core/ontology` | `AD-7`, `AD-19` |
+| **FR-13** — Streaming Ontological Extraction and Promotion Governance | `packages/orcia-core/ontology` + `packages/ui/src/ontology` | `AD-7`, `AD-19` |
+| **FR-14** — Ontology-Driven Typing of the *Blackboard* and *Artifact Templates* | `packages/orcia-core/blackboard` + `packages/orcia-core/ontology` | `AD-2`, `AD-7`, `AD-19` |
+| **FR-15** — Profile Semantic Translation (*Human Profile*) | `packages/orcia-core/ontology` + `packages/ui/src/cockpit` | `AD-7`, `AD-19` |
+| **FR-16** — Multi-Source RAG Querying with Version Traceability | `packages/orcia-core/rag` | `AD-5`, `AD-8`, `AD-19` |
+| **FR-17** — Documentary Staleness Detection (`[STALE_WARNING]`) | `packages/orcia-core/rag` + `apps/worker` | `AD-8`, `AD-19` |
+| **FR-18** — *Deterministic Gates* in 2-Tier Isolated Sandbox (`< 5s` / `< 60s`) | `packages/orcia-core/gates` + `infra/sandbox` | `AD-9`, `AD-19` |
+| **FR-19** — *Agentic Gates* with *Model Orthogonality* and Lens DAG | `packages/orcia-core/gates` (via LiteLLM) | `AD-10`, `AD-19` |
+| **FR-20** — Cross-Cutting Alignment Check (Step $N$ vs. Step 1) and *Pattern Drift* | `packages/orcia-core/gates` | `AD-9`, `AD-10`, `AD-19` |
+| **FR-21** — *Human Gates* with Adaptive Policies (`mandatory`, `risk`, `sampling`) | `packages/orcia-core/gates` | `AD-11`, `AD-19` |
+| **FR-22** — Anti-Mechanical-Approval Guardrail (*Rubber-Stamping* `< 15s`) | `packages/orcia-core/gates` + `packages/ui/src/cognitive` | `AD-11`, `AD-12`, `AD-19` |
+| **FR-23** — End-to-End Immutable Audit Ledger & OpenTelemetry | `packages/orcia-core/audit_finops` | `AD-12`, `AD-19`, `AD-23` |
+| **FR-24** — *FinOps* Dashboard and Budget Circuit Breaker | `packages/orcia-core/audit_finops` + `apps/web/src/features/finops` | `AD-12`, `AD-19` |
+| **FR-25** — Discovery and Controlled Invocation of *Skills*, *MCP*, and BMAD Packs | `packages/orcia-core/catalog` + `packages/orcia-core/gates` | `AD-5`, `AD-9`, `AD-10`, `AD-14`, `AD-19` |
+| **FR-26** — Conversational Workflow Creation Assistant | `packages/orcia-core/orchestration` + `packages/ui/src/cockpit` | `AD-1`, `AD-2`, `AD-19` |
+| **FR-27** — Granular Catalog RBAC and *Permission Broker* | `packages/orcia-core/permissions` + `apps/web/src/features/gates` | `AD-6`, `AD-12`, `AD-15`, `AD-19` |
+| **FR-28** — Initialization & Governed Self-Bootstrapping System Workflows (`orcia://system/bootstrap/*`) | `packages/orcia-core/bootstrap` + `packages/orcia-core/orchestration` + `packages/orcia-core/catalog` | `AD-6`, `AD-8`, `AD-9`, `AD-10`, `AD-16`, `AD-19` |
+| **FR-29** — Autonomous Execution Under Contract, Idempotent Event Triggers (`SetWorkflowID`, Webhooks, Log Sink, Cron), Post-Action Closed Loop & Post-Hoc Audit | `packages/orcia-core/orchestration` + `apps/api/src/orcia_api/routers/triggers` + `apps/worker` | `AD-3`, `AD-5`, `AD-6`, `AD-11`, `AD-12`, `AD-13`, `AD-18`, `AD-19`, `AD-23` |
+| **FR-30** — Fractal Workflow Nesting (`Sub-Workflows` & `Workflow-as-Agent`, depth $\le 3$) | `packages/orcia-core/orchestration` + `packages/orcia-core/blackboard` + `packages/orcia-core/catalog` | `AD-2`, `AD-5`, `AD-12`, `AD-18`, `AD-19` |
+| **PRD FR-13** — `Intention -> Code` Discipline (SDLC pack, `orcia.workflow_policies` plugin) | `packages/orcia-pack-sdlc` | `AD-18`, `AD-19`, `AD-20` |
+| **NFR-EXT-1 / NFR-ISO-1** — Connector added without modifying Core; Core runnable without SDLC pack | `packages/orcia-kernel` (`ConnectorPort`) + `entry_points` registries + CI job `core-without-sdlc` | `AD-5`, `AD-19`, `AD-20` |
+| **NFR-SEC-4** — Zero secrets in tables or logs (canary secret) | `packages/orcia-kernel` (`SecretRef`, `SecretProviderPort`) + `orcia_core/observability` | `AD-6`, `AD-12`, `AD-23` |
+| **NFR-OBS-1** — 12-factor JSON stdout logging, configurable log sink, and OTel OTLP traces | `packages/orcia-core/observability` + `apps/api` + `apps/worker` | `AD-12`, `AD-23` |
+| **CAP-190** — Reliable AI Models Hub, 0-token discovery, real connectivity test, and real embeddings (`EmbeddingPort`) | `packages/orcia-core/rag` + `apps/api/src/orcia_api/routers/ai_models_hub.py` + `apps/web/src/features/admin/ai-models` | `AD-8`, `AD-16`, `AD-21`, `AD-24` |
 | **FR-33 / CAP-070..076, CAP-260** — Unified `"Mon Assistant"` Turn Engine (`AssistantTurnEngine`), fixed `N1–N5` phases, single-process Redis Streams turn hosting, 2-dialect governed tool loop, Mode A 3-level governance, server `EvidenceTable`/`CitationGuard`, `assistant.ask` MCP & DNS-pinned SSRF | `packages/orcia-core/orchestration` + `packages/orcia-core/agents` + `packages/orcia-core/ports` + `apps/api/src/orcia_api/routers/assistant*` + `apps/web/src/features/inbox` | `AD-2`, `AD-3`, `AD-15`, `AD-19`, `AD-21`, `AD-24`, `AD-25` |
 
 ## Deferred
 
-1. **Topologie Kubernetes Multi-Région & Haute Disponibilité Active-Active** : Repoussé post-MVP. Le MVP cible un déploiement conteneurisé standard (Docker Compose / cluster Kubernetes mono-région avec 5 rôles de conteneurs `api`, `worker-orchestration`, `worker-indexing`, `trigger-dispatcher`, `sandbox-runner` sur PostgreSQL 18 managé, Redis 7 et SeaweedFS).
-2. **Connecteurs API bidirectionnels natifs vers ServiceNow / Jira IAM (`OQ-2`)** : Repoussé en V1.1. Au MVP, le *Permission Broker* s'appuie sur la Base de Connaissance d'Habilitations déclarative (Markdown + Frontmatter YAML) et génère des liens pré-remplis et instructions traçables.
-3. **Moteur de Graphe Dédié Externe (Neo4j / Memgraph)** : Repoussé tant que la volumétrie de l'Ontologie ne dépasse pas `1 000 000` concepts/relations, les CTE récursives PostgreSQL 18 indexées offrant une latence `< 15ms` sans surcharge opérationnelle.
-4. **Édition Collaborative Temps Réel Caractère par Caractère (CRDT / Yjs)** : Non requis au MVP (cf. PRD §5 Non-Goals). Le verrouillage atomique par tâche/section (`AD-4`) et la *Validation par Découpage* (`AD-11`) suffisent et garantissent une attribution d'auteur sans ambiguïté pour l'audit.
-5. **Extension ParadeDB `pg_search` (BM25 Tantivy à IDF global)** : Repoussé tant que le corpus RAG d'un Workspace ne dépasse pas `5 000 000` chunks avec dégradation mesurée du Recall@10 lexical ; au MVP, PostgreSQL 18 natif (`tsvector` pondéré `setweight` A/B/C/D + index `GIN` + `ts_rank_cd`) fusionné par RRF (`k=60`) avec `pgvector` `halfvec(1024)` évite la licence AGPL-3.0, les restrictions sur réplicas de lecture physiques et la maintenance d'une image PostgreSQL custom.
-6. **Profils d'Activation Dynamique de Modules (`M10` : `lite`, `standard`, `full`)** : Repoussé en Phase F (post-MVP) tant qu'aucun besoin d'édition allégée ou d'offre commerciale segmentée n'est avéré ; la séparation en événements Outbox (`M6`) et plugins (`M7`) prépare cette évolution sans alourdir la matrice de tests CI du MVP.
-7. **Briques d'Accélération et d'Isolation en Rust (`orcia-sandbox-runner`, `jsonschema-rs`, `cedarpy`)** : Repoussé et inscrit en `action_item` pour évaluation ultérieure ; au MVP, la sandbox Palier 1 s'appuie sur `wasmtime-py` et les validateurs/évaluateurs RBAC restent en Python pur derrière leurs ports respectifs (`SandboxPort`, `AuthorizationEnginePort`).
+1. **Multi-Region Kubernetes Topology & Active-Active High Availability**: Deferred post-MVP. The MVP targets a standard containerized deployment (Docker Compose / single-region Kubernetes cluster with 5 container roles `api`, `worker-orchestration`, `worker-indexing`, `trigger-dispatcher`, `sandbox-runner` on managed PostgreSQL 18, Redis 7, and SeaweedFS).
+2. **Native Bidirectional API Connectors to ServiceNow / Jira IAM (`OQ-2`)**: Deferred to V1.1. For the MVP, the *Permission Broker* relies on the declarative Permissions Knowledge Base (Markdown + YAML Frontmatter) and generates pre-filled links and traceable instructions.
+3. **External Dedicated Graph Engine (Neo4j / Memgraph)**: Deferred until Ontology volume exceeds `1,000,000` concepts/relations, as indexed PostgreSQL 18 recursive CTEs deliver `< 15ms` latency without operational overhead.
+4. **Character-by-Character Real-Time Collaborative Editing (CRDT / Yjs)**: Not required for MVP (see PRD §5 Non-Goals). Per-task/section atomic locking (`AD-4`) and *Chunked Approval* (`AD-11`) suffice and guarantee unambiguous author attribution for auditing.
+5. **ParadeDB `pg_search` Extension (Tantivy BM25 with global IDF)**: Deferred until a Workspace's RAG corpus exceeds `5,000,000` chunks with measured lexical Recall@10 degradation; for MVP, native PostgreSQL 18 (`tsvector` weighted via `setweight` A/B/C/D + `GIN` index + `ts_rank_cd`) fused by RRF (`k=60`) with `pgvector` `halfvec(1024)` avoids the AGPL-3.0 license, physical read-replica restrictions, and maintaining a custom PostgreSQL image.
+6. **Dynamic Module Activation Profiles (`M10`: `lite`, `standard`, `full`)**: Deferred to Phase F (post-MVP) unless a lightweight edition or segmented commercial offering is needed; separation into Outbox events (`M6`) and plugins (`M7`) prepares for this evolution without inflating the MVP CI test matrix.
+7. **Rust Acceleration and Isolation Components (`orcia-sandbox-runner`, `jsonschema-rs`, `cedarpy`)**: Deferred and logged as an `action_item` for later evaluation; for MVP, Tier 1 sandbox relies on `wasmtime-py` and RBAC validators/evaluators remain in pure Python behind their respective ports (`SandboxPort`, `AuthorizationEnginePort`).
 8. **Graphical Mode B Studio for `"Mon Assistant"` (`ACTION_ITEM-26.1`, `R2`):** Deferred outside Epic 26. Mode A 3-level declarative text overrides (`TEAM -> WORKSPACE -> USER`) govern `N2–N5` within the fixed `N1–N5` constitutional topology; a graphical `@xyflow/react` editor with dedicated persistence may be revisited if demand is confirmed (amending `FR-33` / `UJ-17` via `bmad-correct-course`).
 9. **Legacy `/three-speed/*` Compatibility Strangler Facade (`ACTION_ITEM-26.2`, `R4`):** Deferred unless an external non-SPA consumer emerges. `apps/web` is the sole consumer and cuts over atomically to `/api/v1/assistant/turns*` in Story `26.7` while obsolete routes are deleted directly per story.
 10. **Redis Assembled-Prompt Cache & Outbox Invalidation Consumer (`ACTION_ITEM-26.3`, `R6`):** Deferred under the measure-first policy (`FR-33` / Story `10.2` amendment). SQL prompt-assembly `p95` and Speed 1 `TTFT p95 < 1.2 s` are measured directly first; Redis prompt caching is restored only if measured SQL assembly `p95 > 50 ms`.
