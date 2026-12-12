@@ -1,44 +1,44 @@
-# ORCIA — Registre des capacités fonctionnelles (source de vérité « ce qui est en place »)
+# ORCIA — Functional Capabilities Registry (source of truth for what is live)
 #
-# Rôle : répondre à « qu'est-ce qui est livré aujourd'hui ? ». Le PRD porte l'intention (FR),
-# docs/implementation-artifacts/bmad/ porte la planification, les rapports Tech Lead portent l'historique.
-# Ce fichier relie les trois aux surfaces réelles (route, routeur, UI, migration).
+# Role: answer "what is delivered today?". The PRD carries intent (FR),
+# docs/implementation-artifacts/bmad/ carries planning, Tech Lead reports carry history.
+# This file links all three to real surfaces (route, router, UI, migration).
 #
-# Champs :
-#   fr          : FR du PRD v2 couverts (FR-1..FR-36 ; FR-31..36 définis au §4.10 du PRD v2.0)
+# Fields:
+#   fr          : Covered PRD v2 FRs (FR-1..FR-36; FR-31..36 defined in PRD v2.0 §4.10)
 #   origin      : epic | adhoc
-#   origin_ref  : story-key / epic ou slug du rapport Tech Lead (docs/implementation-artifacts/tech-lead-reports/)
+#   origin_ref  : story-key / epic or Tech Lead report slug (docs/implementation-artifacts/tech-lead-reports/)
 #   status      : live | partial | planned
-#   verification: docs = déduit des rapports/routeurs/manifeste, NON rejoué à l'exécution (2026-11-08)
-#                 Les capacités « docs » doivent passer à « runtime » après un parcours réel (e2e / pnpm db:reset).
+#   verification: docs = inferred from reports/routers/manifest, NOT replayed at runtime (2026-11-08)
+#                 "docs" capabilities must move to "runtime" after a real end-to-end run (e2e / pnpm db:reset).
 #   kind             : feature | foundation (Story 21.1)
-#   e2e_exempt_reason: justification obligatoire si kind=foundation (couverture AD-17 hors E2E)
-#   uj               : User Journeys couverts [UJ-1..UJ-20] si kind=feature
-#   db_tables        : tables PostgreSQL 18 cibles pour les assertions SQL si kind=feature
-#   read_only_surface: true uniquement si kind=feature en lecture seule sans écriture SQL propre
-#   surfaces    : route SPA, préfixe API, composant @orcia/ui, migration — "?" = à confirmer
+#   e2e_exempt_reason: mandatory justification if kind=foundation (AD-17 coverage outside E2E)
+#   uj               : Covered User Journeys [UJ-1..UJ-20] if kind=feature
+#   db_tables        : target PostgreSQL 18 tables for SQL assertions if kind=feature
+#   read_only_surface: true only if read-only kind=feature without its own SQL writes
+#   surfaces    : SPA route, API prefix, @orcia/ui component, migration — "?" = to be confirmed
 version: 1
 generated: 2026-11-08
 verification_default: docs
 
-# FR-31..36 : définis au §4.10 du PRD v2.0 (2026-11-08). Bloc conservé comme index lisible.
+# FR-31..36: defined in PRD v2.0 §4.10 (2026-11-08). Block kept as a readable index.
 proposed_fr:
-  FR-31: "Gouvernance entreprise & Settings : habilitations RBAC/ABAC, modèles IA et routage, connecteurs & secrets, packs, wizards (Epic 8)"
-  FR-32: "Coquille ergonomique, recherche ⌘K, accostage progressif Jour 0, aide contextuelle, journal d'activité (Epic 9 + ad-hoc)"
-  FR-33: "Mon Assistant : gouvernance 4 niveaux, 3 vitesses (TTFT), citations déterministes, dossiers & fils collaboratifs (Epic 10)"
-  FR-34: "Mes Espaces : gouvernance métier de l'espace, ADN, glossaire, routage d'artefacts (Epic 11.1-11.2)"
-  FR-35: "Exposition MCP/A2A gouvernée, banc de test, atelier orcia-pack-builder (Epic 11.3-11.5)"
-  FR-36: "Gestion des agents et compétences (skills) : création, exécution, MCP (ad-hoc 05/11 + 08/11)"
+  FR-31: "Enterprise governance & Settings: RBAC/ABAC permissions, AI models and routing, connectors & secrets, packs, wizards (Epic 8)"
+  FR-32: "Ergonomic shell, ⌘K search, progressive Day-0 onboarding, contextual help, activity log (Epic 9 + ad-hoc)"
+  FR-33: "My Assistant: 4-level governance, 3 speed tiers (TTFT), deterministic citations, folders & collaborative threads (Epic 10)"
+  FR-34: "My Workspaces: workspace business governance, DNA, glossary, artifact routing (Epic 11.1-11.2)"
+  FR-35: "Governed MCP/A2A exposure, test bench, orcia-pack-builder workshop (Epic 11.3-11.5)"
+  FR-36: "Agent and skill management: creation, execution, MCP (ad-hoc 05/11 + 08/11)"
 
-# Surfaces volontairement sans capacité métier propre (le contrôle `pnpm site:check` les ignore).
+# Surfaces intentionally without a standalone business capability (`pnpm site:check` ignores them).
 coverage_exemptions:
-  - { surface: "/", reason: "Redirection d'accueil vers le cockpit, aucune capacité propre" }
-  - { surface: health, reason: "Sondes techniques /api/v1/health, /ready, /api/v1/ready (infrastructure, pas une fonctionnalité)" }
+  - { surface: "/", reason: "Home redirect to cockpit, no standalone business capability" }
+  - { surface: health, reason: "Technical probes /api/v1/health, /ready, /api/v1/ready (infrastructure, not a product feature)" }
 
 capabilities:
-  # ───────────── Fondations (Epic 1, 3.2x) ─────────────
+  # ───────────── Foundations (Epic 1, 3.2x) ─────────────
   - id: CAP-001
-    title: Authentification exclusive gouvernée (LOCAL ou SSO OIDC), double facteur configurable (NONE | EMAIL_OTP SMTP | TOTP RFC 6238), session HttpOnly et mot de passe temporaire
+    title: "Exclusive governed authentication (LOCAL or OIDC SSO), configurable MFA (NONE | EMAIL_OTP SMTP | TOTP RFC 6238), HttpOnly session, and temporary password"
     fr: [FR-21]
     origin: epic
     origin_ref: 1-2-authentification-hybride-bi-mode-oidc-locale-arbre-hiérarchi + 2026-11-14-suppression-org-unit-garde-pg-et-modale-dependances + 2026-11-15-correction-blocage-chargement-session-port-3100 + 2026-11-15-politique-authentification-exclusive-2fa-et-isolation-locale + 2026-11-15-correction-erreur-ouverture-login-session-anonyme-et-gardes-e2e + 2026-11-15-resilience-auth-pg18-miss-ram-uvicorn-reload + 2026-11-15-modale-jour0-jeton-admin-alertes-unifiees-et-espacement-2fa + 2026-11-15-correction-erreur-mot-de-passe-actuel-et-repli-ui-post-modification
@@ -51,7 +51,7 @@ capabilities:
     verified_at: "2026-11-24"
     surfaces: { route: /login, api: "/api/v1/auth (auth.py, _auth_session_routes.py, _auth_passthrough_routes.py, auth_settings.py)", ui: "BiModeLoginView + LoginTwoFactorStepPanel", migration: "20261114_1706, 20261115_1901" }
   - id: CAP-002
-    title: Catalogue fédéré multi-sources (db/git/nexus/confluence/jira) et surcharges 4 niveaux
+    title: Multi-source federated catalog (db/git/nexus/confluence/jira) and 4-level overrides
     fr: [FR-20]
     origin: epic
     origin_ref: 1-3-catalogue-fédéré-multi-sources-n-git-n-jira-n-confluence-db
@@ -64,7 +64,7 @@ capabilities:
     verified_at: "2026-12-02"
     surfaces: { route: "/admin, /spaces/$workspaceId/packs", api: /api/v1 (catalog.py), ui: "CatalogExplorerPanel + EmbeddedCatalogExplorerSection" }
   - id: CAP-003
-    title: Exécution passthrough / service principal et Permission Broker (lien Jira pré-rempli)
+    title: Passthrough / service principal execution and Permission Broker (pre-filled Jira link)
     fr: [FR-22]
     origin: epic
     origin_ref: 1-4-exécution-passthrough-service-principal-permission-broker-ia + 17-4-connecteurs-sso-socle-compte-utilisateur-passthrough-et-repli-referent-rag
@@ -77,7 +77,7 @@ capabilities:
     verified_at: "2026-11-20"
     surfaces: { api: "/api/v1/permissions/broker (permission_broker.py) + enterprise_connectors.py", ui: UserSettingsProfileAndPassthroughTabs }
   - id: CAP-004
-    title: Workflows système d'amorçage Jour 0 et onboarding d'équipe
+    title: Day-0 bootstrap system workflows and team onboarding
     fr: [FR-28]
     origin: epic
     origin_ref: 1-5-workflows-système-d-amorçage-gouverné-jour-0-onboarding-auto
@@ -90,7 +90,7 @@ capabilities:
     verified_at: "2026-11-20"
     surfaces: { route: /bootstrap, api: /api/v1/bootstrap, ui: BootstrapOnboardingPanel }
   - id: CAP-005
-    title: Persistance admin Jour 0 et réinitialisation BDD (pnpm db:reset)
+    title: Day-0 admin persistence and database reset (pnpm db:reset)
     fr: [FR-28]
     origin: adhoc
     origin_ref: 2026-11-04-persistance-admin-jour0-et-reinit-bdd
@@ -103,21 +103,21 @@ capabilities:
     verified_at: "2026-11-20"
     surfaces: { api: /api/v1/bootstrap }
   - id: CAP-006
-    title: Monolithe modulaire, persistance SQLAlchemy asyncio, bus Outbox, SPA Vite/TanStack, séparation pack SDLC
-    fr: []   # Fondation d'architecture (AD-1, AD-19) — NFR §10.4
+    title: Modular monolith, async SQLAlchemy persistence, Outbox bus, Vite/TanStack SPA, SDLC pack separation
+    fr: []   # Architecture foundation (AD-1, AD-19) — NFR §10.4
     origin: epic
     origin_ref: 3-2a..3-2f
     status: live
     kind: foundation
-    e2e_exempt_reason: "Socle d'architecture transverse (AD-1, AD-19 : monolithe modulaire, SQLAlchemy asyncio, bus Outbox, SPA Vite/TanStack, séparation pack SDLC) sans parcours IHM métier propre ; couvert par AD-17 Couches 1a (unitaires noyau), 2 (test_story_3_2c_outbox_postgres18.py) et 3 (lint-imports & lint_spine.py)."
+    e2e_exempt_reason: "Cross-cutting architecture foundation (AD-1, AD-19: modular monolith, async SQLAlchemy, Outbox bus, Vite/TanStack SPA, SDLC pack separation) with no standalone business UI journey; covered by AD-17 Layers 1a (core unit tests), 2 (test_story_3_2c_outbox_postgres18.py), and 3 (lint-imports & lint_spine.py)."
     tests: [tests/unit/test_story_3_2a_modular_monolith_kernel.py, tests/integration/test_story_3_2c_outbox_postgres18.py]
     verification: runtime
     verified_at: "2026-11-19"
     surfaces: { migration: "0001+" }
 
-  # ───────────── Ontologie & RAG (Epic 2) ─────────────
+  # ───────────── Ontology & RAG (Epic 2) ─────────────
   - id: CAP-010
-    title: Ontologie 4 niveaux PG18 (héritage, rôle ONTOLOGY_LEAD, extraction temps réel, simulation d'impact et promotions L4->L1)
+    title: "4-level PG18 ontology (inheritance, ONTOLOGY_LEAD role, real-time extraction, impact simulation, and L4->L1 promotions)"
     fr: [FR-8, FR-9, FR-10]
     origin: epic
     origin_ref: 2-1, 2-2, 20-2, 29-2
@@ -145,7 +145,7 @@ capabilities:
       ui: "OntologyFeatureView + OntologyPromotionProposalsTab + WorkspaceGlossaryAndOntologyTab"
       migration: "0006 + 0007 + 20261117_2002"
   - id: CAP-011
-    title: Indexation différenciée incrémentale et graphe tripartite Confluence↔Jira↔Git
+    title: Incremental differentiated indexing and tripartite Confluence↔Jira↔Git graph
     fr: [FR-23]
     origin: epic
     origin_ref: 2-3, 2-4, 25-5
@@ -158,9 +158,9 @@ capabilities:
     verified_at: "2026-11-21"
     surfaces: { route: /ontology, api: /api/v1/ontology-rag }
 
-  # ───────────── Orchestration, assistant DAG, human-led (Epic 3) ─────────────
+  # ───────────── Orchestration, DAG assistant, human-led (Epic 3) ─────────────
   - id: CAP-020
-    title: Workflow-as-code YAML/JSON et gabarits d'artefact multi-audience
+    title: Workflow-as-code YAML/JSON and multi-audience artifact templates
     fr: [FR-11, FR-12]
     origin: epic
     origin_ref: 3-1-workflow-as-code-yaml-json-gabarits-d-artefact-multi-audienc + 30-3
@@ -172,7 +172,7 @@ capabilities:
     verification: runtime
     verified_at: "2026-11-26"
   - id: CAP-021
-    title: Moteur d'orchestration durable (DBOS), blackboard, checkpoints, version pinning, exécution réelle des étapes
+    title: Durable orchestration engine (DBOS), blackboard, checkpoints, version pinning, real step execution
     fr: [FR-14, FR-15]
     origin: epic
     origin_ref: 3-2, 3-2f, 30-3
@@ -185,7 +185,7 @@ capabilities:
     verified_at: "2026-11-26"
     surfaces: { api: "/api/v1/orchestration + /api/v1/workflows/v2/runs + blackboard_and_engine.py" }
   - id: CAP-022
-    title: Agent assistant DAG 5 nœuds (AssistantHarness 5 couches)
+    title: 5-node DAG assistant agent (5-layer AssistantHarness)
     fr: [FR-1, FR-13]
     origin: epic
     origin_ref: 3-3-agent-assistant-dag-5-nœuds-type-n8n-assistantharness-5-couc + 25-5 + 26-1 + 26-5 + 26-7 + 26-8 + 26-10 + 30-2 + 30-6
@@ -198,7 +198,7 @@ capabilities:
     verified_at: "2026-11-26"
     surfaces: { api: "/api/v1/assistant/turns (assistant_turns.py, assistant_turn_engine.py, _assistant_guards.py, _assistant_thread_messages_routes.py, assistant_process_launcher.py, _assistant_process_wiring.py, _assistant_conversational_prompt.py, _assistant_conversational_locales.py, _assistant_ontology_context.py)" }
   - id: CAP-023
-    title: Ancrages humains obligatoires et arbitrage / tie-break
+    title: Mandatory human anchors and arbitration / tie-break
     fr: [FR-4, FR-5]
     origin: epic
     origin_ref: 3-4, 25-3, 29-6
@@ -225,7 +225,7 @@ capabilities:
         migration: "0015",
       }
   - id: CAP-024
-    title: Challenge amont What-If et replay ciblé step N
+    title: Upstream What-If challenge and targeted step-N replay
     fr: [FR-7, FR-16]
     origin: epic
     origin_ref: 3-5
@@ -240,7 +240,7 @@ capabilities:
 
   # ───────────── Gates, sandbox, Jira (Epic 4) ─────────────
   - id: CAP-030
-    title: Sandbox hors processus bimodale (wasmtime T1 / conteneur T2) et gates déterministes
+    title: Bimodal out-of-process sandbox (wasmtime T1 / container T2) and deterministic gates
     fr: [FR-17, FR-24]
     origin: epic
     origin_ref: 4-1, 4-1a
@@ -253,7 +253,7 @@ capabilities:
     verified_at: "2026-11-20"
     surfaces: { route: /gates, api: gates.py, migration: "0017" }
   - id: CAP-031
-    title: Gates agentiques (orthogonalité des modèles, scrub PII, SecretRef DEK/KEK)
+    title: Agentic gates (model orthogonality, PII scrubbing, SecretRef DEK/KEK)
     fr: [FR-18]
     origin: epic
     origin_ref: 4-2
@@ -265,7 +265,7 @@ capabilities:
     verification: runtime
     verified_at: "2026-11-20"
   - id: CAP-032
-    title: Gates humaines adaptatives, briefing 4 blocs, validation par découpage
+    title: Adaptive human gates, 4-block briefing, slice-based validation
     fr: [FR-6, FR-19]
     origin: epic
     origin_ref: 4-3 + 2026-11-08-bugs-p1-e2e-et-socle-radix-ui
@@ -278,7 +278,7 @@ capabilities:
     verified_at: "2026-11-20"
     surfaces: { route: /gates, api: human_gates.py, ui: CognitiveReviewBriefingGrid + ChunkValidationCard, migration: "0018" }
   - id: CAP-033
-    title: Actions et transitions Jira multi-projets (staged aux gates)
+    title: Multi-project Jira actions and transitions (staged at gates)
     fr: [FR-24]
     origin: epic
     origin_ref: 4-4 + 2026-11-08-bugs-p1-e2e-et-socle-radix-ui
@@ -291,9 +291,9 @@ capabilities:
     verified_at: "2026-11-20"
     surfaces: { api: jira_and_mcp.py }
 
-  # ───────────── Supervision & expérience (Epic 5) ─────────────
+  # ───────────── Supervision & experience (Epic 5) ─────────────
   - id: CAP-040
-    title: Centre de notifications unifié (individuel / équipe, prise en charge)
+    title: Unified notification center (individual / team, claiming)
     fr: [FR-2]
     origin: epic
     origin_ref: 5-1
@@ -306,7 +306,7 @@ capabilities:
     verified_at: "2026-12-02"
     surfaces: { route: /spaces/$workspaceId/reviews, api: "inbox_and_leases.py, workspace_leases.py", ui: FourZoneNotificationsDrawer }
   - id: CAP-041
-    title: Supervision multi-runs et sélecteur de périmètre / centre de pilotage
+    title: Multi-run supervision and scope selector / control center
     fr: [FR-3]
     origin: epic
     origin_ref: 5-2
@@ -319,7 +319,7 @@ capabilities:
     verified_at: "2026-11-20"
     surfaces: { route: "/cockpit, /workspaces", api: "/api/v1/control-center (control_center.py)" }
   - id: CAP-042
-    title: Responsive 3 breakpoints et compagnon mobile
+    title: 3-breakpoint responsive layout and mobile companion
     fr: [FR-1]
     origin: epic
     origin_ref: "5-3 + 33-5"
@@ -332,9 +332,9 @@ capabilities:
     verified_at: "2026-12-02"
     surfaces: { route: "/cockpit, /organization, /admin, /spaces/$workspaceId/assistant", ui: "FourZoneDirectionCShell + FourZoneMobileNavigationSlot" }
 
-  # ───────────── Settings & gouvernance (Epic 8 + ad-hoc) ─────────────
+  # ───────────── Settings & governance (Epic 8 + ad-hoc) ─────────────
   - id: CAP-050
-    title: Modèle d'habilitations RBAC/ABAC à 6 verbes, matrice native des 7 rôles (incluant ONTOLOGY_LEAD) et exceptions SecOps
+    title: 6-verb RBAC/ABAC permission model, native 7-role matrix (including ONTOLOGY_LEAD), and SecOps exceptions
     fr: [FR-31]
     origin: epic
     origin_ref: 8-1, 17-3, 20-1, 29-2 + 2026-11-15-anti-lastpass-matrice-roles-modale-sync-secops-et-hierarchie-bu + 2026-11-15-epuration-annuaire-iam-equipes-foncees-et-co-responsables-bu
@@ -347,7 +347,7 @@ capabilities:
     verified_at: "2026-11-25"
     surfaces: { route: /settings, api: "/api/v1/settings/iam (iam_accounts.py, settings_and_studio.py) + orcia_core/permissions/evaluator.py + orcia_core/permissions/hierarchical_rbac.py + orcia_core/permissions/org_topology.py", migration: "20261111_1703 + 20261115_1902" }
   - id: CAP-051
-    title: Annuaire des comptes (anti-lockout), mot de passe temporaire 12 car., matrice des 6 rôles en modale, exceptions SecOps et modale copier-coller
+    title: Account directory (anti-lockout), 12-char temporary password, 6-role matrix modal, SecOps exceptions, and copy-paste modal
     fr: [FR-31]
     origin: epic
     origin_ref: 17-3 + 2026-11-14-suppression-org-unit-garde-pg-et-modale-dependances + 2026-11-15-anti-lastpass-matrice-roles-modale-sync-secops-et-hierarchie-bu + 2026-11-15-epuration-annuaire-iam-equipes-foncees-et-co-responsables-bu
@@ -360,7 +360,7 @@ capabilities:
     verified_at: "2026-11-20"
     surfaces: { route: /settings, api: "iam_accounts.py, _iam_accounts_routes_helpers.py, sql_org_iam_role_sync.py, _auth_pg_helpers.py, _auth_session_routes.py", ui: "SettingsIamOrganizationSection + IamAccountsDirectoryCard + IamRoleMatrixReferenceModal + IamAccountModal + IamAccountRoleScopesFieldset + OrciaUserPillsSelect + IamSecopsExceptionsDrawer + TemporaryPasswordInvitationModal", migration: "20261111_1703 + 20261114_1706 + 20261115_1902" }
   - id: CAP-052
-    title: Abstraction LLM multi-fournisseurs et routage automatique par tiers
+    title: Multi-provider LLM abstraction and automatic tier-based routing
     fr: [FR-31]
     origin: epic
     origin_ref: 8-2 + 17-5 + 19-1 + 19-2 + 19-4 + 19-5 + 25-4 + 2026-11-23-ai-model-edit-api-key-and-fr-en-locale
@@ -393,7 +393,7 @@ capabilities:
     verified_at: "2026-11-23"
     surfaces: { route: /settings/ai-models, api: ai_models_hub.py, ui: "SettingsAiModelsSection + AiModelsMasterTable + AiModelMappingRowCard + AiModelConfigModal + AiModelFormFields + AiModelAuthAndEndpointFields + OrciaModelCombobox + AiModelDeleteDialog + OrciaSpinner", migration: "20261114_1705, 20261115_2105" }
   - id: CAP-053
-    title: Modèles IA — authentification, test de connexion, garde SSRF
+    title: AI Models — authentication, connection test, SSRF guard
     fr: [FR-31]
     origin: adhoc
     origin_ref: 2026-11-05-modeles-ia-authentification-test-connexion-et-scroll-independant-aide + 17-5 + 25-4 + 2026-11-23-gemini-interactions-api-et-fallback-secours + 2026-11-23-ai-model-edit-api-key-and-fr-en-locale
@@ -415,7 +415,7 @@ capabilities:
     verified_at: "2026-11-23"
     surfaces: { route: /settings/ai-models, api: ai_models_hub.py, ui: "SettingsAiModelsSection + SecretField + AiModelsMasterTable + AiModelMappingRowCard + AiModelConfigModal + AiModelAuthAndEndpointFields + OrciaSpinner", migration: "20261114_1705" }
   - id: CAP-054
-    title: Hub Connecteurs (Git, Jira, Confluence, SMTP_MAIL) et gestion des secrets
+    title: Connector Hub (Git, Jira, Confluence, SMTP_MAIL) and secret management
     fr: [FR-31]
     origin: epic
     origin_ref: 8-4 + 17-4-connecteurs-sso-socle-compte-utilisateur-passthrough-et-repli-referent-rag + 2026-11-15-politique-authentification-exclusive-2fa-et-isolation-locale
@@ -428,7 +428,7 @@ capabilities:
     verified_at: "2026-11-20"
     surfaces: { route: /settings, api: enterprise_connectors.py, ui: "EnterpriseConnectorsSettingsSection + EnterpriseConnectorModal", migration: "20261111_1704, 20261115_1901" }
   - id: CAP-055
-    title: Studio workflows et registre des packs
+    title: Workflow studio and pack registry
     fr: [FR-31]
     origin: epic
     origin_ref: 8-5, 29-6, 31-2, 31-4, 31-5, 31-6, 31-7
@@ -441,7 +441,7 @@ capabilities:
     verified_at: "2026-11-26"
     surfaces: { route: /settings, api: "studio_and_wizards.py, packs.py, _packs_scope_guards.py, workspace_packs.py, pack_composer.py, _pack_composer_publish_routes.py, _packs_export_legacy_route.py, _catalog_delete_routes.py, _workflows_delete_routes.py", ui: "SettingsPacksSection + DeclarativePacksRegistrySection + WorkspacePacksPanel + PackImportModal + PackSlotBindingDrawer + PackComposerModal + EntityUnlinkConfirmDialog" }
   - id: CAP-056
-    title: Packs métiers — catalogue backend, écran simplifié, activation unique
+    title: Business packs — backend catalog, streamlined screen, single activation
     fr: [FR-31]
     origin: adhoc
     origin_ref: 2026-11-05-simplification-ecran-packs-metiers-catalogue-backend + 2026-11-05-unification-activation-unique-packs-metiers-sally-winston + 29-6 + 31-2 + 31-4 + 31-5 + 31-6 + 31-7
@@ -454,7 +454,7 @@ capabilities:
     verified_at: "2026-11-26"
     surfaces: { route: "/settings, /settings/packs, /spaces", api: "packs.py, _packs_scope_guards.py, _pack_readiness_preflight.py, workspace_packs.py, pack_composer.py, _pack_composer_publish_routes.py, _packs_export_legacy_route.py", ui: "DeclarativePacksRegistrySection + WorkspacePacksPanel + WorkspacePacksTabSection + PackImportModal + PackSlotBindingDrawer + PackComposerModal" }
   - id: CAP-057
-    title: Wizards d'initialisation durables
+    title: Durable initialization wizards
     fr: [FR-31]
     origin: epic
     origin_ref: 8-6
@@ -467,7 +467,7 @@ capabilities:
     verified_at: "2026-11-20"
     surfaces: { route: /wizards, api: studio_and_wizards.py }
   - id: CAP-058
-    title: Coquille Administration (/settings) à 5 onglets réservée aux Administrateurs Plateforme (PLATFORM_ADMIN) & SecOps, délégation Mon Organisation (/organization) et gouvernance Authentification
+    title: "5-tab Administration shell (/settings) reserved for Platform Administrators (PLATFORM_ADMIN) & SecOps, My Organization delegation (/organization), and Authentication governance"
     fr: [FR-31]
     origin: epic
     origin_ref: 8-3, 17-1, 20-1, 25-2, 29-6 + 2026-11-15-politique-authentification-exclusive-2fa-et-isolation-locale + 2026-11-15-modale-jour0-jeton-admin-alertes-unifiees-et-espacement-2fa + 2026-11-15-anti-lastpass-matrice-roles-modale-sync-secops-et-hierarchie-bu + 2026-11-15-epuration-annuaire-iam-equipes-foncees-et-co-responsables-bu
@@ -480,9 +480,9 @@ capabilities:
     verified_at: "2026-11-25"
     surfaces: { route: "/settings, /configuration, /organization", api: "settings_and_studio.py, auth_settings.py, sql_local_auth.py, sql_org_iam_role_sync.py", ui: "SettingsHubView (iam, authentication, models, connectors, packs) + OrciaPageHeader + OrciaTabStrip + OrciaDataCard + OrganizationPageView + SettingsOrganizationUnitRow + StatusBadge (cobalt pastel) + OrciaKnownUserCombobox (anti-LastPass) + SettingsAuthenticationSection + PlatformAuthSettingsCard + OrciaAlertBanner + authSessionStore", migration: "20261115_1901 + 20261115_1902 + 20261117_2001" }
 
-  # ───────────── Shell, navigation, aide (Epic 9, 12, 17 + ad-hoc) ─────────────
+  # ───────────── Shell, navigation, help (Epic 9, 12, 17 + ad-hoc) ─────────────
   - id: CAP-060
-    title: Shell 4 zones Direction C (9 entrées dont Mon Organisation & Administration, logo [O] ORCIA top-left, sélecteur unifié d'espace groupé, popup Mon Compte bas-gauche) et cockpit épuré
+    title: "Direction C 4-zone shell (9 entries incl. My Organization & Administration, top-left [O] ORCIA logo, unified grouped workspace selector, bottom-left My Account popup) and streamlined cockpit"
     fr: [FR-32]
     origin: epic
     origin_ref: 9-1, 12-1, 17-1, 20-2, 20-3, 25-2, 29-4, 29-6, 29-7, 33-1 + 2026-11-15-politique-authentification-exclusive-2fa-et-isolation-locale + 2026-11-15-modale-jour0-jeton-admin-alertes-unifiees-et-espacement-2fa
@@ -495,7 +495,7 @@ capabilities:
     verified_at: "2026-11-29"
     surfaces: { route: "/admin, /spaces/$workspaceId, /spaces/$workspaceId/assistant, /spaces/$workspaceId/processes, /spaces/$workspaceId/reviews, /spaces/$workspaceId/deliverables, /spaces/$workspaceId/sources, /spaces/$workspaceId/agents, /spaces/$workspaceId/glossary, /spaces/$workspaceId/packs, /spaces/$workspaceId/settings", ui: "FourZoneDirectionCShell + FourZoneSidebarRail + OrciaDrawer + OrciaIcon SVG + SidebarAccountPopover + OrciaPageHeader + OrciaTabStrip + OrciaDataCard + ModuleWorkspaceView", api: "/api/v1/navigation (shell.py)" }
   - id: CAP-061
-    title: Accostage progressif Jour 0 (1/6) et protections
+    title: Progressive Day-0 onboarding (1/6) and safeguards
     fr: [FR-32]
     origin: epic
     origin_ref: 9-2, 25-1
@@ -508,7 +508,7 @@ capabilities:
     verified_at: "2026-11-21"
     surfaces: { api: "bootstrap_accostage.py, _bootstrap_llm_routes.py, _bootstrap_setup_state.py" }
   - id: CAP-062
-    title: Recherche fédérée contextuelle ⌘K à 2 vitesses
+    title: 2-speed contextual federated search (⌘K)
     fr: [FR-32]
     origin: epic
     origin_ref: 9-3, 29-2 + 2026-11-08-bugs-p1-e2e-et-socle-radix-ui
@@ -521,7 +521,7 @@ capabilities:
     verified_at: "2026-11-25"
     surfaces: { api: "orcia_core/rag/_internal/sql_federated_search.py + _sql_federated_search_queries.py", ui: CommandPaletteModal + TopHeaderSearchCommand }
   - id: CAP-063
-    title: Popup Mon Compte bas-gauche style ChatGPT, modale Paramètres 5 onglets persistée PG18 (/profile, préférences, clés IDE/MCP SHA-256) et alerte mot de passe temporaire
+    title: ChatGPT-style bottom-left My Account popup, PG18-persisted 5-tab Settings modal (/profile, preferences, SHA-256 IDE/MCP keys), and temporary password alert
     fr: [FR-32]
     origin: epic
     origin_ref: 9-4, 20-3, 20-4, 29-6 + 17-4-connecteurs-sso-socle-compte-utilisateur-passthrough-et-repli-referent-rag + 2026-11-14-suppression-org-unit-garde-pg-et-modale-dependances + 2026-11-15-correction-erreur-mot-de-passe-actuel-et-repli-ui-post-modification
@@ -534,7 +534,7 @@ capabilities:
     verified_at: "2026-11-25"
     surfaces: { route: /profile, api: "user_account_settings.py (/api/v1/users/me/preferences, /api/v1/users/me/mcp-tokens), /api/v1/users/me/account-profile, /api/v1/auth/change-password", ui: "ShellSidebarAccountControl + SidebarAccountPopover + UserSettingsModalDialog (5 onglets) + UserPasswordChangeCard + TemporaryPasswordWarningBanner + UserProfileOverviewPage + OrciaPageHeader + OrciaDataCard", migration: "20261117_2003" }
   - id: CAP-064
-    title: Aide contextuelle hybride (ⓘ, HelpArticle, catalogue d'aide & bannière Vitrine sur /help)
+    title: "Hybrid contextual help (ⓘ, HelpArticle, help catalog & Showcase banner on /help)"
     fr: [FR-32]
     origin: epic
     origin_ref: 9-5, 20-2, 29-6, 29-7 + 2026-11-05-audit-textes-ux-ui-zero-jargon-et-aide-contextuelle-icone-i
@@ -547,7 +547,7 @@ capabilities:
     verified_at: "2026-11-25"
     surfaces: { route: /help, api: portal_and_help.py, ui: "HelpCenterRouteView (Centre d'Aide & Showcase) + HelpCenterCatalogView + OrciaPageHeader + OrciaDataCard" }
   - id: CAP-065
-    title: Registre de provenance auditable immuable (`audit_ledger` append-only) & journal d'activité scopé par rôle (/activity)
+    title: "Immutable auditable provenance ledger (`audit_ledger` append-only) & role-scoped activity log (/activity)"
     fr: [FR-25, FR-32]
     origin: epic
     origin_ref: 6-1-registre-de-provenance-auditable-immuable-audit_ledger-appen, 20-1, 20-4, 29-6
@@ -576,9 +576,9 @@ capabilities:
       api: "audit_ledger.py + _finops_auth_guards.py + sql_audit_ledger_mappers.py + _assistant_usage_telemetry.py"
       migration: "20261116_0601 + 20261117_2001"
       ui: "ActivityLogExplorerView + ActivityLogFiltersBar + ActivityProvenanceModal + OrciaPageHeader + OrciaDataCard"
-    notes: "Story 6.1 (réconciliation CAP-ACT-3) : table append-only PostgreSQL 18 protégée contre toute modification ou suppression, traçabilité des tests de connexion à chaud, contrôle anti-IDOR par périmètre et export JSON/Markdown certifié conforme au manifeste d'exécution et aux pièces SeaweedFS."
+    notes: "Story 6.1 (CAP-ACT-3 reconciliation): append-only PostgreSQL 18 table protected against any update or delete, hot connection test traceability, per-scope anti-IDOR guard, and JSON/Markdown export certified against the execution manifest and SeaweedFS attachments."
   - id: CAP-066
-    title: Site de présentation /showcase et site statique autonome (sync auto)
+    title: Showcase site (/showcase) and standalone static site (auto-sync)
     fr: []
     origin: adhoc
     origin_ref: 2026-11-05-site-presentation-orcia-3-piliers-human-led-anti-hallucination-et-sync-auto
@@ -591,7 +591,7 @@ capabilities:
     verified_at: "2026-11-20"
     surfaces: { route: /showcase }
   - id: CAP-069
-    title: Page Profil utilisateur (/profile), 4 KPIs tokens/séries, éléments populaires et télémétrie tokens de Mon Assistant
+    title: User Profile page (/profile), 4 token/series KPIs, popular items, and My Assistant token telemetry
     fr: [FR-25, FR-32]
     origin: epic
     origin_ref: 20-4 + 26-2 + 26-3
@@ -615,9 +615,9 @@ capabilities:
       api: "user_profile.py (/api/v1/users/me/profile-summary), llm_usage_telemetry.py, assistant_llm_providers.py, _assistant_usage_telemetry.py, assistant_background_turns.py, assistant_turns.py"
       ui: "UserProfileOverviewPage + UserProfileRouteView"
 
-  # ───────────── Mon Assistant (Epic 10 + ad-hoc) ─────────────
+  # ───────────── My Assistant (Epic 10 + ad-hoc) ─────────────
   - id: CAP-070
-    title: Gouvernance de personnalisation 3 niveaux (Mode A)
+    title: 3-level personalization governance (Mode A)
     fr: [FR-33]
     origin: epic
     origin_ref: 10-1 + 26-1 + 26-4b + 26-9 + 26-10 + 29-3 + 29-5 + 30-1 + 30-2 + 30-6 + 31-3 + 31-6 + 31-7
@@ -630,7 +630,7 @@ capabilities:
     verified_at: "2026-11-26"
     surfaces: { route: /assistant, api: "assistant_workspace_governance.py, assistant_governance.py, _assistant_governance_async_views.py, _assistant_governance_sync.py, assistant_governance_models.py, assistant_prompt_preview.py, assistant_prompt_builder.py, assistant_prompt_locales.py, _assistant_conversational_prompt.py, _assistant_conversational_locales.py, _assistant_profile_locales.py, sql_assistant_governance.py", ui: "AssistantGovernanceModalAndStudio + AssistantPromptPlusAndAutocomplete + AssistantStickyFooterBadges" }
   - id: CAP-071
-    title: Moteur unifié des tours assistant (AssistantTurnEngine N1-N6), 3 vitesses, SSE v2 canonique, synthesize-now, execution_profile ASSISTANT et MCP assistant.ask
+    title: Unified assistant turn engine (AssistantTurnEngine N1-N6), 3 speeds, canonical SSE v2, synthesize-now, ASSISTANT execution_profile, and assistant.ask MCP
     fr: [FR-33]
     origin: epic
     origin_ref: 10-2 + 26-4a + 26-7 + 26-10 + 29-3 + 29-5 + 30-2 + 30-6
@@ -643,7 +643,7 @@ capabilities:
     verified_at: "2026-11-26"
     surfaces: { route: /assistant, api: "assistant_turns.py (/api/v1/assistant/turns*), _assistant_turn_controls_routes.py, _assistant_context_assembly.py, _assistant_ontology_context.py, assistant_turn_engine.py, _assistant_turn_engine_plan.py, _assistant_turn_engine_mcp.py, _mcp_assistant_ask_bridge.py", ui: "AssistantTopToolbar + AssistantSpeedSelectorAndStreamView + AssistantSpeedSelectorHelpers + AssistantStickyPromptFooter", migration: "20261122_264a + 20261122_267" }
   - id: CAP-072
-    title: Citations déterministes [S1]/[G1]/[O1], garde CitationGuard côté serveur pré-turn_completed et purge des citations fantômes
+    title: "Deterministic citations [S1]/[G1]/[O1], server-side pre-turn_completed CitationGuard, and phantom citation purging"
     fr: [FR-33]
     origin: epic
     origin_ref: 10-3 + 26-1 + 26-4b + 26-7 + 26-9 + 26-10 + 30-2 + 30-6
@@ -656,7 +656,7 @@ capabilities:
     verified_at: "2026-11-26"
     surfaces: { api: "_assistant_turn_engine_citations.py, _assistant_citations_verifier.py, _assistant_turn_finalizer.py, assistant_citations_and_v5_guard.py, assistant_evidence_table.py", ui: AssistantCitationPillsAndArtifactCard }
   - id: CAP-073
-    title: Dossiers thématiques, métadonnées PG18, feedback par tour, fils collaboratifs, verrous de tour Redis (SET NX EX), partage et processus
+    title: Topic folders, PG18 metadata, per-turn feedback, collaborative threads, Redis turn locks (SET NX EX), sharing, and processes
     fr: [FR-33]
     origin: epic
     origin_ref: 10-4 + 26-4a + 26-4b + 26-7 + 26-8 + 29-5
@@ -669,7 +669,7 @@ capabilities:
     verified_at: "2026-11-25"
     surfaces: { api: "assistant_workspace_folders.py, assistant_turns.py, _assistant_turn_controls_routes.py, _assistant_process_wiring.py, sql_assistant_feedback.py, sql_assistant_folders.py", ui: AssistantFoldersAndCollaborativeThreadView, migration: "20261122_264b" }
   - id: CAP-074
-    title: Câblage LLM réel et streaming SSE multi-fournisseurs (« Envoyer à Mon Assistant »)
+    title: "Real LLM wiring and multi-provider SSE streaming ('Send to My Assistant')"
     fr: [FR-33]
     origin: adhoc
     origin_ref: 2026-11-05-cablage-reel-llm-envoyer-a-mon-assistant-et-feedback-ui + 25-5 + 26-2 + 2026-11-23-gemini-interactions-api-et-fallback-secours + 2026-11-23-ai-model-edit-api-key-and-fr-en-locale + 30-2
@@ -682,9 +682,9 @@ capabilities:
     verified_at: "2026-11-26"
     surfaces: { api: llm_streaming_port.py + llm_streaming_base_httpx.py + _llm_streaming_fallbacks.py + assistant_prompt_builder.py + assistant_prompt_locales.py + _assistant_conversational_prompt.py + _assistant_conversational_locales.py + assistant_llm_prompts.py + _assistant_prompt_sanitization.py + _assistant_turn_locale_messages.py + _assistant_turn_producer.py + _assistant_turn_producer_tool_loop.py + assistant_llm_bridge.py + assistant_llm_providers.py + llm_endpoint_resolver.py }
 
-  # ───────────── Mes Espaces, MCP/A2A, pack-builder (Epic 11) ─────────────
+  # ───────────── My Workspaces, MCP/A2A, pack-builder (Epic 11) ─────────────
   - id: CAP-080
-    title: Mes Espaces 5 sous-onglets, cascade de localisation d'artefacts, waivers
+    title: My Workspaces 5 sub-tabs, artifact localization cascade, waivers
     fr: [FR-34]
     origin: epic
     origin_ref: 11-1 + 17-4-connecteurs-sso-socle-compte-utilisateur-passthrough-et-repli-referent-rag + 18-2-moteur-fraicheur-webhooks-outbox-sha256-sonde-24h-et-gouvernance-gitnexus + 28-1 + 28-2 + 28-3 + 28-4 + 29-2 + 29-6
@@ -697,7 +697,7 @@ capabilities:
     verified_at: "2026-11-25"
     surfaces: { route: "/spaces, /workspaces, /workspaces/$wsId, /workspaces/$wsId/sources", api: "org_and_workspaces.py (PATCH /api/v1/workspaces/{id}) + _workspace_patch_helpers.py + sql_workspace_patch.py + workspace_governance.py + _workspace_governance_helpers.py + workspace_datasources.py + _workspace_datasources_helpers.py + datasource_webhooks.py + control_center.py", ui: "WorkspaceCompactHeader + OrciaPageHeader + OrciaTabStrip + OrciaDataCard + WorkspaceFiveTabsAndExternalRebaseView + WorkspaceSourcesRagTab + WorkspaceSourcesMasterTable + WorkspaceGlossaryAndOntologyTab + WorkspaceMembersAndSettingsTab + platformSetupWorkspaceActions.ts + platformSetupScopeAndDatasources.ts", migration: "0026 + 20261111_1704 + 20261114_1801 + 20261114_1802" }
   - id: CAP-081
-    title: Chaîne ADN et glossaire (règles métier « à valider », extraction)
+    title: "DNA chain and glossary ('to validate' business rules, extraction)"
     fr: [FR-34]
     origin: epic
     origin_ref: 11-2 + 28-4
@@ -710,7 +710,7 @@ capabilities:
     verified_at: "2026-11-24"
     surfaces: { api: dna_and_glossary.py, ui: "WorkspaceFiveTabsAndExternalRebaseView + DnaStarlarkCompilerAndGlossaryLifecycleView + WorkspaceGlossaryAndOntologyTab", migration: "0027" }
   - id: CAP-082
-    title: Services MCP, agents distants A2A et banc de test
+    title: MCP services, remote A2A agents, and test bench
     fr: [FR-35]
     origin: epic
     origin_ref: 11-3 + 18-3-contrat-outils-normalise-codegraph-mcp-lecture-seule-et-rayon-impact + 29-5 + 30-5 + 30-6 + 31-3 + 31-4 + 31-5 + 31-6 + 31-7
@@ -723,7 +723,7 @@ capabilities:
     verified_at: "2026-12-02"
     surfaces: { route: "/spaces/$workspaceId/agents, /spaces/$workspaceId/packs, /admin", api: "mcp_and_test_bench.py + _mcp_assistant_ask_bridge.py + _pack_readiness_preflight.py + codegraph_mcp.py + _agents_lifecycle_guards.py + workspace_packs.py + _pack_export_scrubber.py", ui: "RemoteServiceTestBenchAndMcpExposureView + AdminMcpTestBenchCard + SpaceGovernedMcpExposureCard + PackSlotBindingDrawer" }
   - id: CAP-083
-    title: Atelier orcia-pack-builder (processus 1-5, generate-and-attach, validate_help)
+    title: orcia-pack-builder workshop (processes 1-5, generate-and-attach, validate_help)
     fr: [FR-35]
     origin: epic
     origin_ref: 11-4, 11-5 + 2026-11-05-refonte-atelier-processus-clair-aide-contextuelle-et-menu-processus
@@ -738,7 +738,7 @@ capabilities:
 
   # ───────────── Agents, skills, MCP (ad-hoc) ─────────────
   - id: CAP-090
-    title: Gestion, création et exécution des agents et compétences (skills)
+    title: Agent and skill management, creation, and execution
     fr: [FR-24, FR-36]
     origin: adhoc
     origin_ref: 2026-11-05-gestion-creation-et-execution-agents-et-competences-skills + 29-5 + 29-7 + 30-5 + 30-6 + 31-3 + 31-5 + 31-6 + 31-7
@@ -751,7 +751,7 @@ capabilities:
     verified_at: "2026-11-26"
     surfaces: { route: /agents, api: "/api/v1/agents-and-skills (agents_and_skills.py, _agents_and_skills_helpers.py, _agents_and_skills_skills_routes.py, _agents_lifecycle_guards.py, _packs_scope_guards.py, _catalog_delete_routes.py, _entity_delete_rbac.py)", ui: "AgentsAndSkillsManagerView + AgentStudioCardItem + AgentStudioCardBadgesAndPassport + SkillStudioCardItem + EntityUnlinkConfirmDialog" }
   - id: CAP-091
-    title: Refonte complète écran Agents, Skills et MCP & Studio de Gouvernance en 6 Blocs (A..F) + Checklist 6/6 Mon Assistant
+    title: "Full redesign of Agents, Skills & MCP screen & 6-Block Governance Studio (A..F) + My Assistant 6/6 Checklist"
     fr: [FR-36]
     origin: adhoc
     origin_ref: 2026-11-08-refonte-complete-ecran-agents-skills-et-mcp + 2026-11-08-refonte-creation-configuration-agent-6-blocs-gouvernes + 29-5 + 30-5 + 30-6 + 31-7
@@ -764,15 +764,15 @@ capabilities:
     verified_at: "2026-11-26"
     surfaces: { route: /agents, api: "/api/v1/agents-and-skills (agents_and_skills.py)", ui: "AgentsAndSkillsManagerView + AgentsAndSkillsHeaderAndToolbar + AgentSixBlocksEditorBody + AgentSixBlocksKnowledgeToolsGuardrailsSections + AgentDetailAndSandboxModal + SkillDetailAndSandboxModal + WorkspaceAssistantPinnedCard" }
 
-  # ───────────── Qualité transverse (hygiène — NFR, pas des fonctionnalités) ─────────────
+  # ───────────── Cross-cutting quality (hygiene — NFRs, not product features) ─────────────
   - id: CAP-100
-    title: Garde-fous qualité UI/CI (zéro bouton muet, popups RGAA/Échap, zéro donnée fictive, anti-LastPass, séparation design system, socle Radix UI AD-22)
+    title: UI/CI quality guardrails (zero dead buttons, RGAA/Escape modals, zero mock data, anti-LastPass, design system separation, AD-22 Radix UI foundation)
     fr: []
     origin: adhoc
     origin_ref: "2026-11-04-audit-et-cablage-vertical-epics-1-a-7 + 2026-11-04-cablage-vertical-persistance-epics-8-a-12 + 2026-11-04-audit-et-factorisation-popups-rgaa-echap-annuler + 2026-11-05-audit-et-purge-integrale-donnees-fictives-et-mocks-hors-tests + 2026-11-05-audit-global-inputs-secrets-et-parade-anti-lastpass-hors-login + 2026-11-05-audit-separation-design-system-look-and-feel-logique-et-contenus + 2026-11-06-audit-global-zero-bouton-muet-cablage-callbacks-et-garde-fous-ci + 2026-11-05-unification-ux-onglets-bleu-intense-actif-bleu-pale-inactif + 2026-11-05-renommage-icone-documentation-et-message-export-html + 2026-11-08-bugs-p1-e2e-et-socle-radix-ui + 2026-11-15-politique-authentification-exclusive-2fa-et-isolation-locale + 27-1..27-8 (epic-27 bilingual FR/EN & zero-baseline lock) + 29-4 + 29-6 + 29-7 + 30-1 + 30-5 + 30-6 + 31-3 + 31-6 + 31-7"
     status: live
     kind: foundation
-    e2e_exempt_reason: "Garde-fous transverses d'hygiène UI/CI (zéro bouton muet, modales RGAA/Échap, zéro donnée fictive, anti-LastPass, séparation @orcia/ui, socle Radix UI AD-22, verrous déterministes i18n FR/EN, grammaire visuelle Cobalt 3 niveaux & en-tête canonique) sans parcours métier isolé ; couverts par AD-17 Couches 1a/1b (audit AST/Vitest & Radix UI), contrôles CI statiques et spec E2E bilingue 23-bilingual-fr-en-i18n-and-rfc9457.spec.ts."
+    e2e_exempt_reason: "Cross-cutting UI/CI hygiene guardrails (zero dead buttons, RGAA/Escape modals, zero mock data, anti-LastPass, @orcia/ui separation, AD-22 Radix UI foundation, deterministic FR/EN i18n locks, 3-level Cobalt visual grammar & canonical header) with no isolated business journey; covered by AD-17 Layers 1a/1b (AST/Vitest & Radix UI audits), static CI checks, and bilingual E2E spec 23-bilingual-fr-en-i18n-and-rfc9457.spec.ts."
     tests: [apps/web/src/__tests__/zero-dead-buttons-and-silent-catches-audit.test.tsx, tests/unit/test_zero_fictional_data_and_mocks_in_prod.py, tests/unit/test_platform_auth_policy_2fa_and_runtime_isolation.py, apps/web/src/__tests__/design-system-look-and-feel-isolation.test.tsx, packages/ui/src/__tests__/radix-design-system-primitives.test.tsx, packages/ui/src/__tests__/orcia-page-header-tab-strip-card.test.tsx, packages/ui/src/__tests__/story-31-6-pack-ui-primitives.test.tsx, apps/web/src/__tests__/story-29-4-canonical-header-and-visual-grammar.test.tsx, apps/web/src/__tests__/story-29-6-spaces-org-help-and-secondary-convergence.test.tsx, apps/web/src/__tests__/story-30-1-assistant-settings-explicit-save.test.tsx, apps/web/src/__tests__/story-31-6-pack-registry-and-slots.test.tsx, apps/web/src/__tests__/story-31-6-composer-unlink-and-autocomplete.test.tsx, apps/web/src/__tests__/epic-30-ux-hardening-audit.test.ts, tests/security/test_story_31_7_packs_red_team_security.py, tests/security/test_story_31_7_packs_isolation_and_guards.py, apps/web/src/__tests__/page-header-structure-and-visual-grammar-audit.test.tsx, apps/web/src/__tests__/i18n-hardcoded-locale-ast-audit.test.ts, apps/web/src/__tests__/i18n-dictionary-parity-and-jargon-audit.test.ts, apps/web/src/__tests__/client-error-code-contract-audit.test.ts, tests/unit/test_i18n_backend_catalog_and_english_dev_audit.py, apps/web/e2e/23-bilingual-fr-en-i18n-and-rfc9457.spec.ts, apps/web/e2e/29-epic-29-canonical-headers-bilingual.spec.ts, apps/web/e2e/30-epic-30-ux-hardening-and-lifecycle.spec.ts, apps/web/e2e/31-epic-31-declarative-apm-packs-roundtrip.spec.ts]
     surfaces:
       api: e2e_test_hooks
@@ -780,9 +780,9 @@ capabilities:
     verification: runtime
     verified_at: "2026-11-26"
 
-  # ───────────── Ajouts hors epic identifiés après audit complémentaire (rapports 06–08/11) ─────────────
+  # ───────────── Out-of-epic additions identified after supplementary audit (reports 06–08/11) ─────────────
   - id: CAP-043
-    title: Centre de notifications d'équipes (org units) et boutons grisés explicites
+    title: Team notification center (org units) and explicit disabled buttons
     fr: [FR-2]
     origin: adhoc
     origin_ref: 2026-11-06-centre-notifications-equipes-org-et-boutons-grises
@@ -795,7 +795,7 @@ capabilities:
     verified_at: "2026-12-02"
     surfaces: { route: /spaces/$workspaceId/reviews, ui: FourZoneNotificationsDrawer }
   - id: CAP-067
-    title: Organigramme hiérarchique multi-niveaux (BU / Sous-BU / Équipe), délégation Mon Organisation (/organization), modales d'édition/membres/facturation, espaces privés et sélecteur de contexte
+    title: Multi-level hierarchical org chart (BU / Sub-BU / Team), My Organization delegation (/organization), edit/members/billing modals, private workspaces, and context selector
     fr: [FR-3, FR-21, FR-22, FR-23, FR-34]
     origin: epic
     origin_ref: 17-2, 20-1, 25-1, 29-2, 29-6 + 2026-11-06-rattachement-equipe-facturation-espaces-privés-et-selecteur-contexte + 2026-11-08-distinction-equipes-espaces-et-sync-sql-org-units + 2026-11-14-suppression-org-unit-garde-pg-et-modale-dependances + 2026-11-15-epuration-annuaire-iam-equipes-foncees-et-co-responsables-bu
@@ -808,7 +808,7 @@ capabilities:
     verified_at: "2026-11-25"
     surfaces: { route: "/spaces, /organization", api: "org_and_workspaces.py (_workspace_patch_helpers.py, _workspace_summary_serializer.py), org_units.py, org_unit_invitations.py, sql_org_iam_role_sync.py, sql_workspace_patch.py", ui: "OrganizationPageView + SettingsOrganizationUnitsBlock + SettingsOrganizationUnitRow + OrciaPageHeader + OrciaDataCard + CreateOrgUnitModal + EditOrgUnitModal + ManageOrgUnitMembersModal + ConfirmDeleteOrgUnitModal + InviteOrganizationUserModal + OrciaUserPillsSelect", migration: "20261111_1702 + 20261115_1902 + 20261117_2001" }
   - id: CAP-075
-    title: Assistant — streaming réel, bouton Stop, réflexion progressive repliable, sauvegarde des conversations, pièces jointes, citations RAG, autosave/autocomplete
+    title: Assistant — real streaming, Stop button, collapsible progressive reasoning, conversation saving, attachments, RAG citations, autosave/autocomplete
     fr: [FR-33]
     origin: adhoc
     origin_ref: "2026-11-06-refonte-assistant-minimaliste-routage-llm-et-sauvegarde-conversations + 2026-11-06-streaming-assistant-bouton-stop-et-sous-fenetre-reflexion + 2026-11-07-assistant-* (5 rapports) + 2026-11-07-correction-triplon-reponse-markdown-et-boutons-redondants-assistant + 25-5 + 26-3 + 29-3"
@@ -827,7 +827,7 @@ capabilities:
     verified_at: "2026-11-25"
     surfaces: { route: /assistant, api: "assistant_turns.py + assistant_background_turns.py" }
   - id: CAP-076
-    title: Refactorisation LLM agnostique/async et vrai streaming SSE ; intégration Gemini (Mode A/B & Interactions API)
+    title: "Provider-agnostic async LLM refactoring and real SSE streaming; Gemini integration (Mode A/B & Interactions API)"
     fr: [FR-33]
     origin: adhoc
     origin_ref: 2026-11-07-refactorisation-agnostique-async-llm-ontologie-et-vrai-streaming-sse + 2026-11-08-integration-gemini-argon-configuration-et-assistant + 25-5 + 26-2 + 2026-11-23-gemini-interactions-api-et-fallback-secours + 2026-11-23-ai-model-edit-api-key-and-fr-en-locale
@@ -840,7 +840,7 @@ capabilities:
     verified_at: "2026-11-23"
     surfaces: { api: llm_gemini_dialect.py + llm_gemini_interactions.py + llm_streaming_base_httpx.py + _llm_streaming_fallbacks.py + assistant_llm_gemini_adapter.py + assistant_llm_providers.py + llm_endpoint_resolver.py }
   - id: CAP-084
-    title: Mes Espaces — intégration glossaire/ontologie (option A) et processus de génération de documentation pack-builder
+    title: My Workspaces — glossary/ontology integration (option A) and pack-builder documentation generation process
     fr: [FR-34, FR-35]
     origin: adhoc
     origin_ref: 2026-11-07-refonte-mes-espaces-et-integration-glossaire-ontologie-option-a + 2026-11-07-processus-generation-documentation-orcia-pack-builder + 28-4
@@ -853,7 +853,7 @@ capabilities:
     verified_at: "2026-11-24"
     surfaces: { route: /spaces, api: "pack_builder.py + _pack_builder_help_routes.py", ui: "WorkspaceFiveTabsAndExternalRebaseView + WorkspaceGlossaryAndOntologyTab + DnaStarlarkCompilerAndGlossaryLifecycleView" }
   - id: CAP-092
-    title: Menu « Mes agents » — visibilité des packs et pont vers l'assistant
+    title: "'My Agents' menu — pack visibility and bridge to assistant"
     fr: [FR-36]
     origin: adhoc
     origin_ref: 2026-11-07-refonte-menu-mes-agents-visibilite-packs-et-pont-assistant
@@ -866,7 +866,7 @@ capabilities:
     verified_at: "2026-11-20"
     surfaces: { route: /agents }
   - id: CAP-068
-    title: Documentation / FAQ — lien workspace ↔ org unit
+    title: Documentation / FAQ — workspace ↔ org unit link
     fr: [FR-32]
     origin: adhoc
     origin_ref: 2026-11-06-documentation-faq-lien-workspace-org-unit
@@ -879,9 +879,9 @@ capabilities:
     verified_at: "2026-11-20"
     surfaces: { route: /help }
 
-  # ───────────── Epics 14 & 15 : ORCIA Process Studio v2, VSM Interactive & Packs 100 % Déclaratifs ─────────────
+  # ───────────── Epics 14 & 15: ORCIA Process Studio v2, Interactive VSM & 100% Declarative Packs ─────────────
   - id: CAP-140
-    title: ORCIA Process Studio v2 — Chaîne de Valeur Interactive (Macro-VSM 11 étapes), Studio 5 Blocs Control-M, Sas Externe Délégué & Arbitrage HITL 4 Actions sur Diff S3 Claim-Check
+    title: "ORCIA Process Studio v2 — Interactive Value Stream Map (11-step Macro-VSM), 5-Block Control-M Studio, Delegated External Gate & 4-Action HITL Arbitration on S3 Claim-Check Diff"
     fr: [FR-7, FR-8, FR-9, FR-15, FR-17, FR-29, FR-30, FR-35, FR-36]
     origin: epic
     origin_ref: epic-14 (14-1..14-5) + 29-5 + 30-3 + 30-4 + 30-6 + 31-4 + 31-5 + 31-6 + 31-7
@@ -894,7 +894,7 @@ capabilities:
     verified_at: "2026-11-26"
     surfaces: { route: "/processes + /processes/vsm/$vsmId + /processes/studio/$workflowId + /processes/runs/$runId", api: "/api/v1/vsm + /api/v1/workflows/v2 + /api/v1/workflows/v2/runs + /api/v1/runs + /api/v1/workspaces/{workspace_id}/packs (workflows.py, _workflows_pending_runs.py, _workflows_pack_lock_helpers.py, _workflows_run_state_helpers.py, _workflows_delete_routes.py, workspace_packs.py)", ui: "ProcessesHubPage + ProcessCatalogCardGrid + ProcessesActiveDossiersCard + ValueStreamMapView + StepDetailSheet + ReturnLoopsSvgOverlay + WorkflowFiveBlocksCanvas + StudioCopilotSidebar + InteractiveRunDrawer + ProcessRunFocusReviewPage + ProcessRunActionBanner + ProcessRunArtifactPane + ProcessRunReasoningRail + EntityUnlinkConfirmDialog", migration: "20261108_0910_declarative_packs_and_workflows_v2.py + 20261125_303_workflow_v2_runs.py + 20261126_311_declarative_packs_v2.py" }
   - id: CAP-150
-    title: Simplification Architecturale des Packs 100 % Déclaratifs (packs/sdlc & packs/orcia-docs), Fusion de orcia-kernel dans orcia-core.kernel & Package Unifié packages/orcia-connectors
+    title: "Architectural Simplification of 100% Declarative Packs (packs/sdlc & packs/orcia-docs), Merge of orcia-kernel into orcia-core.kernel & Unified Package packages/orcia-connectors"
     fr: [FR-11, FR-13, FR-14, FR-34, FR-35]
     origin: epic
     origin_ref: epic-15 (15-1..15-3) + 29-6
@@ -907,7 +907,7 @@ capabilities:
     verified_at: "2026-11-25"
     surfaces: { route: /settings/packs, api: "/api/v1/packs (packs.py)", ui: "PacksRegistryPage + OrciaPageHeader + OrciaDataCard" }
   - id: CAP-160
-    title: Orchestration réflexive (Mon Assistant, Mes Agents & Processus pilotés par l'objectif), exploration chirurgicale #Lstart-end et dualité Objectif vs Jalons
+    title: "Reflexive orchestration (goal-driven My Assistant, My Agents & Processes), surgical #Lstart-end exploration, and Objective vs Milestones duality"
     fr: [FR-1, FR-14, FR-20, FR-22, FR-24, FR-33, FR-36]
     origin: epic
     origin_ref: epic-16 (16-1..16-4) + 30-3 + 30-4 + 30-6 + 31-4 + 31-7
@@ -950,9 +950,9 @@ capabilities:
       - tests/security/test_story_31_7_packs_red_team_security.py
       - tests/security/test_story_31_7_packs_isolation_and_guards.py
 
-  # ───────────── Epic 18 : Sources d'Espace Multi-Nature, Moteur de Fraîcheur & Code Graph MCP ─────────────
+  # ───────────── Epic 18: Multi-Nature Workspace Sources, Freshness Engine & Code Graph MCP ─────────────
   - id: CAP-180
-    title: Refonte Multi-Nature des Sources d'Espace (/workspaces/$wsId/sources), Moteur de Fraîcheur Différentiel (SHA-256 & Sonde 24h), Contrat Normalisé codegraph-mcp & Sidecar GitNexus Isolé
+    title: "Multi-Nature Workspace Sources Redesign (/workspaces/$wsId/sources), Differential Freshness Engine (SHA-256 & 24h Probe), Standardized codegraph-mcp Contract & Isolated GitNexus Sidecar"
     fr: [FR-17, FR-23, FR-24, FR-34, FR-35]
     origin: epic
     origin_ref: epic-18 (18-1..18-4) + 25-5
@@ -981,9 +981,9 @@ capabilities:
       ui: "WorkspaceSourcesRagTab + WorkspaceSourcesMasterTable + WorkspaceSourceAttachModal + WorkspaceSourceAttachCodegraphFields"
       migration: "20261114_1801, 20261114_1802"
 
-  # ───────────── Epic 19 : Hub Modèles IA & Embeddings Sémantiques ─────────────
+  # ───────────── Epic 19: AI Models Hub & Semantic Embeddings ─────────────
   - id: CAP-190
-    title: Hub Modèles IA Fiable, Découverte Dynamique 0 Token, Test Réel (Chat max_tokens=1 & Embedding dim 1024), EmbeddingPort Hexagonal, RAG Sans Hachage SHA-256 & Réindexation Bloquante Idempotente (AD-24 Découplé Epic 25)
+    title: "Reliable AI Models Hub, 0-Token Dynamic Discovery, Real Probe (Chat max_tokens=1 & Embedding dim 1024), Hexagonal EmbeddingPort, Zero-SHA-256-Hash RAG & Idempotent Blocking Reindexing (AD-24 Decoupled Epic 25)"
     fr: [FR-14, FR-18, FR-23, FR-28, FR-31, FR-33]
     origin: epic
     origin_ref: epic-19 (19-1..19-7) + 25-4 + 25-5 + 2026-11-23-ai-model-edit-api-key-and-fr-en-locale + 29-3
@@ -1030,11 +1030,11 @@ capabilities:
       api: "ai_models_hub.py, _ai_models_test_and_reindex_routes.py, _ai_models_reindex_helpers.py, _rag_availability_guards.py, rag.py, ontology_and_rag.py, assistant_turns.py, _ai_models_discovery.py, _ai_models_helpers.py, bootstrap_accostage.py"
       ui: "AiModelModal + AiModelFormFields + AiModelAuthAndEndpointFields + AiModelDiscoveryCombobox + AiModelConnectionTestButton + InboxDisabledBanner + AssistantNoEmbeddingBanner + AssistantReindexingBanner + AiModelReindexPanel + SettingsAiModelsSection + AiModelMappingRowCard + OrciaSpinner"
       migration: "20261115_2105, 20261115_2206, 20261115_2307, 20261115_2359"
-    notes: "Formalisé dans AD-24 (ARCHITECTURE-SPINE.md) et livré dans l'Epic 19 (Stories 19.1..19.7), puis amendé en Story 25.5 (découplage Mon Assistant / GET /search sans modèle sémantique ; blocage ciblé POST /datasources RAG != SOURCE_CODE et routes RAG pures)."
+    notes: "Formalized in AD-24 (ARCHITECTURE-SPINE.md) and delivered in Epic 19 (Stories 19.1..19.7), then amended in Story 25.5 (decoupling My Assistant / GET /search without semantic model; targeted blocking of POST /datasources RAG != SOURCE_CODE and pure RAG routes)."
 
-  # ───────────── Epic 6 : Provenance Immuable, FinOps Consolidé & Impact Cognitif ─────────────
+  # ───────────── Epic 6: Immutable Provenance, Consolidated FinOps & Cognitive Impact ─────────────
   - id: CAP-200
-    title: Provenance auditable immuable (audit_ledger append-only), comptabilité FinOps consolidée, impact cognitif et télémétrie multi-métriques MCP
+    title: Immutable auditable provenance (append-only audit_ledger), consolidated FinOps accounting, cognitive impact, and multi-metric MCP telemetry
     fr: [FR-25, FR-26, FR-27]
     origin: epic
     origin_ref: epic-6 (6-1..6-4) + 29-1 + 29-5 + 31-3 + 31-5 + 31-6 + 31-7
@@ -1083,9 +1083,9 @@ capabilities:
       - apps/web/e2e/31-epic-31-declarative-apm-packs-roundtrip.spec.ts
       - tests/security/test_story_31_7_packs_red_team_security.py
       - tests/security/test_story_31_7_packs_isolation_and_guards.py
-    notes: "Story 6.1 (registre d'audit immuable et contrôle d'accès par périmètre), Story 6.2 (comptabilité FinOps consolidée, garde-fous mensuels hiérarchiques et reprise après rallonge budgétaire), Story 6.3 (tableau de bord de maîtrise humaine, alertes sur validations expéditives, indice de réversibilité d'architecture et mise à jour des politiques adaptatives), Story 6.4 (télémétrie multi-métriques des services externes, plafonnement des anomalies, coupe-circuit isolé par connecteur et onglet Services externes), Story 29.1 (2026-11-25 : auto-sélection RBAC du périmètre FinOps, masquage des pilules non autorisées, mappage BU -> Équipe/Division, suppression état vide sur erreur et guidage bilingue ERR_SCOPE_ACCESS_DENIED), et Story 29.5 (2026-11-25 : convergence en-tête canonique OrciaPageHeader, pilules périmètre distinctes, onglets OrciaTabStrip et tableaux encadrés OrciaDataCard)."
+    notes: "Story 6.1 (immutable audit ledger and scope-based access control), Story 6.2 (consolidated FinOps accounting, hierarchical monthly guardrails, and resumption after budget top-up), Story 6.3 (human control dashboard, rubber-stamping alerts, architecture reversibility index, and adaptive policy updates), Story 6.4 (multi-metric external service telemetry, anomaly capping, per-connector isolated circuit breaker, and External Services tab), Story 29.1 (2026-11-25: RBAC auto-selection of FinOps scope, hiding unauthorized pills, BU -> Team/Division mapping, removal of empty state on error, and bilingual ERR_SCOPE_ACCESS_DENIED guidance), and Story 29.5 (2026-11-25: canonical OrciaPageHeader convergence, distinct scope pills, OrciaTabStrip tabs, and OrciaDataCard framed tables)."
   - id: CAP-201
-    title: Exécution autonome sous contrat, déclencheurs événementiels idempotents et supervision post-hoc
+    title: Autonomous execution under contract, idempotent event triggers, and post-hoc supervision
     fr: [FR-29, FR-30]
     origin: epic
     origin_ref: epic-7 (7-1, 7-2, 7-4 done) + 29-1 + 29-5
@@ -1121,15 +1121,15 @@ capabilities:
       - apps/web/src/__tests__/story-29-5-core-screens-header-convergence.test.tsx
       - apps/web/e2e/13-epic-7-autonomous-governance-and-supervision.spec.ts
       - apps/web/e2e/20-process-studio-v2-finops-and-log-sink.spec.ts
-    notes: "Epic 7 complet (2026-11-17, AD-3, AD-6, AD-18) : Story 7.1 (autonomy_contracts, signature unique TEAM_LEAD/BU_LEAD/PLATFORM_ADMIN, SignedApprovalToken.issue_autonomous, AutonomyContractModal), Story 7.2 (déclencheurs idempotents WEBHOOK/LOG_SINK_ALERT/CRON/OUTBOX_EVENT opt-in/MANUAL_AUTONOMOUS, triple verrou Redis NX + UNIQUE SQL + DBOS SetWorkflowID, Self-Trigger Guard, coupe-circuit SSE < 500 ms, WorkflowTriggersModal), Story 7.4 (supervision /processes, AutonomousExecutionBadge Cyan/Cobalt sans violet humain, arrêt d'urgence KILL_SWITCH_STOPPED au niveau @DBOS.step, invalidation & restauration @v(N-1) HELP_ARTICLE avec purge Redis < 10 ms, échantillonnage post-hoc déterministe 10-20%, métriques SM-A1..A3 isolées dans FinOps Maîtrise humaine & Qualité, 0 jargon technique), et Story 29.1 (2026-11-25 : agrégation multi-espaces GET /api/v1/autonomous-runs sans 404/422 sur scope-global ou ID synthétiques ws-*)."
+    notes: "Full Epic 7 (2026-11-17, AD-3, AD-6, AD-18): Story 7.1 (autonomy_contracts, single TEAM_LEAD/BU_LEAD/PLATFORM_ADMIN signature, SignedApprovalToken.issue_autonomous, AutonomyContractModal), Story 7.2 (idempotent WEBHOOK/LOG_SINK_ALERT/CRON/opt-in OUTBOX_EVENT/MANUAL_AUTONOMOUS triggers, triple lock Redis NX + SQL UNIQUE + DBOS SetWorkflowID, Self-Trigger Guard, SSE circuit breaker < 500 ms, WorkflowTriggersModal), Story 7.4 (/processes supervision, Cyan/Cobalt AutonomousExecutionBadge without human purple, emergency KILL_SWITCH_STOPPED halt at @DBOS.step level, HELP_ARTICLE @v(N-1) invalidation & restore with Redis purge < 10 ms, deterministic 10-20% post-hoc sampling, SM-A1..A3 metrics isolated in FinOps Human Control & Quality, zero technical jargon), and Story 29.1 (2026-11-25: multi-workspace GET /api/v1/autonomous-runs aggregation without 404/422 on scope-global or synthetic ws-* IDs)."
   - id: CAP-202
-    title: Journalisation unifiée 12-factor JSON stdout, puits de logs paramétrable (Elasticsearch / Loki), traces distribuées OpenTelemetry OTLP et conformité OpenShift SCC restricted
-    fr: [] # NFR-OBS-1, NFR-SEC-1, NFR-SEC-4, prérequis transverse Epic 7 (Stories 7.0a..7.0c) et conformité OpenShift
+    title: Unified 12-factor JSON stdout logging, configurable log sink (Elasticsearch / Loki), OpenTelemetry OTLP distributed traces, and OpenShift restricted SCC compliance
+    fr: [] # NFR-OBS-1, NFR-SEC-1, NFR-SEC-4, Epic 7 cross-cutting prerequisites (Stories 7.0a..7.0c), and OpenShift compliance
     origin: adhoc
     origin_ref: 2026-11-15-adr-journalisation-puits-de-logs + 7-0a-socle-de-journalisation-unifie-12-factor-json-stdout + 7-0b-puits-de-logs-parametrable-logsinkqueryport-traces-otel + 7-0c-conformite-deploiement-openshift-et-clusterlogforwarder
     status: live
     kind: foundation
-    e2e_exempt_reason: "Socle d'observabilité transverse 12-factor (AD-23 : logs JSON ECS stdout, LogSinkQueryPort, OpenTelemetry OTLP, conformité OpenShift SCC restricted) sans parcours IHM propre ; couvert par AD-17 Couches 1a, 2 (test_story_7_0b_opensearch_log_sink_container.py), Conformance, Sécurité et vérifié en amont de UJ-12 (CAP-201)."
+    e2e_exempt_reason: "Cross-cutting 12-factor observability foundation (AD-23: ECS JSON stdout logs, LogSinkQueryPort, OpenTelemetry OTLP, OpenShift restricted SCC compliance) with no standalone UI journey; covered by AD-17 Layers 1a, 2 (test_story_7_0b_opensearch_log_sink_container.py), Conformance, Security, and verified upstream of UJ-12 (CAP-201)."
     tests:
       - tests/unit/test_story_7_0a_unified_ecs_logging_and_masking.py
       - tests/security/test_story_7_0a_log_secret_masking.py
@@ -1142,9 +1142,9 @@ capabilities:
     verification: runtime
     verified_at: "2026-11-19"
     surfaces: { api: "observability (logging.py, _internal/ecs_formatter.py, tracing.py, fingerprint.py, log_sink_factory.py, _internal/elasticsearch_sink.py, ports/log_sink.py, dependencies, main.py, routers/health.py /ready & /api/v1/ready)", worker: "configure_logging() / configure_tracing() / instrument_runtime() + roles.py (--serve/--once) + sandbox_daemon.py (sidecar Tier 1 sous /tmp)", compose: "profiles logs-loki / logs-elastic + rotation json-file 50m/3 + services app-roles durcis (10001:0, read_only, tmpfs /tmp)", docker: "infra/docker/Dockerfile (python:3.12-slim non-root 10001:0) + infra/docker/Dockerfile.web (nginx-unprivileged 101:0 port 8080) + infra/docker/nginx.conf", k8s: "infra/k8s/base/ + infra/k8s/overlays/openshift/ (SCC restricted sans runAsUser figé, readOnlyRootFilesystem, emptyDir /tmp, NetworkPolicy sandbox-runner egress:[], Routes TLS edge)", operations: "docs/operations/openshift-clusterlogforwarder-contract.md (OPS-OPENSHIFT-LOGGING-01)" }
-    notes: "Formalisé dans AD-23 (ARCHITECTURE-SPINE.md) et livré intégralement via Stories 7.0a, 7.0b et 7.0c (done). Socle complet débloqué pour les déclencheurs LOG_SINK_ALERT (Story 7.2) et POST_ACTION_VERIFICATION (AIOPS-INCIDENT-LOOP-01) de l'Epic 7."
+    notes: "Formalized in AD-23 (ARCHITECTURE-SPINE.md) and fully delivered via Stories 7.0a, 7.0b, and 7.0c (done). Complete foundation unlocked for Epic 7 LOG_SINK_ALERT (Story 7.2) and POST_ACTION_VERIFICATION (AIOPS-INCIDENT-LOOP-01) triggers."
   - id: CAP-203
-    title: Menu dédié Mon Organisation (lecture seule pour tous, délégation stricte par sous-arbre BU/Équipe), invitation scopée, rôle Référent Glossaire (ONTOLOGY_LEAD) et filtrage de périmètre /activity
+    title: Dedicated My Organization menu (read-only for all, strict BU/Team subtree delegation), scoped invitation, Glossary Steward role (ONTOLOGY_LEAD), and /activity scope filtering
     fr: [FR-3, FR-17, FR-21, FR-22, FR-23, FR-24, FR-34]
     origin: epic
     origin_ref: 20-1, 25-2, 29-6, 29-7
@@ -1169,7 +1169,7 @@ capabilities:
       - apps/web/src/__tests__/page-header-structure-and-visual-grammar-audit.test.tsx
       - apps/web/e2e/15-organization-iam-secops-inbox-and-observer.spec.ts
       - apps/web/e2e/29-epic-29-canonical-headers-bilingual.spec.ts
-    notes: "Story 20.1 (Epic 20) : séparation de Mon Organisation (/organization) sous Mes Espaces (visibilité PLATFORM_ADMIN, BU_LEAD, TEAM_LEAD ; /settings ramené à 5 onglets avec redirection ?tab=organization), délégation stricte par sous-arbre et booléens can_*, invitation scopée avec garde anti-escalade, 7e rôle ONTOLOGY_LEAD (B1 sync bidirectionnelle BU <-> IAM), journalisation org_unit_id et isolation de lecture /activity."
+    notes: "Story 20.1 (Epic 20): separation of My Organization (/organization) under My Workspaces (PLATFORM_ADMIN, BU_LEAD, TEAM_LEAD visibility; /settings reduced to 5 tabs with ?tab=organization redirect), strict subtree delegation and can_* booleans, scoped invitation with anti-escalation guard, 7th ONTOLOGY_LEAD role (B1 bidirectional BU <-> IAM sync), org_unit_id logging, and /activity read isolation."
   - id: CAP-260
     title: Governed Assistant Tool Router, dynamic workspace catalog (surgical, RAG, ontology, PG18 skills, MCP), Lock V5 / Human-Anchor arbitration outbox, idempotency, sandboxing, and anti-injection delimiters
     fr: [FR-4, FR-13, FR-21, FR-22, FR-33]

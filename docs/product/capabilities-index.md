@@ -6,69 +6,69 @@ Total: **66** capabilities (**66** live, **66** runtime) — Grep `CAP-xxx` in `
 
 | ID | Title | Kind | Status | Verification | UJs | E2E Specs |
 | :--- | :--- | :--- | :--- | :--- | :--- | ---: |
-| `CAP-001` | Authentification exclusive gouvernée (LOCAL ou SSO OIDC), double fact… | feature | live | runtime | UJ-13 | 3 |
-| `CAP-002` | Catalogue fédéré multi-sources (db/git/nexus/confluence/jira) et surc… | feature | live | runtime | UJ-9, UJ-19 | 1 |
-| `CAP-003` | Exécution passthrough / service principal et Permission Broker (lien… | feature | live | runtime | UJ-7, UJ-16 | 1 |
-| `CAP-004` | Workflows système d'amorçage Jour 0 et onboarding d'équipe | feature | live | runtime | UJ-13 | 1 |
-| `CAP-005` | Persistance admin Jour 0 et réinitialisation BDD (pnpm db:reset) | feature | live | runtime | UJ-13 | 1 |
-| `CAP-006` | Monolithe modulaire, persistance SQLAlchemy asyncio, bus Outbox, SPA… | foundation | live | runtime | — | 0 |
-| `CAP-010` | Ontologie 4 niveaux PG18 (héritage, rôle ONTOLOGY_LEAD, extraction te… | feature | live | runtime | UJ-5, UJ-18 | 2 |
-| `CAP-011` | Indexation différenciée incrémentale et graphe tripartite Confluence↔… | feature | live | runtime | UJ-3, UJ-18 | 1 |
-| `CAP-020` | Workflow-as-code YAML/JSON et gabarits d'artefact multi-audience | feature | live | runtime | UJ-1, UJ-10 | 1 |
-| `CAP-021` | Moteur d'orchestration durable (DBOS), blackboard, checkpoints, versi… | feature | live | runtime | UJ-4, UJ-5, UJ-10 | 1 |
-| `CAP-022` | Agent assistant DAG 5 nœuds (AssistantHarness 5 couches) | feature | live | runtime | UJ-1, UJ-17 | 3 |
-| `CAP-023` | Ancrages humains obligatoires et arbitrage / tie-break | feature | live | runtime | UJ-5 | 1 |
-| `CAP-024` | Challenge amont What-If et replay ciblé step N | feature | live | runtime | UJ-2, UJ-3, UJ-7 | 1 |
-| `CAP-030` | Sandbox hors processus bimodale (wasmtime T1 / conteneur T2) et gates… | feature | live | runtime | UJ-6 | 1 |
-| `CAP-031` | Gates agentiques (orthogonalité des modèles, scrub PII, SecretRef DEK… | feature | live | runtime | UJ-6 | 1 |
-| `CAP-032` | Gates humaines adaptatives, briefing 4 blocs, validation par découpage | feature | live | runtime | UJ-6 | 2 |
-| `CAP-033` | Actions et transitions Jira multi-projets (staged aux gates) | feature | live | runtime | UJ-3, UJ-6 | 2 |
-| `CAP-040` | Centre de notifications unifié (individuel / équipe, prise en charge) | feature | live | runtime | UJ-4 | 1 |
-| `CAP-041` | Supervision multi-runs et sélecteur de périmètre / centre de pilotage | feature | live | runtime | UJ-4, UJ-8 | 1 |
-| `CAP-042` | Responsive 3 breakpoints et compagnon mobile | feature | live | runtime | UJ-20 | 1 |
-| `CAP-043` | Centre de notifications d'équipes (org units) et boutons grisés expli… | feature | live | runtime | UJ-4, UJ-14 | 1 |
-| `CAP-050` | Modèle d'habilitations RBAC/ABAC à 6 verbes, matrice native des 7 rôl… | feature | live | runtime | UJ-14 | 1 |
-| `CAP-051` | Annuaire des comptes (anti-lockout), mot de passe temporaire 12 car.,… | feature | live | runtime | UJ-14 | 1 |
-| `CAP-052` | Abstraction LLM multi-fournisseurs et routage automatique par tiers | feature | live | runtime | UJ-15 | 1 |
-| `CAP-053` | Modèles IA — authentification, test de connexion, garde SSRF | feature | live | runtime | UJ-15 | 1 |
-| `CAP-054` | Hub Connecteurs (Git, Jira, Confluence, SMTP_MAIL) et gestion des sec… | feature | live | runtime | UJ-15 | 1 |
-| `CAP-055` | Studio workflows et registre des packs | feature | live | runtime | UJ-19 | 2 |
-| `CAP-056` | Packs métiers — catalogue backend, écran simplifié, activation unique | feature | live | runtime | UJ-19 | 2 |
-| `CAP-057` | Wizards d'initialisation durables | feature | live | runtime | UJ-19 | 1 |
-| `CAP-058` | Coquille Administration (/settings) à 5 onglets réservée aux Administ… | feature | live | runtime | UJ-13, UJ-14 | 1 |
-| `CAP-060` | Shell 4 zones Direction C (9 entrées dont Mon Organisation & Administ… | feature | live | runtime | UJ-20 | 3 |
-| `CAP-061` | Accostage progressif Jour 0 (1/6) et protections | feature | live | runtime | UJ-13 | 2 |
-| `CAP-062` | Recherche fédérée contextuelle ⌘K à 2 vitesses | feature | live | runtime | UJ-20 | 1 |
-| `CAP-063` | Popup Mon Compte bas-gauche style ChatGPT, modale Paramètres 5 onglet… | feature | live | runtime | UJ-16 | 1 |
-| `CAP-064` | Aide contextuelle hybride (ⓘ, HelpArticle, catalogue d'aide & bannièr… | feature | live | runtime | UJ-20 | 3 |
-| `CAP-065` | Registre de provenance auditable immuable (`audit_ledger` append-only… | feature | live | runtime | UJ-8, UJ-14 | 1 |
-| `CAP-066` | Site de présentation /showcase et site statique autonome (sync auto) | feature | live | runtime | UJ-20 | 1 |
-| `CAP-067` | Organigramme hiérarchique multi-niveaux (BU / Sous-BU / Équipe), délé… | feature | live | runtime | UJ-14 | 1 |
-| `CAP-068` | Documentation / FAQ — lien workspace ↔ org unit | feature | live | runtime | UJ-20 | 1 |
-| `CAP-069` | Page Profil utilisateur (/profile), 4 KPIs tokens/séries, éléments po… | feature | live | runtime | UJ-16 | 1 |
-| `CAP-070` | Gouvernance de personnalisation 3 niveaux (Mode A) | feature | live | runtime | UJ-17 | 4 |
-| `CAP-071` | Moteur unifié des tours assistant (AssistantTurnEngine N1-N6), 3 vite… | feature | live | runtime | UJ-17 | 3 |
-| `CAP-072` | Citations déterministes [S1]/[G1]/[O1], garde CitationGuard côté serv… | feature | live | runtime | UJ-1, UJ-17 | 3 |
-| `CAP-073` | Dossiers thématiques, métadonnées PG18, feedback par tour, fils colla… | feature | live | runtime | UJ-17 | 1 |
-| `CAP-074` | Câblage LLM réel et streaming SSE multi-fournisseurs (« Envoyer à Mon… | feature | live | runtime | UJ-17 | 1 |
-| `CAP-075` | Assistant — streaming réel, bouton Stop, réflexion progressive replia… | feature | live | runtime | UJ-17 | 1 |
-| `CAP-076` | Refactorisation LLM agnostique/async et vrai streaming SSE ; intégrat… | feature | live | runtime | UJ-17 | 1 |
-| `CAP-080` | Mes Espaces 5 sous-onglets, cascade de localisation d'artefacts, waiv… | feature | live | runtime | UJ-9, UJ-18 | 2 |
-| `CAP-081` | Chaîne ADN et glossaire (règles métier « à valider », extraction) | feature | live | runtime | UJ-5, UJ-18 | 1 |
-| `CAP-082` | Services MCP, agents distants A2A et banc de test | feature | live | runtime | UJ-9, UJ-19 | 3 |
-| `CAP-083` | Atelier orcia-pack-builder (processus 1-5, generate-and-attach, valid… | feature | live | runtime | UJ-10, UJ-19 | 1 |
-| `CAP-084` | Mes Espaces — intégration glossaire/ontologie (option A) et processus… | feature | live | runtime | UJ-18 | 1 |
-| `CAP-090` | Gestion, création et exécution des agents et compétences (skills) | feature | live | runtime | UJ-9, UJ-19 | 4 |
-| `CAP-091` | Refonte complète écran Agents, Skills et MCP & Studio de Gouvernance… | feature | live | runtime | UJ-19 | 3 |
-| `CAP-092` | Menu « Mes agents » — visibilité des packs et pont vers l'assistant | feature | live | runtime | UJ-19 | 1 |
-| `CAP-100` | Garde-fous qualité UI/CI (zéro bouton muet, popups RGAA/Échap, zéro d… | foundation | live | runtime | — | 4 |
-| `CAP-140` | ORCIA Process Studio v2 — Chaîne de Valeur Interactive (Macro-VSM 11… | feature | live | runtime | UJ-10, UJ-19 | 4 |
-| `CAP-150` | Simplification Architecturale des Packs 100 % Déclaratifs (packs/sdlc… | feature | live | runtime | UJ-19 | 1 |
-| `CAP-160` | Orchestration réflexive (Mon Assistant, Mes Agents & Processus piloté… | feature | live | runtime | UJ-10, UJ-17 | 5 |
-| `CAP-180` | Refonte Multi-Nature des Sources d'Espace (/workspaces/$wsId/sources)… | feature | live | runtime | UJ-18 | 1 |
-| `CAP-190` | Hub Modèles IA Fiable, Découverte Dynamique 0 Token, Test Réel (Chat… | feature | live | runtime | UJ-15 | 1 |
-| `CAP-200` | Provenance auditable immuable (audit_ledger append-only), comptabilit… | feature | live | runtime | UJ-8 | 3 |
-| `CAP-201` | Exécution autonome sous contrat, déclencheurs événementiels idempoten… | feature | live | runtime | UJ-11, UJ-12 | 2 |
-| `CAP-202` | Journalisation unifiée 12-factor JSON stdout, puits de logs paramétra… | foundation | live | runtime | — | 0 |
-| `CAP-203` | Menu dédié Mon Organisation (lecture seule pour tous, délégation stri… | feature | live | runtime | UJ-14 | 2 |
+| `CAP-001` | Exclusive governed authentication (LOCAL or OIDC SSO), configurable M… | feature | live | runtime | UJ-13 | 3 |
+| `CAP-002` | Multi-source federated catalog (db/git/nexus/confluence/jira) and 4-l… | feature | live | runtime | UJ-9, UJ-19 | 1 |
+| `CAP-003` | Passthrough / service principal execution and Permission Broker (pre-… | feature | live | runtime | UJ-7, UJ-16 | 1 |
+| `CAP-004` | Day-0 bootstrap system workflows and team onboarding | feature | live | runtime | UJ-13 | 1 |
+| `CAP-005` | Day-0 admin persistence and database reset (pnpm db:reset) | feature | live | runtime | UJ-13 | 1 |
+| `CAP-006` | Modular monolith, async SQLAlchemy persistence, Outbox bus, Vite/TanS… | foundation | live | runtime | — | 0 |
+| `CAP-010` | 4-level PG18 ontology (inheritance, ONTOLOGY_LEAD role, real-time ext… | feature | live | runtime | UJ-5, UJ-18 | 2 |
+| `CAP-011` | Incremental differentiated indexing and tripartite Confluence↔Jira↔Gi… | feature | live | runtime | UJ-3, UJ-18 | 1 |
+| `CAP-020` | Workflow-as-code YAML/JSON and multi-audience artifact templates | feature | live | runtime | UJ-1, UJ-10 | 1 |
+| `CAP-021` | Durable orchestration engine (DBOS), blackboard, checkpoints, version… | feature | live | runtime | UJ-4, UJ-5, UJ-10 | 1 |
+| `CAP-022` | 5-node DAG assistant agent (5-layer AssistantHarness) | feature | live | runtime | UJ-1, UJ-17 | 3 |
+| `CAP-023` | Mandatory human anchors and arbitration / tie-break | feature | live | runtime | UJ-5 | 1 |
+| `CAP-024` | Upstream What-If challenge and targeted step-N replay | feature | live | runtime | UJ-2, UJ-3, UJ-7 | 1 |
+| `CAP-030` | Bimodal out-of-process sandbox (wasmtime T1 / container T2) and deter… | feature | live | runtime | UJ-6 | 1 |
+| `CAP-031` | Agentic gates (model orthogonality, PII scrubbing, SecretRef DEK/KEK) | feature | live | runtime | UJ-6 | 1 |
+| `CAP-032` | Adaptive human gates, 4-block briefing, slice-based validation | feature | live | runtime | UJ-6 | 2 |
+| `CAP-033` | Multi-project Jira actions and transitions (staged at gates) | feature | live | runtime | UJ-3, UJ-6 | 2 |
+| `CAP-040` | Unified notification center (individual / team, claiming) | feature | live | runtime | UJ-4 | 1 |
+| `CAP-041` | Multi-run supervision and scope selector / control center | feature | live | runtime | UJ-4, UJ-8 | 1 |
+| `CAP-042` | 3-breakpoint responsive layout and mobile companion | feature | live | runtime | UJ-20 | 1 |
+| `CAP-043` | Team notification center (org units) and explicit disabled buttons | feature | live | runtime | UJ-4, UJ-14 | 1 |
+| `CAP-050` | 6-verb RBAC/ABAC permission model, native 7-role matrix (including ON… | feature | live | runtime | UJ-14 | 1 |
+| `CAP-051` | Account directory (anti-lockout), 12-char temporary password, 6-role… | feature | live | runtime | UJ-14 | 1 |
+| `CAP-052` | Multi-provider LLM abstraction and automatic tier-based routing | feature | live | runtime | UJ-15 | 1 |
+| `CAP-053` | AI Models — authentication, connection test, SSRF guard | feature | live | runtime | UJ-15 | 1 |
+| `CAP-054` | Connector Hub (Git, Jira, Confluence, SMTP_MAIL) and secret management | feature | live | runtime | UJ-15 | 1 |
+| `CAP-055` | Workflow studio and pack registry | feature | live | runtime | UJ-19 | 2 |
+| `CAP-056` | Business packs — backend catalog, streamlined screen, single activati… | feature | live | runtime | UJ-19 | 2 |
+| `CAP-057` | Durable initialization wizards | feature | live | runtime | UJ-19 | 1 |
+| `CAP-058` | 5-tab Administration shell (/settings) reserved for Platform Administ… | feature | live | runtime | UJ-13, UJ-14 | 1 |
+| `CAP-060` | Direction C 4-zone shell (9 entries incl. My Organization & Administr… | feature | live | runtime | UJ-20 | 3 |
+| `CAP-061` | Progressive Day-0 onboarding (1/6) and safeguards | feature | live | runtime | UJ-13 | 2 |
+| `CAP-062` | 2-speed contextual federated search (⌘K) | feature | live | runtime | UJ-20 | 1 |
+| `CAP-063` | ChatGPT-style bottom-left My Account popup, PG18-persisted 5-tab Sett… | feature | live | runtime | UJ-16 | 1 |
+| `CAP-064` | Hybrid contextual help (ⓘ, HelpArticle, help catalog & Showcase banne… | feature | live | runtime | UJ-20 | 3 |
+| `CAP-065` | Immutable auditable provenance ledger (`audit_ledger` append-only) &… | feature | live | runtime | UJ-8, UJ-14 | 1 |
+| `CAP-066` | Showcase site (/showcase) and standalone static site (auto-sync) | feature | live | runtime | UJ-20 | 1 |
+| `CAP-067` | Multi-level hierarchical org chart (BU / Sub-BU / Team), My Organizat… | feature | live | runtime | UJ-14 | 1 |
+| `CAP-068` | Documentation / FAQ — workspace ↔ org unit link | feature | live | runtime | UJ-20 | 1 |
+| `CAP-069` | User Profile page (/profile), 4 token/series KPIs, popular items, and… | feature | live | runtime | UJ-16 | 1 |
+| `CAP-070` | 3-level personalization governance (Mode A) | feature | live | runtime | UJ-17 | 4 |
+| `CAP-071` | Unified assistant turn engine (AssistantTurnEngine N1-N6), 3 speeds,… | feature | live | runtime | UJ-17 | 3 |
+| `CAP-072` | Deterministic citations [S1]/[G1]/[O1], server-side pre-turn_complete… | feature | live | runtime | UJ-1, UJ-17 | 3 |
+| `CAP-073` | Topic folders, PG18 metadata, per-turn feedback, collaborative thread… | feature | live | runtime | UJ-17 | 1 |
+| `CAP-074` | Real LLM wiring and multi-provider SSE streaming ('Send to My Assista… | feature | live | runtime | UJ-17 | 1 |
+| `CAP-075` | Assistant — real streaming, Stop button, collapsible progressive reas… | feature | live | runtime | UJ-17 | 1 |
+| `CAP-076` | Provider-agnostic async LLM refactoring and real SSE streaming; Gemin… | feature | live | runtime | UJ-17 | 1 |
+| `CAP-080` | My Workspaces 5 sub-tabs, artifact localization cascade, waivers | feature | live | runtime | UJ-9, UJ-18 | 2 |
+| `CAP-081` | DNA chain and glossary ('to validate' business rules, extraction) | feature | live | runtime | UJ-5, UJ-18 | 1 |
+| `CAP-082` | MCP services, remote A2A agents, and test bench | feature | live | runtime | UJ-9, UJ-19 | 3 |
+| `CAP-083` | orcia-pack-builder workshop (processes 1-5, generate-and-attach, vali… | feature | live | runtime | UJ-10, UJ-19 | 1 |
+| `CAP-084` | My Workspaces — glossary/ontology integration (option A) and pack-bui… | feature | live | runtime | UJ-18 | 1 |
+| `CAP-090` | Agent and skill management, creation, and execution | feature | live | runtime | UJ-9, UJ-19 | 4 |
+| `CAP-091` | Full redesign of Agents, Skills & MCP screen & 6-Block Governance Stu… | feature | live | runtime | UJ-19 | 3 |
+| `CAP-092` | 'My Agents' menu — pack visibility and bridge to assistant | feature | live | runtime | UJ-19 | 1 |
+| `CAP-100` | UI/CI quality guardrails (zero dead buttons, RGAA/Escape modals, zero… | foundation | live | runtime | — | 4 |
+| `CAP-140` | ORCIA Process Studio v2 — Interactive Value Stream Map (11-step Macro… | feature | live | runtime | UJ-10, UJ-19 | 4 |
+| `CAP-150` | Architectural Simplification of 100% Declarative Packs (packs/sdlc &… | feature | live | runtime | UJ-19 | 1 |
+| `CAP-160` | Reflexive orchestration (goal-driven My Assistant, My Agents & Proces… | feature | live | runtime | UJ-10, UJ-17 | 5 |
+| `CAP-180` | Multi-Nature Workspace Sources Redesign (/workspaces/$wsId/sources),… | feature | live | runtime | UJ-18 | 1 |
+| `CAP-190` | Reliable AI Models Hub, 0-Token Dynamic Discovery, Real Probe (Chat m… | feature | live | runtime | UJ-15 | 1 |
+| `CAP-200` | Immutable auditable provenance (append-only audit_ledger), consolidat… | feature | live | runtime | UJ-8 | 3 |
+| `CAP-201` | Autonomous execution under contract, idempotent event triggers, and p… | feature | live | runtime | UJ-11, UJ-12 | 2 |
+| `CAP-202` | Unified 12-factor JSON stdout logging, configurable log sink (Elastic… | foundation | live | runtime | — | 0 |
+| `CAP-203` | Dedicated My Organization menu (read-only for all, strict BU/Team sub… | feature | live | runtime | UJ-14 | 2 |
 | `CAP-260` | Governed Assistant Tool Router, dynamic workspace catalog (surgical,… | feature | live | runtime | UJ-17 | 3 |
