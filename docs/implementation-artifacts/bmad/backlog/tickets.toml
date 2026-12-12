@@ -67,3 +67,17 @@ notes = ["Phase 5B.1 Pilot (Full-Stack High Risk): 2-Lot Sequential Plan (Lot 1 
 refine = false
 plan_checkpoint = true
 done_checkpoint = true
+
+[[entry]]
+id = 7
+type = "story"
+title = "Support Gemini /v1 endpoint in AI Models Hub discovery, embeddings, and connection probes"
+description = "Fix hardcoded /v1beta path checks in Gemini native model discovery (discover_gemini_native) and embeddings (HttpxGeminiNativeEmbeddingAdapter) that produce 404 /v1/v1beta/... URLs when https://generativelanguage.googleapis.com/v1 is configured, harden discovery dialect fallback, and align AI Models Hub Mode B aria-pressed state."
+verify = "Scoped unit tests for Gemini discovery (/v1, /v1beta, /v1/models, bare host), Gemini embeddings (/v1, /v1beta, bare host), connection probes, and frontend protocol resolution pass; lint-imports, spec_lint, and diff-cover >= 80% gates pass."
+covers = ["CAP-076", "CAP-190"]
+invariants = ["AD-19", "AD-21", "AD-24"]
+risk = "medium"
+references = ["spine — docs/architecture/ARCHITECTURE-SPINE.md", "capabilities — docs/product/capabilities-index.md (CAP-076, CAP-190)", "analysis — docs/implementation-artifacts/bmad/backlog/analysis-gemini-v1-endpoint-discovery-and-embeddings.md"]
+notes = ["Root-cause analysis recorded in analysis-gemini-v1-endpoint-discovery-and-embeddings.md; create §1-§2 TLR before code edits per R-CORE-11."]
+refine = false
+plan_checkpoint = true
