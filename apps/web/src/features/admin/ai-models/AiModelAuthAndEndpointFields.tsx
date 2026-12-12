@@ -64,6 +64,8 @@ export function AiModelAuthAndEndpointFields({
     loadingLabel: labels.modelDiscoveryLoading,
     toggleListAriaLabel: labels.modelDiscoveryToggleListAriaLabel,
     freeformHint: labels.modelDiscoveryFreeformHint,
+    truncatedHintTemplate: (hiddenCount: number) =>
+      `+${hiddenCount} ${labels.modelDiscoveryTruncatedHint}`,
     chatBadge: labels.chatBadge,
     embeddingBadge: labels.embeddingBadge,
   };

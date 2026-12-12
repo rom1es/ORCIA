@@ -231,7 +231,8 @@ async def test_adapter_secondary_model_fallback_sync_stream_and_401_guard() -> N
 
 @pytest.mark.asyncio
 async def test_discover_gemini_native_sorts_gemini_chat_first_and_create_interaction() -> None:
-    def handler(_req: httpx.Request) -> httpx.Response:
+    def handler(req: httpx.Request) -> httpx.Response:
+        assert req.url.params.get("pageSize") == "1000"
         return httpx.Response(
             200,
             json={
@@ -283,6 +284,73 @@ async def test_discover_gemini_native_sorts_gemini_chat_first_and_create_interac
         }
     )
     assert ep is not None and ep.fallback_model_name == "gemini-2.5-flash"
+
+
+@pytest.mark.asyncio
+async def test_discover_gemini_native_classifies_gemini_3_and_4_and_embedding_2() -> None:
+    def handler(req: httpx.Request) -> httpx.Response:
+        assert req.url.params.get("pageSize") == "1000"
+        return httpx.Response(
+            200,
+            json={
+                "models": [
+                    {
+                        "name": "models/gemini-4-neon",
+                        "supportedGenerationMethods": ["generateContent"],
+                    },
+                    {
+                        "name": "models/gemini-3.5-flash",
+                        "supportedGenerationMethods": ["generateContent"],
+                    },
+                    {
+                        "name": "models/gemini-embedding-2",
+                        "supportedGenerationMethods": ["embedContent"],
+                    },
+                    {
+                        "name": "models/gemini-4-argon",
+                        "supportedGenerationMethods": ["generateContent"],
+                    },
+                    {
+                        "name": "models/gemma-4-27b-it",
+                        "supportedGenerationMethods": ["generateContent"],
+                    },
+                    {
+                        "name": "models/gemini-4-carbon",
+                        "supportedGenerationMethods": ["generateContent"],
+                    },
+                    {
+                        "name": "models/gemini-3.8-flash",
+                        "supportedGenerationMethods": ["generateContent"],
+                    },
+                    {
+                        "name": "models/gemini-4-hydrogen",
+                        "supportedGenerationMethods": ["generateContent"],
+                    },
+                ]
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        models = await discover_gemini_native(
+            http_client=client,
+            base_url="https://generativelanguage.googleapis.com/v1beta",
+            api_key="AIza-test",  # pragma: allowlist secret
+            timeout_seconds=5.0,
+            instance="/test",
+        )
+
+    assert [m.id for m in models] == [
+        "gemini-3.5-flash",
+        "gemini-3.8-flash",
+        "gemini-4-argon",
+        "gemini-4-carbon",
+        "gemini-4-hydrogen",
+        "gemini-4-neon",
+        "gemma-4-27b-it",
+        "gemini-embedding-2",
+    ]
+    assert all(m.usage_hint == "chat" for m in models[:-1])
+    assert models[-1].usage_hint == "embedding"
 
 
 class _NoopBeginCtx:
@@ -516,7 +584,7 @@ async def test_resolve_configured_llm_endpoint_sources_and_ai_helpers(
     _, got_env_hub = await ai_helpers.resolve_mapping_decrypted_key(
         _make_ai_request(),
         "map-1",
-        fake_auth,
+        fake_auth,  # type: ignore[arg-type]
         fake_hub,  # type: ignore[arg-type]
     )
     assert got_env_hub == "env-secret-123"

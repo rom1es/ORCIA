@@ -30,7 +30,7 @@ export function OrciaModelCombobox({
   labels,
   className = "orcia-ds-input",
   style,
-  maxDisplayedItems = 15,
+  maxDisplayedItems = 200,
 }: OrciaModelComboboxProps): React.ReactElement {
   const generatedId = useId();
   const effectiveId = id || `model-combobox-${generatedId}`;
@@ -71,6 +71,7 @@ export function OrciaModelCombobox({
     () => matchingModels.slice(0, maxDisplayedItems),
     [matchingModels, maxDisplayedItems],
   );
+  const hiddenCount = Math.max(0, matchingModels.length - displayedModels.length);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -281,6 +282,7 @@ export function OrciaModelCombobox({
           testId={testId}
           value={value}
           displayedModels={displayedModels}
+          hiddenCount={hiddenCount}
           highlightedIndex={highlightedIndex}
           labels={labels}
           onSelect={handleSelect}

@@ -31,6 +31,8 @@ function TestHarness({
   isLoading = false,
   errorMessage = null,
   onRefresh,
+  maxDisplayedItems,
+  labels = mockLabels,
 }: {
   initialValue?: string;
   models?: readonly DiscoveredModelOption[];
@@ -38,6 +40,8 @@ function TestHarness({
   isLoading?: boolean;
   errorMessage?: string | null;
   onRefresh?: () => void;
+  maxDisplayedItems?: number;
+  labels?: OrciaModelComboboxLabels;
 }) {
   const [val, setVal] = useState(initialValue);
   return (
@@ -51,7 +55,8 @@ function TestHarness({
       errorMessage={errorMessage}
       onRefresh={onRefresh}
       placeholder="Sélectionner ou saisir un modèle..."
-      labels={mockLabels}
+      labels={labels}
+      maxDisplayedItems={maxDisplayedItems}
     />
   );
 }
@@ -128,5 +133,64 @@ describe("OrciaModelCombobox", () => {
     const input = screen.getByTestId("test-model-combobox") as HTMLInputElement;
     fireEvent.change(input, { target: { value: "fallback-model" } });
     expect(input.value).toBe("fallback-model");
+  });
+
+  it("renders >15 alphabetically sorted Gemini models past index 14 by default without truncation footer", () => {
+    const geminiModels: DiscoveredModelOption[] = [
+      ...Array.from({ length: 18 }, (_, i) => ({
+        id: `gemini-2.0-legacy-${String(i).padStart(2, "0")}`,
+        usageHint: "chat" as const,
+      })),
+      { id: "gemini-3.5-flash", usageHint: "chat" },
+      { id: "gemini-3.8-flash", usageHint: "chat" },
+      { id: "gemini-4-argon", usageHint: "chat" },
+      { id: "gemini-4-carbon", usageHint: "chat" },
+      { id: "gemini-4-hydrogen", usageHint: "chat" },
+      { id: "gemini-4-neon", usageHint: "chat" },
+      { id: "gemma-4-27b-it", usageHint: "chat" },
+    ];
+
+    render(<TestHarness models={geminiModels} initialValue="" />);
+    const input = screen.getByTestId("test-model-combobox") as HTMLInputElement;
+    fireEvent.focus(input);
+
+    expect(screen.getByTestId("test-model-combobox-option-gemini-3.8-flash")).toBeDefined();
+    expect(screen.getByTestId("test-model-combobox-option-gemini-4-carbon")).toBeDefined();
+    expect(screen.getByTestId("test-model-combobox-option-gemini-4-neon")).toBeDefined();
+    expect(screen.queryByTestId("test-model-combobox-truncated-hint")).toBeNull();
+
+    fireEvent.mouseDown(screen.getByTestId("test-model-combobox-option-gemini-4-neon"));
+    expect(input.value).toBe("gemini-4-neon");
+  });
+
+  it("renders pinned truncation footer with template or +N fallback and hides it when filtered", () => {
+    const manyModels: DiscoveredModelOption[] = Array.from({ length: 205 }, (_, i) => ({
+      id: `gemini-model-${String(i).padStart(3, "0")}`,
+      usageHint: "chat" as const,
+    }));
+
+    const templateLabels = {
+      ...mockLabels,
+      truncatedHintTemplate: (hidden: number) => `+${hidden} more models`,
+    } as OrciaModelComboboxLabels;
+
+    const { unmount } = render(<TestHarness models={manyModels} labels={templateLabels} />);
+    const input = screen.getByTestId("test-model-combobox") as HTMLInputElement;
+    fireEvent.focus(input);
+
+    const footer = screen.getByTestId("test-model-combobox-truncated-hint");
+    expect(footer.textContent).toBe("+5 more models");
+
+    fireEvent.change(input, { target: { value: "gemini-model-204" } });
+    expect(screen.queryByTestId("test-model-combobox-truncated-hint")).toBeNull();
+    unmount();
+
+    render(<TestHarness models={manyModels.slice(0, 12)} maxDisplayedItems={5} />);
+    const fallbackInput = screen.getByTestId("test-model-combobox") as HTMLInputElement;
+    fireEvent.focus(fallbackInput);
+    expect(screen.getByTestId("test-model-combobox-truncated-hint").textContent).toBe("+7");
+
+    fireEvent.change(fallbackInput, { target: { value: "gemini-model-000" } });
+    expect(screen.queryByTestId("test-model-combobox-truncated-hint")).toBeNull();
   });
 });

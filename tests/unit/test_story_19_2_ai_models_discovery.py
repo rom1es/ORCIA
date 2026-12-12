@@ -2,18 +2,23 @@
 
 from __future__ import annotations
 
+import time
+
 import httpx
 import pytest
 
+from orcia_core.orchestration import ai_models_discovery_dialects
 from orcia_core.orchestration.ai_models_discovery import (
     discover_models_from_provider,
 )
+from orcia_core.orchestration.ai_models_discovery_dialects import discover_gemini_native
 from orcia_core.orchestration.ai_models_errors import (
     ModelDiscoveryAuthFailedError,
     ModelDiscoveryEndpointNotFoundError,
     ModelDiscoveryNetworkError,
     UnsafeLlmEndpointUrlError,
 )
+from orcia_core.orchestration.ai_models_pinned_http import prepare_pinned_http_request
 from orcia_core.orchestration.ai_models_records import LlmProtocolMode
 
 
@@ -149,6 +154,7 @@ async def test_discover_anthropic_messages_success() -> None:
 async def test_discover_gemini_native_success_with_pagination_and_usage_hints() -> None:
     def handler(request: httpx.Request) -> httpx.Response:
         assert request.url.path == "/v1beta/models"
+        assert request.url.params.get("pageSize") == "1000"
         assert request.headers.get("x-goog-api-key") == "gemini-api-key-test"
         page_token = request.url.params.get("pageToken")
         if not page_token:
@@ -562,3 +568,273 @@ async def test_discover_provider_error_mapping(
             )
         assert exc_info.value.http_status == expected_status  # type: ignore[attr-defined]
         assert exc_info.value.error_code == expected_code  # type: ignore[attr-defined]
+
+
+@pytest.mark.asyncio
+async def test_discover_gemini_native_hoists_pinned_http_request_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    pin_calls = 0
+    original_prepare = prepare_pinned_http_request
+
+    async def spy_prepare(*args: object, **kwargs: object) -> object:
+        nonlocal pin_calls
+        pin_calls += 1
+        return await original_prepare(*args, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(ai_models_discovery_dialects, "prepare_pinned_http_request", spy_prepare)
+    seen_pages: list[str | None] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.params.get("pageSize") == "1000"
+        token = request.url.params.get("pageToken")
+        seen_pages.append(token)
+        if token is None:
+            return httpx.Response(
+                200,
+                json={
+                    "models": [
+                        {
+                            "name": "models/gemini-2.5-pro",
+                            "supportedGenerationMethods": ["generateContent"],
+                        }
+                    ],
+                    "nextPageToken": "page-2",
+                },
+            )
+        return httpx.Response(
+            200,
+            json={
+                "models": [
+                    {
+                        "name": "models/gemini-4-neon",
+                        "supportedGenerationMethods": ["generateContent"],
+                    }
+                ]
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        models = await discover_gemini_native(
+            http_client=client,
+            base_url="https://generativelanguage.googleapis.com/v1",
+            api_key="AIza-test",  # pragma: allowlist secret
+            timeout_seconds=5.0,
+            instance="/test",
+        )
+
+    assert pin_calls == 1
+    assert seen_pages == [None, "page-2"]
+    assert [m.id for m in models] == ["gemini-2.5-pro", "gemini-4-neon"]
+
+
+@pytest.mark.asyncio
+async def test_discover_gemini_native_caps_pages_at_five() -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        calls += 1
+        assert request.url.params.get("pageSize") == "1000"
+        return httpx.Response(
+            200,
+            json={
+                "models": [
+                    {
+                        "name": f"models/gemini-4-model-{calls}",
+                        "supportedGenerationMethods": ["generateContent"],
+                    }
+                ],
+                "nextPageToken": f"tok-{calls}",
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        models = await discover_gemini_native(
+            http_client=client,
+            base_url="https://generativelanguage.googleapis.com/v1beta",
+            api_key="AIza-test",  # pragma: allowlist secret
+            timeout_seconds=5.0,
+            instance="/test",
+        )
+
+    assert calls == 5
+    assert [m.id for m in models] == [f"gemini-4-model-{i}" for i in range(1, 6)]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("token_sequence", "expected_calls"),
+    [
+        (["tok-a", "tok-a"], 2),
+        (["tok-a", "tok-b", "tok-a"], 3),
+    ],
+)
+async def test_discover_gemini_native_breaks_on_next_page_token_cycle(
+    token_sequence: list[str],
+    expected_calls: int,
+) -> None:
+    calls = 0
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        nonlocal calls
+        assert request.url.params.get("pageSize") == "1000"
+        idx = calls
+        calls += 1
+        return httpx.Response(
+            200,
+            json={
+                "models": [
+                    {
+                        "name": f"models/gemini-cycle-{idx}",
+                        "supportedGenerationMethods": ["generateContent"],
+                    }
+                ],
+                "nextPageToken": token_sequence[idx],
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        models = await discover_gemini_native(
+            http_client=client,
+            base_url="https://generativelanguage.googleapis.com/v1beta",
+            api_key="AIza-test",  # pragma: allowlist secret
+            timeout_seconds=5.0,
+            instance="/test",
+        )
+
+    assert calls == expected_calls
+    assert len(models) == expected_calls
+
+
+@pytest.mark.asyncio
+async def test_discover_gemini_native_shared_monotonic_deadline_and_partial_timeout(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = [100.0]
+    calls_deadline = 0
+
+    def handler_deadline(_req: httpx.Request) -> httpx.Response:
+        nonlocal calls_deadline
+        calls_deadline += 1
+        clock[0] = 106.0
+        return httpx.Response(
+            200,
+            json={
+                "models": [
+                    {
+                        "name": "models/gemini-3.8-flash",
+                        "supportedGenerationMethods": ["generateContent"],
+                    }
+                ],
+                "nextPageToken": "page-2",
+            },
+        )
+
+    with monkeypatch.context() as mp:
+        mp.setattr(time, "monotonic", lambda: clock[0])
+        async with httpx.AsyncClient(transport=httpx.MockTransport(handler_deadline)) as client:
+            partial = await discover_gemini_native(
+                http_client=client,
+                base_url="https://generativelanguage.googleapis.com/v1beta",
+                api_key="AIza-test",  # pragma: allowlist secret
+                timeout_seconds=5.0,
+                instance="/test",
+            )
+
+    assert calls_deadline == 1
+    assert [m.id for m in partial] == ["gemini-3.8-flash"]
+
+    def handler_page2_timeout(request: httpx.Request) -> httpx.Response:
+        if request.url.params.get("pageToken") == "page-2":
+            raise httpx.ReadTimeout("page 2 timeout")
+        return httpx.Response(
+            200,
+            json={
+                "models": [
+                    {
+                        "name": "models/gemini-4-carbon",
+                        "supportedGenerationMethods": ["generateContent"],
+                    }
+                ],
+                "nextPageToken": "page-2",
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler_page2_timeout)) as client:
+        partial_timeout = await discover_gemini_native(
+            http_client=client,
+            base_url="https://generativelanguage.googleapis.com/v1beta",
+            api_key="AIza-test",  # pragma: allowlist secret
+            timeout_seconds=5.0,
+            instance="/test",
+        )
+    assert [m.id for m in partial_timeout] == ["gemini-4-carbon"]
+
+    def handler_page1_timeout(_req: httpx.Request) -> httpx.Response:
+        raise httpx.ReadTimeout("page 1 timeout")
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler_page1_timeout)) as client:
+        with pytest.raises(ModelDiscoveryNetworkError):
+            await discover_gemini_native(
+                http_client=client,
+                base_url="https://generativelanguage.googleapis.com/v1beta",
+                api_key="AIza-test",  # pragma: allowlist secret
+                timeout_seconds=5.0,
+                instance="/test",
+            )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler_deadline)) as client:
+        with pytest.raises(ModelDiscoveryNetworkError):
+            await discover_gemini_native(
+                http_client=client,
+                base_url="https://generativelanguage.googleapis.com/v1beta",
+                api_key="AIza-test",  # pragma: allowlist secret
+                timeout_seconds=0.0,
+                instance="/test",
+            )
+
+
+@pytest.mark.asyncio
+async def test_discover_gemini_native_allows_up_to_1000_models_and_deduplicates() -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.params.get("pageSize") == "1000"
+        token = request.url.params.get("pageToken")
+        if token is None:
+            page1 = [
+                {
+                    "name": f"models/gemini-m-{i:04d}",
+                    "supportedGenerationMethods": ["generateContent"],
+                }
+                for i in range(600)
+            ]
+            return httpx.Response(200, json={"models": page1, "nextPageToken": "page-2"})
+        page2 = [
+            {
+                "name": "models/gemini-m-0001",  # duplicate across pages
+                "supportedGenerationMethods": ["generateContent"],
+            },
+            *[
+                {
+                    "name": f"models/gemini-m-{i:04d}",
+                    "supportedGenerationMethods": ["generateContent"],
+                }
+                for i in range(600, 1200)
+            ],
+        ]
+        return httpx.Response(200, json={"models": page2})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        models = await discover_gemini_native(
+            http_client=client,
+            base_url="https://generativelanguage.googleapis.com/v1beta",
+            api_key="AIza-test",  # pragma: allowlist secret
+            timeout_seconds=5.0,
+            instance="/test",
+        )
+
+    ids = [m.id for m in models]
+    assert len(ids) == 1000
+    assert len(set(ids)) == 1000
+    assert ids[0] == "gemini-m-0000"
+    assert ids[-1] == "gemini-m-0999"

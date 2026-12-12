@@ -7,7 +7,9 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 ModelUsageHint = Literal["chat", "embedding", "unknown"]
-MAX_PAGINATED_MODELS = 250
+MAX_PAGINATED_MODELS = 1000
+GEMINI_DISCOVERY_PAGE_SIZE = 1000
+MAX_GEMINI_DISCOVERY_PAGES = 5
 
 
 @dataclass(frozen=True, slots=True)
@@ -68,6 +70,8 @@ def build_openai_discovered_models(
 
 __all__ = [
     "DiscoveredModel",
+    "GEMINI_DISCOVERY_PAGE_SIZE",
+    "MAX_GEMINI_DISCOVERY_PAGES",
     "MAX_PAGINATED_MODELS",
     "ModelUsageHint",
     "build_openai_discovered_models",
