@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 336,
+    "techLeadReportsCount": 337,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -565,6 +565,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-12",
+      "phaseOrStory": "story-native-github-connector-ed25519-deploy-keys-and-live-probe",
+      "reportFile": "2026-12-12-story-native-github-connector-ed25519-deploy-keys-and-live-probe-tech-lead-report.md",
+      "domain": "Enterprise Connectors & Git Sources (feature)",
+      "summary": "Add native GITHUB connector support, HTTPS/SSH/git@ URI normalization with anti-SSRF validation, Ed25519 SSH deploy key generation into the AES-256-GCM vault, live Git probe diagnostics, and prov…"
+    },
     {
       "date": "2026-12-12",
       "phaseOrStory": "9",
