@@ -3,14 +3,15 @@ title: 'Archive v6 Root Epics Research and E2E'
 type: chore
 ticket: '7'
 created: '2026-12-12'
-status: in-progress
+status: done
 baseline_revision: '92e21386aa2191069a25e821ee9b1f0c89557122'  # pragma: allowlist secret
 route: full
 route_source: pinned
 risk: low
-review: ''
-review_source: ''
-lenses_ran: []
+review: quick
+review_source: native-plan-execute
+lenses_ran:
+  - quick
 review_loop_iteration: 0
 context:
   - docs/implementation-artifacts/archive-v6/sprint-change-proposal-2026-10-27.md
@@ -58,12 +59,12 @@ context:
 
 **Execution:**
 - [x] **Wave 1 (Audit fix + 19 root, 1,948 L):** Fix `_git_ls_markdown()`, add unit test, translate 10 root context/brief/retro/validation + 9 `spec-1-*`/`spec-2-*` files (`REQ-10`, `INV-2`, `INV-4`, `INV-5`).
-- [ ] **Wave 2 (25 root specs, 1,386 L):** Translate `spec-3-*` (12), `spec-4-*` (5), `spec-5-*` (4), `spec-6-*` (4).
-- [ ] **Wave 3 (13 root spec-8 + SCPs, 1,941 L):** Translate `spec-8-*` (6) + 7 FR `sprint-change-proposal-*.md` (backtick FR UI quotes in Epic 28/30 SCPs).
-- [ ] **Wave 4 (14 epics, 1,506 L):** Translate `00-requirements-inventory.md`, `epic-01.md`..`epic-13.md`.
-- [ ] **Wave 5 (12 epics, 1,503 L):** Translate `epic-14.md`..`epic-25.md`.
-- [ ] **Wave 6 (16 E2E docs, 2,678 L):** Translate 4 files each in `e2e-campaign-epic-21`..`24`.
-- [ ] **Wave 7 (10 research/review, 2,573 L):** Translate 7 FR files in `docs/implementation-artifacts/archive-v6/research/` (backtick quote in `wip-ux-space-selection-and-assistant-analysis-2026-11-28.md`), `brief.md` + `research.md`, and `validation-report-2026-10-27.md`.
+- [x] **Wave 2 (25 root specs, 1,386 L):** Translate `spec-3-*` (12), `spec-4-*` (5), `spec-5-*` (4), `spec-6-*` (4).
+- [x] **Wave 3 (13 root spec-8 + SCPs, 1,941 L):** Translate `spec-8-*` (6) + 7 FR `sprint-change-proposal-*.md` (backtick FR UI quotes in Epic 28/30 SCPs).
+- [x] **Wave 4 (14 epics, 1,506 L):** Translate `00-requirements-inventory.md`, `epic-01.md`..`epic-13.md`.
+- [x] **Wave 5 (12 epics, 1,503 L):** Translate `epic-14.md`..`epic-25.md`.
+- [x] **Wave 6 (16 E2E docs, 2,678 L):** Translate 4 files each in `e2e-campaign-epic-21`..`24`.
+- [x] **Wave 7 (10 research/review, 2,573 L):** Translate 7 FR files in `docs/implementation-artifacts/archive-v6/research/` (backtick quote in `wip-ux-space-selection-and-assistant-analysis-2026-11-28.md`), `brief.md` + `research.md`, and `validation-report-2026-10-27.md`.
 
 **Acceptance Criteria:**
 - REQ-10: WHEN `check_markdown_english.py --strict --path docs/implementation-artifacts/archive-v6` runs, it scans `150` files and exits `0`.
@@ -73,10 +74,14 @@ context:
 ## Implementation Notes
 
 - **Wave 1 (21 files: audit fix + unit test + 19 root archive-v6 files):** Fixed `_git_ls_markdown()` (`-c core.quotepath=false`), added `test_git_ls_markdown_discovers_utf8_accented_filenames`, and translated all 19 Wave 1 files in-place (`0/19` strict hits, `22` pytest passed, ruff/mypy clean, `19` `M` entries only).
+- **Waves 2–7 (90 files across 8 parallel subagent slices):** Translated `spec-3..6` (25 files), `spec-8` + SCPs (13 files, including `sprint-change-proposal-2026-10-27.md` and backticked FR UI labels in Epic 28/30 SCPs), `epics/00..13` (14 files), `epics/14..25` (12 files), `e2e-campaign-epic-21..24` (16 files), and `research/` + `reviews/` (10 files, including `rework-from-exemple-2026-10-30.md` and backticked fallback quote in `wip-ux-space-selection-and-assistant-analysis-2026-11-28.md`).
+- **Archive-wide verification:** `check_markdown_english.py --strict --path docs/implementation-artifacts/archive-v6` exited `0` (`0` hits / `150` files); `git diff --name-status ff89f6fa -- docs/implementation-artifacts/archive-v6` confirmed `109` `M`-only entries (`0` renames/deletes/adds); `pytest` (`22` passed), `ruff`, `mypy --strict`, and YAML frontmatter validation all passed.
 
 ## Plan Change Log
 
 ## Review Triage Log
+
+- **quick lens (`flash`):** `PASS` (0 blocking findings; 1 minor info note on `baseline_revision` referencing `92e21386` while Story 7 delta checks against `ff89f6fa`). Verified `-c core.quotepath=false` + UTF-8 unit test, `ruff`/`mypy --strict` clean, `<frozen-after-approval>` intact, and 6 sampled `archive-v6/` translations clean.
 
 ## Design Notes
 

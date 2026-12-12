@@ -1,90 +1,90 @@
-# Étude de cadrage — Epic 8 : Settings Hub, Gouvernance d'Entreprise & Routage Cognitif
+# Scoping Study — Epic 8: Settings Hub, Enterprise Governance & Cognitive Routing
 
-- **Statut** : `in-design` — **Date** : 2026-10-30 — **Auteur** : Lead Architect (BMAD)
-- **Références** : AD-19 (frontières modulaires), AD-20 (Core / packs), Story 3.2f (typologie des étapes), Story 3.5 (Gates), Epic 7 (Service Principals)
+- **Status**: `in-design` — **Date**: 2026-10-30 — **Author**: Lead Architect (BMAD)
+- **References**: AD-19 (modular boundaries), AD-20 (Core / packs), Story 3.2f (step taxonomy), Story 3.5 (Gates), Epic 7 (Service Principals)
 
-## 0. Contexte et objectifs
+## 0. Context and Objectives
 
-ORCIA (DBOS / PostgreSQL 18, Outbox, Core agnostique + packs métier, SPA Vite 6 / TanStack Router / Tailwind / Radix) doit centraliser :
-1. l'administration d'entreprise (`/settings/*`) ;
-2. la gouvernance fine des habilitations (verbes × hiérarchie) ;
-3. l'abstraction cognitive des LLMs (tiers + routage autonome) ;
-4. des assistants d'initialisation durables (Zéro écran blanc).
+ORCIA (DBOS / PostgreSQL 18, Outbox, agnostic Core + domain packs, Vite 6 / TanStack Router / Tailwind / Radix SPA) must centralize:
+1. enterprise administration (`/settings/*`);
+2. fine-grained permission governance (verbs × hierarchy);
+3. cognitive LLM abstraction (tiers + autonomous routing);
+4. durable initialization wizards (Zero Empty-State).
 
-Principes : frontières `AD-19` respectées (`orcia_core.permissions`, `orcia_core.catalog`, nouveau domaine d'inférence dans `orcia_core`), schémas HTTP uniquement dans `apps/api/.../schemas/`, SDK OpenAPI régénéré (0-diff), UI dans `@orcia/ui`, libellés en français via i18n typé.
+Principles: `AD-19` boundaries respected (`orcia_core.permissions`, `orcia_core.catalog`, new inference domain in `orcia_core`), HTTP schemas exclusively in `apps/api/.../schemas/`, regenerated OpenAPI SDK (0-diff), UI in `@orcia/ui`, French labels via typed i18n.
 
 ---
 
-## 1. Modèle d'habilitations granulaire & hiérarchique (RBAC / ABAC)
+## 1. Granular & Hierarchical Permission Model (RBAC / ABAC)
 
-### 1.1 Verbes standardisés
+### 1.1 Standardized Verbs
 
-| Verbe | Sémantique |
+| Verb | Semantics |
 |---|---|
-| `create` | Créer une ressource dans le scope |
-| `read` | Lire l'existence et la configuration |
-| `update` | Modifier la configuration |
-| `delete` | Supprimer / archiver |
-| `execute` | Exécuter / utiliser **sans** lire la configuration (ex. lancer un workflow, utiliser un connecteur sans voir ses secrets) |
-| `grant` | Déléguer localement des habilitations (délégation contrôlée) |
+| `create` | Create a resource within the scope |
+| `read` | Read existence and configuration |
+| `update` | Modify configuration |
+| `delete` | Delete / archive |
+| `execute` | Execute / use **without** reading configuration (e.g., launch a workflow, use a connector without seeing its secrets) |
+| `grant` | Locally delegate permissions (controlled delegation) |
 
-### 1.2 Hiérarchie et scoping
+### 1.2 Hierarchy and Scoping
 
 ```
-Organisation -> Workspace / Domaine -> Pack -> Ressource -> Action
+Organization -> Workspace / Domain -> Pack -> Resource -> Action
 ```
 
-Une habilitation = `(sujet, scope_path, resource_type, verbe, effect=ALLOW)` où `scope_path` est un chemin matérialisé (ou `ltree` PostgreSQL) permettant la résolution par ancêtres en **une requête** (CTE récursive bornée, pas de N+1).
+A permission = `(subject, scope_path, resource_type, verb, effect=ALLOW)` where `scope_path` is a materialized path (or PostgreSQL `ltree`) enabling ancestor resolution in **one query** (bounded recursive CTE, no N+1).
 
-Sujets : utilisateur, groupe, rôle, Service Principal IA (Epic 7).
+Subjects: user, group, role, AI Service Principal (Epic 7).
 
-### 1.3 Règles MVP
+### 1.3 MVP Rules
 
-- **Héritage purement additif** : l'ensemble effectif = union des ALLOW des ancêtres et du nœud.
-- **Confinement de `grant`** : `grant(S, P, v)` autorisé ssi l'émetteur détient `v` sur `P` (ou ancêtre) **et** `grant` sur `P`; `P` ⊆ périmètre de l'émetteur. Pas d'escalade : droits délégués ≤ droits propres. Chaque délégation est écrite dans `audit_ledger` (append-only).
-- Les mutations restent soumises à `RunAccessGuard` / `ScopeAccessGuard`; `READ_ONLY_OBSERVER` ⇒ `403 ERR_OBSERVER_MODE_READ_ONLY`.
-- Erreurs métier dans `orcia_core/permissions/errors.py` (hérite `OrciaDomainError`), réponse RFC 9457 avec `trace_id`.
+- **Purely additive inheritance**: effective set = union of ALLOWs from ancestors and the node.
+- **Confinement of `grant`**: `grant(S, P, v)` is allowed iff the issuer holds `v` on `P` (or an ancestor) **and** `grant` on `P`; `P` ⊆ issuer's perimeter. No escalation: delegated rights ≤ own rights. Every delegation is written to `audit_ledger` (append-only).
+- Mutations remain subject to `RunAccessGuard` / `ScopeAccessGuard`; `READ_ONLY_OBSERVER` ⇒ `403 ERR_OBSERVER_MODE_READ_ONLY`.
+- Domain errors in `orcia_core/permissions/errors.py` (inherits `OrciaDomainError`), RFC 9457 response with `trace_id`.
 
-### 1.4 UX pour entités non autorisées
+### 1.4 UX for Unauthorized Entities
 
-Nominal : **découverte passive** — entité visible grisée, cadenas + badge « Non habilité », action « Demander l'accès » (événement Outbox `AccessRequested`).
+Nominal: **passive discovery** — grayed-out visible entity, padlock + "`Non habilité`" badge, "`Demander l'accès`" action (`AccessRequested` Outbox event).
 
-### 1.5 Trajectoire d'évolution (Action Items)
+### 1.5 Evolution Trajectory (Action Items)
 
-| ID | Extension | Impact modèle |
+| ID | Extension | Model Impact |
 |---|---|---|
-| `ACTION_ITEM-8.1` | `DENY` prioritaire + `INHERITANCE_BLOCK` sur sous-entités sensibles | colonne `effect ∈ {ALLOW, DENY}`, flag `inheritance_block` sur le nœud; algorithme : DENY > ALLOW, coupure d'héritage au nœud bloqué |
-| `ACTION_ITEM-8.2` | `execute` contextuel (`env == 'staging'`, plafond tokens/run) | colonne `conditions_jsonb` évaluée par le broker (mini-DSL borné, sans `eval`) |
-| `ACTION_ITEM-8.3` | `hidden_when_unauthorized: true` par type d'objet | attribut sur le type de ressource; l'API renvoie `404` indistinguable, jamais de cadenas |
+| `ACTION_ITEM-8.1` | Priority `DENY` + `INHERITANCE_BLOCK` on sensitive sub-entities | column `effect ∈ {ALLOW, DENY}`, `inheritance_block` flag on the node; algorithm: DENY > ALLOW, inheritance cut-off at the blocked node |
+| `ACTION_ITEM-8.2` | Contextual `execute` (`env == 'staging'`, token/run cap) | `conditions_jsonb` column evaluated by the broker (bounded mini-DSL, no `eval`) |
+| `ACTION_ITEM-8.3` | `hidden_when_unauthorized: true` per object type | attribute on the resource type; API returns an indistinguishable `404`, never a padlock |
 
-Le schéma MVP **réserve** ces colonnes (nullables / défaut neutre) pour éviter une migration cassante (Expand → Contract).
+The MVP schema **reserves** these columns (nullable / neutral default) to avoid a breaking migration (Expand → Contract).
 
-### 1.6 Données & migrations
+### 1.6 Data & Migrations
 
-Migration Alembic incrémentale (SQL brut, `upgrade`/`downgrade` testés), PK UUIDv7 : `permission_grants`, `resource_scopes` (arbre), index GIN/ltree sur `scope_path`. Seed des rôles par défaut via `bootstrap/seeder.py` (upserts idempotents).
+Incremental Alembic migration (raw SQL, tested `upgrade`/`downgrade`), UUIDv7 PKs: `permission_grants`, `resource_scopes` (tree), GIN/ltree index on `scope_path`. Default role seeding via `bootstrap/seeder.py` (idempotent upserts).
 
 ---
 
-## 2. Abstraction cognitive & routage intelligent des modèles
+## 2. Cognitive Abstraction & Intelligent Model Routing
 
-### 2.1 Tiers logiques
+### 2.1 Logical Tiers
 
-| Tier | Usage | Coût |
+| Tier | Usage | Cost |
 |---|---|---|
-| `simple` | Extraction JSON, classification, faible latence | € |
-| `medium` | Synthèse, rédaction de specs | €€ |
-| `complex` | Raisonnement lourd, architecture, agents contradictoires (Blind Hunter, Edge Case Hunter) | €€€ |
+| `simple` | JSON extraction, classification, low latency | € |
+| `medium` | Synthesis, spec drafting | €€ |
+| `complex` | Heavy reasoning, architecture, adversarial agents (Blind Hunter, Edge Case Hunter) | €€€ |
 
-Les workflows référencent **un tier**, jamais un modèle physique. Le mapping `tier → (provider, model, params)` est administrable par workspace (`/settings/ai-models`), avec fallback chain par tier.
+Workflows reference **a tier**, never a physical model. The `tier → (provider, model, params)` mapping is configurable per workspace (`/settings/ai-models`), with a fallback chain per tier.
 
-### 2.2 Option `auto` (Semantic Router)
+### 2.2 `auto` Option (Semantic Router)
 
-- Résolution **au runtime** à partir de la typologie d'étape (Story 3.2f) et de la nature de la Gate (Story 3.5).
-- **Cascading Fallback** : exécution en `simple`; si une gate **déterministe** échoue ⇒ escalade `medium` puis `complex` (plafond configurable, nombre d'escalades borné).
-- Idempotence DBOS : la décision de routage est un `step` DBOS enregistré (rejeu sans re-décision); chaque tentative est auditée (tier, modèle, coût, raison d'escalade) et alimente FinOps.
-- Appels via LiteLLM derrière un port `InferenceRouterPort` (hors `orcia_kernel`); en CI `DeterministicCassetteLLM` (0 $).
+- **Runtime** resolution from the step taxonomy (Story 3.2f) and Gate nature (Story 3.5).
+- **Cascading Fallback**: execution on `simple`; if a **deterministic** gate fails ⇒ escalate to `medium` then `complex` (configurable cap, bounded escalation count).
+- DBOS idempotence: the routing decision is a recorded DBOS `step` (replay without re-deciding); each attempt is audited (tier, model, cost, escalation reason) and feeds FinOps.
+- Calls routed via LiteLLM behind an `InferenceRouterPort` port (outside `orcia_kernel`); in CI `DeterministicCassetteLLM` ($0).
 
-### 2.3 Schéma & contrat
+### 2.3 Schema & Contract
 
 ```python
 class InferenceTier(StrEnum):
@@ -94,71 +94,71 @@ class InferenceTier(StrEnum):
     AUTO = "auto"
 ```
 
-Workflow-as-Code :
+Workflow-as-Code:
 ```yaml
 steps:
   - id: summarize_spec
     inference_tier: medium      # simple | medium | complex | auto
 ```
 
-Tables : `ai_providers`, `ai_tier_mappings(workspace_id, tier, provider_id, model, fallback_order, token_budget)`, `inference_attempts` (append-only logique). Défaut du champ : `auto` ou `medium` (à trancher, cf. §6). Budgets de tokens appliqués par run et par période.
+Tables: `ai_providers`, `ai_tier_mappings(workspace_id, tier, provider_id, model, fallback_order, token_budget)`, `inference_attempts` (logical append-only). Field default: `auto` or `medium` (to be decided, cf. §6). Token budgets enforced per run and per period.
 
 ---
 
-## 3. Architecture frontend (TanStack Router)
+## 3. Frontend Architecture (TanStack Router)
 
-Layout racine `/settings` ; `beforeLoad` vérifie `read` (consultation) vs `update`/`write` (édition) via le contexte de permissions chargé une fois (`/api/v1/shell`). Refus ⇒ redirection vers vue d'info « Non habilité » (pas d'écran blanc).
+Root layout `/settings`; `beforeLoad` checks `read` (view) vs `update`/`write` (edit) via the permission context loaded once (`/api/v1/shell`). Denial ⇒ redirect to "`Non habilité`" info view (no blank screen).
 
-| Route | Contenu |
+| Route | Content |
 |---|---|
-| `/settings/iam` | Utilisateurs, groupes, rôles, Service Principals IA, matrice de délégation |
-| `/settings/connectors` | Catalogue fédéré (Git, Jira, Confluence, DBs), secrets `••••••••`, healthchecks |
-| `/settings/ai-models` | Fournisseurs, mapping des tiers, auto-routing, budgets |
-| `/settings/packs` | Registre, découverte, activation dynamique (cf. ARCH-M10) |
-| `/settings/workflows` | Gabarits YAML, taxonomie des étapes, chaînage des Gates |
-| `/settings/audit` | Audit trail append-only, rejeu Outbox |
+| `/settings/iam` | Users, groups, roles, AI Service Principals, delegation matrix |
+| `/settings/connectors` | Federated catalog (Git, Jira, Confluence, DBs), `••••••••` secrets, healthchecks |
+| `/settings/ai-models` | Providers, tier mapping, auto-routing, budgets |
+| `/settings/packs` | Registry, discovery, dynamic activation (cf. ARCH-M10) |
+| `/settings/workflows` | YAML templates, step taxonomy, Gate chaining |
+| `/settings/audit` | Append-only audit trail, Outbox replay |
 
-Composants génériques (`@orcia/ui`, sans import router / api-client) :
-- `<PermissionGuard mode="read|write|execute|grant">` : reçoit un booléen/état résolu en props; `fallback` = cadenas + « Non habilité ».
-- `<SecretField>` : masquage systématique, jamais de valeur renvoyée par l'API (seulement `has_value` + empreinte), écrasement explicite (« Remplacer »), jamais de log.
+Generic components (`@orcia/ui`, no router / api-client imports):
+- `<PermissionGuard mode="read|write|execute|grant">`: receives a resolved boolean/state via props; `fallback` = padlock + "`Non habilité`".
+- `<SecretField>`: systematic masking, value never returned by the API (only `has_value` + fingerprint), explicit overwrite ("`Remplacer`"), never logged.
 
-Règles UX/UI : Direction C, tokens uniquement, 2 typographies max, WCAG AA, Mobile-First, `Escape` pour fermer les tiroirs, feedback immédiat, libellés i18n FR.
+UX/UI rules: Direction C, tokens only, 2 typefaces max, WCAG AA, Mobile-First, `Escape` to close drawers, immediate feedback, FR i18n labels.
 
 ---
 
-## 4. Parcours d'initialisation (Wizards durables, Zero Empty-State)
+## 4. Initialization Journeys (Durable Wizards, Zero Empty-State)
 
-| Wizard | Étapes clés |
+| Wizard | Key Steps |
 |---|---|
-| Tech Lead / SDLC | Git + Jira, détection `specs/`, calibration de sévérité des agents de revue |
-| Responsable Métier (RH / Achats) | Gabarit, connecteurs SI, seuils What-If, arbitres des Anchor Cards |
-| Admin Plateforme / Sécurité | SSO OIDC bi-mode, clés de chiffrement, rétention DBOS |
+| Tech Lead / SDLC | Git + Jira, `specs/` detection, severity calibration of review agents |
+| Business Owner (HR / Procurement) | Template, IS connectors, What-If thresholds, Anchor Card arbiters |
+| Platform / Security Admin | Dual-mode OIDC SSO, encryption keys, DBOS retention |
 
-Exigences :
-- **Projet démo** injecté (seed idempotent) pour qu'aucun écran ne soit vide.
-- **Tests de connectivité fail-fast** : workflows DBOS déterministes, timeout court, erreur RFC 9457 localisée.
-- **Persistance de progression** : table `wizard_sessions(state_jsonb, step, version)` pilotée par un workflow DBOS; reprise sans perte, écritures idempotentes; secrets saisis stockés chiffrés (vault), jamais dans `state_jsonb`.
+Requirements:
+- **Demo project** injected (idempotent seed) so no screen is empty.
+- **Fail-fast connectivity tests**: deterministic DBOS workflows, short timeout, localized RFC 9457 error.
+- **Progress persistence**: `wizard_sessions(state_jsonb, step, version)` table driven by a DBOS workflow; lossless resume, idempotent writes; entered secrets stored encrypted (vault), never in `state_jsonb`.
 
 ---
 
-## 5. Découpage en stories
+## 5. Story Breakdown
 
-| Story | Périmètre | Dépendances |
+| Story | Scope | Dependencies |
 |---|---|---|
-| 8.1 | Moteur 6 verbes + scoping hiérarchique, migration, API, tests de confinement `grant` | Epic 7.1 |
-| 8.2 | Tiers + routeur `auto` + cascading fallback + budgets | 3.2f, 3.5 |
-| 8.3 | Coquille `/settings/*`, `PermissionGuard`, i18n | 8.1 |
-| 8.4 | Hub connecteurs + `SecretField` + healthchecks | 8.3, `ConnectorPort` (3.2e) |
-| 8.5 | Studio workflows + registre des packs | 8.2, 8.3 |
-| 8.6 | Wizards durables + projet démo | 8.1, 8.4 |
+| 8.1 | 6-verb engine + hierarchical scoping, migration, API, `grant` confinement tests | Epic 7.1 |
+| 8.2 | Tiers + `auto` router + cascading fallback + budgets | 3.2f, 3.5 |
+| 8.3 | `/settings/*` shell, `PermissionGuard`, i18n | 8.1 |
+| 8.4 | Connectors hub + `SecretField` + healthchecks | 8.3, `ConnectorPort` (3.2e) |
+| 8.5 | Workflows studio + packs registry | 8.2, 8.3 |
+| 8.6 | Durable wizards + demo project | 8.1, 8.4 |
 
-Ordre conseillé : 8.1 → (8.2 ∥ 8.3) → 8.4 → 8.5 → 8.6. Les rapports Tech Lead (`tech-lead-reports/{story-key}-tech-lead-report.md`) sont produits story par story, avec analyse GitNexus (`repo: "ORCIA"`) préalable.
+Recommended order: 8.1 → (8.2 ∥ 8.3) → 8.4 → 8.5 → 8.6. Tech Lead reports (`tech-lead-reports/{story-key}-tech-lead-report.md`) are produced story by story, with prior GitNexus analysis (`repo: "ORCIA"`).
 
-## 6. Risques & questions ouvertes
+## 6. Risks & Open Questions
 
-1. Performance de résolution des permissions sur arbres profonds ⇒ `ltree` + cache de session invalidé via Outbox.
-2. Risque d'escalade par délégation `grant` ⇒ tests de propriété (hypothesis) sur l'invariant « délégué ≤ détenu ».
-3. Coût des cascades `auto` ⇒ plafond d'escalades et alerte FinOps.
-4. Tier par défaut des workflows : `auto` vs `medium` — décision produit requise.
-5. Fuite de secrets via wizard / audit ⇒ redaction centralisée dans `orcia_kernel`.
-6. Ajout éventuel de dépendances (`ltree` natif PostgreSQL : aucune nouvelle dépendance) — mise à jour de l'ARCHITECTURE-SPINE + `lint_spine.py` si l'une est ajoutée.
+1. Permission resolution performance on deep trees ⇒ `ltree` + Outbox-invalidated session cache.
+2. Escalation risk via `grant` delegation ⇒ property-based tests (hypothesis) on the "delegated ≤ held" invariant.
+3. Cost of `auto` cascades ⇒ escalation cap and FinOps alert.
+4. Default workflow tier: `auto` vs `medium` — product decision required.
+5. Secret leaks via wizard / audit ⇒ centralized redaction in `orcia_kernel`.
+6. Potential dependency addition (native PostgreSQL `ltree`: no new dependency) — update ARCHITECTURE-SPINE + `lint_spine.py` if one is added.

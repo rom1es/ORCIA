@@ -1,54 +1,54 @@
-# 🤝 Synthèse & Contre-Audit Croisé Sally × Winston — Campagne E2E Epic 24 (`Story 24.7`)
+# 🤝 Cross-Audit Synthesis Sally × Winston — Epic 24 E2E Campaign (`Story 24.7`)
 
-- **Auteurs** : 🎨 **Sally** (UX Designer) × 🏗️ **Winston** (System Architect) — `bmad-architect-worker`
-- **Date** : `2026-11-20`
-- **Branche / État audité** : `feat/epic-24-remediation-pg18-ux-and-cockpit` (base `303ba27` + réconciliations `Story 24.7`)
-- **Sources consolidées** :
-  - [`bilan-execution-tests-e2e-epic-24.md`](./bilan-execution-tests-e2e-epic-24.md) (`55` scénarios Desktop planifiés : **`52` `passed`**, **`0` `failed`**, **`0` `timedOut`**, **`3` `skipped` `mobile-only`**, **`0` `flaky`**, taux de succès **`100,0 %` (`52 / 52`)**, `24/24` specs vertes)
-  - [`playwright-results.json`](./playwright-results.json) & [`manifest.jsonl`](./manifest.jsonl) (`61` PNG `< 450 KB` sur disque, max `274 576` B)
-  - [`notes-audit-sally-ux.md`](./notes-audit-sally-ux.md) (**`61 / 61` PNG inspectés** : **`0 P0`**, **`0 P1`**, **`3 P2`**, **`4 P3`**)
-  - [`notes-audit-winston-architecture.md`](./notes-audit-winston-architecture.md) (validation `AD-1`..`AD-24`, `ARCH24-01`..`ARCH24-12`, preuves PG18 + Redis 7.4, drift unitaire `test_hybrid_rag_and_tripartite.py:305`)
-  - Comparatif : [`synthese-remediation-sally-winston-epic-23.md`](../e2e-campaign-epic-23/synthese-remediation-sally-winston-epic-23.md)
-
----
-
-## 1. Synthèse du Contre-Audit Croisé Sally × Winston
-
-La confrontation directe entre l'inspection visuelle exhaustive de 🎨 Sally (`61/61` captures PNG) et l'audit architectural/PG18 de 🏗️ Winston confirme le plein succès de la remédiation Epic 24 (`Stories 24.1..24.7` — `REM24-01..REM24-12`, `USER24-BUG-1..6`) :
-
-1. **Passage à `100 %` (`52 / 52`) PASS Desktop sur vérité PostgreSQL 18 + Redis 7.4** :
-   - Les `8` échecs/timeouts résiduels d'Epic 23 (`06 #15`, `07 #16`, `17#3 #40`, `18#1 #41`, `18#5 #45`, `19#2 #47`, `20#1 #48`, `20#2 #49`) sont tous résolus sans retry (`--retries=0`), sans `ORCIA_E2E_SEED_FIXTURES`, et après `pnpm db:reset` Jour 0 (`71` tables purgées, `0` utilisateur initial).
-   - Les `3` nouvelles tables PG18 (`jira_staged_actions`, `mcp_governed_proposals`, `workspace_dna_mechanisms`, plus `mcp_exposed_agents` et `mcp_governed_pat_tokens` en `2403`) et la persistance `vsm_definitions_v2` / `workflow_triggers` (suffixe entropique `tid[-12:]`) survivent intégralement au `reloadColdFromPg` et à l'éviction RAM (`92 / 92` tests d'intégration `testcontainers` PASS et `92,17 %` de couverture combinée remontés en Phase 1, `5/5` contrats `lint-imports`, `0` finding `lint_spine.py`, OpenAPI `0-diff`).
-2. **Résolution complète des `17` constats `UX23-*` (`0 P0`, `0 P1`) et des `6` remontées `USER24-BUG-1..6`** :
-   - `UX23-01` (`P0`) : `Point de contrôle : Validé   Jira PAYBUILD-101 : Exécutée` désormais affiché et persisté après F5 (`06 #15`, `19#2 #47`, `milestone-gates-hitl-drawer.png`).
-   - `USER24-BUG-1..6` : zéro bande `#EAF2FB` sous le shell (`61/61` PNG à `1440×900`), clic `1. Compte Admin` $\rightarrow$ `/profile` (`01 #5`), rendu HTML Markdown dans `/help` & Zone 4 (`08 #17`, `16 #37`, `21 #51`), onglets horizontaux `Personnalisation` + un seul menu `Personnalisation` + bannière PAT effacée à la fermeture sans `IDE MCP (SPACE · default)` / `60 RPM` (`14 #30`, `16 #36`), et zéro `default-ws` à `0` espace (`11 #21`).
-   - Toutes les modales sont opaques (`#FFFFFF`), `00 #3/#4` & `04 #12` capturent des surfaces métier établies, `Cmd+K` (`10 #20`) affiche `OrciaIcon` blanc sans émoji `❓` ni doublons anglais, `/finops` (`12 #24`, `13 #26`) aligne `4` KPIs multi-colonnes et respecte WCAG AA, `/settings/packs` (`18 #43`) affiche `4 Compétences` et des singuliers `n <= 1` propres, `/showcase` (`21 #51`) affiche `4 espaces structurés` sans chemin fichier.
-3. **Transparence totale sur les écarts mineurs résiduels (`3 P2`, `4 P3` + `1` drift test unitaire)** :
-   - **`3 P2` UX/UI** : `UX24-01` (6e onglet `Mon Organisation` rogné à `Mon Organ` sur `/settings` quand Zone 4 est ouverte à `1440×900`), `UX24-02` (flash transitoire de grisage des 7 entrées sidebar durant la réhydratation `getAccostageStatus` après `reloadClearingStorage` sur `/showcase` `21 #51`), `UX24-03` (résidus techniques `PM_BUSINESS` / `delegate-remediation-subworkflow` / `dependent_on_human_architecture_intent` dans la boîte d'aperçu What-If de `03` jalon ambre).
-   - **`4 P3` UX/UI & nommage** : `UX24-04` (troncature du `é` final `@agent-e2e-conformit` dans `normalize_identifier_slug()` Python), `UX24-05` (clé technique `Demande_initiale_...` devant le libellé humain dans Studio `09`/`20`), `UX24-06` (placeholders longs & boîte droite vide sur `/ontology` `17 #40`, `(/LOGIN)` en `14 #28`, `step-architecture-gate` en `06 #15`), `UX24-07` (`milestone-gates-hitl-drawer.png` capture `/gates` plutôt que le tiroir HITL d'un run V2).
-   - **`1` drift test unitaire Phase 1 (avant clôture finale `24.7`)** : `tests/unit/test_hybrid_rag_and_tripartite.py:305` utilise encore `"ws-claims-alpha"` au lieu de `"scope-global"` suite à la purge de `rag_seeds.py:24` en `Story 24.2`.
+- **Authors**: 🎨 **Sally** (UX Designer) × 🏗️ **Winston** (System Architect) — `bmad-architect-worker`
+- **Date**: `2026-11-20`
+- **Branch / Audited State**: `feat/epic-24-remediation-pg18-ux-and-cockpit` (base `303ba27` + `Story 24.7` reconciliations)
+- **Consolidated Sources**:
+  - [`bilan-execution-tests-e2e-epic-24.md`](./bilan-execution-tests-e2e-epic-24.md) (`55` planned Desktop scenarios: **`52` `passed`**, **`0` `failed`**, **`0` `timedOut`**, **`3` `skipped` `mobile-only`**, **`0` `flaky`**, pass rate **`100.0%` (`52 / 52`)**, `24/24` green specs)
+  - [`playwright-results.json`](./playwright-results.json) & [`manifest.jsonl`](./manifest.jsonl) (`61` PNGs `< 450 KB` on disk, max `274,576` B)
+  - [`notes-audit-sally-ux.md`](./notes-audit-sally-ux.md) (**`61 / 61` PNGs inspected**: **`0 P0`**, **`0 P1`**, **`3 P2`**, **`4 P3`**)
+  - [`notes-audit-winston-architecture.md`](./notes-audit-winston-architecture.md) (`AD-1`..`AD-24` validation, `ARCH24-01`..`ARCH24-12`, PG18 + Redis 7.4 proofs, unit drift `test_hybrid_rag_and_tripartite.py:305`)
+  - Comparison: [`synthese-remediation-sally-winston-epic-23.md`](../e2e-campaign-epic-23/synthese-remediation-sally-winston-epic-23.md)
 
 ---
 
-## 2. Vérification Formelle de la Porte de Sortie Epic 24 (`Case A`)
+## 1. Sally × Winston Cross-Audit Synthesis
 
-Conformément à la section 7 du [Plan Directeur de Remédiation Epic 24](../../planning-artifacts/sprint-change-proposal-2026-11-20-epic-24-remediation-plan.md) :
+Direct cross-referencing between 🎨 Sally's exhaustive visual inspection (`61/61` PNG screenshots) and 🏗️ Winston's architectural/PG18 audit confirms the complete success of Epic 24 remediation (`Stories 24.1..24.7` — `REM24-01..REM24-12`, `USER24-BUG-1..6`):
 
-| Critère de sortie (`Story 24.7`) | Seuil requis (`Case A`) | Mesure réelle vérifiée (`Epic 24`) | Verdict porte |
+1. **Advancement to `100%` (`52 / 52`) Desktop PASS on PostgreSQL 18 + Redis 7.4 truth**:
+   - All `8` residual failures/timeouts from Epic 23 (`06 #15`, `07 #16`, `17#3 #40`, `18#1 #41`, `18#5 #45`, `19#2 #47`, `20#1 #48`, `20#2 #49`) are resolved with zero retries (`--retries=0`), without `ORCIA_E2E_SEED_FIXTURES`, and after Day-0 `pnpm db:reset` (`71` tables cleared, `0` initial users).
+   - The `3` new PG18 tables (`jira_staged_actions`, `mcp_governed_proposals`, `workspace_dna_mechanisms`, plus `mcp_exposed_agents` and `mcp_governed_pat_tokens` in `2403`) and `vsm_definitions_v2` / `workflow_triggers` persistence (entropic suffix `tid[-12:]`) fully survive `reloadColdFromPg` and RAM eviction (`92 / 92` `testcontainers` integration tests PASS and `92.17%` combined coverage reported in Phase 1, `5/5` `lint-imports` contracts, `0` `lint_spine.py` findings, OpenAPI `0-diff`).
+2. **Full resolution of all `17` `UX23-*` findings (`0 P0`, `0 P1`) and all `6` `USER24-BUG-1..6` reports**:
+   - `UX23-01` (`P0`): `Point de contrôle : Validé   Jira PAYBUILD-101 : Exécutée` now displayed and persisted after F5 (`06 #15`, `19#2 #47`, `milestone-gates-hitl-drawer.png`).
+   - `USER24-BUG-1..6`: zero `#EAF2FB` band under the shell (`61/61` PNGs at `1440×900`), clicking `1. Compte Admin` $\rightarrow$ `/profile` (`01 #5`), HTML Markdown rendering in `/help` & Zone 4 (`08 #17`, `16 #37`, `21 #51`), horizontal `Personnalisation` tabs + single `Personnalisation` menu + PAT banner cleared on close without `IDE MCP (SPACE · default)` / `60 RPM` (`14 #30`, `16 #36`), and zero `default-ws` at `0` workspaces (`11 #21`).
+   - All modals are opaque (`#FFFFFF`), `00 #3/#4` & `04 #12` capture settled business surfaces, `Cmd+K` (`10 #20`) shows white `OrciaIcon` without `❓` emoji or English duplicates, `/finops` (`12 #24`, `13 #26`) aligns `4` multi-column KPIs and complies with WCAG AA, `/settings/packs` (`18 #43`) displays `4 Compétences` and clean `n <= 1` singulars, `/showcase` (`21 #51`) displays `4 espaces structurés` without file paths.
+3. **Full transparency on minor residual gaps (`3 P2`, `4 P3` + `1` unit-test drift)**:
+   - **`3 P2` UX/UI**: `UX24-01` (6th tab `Mon Organisation` clipped to `Mon Organ` on `/settings` when Zone 4 is open at `1440×900`), `UX24-02` (transient graying flash on the 7 sidebar entries during `getAccostageStatus` rehydration after `reloadClearingStorage` on `/showcase` `21 #51`), `UX24-03` (technical residuals `PM_BUSINESS` / `delegate-remediation-subworkflow` / `dependent_on_human_architecture_intent` in the What-If preview box of `03` amber milestone).
+   - **`4 P3` UX/UI & naming**: `UX24-04` (truncation of trailing `é` `@agent-e2e-conformit` in Python `normalize_identifier_slug()`), `UX24-05` (technical key `Demande_initiale_...` before human label in Studio `09`/`20`), `UX24-06` (long placeholders & empty right box on `/ontology` `17 #40`, `(/LOGIN)` in `14 #28`, `step-architecture-gate` in `06 #15`), `UX24-07` (`milestone-gates-hitl-drawer.png` captures `/gates` rather than a V2 run's HITL drawer).
+   - **`1` Phase 1 unit-test drift (before final `24.7` closure)**: `tests/unit/test_hybrid_rag_and_tripartite.py:305` still uses `"ws-claims-alpha"` instead of `"scope-global"` following the `rag_seeds.py:24` purge in `Story 24.2`.
+
+---
+
+## 2. Formal Verification of Epic 24 Exit Gate (`Case A`)
+
+In accordance with Section 7 of the [Epic 24 Master Remediation Plan](../../planning-artifacts/sprint-change-proposal-2026-11-20-epic-24-remediation-plan.md):
+
+| Exit Criterion (`Story 24.7`) | Required Threshold (`Case A`) | Verified Actual Measurement (`Epic 24`) | Gate Verdict |
 | --- | :---: | --- | :---: |
-| Campagne Desktop `--project=desktop-cockpit` | `52 / 52` PASS (`0` échec, `0` timeout, `0` flaky) | **`52 / 52` PASS** (`0` `failed`, `0` `timedOut`, `0` `flaky`, `24/24` specs vertes) | ✅ **Satisfait (`100 %`)** |
-| Contre-audit visuel Sally (`notes-audit-sally-ux.md`) | `0` `P0` et `0` `P1` sur `100 %` des captures | **`0` `P0` et `0` `P1`** sur **`61 / 61` PNG** (`3 P2`, `4 P3`) | ✅ **Satisfait** |
-| Remédiations `UX23-*`, `ARCH24-*` & `USER24-BUG-1..6` | `17/17` + `12/12` + `6/6` vérifiés | **`100 %`** vérifiés (avec `3 P2` / `4 P3` non bloquants tracés) | ✅ **Satisfait** |
-| Preuves PG18, Redis 7.4, `AD-19`, OpenAPI & Spine | `92/92` intégr., `>= 90 %` couv., `5/5` `lint-imports`, `0` finding, `0-diff` | **`92/92`**, **`92,17 %`**, **`5/5`**, **`0` finding**, **`0-diff`** *(+ fix `test_hybrid_rag_and_tripartite.py:305` en Phase 3)* | ✅ **Satisfait** |
-| Mobile Companion (`CAP-042` / `390×844`) | Reporté séparément (`ACTION_ITEM-23.6`) | `3` skips `mobile-only` (`#14`, `#25`, `#27`) conformes | ✅ **Conforme au report** |
+| Desktop Campaign `--project=desktop-cockpit` | `52 / 52` PASS (`0` failures, `0` timeouts, `0` flaky) | **`52 / 52` PASS** (`0` `failed`, `0` `timedOut`, `0` `flaky`, `24/24` green specs) | ✅ **Met (`100%`)** |
+| Sally Visual Counter-Audit (`notes-audit-sally-ux.md`) | `0` `P0` and `0` `P1` across `100%` of captures | **`0` `P0` and `0` `P1`** across **`61 / 61` PNGs** (`3 P2`, `4 P3`) | ✅ **Met** |
+| Remediations `UX23-*`, `ARCH24-*` & `USER24-BUG-1..6` | `17/17` + `12/12` + `6/6` verified | **`100%`** verified (with non-blocking `3 P2` / `4 P3` tracked) | ✅ **Met** |
+| PG18, Redis 7.4, `AD-19`, OpenAPI & Spine Proofs | `92/92` integr., `>= 90%` cov., `5/5` `lint-imports`, `0` findings, `0-diff` | **`92/92`**, **`92.17%`**, **`5/5`**, **`0` findings**, **`0-diff`** *(+ `test_hybrid_rag_and_tripartite.py:305` fix in Phase 3)* | ✅ **Met** |
+| Mobile Companion (`CAP-042` / `390×844`) | Deferred separately (`ACTION_ITEM-23.6`) | `3` `mobile-only` skips (`#14`, `#25`, `#27`) compliant | ✅ **Compliant with deferral** |
 
-**Verdict final conjoint Sally × Winston :** **`Case A — Clôture Epic 24 autorisée sans Epic 25`**.
+**Joint Final Verdict Sally × Winston:** **`Case A — Epic 24 closure authorized without Epic 25`**.
 
 ---
 
-## 3. Actions Bornées pour Clôture Finale Phase 3 (`Story 24.7`)
+## 3. Bounded Actions for Final Phase 3 Closure (`Story 24.7`)
 
-1. **Hygiène test unitaire Phase 3 (bloquant vert CI)** : corriger `"ws-claims-alpha"` $\rightarrow$ `"scope-global"` à la ligne 305 de `tests/unit/test_hybrid_rag_and_tripartite.py` et relancer les vérifications complètes (`pytest --cov-fail-under=90`, `lint-imports`, `ruff`, `mypy --strict`, `lint_spine.py`, OpenAPI `0-diff`, `pnpm turbo run lint typecheck test`).
-2. **Promotion du registre des capacités (`docs/product/capabilities.yaml`)** : promouvoir les **`25` capacités Desktop `failed_e2e`** vers `verification: runtime` (`verified_at: "2026-11-20"`), portant le registre à **`64 / 65` capacités `runtime`** (avec **`CAP-042`** maintenue explicitement sur **`ACTION_ITEM-23.6`**).
-3. **Traçabilité des constats mineurs post-clôture (sans Epic 25)** : consigner les `3 P2` / `4 P3` (`UX24-01..UX24-07`) + `P3` architecture (`AgentsAndSkills` port strict) dans un ticket d'hygiène borné sous `action_items:` dans `sprint-status.yaml`, en parallèle d'`ACTION_ITEM-23.6` et `UX-COCKPIT-DAY0-01`.
-4. **Clôture `Story 24.7` & `epic-24: done`** : compléter la Section 3 du rapport Tech Lead `24.7`, passer `24-7` et `epic-24` à `done` dans `sprint-status.yaml`, puis exécuter `pnpm site:sync && pnpm site:check` et `npx gitnexus analyze`.
+1. **Phase 3 Unit-Test Hygiene (green CI blocker)**: fix `"ws-claims-alpha"` $\rightarrow$ `"scope-global"` on line 305 of `tests/unit/test_hybrid_rag_and_tripartite.py` and re-run full checks (`pytest --cov-fail-under=90`, `lint-imports`, `ruff`, `mypy --strict`, `lint_spine.py`, OpenAPI `0-diff`, `pnpm turbo run lint typecheck test`).
+2. **Capabilities Registry Promotion (`docs/product/capabilities.yaml`)**: promote the **`25` Desktop `failed_e2e` capabilities** to `verification: runtime` (`verified_at: "2026-11-20"`), bringing the registry to **`64 / 65` `runtime` capabilities** (with **`CAP-042`** explicitly kept under **`ACTION_ITEM-23.6`**).
+3. **Post-Closure Minor Findings Traceability (without Epic 25)**: log the `3 P2` / `4 P3` (`UX24-01..UX24-07`) + `P3` architecture item (`AgentsAndSkills` strict port) in a bounded hygiene ticket under `action_items:` in `sprint-status.yaml`, alongside `ACTION_ITEM-23.6` and `UX-COCKPIT-DAY0-01`.
+4. **Close `Story 24.7` & `epic-24: done`**: complete Section 3 of the `24.7` Tech Lead Report, transition `24-7` and `epic-24` to `done` in `sprint-status.yaml`, then execute `pnpm site:sync && pnpm site:check` and `npx gitnexus analyze`.

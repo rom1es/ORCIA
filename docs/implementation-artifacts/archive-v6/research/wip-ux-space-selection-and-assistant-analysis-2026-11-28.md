@@ -59,7 +59,7 @@
 - **Sally & Winston's design**: Scope title, milestones, `1..N` numbering, and `X / N` progress strictly to the connected role (`Platform Admin` vs `Team/BU Lead` vs `Contributor`), zero admin PII. Add an upstream **cross-role prerequisite** model (`blockedByProfile: "PLATFORM_ADMIN" | "TEAM_LEAD"`) displaying a neutral, PII-free notice (`"En attente d'un Administrateur de plateforme : configuration des modèles IA"`) + optional `"Copier la demande"` CTA.
 
 ### `WIP-UX-13` — Cockpit Block 2 (Quick Access) & Block 3 (Inline Process Launch)
-- **Block 2 (`CockpitOrientationCards`, `StreamlinedCockpitView.tsx#L105-L111`)**: Empty-state fallback (`totalDecisions === 0`) duplicating `Mon Assistant`, `Mes Processus`, and `Mes Espaces` already in the sidebar. **Advice**: Replace with a calm empty state (*"Aucune décision ni revue en attente — tout est à jour"*).
+- **Block 2 (`CockpitOrientationCards`, `StreamlinedCockpitView.tsx#L105-L111`)**: Empty-state fallback (`totalDecisions === 0`) duplicating `Mon Assistant`, `Mes Processus`, and `Mes Espaces` already in the sidebar. **Advice**: Replace with a calm empty state (*`"Aucune décision ni revue en attente — tout est à jour"`*).
 - **Block 3 (`CockpitRunsSection.tsx#L97-L170`, `cockpit/index.tsx#L104-L136`)**: Unlabeled quick-launch form duplicating `Mes Processus` and the workspace selector (`cockpit-select-workspace`, conflicting with `WIP-UX-01`), listing `Assistant ORCIA` as a workflow, and failing silently on empty title (`L109`). **Advice**: Remove inline launch from Cockpit (keep in `Mes Processus`, optional `"Lancer un processus →"` link), dedicating Cockpit to decisions, alerts, and recent runs. *(Update `apps/web/e2e/19-orchestration-whatif-replay-and-gates.spec.ts#L40` when removed.)*
 
 ---

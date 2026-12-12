@@ -1,110 +1,110 @@
-## Epic 4: Pipeline Tri-Modal des Gates, Validation Cognitive par Découpage & Écosystème d'Exécution (Actions Jira, Sandbox & MCP IDE)
+## Epic 4: Tri-Modal Gates Pipeline, Chunked Cognitive Validation & Execution Ecosystem (Jira Actions, Sandbox & IDE MCP)
 
-Permettre aux Tech Leads, SecOps, Développeurs et Auditeurs (`Yanis UJ-3`, `Marc UJ-5`, `Sophie UJ-6`, `Arthur UJ-10`) de valider chaque étape via la chaîne de *Gates Déterministes* en *Sandbox isolée bimodale hors processus* (`AD-9`, `AD-19`, `Q3: 3A`, `Q5` : Palier 1 `wasmtime-py < 5s / 256MB` pour règles pures et Palier 2 conteneur isolé `gVisor/Rootless < 60s / 1024MB` sans réseau pour linters, compilateurs et tests TDD `UJ-12`, sans Rust dans le MVP), de *Gates Agentiques* avec *Orthogonalité des Modèles*, pseudonymisation PII réversible (`PiiReversibleScrubber`) et DAG de 5 lentilles (dont `fact_verification` et contrôle transverse Étape $N$ vs Étape 1), et de *Gates Humaines Adaptatives* (`mandatory_full`, `risk_or_exception_based`, `sampling`) équipées du *Briefing de Revue (4 blocs)*, de la *Validation par Découpage* et du garde-fou anti-*Rubber-Stamping* (`< 15s`) ; tout en exécutant de manière gouvernée (en mode *Staged* validé aux Gates) la création, la modification et les *transitions de workflows Jira* (+ réception des Webhooks `jira:issue_updated`) et en interrogeant ORCIA depuis leur IDE via le *Serveur MCP gouverné (`/api/v1/mcp`)*.
+Enable Tech Leads, SecOps, Developers, and Auditors (`Yanis UJ-3`, `Marc UJ-5`, `Sophie UJ-6`, `Arthur UJ-10`) to validate each step via the chain of *Deterministic Gates* in an *out-of-process bimodal isolated Sandbox* (`AD-9`, `AD-19`, `Q3: 3A`, `Q5`: Tier 1 `wasmtime-py < 5s / 256MB` for pure rules and Tier 2 isolated container `gVisor/Rootless < 60s / 1024MB` networkless for linters, compilers, and TDD tests `UJ-12`, without Rust in the MVP), *Agentic Gates* with *Model Orthogonality*, reversible PII pseudonymization (`PiiReversibleScrubber`), and a 5-lens DAG (including `fact_verification` and Step $N$ vs. Step 1 cross-check), and *Adaptive Human Gates* (`mandatory_full`, `risk_or_exception_based`, `sampling`) equipped with the *Review Briefing (4 blocks)*, *Chunked Validation*, and the anti-*Rubber-Stamping* guard (`< 15s`); while executing in a governed way (in Gate-validated *Staged* mode) creation, modification, and *Jira workflow transitions* (+ receiving `jira:issue_updated` Webhooks) and querying ORCIA from their IDE via the *Governed MCP Server (`/api/v1/mcp`)*.
 
-### Story 4.1: Sandbox Déterministe Isolée Hors Processus Palier 1 (`wasmtime-py < 5 s`, sans réseau), Détection de Pattern Drift & Workflows Système `init-existing-project` / `init-skill`
+### Story 4.1: Out-of-Process Tier 1 Isolated Deterministic Sandbox (`wasmtime-py < 5 s`, Networkless), Pattern Drift Detection & `init-existing-project` / `init-skill` System Workflows
 
-As a Tech Lead ou Ingénieur SecOps (`Marc UJ-5`, `Sophie UJ-6`),
-I want exécuter les Gates Déterministes rapides et les Skills purs via `orcia_kernel.ports.SandboxPort` par délégation hors processus au service `sandbox-runner` (protocole MCP/sous-processus isolé, Palier 1 `wasmtime-py 27.0.0`, `< 5 s`, `256 MB`, `0` réseau, sans Rust dans le MVP selon `Q5`), détecter automatiquement tout Pattern Drift vis-à-vis de `ARCHITECTURE-SPINE.md` et certifier les projets/skills via `init-existing-project` et `init-skill`,
-So that aucun code généré ou script de validation ne puisse compromettre le worker d'orchestration, exfiltrer des données ni introduire des dépendances ou motifs architecturaux non autorisés (`FR-17`, `FR-28`, `AD-9`, `AD-19`, `M8`, `Q3: 3A`, `Q5`, `NFR-SEC-1`).
-
-**Acceptance Criteria:**
-
-**Given** la migration Alembic créant la table `gate_evaluations`, ainsi que le port `orcia_kernel.ports.SandboxPort` déléguant hors processus au runner de sandbox Palier 1 (`infra/sandbox/`, runtime WebAssembly `wasmtime-py 27.0.0`, `Q3: 3A`, `Q5`)
-**When** une *Gate Déterministe* rapide ou un *Skill* pur (`sandbox_tier: TIER_1_WASM`) s'exécute à la fin d'un Step
-**Then** le sous-processus/service `sandbox-runner` tourne sans privilèges root, sans aucun accès réseau, avec un système de fichiers éphémère en lecture seule (hors `/tmp` mémoire de `64 MB`), un plafond RAM de `256 MB` et un timeout matériel de `5 000 ms` (`AD-9`, `NFR-SEC-1`)
-**And** il vérifie (1) le schéma JSON/YAML du *Gabarit d'Artefact*, (2) les axiomes formels de l'*Ontologie*, et (3) les règles d'analyse statique de **Pattern Drift** (rejetant toute bibliothèque ou motif absent du `ARCHITECTURE-SPINE.md` de référence, `FR-17`), puis publie `GateEvaluated` dans `domain_events_outbox` (`AD-19`).
-
-**Given** un projet existant (*Brownfield*) ou un nouveau *Skill* soumis au Catalogue
-**When** l'utilisateur exécute `orcia://system/bootstrap/init-existing-project` ou `init-skill` (`FR-28`, `AD-16`)
-**Then** `init-existing-project` scanne le dépôt `git://` pour générer et faire signer un `ARCHITECTURE-SPINE.md` initial (`[ADOPTED]`) servant de baseline anti-*Pattern Drift*, et `init-skill` refuse de publier tout *Skill* qui échoue aux contraintes d'isolation de la Sandbox (`< 5 000 ms`, `0` appel réseau)
-**And** `lint-imports` passe à `0` violation et les tests unitaires et d'intégration (incluant des tests d'évasion réseau et mémoire de la sandbox hors processus) couvrent $\ge 90\%$ de `packages/orcia-core/gates` (`AD-17`, `AD-19`).
-
-**Given** la Story `3.2f` livrée (Avenant A2)
-**When** une *Gate Déterministe* est exécutée
-**Then** elle est invoquée comme exécuteur `SKILL` du registre `orcia.step_executors`, et ses échecs sont classés dans la taxonomie `orcia_kernel.errors` (dépassement de délai → `UpstreamTimeoutError`, violation d'isolation → `PolicyDeniedError`) pour que le `ConnectorInvoker` ne relance que les erreurs passagères (`AD-12`).
-
-### Story 4.1a: Phase E — Sandbox Bimodale Palier 2 Hors Processus (Conteneur Isolé `gVisor/Rootless`, `< 60 s`, `1024 Mo`, `--network=none`) & Séparation des 5 Rôles de Déploiement (Isolation de `Docling`)
-
-As a Ingénieur SecOps ou SRE (`Sophie UJ-6`, `Karim UJ-9/UJ-12`),
-I want compléter la Sandbox WASM Palier 1 (`< 5 s`) par un runner Palier 2 hors processus en conteneur éphémère isolé sans réseau (`gVisor runsc` en Kubernetes / `Podman/Docker rootless --network=none --read-only --pids-limit=64 --memory=1024m`, `< 60 s`, sans Rust selon `Q5`) et configurer l'image conteneur backend unique pour s'exécuter selon 5 rôles opérationnels distincts (`api`, `worker-orchestration`, `worker-indexing` isolant `Docling 2.91`, `trigger-dispatcher`, `sandbox-runner`),
-So that les linters, compilateurs et suites de tests unitaires `pytest`/`vitest` de la boucle d'auto-remédiation TDD (`Red -> Green`, `UJ-12`) s'exécutent dans un budget réaliste et hermétique, et que la consommation CPU/RAM lourde de `Docling` ne dégrade jamais la latence de l'API ni du worker d'orchestration (`FR-17`, `FR-29`, `AD-9`, `AD-18`, `AD-19`, `P5`, `M8`, `M9`, `Q3: 3A`, `Q5`).
+As a Tech Lead or SecOps Engineer (`Marc UJ-5`, `Sophie UJ-6`),
+I want to run fast Deterministic Gates and pure Skills via `orcia_kernel.ports.SandboxPort` by out-of-process delegation to the `sandbox-runner` service (isolated MCP/subprocess protocol, Tier 1 `wasmtime-py 27.0.0`, `< 5 s`, `256 MB`, `0` network, without Rust in the MVP per `Q5`), automatically detect any Pattern Drift relative to `ARCHITECTURE-SPINE.md`, and certify projects/skills via `init-existing-project` and `init-skill`,
+So that no generated code or validation script can compromise the orchestration worker, exfiltrate data, or introduce unauthorized dependencies or architectural patterns (`FR-17`, `FR-28`, `AD-9`, `AD-19`, `M8`, `Q3: 3A`, `Q5`, `NFR-SEC-1`).
 
 **Acceptance Criteria:**
 
-**Given** une *Gate Déterministe* ou une étape de reproduction/correction TDD (`UJ-12`) déclarant `sandbox_tier: TIER_2_CONTAINER`
-**When** le service hors processus `sandbox-runner` (`ContainerSandboxRunner`) lance l'exécution sur le snapshot CAS (`SeaweedFS`) monté en lecture seule
-**Then** le conteneur s'exécute avec `--network=none`, `--read-only`, `--tmpfs /tmp:rw,noexec,nosuid,size=256m`, `--memory=1024m`, `--cpus=2.0`, `--pids-limit=64` et un timeout matériel strict de `60 000 ms` (`AD-9`, `P5`, sans dépendance aux `user namespaces` Kubernetes hôtes ni binaire Rust dans le MVP `Q5`)
-**And** il permet d'exécuter `pytest`, `ruff`, `mypy`, `tsc` et `vitest` pour vérifier qu'un test unitaire reproduisant un bug échoue avant correctif (`Red`) et passe à `100 %` après correctif (`Green`).
+**Given** the Alembic migration creating `gate_evaluations`, as well as the `orcia_kernel.ports.SandboxPort` delegating out-of-process to the Tier 1 sandbox runner (`infra/sandbox/`, WebAssembly runtime `wasmtime-py 27.0.0`, `Q3: 3A`, `Q5`)
+**When** a fast *Deterministic Gate* or pure *Skill* (`sandbox_tier: TIER_1_WASM`) executes at the end of a Step
+**Then** the `sandbox-runner` subprocess/service runs without root privileges, with zero network access, an ephemeral read-only filesystem (except `64 MB` in-memory `/tmp`), a `256 MB` RAM ceiling, and a hard `5,000 ms` timeout (`AD-9`, `NFR-SEC-1`)
+**And** it verifies (1) the *Artifact Template* JSON/YAML schema, (2) formal *Ontology* axioms, and (3) **Pattern Drift** static analysis rules (rejecting any library or pattern absent from the reference `ARCHITECTURE-SPINE.md`, `FR-17`), then publishes `GateEvaluated` to `domain_events_outbox` (`AD-19`).
 
-**Given** la configuration de packaging `apps/worker/pyproject.toml` (avec l'extra optionnel `orcia-worker[indexing]` pour `docling 2.91.0`) et `infra/docker/docker-compose.yml` (`M9`, `AD-19`)
-**When** la plateforme est déployée
-**Then** la même image conteneur s'exécute selon **5 rôles séparés** par leur commande de démarrage et leurs extras : (1) `api` (FastAPI REST + SSE), (2) `worker-orchestration` (DBOS Transact, sans charger `Docling`), (3) `worker-indexing` (Dramatiq + `Docling` + `tree-sitter`), (4) `trigger-dispatcher` (Webhooks, Log Sink, Cron), et (5) `sandbox-runner` (Wasmtime Palier 1 & gVisor/Podman Palier 2)
-**And** `lint-imports` vérifie qu'`apps/api` et le code d'orchestration n'importent jamais `docling`, avec tests d'intégration d'isolation réseau/fichiers couvrant $\ge 90\%$.
+**Given** an existing project (*Brownfield*) or a new *Skill* submitted to the Catalog
+**When** the user runs `orcia://system/bootstrap/init-existing-project` or `init-skill` (`FR-28`, `AD-16`)
+**Then** `init-existing-project` scans the `git://` repository to generate and obtain a signature on an initial `ARCHITECTURE-SPINE.md` (`[ADOPTED]`) serving as the anti-*Pattern Drift* baseline, and `init-skill` refuses to publish any *Skill* failing Sandbox isolation constraints (`< 5,000 ms`, `0` network calls)
+**And** `lint-imports` passes with `0` violations and unit and integration tests (including network and memory escape tests on the out-of-process sandbox) cover $\ge 90\%$ of `packages/orcia-core/gates` (`AD-17`, `AD-19`).
 
-### Story 4.2: Gates Agentiques avec Orthogonalité des Modèles, Pseudonymisation PII Réversible (`PiiReversibleScrubber`) & DAG de 5 Lentilles (dont `fact_verification`)
+**Given** `Story 3.2f` delivered (Amendment A2)
+**When** a *Deterministic Gate* is executed
+**Then** it is invoked as a `SKILL` executor from the `orcia.step_executors` registry, and its failures are classified in the `orcia_kernel.errors` taxonomy (timeout → `UpstreamTimeoutError`, isolation violation → `PolicyDeniedError`) so that `ConnectorInvoker` retries only transient errors (`AD-12`).
 
-As a Ingénieur SecOps ou Architecte (`Sophie UJ-6`, `Antoine UJ-2`, `Arthur UJ-10`),
-I want qu'une Gate Agentique route obligatoirement l'évaluation vers une famille de modèle distincte de l'exécuteur (sans sa Chain-of-Thought), pseudonymise les PII de manière réversible avant tout appel Cloud, et exécute en parallèle les 4 lentilles d'audit (dont `fact_verification` et Contrôle Transverse Étape 1) suivies de la lentille de synthèse,
-So that le biais d'auto-complaisance LLM, l'effet téléphone arabe entre étapes et les hallucinations factuelles soient neutralisés à la source (`FR-18`, `AD-10`, `NFR-SEC-2`).
+### Story 4.1a: Phase E — Out-of-Process Tier 2 Bimodal Sandbox (Isolated Container `gVisor/Rootless`, `< 60 s`, `1024 MB`, `--network=none`) & Separation of the 5 Deployment Roles (`Docling` Isolation)
 
-**Acceptance Criteria:**
-
-**Given** une *Gate Agentique* déclenchée après une étape exécutée par un modèle de la famille $F_{\text{exec}}$ (ex. `anthropic/claude-*`)
-**When** `ModelRouterService` (LiteLLM) prépare l'invocation de l'*Agent Évaluateur*
-**Then** il impose par construction que `evaluator_model_family != executor_model_family` (ex. `google/gemini-*` ou `openai/gpt-*`, levant une erreur bloquante si la règle est violée), purge intégralement la chaîne de raisonnement interne (*Chain-of-Thought*) de l'exécuteur (`FR-18`, `AD-10`)
-**And** il route les données classifiées sensibles par l'Ontologie exclusivement vers les modèles locaux (Ollama/vLLM) et applique à la volée le filtre **`PiiReversibleScrubber` (`anonymize_pii_reversible: true`)** qui remplace les données personnelles ou secrets par des jetons déterministes stockés en Redis sur la durée du `run_id` et les ré-hydrate localement au retour (`NFR-SEC-2`).
-
-**Given** l'artefact candidat transmis à la *Gate Agentique*
-**When** le moteur de Gate exécute le **DAG de Lentilles d'Évaluation (`AD-10`)**
-**Then** il lance en parallèle et sans visibilité croisée les **4 Lentilles Indépendantes** :
-1. *Lentille 1 — Alignement Transverse Étape 1* : vérifie que l'artefact du Step $N$ ne contredit aucune exigence ou invariant du `PRD` (Step 1) ou de l'`Architecture` (Step 2).
-2. *Lentille 2 — Vérification Atomique de Faits (`fact_verification`)* : décompose l'artefact en assertions factuelles atomiques, confronte chacune à l'*Ontologie (N1..N4)* et aux *KBs* épinglées avec un score de confiance (`0..1`), et bloque toute assertion sous le seuil configuré.
-3. *Lentille 3 — Attaque Adversariale & Edge-Cases*.
-4. *Lentille 4 — Conformité Domaine & Sécurité*.
-**And** la *Lentille 5 — Synthèse & Structure* (`after`) consolide `lens_findings_jsonb`, intègre `step_memlog_jsonb`, calcule `agentic_score`, structure le **Briefing de Revue en 4 blocs** dans `gate_evaluations.briefing_4blocks_jsonb` et publie `GateEvaluated` dans `domain_events_outbox` (`AD-19`)
-**And** `lint-imports` passe à `0` violation et les tests unitaires (`pytest` sur l'orthogonalité, la purge CoT et `PiiReversibleScrubber`), d'intégration (`testcontainers` PG18 + Redis) et `DeterministicCassetteLLM` couvrent $\ge 90\%$ du module (`AD-17`, `AD-19`).
-
-**Given** la Story `3.2f` livrée et l'action `DEC-SEC-01` (reliée à `SEC-03`) (Avenant A2)
-**When** une *Gate Agentique* appelle un modèle via LiteLLM avec un secret canari injecté dans la configuration du fournisseur
-**Then** l'appel passe par le `ConnectorInvoker` (relances passagères, `Retry-After`, budget `AD-12`), la clé du fournisseur est une `SecretRef` résolue par `SecretProviderPort` (suppression de la valeur par défaut `sk-orcia-local` de `bootstrap/_internal/litellm_adapter.py:L31`), et le **test du secret témoin** vérifie l'absence du canari dans `dbos.*`, `audit_ledger`, `domain_events_outbox`, `step_executions` et les logs structlog masqués (`NFR-SEC-4`).
-
-### Story 4.3: Gates Humaines Adaptatives, Briefing de Revue 4 Blocs (`review-briefing-grid`), Validation par Découpage (`chunk-validation-card`) & Garde-fou Anti-Rubber-Stamping (`< 15 s`)
-
-As a Valideur Métier, Tech Lead ou SecOps (`Hélène UJ-1`, `Nadia UJ-4`, `Sophie UJ-6`),
-I want inspecter en tête de tout artefact le Briefing de Revue en 4 blocs, valider ou amender l'artefact section par section (`Validation par Découpage`), bénéficier des 3 politiques de Gates Adaptatives et être protégé contre le Rubber-Stamping (`< 15 s`),
-So that le taux de validation aveugle reste strictement $< 5\%$ tout en automatisant le passage des étapes à faible risque parfaitement conformes (`FR-6`, `FR-19`, `AD-11`, `AD-19`, `UX-DR4`, `UX-DR5`, `UX-DR10`).
+As a SecOps Engineer or SRE (`Sophie UJ-6`, `Karim UJ-9/UJ-12`),
+I want to complement the Tier 1 WASM Sandbox (`< 5 s`) with an out-of-process Tier 2 runner in an isolated networkless ephemeral container (`gVisor runsc` in Kubernetes / `Podman/Docker rootless --network=none --read-only --pids-limit=64 --memory=1024m`, `< 60 s`, without Rust per `Q5`) and configure the single backend container image to run under 5 distinct operational roles (`api`, `worker-orchestration`, `worker-indexing` isolating `Docling 2.91`, `trigger-dispatcher`, `sandbox-runner`),
+So that linters, compilers, and `pytest`/`vitest` unit test suites in the TDD auto-remediation loop (`Red -> Green`, `UJ-12`) run within a realistic, hermetic budget, and `Docling`'s heavy CPU/RAM consumption never degrades API or orchestration worker latency (`FR-17`, `FR-29`, `AD-9`, `AD-18`, `AD-19`, `P5`, `M8`, `M9`, `Q3: 3A`, `Q5`).
 
 **Acceptance Criteria:**
 
-**Given** la migration Alembic créant la table `chunk_approvals`, ainsi que le module **🛡️ 5. Gates & Habilitations** (`g g`, `apps/web/src/features/gates/`) permettant de configurer la politique d'une *Gate Humaine* (`mandatory_full`, `risk_or_exception_based`, `sampling`)
-**When** une étape atteint une *Gate Humaine* configurée en `risk_or_exception_based`
-**Then** la Gate passe automatiquement si et seulement si `deterministic_status == PASS` **ET** `agentic_score >= 0.85` **ET** `ontology_conflicts == 0` **ET** `stale_warnings == 0` (et qu'aucune section ne porte `human_authored_required: true`) ; sinon, ou dans `20 %` des cas en mode `sampling`, elle requiert l'intervention humaine (`FR-19`, `AD-11`).
+**Given** a *Deterministic Gate* or TDD reproduction/fix step (`UJ-12`) declaring `sandbox_tier: TIER_2_CONTAINER`
+**When** the out-of-process `sandbox-runner` service (`ContainerSandboxRunner`) launches execution over the read-only mounted CAS snapshot (`SeaweedFS`)
+**Then** the container runs with `--network=none`, `--read-only`, `--tmpfs /tmp:rw,noexec,nosuid,size=256m`, `--memory=1024m`, `--cpus=2.0`, `--pids-limit=64`, and a strict `60,000 ms` hard timeout (`AD-9`, `P5`, with no dependency on host Kubernetes `user namespaces` or Rust binary in the MVP `Q5`)
+**And** it supports running `pytest`, `ruff`, `mypy`, `tsc`, and `vitest` to verify that a unit test reproducing a bug fails before fix (`Red`) and passes at `100 %` after fix (`Green`).
 
-**Given** un valideur humain qui ouvre dans le **Canvas** une étape soumise à une *Gate Humaine* (ou un artefact $> 1\,500$ mots / $> 3$ sections)
-**When** la vue de validation est rendue
-**Then** elle affiche en haut la grille $2 \times 2$ **`Cognitive Review Briefing` (`review-briefing-grid`, `UX-DR4`)** (*1. Résumé Exécutif*, *2. Éléments Clés & Contrôle Transverse*, *3. Décisions Prises*, *4. Hypothèses Retenues* encadré en ambre `#D97706` tant qu'il n'est pas inspecté), suivie des cartes **`Chunked Validation Card` (`chunk-validation-card`, `UX-DR5`)** navigables via `Alt + ↑ / ↓` avec 3 actions par section (*Valider la section*, *Co-éditer* avec signature dans `human_anchor_signatures`, ou *Challenger / Rewind amont*), **sans aucun bouton "Tout Approuver en 1 clic"** tant que toutes les sections obligatoires ne sont pas `APPROVED` (`FR-6`)
-**And** si le valideur soumet une approbation sur un artefact $> 1\,000$ mots en moins de `15 secondes` de lecture active, la modale **`Anti-Rubber-Stamping Guard` (`UX-DR10`)** exige une confirmation explicite des hypothèses et enregistre `fast_approval_warning: true` (`AD-11`)
-**And** `lint-imports` passe à `0` violation et les tests unitaires (`pytest`, `Vitest`), d'intégration (`testcontainers` PG18) et E2E (`Playwright`) couvrent $\ge 90\%$ de ces composants et règles (`AD-17`, `AD-19`).
+**Given** the packaging configuration `apps/worker/pyproject.toml` (with optional extra `orcia-worker[indexing]` for `docling 2.91.0`) and `infra/docker/docker-compose.yml` (`M9`, `AD-19`)
+**When** the platform is deployed
+**Then** the same container image runs in **5 separated roles** via startup command and extras: (1) `api` (FastAPI REST + SSE), (2) `worker-orchestration` (DBOS Transact, without loading `Docling`), (3) `worker-indexing` (Dramatiq + `Docling` + `tree-sitter`), (4) `trigger-dispatcher` (Webhooks, Log Sink, Cron), and (5) `sandbox-runner` (Wasmtime Tier 1 & gVisor/Podman Tier 2)
+**And** `lint-imports` verifies that `apps/api` and orchestration code never import `docling`, with network/filesystem isolation integration tests covering $\ge 90\%$.
 
-### Story 4.4: Actions & Transitions de Workflows Jira Multi-Projets Staged aux Gates (+ Webhooks `jira:issue_updated`) & Serveur MCP Gouverné (`/api/v1/mcp` pour IDE)
+### Story 4.2: Agentic Gates with Model Orthogonality, Reversible PII Pseudonymization (`PiiReversibleScrubber`) & 5-Lens DAG (including `fact_verification`)
 
-As a Tech Lead, Développeur ou Architecte (`Yanis UJ-3`, `Lucas UJ-7`, `Arthur UJ-10`),
-I want que les agents puissent interroger en JQL temps réel les multiples projets Jira rattachés au Workspace, préparer des créations/modifications/transitions de tickets Jira (en routant vers le projet Jira approprié par alias/composant) en mode *Staged* soumis aux Gates, réveiller un Run sur Webhook `jira:issue_updated`, et exposer le Serveur MCP gouverné d'ORCIA (`/api/v1/mcp`) à mon IDE (VS Code, Cursor, Claude Code, Antigravity),
-So that les workflows Jira des différents projets de la solution avancent automatiquement en toute sécurité dès qu'une Gate est franchie et que les développeurs accèdent au contexte gouverné d'ORCIA directement depuis leur éditeur de code (`FR-24`, `AD-5`, `AD-6`, `AD-19`, `AR-7`).
+As a SecOps Engineer or Architect (`Sophie UJ-6`, `Antoine UJ-2`, `Arthur UJ-10`),
+I want an Agentic Gate to mandatorily route evaluation to a distinct model family from the executor (without its Chain-of-Thought), reversibly pseudonymize PII before any Cloud call, and execute the 4 audit lenses in parallel (including `fact_verification` and Step 1 Cross-Check) followed by the synthesis lens,
+So that LLM self-sycophancy bias, inter-step telephone-game drift, and factual hallucinations are neutralized at the source (`FR-18`, `AD-10`, `NFR-SEC-2`).
 
 **Acceptance Criteria:**
 
-**Given** un *Step* utilisant le connecteur/Skill **Jira (`jira://`)** en mode *Passthrough* (OAuth 2.0 3LO / PAT) dans un Workspace rattachant un ou plusieurs projets Jira dédiés (ex. `jira:product`, `jira:secops`)
-**When** l'*Agent Exécuteur* propose de créer un ticket (`create_issue` en sélectionnant le `project_key` cible parmi les projets du Workspace), de le modifier/commenter (`update_issue`, `add_comment`) ou de faire avancer son workflow Jira (`transition_issue`)
-**Then** le connecteur interroge d'abord `GET /rest/api/3/issue/{key}/transitions` sur le projet concerné pour valider que la transition cible est légale et que tous les champs obligatoires de l'écran de transition sont fournis, puis enregistre l'opération comme **Action Staged** dans `step_executions.draft_artifact_jsonb` (affichée comme carte révisable dans la *Validation par Découpage* `UX-DR5`)
-**And** l'appel d'écriture ou de transition vers l'API REST Jira v3 n'est exécuté qu'au passage effectif de la **Gate** de l'étape (`AD-5`, `AD-11`), en inscrivant automatiquement le lien de provenance `run-lock.json` dans le ticket Jira.
+**Given** an *Agentic Gate* triggered after a step executed by a model from family $F_{\text{exec}}$ (e.g., `anthropic/claude-*`)
+**When** `ModelRouterService` (LiteLLM) prepares invocation of the *Evaluator Agent*
+**Then** it enforces by construction that `evaluator_model_family != executor_model_family` (e.g., `google/gemini-*` or `openai/gpt-*`, raising a blocking error if violated), and completely strips the executor's internal *Chain-of-Thought* (`FR-18`, `AD-10`)
+**And** it routes data classified as sensitive by the Ontology exclusively to local models (Ollama/vLLM) and applies on the fly the **`PiiReversibleScrubber` (`anonymize_pii_reversible: true`)** filter, replacing personal data or secrets with deterministic tokens stored in Redis for the duration of `run_id` and locally re-hydrating them upon return (`NFR-SEC-2`).
 
-**Given** un *Workflow Run* en pause en attente de la résolution d'un ticket sur l'un des projets Jira liés (`UJ-3`), ou un développeur connecté depuis son IDE externe (VS Code, Cursor, Claude Code, Antigravity)
-**When** Jira émet le Webhook `jira:issue_updated` (statut passé à `Done`) **OU** que l'IDE appelle le **Serveur MCP gouverné `/api/v1/mcp`** (`AR-7`)
-**Then** le Webhook Jira notifie l'équipe en `< 500 ms` via `domain_events_outbox` / SSE pour déclencher le *Replay* ciblé (`FR-16`), et le serveur `/api/v1/mcp` expose en mode *Passthrough* les outils de consultation de l'*Ontologie (N1..N4)*, de la *KB* multi-sources, du *Catalogue* et du *Blackboard* tout en bloquant matériellement toute écriture sur les sections `human_authored_required: true` (`AD-3`, `AD-6`, `FR-24`)
-**And** `lint-imports` passe à `0` violation et les tests unitaires, de contrat et d'intégration (`testcontainers` PG18 + Redis) couvrent $\ge 90\%$ du connecteur d'actions Jira multi-projets stagées, du récepteur de Webhooks et du serveur MCP `/api/v1/mcp` (`AD-17`, `AD-19`).
+**Given** the candidate artifact sent to the *Agentic Gate*
+**When** the Gate engine executes the **Evaluation Lens DAG (`AD-10`)**
+**Then** it runs in parallel without cross-visibility the **4 Independent Lenses**:
+1. *Lens 1 — Step 1 Cross-Alignment*: verifies that the Step $N$ artifact does not contradict any requirement or invariant of the `PRD` (Step 1) or `Architecture` (Step 2).
+2. *Lens 2 — Atomic Fact Verification (`fact_verification`)*: decomposes the artifact into atomic factual assertions, checks each against the *Ontology (N1..N4)* and pinned *KBs* with a confidence score (`0..1`), and blocks any assertion below the configured threshold.
+3. *Lens 3 — Adversarial Attack & Edge-Cases*.
+4. *Lens 4 — Domain & Security Compliance*.
+**And** *Lens 5 — Synthesis & Structure* (`after`) consolidates `lens_findings_jsonb`, incorporates `step_memlog_jsonb`, computes `agentic_score`, structures the **4-Block Review Briefing** in `gate_evaluations.briefing_4blocks_jsonb`, and publishes `GateEvaluated` to `domain_events_outbox` (`AD-19`)
+**And** `lint-imports` passes with `0` violations and unit (`pytest` on orthogonality, CoT stripping, and `PiiReversibleScrubber`), integration (`testcontainers` PG18 + Redis), and `DeterministicCassetteLLM` tests cover $\ge 90\%$ of the module (`AD-17`, `AD-19`).
 
-**Given** la Story `3.2e` livrée et l'action `DEC-ACC-01` (Avenant A2)
-**When** un agent prépare une action Jira *Staged* ou qu'un refus d'accès déclenche le *Permission Broker*
-**Then** Jira est un adaptateur `ConnectorPort` du pack `orcia-pack-sdlc` (`invoke(action, payload, idempotency_key)` via `ConnectorInvoker`), la demande d'accès passe par `AccessRequestChannelPort` avec la colonne générique `request_url` (nouvelle révision *Expand* + backfill SQL, puis *Contract* de `jira_request_url`), et le serveur MCP reste hors processus (`Q3 = 3A`, `NFR-EXT-1`).
+**Given** `Story 3.2f` delivered and action `DEC-SEC-01` (linked to `SEC-03`) (Amendment A2)
+**When** an *Agentic Gate* calls a model via LiteLLM with a canary secret injected into the provider configuration
+**Then** the call passes through `ConnectorInvoker` (transient retries, `Retry-After`, `AD-12` budget), the provider key is a `SecretRef` resolved by `SecretProviderPort` (removing the hardcoded default `sk-orcia-local` from `bootstrap/_internal/litellm_adapter.py:L31`), and the **canary secret test** verifies the canary's absence in `dbos.*`, `audit_ledger`, `domain_events_outbox`, `step_executions`, and masked structlog logs (`NFR-SEC-4`).
+
+### Story 4.3: Adaptive Human Gates, 4-Block Review Briefing (`review-briefing-grid`), Chunked Validation (`chunk-validation-card`) & Anti-Rubber-Stamping Guard (`< 15 s`)
+
+As a Business Reviewer, Tech Lead, or SecOps (`Hélène UJ-1`, `Nadia UJ-4`, `Sophie UJ-6`),
+I want to inspect at the top of every artifact the 4-Block Review Briefing, validate or amend the artifact section by section (*Chunked Validation*), benefit from the 3 Adaptive Gate policies, and be protected against Rubber-Stamping (`< 15 s`),
+So that the blind-approval rate stays strictly $< 5\%$ while automating passage of low-risk fully compliant steps (`FR-6`, `FR-19`, `AD-11`, `AD-19`, `UX-DR4`, `UX-DR5`, `UX-DR10`).
+
+**Acceptance Criteria:**
+
+**Given** the Alembic migration creating `chunk_approvals`, as well as module **🛡️ 5. Gates & Permissions** (`g g`, `apps/web/src/features/gates/`) allowing configuration of a *Human Gate*'s policy (`mandatory_full`, `risk_or_exception_based`, `sampling`)
+**When** a step reaches a *Human Gate* configured as `risk_or_exception_based`
+**Then** the Gate passes automatically if and only if `deterministic_status == PASS` **AND** `agentic_score >= 0.85` **AND** `ontology_conflicts == 0` **AND** `stale_warnings == 0` (and no section carries `human_authored_required: true`); otherwise, or in `20 %` of cases in `sampling` mode, it requires human intervention (`FR-19`, `AD-11`).
+
+**Given** a human reviewer opening in the **Canvas** a step submitted to a *Human Gate* (or an artifact $> 1,500$ words / $> 3$ sections)
+**When** the validation view renders
+**Then** it displays at the top the $2 \times 2$ **`Cognitive Review Briefing` (`review-briefing-grid`, `UX-DR4`)** (*1. Executive Summary*, *2. Key Elements & Cross-Step Check*, *3. Decisions Made*, *4. Assumptions Retained* framed in amber `#D97706` until inspected), followed by **`Chunked Validation Card` (`chunk-validation-card`, `UX-DR5`)** cards navigable via `Alt + ↑ / ↓` with 3 actions per section (*Approve section*, *Co-edit* with signature in `human_anchor_signatures`, or *Challenge / Rewind upstream*), **with no "Approve all in 1 click" button** until all mandatory sections are `APPROVED` (`FR-6`)
+**And** if the reviewer submits an approval on a $> 1,000$-word artifact in under `15 seconds` of active reading, the **`Anti-Rubber-Stamping Guard` (`UX-DR10`)** modal requires explicit confirmation of the assumptions and records `fast_approval_warning: true` (`AD-11`)
+**And** `lint-imports` passes with `0` violations and unit (`pytest`, `Vitest`), integration (`testcontainers` PG18), and E2E (`Playwright`) tests cover $\ge 90\%$ of these components and rules (`AD-17`, `AD-19`).
+
+### Story 4.4: Gate-Staged Multi-Project Jira Actions & Workflow Transitions (+ `jira:issue_updated` Webhooks) & Governed MCP Server (`/api/v1/mcp` for IDE)
+
+As a Tech Lead, Developer, or Architect (`Yanis UJ-3`, `Lucas UJ-7`, `Arthur UJ-10`),
+I want agents to query the multiple Jira projects attached to the Workspace via live JQL, prepare Jira issue creations/updates/transitions (routing to the appropriate Jira project by alias/component) in *Staged* mode subject to Gates, wake a Run on `jira:issue_updated` Webhook, and expose ORCIA's Governed MCP Server (`/api/v1/mcp`) to my IDE (VS Code, Cursor, Claude Code, Antigravity),
+So that Jira workflows across the solution's various projects advance automatically and safely as soon as a Gate is passed and developers access ORCIA's governed context directly from their code editor (`FR-24`, `AD-5`, `AD-6`, `AD-19`, `AR-7`).
+
+**Acceptance Criteria:**
+
+**Given** a *Step* using the **Jira (`jira://`)** connector/Skill in *Passthrough* mode (OAuth 2.0 3LO / PAT) in a Workspace attaching one or more dedicated Jira projects (e.g., `jira:product`, `jira:secops`)
+**When** the *Executor Agent* proposes creating an issue (`create_issue` selecting the target `project_key` among the Workspace's projects), updating/commenting on it (`update_issue`, `add_comment`), or advancing its Jira workflow (`transition_issue`)
+**Then** the connector first queries `GET /rest/api/3/issue/{key}/transitions` on the relevant project to validate that the target transition is legal and that all required fields of the transition screen are supplied, then records the operation as a **Staged Action** in `step_executions.draft_artifact_jsonb` (displayed as a reviewable card in *Chunked Validation* `UX-DR5`)
+**And** the write or transition call to Jira REST API v3 is executed only upon actual passage of the step's **Gate** (`AD-5`, `AD-11`), automatically recording the `run-lock.json` provenance link in the Jira issue.
+
+**Given** a paused *Workflow Run* waiting for resolution of an issue in one of the linked Jira projects (`UJ-3`), or a developer connected from their external IDE (VS Code, Cursor, Claude Code, Antigravity)
+**When** Jira emits the `jira:issue_updated` Webhook (status transitioned to `Done`) **OR** the IDE calls the **Governed MCP Server `/api/v1/mcp`** (`AR-7`)
+**Then** the Jira Webhook notifies the team in `< 500 ms` via `domain_events_outbox` / SSE to trigger targeted *Replay* (`FR-16`), and the `/api/v1/mcp` server exposes in *Passthrough* mode tools for querying the *Ontology (N1..N4)*, multi-source *KB*, *Catalog*, and *Blackboard* while materially blocking any write to `human_authored_required: true` sections (`AD-3`, `AD-6`, `FR-24`)
+**And** `lint-imports` passes with `0` violations and unit, contract, and integration (`testcontainers` PG18 + Redis) tests cover $\ge 90\%$ of the staged multi-project Jira actions connector, Webhook receiver, and `/api/v1/mcp` server (`AD-17`, `AD-19`).
+
+**Given** `Story 3.2e` delivered and action `DEC-ACC-01` (Amendment A2)
+**When** an agent prepares a *Staged* Jira action or an access denial triggers the *Permission Broker*
+**Then** Jira is a `ConnectorPort` adapter in the `orcia-pack-sdlc` pack (`invoke(action, payload, idempotency_key)` via `ConnectorInvoker`), access requests pass through `AccessRequestChannelPort` with the generic `request_url` column (new *Expand* revision + SQL backfill, then *Contract* of `jira_request_url`), and the MCP server remains out-of-process (`Q3 = 3A`, `NFR-EXT-1`).

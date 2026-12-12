@@ -1,17 +1,17 @@
-# Spécification d'Implémentation — Story 8.2 : Abstraction des Tiers Cognitifs LLM (`simple|medium|complex|auto`), Effort & Routage Déterministe (`AD-21`, `PROC-01`)
+# Implementation Specification — Story 8.2: LLM Cognitive Tiers Abstraction (`simple|medium|complex|auto`), Effort & Deterministic Routing (`AD-21`, `PROC-01`)
 
-- **Story Key** : `8-2-abstraction-llm-tiers-routage-auto`
-- **Epic** : `Epic 8` (`AD-21`, `AD-10`, `AD-12`, `PROC-01`)
+- **Story Key**: `8-2-abstraction-llm-tiers-routage-auto`
+- **Epic**: `Epic 8` (`AD-21`, `AD-10`, `AD-12`, `PROC-01`)
 
-## 1. Critères d'Acceptation & Invariants
-1. **Tiers Cognitifs Abstraits & Effort (`UX-DR17`)** :
-   - Les workflows et l'interface utilisateur manipulent exclusivement `inference_tier IN ('simple', 'medium', 'complex', 'auto')` et `effort IN ('default', 'fast', 'balanced', 'deep')` ; aucun nom de modèle physique n'est codé en dur dans les DAGs.
-2. **Escalade Déterministe `auto` & Idempotence DBOS (`inference_attempts`)** :
-   - En mode `auto`, l'escalade `simple -> medium -> complex` persiste chaque sous-tentative dans `inference_attempts` via une clé d'idempotence `"{run_id}:{step_execution_id}:attempt-{idx}"`.
-   - En cas de replay DBOS après crash/redémarrage, les tentatives déjà enregistrées sont relues sans ré-invoquer le LLM.
-3. **Orthogonalité `AD-10`, Quotas Hiérarchiques & Épinglage (`409`)** :
-   - Vérification `assert_model_orthogonality` entre modèle générateur et modèle évaluateur.
-   - Plafonds budgétaires hiérarchiques (`GLOBAL -> BU -> TEAM -> WORKSPACE`).
-   - Suppression d'un mapping épinglé par un run actif refusée avec `HTTP 409 ERR_RESOURCE_PINNED_BY_ACTIVE_RUNS` (modes `reject`, `drain`, `force`).
-4. **Preuve `PROC-01`** :
-   - Cycle durable complet vérifié : démarrage -> escalade `auto` (`simple` -> `medium`) -> pause d'arbitrage humain -> replay après redémarrage (`0` doublon LLM) -> reprise -> `COMPLETED`.
+## 1. Acceptance Criteria & Invariants
+1. **Abstract Cognitive Tiers & Effort (`UX-DR17`)**:
+   - Workflows and the user interface exclusively handle `inference_tier IN ('simple', 'medium', 'complex', 'auto')` and `effort IN ('default', 'fast', 'balanced', 'deep')`; no physical model name is hardcoded in DAGs.
+2. **Deterministic `auto` Escalation & DBOS Idempotency (`inference_attempts`)**:
+   - In `auto` mode, `simple -> medium -> complex` escalation persists each sub-attempt in `inference_attempts` via an idempotency key `"{run_id}:{step_execution_id}:attempt-{idx}"`.
+   - During DBOS replay after a crash/restart, already recorded attempts are re-read without re-invoking the LLM.
+3. **`AD-10` Orthogonality, Hierarchical Quotas & Pinning (`409`)**:
+   - `assert_model_orthogonality` check between generator model and evaluator model.
+   - Hierarchical budget ceilings (`GLOBAL -> BU -> TEAM -> WORKSPACE`).
+   - Deletion of a mapping pinned by an active run is rejected with `HTTP 409 ERR_RESOURCE_PINNED_BY_ACTIVE_RUNS` (`reject`, `drain`, `force` modes).
+4. **`PROC-01` Proof**:
+   - Complete durable cycle verified: start -> `auto` escalation (`simple` -> `medium`) -> human arbitration pause -> replay after restart (`0` LLM duplicates) -> resume -> `COMPLETED`.

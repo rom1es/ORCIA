@@ -1,7 +1,7 @@
 ---
-topic: Architecture Frontend apps/web (Next.js 15/16 App Router Client-First vs Vite 6 + TanStack Router v1 vs React Router v7 SPA) face à un backend Python FastAPI
+topic: Frontend Architecture for apps/web (Next.js 15/16 App Router Client-First vs Vite 6 + TanStack Router v1 vs React Router v7 SPA) against a Python FastAPI backend
 type: technical
-decision: OQ-02 : Choisir l'architecture et le routeur frontend de apps/web face au backend dédié FastAPI (REST OpenAPI 3.1 + SSE)
+decision: "OQ-02: Choose the frontend architecture and router for apps/web facing the dedicated FastAPI backend (REST OpenAPI 3.1 + SSE)"
 preset: standard
 status: complete
 created: 2026-10-27
@@ -12,194 +12,194 @@ stale_claims_at_publication: 9
 earliest_recheck: 2025-09-01
 ---
 
-# Rapport de Recherche Technique (`Deep Recon`) — Architecture Frontend `apps/web` (`OQ-02`)
+# Technical Research Report (`Deep Recon`) — `apps/web` Frontend Architecture (`OQ-02`)
 
-## 1. Résumé Exécutif (Decision-First)
+## 1. Executive Summary (Decision-First)
 
-**Verdict recommandé pour `OQ-02` (`AD-1`) : Migrer `apps/web` de Next.js App Router vers le Candidat B — `Vite 6 + TanStack Router v1` (SPA pure couplée à `@tanstack/react-query` v5 et `openapi-fetch`).**
+**Recommended verdict for `OQ-02` (`AD-1`): Migrate `apps/web` from Next.js App Router to Candidate B — `Vite 6 + TanStack Router v1` (pure SPA paired with `@tanstack/react-query` v5 and `openapi-fetch`).**
 
-Sur notre grille d'évaluation pondérée, **`Vite 6 + TanStack Router v1` obtient `4,70 / 5,00`**, devançant nettement **`React Router v7 (mode SPA)` (`3,85 / 5,00`)** et **`Next.js 15/16 App Router en mode Client-First` (`2,65 / 5,00`)** :
+On our weighted evaluation matrix, **`Vite 6 + TanStack Router v1` scores `4.70 / 5.00`**, decisively ahead of **`React Router v7 (SPA mode)` (`3.85 / 5.00`)** and **`Next.js 15/16 App Router in Client-First mode` (`2.65 / 5.00`)**:
 
-1. **Adéquation architecturale au Cockpit Temps Réel (`C1` — 25 %)** : ORCIA est un cockpit B2B authentifié qui dialogue exclusivement avec un backend Python `FastAPI` dédié (`REST OpenAPI 3.1` + flux `Server-Sent Events` `< 500 ms`) et pilote un canevas interactif `@xyflow/react` v12. Dans ce schéma sans besoin de SEO ni de BFF Node.js, Next.js App Router impose une friction structurelle permanente : désactivation manuelle des 4 couches de cache serveur (`dynamic = 'force-dynamic'`) [9], erreurs d'hydratation SSR sur `@xyflow/react` v12 même avec `"use client"` (obligeant à encapsuler les canevas dans `next/dynamic(..., { ssr: false })`) [11], incompatibilité de `output: 'export'` avec les routes dynamiques créées au runtime (`/runs/[id]`) [5], et problèmes de buffering SSE dans les `rewrites` de `next.config.js` (`Issue #45048`) [12]. À l'inverse, `Vite 6 + TanStack Router v1` offre un rendu 100 % client sans double passe SSR, une validation d'état d'URL typée de bout en bout à la compilation (`validateSearch` avec Zod) [7], et une injection native de `QueryClient` (`ensureQueryData`) dans les loaders de routes [10].
-- **Vélocité DX, Build & Exploitation Kubernetes (`C2` — 20 %)** : Les retours d'ingénierie 2025–2026 d'éditeurs B2B ayant un backend séparé (**Plane** sur 1 200+ fichiers [1] et **Inngest** sur son dashboard d'orchestration [2]) montrent que l'abandon de Next.js App Router au profit de `Vite + TanStack Router / React Router` réduit de **83 %** le cycle de développement local [2], avec un démarrage à froid de `~380 ms` et un HMR plat de `60–140 ms` sans graphe RSC en RAM [3][4]. En production Kubernetes, le remplacement d'un serveur `Next.js standalone` (`150–300 Mo` d'image, `60–120 Mo` de RAM au repos, adaptateur Redis `cacheHandler` requis pour le multi-réplicas [16][17]) par un bundle statique `Vite 6` servi par `nginx:alpine` (`20–50 Mo` d'image, `5–15 Mo` de RAM au repos, 100 % stateless [16][17]) divise par **6 à 10** l'empreinte mémoire des pods web.
-3. **Surface d'attaque & Sécurité (`C4` — 15 %)** : Faire tourner un serveur Node.js/RSC/Middleware Next.js en production pour une simple SPA a exposé les équipes auto-hébergées à une série de vulnérabilités critiques en 2025–2026 : **`CVE-2025-29927` (`CVSS 9.1`)** contournant toute l'authentification Middleware via un simple en-tête `x-middleware-subrequest` [13], **`CVE-2025-55182` (« React2Shell », `CVSS 10.0`)** permettant une exécution de code à distance (RCE) sans authentification dans le protocole RSC Flight même lorsqu'aucune Server Action personnalisée n'est écrite [14], ainsi que plusieurs CVE SSRF et DoS en 2026 (`CVE-2026-23870`, `CVE-2026-64645`) [15]. Un conteneur statique `Vite 6 + nginx:alpine` élimine **100 % de la surface d'attaque serveur Node.js/RSC** tout en centralisant l'authentification OIDC/JWT et les gardes RBAC dans `FastAPI` [15].
-4. **Coût de migration quasi nul aujourd'hui (`C3` — 20 %)** : L'inspection factuelle du dépôt ORCIA montre que `apps/web/src` ne contient que **19 fichiers**, dont seulement **10 fichiers de routage (`75 lignes` au total : 9 fichiers `page.tsx` de 6 lignes + 1 `layout.tsx` de 21 lignes)**, car 100 % des composants visuels et vues métiers résident dans `packages/ui` (`@orcia/ui`) qui interdit déjà tout import `next/*`. Effectuer cette bascule **maintenant**, avant la **`Story 3.2a`** (qui doit justement câbler `@tanstack/react-query`, `@xyflow/react` et `openapi-fetch`), représente moins de **0,5 jour-homme** et évite une dette de réécriture massive en fin de MVP.
+1. **Architectural fit for the Real-Time Cockpit (`C1` — 25%)**: ORCIA is an authenticated B2B cockpit talking exclusively to a dedicated Python `FastAPI` backend (`REST OpenAPI 3.1` + `Server-Sent Events` stream `< 500 ms`) and driving an interactive `@xyflow/react` v12 canvas. In this setup with no SEO or Node.js BFF requirement, Next.js App Router imposes permanent structural friction: manual disabling of all 4 server cache layers (`dynamic = 'force-dynamic'`) [9], SSR hydration errors on `@xyflow/react` v12 even with `"use client"` (forcing canvases to be wrapped in `next/dynamic(..., { ssr: false })`) [11], incompatibility of `output: 'export'` with dynamic routes created at runtime (`/runs/[id]`) [5], and SSE buffering issues in `next.config.js` `rewrites` (`Issue #45048`) [12]. Conversely, `Vite 6 + TanStack Router v1` delivers 100% client rendering without a double SSR pass, end-to-end compile-time typed URL state validation (`validateSearch` with Zod) [7], and native `QueryClient` injection (`ensureQueryData`) inside route loaders [10].
+- **DX Velocity, Build & Kubernetes Operations (`C2` — 20%)**: 2025–2026 engineering post-mortems from B2B vendors with a separate backend (**Plane** across 1,200+ files [1] and **Inngest** on its orchestration dashboard [2]) show that moving off Next.js App Router to `Vite + TanStack Router / React Router` cuts local dev cycles by **83%** [2], with a `~380 ms` cold start and flat `60–140 ms` HMR without an RSC graph in RAM [3][4]. In Kubernetes production, replacing a `Next.js standalone` server (`150–300 MB` image, `60–120 MB` idle RAM, Redis `cacheHandler` adapter required for multi-replica [16][17]) with a static `Vite 6` bundle served by `nginx:alpine` (`20–50 MB` image, `5–15 MB` idle RAM, 100% stateless [16][17]) cuts web pod memory footprint by **6× to 10×**.
+3. **Attack Surface & Security (`C4` — 15%)**: Running a Node.js/RSC/Middleware Next.js server in production for a plain SPA exposed self-hosted teams to a string of critical vulnerabilities in 2025–2026: **`CVE-2025-29927` (`CVSS 9.1`)** bypassing all Middleware auth via a simple `x-middleware-subrequest` header [13], **`CVE-2025-55182` ("React2Shell", `CVSS 10.0`)** enabling unauthenticated remote code execution (RCE) in the RSC Flight protocol even when no custom Server Action is written [14], plus multiple SSRF and DoS CVEs in 2026 (`CVE-2026-23870`, `CVE-2026-64645`) [15]. A static `Vite 6 + nginx:alpine` container eliminates **100% of the Node.js/RSC server attack surface** while centralizing OIDC/JWT auth and RBAC guards in `FastAPI` [15].
+4. **Near-Zero Migration Cost Today (`C3` — 20%)**: Factual inspection of the ORCIA repository shows `apps/web/src` contains only **19 files**, of which only **10 are routing files (`75 lines` total: 9 `page.tsx` files of 6 lines + 1 `layout.tsx` of 21 lines)**, because 100% of visual components and domain views live in `packages/ui` (`@orcia/ui`) which already forbids any `next/*` import. Performing this switch **now**, before **`Story 3.2a`** (which is set to wire `@tanstack/react-query`, `@xyflow/react`, and `openapi-fetch`), takes under **0.5 person-day** and avoids massive rewrite debt at the end of MVP.
 
 ---
 
-## 2. Matrice de Décision Pondérée (`Select` Shape)
+## 2. Weighted Decision Matrix (`Select` Shape)
 
-### 2.1 Rappel des candidats et critères de sélection
+### 2.1 Recap of Candidates and Selection Criteria
 
-- **Candidat A — `Next.js 15 / 16 (App Router)` en mode Client-First** : Conservation du routeur actuel en imposant `"use client"` sur les vues, sans Server Actions ni BFF (déploiement `standalone` ou `output: 'export'`).
-- **Candidat B — `Vite 6 + TanStack Router v1` (SPA pure)** : Bundler Vite 6 + routage fichier/code 100 % typé (`@tanstack/react-router` + `@tanstack/router-plugin/vite`) couplé nativement à `@tanstack/react-query` v5.
-- **Candidat C — `React Router v7` en mode SPA (`ssr: false`)** : Ex-Remix v3 sur Vite 6 avec `ssr: false` et `clientLoader` / `clientAction`.
+- **Candidate A — `Next.js 15 / 16 (App Router)` in Client-First mode**: Keep current router while enforcing `"use client"` on views, no Server Actions or BFF (`standalone` or `output: 'export'` deployment).
+- **Candidate B — `Vite 6 + TanStack Router v1` (pure SPA)**: Vite 6 bundler + 100% typed file/code routing (`@tanstack/react-router` + `@tanstack/router-plugin/vite`) natively paired with `@tanstack/react-query` v5.
+- **Candidate C — `React Router v7` in SPA mode (`ssr: false`)**: Formerly Remix v3 on Vite 6 with `ssr: false` and `clientLoader` / `clientAction`.
 
-| Critère (Poids) | Candidat A : `Next.js 15/16 Client-First` | Candidat B : `Vite 6 + TanStack Router v1` | Candidat C : `React Router v7 (SPA ssr: false)` | Justification synthétique & preuves |
+| Criterion (Weight) | Candidate A: `Next.js 15/16 Client-First` | Candidate B: `Vite 6 + TanStack Router v1` | Candidate C: `React Router v7 (SPA ssr: false)` | Summary Justification & Evidence |
 |---|---|---|---|---|
-| **`C1` — Adéquation Cockpit Temps Réel (`SSE < 500 ms`), `@xyflow/react` v12 & État URL typé (`25 %`)** | **2,0 / 5** *(0,50)* | **5,0 / 5** *(1,25)* | **3,8 / 5** *(0,95)* | TanStack Router v1 valide et type les `searchParams` à la compilation (`validateSearch` Zod) [7], injecte `QueryClient` dans les loaders [10], et évite les erreurs d'hydratation SSR sur `@xyflow/react` [11] ainsi que le buffering SSE de Next.js (`#45048`) [12]. |
-| **`C2` — Vélocité DX, Vitesse Build/HMR & Empreinte K8s/Docker (`20 %`)** | **2,2 / 5** *(0,44)* | **4,8 / 5** *(0,96)* | **4,6 / 5** *(0,92)* | Vite 6 démarre en `~380 ms` (HMR `60–140 ms`) [3] et réduit le cycle local de 83 % [2]. En prod K8s, l'image `nginx:alpine` pèse `20–50 Mo` (`5–15 Mo` RAM) et est 100 % stateless, contre `150–300 Mo` (`60–120 Mo` RAM + Redis `cacheHandler`) pour Next.js standalone [16][17]. |
-| **`C3` — Coût & Risque de Migration sur `apps/web` (`20 %`)** | **4,0 / 5** *(0,80)* | **4,5 / 5** *(0,90)* | **4,2 / 5** *(0,84)* | Bien que garder Next.js semble coûter 0 en apparence, il oblige à ajouter des contournements (`next/dynamic`, `force-dynamic`, proxy SSE) dans `Story 3.2a` [5][9][11][12]. Basculer les `75 lignes` de `apps/web/src/app` vers Vite + TanStack Router prend `< 0,5 j` car `@orcia/ui` est déjà isolé de `next/*`. |
-| **`C4` — Sécurité Applicative & Surface d'Attaque CVE (`15 %`)** | **1,5 / 5** *(0,23)* | **5,0 / 5** *(0,75)* | **5,0 / 5** *(0,75)* | Un serveur Next.js standalone expose le runtime Node.js/RSC/Middleware touché par `CVE-2025-29927` (`CVSS 9.1` auth bypass) [13], `CVE-2025-55182` (`CVSS 10.0` RCE React2Shell même sans Server Action) [14] et les CVE SSRF/DoS 2026 [15]. Un bundle statique Vite + Nginx réduit cette surface serveur Node.js à zéro [15]. |
-| **`C5` — Santé de l'Écosystème, Pérennité & Réversibilité 2026 (`20 %`)** | **3,4 / 5** *(0,68)* | **4,2 / 5** *(0,84)* | **2,0 / 5** *(0,40)* | `@tanstack/react-router` dépasse `12–16M+` téléchargements hebdomadaires en octobre 2026 avec TanStack Start 1.0 GA [18] et reste centré sur le client + `@tanstack/react-query`. React Router v7 conserve une API héritée de Remix orientée formulaires/serveur [6][7]. |
-| **SCORE TOTAL PONDÉRÉ (`/ 5,00`)** | **`2,65 / 5,00`** | **`4,70 / 5,00` (Gagnant)** | **`3,86 / 5,00`** | **Avantage net de `+2,05 pts` pour `Vite 6 + TanStack Router v1` face à Next.js Client-First et `+0,84 pt` face à React Router v7 SPA.** |
+| **`C1` — Fit for Real-Time Cockpit (`SSE < 500 ms`), `@xyflow/react` v12 & Typed URL State (`25%`)** | **2.0 / 5** *(0.50)* | **5.0 / 5** *(1.25)* | **3.8 / 5** *(0.95)* | TanStack Router v1 validates and types `searchParams` at compile time (`validateSearch` Zod) [7], injects `QueryClient` into loaders [10], and avoids SSR hydration errors on `@xyflow/react` [11] as well as Next.js SSE buffering (`#45048`) [12]. |
+| **`C2` — DX Velocity, Build/HMR Speed & K8s/Docker Footprint (`20%`)** | **2.2 / 5** *(0.44)* | **4.8 / 5** *(0.96)* | **4.6 / 5** *(0.92)* | Vite 6 cold-starts in `~380 ms` (HMR `60–140 ms`) [3] and cuts local cycle by 83% [2]. In K8s prod, the `nginx:alpine` image weighs `20–50 MB` (`5–15 MB` RAM) and is 100% stateless, vs `150–300 MB` (`60–120 MB` RAM + Redis `cacheHandler`) for Next.js standalone [16][17]. |
+| **`C3` — Migration Cost & Risk on `apps/web` (`20%`)** | **4.0 / 5** *(0.80)* | **4.5 / 5** *(0.90)* | **4.2 / 5** *(0.84)* | Although keeping Next.js appears to cost 0 on the surface, it forces workarounds (`next/dynamic`, `force-dynamic`, SSE proxy) in `Story 3.2a` [5][9][11][12]. Switching the `75 lines` of `apps/web/src/app` to Vite + TanStack Router takes `< 0.5 d` because `@orcia/ui` is already isolated from `next/*`. |
+| **`C4` — Application Security & CVE Attack Surface (`15%`)** | **1.5 / 5** *(0.23)* | **5.0 / 5** *(0.75)* | **5.0 / 5** *(0.75)* | A standalone Next.js server exposes the Node.js/RSC/Middleware runtime hit by `CVE-2025-29927` (`CVSS 9.1` auth bypass) [13], `CVE-2025-55182` (`CVSS 10.0` React2Shell RCE even without Server Actions) [14], and 2026 SSRF/DoS CVEs [15]. A static Vite + Nginx bundle reduces this Node.js server surface to zero [15]. |
+| **`C5` — Ecosystem Health, Longevity & Reversibility 2026 (`20%`)** | **3.4 / 5** *(0.68)* | **4.2 / 5** *(0.84)* | **2.0 / 5** *(0.40)* | `@tanstack/react-router` exceeds `12–16M+` weekly downloads in October 2026 with TanStack Start 1.0 GA [18] and remains focused on client + `@tanstack/react-query`. React Router v7 retains a Remix-inherited form/server-oriented API [6][7]. |
+| **TOTAL WEIGHTED SCORE (`/ 5.00`)** | **`2.65 / 5.00`** | **`4.70 / 5.00` (Winner)** | **`3.86 / 5.00`** | **Clear advantage of `+2.05 pts` for `Vite 6 + TanStack Router v1` over Next.js Client-First and `+0.84 pt` over React Router v7 SPA.** |
 
 ---
 
-## 3. Analyse Détaillée par Dimension
+## 3. Detailed Dimension-by-Dimension Analysis
 
-### 3.1 Dimension D1 — Retours de Production B2B, Architecture Client-First & Performance DX / Build (2025–2026)
+### 3.1 Dimension D1 — B2B Production Feedback, Client-First Architecture & DX / Build Performance (2025–2026)
 
-#### Pourquoi les cockpits B2B à backend dédié quittent Next.js App Router
-Entre 2025 et 2026, plusieurs équipes d'ingénierie éditant des plateformes B2B complexes adossées à un backend dédié (Python/FastAPI, Go ou Rust) ont publié des post-mortems détaillant leur migration hors de Next.js App Router :
-- **Plane (`plane.so`, alternative open-source à Jira)** a migré l'intégralité de son workspace authentifié (**plus de 1 200 fichiers et 20 000+ lignes de code**) de Next.js vers Vite + React Router en mai 2025, ramenant les temps de rechargement local de **20–30 secondes à quelques millisecondes** tout en éliminant le serveur Node.js intermédiaire inutile face à leur API Python [1].
-- **Inngest (plateforme d'orchestration de workflows durables, très proche d'ORCIA)** a migré son dashboard de Next.js App Router vers **Vite + TanStack Router / Start** en juillet 2025 après avoir constaté des démarrages du serveur de développement de **10 à 12 secondes**, une consommation mémoire excessive et une friction constante entre composants serveur et client, obtenant une **réduction de 83 % du temps de cycle local** [2].
-- Les analyses architecturales convergent sur le même diagnostic : lorsqu'une application possède déjà un backend `FastAPI` et ne dépend pas du SEO public, l'App Router de Next.js oblige les développeurs à neutraliser manuellement quatre couches de cache serveur (`export const dynamic = 'force-dynamic'`, `fetchCache`) pour éviter de servir des états obsolètes [9].
+#### Why B2B Cockpits with Dedicated Backends Are Leaving Next.js App Router
+Between 2025 and 2026, several engineering teams building complex B2B platforms backed by a dedicated backend (Python/FastAPI, Go, or Rust) published post-mortems detailing their migration off Next.js App Router:
+- **Plane (`plane.so`, open-source Jira alternative)** migrated its entire authenticated workspace (**over 1,200 files and 20,000+ lines of code**) from Next.js to Vite + React Router in May 2025, cutting local reload times from **20–30 seconds down to a few milliseconds** while eliminating the redundant Node.js server in front of their Python API [1].
+- **Inngest (durable workflow orchestration platform, very close to ORCIA)** migrated its dashboard from Next.js App Router to **Vite + TanStack Router / Start** in July 2025 after experiencing **10 to 12 second** dev server startups, excessive memory consumption, and constant friction between server and client components, achieving an **83% reduction in local cycle time** [2].
+- Architectural analyses converge on the same diagnosis: when an app already has a `FastAPI` backend and does not rely on public SEO, Next.js App Router forces developers to manually neutralize four server cache layers (`export const dynamic = 'force-dynamic'`, `fetchCache`) to avoid serving stale state [9].
 
-#### Comparaison chiffrée DX, HMR et Build (`Vite 6` vs `Next.js 15/16 Turbopack`)
-Même avec la stabilisation de Turbopack dans Next.js 15/16, l'architecture orientée graphe RSC conserve un surcoût mesurable face au serveur ESM natif de Vite 6 :
-- Sur une application de taille petite à moyenne (`~40 à 100 composants`), **Vite 6 démarre à froid en `~380 ms`** contre **`~640 ms` pour Next.js Turbopack**, avec une latence HMR plate de **`60–140 ms`** [3].
-- Dès qu'une modification touche un layout racine ou une frontière RSC dans Next.js 15/16, la latence HMR grimpe à **`~450 ms`** et le compilateur maintient en mémoire un graphe incrémental Rust nettement plus lourd que Vite 6 [4].
-- Côté production, `Vite 6` couplé à `@tanstack/router-plugin/vite` (`autoCodeSplitting: true`) génère automatiquement des chunks séparés pour le composant de route et son loader en **`12 à 18 secondes`**, pour une empreinte cœur de **`~30 Ko` gzippé (`~88 Ko` minifié)** [8].
+#### Quantitative DX, HMR, and Build Comparison (`Vite 6` vs `Next.js 15/16 Turbopack`)
+Even with Turbopack stabilization in Next.js 15/16, the RSC graph-oriented architecture carries measurable overhead compared to Vite 6's native ESM server:
+- On a small-to-medium app (`~40 to 100 components`), **Vite 6 cold-starts in `~380 ms`** vs **`~640 ms` for Next.js Turbopack**, with a flat HMR latency of **`60–140 ms`** [3].
+- As soon as a change touches a root layout or an RSC boundary in Next.js 15/16, HMR latency climbs to **`~450 ms`** and the compiler keeps a significantly heavier incremental Rust graph in memory than Vite 6 [4].
+- On the production side, `Vite 6` paired with `@tanstack/router-plugin/vite` (`autoCodeSplitting: true`) automatically generates separate chunks for each route component and its loader in **`12 to 18 seconds`**, for a core footprint of **`~30 KB` gzipped (`~88 KB` minified)** [8].
 
-#### Le piège du mode `output: 'export'` de Next.js pour un cockpit dynamique
-Une hypothèse fréquente consiste à conserver Next.js en activant `output: 'export'` pour produire un bundle statique sans serveur Node.js. La documentation officielle de Next.js 15/16 confirme toutefois une limitation rédhibitoire pour ORCIA : `output: 'export'` génère un fichier `.html` distinct par route et **exige que tous les segments dynamiques (`/runs/[id]`, `/workflows/[id]`) soient connus au moment du build via `generateStaticParams`** [5]. Toute navigation directe ou rafraîchissement (`F5`) sur un `run_id` UUIDv7 créé au runtime renvoie une erreur `404` à moins de détourner le serveur web externe pour réécrire les routes vers un shell fallback, contournant ainsi le modèle même de Next.js [5]. À l'inverse, `Vite 6 + TanStack Router v1` et `React Router v7 (ssr: false)` produisent nativement un `index.html` unique capable de résoudre n'importe quel `/runs/$runId` au runtime côté client [6][8].
-
----
-
-### 3.2 Dimension D2 — Routage Typé, Intégration `@tanstack/react-query` / `@xyflow/react` & Flux SSE Temps Réel
-
-#### État d'URL 100 % typé à la compilation (`searchParams`)
-Un cockpit d'orchestration comme ORCIA (filtres de runs par `scope_type`, tranche temporelle, onglet actif d'inspection du Blackboard, nœud DAG sélectionné, modale d'arbitrage HITL ouverte) stocke une grande partie de son état de navigation dans l'URL :
-- **`TanStack Router v1`** traite les `searchParams` comme un magasin d'état de première classe validé par schéma (`validateSearch` avec Zod ou Valibot) : chaque appel `<Link search={...}>`, `navigate()` ou `useSearch()` est vérifié par `tsc` à la compilation, avec sérialisation JSON structurelle et partage de références pour éviter les re-rendus inutiles [7].
-- **`Next.js 15/16 App Router`** (même avec `typedRoutes: true`) ne type que les chemins statiques et laisse les `searchParams` sous forme de `string | string[] | undefined` non typés, obligeant à ajouter une bibliothèque tierce comme `nuqs` sans bénéficier d'une validation compilée dans les composants `<Link>` [7].
-- **`React Router v7`** génère des types pour les paramètres de chemin (`params.id` via `.react-router/types`), mais `useSearchParams()` renvoie toujours une instance `URLSearchParams` brute non typée [7].
-
-#### Couplage `@tanstack/react-query` v5 + `openapi-fetch` et canevas `@xyflow/react` v12
-- **Unification Routeur + Cache de requêtes** : Dans `TanStack Router v1`, l'instance `QueryClient` de `@tanstack/react-query` v5 est injectée directement dans le contexte racine (`createRootRouteWithContext<{ queryClient: QueryClient }>()`). Les routes appellent `queryClient.ensureQueryData(...)` (alimenté par le client typé `openapi-fetch`) dès le survol d'un lien (`defaultPreload: 'intent'`, `defaultPreloadStaleTime: 0`), éliminant les cascades de chargement (*waterfalls*) entre changement de route et requêtes API [10].
-- **Élimination des erreurs d'hydratation sur `@xyflow/react` v12** : Dans Next.js App Router, un composant marqué `"use client"` est **quand même pré-rendu une première fois côté serveur sur Node.js** lors du chargement initial avant d'être hydraté dans le navigateur [11]. Comme `@xyflow/react` v12 dépend des dimensions réelles du viewport (`ResizeObserver`, `getBoundingClientRect`), ce pré-rendu serveur provoque des erreurs d'hydratation (`Text content does not match server-rendered HTML`) ou un clignotement de layout à moins d'encapsuler chaque canevas dans `next/dynamic(() => import(...), { ssr: false })` [11]. En SPA pure sur `Vite 6`, `@xyflow/react` v12 s'exécute directement dans le DOM navigateur sans wrapper `next/dynamic` ni double rendu [11].
-
-#### Streaming `Server-Sent Events (SSE < 500 ms)` et authentification vers `FastAPI`
-ORCIA impose une latence de diffusion SSE inférieure à `500 ms` (`NFR-2`) depuis `FastAPI` (`GET /api/v1/runs/{id}/events`) :
-- Lorsque les appels vers `FastAPI` transitent par les `rewrites` de `next.config.js` ou des Route Handlers Next.js, le proxy HTTP interne de Next.js bufferise ou compresse par défaut les réponses `text/event-stream`, retardant la livraison des événements SSE tant que le flux n'est pas fermé (`Issue vercel/next.js #45048`) [12].
-- Avec **`Vite 6` en développement** (proxy HTTP Node natif non bufferisé vers `http://localhost:8000`) et **`nginx:alpine` en production** (`proxy_buffering off; proxy_cache off; chunked_transfer_encoding off;` sur `/api/`), le navigateur consomme le flux SSE `FastAPI` en streaming direct tout en partageant la même origine pour les cookies `HttpOnly; Secure; SameSite=Lax` [12].
+#### The Next.js `output: 'export'` Trap for a Dynamic Cockpit
+A common hypothesis is keeping Next.js while enabling `output: 'export'` to produce a static bundle without a Node.js server. Official Next.js 15/16 docs confirm a deal-breaking limitation for ORCIA: `output: 'export'` generates a separate `.html` file per route and **requires all dynamic segments (`/runs/[id]`, `/workflows/[id]`) to be known at build time via `generateStaticParams`** [5]. Any direct navigation or refresh (`F5`) on a runtime-created UUIDv7 `run_id` returns a `404` unless the external web server is configured to rewrite routes to a fallback shell, bypassing Next.js's own model [5]. Conversely, `Vite 6 + TanStack Router v1` and `React Router v7 (ssr: false)` natively produce a single `index.html` capable of resolving any `/runs/$runId` at runtime on the client [6][8].
 
 ---
 
-### 3.3 Dimension D3 — Sécurité (CVE 2025–2026), Exploitation Docker/Kubernetes & Pérennité de l'Écosystème
+### 3.2 Dimension D2 — Typed Routing, `@tanstack/react-query` / `@xyflow/react` Integration & Real-Time SSE Streams
 
-#### Analyse comparative de la surface d'attaque (CVE Next.js 2025–2026 vs SPA statique)
-C'est sur le plan de la sécurité opérationnelle que l'écart est le plus critique. Maintenir un serveur `Next.js standalone` en production alors que toute la logique métier réside dans `FastAPI` expose inutilement l'infrastructure à des vulnérabilités serveur critiques :
-1. **`CVE-2025-29927` (`CVSS 9.1 Critique`, mars 2025)** : Une faille dans le serveur Next.js (`< 15.2.3`, `< 14.2.25`) permettait à un attaquant externe de contourner **intégralement** les contrôles d'authentification et d'autorisation du `middleware.ts` en envoyant simplement l'en-tête HTTP `x-middleware-subrequest` [13].
-2. **`CVE-2025-55182` (« React2Shell », `CVSS 10.0 Critique`, décembre 2025)** : Une vulnérabilité d'exécution de code à distance (RCE) sans authentification dans la désérialisation du protocole RSC Flight (`react-server-dom-*`) a touché tous les serveurs **Next.js `15.x` et `16.x` utilisant l'App Router**, **y compris les applications qui n'avaient défini aucune Server Action personnalisée**, dès lors que le serveur supportait les RSC [14].
-3. **Série continue d'avis de sécurité serveur en 2024–2026** : Outre `CVE-2024-34351` (`CVSS 7.5`, SSRF via en-tête `Host`), l'année 2026 a déjà vu la publication de `CVE-2026-23870` (DoS bloquant la boucle d'événements Node.js via des références récursives `$K` dans les Server Actions), `CVE-2026-64645` / `CVE-2026-64649` (SSRF sur la résolution d'images/réseau interne) et `CVE-2026-64642` (contournement de proxy en `standalone`) [15].
+#### 100% Compile-Time Typed URL State (`searchParams`)
+An orchestration cockpit like ORCIA (run filters by `scope_type`, time slice, active Blackboard inspection tab, selected DAG node, open HITL arbitration modal) stores much of its navigation state in the URL:
+- **`TanStack Router v1`** treats `searchParams` as a first-class schema-validated state store (`validateSearch` with Zod or Valibot): every `<Link search={...}>`, `navigate()`, or `useSearch()` call is checked by `tsc` at compile time, with structural JSON serialization and structural sharing to avoid unnecessary re-renders [7].
+- **`Next.js 15/16 App Router`** (even with `typedRoutes: true`) only types static paths and leaves `searchParams` as untyped `string | string[] | undefined`, forcing a third-party library like `nuqs` without compile-time validation inside `<Link>` components [7].
+- **`React Router v7`** generates types for path params (`params.id` via `.react-router/types`), but `useSearchParams()` still returns a raw, untyped `URLSearchParams` instance [7].
 
-À l'opposé, compiler `apps/web` avec `Vite 6` produit un répertoire `dist/` contenant uniquement des fichiers statiques immuables (`.html`, `.js`, `.css`) servis par `nginx:alpine` en lecture seule (`readOnlyRootFilesystem: true`) : **il n'existe aucun processus Node.js, aucun désérialiseur RSC Flight ni aucun Middleware JavaScript exécutable côté serveur** [15]. La sécurité d'authentification et d'autorisation (`RunAccessGuard`, `ScopeAccessGuard`) est concentrée en un point unique et audité : le backend `FastAPI` [15].
+#### `@tanstack/react-query` v5 + `openapi-fetch` Pairing and `@xyflow/react` v12 Canvas
+- **Router + Query Cache Unification**: In `TanStack Router v1`, the `QueryClient` instance from `@tanstack/react-query` v5 is injected directly into the root context (`createRootRouteWithContext<{ queryClient: QueryClient }>()`). Routes call `queryClient.ensureQueryData(...)` (backed by the typed `openapi-fetch` client) as soon as a user hovers a link (`defaultPreload: 'intent'`, `defaultPreloadStaleTime: 0`), eliminating loading *waterfalls* between route transitions and API requests [10].
+- **Eliminating Hydration Errors on `@xyflow/react` v12**: In Next.js App Router, a component marked `"use client"` is **still pre-rendered once on the server in Node.js** on initial load before being hydrated in the browser [11]. Because `@xyflow/react` v12 depends on actual viewport dimensions (`ResizeObserver`, `getBoundingClientRect`), this server pre-render causes hydration errors (`Text content does not match server-rendered HTML`) or layout flicker unless every canvas is wrapped in `next/dynamic(() => import(...), { ssr: false })` [11]. In a pure SPA on `Vite 6`, `@xyflow/react` v12 runs directly in the browser DOM with no `next/dynamic` wrapper or double render [11].
 
-#### Empreinte Docker / Kubernetes en auto-hébergement
-| Métrique d'exploitation K8s | `Next.js 15/16 standalone` (Node.js) | `Vite 6 SPA + nginx:alpine` | Gain opérationnel |
+#### `Server-Sent Events (SSE < 500 ms)` Streaming and Auth to `FastAPI`
+ORCIA requires SSE broadcast latency under `500 ms` (`NFR-2`) from `FastAPI` (`GET /api/v1/runs/{id}/events`):
+- When calls to `FastAPI` go through `next.config.js` `rewrites` or Next.js Route Handlers, Next.js's internal HTTP proxy buffers or compresses `text/event-stream` responses by default, delaying SSE event delivery until the stream closes (`Issue vercel/next.js #45048`) [12].
+- With **`Vite 6` in development** (unbuffered native Node HTTP proxy to `http://localhost:8000`) and **`nginx:alpine` in production** (`proxy_buffering off; proxy_cache off; chunked_transfer_encoding off;` on `/api/`), the browser consumes the `FastAPI` SSE stream directly while sharing the same origin for `HttpOnly; Secure; SameSite=Lax` cookies [12].
+
+---
+
+### 3.3 Dimension D3 — Security (2025–2026 CVEs), Docker/Kubernetes Operations & Ecosystem Longevity
+
+#### Comparative Attack Surface Analysis (2025–2026 Next.js CVEs vs Static SPA)
+Operational security is where the gap is most critical. Maintaining a `Next.js standalone` server in production when all business logic lives in `FastAPI` needlessly exposes infrastructure to critical server vulnerabilities:
+1. **`CVE-2025-29927` (`CVSS 9.1 Critical`, March 2025)**: A flaw in the Next.js server (`< 15.2.3`, `< 14.2.25`) allowed an external attacker to **completely** bypass authentication and authorization checks in `middleware.ts` simply by sending the `x-middleware-subrequest` HTTP header [13].
+2. **`CVE-2025-55182` ("React2Shell", `CVSS 10.0 Critical`, December 2025)**: An unauthenticated remote code execution (RCE) vulnerability in RSC Flight protocol deserialization (`react-server-dom-*`) affected all **Next.js `15.x` and `16.x` servers using App Router**, **including apps with zero custom Server Actions defined**, whenever the server supported RSC [14].
+3. **Ongoing series of server security advisories in 2024–2026**: Beyond `CVE-2024-34351` (`CVSS 7.5`, SSRF via `Host` header), 2026 has already seen `CVE-2026-23870` (DoS blocking the Node.js event loop via recursive `$K` references in Server Actions), `CVE-2026-64645` / `CVE-2026-64649` (SSRF on image/internal network resolution), and `CVE-2026-64642` (proxy bypass in `standalone`) [15].
+
+By contrast, building `apps/web` with `Vite 6` produces a `dist/` directory containing solely immutable static files (`.html`, `.js`, `.css`) served read-only by `nginx:alpine` (`readOnlyRootFilesystem: true`): **there is no Node.js process, no RSC Flight deserializer, and no server-side executable JavaScript Middleware** [15]. Authentication and authorization security (`RunAccessGuard`, `ScopeAccessGuard`) is concentrated in one audited point: the `FastAPI` backend [15].
+
+#### Self-Hosted Docker / Kubernetes Footprint
+| K8s Operational Metric | `Next.js 15/16 standalone` (Node.js) | `Vite 6 SPA + nginx:alpine` | Operational Gain |
 |---|---|---|---|
-| **Taille de l'image Docker** | `150 – 300 Mo` | **`20 – 50 Mo`** | **$\div 6$** [16] |
-| **RAM au repos par pod** | `60 – 120 Mo` | **`5 – 15 Mo`** | **$\div 8$** [16] |
-| **Limite mémoire K8s recommandée** | `256 – 512 Mo` (pics GC V8 sous charge) | **`30 – 50 Mo`** | **$\div 10$** [16] |
-| **Démarrage à froid du pod** | `500 ms – 2 000 ms` | **`< 50 ms`** | Instantané [16] |
-| **Mise à l'échelle horizontale (HPA)** | Requiert un `cacheHandler` Redis partagé + `cacheMaxMemorySize: 0` | **100 % sans état (stateless)** | Zéro couplage Redis [17] |
+| **Docker image size** | `150 – 300 MB` | **`20 – 50 MB`** | **$\div 6$** [16] |
+| **Idle RAM per pod** | `60 – 120 MB` | **`5 – 15 MB`** | **$\div 8$** [16] |
+| **Recommended K8s memory limit** | `256 – 512 MB` (V8 GC spikes under load) | **`30 – 50 MB`** | **$\div 10$** [16] |
+| **Pod cold start** | `500 ms – 2,000 ms` | **`< 50 ms`** | Instantaneous [16] |
+| **Horizontal scaling (HPA)** | Requires shared Redis `cacheHandler` + `cacheMaxMemorySize: 0` | **100% stateless** | Zero Redis coupling [17] |
 
-#### Dynamique de l'écosystème et réversibilité en 2026
-En octobre 2026, l'écosystème `@tanstack/react-router` / `@tanstack/react-start` totalise **12 à 16 millions de téléchargements npm hebdomadaires**, porté par la sortie en disponibilité générale (**GA**) de **TanStack Start `v1.0` le 13 octobre 2026** [18]. Surtout, l'adoption de `TanStack Router v1` offre une **réversibilité totale sans lock-in** : si un besoin futur exigeait du SSR ciblé sur certaines routes, l'activation de `@tanstack/react-start` s'effectue sur le même arbre de routes sans réécrire les composants ni les loaders [18].
-
----
-
-## 4. Enseignements Croisés Inter-Dimensions (Cross-Dimension Insights)
-
-1. **Le « paradoxe du mode Client-First » dans Next.js App Router (`D1 × D2 × D3`)** : Utiliser Next.js App Router avec `"use client"` partout cumule les inconvénients des deux mondes sans leurs avantages — on subit la passe SSR initiale qui casse `@xyflow/react` (`D2`) [11], le poids du graphe RSC en développement (`D1`) [4], et 100 % de la surface d'attaque CVE du protocole RSC Flight en production (`CVE-2025-55182`, `D3`) [14], alors même qu'aucune fonctionnalité serveur de Next.js n'est exploitée.
-2. **Convergence entre l'adoption de `DBOS` (`OQ-01`) et la SPA statique `Vite 6` (`D2 × D3`)** : En choisissant `DBOS Transact` sur PostgreSQL 18 (`OQ-01`), nous avons simplifié l'architecture backend autour de `FastAPI` + `PostgreSQL 18`. Remplacer en parallèle le serveur Node.js `Next.js standalone` (et son besoin de `cacheHandler` Redis en K8s [17]) par un conteneur statique `Vite 6 + nginx:alpine` élimine un runtime serveur complet de la plateforme.
-3. **Fenêtre d'opportunité idéale dans le calendrier du sprint (`D1 × D2 × Codebase ORCIA`)** : L'audit de `apps/web` lors de la validation d'architecture a montré que `@tanstack/react-query`, `@xyflow/react` et `openapi-fetch` ne sont **pas encore installés** (planifiés dans la **`Story 3.2a`**) et que `apps/web/src/app` ne compte que **75 lignes de code**. Basculer vers `Vite 6 + TanStack Router v1` au début de la `Story 3.2a` économise immédiatement l'écriture des wrappers `next/dynamic`, des directives `force-dynamic` et des contournements SSE.
+#### 2026 Ecosystem Momentum and Reversibility
+In October 2026, the `@tanstack/react-router` / `@tanstack/react-start` ecosystem totals **12 to 16 million weekly npm downloads**, buoyed by the General Availability (**GA**) release of **TanStack Start `v1.0` on October 13, 2026** [18]. Above all, adopting `TanStack Router v1` provides **complete lock-in-free reversibility**: if a future need ever demanded targeted SSR on certain routes, enabling `@tanstack/react-start` works on the exact same route tree without rewriting components or loaders [18].
 
 ---
 
-## 5. Arguments Contraires & Contre-Preuves (Red-Team / Contrary Evidence)
+## 4. Cross-Dimension Insights
 
-Pour garantir l'objectivité de la décision, nous avons instruit les trois meilleurs arguments en faveur du maintien de **Next.js (`Candidat A`)** ou du choix de **React Router v7 (`Candidat C`)** :
-
-1. **Contre-argument 1 — « Le recrutement et les habitudes sur Next.js sont plus répandus »** :
-   - *Réalité* : Next.js reste le framework React le plus connu du marché généraliste. Toutefois, dans `apps/web`, 95 % du travail quotidien des développeurs s'effectue dans des composants React 19 standard (`@orcia/ui`) et des hooks `@tanstack/react-query` v5. La surface propre à `TanStack Router v1` se limite aux fichiers de routes (`createFileRoute`) et apporte en échange une sécurité de typage sur les paramètres d'URL qui évite des classes entières de bugs d'état [7, 10].
-2. **Contre-argument 2 — « Que se passe-t-il si nous avons besoin d'un proxy d'authentification (BFF) ou de SSR plus tard ? »** :
-   - *Réalité* : Dans l'architecture ORCIA (`AD-1`, `AD-12`), `FastAPI` est déjà le point d'entrée unique d'authentification et de RBAC (`RunAccessGuard`, `ScopeAccessGuard`), servi sous le même domaine via l'Ingress / reverse-proxy Nginx (`/api/v1/*`). Si un rendu serveur devenait un jour nécessaire pour une page publique, `TanStack Start v1.0` (désormais GA depuis octobre 2026 [18]) s'active par simple ajout de plugin Vite sans changer de routeur.
-3. **Contre-argument 3 — « Pourquoi pas `React Router v7` (`Candidat C`) plutôt que `TanStack Router v1` ? »** :
-   - *Réalité* : `React Router v7` en mode `ssr: false` est un candidat solide (3,86/5) qui partage tous les bénéfices de `Vite 6` et du déploiement statique (`C2`, `C4`) [6, 15, 16]. Il perd cependant face à `TanStack Router v1` sur deux points décisifs pour ORCIA : l'absence de typage natif des `searchParams` d'URL [7] et une philosophie de chargement (`clientLoader` / `Form` action) pensée pour muter l'état via le routeur plutôt que via `@tanstack/react-query` v5 [6, 10].
+1. **The "Client-First Mode Paradox" in Next.js App Router (`D1 × D2 × D3`)**: Using Next.js App Router with `"use client"` everywhere accumulates the downsides of both worlds with none of the upsides — you suffer the initial SSR pass that breaks `@xyflow/react` (`D2`) [11], the RSC graph weight in dev (`D1`) [4], and 100% of the RSC Flight CVE attack surface in production (`CVE-2025-55182`, `D3`) [14], even though zero Next.js server features are used.
+2. **Convergence Between Adopting `DBOS` (`OQ-01`) and Static `Vite 6` SPA (`D2 × D3`)**: By choosing `DBOS Transact` on PostgreSQL 18 (`OQ-01`), we simplified the backend architecture around `FastAPI` + `PostgreSQL 18`. Simultaneously replacing the `Next.js standalone` Node.js server (and its K8s Redis `cacheHandler` requirement [17]) with a static `Vite 6 + nginx:alpine` container removes an entire server runtime from the platform.
+3. **Ideal Window of Opportunity in the Sprint Schedule (`D1 × D2 × ORCIA Codebase`)**: The `apps/web` audit during architecture validation showed that `@tanstack/react-query`, `@xyflow/react`, and `openapi-fetch` are **not yet installed** (planned in **`Story 3.2a`**) and `apps/web/src/app` has only **75 lines of code**. Switching to `Vite 6 + TanStack Router v1` at the start of `Story 3.2a` immediately saves writing `next/dynamic` wrappers, `force-dynamic` directives, and SSE workarounds.
 
 ---
 
-## 6. Recommandations Actionnables & Liaisons Aval
+## 5. Contrary Arguments & Counter-Evidence (Red-Team)
 
-### 6.1 Décision architecturale à répercuter dans `ARCHITECTURE-SPINE.md` (`AD-1`, `OQ-02`)
-1. **Clore `OQ-02` (`OQ-A2`)** dans `ARCHITECTURE-SPINE.md` et `architecture.md` en remplaçant `Next.js 16.4 (App Router)` par **`Vite 6.3 + TanStack Router 1.120` (SPA pure TypeScript 5.8 + React 19.1)** dans `apps/web`.
-2. **Maintenir strictement l'isolation de `packages/ui` (`@orcia/ui`)** : Aucun composant de `@orcia/ui` ne doit importer `@tanstack/react-router` ni `@orcia/api-client` ; les composants reçoivent toujours leurs callbacks de navigation et leurs labels `i18n` (`fr`/`en`) par props typées.
-3. **Mettre à jour la `Story 3.2a`** (`docs/planning-artifacts/epics.md` et `docs/implementation-artifacts/sprint-status.yaml`) :
-   - Remplacer `next` par `vite`, `@vitejs/plugin-react`, `@tanstack/react-router` et `@tanstack/router-plugin` dans `apps/web/package.json`.
-   - Convertir les 9 routes existantes de `apps/web/src/app/*/page.tsx` (`75 lignes`) en routes typées `apps/web/src/routes/*.tsx` avec `QueryClient` injecté dans `__root.tsx` + client `openapi-fetch` + écouteur SSE temps réel.
+To ensure decision objectivity, we examined the three strongest arguments in favor of keeping **Next.js (`Candidate A`)** or choosing **React Router v7 (`Candidate C`)**:
 
-### 6.2 Stratégie de Réversibilité (*Exit Hedge*)
-- Toutes les vues métiers et composants du Design System Direction C demeurent dans `packages/ui` (`@orcia/ui`, React 19 pur sans dépendance au routeur).
-- Toute la logique d'appel REST et SSE réside dans `packages/api-client` (`openapi-fetch`) et des hooks `@tanstack/react-query` v5 découplés du routeur.
-- Le code spécifique à `TanStack Router v1` reste ainsi confiné à la couche mince `apps/web/src/routes/` (`< 150 lignes`), garantissant un coût de sortie inférieur à 1 jour-homme vers `TanStack Start` (SSR) ou tout autre routeur React.
+1. **Counter-argument 1 — "Next.js hiring and familiarity are more widespread"**:
+   - *Reality*: Next.js remains the best-known React framework in the general market. However, in `apps/web`, 95% of developers' daily work takes place inside standard React 19 components (`@orcia/ui`) and `@tanstack/react-query` v5 hooks. The surface specific to `TanStack Router v1` is limited to route files (`createFileRoute`) and in return provides URL parameter type safety that prevents entire classes of state bugs [7, 10].
+2. **Counter-argument 2 — "What if we need an auth proxy (BFF) or SSR later?"**:
+   - *Reality*: In the ORCIA architecture (`AD-1`, `AD-12`), `FastAPI` is already the single entry point for auth and RBAC (`RunAccessGuard`, `ScopeAccessGuard`), served under the same domain via the Nginx Ingress / reverse proxy (`/api/v1/*`). If server rendering ever became necessary for a public page, `TanStack Start v1.0` (now GA as of October 2026 [18]) is enabled by simply adding a Vite plugin without changing routers.
+3. **Counter-argument 3 — "Why not `React Router v7` (`Candidate C`) instead of `TanStack Router v1`?"**:
+   - *Reality*: `React Router v7` in `ssr: false` mode is a solid candidate (3.86/5) sharing all the benefits of `Vite 6` and static deployment (`C2`, `C4`) [6, 15, 16]. However, it loses to `TanStack Router v1` on two decisive points for ORCIA: lack of native typing for URL `searchParams` [7] and a loading philosophy (`clientLoader` / `Form` action) designed to mutate state through the router rather than `@tanstack/react-query` v5 [6, 10].
 
 ---
 
-## 7. Questions Ouvertes Résiduelles
+## 6. Actionable Recommendations & Downstream Links
 
-Aucune question bloquante ne subsiste sur `OQ-02`. Les trois questions ouvertes de la revue d'architecture (`OQ-01 : DBOS`, `OQ-02 : Vite 6 + TanStack Router v1`, `OQ-03 : SeaweedFS`) sont désormais intégralement instruites.
+### 6.1 Architectural Decision to Propagate into `ARCHITECTURE-SPINE.md` (`AD-1`, `OQ-02`)
+1. **Close `OQ-02` (`OQ-A2`)** in `ARCHITECTURE-SPINE.md` and `architecture.md` by replacing `Next.js 16.4 (App Router)` with **`Vite 6.3 + TanStack Router 1.120` (pure SPA TypeScript 5.8 + React 19.1)** in `apps/web`.
+2. **Strictly maintain isolation of `packages/ui` (`@orcia/ui`)**: No component in `@orcia/ui` may import `@tanstack/react-router` or `@orcia/api-client`; components always receive their navigation callbacks and `i18n` labels (`fr`/`en`) via typed props.
+3. **Update `Story 3.2a`** (`docs/planning-artifacts/epics.md` and `docs/implementation-artifacts/sprint-status.yaml`):
+   - Replace `next` with `vite`, `@vitejs/plugin-react`, `@tanstack/react-router`, and `@tanstack/router-plugin` in `apps/web/package.json`.
+   - Convert the 9 existing routes in `apps/web/src/app/*/page.tsx` (`75 lines`) into typed routes `apps/web/src/routes/*.tsx` with `QueryClient` injected in `__root.tsx` + `openapi-fetch` client + real-time SSE listener.
+
+### 6.2 Reversibility Strategy (*Exit Hedge*)
+- All domain views and Direction C Design System components stay in `packages/ui` (`@orcia/ui`, pure React 19 with no router dependency).
+- All REST and SSE call logic lives in `packages/api-client` (`openapi-fetch`) and `@tanstack/react-query` v5 hooks decoupled from the router.
+- `TanStack Router v1`-specific code thus remains confined to the thin `apps/web/src/routes/` layer (`< 150 lines`), guaranteeing an exit cost under 1 person-day to `TanStack Start` (SSR) or any other React router.
 
 ---
 
-## 8. Annexe des Sources (`[1]` à `[18]`)
+## 7. Remaining Open Questions
 
-| Réf | Affirmation / Constat supporté | Source & Éditeur | Date pub | Consulté le | Confiance |
+No blocking questions remain on `OQ-02`. All three open questions from the architecture review (`OQ-01: DBOS`, `OQ-02: Vite 6 + TanStack Router v1`, `OQ-03: SeaweedFS`) are now fully resolved.
+
+---
+
+## 8. Source Appendix (`[1]` to `[18]`)
+
+| Ref | Supported Claim / Finding | Source & Publisher | Pub Date | Accessed | Confidence |
 |---|---|---|---|---|---|
-| [1] | Plane a migré son application B2B client-first (1 200+ fichiers, 20 000+ lignes) de Next.js vers Vite + React Router, réduisant le temps de rechargement local de 20–30 s à quelques millisecondes. | [Plane Engineering Blog — Why we migrated from Next.js to Vite](https://plane.so/blog/why-we-migrated-from-nextjs-to-vite) | 2025-05 | 2026-10-27 | Haute |
-| [2] | Inngest a migré son dashboard de Next.js App Router vers Vite + TanStack Router/Start après des temps de démarrage dev de 10–12 s et une forte friction RSC, réduisant de 83 % le temps de cycle local et l'empreinte RAM. | [Inngest Engineering Blog — Migrating off Next.js to TanStack](https://www.inngest.com/blog/migrating-off-nextjs-tanstack-start) | 2025-07 | 2026-10-27 | Haute |
-| [3] | Dans les benchmarks 2025–2026, Vite 6 démarre à froid en ~380 ms (contre ~640 ms pour Next.js Turbopack) sur des applications de 40–100 composants, avec une latence HMR plate de 60–140 ms sans graphe RSC en RAM. | [Better Stack Community — Vite vs Next.js Turbopack Benchmarks](https://betterstack.com/community/guides/scaling-nodejs/vite-vs-nextjs/) | 2025-09 | 2026-10-27 | Moyenne |
-| [4] | Les mises à jour HMR touchant des React Server Components ou des layouts racines dans Next.js 15/16 montent à ~450 ms et maintiennent un graphe incrémental Rust persistant plus gourmand en RAM que Vite 6. | [Vercel Next.js Documentation — Turbopack Architecture & Memory](https://nextjs.org/docs/app/api-reference/turbopack) | 2025-06 | 2026-10-27 | Haute |
-| [5] | Le mode Static Export de Next.js 15/16 (`output: 'export'`) génère un fichier `.html` distinct par route et exige que tous les paramètres dynamiques (`[id]`) soient énumérés au build via `generateStaticParams` (retournant 404 sur les UUID créés au runtime sans réécriture externe). | [Next.js Official Docs — Static Exports (`output: 'export'`)](https://nextjs.org/docs/app/building-your-application/deploying/static-exports) | 2025-10 | 2026-10-27 | Haute |
-| [6] | React Router v7 en mode SPA (`ssr: false` sur Vite 6) pré-rend uniquement la coquille racine dans un `index.html` unique et supporte nativement les routes dynamiques au runtime (`/runs/:id`) via `clientLoader`. | [React Router v7 Official Docs — SPA Mode (`ssr: false`)](https://reactrouter.com/how-to/spa) | 2025-03 | 2026-10-27 | Haute |
-| [7] | TanStack Router v1 traite les `searchParams` d'URL comme un magasin d'état typé à la compilation (`validateSearch` avec Zod/Valibot) et fait échouer `tsc` sur tout `<Link>` ou `navigate()` invalide, là où Next.js App Router et React Router v7 laissent les query strings non typées par défaut. | [TanStack Router v1 Docs — Feature Comparison & Search Params](https://tanstack.com/router/latest/docs/framework/react/comparison) | 2025-08 | 2026-10-27 | Haute |
-| [8] | Vite 6 + `@tanstack/router-plugin/vite` (`autoCodeSplitting: true`) découpe automatiquement les routes et loaders au build en 12–18 s pour un poids cœur de ~30 Ko gzippé (~88 Ko minifié). | [TanStack Router v1 Docs — Automatic Code Splitting](https://tanstack.com/router/latest/docs/framework/react/guide/code-splitting) | 2025-04 | 2026-10-27 | Haute |
-| [9] | L'utilisation de Next.js App Router face à un backend Python FastAPI séparé oblige à désactiver manuellement les 4 couches de cache serveur (`dynamic = 'force-dynamic'`) sur les vues dynamiques B2B. | [Next.js Official Docs — Caching & Revalidating in App Router](https://nextjs.org/docs/app/building-your-application/caching) | 2025-06 | 2026-10-27 | Haute |
-| [10] | TanStack Router v1 injecte `QueryClient` dans le contexte du routeur (`ensureQueryData` dans `loader` avec `defaultPreloadStaleTime: 0`), unifiant le préchargement au survol (`<Link preload="intent">`) et le cache `@tanstack/react-query` v5 + `openapi-fetch`. | [TanStack Router v1 Docs — External Data Loading with TanStack Query](https://tanstack.com/router/latest/docs/framework/react/guide/external-data-loading) | 2025-02 | 2026-10-27 | Haute |
-| [11] | Dans Next.js App Router, les composants marqués `'use client'` subissent malgré tout une passe SSR initiale sur Node.js, provoquant des erreurs d'hydratation sur les canevas DOM comme `@xyflow/react` v12 sauf encapsulation dans `next/dynamic(..., { ssr: false })`. | [React Flow (@xyflow/react) Official Docs — Server-Side Rendering & Troubleshooting](https://reactflow.dev/learn/troubleshooting/common-errors) | 2025-01 | 2026-10-27 | Haute |
-| [12] | Le proxying de flux Server-Sent Events (`text/event-stream`) depuis FastAPI via les `rewrites` de `next.config.js` souffre de problèmes documentés de buffering des réponses (`Issue Next.js #45048`), contrairement au proxy Vite en dev et Nginx (`proxy_buffering off`) en production. | [GitHub vercel/next.js Issue #45048 — Rewrites buffer Server-Sent Events (SSE)](https://github.com/vercel/next.js/issues/45048) | 2025-02 | 2026-10-27 | Haute |
-| [13] | `CVE-2025-29927` (`CVSS 9.1 Critique`, mars 2025) permet de contourner intégralement l'authentification et les contrôles de sécurité du Middleware Next.js (`< 15.2.3`) via l'en-tête interne `x-middleware-subrequest`. | [GitHub Security Advisory GHSA-f82v-jwr5-mffw / NVD CVE-2025-29927](https://github.com/vercel/next.js/security/advisories/GHSA-f82v-jwr5-mffw) | 2025-03 | 2026-10-27 | Haute |
-| [14] | `CVE-2025-55182` (« React2Shell », `CVSS 10.0 Critique`, décembre 2025) est une exécution de code à distance (RCE) sans authentification dans la désérialisation RSC Flight impactant les serveurs Next.js 15.x et 16.x App Router même lorsqu'aucune Server Action personnalisée n'est définie. | [Next.js Security Advisory — CVE-2025-55182 & CVE-2025-66478 RSC RCE](https://nextjs.org/blog/security-nextjs-server-components-actions) | 2025-12 | 2026-10-27 | Haute |
-| [15] | Entre mai 2024 et juillet 2026, le serveur Next.js a nécessité des correctifs de sécurité récurrents (`CVE-2024-34351` SSRF, `CVE-2026-23870` DoS Node.js, `CVE-2026-64645/64649` SSRF, `CVE-2026-64642` bypass proxy), alors qu'un bundle SPA statique Vite servi par `nginx:alpine` élimine 100 % de la surface d'attaque Node.js/RSC/Middleware. | [GitHub Security Advisories — vercel/next.js Advisory Database](https://github.com/vercel/next.js/security/advisories) | 2026-07 | 2026-10-27 | Haute |
-| [16] | En production Docker/Kubernetes, une image SPA statique Vite + `nginx:alpine` pèse 20–50 Mo sur disque et consomme 5–15 Mo de RAM au repos (limite pod 30–50 Mo), contre 150–300 Mo sur disque et 60–120 Mo de RAM au repos (limite pod 256–512 Mo) pour Next.js standalone. | [Docker Official Library & Next.js Self-Hosting Deployment Docs](https://nextjs.org/docs/app/building-your-application/deploying) | 2025-06 | 2026-10-27 | Haute |
-| [17] | L'auto-hébergement horizontal de Next.js 15/16 sur plusieurs réplicas Kubernetes hors Vercel impose des adaptateurs Redis personnalisés (`cacheHandler` / `cacheHandlers`) et `cacheMaxMemorySize: 0` pour éviter la désynchronisation des caches LRU locaux, tandis qu'un conteneur SPA Vite + Nginx est 100 % sans état. | [Next.js Official Docs — Configuring Custom Cache Handler for Self-Hosting](https://nextjs.org/docs/app/api-reference/config/next-config-js/incrementalCacheHandlerPath) | 2026-05 | 2026-10-27 | Haute |
-| [18] | En octobre 2026, `@tanstack/react-router` et `@tanstack/react-start` atteignent 12–16M+ téléchargements hebdomadaires npm avec la sortie en disponibilité générale (GA) de TanStack Start v1.0 le 13 octobre 2026, offrant une réversibilité sans lock-in entre SPA pure et SSR optionnel. | [TanStack Official Blog — TanStack Start v1.0 General Availability](https://tanstack.com/blog) | 2026-10 | 2026-10-27 | Haute |
+| [1] | Plane migrated its client-first B2B app (1,200+ files, 20,000+ lines) from Next.js to Vite + React Router, cutting local reload times from 20–30 s to a few milliseconds. | [Plane Engineering Blog — Why we migrated from Next.js to Vite](https://plane.so/blog/why-we-migrated-from-nextjs-to-vite) | 2025-05 | 2026-10-27 | High |
+| [2] | Inngest migrated its dashboard from Next.js App Router to Vite + TanStack Router/Start after 10–12 s dev startups and heavy RSC friction, cutting local cycle time and RAM footprint by 83%. | [Inngest Engineering Blog — Migrating off Next.js to TanStack](https://www.inngest.com/blog/migrating-off-nextjs-tanstack-start) | 2025-07 | 2026-10-27 | High |
+| [3] | In 2025–2026 benchmarks, Vite 6 cold-starts in ~380 ms (vs ~640 ms for Next.js Turbopack) on 40–100 component apps, with flat 60–140 ms HMR latency and no RSC graph in RAM. | [Better Stack Community — Vite vs Next.js Turbopack Benchmarks](https://betterstack.com/community/guides/scaling-nodejs/vite-vs-nextjs/) | 2025-09 | 2026-10-27 | Medium |
+| [4] | HMR updates touching React Server Components or root layouts in Next.js 15/16 climb to ~450 ms and maintain a persistent Rust incremental graph that consumes more RAM than Vite 6. | [Vercel Next.js Documentation — Turbopack Architecture & Memory](https://nextjs.org/docs/app/api-reference/turbopack) | 2025-06 | 2026-10-27 | High |
+| [5] | Next.js 15/16 Static Export mode (`output: 'export'`) generates a separate `.html` file per route and requires all dynamic parameters (`[id]`) to be enumerated at build time via `generateStaticParams` (returning 404 on runtime-created UUIDs without external rewriting). | [Next.js Official Docs — Static Exports (`output: 'export'`)](https://nextjs.org/docs/app/building-your-application/deploying/static-exports) | 2025-10 | 2026-10-27 | High |
+| [6] | React Router v7 in SPA mode (`ssr: false` on Vite 6) pre-renders only the root shell into a single `index.html` and natively supports runtime dynamic routes (`/runs/:id`) via `clientLoader`. | [React Router v7 Official Docs — SPA Mode (`ssr: false`)](https://reactrouter.com/how-to/spa) | 2025-03 | 2026-10-27 | High |
+| [7] | TanStack Router v1 treats URL `searchParams` as a compile-time typed state store (`validateSearch` with Zod/Valibot) and fails `tsc` on any invalid `<Link>` or `navigate()`, whereas Next.js App Router and React Router v7 leave query strings untyped by default. | [TanStack Router v1 Docs — Feature Comparison & Search Params](https://tanstack.com/router/latest/docs/framework/react/comparison) | 2025-08 | 2026-10-27 | High |
+| [8] | Vite 6 + `@tanstack/router-plugin/vite` (`autoCodeSplitting: true`) automatically splits routes and loaders at build time in 12–18 s for a core footprint of ~30 KB gzipped (~88 KB minified). | [TanStack Router v1 Docs — Automatic Code Splitting](https://tanstack.com/router/latest/docs/framework/react/guide/code-splitting) | 2025-04 | 2026-10-27 | High |
+| [9] | Using Next.js App Router in front of a separate Python FastAPI backend forces manually disabling all 4 server cache layers (`dynamic = 'force-dynamic'`) on dynamic B2B views. | [Next.js Official Docs — Caching & Revalidating in App Router](https://nextjs.org/docs/app/building-your-application/caching) | 2025-06 | 2026-10-27 | High |
+| [10] | TanStack Router v1 injects `QueryClient` into router context (`ensureQueryData` in `loader` with `defaultPreloadStaleTime: 0`), unifying hover preloading (`<Link preload="intent">`) and the `@tanstack/react-query` v5 + `openapi-fetch` cache. | [TanStack Router v1 Docs — External Data Loading with TanStack Query](https://tanstack.com/router/latest/docs/framework/react/guide/external-data-loading) | 2025-02 | 2026-10-27 | High |
+| [11] | In Next.js App Router, components marked `'use client'` still undergo an initial SSR pass on Node.js, causing hydration errors on DOM canvases like `@xyflow/react` v12 unless wrapped in `next/dynamic(..., { ssr: false })`. | [React Flow (@xyflow/react) Official Docs — Server-Side Rendering & Troubleshooting](https://reactflow.dev/learn/troubleshooting/common-errors) | 2025-01 | 2026-10-27 | High |
+| [12] | Proxying Server-Sent Events (`text/event-stream`) streams from FastAPI via `next.config.js` `rewrites` suffers from documented response buffering issues (`Next.js Issue #45048`), unlike the Vite proxy in dev and Nginx (`proxy_buffering off`) in production. | [GitHub vercel/next.js Issue #45048 — Rewrites buffer Server-Sent Events (SSE)](https://github.com/vercel/next.js/issues/45048) | 2025-02 | 2026-10-27 | High |
+| [13] | `CVE-2025-29927` (`CVSS 9.1 Critical`, March 2025) enables completely bypassing Next.js Middleware authentication and security checks (`< 15.2.3`) via the internal `x-middleware-subrequest` header. | [GitHub Security Advisory GHSA-f82v-jwr5-mffw / NVD CVE-2025-29927](https://github.com/vercel/next.js/security/advisories/GHSA-f82v-jwr5-mffw) | 2025-03 | 2026-10-27 | High |
+| [14] | `CVE-2025-55182` ("React2Shell", `CVSS 10.0 Critical`, December 2025) is an unauthenticated remote code execution (RCE) vulnerability in RSC Flight deserialization affecting Next.js 15.x and 16.x App Router servers even when no custom Server Action is defined. | [Next.js Security Advisory — CVE-2025-55182 & CVE-2025-66478 RSC RCE](https://nextjs.org/blog/security-nextjs-server-components-actions) | 2025-12 | 2026-10-27 | High |
+| [15] | Between May 2024 and July 2026, the Next.js server required recurring security patches (`CVE-2024-34351` SSRF, `CVE-2026-23870` Node.js DoS, `CVE-2026-64645/64649` SSRF, `CVE-2026-64642` proxy bypass), whereas a static Vite SPA bundle served by `nginx:alpine` eliminates 100% of the Node.js/RSC/Middleware attack surface. | [GitHub Security Advisories — vercel/next.js Advisory Database](https://github.com/vercel/next.js/security/advisories) | 2026-07 | 2026-10-27 | High |
+| [16] | In Docker/Kubernetes production, a static Vite SPA + `nginx:alpine` image weighs 20–50 MB on disk and consumes 5–15 MB idle RAM (30–50 MB pod limit), vs 150–300 MB on disk and 60–120 MB idle RAM (256–512 MB pod limit) for Next.js standalone. | [Docker Official Library & Next.js Self-Hosting Deployment Docs](https://nextjs.org/docs/app/building-your-application/deploying) | 2025-06 | 2026-10-27 | High |
+| [17] | Horizontal self-hosting of Next.js 15/16 across multiple Kubernetes replicas outside Vercel requires custom Redis adapters (`cacheHandler` / `cacheHandlers`) and `cacheMaxMemorySize: 0` to prevent local LRU cache desync, while a Vite + Nginx SPA container is 100% stateless. | [Next.js Official Docs — Configuring Custom Cache Handler for Self-Hosting](https://nextjs.org/docs/app/api-reference/config/next-config-js/incrementalCacheHandlerPath) | 2026-05 | 2026-10-27 | High |
+| [18] | In October 2026, `@tanstack/react-router` and `@tanstack/react-start` reach 12–16M+ weekly npm downloads with TanStack Start v1.0 General Availability (GA) on October 13, 2026, offering lock-in-free reversibility between pure SPA and optional SSR. | [TanStack Official Blog — TanStack Start v1.0 General Availability](https://tanstack.com/blog) | 2026-10 | 2026-10-27 | High |
 
 ---
 
-## 9. Carte d'Obsolescence (Staleness Map — générée via `recon_kit.py staleness`)
+## 9. Staleness Map (Generated via `recon_kit.py staleness`)
 
-Fenêtres de fraîcheur appliquées (`today = 2026-10-27`) : `version_compat = 6 mois`, `ecosystem_signal = 6 mois`, `perf_scale = 12 mois`, `architecture_pattern = 24 mois`.
-- **Prochaine date de revérification au plus tôt (`earliest_recheck`)** : `2025-09-01` (9 affirmations historiques ou de benchmarks datant de début/mi-2025 ont dépassé leur fenêtre glissante de 6 ou 12 mois au `2026-10-27`, mais leurs conclusions architecturales sont corroborées par les sources de mai à octobre 2026).
+Applied freshness windows (`today = 2026-10-27`): `version_compat = 6 months`, `ecosystem_signal = 6 months`, `perf_scale = 12 months`, `architecture_pattern = 24 months`.
+- **Earliest recheck date (`earliest_recheck`)**: `2025-09-01` (9 historical or benchmark claims from early/mid-2025 have exceeded their rolling 6- or 12-month window as of `2026-10-27`, but their architectural conclusions are corroborated by May–October 2026 sources).
 
-| Réf | Classe | Date pub | Fenêtre | Date de revérification | Statut au `2026-10-27` |
+| Ref | Class | Pub Date | Window | Recheck Date | Status as of `2026-10-27` |
 |---|---|---|---|---|---|
-| `1` | `perf_scale` | `2025-05` | 12 mois | `2026-05-01` | À rafraîchir si nouveaux benchmarks |
-| `2` | `perf_scale` | `2025-07` | 12 mois | `2026-07-01` | À rafraîchir si nouveaux benchmarks |
-| `3` | `perf_scale` | `2025-09` | 12 mois | `2026-09-01` | À rafraîchir si nouveaux benchmarks |
-| `4` | `perf_scale` | `2025-06` | 12 mois | `2026-06-01` | À rafraîchir si nouveaux benchmarks |
-| `5` | `architecture_pattern` | `2025-10` | 24 mois | `2027-10-01` | Valide |
-| `6` | `architecture_pattern` | `2025-03` | 24 mois | `2027-03-01` | Valide |
-| `7` | `architecture_pattern` | `2025-08` | 24 mois | `2027-08-01` | Valide |
-| `8` | `perf_scale` | `2025-04` | 12 mois | `2026-04-01` | À rafraîchir si nouveaux benchmarks |
-| `9` | `architecture_pattern` | `2025-06` | 24 mois | `2027-06-01` | Valide |
-| `10` | `architecture_pattern` | `2025-02` | 24 mois | `2027-02-01` | Valide |
-| `11` | `architecture_pattern` | `2025-01` | 24 mois | `2027-01-01` | Valide |
-| `12` | `perf_scale` | `2025-02` | 12 mois | `2026-02-01` | À rafraîchir si nouveaux benchmarks |
-| `13` | `version_compat` | `2025-03` | 6 mois | `2025-09-01` | Fait historique CVE-2025-29927 |
-| `14` | `version_compat` | `2025-12` | 6 mois | `2026-06-01` | Fait historique CVE-2025-55182 |
-| `15` | `version_compat` | `2026-07` | 6 mois | `2027-01-01` | Valide |
-| `16` | `perf_scale` | `2025-06` | 12 mois | `2026-06-01` | À rafraîchir si nouveaux benchmarks |
-| `17` | `architecture_pattern` | `2026-05` | 24 mois | `2028-05-01` | Valide |
-| `18` | `ecosystem_signal` | `2026-10` | 6 mois | `2027-04-01` | Valide |
+| `1` | `perf_scale` | `2025-05` | 12 months | `2026-05-01` | Refresh if new benchmarks emerge |
+| `2` | `perf_scale` | `2025-07` | 12 months | `2026-07-01` | Refresh if new benchmarks emerge |
+| `3` | `perf_scale` | `2025-09` | 12 months | `2026-09-01` | Refresh if new benchmarks emerge |
+| `4` | `perf_scale` | `2025-06` | 12 months | `2026-06-01` | Refresh if new benchmarks emerge |
+| `5` | `architecture_pattern` | `2025-10` | 24 months | `2027-10-01` | Valid |
+| `6` | `architecture_pattern` | `2025-03` | 24 months | `2027-03-01` | Valid |
+| `7` | `architecture_pattern` | `2025-08` | 24 months | `2027-08-01` | Valid |
+| `8` | `perf_scale` | `2025-04` | 12 months | `2026-04-01` | Refresh if new benchmarks emerge |
+| `9` | `architecture_pattern` | `2025-06` | 24 months | `2027-06-01` | Valid |
+| `10` | `architecture_pattern` | `2025-02` | 24 months | `2027-02-01` | Valid |
+| `11` | `architecture_pattern` | `2025-01` | 24 months | `2027-01-01` | Valid |
+| `12` | `perf_scale` | `2025-02` | 12 months | `2026-02-01` | Refresh if new benchmarks emerge |
+| `13` | `version_compat` | `2025-03` | 6 months | `2025-09-01` | Historical fact CVE-2025-29927 |
+| `14` | `version_compat` | `2025-12` | 6 months | `2026-06-01` | Historical fact CVE-2025-55182 |
+| `15` | `version_compat` | `2026-07` | 6 months | `2027-01-01` | Valid |
+| `16` | `perf_scale` | `2025-06` | 12 months | `2026-06-01` | Refresh if new benchmarks emerge |
+| `17` | `architecture_pattern` | `2026-05` | 24 months | `2028-05-01` | Valid |
+| `18` | `ecosystem_signal` | `2026-10` | 6 months | `2027-04-01` | Valid |
