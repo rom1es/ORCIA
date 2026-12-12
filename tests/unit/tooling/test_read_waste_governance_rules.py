@@ -56,16 +56,18 @@ def test_build_workflows_enforce_exec_zero_source_read_edit_batching_and_paginat
     facts_text = "\n".join(str(x) for x in wf["persistent_facts"])
     assert "R-READ-05" in facts_text
     assert "<leaf-stem>-plan.md" in facts_text
-    assert "R-EDIT-01" in facts_text
-    assert "edit_file(Edits=[...])" in facts_text
-    assert "StartLine = prev_EndLine + 1" in facts_text
-    assert "scripts/agent_search.py" in facts_text
-    assert "gate_verdict.json" in facts_text
+
+    agents_md = (REPO_ROOT / "AGENTS.md").read_text(encoding="utf-8")
+    assert "StartLine=prev_EndLine+1" in agents_md
+    assert "scripts/agent_search.py" in agents_md
+    assert "gate_verdict.json" in agents_md
+    assert "edit_file(Edits=[...])" in agents_md
 
     handoff = str(wf["implementation_handoff"])
     assert "scout_pack-<story_id>.md" in handoff
     assert "R-READ-07" in handoff
     assert "R-READ-08" in handoff
+    assert "R-EDIT-01" in handoff
     assert "edit_file(Edits=[...])" in handoff
     assert "skip confirmatory `read_file`" in handoff
 
