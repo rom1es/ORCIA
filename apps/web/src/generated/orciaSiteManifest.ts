@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 334,
+    "techLeadReportsCount": 335,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -584,6 +584,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-12-story-7-gemini-v1-endpoint-tech-lead-report.md",
       "domain": "AI Models Hub — Gemini /v1 Endpoint Support (bugfix)",
       "summary": "Support Gemini /v1 endpoint across model discovery, 1024-dim embeddings, connection probes, and AI Models Hub Mode B toggle state without /v1/v1beta duplication."
+    },
+    {
+      "date": "2026-12-12",
+      "phaseOrStory": "10",
+      "reportFile": "2026-12-12-story-10-hybrid-agentic-simplifications-always-on-tooling-400l-alignment-tech-lead-report.md",
+      "domain": "Governance & Tooling (chore)",
+      "summary": "Expose scripts/scout_pack.py and scripts/agent_check.py close-story concisely in AGENTS.md (keeping <= 4,096 B if clean, else raising max_agents_bytes to 5120 in eng-guardrails.toml and guardrails_co…"
     },
     {
       "date": "2026-12-11",

@@ -256,21 +256,18 @@ def _load_config_utils() -> Any:
 
 
 def _resolve_skill(skill: str, *, check: bool = False) -> dict[str, object]:
-    config_utils = _load_config_utils()
-    skill_dir = (REPO_ROOT / ".agents" / "skills" / skill).resolve()
-    parsed = (
-        config_utils.check_customization((REPO_ROOT,), skill_dir)
-        if check
-        else config_utils.load_customization_for_roots((REPO_ROOT,), skill_dir)
-    )
+    cfg = _load_config_utils()
+    sdir = (REPO_ROOT / ".agents" / "skills" / skill).resolve()
+    fn = cfg.check_customization if check else cfg.load_customization_for_roots
+    parsed = fn((REPO_ROOT,), sdir)
     assert isinstance(parsed, dict)
     return {str(k): v for k, v in parsed.items()}
 
 
-@pytest.mark.parametrize(
-    "skill",
-    ["bmad-build", "bmad-build-auto", "bmad-code-review", "bmad-review"],
-)
+_CHECKED_SKILLS = ("bmad-build", "bmad-build-auto", "bmad-code-review", "bmad-review")
+
+
+@pytest.mark.parametrize("skill", _CHECKED_SKILLS)
 def test_bmad_custom_overrides_pass_schema_check(skill: str) -> None:
     report = _resolve_skill(skill, check=True)
     assert report["ok"] is True
@@ -283,8 +280,9 @@ def test_bmad_custom_persistent_facts_explicitly_supersede_upstream_defaults(ski
     merged = _resolve_skill(skill)
     wf = merged["workflow"]
     assert isinstance(wf, dict)
-    facts_text = "\n".join(wf["persistent_facts"])
-
+    facts = [str(x) for x in wf["persistent_facts"]]
+    assert len(facts) == len(set(facts))
+    facts_text = "\n".join(facts)
     assert "SUPERSEDES" in facts_text
     assert 'Model="flash"' in facts_text
     assert 'Model="pro"' in facts_text
@@ -297,32 +295,36 @@ def test_bmad_custom_persistent_facts_explicitly_supersede_upstream_defaults(ski
         assert any(lens["id"] == "arch-orcia" for lens in wf["thorough_lenses"])
         assert "agent_check.py close-story" in wf["on_complete"]
         assert "> .agent_check/token_report.json" not in wf["on_complete"]
+        for tok in ("Hybrid", "<= 12", "bmad-dev-worker", "thorough", "Tier-1", "epic closure"):
+            assert tok in facts_text
 
 
 def test_rules_toml_deduplication_and_non_code_skill_scoping() -> None:
-    rules_raw = (REPO_ROOT / "_bmad" / "custom" / "rules.toml").read_text(encoding="utf-8")
-    rules_data = tomllib.loads(rules_raw)
-    rule_ids = [r["id"] for r in rules_data["rules"]]
-    assert "orcia-q08-checkpoint1-rotation" not in rule_ids
+    custom_dir = REPO_ROOT / "_bmad" / "custom"
+    rules_data = tomllib.loads((custom_dir / "rules.toml").read_text(encoding="utf-8"))
+    assert "orcia-q08-checkpoint1-rotation" not in [r["id"] for r in rules_data["rules"]]
+
+    code_rev_raw = (custom_dir / "bmad-code-review.toml").read_text(encoding="utf-8")
+    code_rev = tomllib.loads(code_rev_raw)["workflow"]
+    assert "persistent_facts" not in code_rev
+    assert "quick_lenses" not in code_rev
+    assert [lens["id"] for lens in code_rev["thorough_lenses"]] == ["intent-alignment"]
+    for fname in ("bmad-build.toml", "bmad-build-auto.toml"):
+        raw_txt = (custom_dir / fname).read_text(encoding="utf-8")
+        assert "Tiered Reviewer Model Routing" not in raw_txt
+        assert "R-READ-05" not in raw_txt
 
     build_wf = _resolve_skill("bmad-build")["workflow"]
     assert isinstance(build_wf, dict)
-    q08_hits = [
-        item
-        for item in [*build_wf["persistent_facts"], *build_wf["activation_steps_append"]]
-        if "Approve and stop" in item
-    ]
-    assert len(q08_hits) == 1
+    q08_items = [*build_wf["persistent_facts"], *build_wf["activation_steps_append"]]
+    assert sum("Approve and stop" in item for item in q08_items) == 1
 
-    excluded_non_code = (
-        "bmad-brainstorming",
-        "bmad-party-mode",
-        "bmad-forge-idea",
+    excluded = ("bmad-brainstorming", "bmad-party-mode", "bmad-forge-idea") + (
         "bmad-ingest",
         "bmad-shard-pro",
         "bmad-advanced-elicitation",
     )
-    for skill in excluded_non_code:
+    for skill in excluded:
         for rule in rules_data["rules"]:
             raw_match = rule["match"]
             patterns = [raw_match] if isinstance(raw_match, str) else list(raw_match)
@@ -378,11 +380,7 @@ def test_bmad_review_lenses_enforce_blind_json_and_diff_scoped_guardrails(skill:
     lenses = {
         lens["id"]: lens["instruction"] for lens in [*wf["quick_lenses"], *wf["thorough_lenses"]]
     }
-    guardrails = (
-        "agent_check.py static",
-        "pytest",
-        "ruff",
-        "mypy",
+    guardrails = ("agent_check.py static", "pytest", "ruff", "mypy") + (
         "unmodified governance",
         "re-read diff-visible",
     )

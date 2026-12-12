@@ -9,7 +9,7 @@
     "start": "node scripts/run-next.mjs start",
     "lint": "node scripts/check-feature-boundaries.mjs",
     "typecheck": "tsc --noEmit",
-    "test": "vitest run",
+    "test": "DEBUG_PRINT_LIMIT=1000 vitest run",
     "test:e2e": "playwright test"
   },
   "dependencies": {

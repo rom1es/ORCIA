@@ -218,16 +218,16 @@ def test_zero_uncalled_assistant_routes_and_mcp_ask_exposure(
 
 
 def test_epic_26_harness_files_under_300_lines_and_single_prompt_builder() -> None:
-    """Confirm all Epic 26 harness modules <= 300 L and single canonical prompt builder."""
+    """Confirm all Epic 26 harness modules <= 400 L (R-CORE-11) and single prompt builder."""
     idx = get_repo_source_index(REPO_ROOT)
     harness_files = collect_epic_26_harness_files(REPO_ROOT)
     assert len(harness_files) >= 50
     oversized: list[str] = []
     for p in harness_files:
         line_count = len(idx.read_text(p).splitlines())
-        if line_count > 300:
+        if line_count > 400:
             oversized.append(f"{p.relative_to(REPO_ROOT)} ({line_count} L)")
-    assert oversized == [], f"Epic 26 harness files > 300 L: {oversized}"
+    assert oversized == [], f"Epic 26 harness files > 400 L: {oversized}"
 
     layer1_holders: list[str] = []
     raw_marker_holders: list[str] = []

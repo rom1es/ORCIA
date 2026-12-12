@@ -71,7 +71,7 @@ def test_in_memory_thread_lock_only_in_fakes_and_redis_lock_wired() -> None:
 
 
 def test_zero_runtime_ddl_and_zero_ephemeral_httpx_clients_and_file_size_cap() -> None:
-    """Verify H-32: zero runtime DDL, zero ephemeral httpx.AsyncClient(), and <= 300 L cap."""
+    """Verify H-32: zero runtime DDL, zero ephemeral httpx.AsyncClient(), <= 400 L (R-CORE-11)."""
     checked_paths = (
         "packages/orcia-core/src/orcia_core/orchestration/llm_endpoint_resolver.py",
         "packages/orcia-core/src/orcia_core/orchestration/_internal/sql_ai_model_queries.py",
@@ -103,7 +103,7 @@ def test_zero_runtime_ddl_and_zero_ephemeral_httpx_clients_and_file_size_cap() -
         p = REPO_ROOT / rel
         assert p.exists(), f"Missing expected Story 26.4a file: {rel}"
         lines = p.read_text(encoding="utf-8").splitlines()
-        assert len(lines) <= 300, f"{rel} has {len(lines)} lines (> 300 L limit)"
+        assert len(lines) <= 400, f"{rel} has {len(lines)} lines (> 400 L limit)"
 
     runtime_no_ddl_paths = (
         "packages/orcia-core/src/orcia_core/orchestration/llm_endpoint_resolver.py",

@@ -4,14 +4,16 @@ from __future__ import annotations
 
 import contextlib
 import importlib
+import importlib.util
 import io
+import json
 import re
 import tomllib
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass
 from functools import cache
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 import pytest
 
@@ -255,6 +257,20 @@ def test_cli_drift_scanner_fails_closed_on_unknown_flag_or_subcommand() -> None:
     assert len(bad_sub_errors) == 1 and "bogus-stage" in bad_sub_errors[0]
 
 
+@cache
+def _resolve_workflow(skill: str) -> dict[str, Any]:
+    config_utils_path = REPO_ROOT / "_bmad" / "scripts" / "config_utils.py"
+    spec = importlib.util.spec_from_file_location("bmad_cli_drift_cfg", config_utils_path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    parsed = module.load_customization_for_roots(
+        (REPO_ROOT,), (REPO_ROOT / ".agents" / "skills" / skill).resolve()
+    )
+    assert isinstance(parsed, dict) and isinstance(parsed["workflow"], dict)
+    return cast(dict[str, Any], parsed["workflow"])
+
+
 @pytest.mark.story("ORC-03")
 def test_orc03_wave_b_contracts_in_bmad_tomls_and_ssot() -> None:
     rules_text = (BMAD_CUSTOM_DIR / "rules.toml").read_text(encoding="utf-8")
@@ -278,18 +294,35 @@ def test_orc03_wave_b_contracts_in_bmad_tomls_and_ssot() -> None:
     assert "never run `scripts/run_mutmut_gate.py`" in rules_text
     assert "never runs `scripts/run_mutmut_gate.py`" in rules_text
     assert "Approve and stop" not in rules_text and "Approve and stop" not in auto_text
+    assert "Approve and stop" in build_text
 
-    wave_tokens = (
-        "> 3",
-        "> 25",
-        "Checkpoint 1 artifact-write KV-cache hygiene",
-        "agent_check.py close-story --plan",
-        "--mutmut-results",
-        "status: built",
-    )
+    wave_tokens = ("> 3", "> 25", "Checkpoint 1 artifact-write KV-cache hygiene")
+    assert all(tok in rules_text for tok in wave_tokens)
+    for skill in ("bmad-build", "bmad-build-auto"):
+        resolved_facts = "\n".join(str(x) for x in _resolve_workflow(skill)["persistent_facts"])
+        assert all(tok in resolved_facts for tok in wave_tokens)
+
+    closure_tokens = ("agent_check.py close-story --plan", "--mutmut-results", "status: built")
     for doc in (build_text, auto_text):
-        assert all(tok in doc for tok in wave_tokens)
-    assert all(tok in auto_text for tok in ("fixer-guard --story", "exit 2", "HALT"))
+        assert all(tok in doc for tok in closure_tokens)
     assert all(
-        tok in ssot_text for tok in ("> 3", "> 25", "Checkpoint 1 artifact-write KV-cache hygiene")
+        tok in auto_text for tok in ("fixer-guard --story", "exit 2", "HALT", "wave-boundary stop")
     )
+    assert all(tok in ssot_text for tok in wave_tokens)
+
+
+def test_always_on_tooling_in_agents_md_and_vitest_debug_print_limit() -> None:
+    agents_bytes = (REPO_ROOT / "AGENTS.md").read_bytes()
+    assert len(agents_bytes) <= 4096
+    agents_text = agents_bytes.decode("utf-8")
+    assert "scripts/scout_pack.py" in agents_text
+    assert "agent_check.py close-story" in agents_text
+
+    rules_text = (BMAD_CUSTOM_DIR / "rules.toml").read_text(encoding="utf-8")
+    assert "DEBUG_PRINT_LIMIT" not in rules_text
+
+    pkg = json.loads((REPO_ROOT / "apps" / "web" / "package.json").read_text(encoding="utf-8"))
+    assert "DEBUG_PRINT_LIMIT=1000" in str(pkg["scripts"]["test"])
+
+    vitest_cfg = (REPO_ROOT / "apps" / "web" / "vitest.config.ts").read_text(encoding="utf-8")
+    assert "DEBUG_PRINT_LIMIT" in vitest_cfg and "1000" in vitest_cfg

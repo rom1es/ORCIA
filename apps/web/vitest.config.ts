@@ -2,6 +2,8 @@ import path from "node:path";
 import { coverageConfigDefaults, defineConfig } from "vitest/config";
 
 const isCoverageRun = process.argv.includes("--coverage");
+const DEBUG_PRINT_LIMIT = process.env.DEBUG_PRINT_LIMIT ?? "1000";
+process.env.DEBUG_PRINT_LIMIT = DEBUG_PRINT_LIMIT;
 
 const PURE_NODE_TEST_FILES: string[] = [
   "src/__tests__/anti-jargon-and-secrets-ui-audit.test.ts",
@@ -52,6 +54,9 @@ export default defineConfig({
   },
   test: {
     globals: true,
+    env: {
+      DEBUG_PRINT_LIMIT,
+    },
     maxWorkers: resolveVitestMaxWorkers(),
     poolOptions: {
       forks: { isolate: false },
