@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import uuid
 from collections.abc import Sequence
+from dataclasses import dataclass
 from typing import Any
 from uuid import UUID
 
@@ -13,8 +14,27 @@ from orcia_core.ports.finops_telemetry import AuditLedgerSinkPort, FinopsCostLed
 logger = get_logger("orcia.assistant.usage")
 
 
-def extract_usage_tokens_from_payload(payload: dict[str, Any]) -> tuple[int, int] | None:
-    """Extract `(input_tokens, output_tokens)` from OpenAI, Anthropic, Gemini or local JSON."""
+@dataclass(frozen=True, slots=True)
+class UsageTokenBreakdown:
+    """Normalized provider token usage including optional cache-hit and reasoning tokens."""
+
+    input_tokens: int
+    output_tokens: int
+    cached_input_tokens: int | None = None
+    reasoning_tokens: int | None = None
+
+
+def _opt_int(val: Any) -> int | None:
+    if val is None or isinstance(val, bool):
+        return None
+    try:
+        return max(0, int(val))
+    except (TypeError, ValueError):
+        return None
+
+
+def extract_usage_breakdown_from_payload(payload: dict[str, Any]) -> UsageTokenBreakdown | None:
+    """Extract token breakdown (`input`, `output`, `cached_input`, `reasoning`) from JSON."""
     usage = payload.get("usage")
     if not isinstance(usage, dict) and isinstance(payload.get("interaction"), dict):
         usage = payload["interaction"].get("usage")
@@ -38,27 +58,59 @@ def extract_usage_tokens_from_payload(payload: dict[str, Any]) -> tuple[int, int
             )
         )
         if in_t is not None or out_t is not None:
-            return max(0, int(in_t or 0)), max(0, int(out_t or 0))
+            raw_ptd = usage.get("prompt_tokens_details")
+            ptd: dict[str, Any] = raw_ptd if isinstance(raw_ptd, dict) else {}
+            raw_ctd = usage.get("completion_tokens_details")
+            ctd: dict[str, Any] = raw_ctd if isinstance(raw_ctd, dict) else {}
+            cached = _opt_int(ptd.get("cached_tokens"))
+            if cached is None:
+                raw_c = usage.get("cache_read_input_tokens")
+                cached = _opt_int(raw_c if raw_c is not None else usage.get("cached_tokens"))
+            reasoning = _opt_int(ctd.get("reasoning_tokens"))
+            if reasoning is None:
+                reasoning = _opt_int(usage.get("reasoning_tokens"))
+            return UsageTokenBreakdown(
+                input_tokens=max(0, int(in_t or 0)),
+                output_tokens=max(0, int(out_t or 0)),
+                cached_input_tokens=cached,
+                reasoning_tokens=reasoning,
+            )
     msg_obj = payload.get("message")
     if isinstance(msg_obj, dict) and isinstance(msg_obj.get("usage"), dict):
         mu = msg_obj["usage"]
         if mu.get("input_tokens") is not None or mu.get("output_tokens") is not None:
-            return max(0, int(mu.get("input_tokens") or 0)), max(
-                0, int(mu.get("output_tokens") or 0)
+            return UsageTokenBreakdown(
+                input_tokens=max(0, int(mu.get("input_tokens") or 0)),
+                output_tokens=max(0, int(mu.get("output_tokens") or 0)),
+                cached_input_tokens=_opt_int(mu.get("cache_read_input_tokens")),
             )
     um = payload.get("usageMetadata")
     if isinstance(um, dict):
         in_t = int(um.get("promptTokenCount") or 0)
-        out_t = int(um.get("candidatesTokenCount") or 0) + int(um.get("thoughtsTokenCount") or 0)
+        thoughts = _opt_int(um.get("thoughtsTokenCount"))
+        out_t = int(um.get("candidatesTokenCount") or 0) + (thoughts or 0)
         if out_t == 0 and um.get("totalTokenCount") is not None:
             out_t = max(0, int(um["totalTokenCount"]) - in_t)
-        if in_t > 0 or out_t > 0:
-            return max(0, in_t), max(0, out_t)
+        cached = _opt_int(um.get("cachedContentTokenCount"))
+        if in_t > 0 or out_t > 0 or (cached is not None and cached > 0):
+            return UsageTokenBreakdown(
+                input_tokens=max(0, in_t),
+                output_tokens=max(0, out_t),
+                cached_input_tokens=cached,
+                reasoning_tokens=thoughts,
+            )
     if payload.get("prompt_eval_count") is not None or payload.get("eval_count") is not None:
-        return max(0, int(payload.get("prompt_eval_count") or 0)), max(
-            0, int(payload.get("eval_count") or 0)
+        return UsageTokenBreakdown(
+            input_tokens=max(0, int(payload.get("prompt_eval_count") or 0)),
+            output_tokens=max(0, int(payload.get("eval_count") or 0)),
         )
     return None
+
+
+def extract_usage_tokens_from_payload(payload: dict[str, Any]) -> tuple[int, int] | None:
+    """Extract `(input_tokens, output_tokens)` from OpenAI, Anthropic, Gemini or local JSON."""
+    bd = extract_usage_breakdown_from_payload(payload)
+    return (bd.input_tokens, bd.output_tokens) if bd is not None else None
 
 
 def estimate_tokens_deterministic(prompt_text: str, reply_text: str) -> tuple[int, int]:

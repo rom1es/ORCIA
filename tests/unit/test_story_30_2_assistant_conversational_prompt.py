@@ -203,3 +203,52 @@ def test_story_30_2_governance_preview_endpoint_stays_dedicated_for_tab_3(
         layers = resp.json()["assembled_layers"]
         assert len(layers) == 5
         assert "orcia-pack-sdlc" in layers[1]["content"]
+
+
+@pytest.mark.parametrize("locale", ["fr", "en"])
+def test_story_11_implicit_cache_prefix_identical_across_volatile_turns(locale: str) -> None:
+    """AC-05: Static prefix up through `language_rule` stays identical across volatile turns."""
+    from orcia_core.orchestration._assistant_conversational_prompt import (
+        format_conversational_system_instructions,
+    )
+    from orcia_core.orchestration.assistant_prompt_locales import get_prompt_locale_bundle
+
+    turn_1 = format_conversational_system_instructions(
+        hat="ARCHITECT",
+        speed_mode="SPEED_2_AGENT_TOOLS",
+        requested_tier="medium",
+        thinking_effort="balanced",
+        assembled_5_layers_prompt="STATIC_LAYER_1_TO_5_CONTEXT",
+        ontology_concepts_summary="- Concept Alpha",
+        federated_evidence_summary="- [S1] First evidence",
+        custom_block="\n\nWorkspace style: concise",
+        locale=locale,
+        human_hat="Architecte",
+        human_speed="Standard",
+        has_evidence=True,
+    )
+    turn_2 = format_conversational_system_instructions(
+        hat="ARCHITECT",
+        speed_mode="SPEED_2_AGENT_TOOLS",
+        requested_tier="medium",
+        thinking_effort="balanced",
+        assembled_5_layers_prompt="STATIC_LAYER_1_TO_5_CONTEXT",
+        ontology_concepts_summary="- Concept Beta\n- Concept Gamma",
+        federated_evidence_summary=None,
+        custom_block="\n\nWorkspace style: concise",
+        locale=locale,
+        human_hat="Architecte",
+        human_speed="Standard",
+        has_evidence=False,
+    )
+    for tok in FORBIDDEN_RAW_TOKENS:
+        assert tok not in turn_1
+        assert tok not in turn_2
+
+    lang_rule = get_prompt_locale_bundle(locale).language_rule
+    idx_1 = turn_1.index(lang_rule) + len(lang_rule)
+    idx_2 = turn_2.index(lang_rule) + len(lang_rule)
+    assert turn_1[:idx_1] == turn_2[:idx_2]
+    assert "- Concept Alpha" in turn_1[idx_1:]
+    assert "- [S1] First evidence" in turn_1[idx_1:]
+    assert "- Concept Beta" in turn_2[idx_2:]

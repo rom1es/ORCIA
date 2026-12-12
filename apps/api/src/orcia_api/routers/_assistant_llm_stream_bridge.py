@@ -24,6 +24,9 @@ from orcia_api.routers.assistant_llm_prompts import (
     resolve_turn_tools_and_router_async,
 )
 from orcia_api.routers.assistant_llm_resolver import resolve_configured_llm_endpoint
+from orcia_core.orchestration.assistant_context_budget import (
+    resolve_effective_input_context_budget,
+)
 from orcia_core.permissions.models import UserIdentity
 from orcia_core.ports.embedding import EmbeddingPort
 from orcia_core.ports.llm_streaming_port import LlmStreamingPort
@@ -85,7 +88,7 @@ async def stream_configured_llm_for_assistant_turn(
         folder_pinned_notes=folder_pinned_notes,
         locale=resolved_locale,
     )
-    max_budget = ep.max_tokens_budget if ep is not None else 8192
+    max_budget = resolve_effective_input_context_budget(ep)
     tools_schema, tool_catalog, tool_router = await resolve_turn_tools_and_router_async(
         request,
         speed_mode=speed_mode,

@@ -32,7 +32,7 @@ from orcia_core.orchestration.llm_streaming_sse_utils import (
     stream_error_code_for_status,
 )
 from orcia_core.orchestration.llm_tool_dialects import ToolCallAccumulator
-from orcia_core.orchestration.llm_usage_telemetry import extract_usage_tokens_from_payload
+from orcia_core.orchestration.llm_usage_telemetry import extract_usage_breakdown_from_payload
 from orcia_core.ports.llm_streaming_port import (
     LlmChatTurnOutcome,
     LlmEndpointConfig,
@@ -115,8 +115,11 @@ class BaseHttpxLlmAdapter(LlmStreamingPort):
         acc_thinking: list[str] = []
         tool_acc = ToolCallAccumulator()
         in_think, saw_usage, obs_in_tok, obs_out_tok = False, False, 0, 0
+        obs_cached_in_tok: int | None = None
+        obs_reasoning_tok: int | None = None
         idle_timeout_s = resolve_inter_chunk_timeout_s(
-            request.inter_chunk_timeout_s or self._inter_chunk_timeout_s
+            request.inter_chunk_timeout_s or self._inter_chunk_timeout_s,
+            reasoning_effort=request.reasoning_effort,
         )
         base_delay_s = resolve_stream_retry_base_delay_s()
         emitted_any_byte, switched_to_agent, attempt = False, False, 0
@@ -151,10 +154,16 @@ class BaseHttpxLlmAdapter(LlmStreamingPort):
                             continue
                         if parsed == "done":
                             break
-                        if (u_tok := extract_usage_tokens_from_payload(parsed)) is not None:
+                        if (u_bd := extract_usage_breakdown_from_payload(parsed)) is not None:
                             saw_usage = True
-                            obs_in_tok = u_tok[0] if u_tok[0] > 0 else obs_in_tok
-                            obs_out_tok = u_tok[1] if u_tok[1] > 0 else obs_out_tok
+                            obs_in_tok = u_bd.input_tokens if u_bd.input_tokens > 0 else obs_in_tok
+                            obs_out_tok = (
+                                u_bd.output_tokens if u_bd.output_tokens > 0 else obs_out_tok
+                            )
+                            if u_bd.cached_input_tokens is not None:
+                                obs_cached_in_tok = u_bd.cached_input_tokens
+                            if u_bd.reasoning_tokens is not None:
+                                obs_reasoning_tok = u_bd.reasoning_tokens
                         c_delta, r_delta = extract_stream_chunk_deltas(parsed)
                         in_think, out_deltas = emit_chunk_deltas(
                             c_delta,
@@ -180,6 +189,8 @@ class BaseHttpxLlmAdapter(LlmStreamingPort):
                     obs_out_tok=obs_out_tok,
                     saw_usage=saw_usage,
                     t0=t0,
+                    obs_cached_in_tok=obs_cached_in_tok,
+                    obs_reasoning_tok=obs_reasoning_tok,
                 )
                 yield usage_ev
                 yield finish_ev

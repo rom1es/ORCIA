@@ -151,12 +151,12 @@ def format_conversational_system_instructions(
         cloc.evidence_citation_rule if effective_has_evidence else cloc.empty_evidence_guard
     )
     return (
-        f"{layers_block}{ontology_block}{evidence_block}{custom_block}\n\n"
+        f"{layers_block}{custom_block}\n\n"
         f"{cloc.runtime_heading}:\n"
         f"{bundle.active_hat_tpl.format(hat=human_hat, speed_mode=human_speed)}\n"
         f"- {tier_guidance}\n"
         f"- {effort_guidance}\n"
-        f"{evidence_rule}\n"
         f"{bundle.markdown_rule}\n"
-        f"{bundle.language_rule}"
+        f"{bundle.language_rule}\n"
+        f"{evidence_rule}{ontology_block}{evidence_block}"
     )

@@ -18,7 +18,12 @@ from orcia_api.routers._assistant_turn_locale_messages import (
     build_synthesize_now_prompt,
     format_governed_tool_round_summary,
 )
+from orcia_core.orchestration._llm_gemini_helpers import normalize_reasoning_effort
 from orcia_core.orchestration.assistant_citations_models import RawToolOutputCandidate
+from orcia_core.orchestration.assistant_context_budget import (
+    bound_tool_loop_messages,
+    resolve_effective_input_context_budget,
+)
 from orcia_core.orchestration.assistant_loop_budgets import (
     AssistantLoopBudgetController,
     resolve_loop_budget_for_speed,
@@ -114,6 +119,8 @@ async def run_streaming_tool_loop(
     """Stream LLM deltas and execute multi-step governed tool loops within profile budgets."""
     policy = resolve_loop_budget_for_speed(record.speed_mode)
     controller = AssistantLoopBudgetController(policy)
+    effort_eff = normalize_reasoning_effort(record.effort, speed_mode=record.speed_mode)
+    context_budget = resolve_effective_input_context_budget(stream_ep)
     working_msgs: list[dict[str, Any]] = [dict(m) for m in initial_messages]
     thinking_text, streamed_text = "", ""
     obs_in, obs_out, saw_usage, obs_lat = 0, 0, False, 0.0
@@ -150,11 +157,13 @@ async def run_streaming_tool_loop(
                     "content": build_budget_reached_prompt(locale),
                 }
             )
+        working_msgs = bound_tool_loop_messages(working_msgs, max_tokens_budget=context_budget)
         req = LlmStreamRequest(
             endpoint=stream_ep,
             messages=tuple(working_msgs),
             tools=active_tools,
             include_thoughts=True,
+            reasoning_effort=effort_eff,
         )
         round_completed: dict[str, Any] | None = None
         async for delta in active_port.stream_chat_sse(req):

@@ -22,6 +22,7 @@ from orcia_core.ports.llm_streaming_port import (
     LlmEndpointConfig,
     LlmStreamingPort,
     LlmStreamRequest,
+    ReasoningEffort,
 )
 from orcia_kernel.ids import new_uuid7_str
 
@@ -155,6 +156,7 @@ async def execute_sync_tool_followup(
     active_hat: str,
     trace_id: str,
     locale: str,
+    reasoning_effort: ReasoningEffort | None = None,
 ) -> tuple[str, int, int, str]:
     """Execute non-streaming tool calls via `GovernedAssistantToolRouter` and synthesize."""
     turn_id = new_uuid7_str()
@@ -201,7 +203,12 @@ async def execute_sync_tool_followup(
         *tool_msgs,
     ]
     second = await active_port.complete_chat(
-        LlmStreamRequest(endpoint=ep, messages=tuple(followup), include_thoughts=True)
+        LlmStreamRequest(
+            endpoint=ep,
+            messages=tuple(followup),
+            include_thoughts=True,
+            reasoning_effort=reasoning_effort,
+        )
     )
     if second is None:
         return "", 0, 0, "estimated"

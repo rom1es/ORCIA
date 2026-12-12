@@ -59,6 +59,9 @@ from orcia_api.schemas.assistant import (
     AssistantTurnAcceptedResponse,
     AssistantTurnCreateRequest,
 )
+from orcia_core.orchestration.assistant_context_budget import (
+    resolve_effective_input_context_budget,
+)
 from orcia_core.orchestration.assistant_prompt_builder import resolve_default_hat
 from orcia_core.orchestration.assistant_turn_engine import AssistantTurnEngine
 from orcia_core.permissions.models import UserIdentity
@@ -171,7 +174,7 @@ async def create_assistant_turn_endpoint(
         )
         default_thinking = " · ".join(f"{t}: {s}" for t, s in steps)
         trace_id = str(getattr(getattr(request, "state", None), "trace_id", "") or "")
-        max_budget = ep.max_tokens_budget if ep is not None else 8192
+        max_budget = resolve_effective_input_context_budget(ep)
         tools_schema, tool_catalog, tool_router = await resolve_turn_tools_and_router_async(
             request,
             speed_mode=plan.speed_mode,

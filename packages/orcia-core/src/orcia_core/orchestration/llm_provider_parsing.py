@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from collections.abc import Sequence
 from typing import Any
 
 from orcia_core.orchestration.ai_models_urls import (
@@ -27,7 +28,11 @@ from orcia_core.orchestration.llm_tool_dialects import (
     format_messages_for_dialect,
     parse_json_arguments,
 )
-from orcia_core.ports.llm_streaming_port import LlmChatTurnOutcome, LlmEndpointConfig
+from orcia_core.ports.llm_streaming_port import (
+    LlmChatTurnOutcome,
+    LlmEndpointConfig,
+    ReasoningEffort,
+)
 
 ResolvedLiveLlmEndpoint = LlmEndpointConfig
 ProviderChatTurnResponse = LlmChatTurnOutcome
@@ -62,6 +67,11 @@ def build_provider_request_body(
     tools: list[dict[str, Any]] | None = None,
     tool_choice: str | dict[str, Any] | None = None,
     include_thoughts: bool = True,
+    reasoning_effort: ReasoningEffort | None = None,
+    temperature: float | None = None,
+    top_p: float | None = None,
+    max_output_tokens: int | None = None,
+    stop_sequences: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Build JSON payload for Gemini Interactions/Native, Anthropic, or OpenAI-compatible."""
     if is_gemini_interactions_url(target_url):
@@ -70,11 +80,28 @@ def build_provider_request_body(
         )
     if is_google_gemini_native_provider(target_url, ep.provider):
         return build_gemini_native_request_body(
-            messages, include_thoughts=include_thoughts, tools=tools
+            messages,
+            include_thoughts=include_thoughts,
+            tools=tools,
+            model_name=ep.model_name,
+            reasoning_effort=reasoning_effort,
+            tool_choice=tool_choice,
+            temperature=temperature,
+            top_p=top_p,
+            max_output_tokens=max_output_tokens,
+            stop_sequences=stop_sequences,
         )
     if is_anthropic_provider(target_url, ep.provider):
         return build_anthropic_native_request_body(
-            ep.model_name, messages, stream=stream, tools=tools, tool_choice=tool_choice
+            ep.model_name,
+            messages,
+            stream=stream,
+            tools=tools,
+            tool_choice=tool_choice,
+            temperature=temperature,
+            top_p=top_p,
+            max_output_tokens=max_output_tokens,
+            stop_sequences=stop_sequences,
         )
     formatted_msgs = format_messages_for_dialect(messages, dialect="openai_compatible")
     payload: dict[str, Any] = {
@@ -84,6 +111,15 @@ def build_provider_request_body(
     }
     if stream:
         payload["stream_options"] = {"include_usage": True}
+    if temperature is not None:
+        payload["temperature"] = float(temperature)
+    if top_p is not None:
+        payload["top_p"] = float(top_p)
+    if max_output_tokens is not None and max_output_tokens > 0:
+        payload["max_tokens"] = int(max_output_tokens)
+    stops = [s for s in stop_sequences if s]
+    if stops:
+        payload["stop"] = stops
     if tools:
         payload["tools"] = tools
         if tool_choice is not None:

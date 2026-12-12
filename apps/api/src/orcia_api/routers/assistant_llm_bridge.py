@@ -60,6 +60,10 @@ from orcia_api.routers.assistant_llm_resolver import (
 from orcia_api.routers.assistant_llm_resolver import (
     select_endpoint_from_tiers as _select_endpoint_from_tiers,
 )
+from orcia_core.orchestration._llm_gemini_helpers import normalize_reasoning_effort
+from orcia_core.orchestration.assistant_context_budget import (
+    resolve_effective_input_context_budget,
+)
 from orcia_core.ports.llm_streaming_port import LlmStreamingPort, LlmStreamRequest
 
 
@@ -155,8 +159,9 @@ async def invoke_configured_llm_for_assistant_turn(
         system_msg=system_msg,
         user_prompt=user_prompt,
         conversation_history=conversation_history,
-        max_tokens_budget=ep.max_tokens_budget,
+        max_tokens_budget=resolve_effective_input_context_budget(ep),
     )
+    effort_eff = normalize_reasoning_effort(effort, speed_mode=speed_mode)
     tools, tool_catalog, tool_router = await resolve_turn_tools_and_router_async(
         request,
         speed_mode=speed_mode,
@@ -173,6 +178,7 @@ async def invoke_configured_llm_for_assistant_turn(
             messages=tuple(messages),
             tools=tuple(tools),
             include_thoughts=True,
+            reasoning_effort=effort_eff,
         )
     )
     if outcome is None:
@@ -197,6 +203,7 @@ async def invoke_configured_llm_for_assistant_turn(
             active_hat=hat,
             trace_id=str(getattr(getattr(request, "state", None), "trace_id", "") or ""),
             locale=resolved_locale,
+            reasoning_effort=effort_eff,
         )
         if sec_txt:
             content = sec_txt

@@ -31,12 +31,16 @@ def process_gemini_candidate_chunk(
             tc_name = str(fc.get("name") or "")
             args_obj = fc.get("args") if isinstance(fc.get("args"), dict) else {}
             args_json = json.dumps(args_obj, ensure_ascii=False)
-            slots[slot_idx] = {
+            slot_entry: dict[str, Any] = {
                 "index": slot_idx,
                 "id": tc_id,
                 "name": tc_name,
                 "arg_chunks": [args_json],
             }
+            raw_sig = part.get("thoughtSignature") or part.get("thought_signature")
+            if isinstance(raw_sig, str) and raw_sig.strip():
+                slot_entry["provider_metadata"] = {"thought_signature": raw_sig}
+            slots[slot_idx] = slot_entry
             finish_reason = "tool_calls"
             emitted.append(
                 ToolCallDelta(
