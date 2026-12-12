@@ -29,6 +29,7 @@ from scripts.agent_check_lib.receipts import (
     compute_worktree_digest,
     evaluate_bounce_rule,
     has_matching_receipt,
+    write_full_receipt,
     write_receipt,
 )
 from scripts.agent_check_lib.runner_exec import (
@@ -272,6 +273,13 @@ def run_stage_full(
     if rc_vd != 0:
         return rc_vd
     clear_failure_state(root)
+    write_full_receipt(
+        root,
+        digest,
+        base_rev=base_rev,
+        skip_docs_site=skip_docs_site,
+        coverage_xml_path=coverage_xml_path,
+    )
     return 0
 
 

@@ -3,7 +3,7 @@ date: 2026-12-12
 story: "11"
 domain: "Orchestration & Gemini Conversational Optimization (feature)"
 summary: "Deliver P0 and P1 Google Gemini conversational optimizations: (1) P0 thoughtSignature capture/replay via opaque provider_metadata across streaming and non-streaming Gemini tool loops; (2) P0 store=Fa…"
-status: built
+status: done
 route: dispatch
 baseline_commit: "bb57c097a37fc7c4c5d49e71f5b5d7c02ebe8bbc" # pragma: allowlist secret
 review_loop_iteration: 0

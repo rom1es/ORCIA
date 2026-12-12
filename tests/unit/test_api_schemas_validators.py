@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import os
+import subprocess
+import sys
 import tomllib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-import coverage
 import pytest
 from pydantic import ValidationError
 
@@ -91,32 +93,59 @@ def test_pyproject_exposes_executable_api_schemas_in_coverage_xml(tmp_path: Path
     assert "apps/api/src/orcia_api/schemas/*" not in omit_patterns
     assert "apps/api/src/orcia_api/schemas/e2e_test_hooks.py" in omit_patterns
 
-    cov = coverage.Coverage(
-        data_file=str(tmp_path / ".coverage.schemas"),
-        config_file=str(REPO_ROOT / "pyproject.toml"),
-        source=[str(REPO_ROOT / "apps" / "api" / "src" / "orcia_api" / "schemas")],
-    )
-    cov.start()
-    try:
-        get_shell_scope_copy("en")
-        build_default_shell_navigation("c" * 32)
-        _default_delegate_verbs()
-        DelegateGrantRequest()
-        EvaluateResourceAccessRequest()
-        PatchPlatformSettingRequest()
-    finally:
-        cov.stop()
-        cov.save()
-
+    cov_file = tmp_path / ".coverage.schemas"
     xml_path = tmp_path / "schemas_cov.xml"
-    schema_dir = REPO_ROOT / "apps" / "api" / "src" / "orcia_api" / "schemas"
-    cov.xml_report(
-        morfs=[
-            str(schema_dir / "_shell_locales.py"),
-            str(schema_dir / "shell.py"),
-            str(schema_dir / "settings_and_studio.py"),
-        ],
-        outfile=str(xml_path),
+    clean_env = dict(os.environ)
+    clean_env.pop("COVERAGE_PROCESS_START", None)
+    clean_env["COVERAGE_FILE"] = str(cov_file)
+    script = """
+import sys
+from pathlib import Path
+import coverage
+from orcia_api.schemas._shell_locales import get_shell_scope_copy
+from orcia_api.schemas.settings_and_studio import (
+    DelegateGrantRequest,
+    EvaluateResourceAccessRequest,
+    PatchPlatformSettingRequest,
+    _default_delegate_verbs,
+)
+from orcia_api.schemas.shell import build_default_shell_navigation
+
+repo_root = Path(sys.argv[1])
+schema_dir = repo_root / "apps" / "api" / "src" / "orcia_api" / "schemas"
+cov = coverage.Coverage(
+    data_file=sys.argv[2],
+    config_file=str(repo_root / "pyproject.toml"),
+    source=[str(schema_dir)],
+)
+cov.start()
+try:
+    get_shell_scope_copy("en")
+    build_default_shell_navigation("c" * 32)
+    _default_delegate_verbs()
+    DelegateGrantRequest()
+    EvaluateResourceAccessRequest()
+    PatchPlatformSettingRequest()
+finally:
+    cov.stop()
+    cov.save()
+assert "apps/api/src/orcia_api/schemas/e2e_test_hooks.py" in (cov.config.run_omit or [])
+cov.xml_report(
+    morfs=[
+        str(schema_dir / "_shell_locales.py"),
+        str(schema_dir / "shell.py"),
+        str(schema_dir / "settings_and_studio.py"),
+    ],
+    outfile=sys.argv[3],
+)
+"""
+    subprocess.run(
+        [sys.executable, "-c", script, str(REPO_ROOT), str(cov_file), str(xml_path)],
+        cwd=REPO_ROOT,
+        env=clean_env,
+        check=True,
+        capture_output=True,
+        text=True,
     )
     root = ET.parse(xml_path).getroot()
     measured = {
@@ -125,7 +154,6 @@ def test_pyproject_exposes_executable_api_schemas_in_coverage_xml(tmp_path: Path
         if "filename" in cls.attrib
     }
 
-    assert "apps/api/src/orcia_api/schemas/e2e_test_hooks.py" in (cov.config.run_omit or [])
     for expected_name in (
         "_shell_locales.py",
         "shell.py",

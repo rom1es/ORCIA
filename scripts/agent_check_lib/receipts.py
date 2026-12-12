@@ -19,7 +19,7 @@ from scripts.agent_check_lib.changes import (
 from scripts.agent_check_lib.env import ToolchainEnv
 
 SKIPPABLE_STAGES: frozenset[str] = frozenset(
-    {"static", "full-unit", "full-pg18", "full-vitest", "full-diff-cover"}
+    {"static", "full", "full-unit", "full-pg18", "full-vitest", "full-diff-cover"}
 )
 
 
@@ -173,6 +173,84 @@ def write_receipt(repo_root: Path, stage: str, digest: str, *, summary: str) -> 
     }
     target.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return target
+
+
+def has_full_receipt_candidates(repo_root: Path) -> bool:
+    """Fast O(1) check before hashing `.venv` whether any `full-*.json` receipt exists."""
+    receipts_dir = repo_root / ".agent_check" / "receipts"
+    return receipts_dir.is_dir() and any(receipts_dir.glob("full-*.json"))
+
+
+def _non_empty_sha256(path: Path) -> str | None:
+    if not path.is_file() or path.stat().st_size <= 0:
+        return None
+    return hash_file_bytes(path)
+
+
+def write_full_receipt(
+    repo_root: Path,
+    digest: str,
+    *,
+    base_rev: str | None,
+    skip_docs_site: bool,
+    coverage_xml_path: Path | None = None,
+    summary: str = "full",
+) -> Path:
+    """Persist a Stage 3 (`full`) receipt binding `base_rev`, `skip_docs_site`, and cov XML."""
+    cov_path = coverage_xml_path or (repo_root / ".agent_check" / "coverage.xml")
+    target = receipt_path_for(repo_root, "full", digest)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = {
+        "stage": "full",
+        "digest": digest,
+        "summary": summary,
+        "base_rev": (base_rev or "").strip(),
+        "skip_docs_site": bool(skip_docs_site),
+        "coverage_xml_sha256": _non_empty_sha256(cov_path),
+    }
+    target.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return target
+
+
+def has_matching_full_receipt(
+    repo_root: Path,
+    digest: str,
+    *,
+    base_rev: str | None,
+    skip_docs_site: bool,
+    require_coverage_xml: bool = False,
+    coverage_xml_path: Path | None = None,
+) -> bool:
+    """Fail-closed validation of an overall `full` receipt against digest, base_rev, and cov XML."""
+    receipts_dir = repo_root / ".agent_check" / "receipts"
+    if not receipts_dir.is_dir():
+        return False
+    target = receipt_path_for(repo_root, "full", digest)
+    if not target.is_file():
+        return False
+    try:
+        data = json.loads(target.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError, TypeError, ValueError):
+        return False
+    if not isinstance(data, dict):
+        return False
+    if data.get("stage") != "full" or data.get("digest") != digest:
+        return False
+    if data.get("base_rev") != (base_rev or "").strip():
+        return False
+    recorded_skip = data.get("skip_docs_site")
+    if not isinstance(recorded_skip, bool) or (not skip_docs_site and recorded_skip):
+        return False
+    recorded_cov = data.get("coverage_xml_sha256")
+    cov_path = coverage_xml_path or (repo_root / ".agent_check" / "coverage.xml")
+    if recorded_cov is not None:
+        if not isinstance(recorded_cov, str) or not recorded_cov:
+            return False
+        if _non_empty_sha256(cov_path) != recorded_cov:
+            return False
+    elif require_coverage_xml:
+        return False
+    return True
 
 
 def _failure_state_path(repo_root: Path) -> Path:

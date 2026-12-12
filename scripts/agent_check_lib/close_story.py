@@ -11,13 +11,25 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from scripts.agent_check_lib.coverage_gate import build_diff_cover_patch
 from scripts.agent_check_lib.env import ToolchainEnv, resolve_toolchain_env
+from scripts.agent_check_lib.output import format_skip_line
+from scripts.agent_check_lib.receipts import (
+    compute_worktree_digest,
+    has_full_receipt_candidates,
+    has_matching_full_receipt,
+)
 from scripts.agent_check_lib.runner_exec import CommandResult, run_cmd
 from scripts.agent_check_lib.token_kpi import normalize_conv_ids
 from scripts.tlr_generator_lib.parsers import parse_yaml_frontmatter
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 ALLOWED_CLOSURE_STATUSES: frozenset[str] = frozenset({"built", "done"})
+DEFAULT_STEP_TIMEOUT_S: float = 600.0
+STEP_TIMEOUTS_S: dict[str, float] = {
+    "full": 1800.0,
+    "pre-merge": 900.0,
+}
 
 CloseRunnerFn = Callable[[list[str], Path, dict[str, str]], CommandResult]
 
@@ -38,8 +50,42 @@ class CloseStoryResult:
     message: str
 
 
-def _default_runner(cmd: list[str], cwd: Path, env: dict[str, str]) -> CommandResult:
-    return run_cmd(cmd, cwd, env, timeout_s=600.0)
+def _run_step_default(
+    cmd: list[str], cwd: Path, env: dict[str, str], timeout_s: float = DEFAULT_STEP_TIMEOUT_S
+) -> CommandResult:
+    return run_cmd(cmd, cwd, env, timeout_s=timeout_s)
+
+
+_default_runner: CloseRunnerFn = _run_step_default
+
+
+def _can_skip_full_step(
+    repo_root: Path,
+    env_info: ToolchainEnv,
+    *,
+    base_rev: str,
+    no_skip: bool,
+) -> tuple[bool, str | None]:
+    if no_skip or not has_full_receipt_candidates(repo_root):
+        return False, None
+    digest = compute_worktree_digest(repo_root, env_info)
+    try:
+        has_py_changes = build_diff_cover_patch(
+            repo_root,
+            out_path=repo_root / ".agent_check" / "diff_cover.patch",
+            base_rev=base_rev,
+        )
+    except (OSError, ValueError):
+        return False, None
+    if has_matching_full_receipt(
+        repo_root,
+        digest,
+        base_rev=base_rev,
+        skip_docs_site=True,
+        require_coverage_xml=has_py_changes,
+    ):
+        return True, digest
+    return False, None
 
 
 def validate_close_story_preconditions(
@@ -188,6 +234,7 @@ def run_close_story(
     mutmut_results: Path | None = None,
     base_rev: str | None = None,
     date: str | None = None,
+    no_skip: bool = False,
     env_info: ToolchainEnv | None = None,
     runner: CloseRunnerFn | None = None,
 ) -> CloseStoryResult:
@@ -222,15 +269,28 @@ def run_close_story(
         frontmatter=fm,
     )
     sub_env = active_env.subprocess_env()
-    active_runner = runner or _default_runner
+    skip_full, full_digest = _can_skip_full_step(
+        resolved_root, active_env, base_rev=effective_base_rev, no_skip=no_skip
+    )
+    executed_count = 0
     for idx, (step_name, cmd) in enumerate(steps, start=1):
-        res = active_runner(cmd, resolved_root, sub_env)
+        if step_name == "full" and skip_full and full_digest is not None:
+            print(format_skip_line("full", full_digest))
+            continue
+        executed_count += 1
+        step_timeout = STEP_TIMEOUTS_S.get(step_name, DEFAULT_STEP_TIMEOUT_S)
+        if runner is not None:
+            res = runner(cmd, resolved_root, sub_env)
+        elif _default_runner is _run_step_default:
+            res = _run_step_default(cmd, resolved_root, sub_env, timeout_s=step_timeout)
+        else:
+            res = _default_runner(cmd, resolved_root, sub_env)
         if res.returncode != 0:
             detail = (res.stderr or res.stdout).strip().splitlines()
             tail = f": {detail[-1]}" if detail else ""
             return CloseStoryResult(
                 passed=False,
-                steps_executed=idx,
+                steps_executed=executed_count,
                 total_steps=len(steps),
                 failed_step=step_name,
                 returncode=res.returncode or 1,
@@ -238,13 +298,19 @@ def run_close_story(
             )
 
     label = (story or "").strip() or str(fm.get("ticket") or "").strip() or resolved_plan.stem
+    summary_msg = (
+        f"{executed_count}/{len(steps)} steps executed (skipped full: {full_digest[:12]})"
+        f" for {label}"
+        if skip_full and full_digest is not None
+        else f"{len(steps)}/{len(steps)} steps completed for {label}"
+    )
     return CloseStoryResult(
         passed=True,
-        steps_executed=len(steps),
+        steps_executed=executed_count,
         total_steps=len(steps),
         failed_step=None,
         returncode=0,
-        message=f"{len(steps)}/{len(steps)} steps completed for {label}",
+        message=summary_msg,
     )
 
 
@@ -268,6 +334,12 @@ def _build_parser() -> argparse.ArgumentParser:
     parser.add_argument("--mutmut-results", type=Path, default=None, help="Optional mutmut JSON.")
     parser.add_argument("--base-rev", default=None, help="Override `baseline_revision` SHA.")
     parser.add_argument("--date", default=None, help="Override TLR date (`YYYY-MM-DD`).")
+    parser.add_argument(
+        "--no-skip",
+        action="store_true",
+        default=False,
+        help="Disable receipt reuse and force re-running Stage 3 (`full`).",
+    )
     parser.add_argument("--root", type=Path, default=_REPO_ROOT, help="Repository root path.")
     return parser
 
@@ -285,6 +357,7 @@ def main(argv: list[str] | None = None) -> int:
         mutmut_results=args.mutmut_results,
         base_rev=args.base_rev,
         date=args.date,
+        no_skip=args.no_skip,
     )
     if not result.passed:
         print(f"FAIL [close-story]: {result.message}", file=sys.stderr)

@@ -3,7 +3,7 @@ title: 'Story 11: Google Gemini conversational optimization, multi-turn thoughtS
 type: feature
 ticket: '11'
 created: '2026-12-12'
-status: built
+status: done
 baseline_revision: 'bb57c097a37fc7c4c5d49e71f5b5d7c02ebe8bbc' # pragma: allowlist secret
 route: full
 risk: medium

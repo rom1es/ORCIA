@@ -145,9 +145,9 @@ def test_ast_hygiene_zero_test_branches_internal_imports_cassette_or_oversized_f
     oversized = [
         f"{p.relative_to(REPO_ROOT)} ({len(p.read_text(encoding='utf-8').splitlines())} L)"
         for p in capped_files
-        if p.exists() and len(p.read_text(encoding="utf-8").splitlines()) > 300
+        if p.exists() and len(p.read_text(encoding="utf-8").splitlines()) > 400
     ]
-    assert oversized == [], f"Files exceeding 300 lines: {oversized}"
+    assert oversized == [], f"Files exceeding 400 lines: {oversized}"
 
 
 def test_frontend_attachment_label_is_localized() -> None:

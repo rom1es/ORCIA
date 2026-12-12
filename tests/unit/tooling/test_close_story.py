@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -9,6 +10,12 @@ from scripts.agent_check import main as agent_check_main
 from scripts.agent_check_lib.close_story import main as close_story_main
 from scripts.agent_check_lib.close_story import run_close_story
 from scripts.agent_check_lib.env import ToolchainEnv
+from scripts.agent_check_lib.receipts import (
+    compute_worktree_digest,
+    has_matching_full_receipt,
+    receipt_path_for,
+    write_full_receipt,
+)
 from scripts.agent_check_lib.runner_exec import CommandResult
 
 
@@ -284,3 +291,110 @@ def test_run_close_story_accepts_comma_conv_string(tmp_path: Path) -> None:
         "--conv",
         "conv-b",
     ]
+
+
+def _seed_full_receipt_repo(
+    tmp_path: Path, *, override_receipt_base: str | None = None
+) -> tuple[Path, Path, ToolchainEnv, str, Path, str]:
+    repo, plan_path, env_info = _seed_close_repo(tmp_path, status="built")
+    py_file = repo / "packages" / "sample.py"
+    py_file.parent.mkdir(parents=True, exist_ok=True)
+    py_file.write_text("VALUE = 1\n", encoding="utf-8")
+    (repo / "pnpm-lock.yaml").write_text("lockfileVersion: '9.0'\n", encoding="utf-8")
+    for args in (
+        ("init", "-q"),
+        ("config", "user.email", "t@orcia"),
+        ("config", "user.name", "T"),
+        ("add", "."),
+        ("commit", "-q", "-m", "base"),
+    ):
+        subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+    base_sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
+    ).stdout.strip()
+    py_file.write_text("VALUE = 2\n", encoding="utf-8")
+    cov_xml = repo / ".agent_check" / "coverage.xml"
+    cov_xml.parent.mkdir(parents=True, exist_ok=True)
+    cov_xml.write_text("<coverage/>\n", encoding="utf-8")
+    digest = compute_worktree_digest(repo, env_info)
+    rev = override_receipt_base or base_sha
+    write_full_receipt(repo, digest, base_rev=rev, skip_docs_site=True, coverage_xml_path=cov_xml)
+    return repo, plan_path, env_info, base_sha, cov_xml, digest
+
+
+def test_close_story_default_runner_uses_per_step_timeouts(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, plan_path, env_info = _seed_close_repo(tmp_path, status="built")
+    timeouts: list[float] = []
+
+    def _fake_cmd(
+        _c: list[str], _cwd: Path, _e: dict[str, str], *, timeout_s: float = 300.0
+    ) -> CommandResult:
+        timeouts.append(timeout_s)
+        return CommandResult(returncode=0, stdout="ok\n", stderr="")
+
+    monkeypatch.setattr("scripts.agent_check_lib.close_story.run_cmd", _fake_cmd)
+    res = run_close_story(plan_path=plan_path, repo_root=repo, story="1", env_info=env_info)
+    assert res.passed is True
+    assert timeouts == [1800.0, 900.0, 600.0, 600.0, 600.0, 600.0, 600.0, 600.0]
+
+
+def test_close_story_skips_full_with_valid_fresh_receipt(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, plan_path, env, base_sha, _cov, digest = _seed_full_receipt_repo(tmp_path)
+    assert not has_matching_full_receipt(
+        repo, digest, base_rev=base_sha, skip_docs_site=False, require_coverage_xml=True
+    )
+    executed: list[list[str]] = []
+
+    def _ok(cmd: list[str], _cwd: Path, _env: dict[str, str]) -> CommandResult:
+        executed.append(cmd)
+        return CommandResult(returncode=0, stdout="ok\n", stderr="")
+
+    res = run_close_story(
+        plan_path=plan_path, repo_root=repo, story="1", base_rev=base_sha, env_info=env, runner=_ok
+    )
+    assert res.passed is True and res.steps_executed == 7 and res.total_steps == 8
+    assert "SKIP [full]: receipt" in capsys.readouterr().out
+    assert executed[0][1:5] == ["scripts/agent_check.py", "gate", "--profile", "pre-merge"]
+
+
+@pytest.mark.parametrize(
+    "reason",
+    ["dirty_tree", "base_rev_mismatch", "missing_cov", "stale_cov", "corrupt_json", "no_skip"],
+)
+def test_close_story_reruns_full_fail_closed(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reason: str
+) -> None:
+    bad_rev = "deadbeef" if reason == "base_rev_mismatch" else None
+    r, p, e, b, cov_xml, digest = _seed_full_receipt_repo(tmp_path, override_receipt_base=bad_rev)
+    if reason == "dirty_tree":
+        (r / "packages" / "sample.py").write_text("VALUE = 3\n", encoding="utf-8")
+    elif reason == "missing_cov":
+        cov_xml.unlink()
+    elif reason == "stale_cov":
+        cov_xml.write_text("<coverage stale='1'/>\n", encoding="utf-8")
+    elif reason == "corrupt_json":
+        receipt_path_for(r, "full", digest).write_text("{bad", encoding="utf-8")
+
+    executed: list[list[str]] = []
+
+    def _ok(cmd: list[str], _cwd: Path, _env: dict[str, str]) -> CommandResult:
+        executed.append(cmd)
+        return CommandResult(returncode=0, stdout="ok\n", stderr="")
+
+    if reason == "no_skip":
+        monkeypatch.setattr("scripts.agent_check_lib.close_story._default_runner", _ok)
+        monkeypatch.setattr(
+            "scripts.agent_check_lib.close_story.resolve_toolchain_env", lambda _: e
+        )
+        cli = ["close-story", "--root", str(r), "--plan", str(p), "--base-rev", b, "--no-skip"]
+        assert agent_check_main(cli) == 0
+    else:
+        res = run_close_story(
+            plan_path=p, repo_root=r, story="1", base_rev=b, env_info=e, runner=_ok
+        )
+        assert res.passed is True and res.steps_executed == 8
+    assert len(executed) == 8 and executed[0][1:3] == ["scripts/agent_check.py", "full"]
