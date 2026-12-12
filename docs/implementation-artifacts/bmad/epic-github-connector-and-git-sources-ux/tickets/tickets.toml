@@ -1,0 +1,76 @@
+# GitHub Connector, SSH Deploy Keys & Guided Git Sources UX — Ordered Story Breakdown
+
+[[entry]]
+id = 1
+type = "story"
+title = "Native GitHub Connector, Ed25519 Deploy Keys and Live Probe"
+description = "Add native `GITHUB` connector support, HTTPS/SSH/`git@` URI normalization with anti-SSRF validation, Ed25519 SSH deploy key generation into the AES-256-GCM vault, live Git probe diagnostics, and provider-adaptive Admin Connectors UI."
+verify = "API and unit tests confirm `GITHUB` persistence, SSH/`git@` URI SSRF enforcement, public-only Ed25519 key response, live probe verdicts, and provider-filtered Admin UI."
+covers = ["REQ-01", "REQ-02", "REQ-03", "REQ-04", "REQ-05"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-5"]
+context = [
+  "packages/orcia-core/src/orcia_core/permissions/enterprise_connectors.py",
+  "packages/orcia-core/src/orcia_core/permissions/enterprise_connectors_crypto.py",
+  "packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_enterprise_connectors.py",
+  "apps/api/src/orcia_api/schemas/enterprise_connectors.py",
+  "apps/api/src/orcia_api/routers/enterprise_connectors.py",
+  "apps/api/src/orcia_api/routers/workspace_datasources.py",
+  "apps/web/src/features/admin/connectors/EnterpriseConnectorsSettingsSection.tsx",
+  "apps/web/src/features/admin/connectors/AdminConnectorsMcpBenchSection.tsx",
+  "apps/web/src/i18n/locales/feature_admin_catalog_settings_labels_fr.ts",
+]
+after = []
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Guided Git Repository Onboarding and Unified Sources Table UX"
+description = "Replace the raw 12-field source attach form with a guided Git onboarding flow (URL auto-detection, single access selector) and unify the Workspace Sources table labels, provider copy, and health badges."
+verify = "Vitest tests confirm Git URL provider/alias auto-detection, single Public/SSH/Connector access selection, localized nature labels, and zero contradictory paused+ready row states."
+covers = ["REQ-06", "REQ-07", "REQ-08"]
+okrs = ["OKR-2"]
+invariants = ["INV-1", "INV-2", "INV-4", "INV-5"]
+context = [
+  "packages/orcia-core/src/orcia_core/permissions/workspace_sources_governance.py",
+  "apps/web/src/features/workspaces/sources/WorkspaceSourceAttachModal.tsx",
+  "apps/web/src/features/workspaces/sources/WorkspaceSourceAttachBaseFields.tsx",
+  "apps/web/src/features/workspaces/sources/WorkspaceSourceAttachSyncFields.tsx",
+  "apps/web/src/features/workspaces/sources/WorkspaceSourceAttachCodegraphFields.tsx",
+  "apps/web/src/features/workspaces/sources/WorkspaceSourcesMasterRow.tsx",
+  "apps/web/src/features/workspaces/sources/WorkspaceSourcesMasterTable.tsx",
+  "apps/web/src/i18n/locales/epic18_sources_labels_fr.ts",
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Real Git Clone Indexing, Ephemeral SSH Transport and Sync Status"
+description = "Execute real shallow Git clone/fetch inside `codegraph_indexer` using public HTTPS, PAT, or ephemeral `0600` SSH keyfiles, persist actual remote `HEAD` SHAs, propagate auth failures cleanly, and surface webhook setup guidance."
+verify = "Worker and UI tests confirm shallow clone/fetch execution, guaranteed SSH keyfile cleanup, real `HEAD` SHA persistence, synchronized paused/error status propagation, and `WEBHOOK_PUSH` instructions."
+covers = ["REQ-09", "REQ-10", "REQ-11", "REQ-12"]
+okrs = ["OKR-3"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5"]
+context = [
+  "apps/worker/src/orcia_worker/codegraph_indexer.py",
+  "packages/orcia-connectors/src/orcia_connectors/adapters/git_provider.py",
+  "packages/orcia-connectors/src/orcia_connectors/codegraph/providers.py",
+  "packages/orcia-core/src/orcia_core/permissions/enterprise_connectors_crypto.py",
+  "apps/api/src/orcia_api/routers/workspace_datasources.py",
+  "apps/web/src/features/workspaces/sources/WorkspaceSourceAttachModal.tsx",
+]
+after = [1, 2]
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+done_checkpoint = true
