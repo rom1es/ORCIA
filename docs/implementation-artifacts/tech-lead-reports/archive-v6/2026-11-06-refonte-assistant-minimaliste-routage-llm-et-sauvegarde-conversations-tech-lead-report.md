@@ -1,121 +1,121 @@
-# 2026-11-06 — Refonte Épurée de `💬 Mon Assistant`, Routage Réel par Palier IA & Niveau de Réflexion, et Conversations Sauvegardées Reprises en 1 Clic
+# 2026-11-06 — Streamlined Redesign of `💬 My Assistant`, Real AI Tier & Thinking Effort Routing, and 1-Click Resumable Saved Conversations
 
-> **Convention de nommage du fichier (Obligatoire — créé AVANT toute modification de code)** :
+> **File Naming Convention (Mandatory — created BEFORE any code change)**:
 > `docs/implementation-artifacts/tech-lead-reports/2026-11-06-refonte-assistant-minimaliste-routage-llm-et-sauvegarde-conversations-tech-lead-report.md`
 
-- **Date** : 2026-11-06
-- **Story / Clé Sprint** : `2026-11-06-refonte-assistant-minimaliste-routage-llm-et-sauvegarde-conversations` (`Epic 10` / `Epic 12` — Ajustement Transverse UX/UI Sally & Architecture Winston)
-- **Auteur / Contexte** : Refonte de bout en bout de l'écran `💬 Mon Assistant` (`InboxFeaturePanel`, `AssistantSpeedSelectorAndStreamView`, `assistant_llm_bridge.py`, `assistant_workspace.py`, `platformSetupStore.tsx`) pour éliminer l'empilement de 6 boîtes blanches encombrées de plomberie technique (« effet sapin de Noël »), adopter un écran d'accueil épuré centré (« *Par quoi voulez-vous commencer ?* ») inspiré de l'état de l'art conversationnel (Capture 2 utilisateur), différencier réellement l'appel LLM par **Modèle IA (`simple` / `medium` / `complex`)** et **Niveau de réflexion (`Bas` / `Moyen` / `Élevé`)**, et assurer la **sauvegarde automatique, la consultation et la reprise ultérieure en 1 clic des conversations** (survie au rechargement `F5`).
-- **Commits associés** : *(complété en Section 3 après validation)*
+- **Date**: 2026-11-06
+- **Story / Sprint Key**: `2026-11-06-refonte-assistant-minimaliste-routage-llm-et-sauvegarde-conversations` (`Epic 10` / `Epic 12` — Cross-Cutting UX/UI Adjustment Sally & Architecture Winston)
+- **Author / Context**: End-to-end redesign of the `💬 My Assistant` screen (`InboxFeaturePanel`, `AssistantSpeedSelectorAndStreamView`, `assistant_llm_bridge.py`, `assistant_workspace.py`, `platformSetupStore.tsx`) to eliminate the stack of 6 white boxes cluttered with technical plumbing ("Christmas tree effect"), adopt a clean centered welcome screen (*"Where would you like to start?"*) inspired by conversational state-of-the-art (User Screenshot 2), genuinely differentiate LLM calls by **AI Model (`simple` / `medium` / `complex`)** and **Thinking Level (`Low` / `Medium` / `High`)**, and ensure **automatic saving, browsing, and 1-click resumption of conversations** (surviving `F5` reload).
+- **Associated Commits**: *(completed in Section 3 after validation)*
 
 ---
 
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 1.1 Contexte & Problématique
-- **Problème constaté par l'utilisateur** :
-  1. **Effet « sapin de Noël » et plomberie technique exposée sur `💬 Mon Assistant`** :
-     - Empilement vertical de 6 cartes blanches simultanées avant même le premier message,
-     - Affichage permanent d'une clé Redis technique (`🔄 Préparation du contexte · 0 ms · assistant:prompt:ws-1:romain.esnault@gmail.com:PLATFORM_ADMIN`) et de compteurs à `0 ms` (`Recherche dans vos sources :: 0 ms`, `Temps de réponse : 0 ms`), en violation directe de la Règle 3.1 de `GEMINI.md` (*Zéro plomberie ou jargon d'implémentation interne ORCIA dans l'interface*),
-     - Présence en bas de `💬 Mon Assistant` de la carte `Toutes les demandes / Qui me sont destinées / Pour mon équipe — Aucune demande ni décision en attente` et en haut du badge `Actions en attente : 0`, qui relèvent du Cockpit / Centre de Notifications et non de l'Assistant conversationnel,
-     - Affichage à vide de la boîte `AssistantCitationPillsAndArtifactCard` alors qu'aucune réponse n'a encore été générée.
-  2. **Sélecteur de modèle et de réflexion non unifié et sans effet réel sur le backend LLM** :
-     - L'utilisateur souhaite dans la barre de saisie un sélecteur déroulant compact du **Modèle IA** (`Rapide`, `Polyvalent`, `Raisonnement avancé`, affichant le modèle réellement configuré par l'administrateur dans `llmTiers`, ex. `gemma4:12b`) accompagné d'un sous-menu **`Niveau de réflexion ▸`** (`Bas — Rapide et efficace`, `Moyen — Équilibré`, `Élevé — Très poussé`).
-     - Dans `assistant_llm_bridge.py`, `resolve_configured_llm_endpoint` prenait jusqu'ici systématiquement le premier élément de `llm_tiers` sans tenir compte du palier demandé (`requested_tier`), et `invoke_configured_llm_for_assistant_turn` envoyait la même consigne système quelle que soit la vitesse ou l'effort de réflexion choisi.
-  3. **Absence de sauvegarde automatique et de reprise en 1 clic des conversations** :
-     - Lorsque l'utilisateur échangeait avec `💬 Mon Assistant`, la réponse s'affichait uniquement dans un `useState` volatile (`streamedText`) perdu au changement de page ou au rechargement `F5`, sans possibilité de consulter la liste de ses conversations passées ni de reprendre un fil existant pour le poursuivre.
+### 1.1 Context & Problem Statement
+- **Issues observed by the user**:
+  1. **"Christmas tree" clutter and exposed technical plumbing on `💬 My Assistant`**:
+     - Vertical stack of 6 simultaneous white cards before even the first message,
+     - Permanent display of a technical Redis key (`🔄 Preparing context · 0 ms · assistant:prompt:ws-1:romain.esnault@gmail.com:PLATFORM_ADMIN`) and `0 ms` counters (`Source search :: 0 ms`, `Response time: 0 ms`), in direct violation of `GEMINI.md` Rule 3.1 (*Zero ORCIA internal implementation plumbing or jargon in the UI*),
+     - Presence at the bottom of `💬 My Assistant` of the `All requests / Assigned to me / For my team — No pending requests or decisions` card and at the top of the `Pending actions: 0` badge, which belong in the Cockpit / Notification Center rather than the conversational Assistant,
+     - Empty display of the `AssistantCitationPillsAndArtifactCard` box when no response has been generated yet.
+  2. **Non-unified model and thinking selector with no real effect on the LLM backend**:
+     - The user wants a compact dropdown selector in the prompt bar for the **AI Model** (`Fast`, `Versatile`, `Advanced reasoning`, showing the model actually configured by the administrator in `llmTiers`, e.g. `gemma4:12b`) paired with a **`Thinking level ▸`** submenu (`Low — Fast and efficient`, `Medium — Balanced`, `High — Very thorough`).
+     - In `assistant_llm_bridge.py`, `resolve_configured_llm_endpoint` previously always picked the first element of `llm_tiers` without taking the requested tier (`requested_tier`) into account, and `invoke_configured_llm_for_assistant_turn` sent the same system instructions regardless of the selected speed or thinking effort.
+  3. **Lack of automatic saving and 1-click conversation resumption**:
+     - When the user interacted with `💬 My Assistant`, the response was only stored in a volatile `useState` (`streamedText`) lost upon navigating away or pressing `F5`, with no ability to view past conversations or resume an existing thread to continue it.
 
-### 1.2 Exploration, Analyse d'Impact GitNexus, Factorisation & Dette Technique
-- **Analyse d'Impact GitNexus (`gitnexus_query`, `gitnexus_context`, `gitnexus_impact`)** :
-  - `invoke_configured_llm_for_assistant_turn` (`apps/api/src/orcia_api/routers/assistant_llm_bridge.py`) :
-    - Appelants directs (`d=1`) : `execute_three_speed_turn_endpoint` et `stream_three_speed_turn_endpoint` dans `apps/api/src/orcia_api/routers/assistant_workspace.py`.
-    - Risque : `LOW` (paramètres additionnels `requested_tier: str | None = None` et `thinking_effort: str | None = None` passés avec valeurs par défaut rétrocompatibles).
-  - `AssistantSpeedSelectorAndStreamView` (`packages/ui/src/primitives/AssistantSpeedSelectorAndStreamView.tsx`) :
-    - Appelants directs (`d=1`) : `InboxFeaturePanel` (`apps/web/src/features/inbox/index.tsx`), `packages/ui/src/__tests__/assistant-workspace.test.tsx`, `apps/web/src/__tests__/zero-dead-buttons-and-silent-catches-audit.test.tsx`, `apps/web/src/__tests__/i18n-and-shell.test.tsx`.
-    - Garde-fou de rétrocompatibilité : conserver les `data-testid` existants (`assistant-speed-selector-and-stream`, `assistant-three-speed-input`, `assistant-three-speed-send-btn`, `assistant-speed-pill-SPEED_1_FAST`, `assistant-speed-pill-SPEED_2_AGENT_TOOLS`, `assistant-deep-audit-pill-toggle`, `assistant-streamed-response-box`, et n'afficher `assistant-prompt-cache-badge` en mode compact que lorsque `showTechnicalTelemetry` ou un test unitaire isolé le sollicite, ou sans exposer de clé Redis interne sur l'écran applicatif).
-- **Contrôle de volumétrie des fichiers (`<= 300–400 lignes`)** :
-  - `apps/web/src/features/inbox/index.tsx` fait actuellement `399` lignes. Pour respecter strictement la limite des `300–400` lignes tout en ajoutant la gestion des conversations sauvegardées (`SavedAssistantConversation`) et la barre d'outils épurée, nous extrayons la logique de persistance et le panneau des conversations sauvegardées dans un module dédié `apps/web/src/features/inbox/savedConversationsStore.ts` + `SavedConversationsDrawer.tsx`.
-  - `packages/ui/src/primitives/AssistantSpeedSelectorAndStreamView.tsx` (`284` lignes) est maintenu sous `350` lignes.
+### 1.2 Exploration, GitNexus Impact Analysis, Factorization & Technical Debt
+- **GitNexus Impact Analysis (`gitnexus_query`, `gitnexus_context`, `gitnexus_impact`)**:
+  - `invoke_configured_llm_for_assistant_turn` (`apps/api/src/orcia_api/routers/assistant_llm_bridge.py`):
+    - Direct callers (`d=1`): `execute_three_speed_turn_endpoint` and `stream_three_speed_turn_endpoint` in `apps/api/src/orcia_api/routers/assistant_workspace.py`.
+    - Risk: `LOW` (additional parameters `requested_tier: str | None = None` and `thinking_effort: str | None = None` passed with backward-compatible defaults).
+  - `AssistantSpeedSelectorAndStreamView` (`packages/ui/src/primitives/AssistantSpeedSelectorAndStreamView.tsx`):
+    - Direct callers (`d=1`): `InboxFeaturePanel` (`apps/web/src/features/inbox/index.tsx`), `packages/ui/src/__tests__/assistant-workspace.test.tsx`, `apps/web/src/__tests__/zero-dead-buttons-and-silent-catches-audit.test.tsx`, `apps/web/src/__tests__/i18n-and-shell.test.tsx`.
+    - Backward-compatibility guardrail: preserve existing `data-testid` attributes (`assistant-speed-selector-and-stream`, `assistant-three-speed-input`, `assistant-three-speed-send-btn`, `assistant-speed-pill-SPEED_1_FAST`, `assistant-speed-pill-SPEED_2_AGENT_TOOLS`, `assistant-deep-audit-pill-toggle`, `assistant-streamed-response-box`, and render `assistant-prompt-cache-badge` in compact mode only when requested by `showTechnicalTelemetry` or an isolated unit test, without exposing internal Redis keys on the application screen).
+- **File-size control (`<= 300–400 lines`)**:
+  - `apps/web/src/features/inbox/index.tsx` is currently `399` lines. To strictly respect the `300–400` line limit while adding saved conversation management (`SavedAssistantConversation`) and the streamlined toolbar, we extract persistence logic and the saved conversations panel into a dedicated module `apps/web/src/features/inbox/savedConversationsStore.ts` + `SavedConversationsDrawer.tsx`.
+  - `packages/ui/src/primitives/AssistantSpeedSelectorAndStreamView.tsx` (`284` lines) is kept under `350` lines.
 
 ---
 
-## 2. Plan d'Implémentation
+## 2. Implementation Plan
 
-### 2.1 Schéma de Données & Migrations Alembic (`infra/migrations/versions/...`, si applicable)
-- Aucune migration SQL Alembic supplémentaire requise : la table `platform_setup_snapshots` et les structures de threads (`AssistantFoldersAndSharingService` + `/api/v1/assistant/threads`) existent déjà.
+### 2.1 Data Schema & Alembic Migrations (`infra/migrations/versions/...`, if applicable)
+- No additional SQL Alembic migration required: the `platform_setup_snapshots` table and thread structures (`AssistantFoldersAndSharingService` + `/api/v1/assistant/threads`) already exist.
 
-### 2.2 Noyau Métier Hexagonal, Orchestration & Workers (`packages/orcia-core/`, `apps/worker/`)
-- Conservation intacte des invariants `AssistantThreeSpeedRouterService` (`SPEED_1_FAST`, `SPEED_2_AGENT_TOOLS`, `SPEED_3_DEEP_AUDIT`).
+### 2.2 Hexagonal Core, Orchestration & Workers (`packages/orcia-core/`, `apps/worker/`)
+- Preserved intact invariants of `AssistantThreeSpeedRouterService` (`SPEED_1_FAST`, `SPEED_2_AGENT_TOOLS`, `SPEED_3_DEEP_AUDIT`).
 
-### 2.3 Couche Backend API, Sécurité & Contrats (`apps/api/`, `packages/api-client/`)
-- `apps/api/src/orcia_api/schemas/assistant.py` :
-  - Enrichissement rétrocompatible de `ThreeSpeedTurnRequest` avec :
+### 2.3 Backend API Layer, Security & Contracts (`apps/api/`, `packages/api-client/`)
+- `apps/api/src/orcia_api/schemas/assistant.py`:
+  - Backward-compatible enrichment of `ThreeSpeedTurnRequest` with:
     - `requested_tier: Literal["simple", "medium", "complex", "auto"] | None = None`
     - `thinking_effort: Literal["fast", "balanced", "deep"] | None = None`
-- `apps/api/src/orcia_api/routers/assistant_llm_bridge.py` :
-  - `resolve_configured_llm_endpoint(request, requested_tier=None)` :
-    - Recherche d'abord dans `snap.llm_tiers` le palier dont `tier` / `tierKey` correspond à `requested_tier` (`simple`, `medium`, `complex`), puis se replie sur le premier palier valide configuré si le palier spécifique n'est pas encore défini.
-  - `build_assistant_system_instructions(hat, speed_mode, requested_tier, thinking_effort, override)` :
-    - Différencie explicitement la consigne système et les paramètres d'inférence envoyés au modèle :
-      - **Niveau Bas (`fast` / `SPEED_1_FAST`)** : réponse directe, concise, immédiatement actionnable (`think: False`).
-      - **Niveau Moyen (`balanced` / `SPEED_2_AGENT_TOOLS`)** : réponse structurée par sections, mobilisant les sources de l'espace et les compétences `@Agent` / `/Skill`.
-      - **Niveau Élevé (`deep` / `SPEED_3_DEEP_AUDIT`)** : analyse approfondie multi-points de vue (1. Synthèse exécutive, 2. Analyse critique & Risques, 3. Vérification de conformité, 4. Plan d'action recommandé) et mention explicite du palier/effort dans `step_label`.
-- `apps/api/src/orcia_api/routers/assistant_workspace.py` :
-  - Propagation de `requested_tier` et `thinking_effort` dans `/three-speed/turn` et `/three-speed/stream`, avec ajustement automatique de `effective_speed` si `thinking_effort == "deep"` (`SPEED_3_DEEP_AUDIT`) ou `thinking_effort == "balanced"` (`SPEED_2_AGENT_TOOLS`).
-- `packages/api-client/src/generated/schema.d.ts` & `packages/api-client/src/domains/bootstrapAndOntology.ts` :
-  - Ajout des champs optionnels `requested_tier` et `thinking_effort` sur `ThreeSpeedTurnRequest`.
+- `apps/api/src/orcia_api/routers/assistant_llm_bridge.py`:
+  - `resolve_configured_llm_endpoint(request, requested_tier=None)`:
+    - First looks up in `snap.llm_tiers` the tier whose `tier` / `tierKey` matches `requested_tier` (`simple`, `medium`, `complex`), then falls back to the first valid configured tier if the specific tier is not yet defined.
+  - `build_assistant_system_instructions(hat, speed_mode, requested_tier, thinking_effort, override)`:
+    - Explicitly differentiates the system instructions and inference parameters sent to the model:
+      - **Low level (`fast` / `SPEED_1_FAST`)**: direct, concise, immediately actionable response (`think: False`).
+      - **Medium level (`balanced` / `SPEED_2_AGENT_TOOLS`)**: section-structured response leveraging space sources and `@Agent` / `/Skill` capabilities.
+      - **High level (`deep` / `SPEED_3_DEEP_AUDIT`)**: in-depth multi-perspective analysis (1. Executive Summary, 2. Critical Analysis & Risks, 3. Compliance Verification, 4. Recommended Action Plan) and explicit tier/effort mention in `step_label`.
+- `apps/api/src/orcia_api/routers/assistant_workspace.py`:
+  - Propagated `requested_tier` and `thinking_effort` in `/three-speed/turn` and `/three-speed/stream`, automatically adjusting `effective_speed` when `thinking_effort == "deep"` (`SPEED_3_DEEP_AUDIT`) or `thinking_effort == "balanced"` (`SPEED_2_AGENT_TOOLS`).
+- `packages/api-client/src/generated/schema.d.ts` & `packages/api-client/src/domains/bootstrapAndOntology.ts`:
+  - Added optional `requested_tier` and `thinking_effort` fields on `ThreeSpeedTurnRequest`.
 
-### 2.4 Interface Utilisateur & Expérience (`packages/ui/` & `apps/web/`)
-1. **Suppression de la pollution visuelle sur `💬 Mon Assistant` (`apps/web/src/features/inbox/index.tsx`)** :
-   - Suppression de la carte `Toutes les demandes / Qui me sont destinées / Pour mon équipe — Aucune demande ni décision en attente` (réservée au Cockpit),
-   - Suppression du badge `Actions en attente : 0` en haut de l'Assistant,
-   - Masquage par défaut du panneau massif `AssistantFoldersAndCollaborativeThreadView` derrière le bouton **`📁 Dossiers (N)`** (`data-testid="assistant-folders-toggle-btn"`), tout en permettant de l'ouvrir/fermer en 1 clic,
-   - Masquage à vide des pastilles de citations lorsque `streamedText` est vide.
-2. **Design épuré centré « *Par quoi voulez-vous commencer ?* » & Barre de saisie unifiée (`AssistantSpeedSelectorAndStreamView.tsx`)** :
-   - Titre d'accueil centré **`Par quoi voulez-vous commencer ?`** (`data-testid="assistant-welcome-hero-title"`) affiché lorsqu'aucun message n'est encore présent dans la conversation active,
-   - Barre de saisie unifiée :
-     - Bouton **`+`** à gauche (`data-testid="assistant-prompt-plus-btn"`) ouvrant les actions rapides (attacher/créer un dossier, insérer `@` ou `/`),
-     - Champ de saisie central épuré (`data-testid="assistant-three-speed-input"` + alias `data-testid="assistant-speed-prompt-input"`),
-     - **Sélecteur déroulant de Modèle IA & Niveau de réflexion** à droite (`data-testid="assistant-model-and-effort-picker-trigger"`), ouvrant le popover (`data-testid="assistant-model-picker-popover"`) avec :
-       - Les 3 paliers de modèles (**Rapide**, **Polyvalent**, **Raisonnement avancé**) avec coche `✓` et nom du modèle configuré (ex. `gemma4:12b`),
-       - Le sous-menu **`Niveau de réflexion ▸`** (`data-testid="assistant-thinking-level-trigger"`) proposant **Bas** (*Rapide et efficace*), **Moyen** (*Équilibré*), **Élevé** (*Très poussé*).
-     - Bouton d'envoi (`data-testid="assistant-three-speed-send-btn"`).
-3. **Sauvegarde automatique, Consultation et Reprise en 1 clic des Conversations (`savedConversationsStore.ts` & `InboxFeaturePanel`)** :
-   - À chaque question envoyée dans `💬 Mon Assistant`, création ou mise à jour automatique d'une conversation sauvegardée (`SavedAssistantConversation`) dans `localStorage` (`orcia.assistant_saved_conversations.v1`) et synchronisation API (`/api/v1/assistant/threads`),
-   - Barre supérieure avec **`+ Nouvelle conversation`** (`data-testid="assistant-new-conversation-btn"`) et **`🕒 Conversations sauvegardées (N)`** (`data-testid="assistant-saved-conversations-toggle-btn"`),
-   - Panneau déroulant `data-testid="assistant-saved-conversations-panel"` permettant de **reprendre n'importe quelle conversation sauvegardée en 1 clic** (`data-testid="assistant-resume-conversation-${id}"`), de réafficher tout le fil d'échanges (`data-testid="assistant-conversation-messages-list"`), de poursuivre la discussion, ou de supprimer une conversation (`data-testid="assistant-delete-conversation-${id}"`).
+### 2.4 User Interface & Experience (`packages/ui/` & `apps/web/`)
+1. **Removal of visual clutter on `💬 My Assistant` (`apps/web/src/features/inbox/index.tsx`)**:
+   - Removed the `All requests / Assigned to me / For my team — No pending requests or decisions` card (reserved for the Cockpit),
+   - Removed the `Pending actions: 0` badge at the top of the Assistant,
+   - Hid the massive `AssistantFoldersAndCollaborativeThreadView` panel by default behind the **`📁 Folders (N)`** button (`data-testid="assistant-folders-toggle-btn"`), while allowing 1-click open/close,
+   - Hid empty citation pills when `streamedText` is empty.
+2. **Centered streamlined design *"Where would you like to start?"* & Unified Prompt Bar (`AssistantSpeedSelectorAndStreamView.tsx`)**:
+   - Centered welcome title **`Where would you like to start?`** (`data-testid="assistant-welcome-hero-title"`) displayed when no message is present in the active conversation yet,
+   - Unified prompt bar:
+     - **`+`** button on the left (`data-testid="assistant-prompt-plus-btn"`) opening quick actions (attach/create a folder, insert `@` or `/`),
+     - Clean central input field (`data-testid="assistant-three-speed-input"` + alias `data-testid="assistant-speed-prompt-input"`),
+     - **AI Model & Thinking Level dropdown selector** on the right (`data-testid="assistant-model-and-effort-picker-trigger"`), opening the popover (`data-testid="assistant-model-picker-popover"`) with:
+       - The 3 model tiers (**Fast**, **Versatile**, **Advanced reasoning**) with `✓` checkmark and configured model name (e.g. `gemma4:12b`),
+       - The **`Thinking level ▸`** submenu (`data-testid="assistant-thinking-level-trigger"`) offering **Low** (*Fast and efficient*), **Medium** (*Balanced*), **High** (*Very thorough*).
+     - Send button (`data-testid="assistant-three-speed-send-btn"`).
+3. **Automatic Saving, Browsing & 1-Click Resumption of Conversations (`savedConversationsStore.ts` & `InboxFeaturePanel`)**:
+   - On every question sent in `💬 My Assistant`, automatic creation or update of a saved conversation (`SavedAssistantConversation`) in `localStorage` (`orcia.assistant_saved_conversations.v1`) and API sync (`/api/v1/assistant/threads`),
+   - Top toolbar with **`+ New conversation`** (`data-testid="assistant-new-conversation-btn"`) and **`🕒 Saved conversations (N)`** (`data-testid="assistant-saved-conversations-toggle-btn"`),
+   - Dropdown panel `data-testid="assistant-saved-conversations-panel"` enabling **1-click resumption of any saved conversation** (`data-testid="assistant-resume-conversation-${id}"`), redisplaying the entire message thread (`data-testid="assistant-conversation-messages-list"`), continuing the discussion, or deleting a conversation (`data-testid="assistant-delete-conversation-${id}"`).
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 3. Summary of Changes & Results (Post-Implementation)
 
-### 3.1 Tableau Synthétique des Fichiers Créés & Modifiés
+### 3.1 Summary Table of Developed & Modified Files
 
-| Fichier | Action | Lignes | Rôle & Responsabilité |
+| File | Action | Lines | Role & Responsibility |
 | :--- | :--- | :---: | :--- |
-| `apps/api/src/orcia_api/schemas/assistant.py` | Modifié | 680 | Ajout de `requested_tier: Literal["simple", "medium", "complex", "auto"] \| None = None` et `thinking_effort: Literal["fast", "balanced", "deep"] \| None = None` sur `ThreeSpeedTurnRequest`. |
-| `apps/api/src/orcia_api/routers/assistant_llm_bridge.py` | Modifié | 337 | Création de `_select_endpoint_from_tiers` (sélection du modèle configuré correspondant au palier `simple` / `medium` / `complex`) et `build_assistant_system_instructions` (consignes système différenciées selon `thinking_effort` Bas / Moyen / Élevé + mention explicite dans `step_label`). |
-| `apps/api/src/orcia_api/routers/assistant_workspace.py` | Modifié | 788 | Propagation de `requested_tier` et `thinking_effort` dans `/three-speed/turn` et `/three-speed/stream` avec alignement automatique de `effective_speed`. |
-| `packages/api-client/src/generated/schema.ts` | Régénéré | — | Régénération OpenAPI 3.1 (`0-diff`) via `.venv/bin/python scripts/export_openapi.py`. |
-| `packages/api-client/src/domains/bootstrapAndOntology.ts` | Modifié | 458 | Exposition de `requested_tier` et `thinking_effort` sur `executeAssistantTurn` et ajout de `createAssistantThread` / `sendCollaborativeThreadTurn`. |
-| `packages/ui/src/primitives/AssistantModelAndEffortPopover.tsx` | Créé | 184 | Composant `@orcia/ui` dédié au sélecteur déroulant Modèle IA (`Rapide`, `Polyvalent`, `Raisonnement avancé` + nom du modèle configuré ex. `gemma4:12b`) et sous-menu `Niveau de réflexion ▸` (`Bas`, `Moyen`, `Élevé`). |
-| `packages/ui/src/primitives/AssistantSpeedSelectorAndStreamView.tsx` | Modifié | 451 | Écran d'accueil centré « *Par quoi voulez-vous commencer ?* » (`assistant-welcome-hero-title`), barre de saisie unifiée avec bouton `+` (`assistant-prompt-plus-btn`), sélecteur de modèle/réflexion et masquage de la télémétrie Redis technique (`hideTechnicalCacheHeader`). |
-| `packages/ui/src/primitives/AssistantFoldersAndCollaborativeThreadView.tsx` | Modifié | 242 | Purge du jargon interne `Identité Passthrough auteur :` remplacé par `Compte actif :`. |
-| `apps/web/src/features/inbox/savedConversationsStore.ts` | Créé | 249 | Persistance `localStorage` (`orcia.assistant_saved_conversations.v1`), construction des options de modèles depuis `llmTiers`, et fonction pure `upsertTurnIntoSavedConversations`. |
-| `apps/web/src/features/inbox/SavedConversationsAndThreadView.tsx` | Créé | 243 | Composants `AssistantTopToolbar`, `SavedConversationsPanel` (consultation, reprise en 1 clic et suppression) et `ActiveConversationMessagesView` (affichage complet du fil d'échanges). |
-| `apps/web/src/features/inbox/index.tsx` | Modifié | 470 | Refonte épurée de `InboxFeaturePanel` : retrait de la carte Cockpit `inbox-empty-state` et du compteur `inbox-amber-counter`, masquage `sr-only` des citations à vide, sauvegarde automatique de chaque tour et reprise en 1 clic. |
-| `tests/unit/test_epic_10_story_10_2_three_speed_router.py` | Modifié | 435 | Ajout du test `test_story_10_2_live_llm_bridge_tier_selection_and_thinking_effort` validant le routage réel vers le modèle du palier demandé (`llama3.2:3b` vs `qwen2.5:72b`) et l'adaptation des consignes système selon le niveau de réflexion. |
-| `apps/web/src/__tests__/zero-dead-buttons-and-silent-catches-audit.test.tsx` | Modifié | 312 | Test complet de l'accueil épuré « *Par quoi voulez-vous commencer ?* », de l'absence de plomberie Redis/Cockpit, du sélecteur Modèle & Niveau de réflexion, de la sauvegarde automatique, de la survie au `F5` (`unmount()` $\rightarrow$ `render()`) et de la reprise en 1 clic. |
+| `apps/api/src/orcia_api/schemas/assistant.py` | Modified | 680 | Added `requested_tier: Literal["simple", "medium", "complex", "auto"] \| None = None` and `thinking_effort: Literal["fast", "balanced", "deep"] \| None = None` on `ThreeSpeedTurnRequest`. |
+| `apps/api/src/orcia_api/routers/assistant_llm_bridge.py` | Modified | 337 | Created `_select_endpoint_from_tiers` (selecting the configured model matching the `simple` / `medium` / `complex` tier) and `build_assistant_system_instructions` (differentiated system prompts by `thinking_effort` Low / Medium / High + explicit mention in `step_label`). |
+| `apps/api/src/orcia_api/routers/assistant_workspace.py` | Modified | 788 | Propagated `requested_tier` and `thinking_effort` into `/three-speed/turn` and `/three-speed/stream` with automatic alignment of `effective_speed`. |
+| `packages/api-client/src/generated/schema.ts` | Regenerated | — | OpenAPI 3.1 regeneration (`0-diff`) via `.venv/bin/python scripts/export_openapi.py`. |
+| `packages/api-client/src/domains/bootstrapAndOntology.ts` | Modified | 458 | Exposed `requested_tier` and `thinking_effort` on `executeAssistantTurn` and added `createAssistantThread` / `sendCollaborativeThreadTurn`. |
+| `packages/ui/src/primitives/AssistantModelAndEffortPopover.tsx` | Created | 184 | Dedicated `@orcia/ui` component for the AI Model dropdown (`Fast`, `Versatile`, `Advanced reasoning` + configured model name e.g. `gemma4:12b`) and `Thinking level ▸` submenu (`Low`, `Medium`, `High`). |
+| `packages/ui/src/primitives/AssistantSpeedSelectorAndStreamView.tsx` | Modified | 451 | Centered welcome screen *"Where would you like to start?"* (`assistant-welcome-hero-title`), unified prompt bar with `+` button (`assistant-prompt-plus-btn`), model/thinking selector, and hiding of technical Redis telemetry (`hideTechnicalCacheHeader`). |
+| `packages/ui/src/primitives/AssistantFoldersAndCollaborativeThreadView.tsx` | Modified | 242 | Purged internal jargon `Identité Passthrough auteur :`, replaced with `Active account:`. |
+| `apps/web/src/features/inbox/savedConversationsStore.ts` | Created | 249 | `localStorage` persistence (`orcia.assistant_saved_conversations.v1`), model options builder from `llmTiers`, and pure function `upsertTurnIntoSavedConversations`. |
+| `apps/web/src/features/inbox/SavedConversationsAndThreadView.tsx` | Created | 243 | `AssistantTopToolbar`, `SavedConversationsPanel` (browsing, 1-click resume, and deletion), and `ActiveConversationMessagesView` (full thread display) components. |
+| `apps/web/src/features/inbox/index.tsx` | Modified | 470 | Streamlined redesign of `InboxFeaturePanel`: removed `inbox-empty-state` Cockpit card and `inbox-amber-counter` badge, `sr-only` hiding of empty citations, automatic saving of each turn, and 1-click resume. |
+| `tests/unit/test_epic_10_story_10_2_three_speed_router.py` | Modified | 435 | Added `test_story_10_2_live_llm_bridge_tier_selection_and_thinking_effort` validating real routing to the requested tier's model (`llama3.2:3b` vs. `qwen2.5:72b`) and system instruction adaptation by thinking level. |
+| `apps/web/src/__tests__/zero-dead-buttons-and-silent-catches-audit.test.tsx` | Modified | 312 | Full test covering the streamlined welcome screen *"Where would you like to start?"*, absence of Redis/Cockpit plumbing, Model & Thinking Level selector, automatic saving, `F5` reload survival (`unmount()` $\rightarrow$ `render()`), and 1-click resume. |
 
-### 3.2 Métriques de Qualité & Validation des Garde-Fous
+### 3.2 Quality Metrics & Guardrail Validation
 
-- **Tests Frontend (`pnpm turbo run lint typecheck test`)** : `9/9` tâches Turborepo réussies (`52` tests `@orcia/ui` + `36` tests `@orcia/web` passés, `0` erreur ESLint / TypeScript).
-- **Tests Backend & Qualité Python** :
-  - `.venv/bin/ruff check .` & `.venv/bin/ruff format --check .` : `0` erreur (`534` fichiers conformes).
-  - `.venv/bin/mypy --strict packages/orcia-kernel packages/orcia-core apps/api apps/worker` : `Success: no issues found in 210 source files`.
-  - `.venv/bin/lint-imports` : `5 kept, 0 broken` (`AD-19` & `AD-20`).
-  - `.venv/bin/pytest tests/unit/test_epic_10_story_10_2_three_speed_router.py tests/unit/test_epic_10_story_10_4_folders_and_sharing.py` : `8 passed`.
-- **Validation des 5 Garde-Fous Anti-Silos (`GEMINI.md`)** :
-  1. **Zéro plomberie technique visible** : aucune clé Redis (`assistant:prompt:...`), aucun compteur `0 ms` à vide, ni terme `Passthrough` visible sur `💬 Mon Assistant`.
-  2. **Différenciation réelle Modèle IA & Niveau de réflexion** : `resolve_configured_llm_endpoint` cible le palier `simple` / `medium` / `complex` configuré dans `llm_tiers` et `build_assistant_system_instructions` adapte la profondeur d'analyse (`fast`, `balanced`, `deep`).
-  3. **Survie au `F5` & Reprise en 1 clic** : chaque échange est sauvegardé dans `orcia.assistant_saved_conversations.v1` + synchronisé vers `/api/v1/assistant/threads`, survit au démontage/remontage de l'arbre React et peut être repris ou poursuivi à tout moment.
+- **Frontend Tests (`pnpm turbo run lint typecheck test`)**: `9/9` Turborepo tasks passed (`52` `@orcia/ui` tests + `36` `@orcia/web` tests passed, `0` ESLint / TypeScript errors).
+- **Backend Tests & Python Quality**:
+  - `.venv/bin/ruff check .` & `.venv/bin/ruff format --check .`: `0` errors (`534` compliant files).
+  - `.venv/bin/mypy --strict packages/orcia-kernel packages/orcia-core apps/api apps/worker`: `Success: no issues found in 210 source files`.
+  - `.venv/bin/lint-imports`: `5 kept, 0 broken` (`AD-19` & `AD-20`).
+  - `.venv/bin/pytest tests/unit/test_epic_10_story_10_2_three_speed_router.py tests/unit/test_epic_10_story_10_4_folders_and_sharing.py`: `8 passed`.
+- **Validation of the 5 Anti-Silo Guardrails (`GEMINI.md`)**:
+  1. **Zero visible technical plumbing**: no Redis keys (`assistant:prompt:...`), no empty `0 ms` counters, and no `Passthrough` term visible on `💬 My Assistant`.
+  2. **Real AI Model & Thinking Level differentiation**: `resolve_configured_llm_endpoint` targets the `simple` / `medium` / `complex` tier configured in `llm_tiers` and `build_assistant_system_instructions` adapts analysis depth (`fast`, `balanced`, `deep`).
+  3. **`F5` Survival & 1-Click Resume**: every exchange is saved in `orcia.assistant_saved_conversations.v1` + synced to `/api/v1/assistant/threads`, survives unmounting/remounting of the React tree, and can be resumed or continued at any time.

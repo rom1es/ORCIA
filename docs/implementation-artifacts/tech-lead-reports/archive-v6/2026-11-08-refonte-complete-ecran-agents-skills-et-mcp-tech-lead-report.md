@@ -1,119 +1,119 @@
-# 2026-11-08 — Refonte Complète de l'Écran « 🤖 Mes Agents, Compétences & Serveurs MCP » (`EXPERIENCE.md` §2.2 & Principe M)
+# 2026-11-08 — Complete Overhaul of the "My Agents, Skills & MCP Servers" Screen (`EXPERIENCE.md` §2.2 & Principle M)
 
-> **Convention de nommage du fichier (Obligatoire — créé AVANT toute modification de code)** :
+> **File Naming Convention (Mandatory — created BEFORE any code change)**:
 > - `docs/implementation-artifacts/tech-lead-reports/2026-11-08-refonte-complete-ecran-agents-skills-et-mcp-tech-lead-report.md`
 
-- **Date** : 2026-11-08
-- **Story / Clé Sprint** : `2026-11-08-refonte-complete-ecran-agents-skills-et-mcp` (`Ajustement Transverse UX/UI Direction C + Noyau Hexagonal`)
-- **Capacité(s)** : `CAP-091` (`FR-36` — Refonte complète de l'écran Agents, Skills et MCP, en complément de `CAP-090` et `CAP-082`)
-- **Classification** : `feature` + `ux`
-- **Auteur / Contexte** : Refonte complète de l'écran `🤖 Mes Agents` (`/agents`, `CatalogFeaturePanel` & `@orcia/ui`) suite à la revue critique avec Sally (`🎨 UX Designer`) et Winston (`🏗️ System Architect`). Repart du besoin métier fondamental des agents dans ORCIA (`FR-1`, `FR-3`, `FR-10`, `FR-11`, `FR-36`, `AD-6`, `AD-12`, `AD-14`, `AD-15`, `AD-21`, `EXPERIENCE.md` §2.2, `DESIGN.md` Principe C / Principe M).
-- **Branche dédiée** : `feat/agents-skills-mcp-screen-overhaul`
+- **Date**: 2026-11-08
+- **Story / Sprint Key**: `2026-11-08-refonte-complete-ecran-agents-skills-et-mcp` (`Cross-Cutting UX/UI Adjustment Direction C + Hexagonal Core`)
+- **Capability(ies)**: `CAP-091` (`FR-36` — Complete overhaul of the Agents, Skills, and MCP screen, complementing `CAP-090` and `CAP-082`)
+- **Classification**: `feature` + `ux`
+- **Author / Context**: Complete overhaul of the `My Agents` screen (`/agents`, `CatalogFeaturePanel` & `@orcia/ui`) following the critical review with Sally (`UX Designer`) and Winston (`System Architect`). Starts from the fundamental business need for agents in ORCIA (`FR-1`, `FR-3`, `FR-10`, `FR-11`, `FR-36`, `AD-6`, `AD-12`, `AD-14`, `AD-15`, `AD-21`, `EXPERIENCE.md` §2.2, `DESIGN.md` Principle C / Principle M).
+- **Dedicated branch**: `feat/agents-skills-mcp-screen-overhaul`
 
 ---
 
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 1.1 Contexte & Problématique
-- **Diagnostic de l'écran précédent (`AgentsAndSkillsManagerView`)** :
-  1. **Formulaire de création ouvert en permanence en haut de page** (`isCreateAgentOpen = true`, `isCreateSkillOpen = true`), en violation directe du **Principe C de `DESIGN.md`** (*« création d'entités exclusivement par Modale dédiée au clic sur `+ Nouvel agent`, jamais de formulaire géant ouvert en permanence sur un écran de liste »*).
-  2. **Surcharge visuelle $N \times M$ sur chaque carte d'agent** : toutes les compétences (`Skills`) de l'espace étaient affichées sous forme de cases à cocher (`checkbox`) directement sur chaque carte de la liste, et un champ de saisie « mini-chat » (`Saisissez une demande concrète... [⚡ Exécuter l'Agent]`) était dupliqué sur chaque carte alors que l'utilisation conversationnelle quotidienne se déroule dans **`💬 Mon Assistant`** (`@agent`) et l'exécution de processus dans **`☍ Mes Processus`**.
-  3. **Absence de gouvernance des ressources issues des Packs Métiers (`📦 Pack`)** : un bouton artificiel `📦 Charger les Agents & Compétences des Packs Métiers` encombrait la barre de filtre (au lieu d'exposer d'office les agents/compétences des Packs actifs de l'Espace), et les cartes des agents de Pack affichaient un bouton destructif `Supprimer` au lieu de protéger les ressources de Pack (`ERR_PACK_RESOURCE_IMMUTABLE` — uniquement activables/désactivables sur l'Espace ou duplicables/personnalisables).
-  4. **Absence de la Carte n°1 épinglée `🤖 Assistant de l'Espace` et du 3ᵉ onglet `🔌 Serveurs d'outils & MCP`** : pourtant requis par `EXPERIENCE.md` §2.2 (`Carte n°1 épinglée 🤖 Assistant de l'Espace`, onglets `Agents (@)` | `Compétences (/skills)` | `Serveurs d'outils & MCP` avec le Banc de Test en 4 étapes `🔌` et l'exposition MCP vers les IDE).
-- **Comportement cible validé (Sally 🎨 & Winston 🏗️)** :
-  1. **Structure en 3 onglets visibles** : `🤖 Agents (@)` | `🛠️ Compétences (/skills)` | `🔌 Serveurs d'outils & MCP` + Recherche et pilules de filtre (`Tous`, `📦 Packs Métiers`, `👥 Équipe / Espace`, `🔒 Privés`) sans bouton parasite de chargement manuel des packs.
-  2. **Carte n°1 épinglée `🤖 Assistant de l'Espace` (`@assistant`)** : toujours affichée en tête de l'onglet `Agents (@)`, présentant le chef d'orchestre par défaut de l'Espace avec ses actions rapides (`💬 Ouvrir Mon Assistant`, `⚙ Réglages de l'assistant`, `🔌 Exposer en MCP` avec copie de la configuration IDE).
-  3. **Cartes d'Agents et de Compétences sobres (Loi de Hick)** :
-     - Affichent en lecture rapide (< 2s) : Nom, `@handle` (ou `/commande`) copiables en 1 clic, badge d'origine (`📦 Pack Métier`, `👥 Équipe`, `🔒 Privé`, `🌐 Distant MCP/A2A`), badge d'état (`🟢 Actif sur l'espace` / `⏸️ Désactivé sur l'espace`), badge de palier de réflexion (`⚡ Rapide`, `⚖️ Équilibré`, `🧠 Approfondi`, `✨ Auto`), mission métier en 1–2 lignes, et **pastilles de compétences rattachées en lecture seule** (`🛠️ /revue-architecture`, etc., sans checkboxes envahissantes).
-     - **Actions claires sur chaque carte** :
-       - Action primaire : **`💬 Utiliser dans Mon Assistant`** (pré-remplit `@handle ` et ouvre `Mon Assistant`).
-       - Action secondaire : **`⚙️ Configurer & Tester`** (ouvre la **Modale d'Inspection, d'Édition & de Bac à sable Dry-Run** de l'agent ou de la compétence).
-       - Gouvernance selon l'origine :
-         - Pour un agent/skill **issu d'un Pack Métier (`PACK`)** : **aucun bouton `Supprimer`** ; boutons **`📋 Dupliquer & Personnaliser`** (crée une copie/surcharge éditable dans l'Espace) et **`⏸️ Désactiver sur l'espace` / `▶️ Activer sur l'espace`**.
-         - Pour un agent/skill **créé par l'utilisateur ou l'équipe (`PRIVATE` / `TEAM`)** : édition complète, bascule de visibilité (`🔒 Privé` $\leftrightarrow$ `👥 Équipe`), duplication et suppression.
-  4. **Création, Édition et Bac à Sable (`Dry-Run`) en Modale dédiée** :
-     - Cliquer sur **`+ Nouvel Agent`** ou **`+ Nouvelle Compétence`** ouvre une **Modale dédiée** (fermable via `Escape` ou `Annuler`).
-     - Cliquer sur **`⚙️ Configurer & Tester`** sur une carte ouvre la **Modale / Fiche détaillée** de l'agent (ou de la compétence) permettant de : (a) consulter/modifier le nom, le rôle, le palier cognitif, la visibilité, les instructions complètes et les compétences rattachées, (b) configurer l'exposition MCP (`🔌 Exposer cet agent en MCP`), et (c) exécuter un **Essai à chaud (`▷ Bac à sable / Dry-Run`)** avec trace des compétences mobilisées et rendu Markdown structuré.
-  5. **3ᵉ Onglet `🔌 Serveurs d'outils & MCP` actif et intégré** :
-     - Intègre directement le **Banc de Test & Découverte Automatique en 4 étapes (`🔌`)** (`1. Réseau/TLS/Anti-SSRF`, `2. Authentification`, `3. Découverte tools/list & qualification Lecture seule vs Action Staged`, `4. Essai à chaud Dry-Run & télémétrie FinOps`) ainsi que le panneau d'**Exposition MCP Gouvernée vers les IDE externes** (Cursor, VS Code, Claude Code, Antigravity) avec copie en 1 clic du snippet JSON IDE.
+### 1.1 Context & Problem Statement
+- **Diagnosis of the previous screen (`AgentsAndSkillsManagerView`)**:
+  1. **Creation form permanently open at the top of the page** (`isCreateAgentOpen = true`, `isCreateSkillOpen = true`), in direct violation of **Principle C of `DESIGN.md`** (*"entity creation exclusively via a dedicated Modal on clicking `+ New Agent`, never a giant form permanently open on a list screen"*).
+  2. **$N \times M$ visual overload on every agent card**: all workspace skills (`Skills`) were rendered as checkboxes (`checkbox`) directly on each card in the list, and a "mini-chat" input field was duplicated on each card even though daily conversational usage happens in **`My Assistant`** (`@agent`) and process execution in **`My Processes`**.
+  3. **Lack of governance for resources from Business Packs (`Pack`)**: an artificial button to load Business Pack Agents & Skills cluttered the filter bar (instead of automatically exposing active Workspace Pack agents/skills), and Pack agent cards showed a destructive `Delete` button instead of protecting Pack resources (`ERR_PACK_RESOURCE_IMMUTABLE` — only toggleable on the Workspace or duplicable/customizable).
+  4. **Missing pinned Card #1 `Workspace Assistant` and missing 3rd tab `Tool Servers & MCP`**: yet required by `EXPERIENCE.md` §2.2 (`Pinned Card #1 Workspace Assistant`, tabs `Agents (@)` | `Skills (/skills)` | `Tool Servers & MCP` with the 4-step Test Bench and MCP exposure to IDEs).
+- **Validated target behavior (Sally & Winston)**:
+  1. **3-tab visible structure**: `Agents (@)` | `Skills (/skills)` | `Tool Servers & MCP` + Search and filter pills (`All`, `Business Packs`, `Team / Workspace`, `Private`) with no spurious manual pack-loading button.
+  2. **Pinned Card #1 `Workspace Assistant` (`@assistant`)**: always shown at the top of the `Agents (@)` tab, presenting the Workspace's default orchestrator with its quick actions (`Open My Assistant`, `Assistant Settings`, `Expose via MCP` with 1-click IDE config copy).
+  3. **Clean Agent and Skill cards (Hick's Law)**:
+     - Display at a glance (< 2s): Name, 1-click copyable `@handle` (or `/command`), origin badge (`Business Pack`, `Team`, `Private`, `Remote MCP/A2A`), status badge (`Active in workspace` / `Disabled in workspace`), thinking tier badge (`Fast`, `Balanced`, `Deep`, `Auto`), 1–2 line business mission, and **read-only attached skill pills** (`/architecture-review`, etc., without intrusive checkboxes).
+     - **Clear actions on each card**:
+       - Primary action: **`Use in My Assistant`** (pre-fills `@handle ` and opens `My Assistant`).
+       - Secondary action: **`Configure & Test`** (opens the agent or skill's **Inspection, Editing & Dry-Run Sandbox Modal**).
+       - Origin-based governance:
+         - For an agent/skill **from a Business Pack (`PACK`)**: **no `Delete` button**; buttons **`Duplicate & Customize`** (creates an editable copy/override in the Workspace) and **`Disable in workspace` / `Enable in workspace`**.
+         - For an agent/skill **created by the user or team (`PRIVATE` / `TEAM`)**: full editing, visibility toggle (`Private` $\leftrightarrow$ `Team`), duplication, and deletion.
+  4. **Creation, Editing, and `Dry-Run` Sandbox in a Dedicated Modal**:
+     - Clicking **`+ New Agent`** or **`+ New Skill`** opens a **dedicated Modal** (closable via `Escape` or `Cancel`).
+     - Clicking **`Configure & Test`** on a card opens the agent's (or skill's) **Modal / Detail Sheet** allowing the user to: (a) view/edit name, role, cognitive tier, visibility, full instructions, and attached skills, (b) configure MCP exposure (`Expose this agent via MCP`), and (c) execute a **Hot Run (`Dry-Run Sandbox`)** with trace of invoked skills and structured Markdown output.
+  5. **Active and integrated 3rd tab `Tool Servers & MCP`**:
+     - Directly embeds the **4-step Test Bench & Auto-Discovery** (`1. Network/TLS/Anti-SSRF`, `2. Authentication`, `3. tools/list discovery & Read-Only vs Staged Action qualification`, `4. Hot Dry-Run & FinOps telemetry`) as well as the **Governed MCP Exposure to External IDEs** panel (Cursor, VS Code, Claude Code, Antigravity) with 1-click IDE JSON snippet copy.
 
-### 1.2 Exploration, Analyse d'Impact GitNexus, Factorisation & Dette Technique
-- **Analyse d'Impact GitNexus (`gitnexus_query`, `gitnexus_context`, `gitnexus_impact` sur `/home/romain/Documents/Projects/ORCIA`)** :
-  - `AgentsAndSkillsManagementService` (`packages/orcia-core/src/orcia_core/orchestration/agents_and_skills_manager.py`, **475 lignes** $\rightarrow$ dépassait le seuil de `300–400` lignes !) : `impactedCount: 2` (`orchestration/__init__.py`, `sql_agents_and_skills.py`) + `apps/api/src/orcia_api/routers/agents_and_skills.py` (**370 lignes**).
-  - `AgentsAndSkillsManagerView` (`packages/ui/src/components/AgentsAndSkillsManagerView.tsx`, **332 lignes**) : `impactedCount: 16` (`CatalogFeaturePanel` dans `apps/web/src/features/catalog/index.tsx` à `d=1`, `ModuleWorkspaceView` à `d=2`, routes TanStack Router `/agents` et `/catalog` à `d=3`).
-  - `useManagedAgentsAndSkills` (`apps/web/src/features/catalog/useManagedAgentsAndSkills.ts`, **349 lignes**).
-- **Opportunités de Factorisation & Résorption de Dette Technique (Découpage `< 350` lignes)** :
-  1. **Backend Core (`packages/orcia-core/src/orcia_core/orchestration/`)** :
-     - Découper `agents_and_skills_manager.py` (`475` lignes) en :
-       - `agents_and_skills_models.py` (`319` lignes) : dataclasses immuables (`ManagedSkillRecord`, `ManagedAgentRecord`, `SkillExecutionOutcome`, `InvokedSkillTraceItem`, `AgentExecutionOutcome`, types `AgentThinkingLevel`, `AgentSkillVisibilityScope`, `AgentKindType`, helpers `normalize_identifier_slug`, `compute_payload_sha256`).
-       - `agents_and_skills_manager.py` (`319` lignes) : service métier `AgentsAndSkillsManagementService` enrichi de la gouvernance des origines (`PRIVATE`, `TEAM`, `PACK`), de l'état d'activation par espace (`enabled_in_workspace: bool`), de l'exposition MCP (`mcp_exposed: bool`), de l'interdiction de suppression d'une ressource `PACK` (`ValidationDomainError`), et des actions `duplicate_agent()`, `set_agent_enabled()` et `set_agent_mcp_exposure()`.
-  2. **UI Design System (`packages/ui/src/components/`)** :
-     - Découper proprement les composants de `🤖 Mes Agents` pour qu'aucun fichier ne dépasse `320` lignes :
-       - `WorkspaceAssistantPinnedCard.tsx` (`73` lignes) : Carte n°1 épinglée `🤖 Assistant de l'Espace (@assistant)`.
-       - `AgentStudioCardItem.tsx` (`283` lignes) : Carte sobre d'Agent spécialisé (pastilles de skills en lecture seule, badges d'origine/palier/MCP, actions `💬 Utiliser dans Mon Assistant`, `⚙️ Configurer & Tester`, `📋 Dupliquer & Personnaliser`, `⏸️ Activer/Désactiver` ou `Supprimer`).
-       - `SkillStudioCardItem.tsx` (`171` lignes) : Carte sobre de Compétence (`/skill`) avec actions `💬 Utiliser dans Mon Assistant`, `⚙️ Configurer & Tester` et `Supprimer` (uniquement hors `PACK`).
-       - `AgentDetailAndSandboxModal.tsx` (`262` lignes) : Modale unifiée d'édition complète, d'attachement 1-clic des compétences, d'exposition MCP et de **Bac à sable Dry-Run** d'un Agent.
-       - `SkillDetailAndSandboxModal.tsx` (`175` lignes) : Modale unifiée d'inspection et de **Bac à sable Dry-Run** d'une Compétence.
-       - `AgentsAndSkillsManagerView.tsx` (`317` lignes) : Orchestrateur des 3 onglets (`🤖 Mes Agents`, `🛠️ Compétences (Skills)`, `🔌 Serveurs d'outils & MCP`), des compteurs KPI sobres (masqués si `total == 0`), des filtres pilules et des modales.
-
----
-
-## 2. Plan d'Implémentation
-
-### 2.1 Schéma de Données & Persistance PostgreSQL 18 (`sql_agents_and_skills.py`)
-- Aucune nouvelle table hors des 18 tables de l'ERD (`ARCHITECTURE-SPINE.md`) : la persistance dans `catalog_items` (`item_type IN ('USER_SKILL', 'USER_AGENT')`, `metadata_jsonb`) est enrichie de manière 100 % rétrocompatible avec les champs `visibility_scope` (`PRIVATE | TEAM | PACK`), `source_pack_key`, `enabled_in_workspace` (`bool`), `mcp_exposed` (`bool`), `agent_kind` (`LOCAL | REMOTE_MCP_A2A`) et `remote_endpoint_url`.
-
-### 2.2 Noyau Métier Hexagonal (`packages/orcia-core/src/orcia_core/orchestration/`)
-- Extraction de `agents_and_skills_models.py` et enrichissement de `AgentsAndSkillsManagementService` :
-  - Support natif de `visibility_scope` (`PRIVATE | TEAM | PACK`), `source_pack_key`, `enabled_in_workspace`, `mcp_exposed`, `agent_kind` (`LOCAL | REMOTE_MCP_A2A`), `remote_endpoint_url`.
-  - Protection matérielle contre la suppression d'un agent ou d'une compétence d'origine `PACK` (`delete_agent` / `delete_skill` lève `ValidationDomainError` si `visibility_scope == "PACK"`).
-  - Méthodes `duplicate_agent(agent_id, new_name=..., visibility_scope=...)` (permettant de cloner un agent de Pack en agent `TEAM` ou `PRIVATE` personnalisable), `set_agent_enabled(agent_id, enabled=...)` et `set_agent_mcp_exposure(agent_id, mcp_exposed=...)`.
-
-### 2.3 Couche Backend API & Contrats OpenAPI (`apps/api/` & `packages/api-client/`)
-- Mise à jour rétrocompatible de `apps/api/src/orcia_api/schemas/agents_and_skills.py` (`202` lignes) et `apps/api/src/orcia_api/routers/agents_and_skills.py` (`328` lignes) :
-  - Ajout des champs optionnels avec valeurs par défaut (`visibility_scope`, `source_pack_key`, `enabled_in_workspace`, `mcp_exposed`, `agent_kind`, `remote_endpoint_url`) dans `AgentItemResponse`, `UpsertAgentRequest`, `SkillItemResponse`, `UpsertSkillRequest`.
-  - Ajout des endpoints `POST /api/v1/agents-and-skills/agents/{agent_id}/duplicate` (`DuplicateAgentRequest`) et `PATCH /api/v1/agents-and-skills/agents/{agent_id}/governance` (`ToggleAgentGovernanceRequest`), régénération `0-diff` du SDK OpenAPI 3.1 (`scripts/export_openapi.py`) et câblage dans `packages/api-client/src/domains/agentsAndSkills.ts`.
-
-### 2.4 Interface Utilisateur & Expérience (`packages/ui/` & `apps/web/`)
-- Refonte de `AgentsAndSkillsManagerView` et de ses sous-composants dans `packages/ui` :
-  - **En-tête conforme au Principe C** : Titre + phrase d'intention + **3 onglets visibles** (`🤖 Mes Agents`, `🛠️ Compétences (Skills)`, `🔌 Serveurs d'outils & MCP`) + bouton primaire contextuel (`+ Nouvel Agent`, `+ Nouvelle Compétence`, `🔌 Tester & Découvrir un serveur MCP`).
-  - **Bandeau de 3 compteurs KPI sobres** (`agents-kpi-strip`, affiché uniquement dès que `agents.length + skills.length >= 1`, masqué à vide `total == 0`).
-  - **Barre de recherche & Pilules de filtrage** (`Tous`, `📦 Packs Métiers`, `👥 Équipe`, `🔒 Privés`) — suppression visuelle du bouton manuel « Charger les Packs », les agents et compétences des Packs actifs sur l'Espace étant exposés automatiquement.
-  - **Carte n°1 épinglée `🤖 Assistant de l'Espace`** (`WorkspaceAssistantPinnedCard.tsx`) en haut de l'onglet `Agents (@)`.
-  - **Cartes d'Agents et de Compétences épurées** (`AgentStudioCardItem.tsx`, `SkillStudioCardItem.tsx`) + **Modales dédiées** (`role="dialog"`, `aria-modal="true"`, fermeture `Escape` / `Annuler`) pour la création (`+ Nouvel Agent`, `+ Nouvelle Compétence`) et pour la configuration/test (`⚙️ Configurer & Tester` $\rightarrow$ `AgentDetailAndSandboxModal.tsx`, `SkillDetailAndSandboxModal.tsx`).
-  - **3ᵉ onglet `🔌 Serveurs d'outils & MCP` visible et câblé** sur `RemoteServiceTestBenchAndMcpExposureView` dans `CatalogFeaturePanel`.
+### 1.2 Exploration, GitNexus Impact Analysis, Factorization & Technical Debt
+- **GitNexus Impact Analysis (`gitnexus_query`, `gitnexus_context`, `gitnexus_impact` on `/home/romain/Documents/Projects/ORCIA`)**:
+  - `AgentsAndSkillsManagementService` (`packages/orcia-core/src/orcia_core/orchestration/agents_and_skills_manager.py`, **475 lines** $\rightarrow$ exceeded the `300–400` line threshold!): `impactedCount: 2` (`orchestration/__init__.py`, `sql_agents_and_skills.py`) + `apps/api/src/orcia_api/routers/agents_and_skills.py` (**370 lines**).
+  - `AgentsAndSkillsManagerView` (`packages/ui/src/components/AgentsAndSkillsManagerView.tsx`, **332 lines**): `impactedCount: 16` (`CatalogFeaturePanel` in `apps/web/src/features/catalog/index.tsx` at `d=1`, `ModuleWorkspaceView` at `d=2`, TanStack Router routes `/agents` and `/catalog` at `d=3`).
+  - `useManagedAgentsAndSkills` (`apps/web/src/features/catalog/useManagedAgentsAndSkills.ts`, **349 lines**).
+- **Factorization Opportunities & Technical Debt Reduction (Splitting `< 350` lines)**:
+  1. **Backend Core (`packages/orcia-core/src/orcia_core/orchestration/`)**:
+     - Split `agents_and_skills_manager.py` (`475` lines) into:
+       - `agents_and_skills_models.py` (`319` lines): immutable dataclasses (`ManagedSkillRecord`, `ManagedAgentRecord`, `SkillExecutionOutcome`, `InvokedSkillTraceItem`, `AgentExecutionOutcome`, types `AgentThinkingLevel`, `AgentSkillVisibilityScope`, `AgentKindType`, helpers `normalize_identifier_slug`, `compute_payload_sha256`).
+       - `agents_and_skills_manager.py` (`319` lines): `AgentsAndSkillsManagementService` business service enriched with origin governance (`PRIVATE`, `TEAM`, `PACK`), per-workspace activation state (`enabled_in_workspace: bool`), MCP exposure (`mcp_exposed: bool`), deletion guard for `PACK` resources (`ValidationDomainError`), and actions `duplicate_agent()`, `set_agent_enabled()`, and `set_agent_mcp_exposure()`.
+  2. **UI Design System (`packages/ui/src/components/`)**:
+     - Cleanly split the `My Agents` components so no file exceeds `320` lines:
+       - `WorkspaceAssistantPinnedCard.tsx` (`73` lines): Pinned Card #1 `Workspace Assistant (@assistant)`.
+       - `AgentStudioCardItem.tsx` (`283` lines): Clean specialized Agent card (read-only skill pills, origin/tier/MCP badges, actions `Use in My Assistant`, `Configure & Test`, `Duplicate & Customize`, `Enable/Disable` or `Delete`).
+       - `SkillStudioCardItem.tsx` (`171` lines): Clean Skill (`/skill`) card with actions `Use in My Assistant`, `Configure & Test`, and `Delete` (outside `PACK` only).
+       - `AgentDetailAndSandboxModal.tsx` (`262` lines): Unified modal for full editing, 1-click skill attachment, MCP exposure, and **Dry-Run Sandbox** of an Agent.
+       - `SkillDetailAndSandboxModal.tsx` (`175` lines): Unified inspection and **Dry-Run Sandbox** modal for a Skill.
+       - `AgentsAndSkillsManagerView.tsx` (`317` lines): Orchestrator of the 3 tabs (`My Agents`, `Skills`, `Tool Servers & MCP`), clean KPI counters (hidden when `total == 0`), filter pills, and modals.
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 2. Implementation Plan
 
-### 3.1 Fichiers Créés et Modifiés
+### 2.1 Data Schema & PostgreSQL 18 Persistence (`sql_agents_and_skills.py`)
+- No new table outside the 18 ERD tables (`ARCHITECTURE-SPINE.md`): persistence in `catalog_items` (`item_type IN ('USER_SKILL', 'USER_AGENT')`, `metadata_jsonb`) is enriched in a 100% backward-compatible way with fields `visibility_scope` (`PRIVATE | TEAM | PACK`), `source_pack_key`, `enabled_in_workspace` (`bool`), `mcp_exposed` (`bool`), `agent_kind` (`LOCAL | REMOTE_MCP_A2A`), and `remote_endpoint_url`.
 
-| Fichier | Nature | Lignes | Description des modifications |
+### 2.2 Hexagonal Business Core (`packages/orcia-core/src/orcia_core/orchestration/`)
+- Extraction of `agents_and_skills_models.py` and enrichment of `AgentsAndSkillsManagementService`:
+  - Native support for `visibility_scope` (`PRIVATE | TEAM | PACK`), `source_pack_key`, `enabled_in_workspace`, `mcp_exposed`, `agent_kind` (`LOCAL | REMOTE_MCP_A2A`), `remote_endpoint_url`.
+  - Hard protection against deleting an agent or skill of `PACK` origin (`delete_agent` / `delete_skill` raises `ValidationDomainError` if `visibility_scope == "PACK"`).
+  - Methods `duplicate_agent(agent_id, new_name=..., visibility_scope=...)` (allowing a Pack agent to be cloned as a customizable `TEAM` or `PRIVATE` agent), `set_agent_enabled(agent_id, enabled=...)`, and `set_agent_mcp_exposure(agent_id, mcp_exposed=...)`.
+
+### 2.3 Backend API Layer & OpenAPI Contracts (`apps/api/` & `packages/api-client/`)
+- Backward-compatible update of `apps/api/src/orcia_api/schemas/agents_and_skills.py` (`202` lines) and `apps/api/src/orcia_api/routers/agents_and_skills.py` (`328` lines):
+  - Added optional fields with defaults (`visibility_scope`, `source_pack_key`, `enabled_in_workspace`, `mcp_exposed`, `agent_kind`, `remote_endpoint_url`) in `AgentItemResponse`, `UpsertAgentRequest`, `SkillItemResponse`, `UpsertSkillRequest`.
+  - Added endpoints `POST /api/v1/agents-and-skills/agents/{agent_id}/duplicate` (`DuplicateAgentRequest`) and `PATCH /api/v1/agents-and-skills/agents/{agent_id}/governance` (`ToggleAgentGovernanceRequest`), `0-diff` regeneration of the OpenAPI 3.1 SDK (`scripts/export_openapi.py`), and wiring in `packages/api-client/src/domains/agentsAndSkills.ts`.
+
+### 2.4 User Interface & Experience (`packages/ui/` & `apps/web/`)
+- Overhaul of `AgentsAndSkillsManagerView` and its subcomponents in `packages/ui`:
+  - **Principle C-compliant header**: Title + intent sentence + **3 visible tabs** (`My Agents`, `Skills`, `Tool Servers & MCP`) + contextual primary button (`+ New Agent`, `+ New Skill`, `Test & Discover an MCP Server`).
+  - **Clean 3-KPI counter strip** (`agents-kpi-strip`, displayed only when `agents.length + skills.length >= 1`, hidden when empty `total == 0`).
+  - **Search bar & Filter pills** (`All`, `Business Packs`, `Team`, `Private`) — visual removal of the manual "Load Packs" button, since active Workspace Pack agents and skills are exposed automatically.
+  - **Pinned Card #1 `Workspace Assistant`** (`WorkspaceAssistantPinnedCard.tsx`) at the top of the `Agents (@)` tab.
+  - **Streamlined Agent and Skill cards** (`AgentStudioCardItem.tsx`, `SkillStudioCardItem.tsx`) + **dedicated Modals** (`role="dialog"`, `aria-modal="true"`, `Escape` / `Cancel` closing) for creation (`+ New Agent`, `+ New Skill`) and configuration/testing (`Configure & Test` $\rightarrow$ `AgentDetailAndSandboxModal.tsx`, `SkillDetailAndSandboxModal.tsx`).
+  - **3rd tab `Tool Servers & MCP` visible and wired** to `RemoteServiceTestBenchAndMcpExposureView` in `CatalogFeaturePanel`.
+
+---
+
+## 3. Summary of Changes & Results (Post-Implementation)
+
+### 3.1 Created and Modified Files
+
+| File | Kind | Lines | Description of Changes |
 | :--- | :--- | :---: | :--- |
-| `packages/orcia-core/src/orcia_core/orchestration/agents_and_skills_models.py` | **Créé** | `319` | Extraction des types (`AgentThinkingLevel`, `AgentSkillVisibilityScope`, `AgentKindType`), des dataclasses immuables (`ManagedSkillRecord`, `ManagedAgentRecord`, `SkillExecutionOutcome`, `InvokedSkillTraceItem`, `AgentExecutionOutcome`) et des constructeurs déterministes. |
-| `packages/orcia-core/src/orcia_core/orchestration/agents_and_skills_manager.py` | **Modifié** | `319` | Découpage sous `320` lignes, protection matérielle des ressources `PACK` contre la suppression (`ValidationDomainError`), et ajout de `duplicate_agent()`, `set_agent_enabled()` et `set_agent_mcp_exposure()`. |
-| `packages/orcia-core/src/orcia_core/orchestration/_internal/sql_agents_and_skills.py` | **Modifié** | `315` | Sérialisation et hydratation PostgreSQL 18 de `visibility_scope`, `source_pack_key`, `enabled_in_workspace`, `mcp_exposed`, `agent_kind` et `remote_endpoint_url` dans `catalog_items.metadata_jsonb`. |
-| `apps/api/src/orcia_api/schemas/agents_and_skills.py` | **Modifié** | `202` | Enrichissement rétrocompatible des schémas Pydantic v2 (`SkillItemResponse`, `AgentItemResponse`, `UpsertSkillRequest`, `UpsertAgentRequest`) et ajout de `DuplicateAgentRequest` et `ToggleAgentGovernanceRequest`. |
-| `apps/api/src/orcia_api/routers/agents_and_skills.py` | **Modifié** | `328` | Ajout des routes `POST /api/v1/agents-and-skills/agents/{agent_id}/duplicate` et `PATCH /api/v1/agents-and-skills/agents/{agent_id}/governance` avec persistance PostgreSQL 18. |
-| `packages/api-client/src/domains/agentsAndSkills.ts` & `src/generated/*` | **Modifié** | `120` | Régénération `0-diff` du contrat OpenAPI 3.1 (`DuplicateAgentRequest`, `ToggleAgentGovernanceRequest`) et ajout de `duplicateAgent()` et `updateAgentGovernance()` dans le SDK typé `@orcia/api-client`. |
-| `packages/ui/src/components/WorkspaceAssistantPinnedCard.tsx` | **Créé** | `73` | Carte n°1 épinglée `🤖 Assistant de l'Espace (@assistant)` avec bascule `🔌 Exposer en MCP`, bouton `⚙ Réglages de l'assistant` et CTA `💬 Ouvrir Mon Assistant →`. |
-| `packages/ui/src/components/AgentDetailAndSandboxModal.tsx` | **Créé** | `262` | Modale accessible (`role="dialog"`, `Escape`) d'inspection/édition d'Agent, de rattachement 1-clic des compétences, d'exposition MCP et de Bac à sable d'essai à chaud (`Dry-Run`). |
-| `packages/ui/src/components/SkillDetailAndSandboxModal.tsx` | **Créé** | `175` | Modale accessible (`role="dialog"`, `Escape`) d'inspection et de Bac à sable d'essai à chaud (`Dry-Run`) d'une Compétence (`/skill`). |
-| `packages/ui/src/components/AgentAndSkillCreateForms.tsx` & `SkillCreateFormDrawer.tsx` | **Modifié** | `245` / `250` | En-tête Direction C à **3 onglets visibles** (`🤖 Mes Agents`, `🛠️ Compétences (Skills)`, `🔌 Serveurs d'outils & MCP`), bandeau de 3 compteurs KPI sobres et modales de création fermées par défaut (`isCreateAgentOpen = false`, `isCreateSkillOpen = false`). |
-| `packages/ui/src/components/AgentStudioCardItem.tsx` & `SkillStudioCardItem.tsx` | **Modifié** | `283` / `171` | Cartes épurées (pastilles de skills en lecture seule, badges d'origine `📦 Pack Métier` / `👥 Équipe` / `🔒 Privé`, absence de `Supprimer` sur `PACK`, boutons `📋 Dupliquer & Personnaliser`, `⏸️ Désactiver sur l'espace` et `⚙️ Configurer & Tester`). |
-| `packages/ui/src/components/AgentsAndSkillsManagerView.tsx` | **Modifié** | `317` | Orchestration des 3 onglets, de la carte épinglée `WorkspaceAssistantPinnedCard`, des modales de création/détail et du panneau `connectionsContent`. |
-| `apps/web/src/features/catalog/useManagedAgentsAndSkills.ts` & `index.tsx` | **Modifié** | `317` / `318` | Chargement automatique des agents/compétences des Packs actifs, câblage SDK de `duplicateAgent` / `updateAgentGovernance`, et intégration du Banc de Test MCP en 4 étapes dans le 3ᵉ onglet `🔌 Serveurs d'outils & MCP`. |
-| `tests/unit/test_agents_and_skills_router_and_service.py` & `packages/ui/src/__tests__/agents-and-skills.test.tsx` | **Modifié** | `235` / `310` | Tests unitaires et d'intégration couvrant l'immuabilité des ressources `PACK` (`422`), la duplication 1-clic, la gouvernance (`enabled_in_workspace`, `mcp_exposed`), les modales RGAA (`Escape`), la carte épinglée `@assistant` et les 3 onglets visibles. |
+| `packages/orcia-core/src/orcia_core/orchestration/agents_and_skills_models.py` | **Created** | `319` | Extraction of types (`AgentThinkingLevel`, `AgentSkillVisibilityScope`, `AgentKindType`), immutable dataclasses (`ManagedSkillRecord`, `ManagedAgentRecord`, `SkillExecutionOutcome`, `InvokedSkillTraceItem`, `AgentExecutionOutcome`), and deterministic constructors. |
+| `packages/orcia-core/src/orcia_core/orchestration/agents_and_skills_manager.py` | **Modified** | `319` | Split under `320` lines, hard protection of `PACK` resources against deletion (`ValidationDomainError`), and addition of `duplicate_agent()`, `set_agent_enabled()`, and `set_agent_mcp_exposure()`. |
+| `packages/orcia-core/src/orcia_core/orchestration/_internal/sql_agents_and_skills.py` | **Modified** | `315` | PostgreSQL 18 serialization and hydration of `visibility_scope`, `source_pack_key`, `enabled_in_workspace`, `mcp_exposed`, `agent_kind`, and `remote_endpoint_url` in `catalog_items.metadata_jsonb`. |
+| `apps/api/src/orcia_api/schemas/agents_and_skills.py` | **Modified** | `202` | Backward-compatible enrichment of Pydantic v2 schemas (`SkillItemResponse`, `AgentItemResponse`, `UpsertSkillRequest`, `UpsertAgentRequest`) and addition of `DuplicateAgentRequest` and `ToggleAgentGovernanceRequest`. |
+| `apps/api/src/orcia_api/routers/agents_and_skills.py` | **Modified** | `328` | Added routes `POST /api/v1/agents-and-skills/agents/{agent_id}/duplicate` and `PATCH /api/v1/agents-and-skills/agents/{agent_id}/governance` with PostgreSQL 18 persistence. |
+| `packages/api-client/src/domains/agentsAndSkills.ts` & `src/generated/*` | **Modified** | `120` | `0-diff` regeneration of the OpenAPI 3.1 contract (`DuplicateAgentRequest`, `ToggleAgentGovernanceRequest`) and addition of `duplicateAgent()` and `updateAgentGovernance()` in the typed `@orcia/api-client` SDK. |
+| `packages/ui/src/components/WorkspaceAssistantPinnedCard.tsx` | **Created** | `73` | Pinned Card #1 `Workspace Assistant (@assistant)` with `Expose via MCP` toggle, `Assistant Settings` button, and `Open My Assistant` CTA. |
+| `packages/ui/src/components/AgentDetailAndSandboxModal.tsx` | **Created** | `262` | Accessible modal (`role="dialog"`, `Escape`) for Agent inspection/editing, 1-click skill attachment, MCP exposure, and Hot-Run (`Dry-Run`) Sandbox. |
+| `packages/ui/src/components/SkillDetailAndSandboxModal.tsx` | **Created** | `175` | Accessible modal (`role="dialog"`, `Escape`) for Skill (`/skill`) inspection and Hot-Run (`Dry-Run`) Sandbox. |
+| `packages/ui/src/components/AgentAndSkillCreateForms.tsx` & `SkillCreateFormDrawer.tsx` | **Modified** | `245` / `250` | Direction C header with **3 visible tabs** (`My Agents`, `Skills`, `Tool Servers & MCP`), clean 3-KPI counter strip, and creation modals closed by default (`isCreateAgentOpen = false`, `isCreateSkillOpen = false`). |
+| `packages/ui/src/components/AgentStudioCardItem.tsx` & `SkillStudioCardItem.tsx` | **Modified** | `283` / `171` | Clean cards (read-only skill pills, origin badges `Business Pack` / `Team` / `Private`, no `Delete` on `PACK`, buttons `Duplicate & Customize`, `Disable in workspace`, and `Configure & Test`). |
+| `packages/ui/src/components/AgentsAndSkillsManagerView.tsx` | **Modified** | `317` | Orchestration of the 3 tabs, the pinned `WorkspaceAssistantPinnedCard`, creation/detail modals, and the `connectionsContent` panel. |
+| `apps/web/src/features/catalog/useManagedAgentsAndSkills.ts` & `index.tsx` | **Modified** | `317` / `318` | Automatic loading of active Pack agents/skills, SDK wiring of `duplicateAgent` / `updateAgentGovernance`, and integration of the 4-step MCP Test Bench in the 3rd tab `Tool Servers & MCP`. |
+| `tests/unit/test_agents_and_skills_router_and_service.py` & `packages/ui/src/__tests__/agents-and-skills.test.tsx` | **Modified** | `235` / `310` | Unit and integration tests covering `PACK` resource immutability (`422`), 1-click duplication, governance (`enabled_in_workspace`, `mcp_exposed`), accessible modals (`Escape`), pinned `@assistant` card, and the 3 visible tabs. |
 
-### 3.2 Métriques, Validation des 5 Couches (`AD-17`) & Garde-Fous
-- **Qualité & Typage Python** :
-  - `.venv/bin/ruff check .` & `.venv/bin/ruff format --check .` : **0 erreur**.
-  - `.venv/bin/mypy --strict packages/orcia-kernel packages/orcia-core apps/api apps/worker` : **0 erreur (`220` fichiers vérifiés)**.
-  - `.venv/bin/lint-imports` : **5 contrats respectés, 0 contrat brisé**.
-  - `.venv/bin/python .agent/skills/bmad-architecture/scripts/lint_spine.py --workspace docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24` : **0 finding**.
-- **Tests Backend & Registre des Capacités (`CAP-091`)** :
-  - `test_agents_and_skills_router_and_service.py`, `test_codebase_architectural_anti_patterns_audit.py`, `test_capabilities_registry.py` : **100 % PASS**.
-  - `pnpm site:sync` & `pnpm site:check` : **OK (`CAP-091` vérifié)**.
-- **Qualité, Typage & Tests Frontend (`pnpm turbo run lint typecheck test`)** :
-  - `@orcia/ui` (`29` fichiers de tests, `agents-and-skills.test.tsx` `9/9`), `@orcia/api-client`, `@orcia/web` (`13` fichiers de tests, `40/40` dans `i18n-and-shell.test.tsx`, `zero-dead-buttons-and-silent-catches-audit.test.tsx` `4/4`) : **9/9 tâches Turborepo PASS (`0` erreur)**.
+### 3.2 Metrics, Validation of the 5 Layers (`AD-17`) & Guardrails
+- **Python Quality & Typing**:
+  - `.venv/bin/ruff check .` & `.venv/bin/ruff format --check .`: **0 errors**.
+  - `.venv/bin/mypy --strict packages/orcia-kernel packages/orcia-core apps/api apps/worker`: **0 errors (`220` files checked)**.
+  - `.venv/bin/lint-imports`: **5 contracts kept, 0 contracts broken**.
+  - `.venv/bin/python .agent/skills/bmad-architecture/scripts/lint_spine.py --workspace docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24`: **0 findings**.
+- **Backend Tests & Capability Registry (`CAP-091`)**:
+  - `test_agents_and_skills_router_and_service.py`, `test_codebase_architectural_anti_patterns_audit.py`, `test_capabilities_registry.py`: **100% PASS**.
+  - `pnpm site:sync` & `pnpm site:check`: **OK (`CAP-091` verified)**.
+- **Frontend Quality, Typing & Tests (`pnpm turbo run lint typecheck test`)**:
+  - `@orcia/ui` (`29` test files, `agents-and-skills.test.tsx` `9/9`), `@orcia/api-client`, `@orcia/web` (`13` test files, `40/40` in `i18n-and-shell.test.tsx`, `zero-dead-buttons-and-silent-catches-audit.test.tsx` `4/4`): **9/9 Turborepo tasks PASS (`0` errors)**.

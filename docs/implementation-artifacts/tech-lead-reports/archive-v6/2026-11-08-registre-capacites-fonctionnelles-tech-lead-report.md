@@ -1,56 +1,56 @@
-# 2026-11-08 — Registre des capacités fonctionnelles (source de vérité « ce qui est en place »)
+# 2026-11-08 — Functional Capabilities Registry (Single Source of Truth for "What Is in Place")
 
-- **Date** : 2026-11-08
-- **Story / Clé Sprint** : `2026-11-08-registre-capacites-fonctionnelles` (`Ajustement Transverse` — gouvernance documentaire)
-- **Auteur / Contexte** : audit validé par l'utilisateur (artefact `audit-fonctionnalites-orcia.md`). Les fonctionnalités sont dispersées entre PRD (30 FR, sans Epics 8–12), `epics.md`, `sprint-status.yaml` et 92 rapports Tech Lead (dont 38 hors epic). Objectif : un registre unique `docs/product/capabilities.yaml`, lié aux FR, aux epics/rapports et aux surfaces (route, routeur, composant UI, migration).
-- **Commits associés** : à renseigner à la validation.
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte & Problématique
-- Aucun document ne répond à « qu'est-ce qui est livré aujourd'hui ? ». Le PRD ne couvre pas Mes Espaces, Mon Assistant, pack-builder, wizards, banc MCP/A2A ; `GEMINI.md` annonce 33 FR pour 30 réels.
-- Au moins 8 capacités fonctionnelles sont nées hors epic (journal d'activité, agents & skills, authentification modèles IA, IAM…). Chevauchement possible Journal d'activité ↔ Story 6.1 (`backlog`).
-- Changement **documentaire et outillage uniquement** : aucune migration, aucun code applicatif orcia_core/api/web.
-
-### 1.2 Exploration, Impact GitNexus, Factorisation & Dette
-- **GitNexus** : seul `infra/scripts/sync_site_catalog.py` (script autonome, hors graphe applicatif) sera touché ; aucun symbole `orcia_core`/`orcia_api`/`apps/web` modifié → impact applicatif nul. (`gitnexus_detect_changes` exécuté en fin de lot.)
-- **Exploration** : 20 routes actives (manifeste), 31 routeurs FastAPI, 27 migrations Alembic, 66 primitives UI, 92 rapports.
-- **Factorisation** : le manifeste `/showcase` est déjà généré ; le registre l'alimentera plutôt que de créer un second inventaire. Le check de couverture sera ajouté dans `sync_site_catalog.py` (volumétrie vérifiée avant édition ; split si > 400 l.).
-- **Dette / tickets** : Epic 13 « Évolutions continues » + réconciliation Epic 6/7 + PRD v2 (FR-31+) à inscrire dans `sprint-status.yaml` `action_items` (CAP-ACT-1..4).
+- **Date**: 2026-11-08
+- **Story / Sprint Key**: `2026-11-08-registre-capacites-fonctionnelles` (`Cross-Cutting Adjustment` — documentation governance)
+- **Author / Context**: user-validated audit (artifact `audit-fonctionnalites-orcia.md`). Capabilities were scattered across the PRD (30 FRs, without Epics 8–12), `epics.md`, `sprint-status.yaml`, and 92 Tech Lead reports (38 of them outside any epic). Goal: a single registry `docs/product/capabilities.yaml`, linked to FRs, epics/reports, and surfaces (route, router, UI component, migration).
+- **Associated commits**: to be filled in at validation.
 
 ---
 
-## 2. Plan d'Implémentation
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
+
+### 1.1 Context & Problem Statement
+- No document answered "what is delivered today?". The PRD did not cover My Spaces, My Assistant, pack-builder, wizards, or the MCP/A2A test bench; `GEMINI.md` advertised 33 FRs whereas 30 actually existed.
+- At least 8 functional capabilities emerged outside epics (activity log, agents & skills, AI model authentication, IAM, etc.). Possible overlap between Activity Log and Story 6.1 (`backlog`).
+- **Documentation and tooling change only**: no migrations, no `orcia_core`/`api`/`web` application code.
+
+### 1.2 Exploration, GitNexus Impact, Factorization & Debt
+- **GitNexus**: only `infra/scripts/sync_site_catalog.py` (standalone script, outside the application graph) will be touched; no `orcia_core`/`orcia_api`/`apps/web` symbols modified $\rightarrow$ zero application impact. (`gitnexus_detect_changes` run at end of batch.)
+- **Exploration**: 20 active routes (manifest), 31 FastAPI routers, 27 Alembic migrations, 66 UI primitives, 92 reports.
+- **Factorization**: the `/showcase` manifest is already generated; the registry will feed it rather than creating a second inventory. The coverage check will be added inside `sync_site_catalog.py` (line count checked before editing; split if > 400 lines).
+- **Debt / tickets**: Epic 13 "Continuous Evolutions" + Epic 6/7 reconciliation + PRD v2 (`FR-31+`) to be recorded in `sprint-status.yaml` `action_items` (`CAP-ACT-1..4`).
+
+---
+
+## 2. Implementation Plan
 
 ### 2.1 Alembic
-- Non applicable.
+- Not applicable.
 
-### 2.2 Noyau hexagonal & workers
-- Non applicable.
+### 2.2 Hexagonal Core & Workers
+- Not applicable.
 
-### 2.3 Backend / SDK / outillage
-- Créer `docs/product/capabilities.yaml` (schéma : `id`, `title`, `fr`, `origin`, `origin_ref`, `status`, `surfaces{route,api,ui,migration}`, `verified`), rétro-rempli depuis epics, rapports ad-hoc, routes et routeurs.
-- Étape suivante (lot ultérieur, après validation du registre) : ajout du champ `capability` au gabarit de rapport ; check CI route/routeur sans capacité dans `sync_site_catalog.py`.
-- Inscrire les `action_items` ci-dessus dans `sprint-status.yaml`.
+### 2.3 Backend / SDK / Tooling
+- Create `docs/product/capabilities.yaml` (schema: `id`, `title`, `fr`, `origin`, `origin_ref`, `status`, `surfaces{route,api,ui,migration}`, `verified`), backfilled from epics, ad-hoc reports, routes, and routers.
+- Next step (subsequent batch, after registry validation): add the `capability` field to the report template; CI check for routes/routers without a capability in `sync_site_catalog.py`.
+- Record the above `action_items` in `sprint-status.yaml`.
 
-### 2.4 Interface SPA
-- Non applicable (le `/showcase` consommera le registre dans un lot ultérieur).
+### 2.4 SPA Interface
+- Not applicable (`/showcase` will consume the registry in a subsequent batch).
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 3. Summary of Changes & Results (Post-Implementation)
 
-### 3.1 Fichiers
-| Fichier | Nature | Description |
+### 3.1 Files
+| File | Kind | Description |
 | :--- | :--- | :--- |
-| `docs/product/capabilities.yaml` | Création | 57 capacités (54 live, 1 partial, 2 planned ; 40 issues d'epics, 17 ad-hoc), blocs `proposed_fr` FR-31..36 |
-| `docs/implementation-artifacts/sprint-status.yaml` | Modification | `action_items` CAP-ACT-1..4 (vérification runtime + check CI, PRD v2, réconciliation Epic 6, Epic 13 + champ `capability`) |
-| `docs/implementation-artifacts/tech-lead-reports/README.md` | Modification | Entrée du présent rapport |
+| `docs/product/capabilities.yaml` | Created | 57 capabilities (54 live, 1 partial, 2 planned; 40 from epics, 17 ad-hoc), `proposed_fr` blocks `FR-31..36` |
+| `docs/implementation-artifacts/sprint-status.yaml` | Modified | `action_items` `CAP-ACT-1..4` (runtime verification + CI check, PRD v2, Epic 6 reconciliation, Epic 13 + `capability` field) |
+| `docs/implementation-artifacts/tech-lead-reports/README.md` | Modified | Entry for this report |
 
-### 3.2 Résultats & limites
-- **Correction d'audit** : l'audit initial citait 75 rapports / 24 ad-hoc (manifeste du 06/11). Le dénombrement réel est 92 rapports dont 38 ad-hoc ; les 14 rapports 06–08/11 manquants (assistant, notifications d'équipes, rattachement équipe/facturation, FAQ…) ont été intégrés (CAP-043, 067, 068, 075, 076, 084, 092).
-- YAML validé par `yaml.safe_load` (ids uniques, 4 action_items lisibles).
-- Aucun code applicatif touché : tests 5 couches AD-17, couverture et `pnpm site:sync` non concernés (le registre n'est pas encore branché sur le manifeste → CAP-ACT-1).
-- **Limite** : registre `verification: docs` (déduit des rapports/routeurs), pas rejoué à l'exécution. Statut de CAP-065 / CAP-200 à confirmer (CAP-ACT-3).
+### 3.2 Results & Limitations
+- **Audit correction**: the initial audit cited 75 reports / 24 ad-hoc (manifest from 06/11). The actual count is 92 reports including 38 ad-hoc; the 14 missing reports from 06–08/11 (assistant, team notifications, team/billing attachment, FAQ, etc.) were integrated (`CAP-043`, `067`, `068`, `075`, `076`, `084`, `092`).
+- YAML validated with `yaml.safe_load` (unique IDs, 4 readable `action_items`).
+- No application code touched: 5-layer `AD-17` tests, coverage, and `pnpm site:sync` not affected (the registry is not yet wired to the manifest $\rightarrow$ `CAP-ACT-1`).
+- **Limitation**: registry `verification: docs` (inferred from reports/routers), not replayed at runtime. Status of `CAP-065` / `CAP-200` to be confirmed (`CAP-ACT-3`).

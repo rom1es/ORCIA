@@ -1,121 +1,121 @@
-# Rapport d'Analyse & d'Implémentation Tech Lead — Audit Global des Anomalies d'Actions Silencieuses, Câblage Vertical des Callbacks & Garde-Fous CI Anti-Régression
+# Tech Lead Analysis & Implementation Report — Global Audit of Silent Action Anomalies, Vertical Callback Wiring & Anti-Regression CI Guardrails
 
-- **Date** : 2026-11-06
-- **Périmètre** : Audit transversal de toute la codebase (`packages/ui`, `apps/web`, `packages/api-client`, `apps/api`, `packages/orcia-core`, `tests/`, `GEMINI.md` / `CLAUDE.md`)
-- **Auteurs** : Tech Lead / Dev Senior (Winston — Architecte & Sally — UX/UI)
-- **Statut** : Validé & Déployé (`AD-17` / `AD-19` / Garde-Fou n°5)
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Pourquoi l'anomalie « Envoyer à Mon Assistant ne répond rien » n'avait-elle pas été détectée par la CI ?
-
-L'analyse post-mortem révèle **4 angles morts structurels** dans nos tests et notre câblage entre les Epics 9, 10, 11 et 12 :
-
-1. **Angle mort n°1 — Tests de composants `@orcia/ui` isolés (`packages/ui/src/__tests__/`) vs Montage réel dans `apps/web/src/`** :
-   - Les primitives `@orcia/ui` ont été développées et testées unitairement dans `packages/ui/src/__tests__/` en leur passant des callbacks factices (`onSendTurn={vi.fn()}`, `onCreateBusinessPack={vi.fn()}`, `onRunTestBench={vi.fn()}`) et des props pré-remplies.
-   - Or, lorsque `Story 12.1`, `12.2` et `12.3` ont monté ces primitives dans `apps/web/src/features/*` et `apps/web/src/components/ShellContainer.tsx`, les tests de `apps/web` ont vérifié la **présence visuelle** des composants (`getByTestId(...)`) et la **survie au `F5`** du `platformSetupStore`, **sans cliquer sur chaque bouton d'action secondaire** ni vérifier que chaque prop de callback optionnelle (`onRunTestBench?: () => void`, `onCreateBusinessPack?: ...`, `onCompileFromNorm?: ...`, `onTriggerSpeed2Now?: ...`) était effectivement renseignée par le conteneur parent dans `apps/web`.
-2. **Angle mort n°2 — Court-circuit `if (isJsdom)` dans `apps/web` masquant les erreurs de contrat HTTP (`422` / `.catch(() => undefined)`)** :
-   - Dans `apps/web/src/features/inbox/index.tsx` et `apps/web/src/features/catalog/index.tsx`, un bloc `if (isJsdom) { ... return; }` court-circuitait l'appel `@orcia/api-client` pendant les tests Vitest/JSDOM et mettait à jour un état local simulé (`setStreamedText("[SPEED_1_FAST] ...")`).
-   - Conséquence : en test Vitest, le clic semblait réussir, tandis qu'en vrai navigateur (`!isJsdom`), l'appel partait vers FastAPI, échouait en `422 Unprocessable Entity` si le champ était vide, et tombait dans `.catch(() => undefined)` qui avalait l'erreur en silence.
-3. **Angle mort n°3 — Props de callbacks optionnelles (`?:`) dans `@orcia/ui` permettant d'omettre le câblage sans erreur TypeScript (`mypy` / `tsc`)** :
-   - Dans plusieurs primitives `@orcia/ui` (`PackBuilderProcessesStudioView`, `HelpArticleGeneratorAndValidatorView`, `RemoteServiceTestBenchAndMcpExposureView`, `DnaStarlarkCompilerAndGlossaryLifecycleView`, `WorkspaceFiveTabsAndExternalRebaseView`, `AssistantGovernanceModalAndStudio`, `TopHeaderSearchCommand`), les callbacks d'action étaient déclarés optionnels (`onCreateBusinessPack?: ...`).
-   - TypeScript (`pnpm turbo run typecheck`) ne signalait donc aucune erreur lorsque `GatesFeaturePanel`, `WorkspacesFeaturePanel`, `CatalogFeaturePanel`, `InboxFeaturePanel` ou `ShellContainer` omettaient de passer ces callbacks.
-4. **Angle mort n°4 — Services d'orchestration utilisant le port LLM par défaut au lieu du pont LLM configuré à chaud dans `Configuration -> Modèles IA`** :
-   - Le pont `invoke_configured_llm_for_assistant_turn` (`assistant_llm_bridge.py`) a été branché sur `Mon Assistant` (`/api/v1/assistant/three-speed/turn`), mais **`POST /api/v1/agents-and-skills/agents/{agent_id}/execute`** et **`POST /api/v1/agents-and-skills/skills/{skill_id}/execute`** dans `apps/api/src/orcia_api/routers/agents_and_skills.py` n'utilisaient pas encore ce pont LLM à chaud lorsqu'un modèle réel (comme `gemma4:12b` sur Ollama) est configuré par l'utilisateur.
+- **Date**: 2026-11-06
+- **Scope**: Cross-cutting audit of the entire codebase (`packages/ui`, `apps/web`, `packages/api-client`, `apps/api`, `packages/orcia-core`, `tests/`, `GEMINI.md` / `CLAUDE.md`)
+- **Authors**: Tech Lead / Senior Dev (Winston — Architect & Sally — UX/UI)
+- **Status**: Validated & Deployed (`AD-17` / `AD-19` / Guardrail #5)
 
 ---
 
-### 1.2 Audit Exhaustif de Toute la Codebase — Cartographie des Anomalies Identifiées
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-Nous avons audité **l'intégralité des 20 routes / écrans de `apps/web`**, des **46 primitives de `packages/ui/src/primitives/`** et des **24 routeurs FastAPI de `apps/api/src/orcia_api/routers/`**. Voici la liste exhaustive des anomalies de même nature détectées dans la codebase :
+### 1.1 Why was the "Send to My Assistant does not respond" anomaly not caught by CI?
 
-| # | Écran / Fichier (`apps/web` & `@orcia/ui`) | Bouton / Action Utilisateur | Anomalie Détectée lors de l'Audit | Correction Prévue |
+Post-mortem analysis reveals **4 structural blind spots** in our tests and wiring across Epics 9, 10, 11, and 12:
+
+1. **Blind spot #1 — Isolated `@orcia/ui` component tests (`packages/ui/src/__tests__/`) vs. real mounting in `apps/web/src/`**:
+   - `@orcia/ui` primitives were developed and unit-tested in `packages/ui/src/__tests__/` by passing mock callbacks (`onSendTurn={vi.fn()}`, `onCreateBusinessPack={vi.fn()}`, `onRunTestBench={vi.fn()}`) and pre-filled props.
+   - However, when `Story 12.1`, `12.2`, and `12.3` mounted these primitives in `apps/web/src/features/*` and `apps/web/src/components/ShellContainer.tsx`, `apps/web` tests verified the **visual presence** of components (`getByTestId(...)`) and **`F5` reload survival** of `platformSetupStore`, **without clicking every secondary action button** or verifying that every optional callback prop (`onRunTestBench?: () => void`, `onCreateBusinessPack?: ...`, `onCompileFromNorm?: ...`, `onTriggerSpeed2Now?: ...`) was actually wired by the parent container in `apps/web`.
+2. **Blind spot #2 — `if (isJsdom)` short-circuit in `apps/web` masking HTTP contract errors (`422` / `.catch(() => undefined)`)**:
+   - In `apps/web/src/features/inbox/index.tsx` and `apps/web/src/features/catalog/index.tsx`, an `if (isJsdom) { ... return; }` block short-circuited the `@orcia/api-client` call during Vitest/JSDOM tests and updated simulated local state (`setStreamedText("[SPEED_1_FAST] ...")`).
+   - Consequence: in Vitest tests, clicking appeared to succeed, whereas in a real browser (`!isJsdom`), the call went to FastAPI, failed with `422 Unprocessable Entity` if the field was empty, and fell into `.catch(() => undefined)` which silently swallowed the error.
+3. **Blind spot #3 — Optional callback props (`?:`) in `@orcia/ui` allowing omitted wiring without TypeScript (`mypy` / `tsc`) errors**:
+   - In several `@orcia/ui` primitives (`PackBuilderProcessesStudioView`, `HelpArticleGeneratorAndValidatorView`, `RemoteServiceTestBenchAndMcpExposureView`, `DnaStarlarkCompilerAndGlossaryLifecycleView`, `WorkspaceFiveTabsAndExternalRebaseView`, `AssistantGovernanceModalAndStudio`, `TopHeaderSearchCommand`), action callbacks were declared optional (`onCreateBusinessPack?: ...`).
+   - TypeScript (`pnpm turbo run typecheck`) therefore reported no errors when `GatesFeaturePanel`, `WorkspacesFeaturePanel`, `CatalogFeaturePanel`, `InboxFeaturePanel`, or `ShellContainer` omitted these callbacks.
+4. **Blind spot #4 — Orchestration services using the default LLM port instead of the hot-configured LLM bridge in `Settings -> AI Models`**:
+   - The `invoke_configured_llm_for_assistant_turn` bridge (`assistant_llm_bridge.py`) was wired to `My Assistant` (`/api/v1/assistant/three-speed/turn`), but **`POST /api/v1/agents-and-skills/agents/{agent_id}/execute`** and **`POST /api/v1/agents-and-skills/skills/{skill_id}/execute`** in `apps/api/src/orcia_api/routers/agents_and_skills.py` did not yet use this hot LLM bridge when a real model (such as `gemma4:12b` on Ollama) is configured by the user.
+
+---
+
+### 1.2 Exhaustive Audit of the Entire Codebase — Mapping of Identified Anomalies
+
+We audited **all 20 routes / screens in `apps/web`**, the **46 primitives in `packages/ui/src/primitives/`**, and the **24 FastAPI routers in `apps/api/src/orcia_api/routers/`**. Below is the exhaustive list of similar anomalies detected in the codebase:
+
+| # | Screen / File (`apps/web` & `@orcia/ui`) | Button / User Action | Anomaly Detected During Audit | Planned Fix |
 | :- | :--- | :--- | :--- | :--- |
-| **A1** | **`🤖 Mes Agents` (`/agents`, `/catalog`)**<br>`apps/web/src/features/catalog/index.tsx`<br>`apps/api/src/orcia_api/routers/agents_and_skills.py`<br>`packages/orcia-core/src/orcia_core/orchestration/agents_and_skills_manager.py` | **1.** Tester un Agent (`🤖 Exécuter l'agent`) ou une Compétence (`🛠️ Exécuter`)<br>**2.** Banc de test MCP/A2A (`🔌 Lancer le test & découvrir`, `Activer le connecteur`, `Exposer en MCP`) | **1.** `execute_agent_endpoint` et `execute_skill_endpoint` n'appelaient pas le pont LLM configuré (`gemma4:12b` / Ollama) et `catalog/index.tsx` avalait les erreurs (`.catch(() => undefined)`).<br>**2.** `RemoteServiceTestBenchAndMcpExposureView` était monté aux lignes `455–464` **sans** `onRunTestBench` (le bouton `Lancer le test & découvrir` n'apparaissait même pas !) et **sans** `onActivateService` (cliquer sur `Activer le connecteur` ne faisait rien). | **1.** Câbler `invoke_configured_llm_for_assistant_turn` dans `agents_and_skills.py` (`execute_agent` + `execute_skill` enrichi) et afficher l'état de chargement / erreur dans `catalog/index.tsx`.<br>**2.** Câbler `onRunTestBench`, `onActivateService` et `onToggleMcpExposure` sur `@orcia/api-client` (`runRemoteServiceTestBench` + activation + retour visuel immédiat). |
-| **A2** | **`☍ Mes Processus` (`/processes`, `/gates`)**<br>`apps/web/src/features/gates/index.tsx`<br>`PackBuilderProcessesStudioView.tsx`<br>`HelpArticleGeneratorAndValidatorView.tsx` | **1.** `PackBuilderProcessesStudioView` : bouton `Créer le Pack Métier` (`process1-create-pack-btn`) et `Promouvoir vers le Pack` (`process4-promote-btn`)<br>**2.** `HelpArticleGeneratorAndValidatorView` : bouton `Générer et rattacher la fiche d'aide` (`generate-and-attach-help-btn`) | **1.** Dans `GatesFeaturePanel` (`gates/index.tsx:75-81`), `PackBuilderProcessesStudioView` était monté **sans** `onCreateBusinessPack` ni `onPromoteAssetToPack` : saisir une intention de `>= 30` caractères et cliquer sur `Créer le Pack Métier` n'avait aucun effet !<br>**2.** `HelpArticleGeneratorAndValidatorView` (`gates/index.tsx:84-114`) était monté avec `passed: false` figé et **sans** `onGenerateAndAttach` : le bouton restait définitivement grisé (`disabled={!allValid}`) ou sans effet. | Câbler `onCreateBusinessPack`, `onPromoteAssetToPack` et `onGenerateAndAttach` (ainsi qu'une action de validation/génération de fiche d'aide dans `GatesFeaturePanel`) vers `@orcia/api-client` et `usePlatformSetup().registerPack`, avec retour visuel immédiat de création/validation. |
-| **A3** | **`🗂️ Mes Espaces` (`/spaces`, `/workspaces`)**<br>`apps/web/src/features/workspaces/index.tsx`<br>`WorkspaceFiveTabsAndExternalRebaseView.tsx`<br>`DnaStarlarkCompilerAndGlossaryLifecycleView.tsx` | **1.** `DnaStarlarkCompilerAndGlossaryLifecycleView` : compiler une règle métier (`generateStarlarkCta`), signer/activer (`signAndActivateCta`), promouvoir les termes du glossaire (`promoteSelectedCta`, `rejectCandidateCta`)<br>**2.** `WorkspaceFiveTabsAndExternalRebaseView` : `onRegisterWaiver`<br>**3.** `CommandPaletteModal` : sélectionner une entrée | **1.** Dans `WorkspacesFeaturePanel` (`workspaces/index.tsx:309-314`), `DnaStarlarkCompilerAndGlossaryLifecycleView` était monté avec `mechanism={null}` figé et **aucun callback** (`onCompileFromNorm`, `onSignAndActivate`, `onPromoteInFlow`, `onRejectCandidate` tous absents).<br>**2.** `WorkspaceFiveTabsAndExternalRebaseView` n'avait pas `onRegisterWaiver`.<br>**3.** `CommandPaletteModal` n'avait pas `onSelectItem` câblé sur `navigateToRoute`. | Ajouter dans `DnaStarlarkCompilerAndGlossaryLifecycleView` un bouton d'action permettant de compiler une règle métier dès l'état initial et câbler dans `WorkspacesFeaturePanel` : `onCompileFromNorm` (`client.compileDnaStarlark`), `onSignAndActivate`, `onPromoteInFlow` (`addOntologyConcept`), `onRejectCandidate`, `onRegisterWaiver` et `onSelectItem` sur `CommandPaletteModal`. |
-| **A4** | **`💬 Mon Assistant` (`/assistant`, `/inbox`)**<br>`apps/web/src/features/inbox/index.tsx`<br>`AssistantGovernanceModalAndStudio.tsx`<br>`AssistantFoldersAndCollaborativeThreadView.tsx`<br>`AssistantCitationPillsAndArtifactCard.tsx` | **1.** Modale `Réglages de Mon Assistant` : boutons `Enregistrer mes préférences`, `Enregistrer les réglages de l'Espace`, `Enregistrer la personnalisation Studio`, `Réinitialiser`<br>**2.** `Dossiers thématiques 📁` : créer un premier dossier quand la liste est vide et envoyer un message collaboratif<br>**3.** `AssistantCitationPillsAndArtifactCard` : `Enregistrer en brouillon` (`onSaveDraft`) | **1.** `AssistantGovernanceModalAndStudio` (`inbox/index.tsx:73-81`) était monté sans `onSaveUserPreferences`, `onSaveWorkspaceSettings`, `onSaveStudioOverride`, `onResetStudioOverride` et ne fermait/confirmait pas l'enregistrement.<br>**2.** `AssistantFoldersAndCollaborativeThreadView` démarrait avec `folders={[]}` sans bouton `+ Nouveau dossier` pour créer un dossier (`client.createAssistantFolder`) et sans `onSendCollaborativeMessage`.<br>**3.** `AssistantCitationPillsAndArtifactCard` n'avait pas `onSaveDraft` câblé. | **1.** Câbler les callbacks de `AssistantGovernanceModalAndStudio` vers `@orcia/api-client` + confirmation visuelle.<br>**2.** Permettre la création d'un dossier thématique (`+ Nouveau dossier` $\rightarrow$ `client.createAssistantFolder`) et câbler `onSendCollaborativeMessage` dans `InboxFeaturePanel`.<br>**3.** Câbler `onSaveDraft` avec confirmation visuelle. |
-| **A5** | **`ShellContainer` — Recherche `⌘K` (`TopHeaderSearchCommand`) & Sélecteur d'Espace**<br>`apps/web/src/components/ShellContainer.tsx` | **1.** Bouton `✨ Vitesse 2 (450 ms)` (`cmdk-trigger-speed2-btn`) et saisie dans `⌘K`<br>**2.** Bouton de changement d'Espace (`onOpenWorkspaceSwitcher`) | **1.** Dans `ShellContainer.tsx:530-592`, `TopHeaderSearchCommand` était monté **sans** `onQueryChange` ni `onTriggerSpeed2Now` : cliquer sur `✨ Vitesse 2 (450 ms)` dans `⌘K` ne déclenchait aucune recherche (`client.searchFederated`). | Câbler `onQueryChange` et `onTriggerSpeed2Now` dans `ShellContainer.tsx` vers `client.searchFederated` et alimenter `speed2Hits` / `speed2Loading` avec retour visuel immédiat. |
+| **A1** | **`🤖 My Agents` (`/agents`, `/catalog`)**<br>`apps/web/src/features/catalog/index.tsx`<br>`apps/api/src/orcia_api/routers/agents_and_skills.py`<br>`packages/orcia-core/src/orcia_core/orchestration/agents_and_skills_manager.py` | **1.** Test an Agent (`🤖 Run agent`) or Skill (`🛠️ Run`)<br>**2.** MCP/A2A test bench (`🔌 Run test & discover`, `Activate connector`, `Expose as MCP`) | **1.** `execute_agent_endpoint` and `execute_skill_endpoint` did not call the configured LLM bridge (`gemma4:12b` / Ollama) and `catalog/index.tsx` swallowed errors (`.catch(() => undefined)`).<br>**2.** `RemoteServiceTestBenchAndMcpExposureView` was mounted on lines `455–464` **without** `onRunTestBench` (the `Run test & discover` button did not even appear!) and **without** `onActivateService` (clicking `Activate connector` did nothing). | **1.** Wire `invoke_configured_llm_for_assistant_turn` into `agents_and_skills.py` (`execute_agent` + enriched `execute_skill`) and display loading/error state in `catalog/index.tsx`.<br>**2.** Wire `onRunTestBench`, `onActivateService`, and `onToggleMcpExposure` to `@orcia/api-client` (`runRemoteServiceTestBench` + activation + immediate visual feedback). |
+| **A2** | **`☍ My Processes` (`/processes`, `/gates`)**<br>`apps/web/src/features/gates/index.tsx`<br>`PackBuilderProcessesStudioView.tsx`<br>`HelpArticleGeneratorAndValidatorView.tsx` | **1.** `PackBuilderProcessesStudioView`: `Create Business Pack` button (`process1-create-pack-btn`) and `Promote to Pack` (`process4-promote-btn`)<br>**2.** `HelpArticleGeneratorAndValidatorView`: `Generate and attach help article` button (`generate-and-attach-help-btn`) | **1.** In `GatesFeaturePanel` (`gates/index.tsx:75-81`), `PackBuilderProcessesStudioView` was mounted **without** `onCreateBusinessPack` or `onPromoteAssetToPack`: entering an intent of `>= 30` characters and clicking `Create Business Pack` had no effect!<br>**2.** `HelpArticleGeneratorAndValidatorView` (`gates/index.tsx:84-114`) was mounted with hardcoded `passed: false` and **without** `onGenerateAndAttach`: the button remained permanently disabled (`disabled={!allValid}`) or had no effect. | Wire `onCreateBusinessPack`, `onPromoteAssetToPack`, and `onGenerateAndAttach` (as well as a help-article validation/generation action in `GatesFeaturePanel`) to `@orcia/api-client` and `usePlatformSetup().registerPack`, with immediate creation/validation visual feedback. |
+| **A3** | **`🗂️ My Spaces` (`/spaces`, `/workspaces`)**<br>`apps/web/src/features/workspaces/index.tsx`<br>`WorkspaceFiveTabsAndExternalRebaseView.tsx`<br>`DnaStarlarkCompilerAndGlossaryLifecycleView.tsx` | **1.** `DnaStarlarkCompilerAndGlossaryLifecycleView`: compile a business rule (`generateStarlarkCta`), sign/activate (`signAndActivateCta`), promote glossary terms (`promoteSelectedCta`, `rejectCandidateCta`)<br>**2.** `WorkspaceFiveTabsAndExternalRebaseView`: `onRegisterWaiver`<br>**3.** `CommandPaletteModal`: select an entry | **1.** In `WorkspacesFeaturePanel` (`workspaces/index.tsx:309-314`), `DnaStarlarkCompilerAndGlossaryLifecycleView` was mounted with hardcoded `mechanism={null}` and **no callbacks** (`onCompileFromNorm`, `onSignAndActivate`, `onPromoteInFlow`, `onRejectCandidate` all missing).<br>**2.** `WorkspaceFiveTabsAndExternalRebaseView` lacked `onRegisterWaiver`.<br>**3.** `CommandPaletteModal` did not have `onSelectItem` wired to `navigateToRoute`. | Add an action button in `DnaStarlarkCompilerAndGlossaryLifecycleView` allowing a business rule to be compiled from the initial state, and wire in `WorkspacesFeaturePanel`: `onCompileFromNorm` (`client.compileDnaStarlark`), `onSignAndActivate`, `onPromoteInFlow` (`addOntologyConcept`), `onRejectCandidate`, `onRegisterWaiver`, and `onSelectItem` on `CommandPaletteModal`. |
+| **A4** | **`💬 My Assistant` (`/assistant`, `/inbox`)**<br>`apps/web/src/features/inbox/index.tsx`<br>`AssistantGovernanceModalAndStudio.tsx`<br>`AssistantFoldersAndCollaborativeThreadView.tsx`<br>`AssistantCitationPillsAndArtifactCard.tsx` | **1.** `My Assistant Settings` modal: `Save my preferences`, `Save Space settings`, `Save Studio customization`, `Reset` buttons<br>**2.** `Thematic folders 📁`: create a first folder when the list is empty and send a collaborative message<br>**3.** `AssistantCitationPillsAndArtifactCard`: `Save as draft` (`onSaveDraft`) | **1.** `AssistantGovernanceModalAndStudio` (`inbox/index.tsx:73-81`) was mounted without `onSaveUserPreferences`, `onSaveWorkspaceSettings`, `onSaveStudioOverride`, `onResetStudioOverride`, and did not close/confirm saving.<br>**2.** `AssistantFoldersAndCollaborativeThreadView` started with `folders={[]}` without a `+ New folder` button to create a folder (`client.createAssistantFolder`) and without `onSendCollaborativeMessage`.<br>**3.** `AssistantCitationPillsAndArtifactCard` did not have `onSaveDraft` wired. | **1.** Wire `AssistantGovernanceModalAndStudio` callbacks to `@orcia/api-client` + visual confirmation.<br>**2.** Allow creating a thematic folder (`+ New folder` $\rightarrow$ `client.createAssistantFolder`) and wire `onSendCollaborativeMessage` in `InboxFeaturePanel`.<br>**3.** Wire `onSaveDraft` with visual confirmation. |
+| **A5** | **`ShellContainer` — `⌘K` Search (`TopHeaderSearchCommand`) & Space Switcher**<br>`apps/web/src/components/ShellContainer.tsx` | **1.** `✨ Speed 2 (450 ms)` button (`cmdk-trigger-speed2-btn`) and input in `⌘K`<br>**2.** Space switcher button (`onOpenWorkspaceSwitcher`) | **1.** In `ShellContainer.tsx:530-592`, `TopHeaderSearchCommand` was mounted **without** `onQueryChange` or `onTriggerSpeed2Now`: clicking `✨ Speed 2 (450 ms)` in `⌘K` triggered no search (`client.searchFederated`). | Wire `onQueryChange` and `onTriggerSpeed2Now` in `ShellContainer.tsx` to `client.searchFederated` and feed `speed2Hits` / `speed2Loading` with immediate visual feedback. |
 
 ---
 
-### 1.3 Analyse d'Impact GitNexus (Pré-Édition)
+### 1.3 GitNexus Impact Analysis (Pre-Edit)
 
-- `AgentsAndSkillsManagementService` (`packages/orcia-core/src/orcia_core/orchestration/agents_and_skills_manager.py`) : `risk: LOW`, `impactedCount: 2` (`__init__.py`, `sql_agents_and_skills.py`) + `apps/api/src/orcia_api/routers/agents_and_skills.py`.
-- `RemoteServiceTestBenchAndGovernedMcpService` (`remote_test_bench_and_mcp_exposure.py`) : utilisé par `apps/api/src/orcia_api/routers/mcp_and_test_bench.py`.
-- `PackBuilderSystemService` (`pack_builder_processes.py`) : utilisé par `apps/api/src/orcia_api/routers/pack_builder.py`.
-- `DnaStarlarkAndGlossaryLifecycleService` (`dna_starlark_and_glossary_lifecycle.py`) : utilisé par `apps/api/src/orcia_api/routers/dna_and_glossary.py`.
-
----
-
-## 2. Plan d'Implémentation & Nouveaux Garde-Fous Systémiques
-
-### 2.1 Couche Persistance & Migrations SQL (`infra/migrations/` & `packages/orcia-core/`)
-- Aucune nouvelle migration Alembic requise (les tables `catalog_items`, `assistant_folders`, `workspace_exception_waivers`, `system_bootstrap_runs` existent déjà).
-- Dans `packages/orcia-core/src/orcia_core/orchestration/agents_and_skills_manager.py` :
-  - Ajouter un paramètre optionnel rétrocompatible `llm_response_override: str | None = None` sur `execute_agent` et `execute_skill` (exactement comme sur `AssistantThreeSpeedRouterService`), afin que `apps/api` puisse injecter la vraie réponse du modèle IA configuré par l'utilisateur (`gemma4:12b` / Ollama / OpenAI / Anthropic) tout en respectant `AD-19` (`0` import réseau dans `orcia_core`).
-
-### 2.2 Couche Backend API & SDK (`apps/api/`, `packages/api-client/`)
-- Dans `apps/api/src/orcia_api/routers/agents_and_skills.py` :
-  - Dans `execute_agent_endpoint` et `execute_skill_endpoint`, invoquer `invoke_configured_llm_for_assistant_turn` (`assistant_llm_bridge.py`) avec les instructions de l'Agent (et ses compétences rattachées) ou de la Compétence en tant que `system_instructions_override`, et passer le résultat à `svc.execute_agent(..., llm_response_override=...)` / `svc.execute_skill(..., llm_response_override=...)`.
-  - Si l'utilisateur clique sur « Exécuter » dans `Mes Agents` / `Compétences` avec un champ d'essai vide, pré-remplir automatiquement une demande de test opérationnelle côté UI et accepter une valeur par défaut propre.
-
-### 2.3 Couche Interface Utilisateur (`packages/ui/` & `apps/web/`)
-1. **Correction de A1 (`apps/web/src/features/catalog/index.tsx` & `packages/ui/src/components/AgentsAndSkillsManagerView.tsx`)** :
-   - Permettre de cliquer sur `Exécuter l'agent` / `Tester la compétence` même si le champ de test est vide (auto-remplissage d'une entrée de test + touche `Entrée`), afficher un état `⏳ Exécution en cours avec votre modèle IA...` et remonter toute erreur éventuelle au lieu de `.catch(() => undefined)`.
-   - Câbler `RemoteServiceTestBenchAndMcpExposureView` dans `CatalogFeaturePanel` avec `onRunTestBench` (appelant `client.runRemoteServiceTestBench` + mise à jour de `steps`, `discoveredCapabilities`, `canActivate`), `onActivateService` (bannière de confirmation d'activation) et `onToggleMcpExposure`.
-2. **Correction de A2 (`apps/web/src/features/gates/index.tsx` & `PackBuilderProcessesStudioView.tsx` & `HelpArticleGeneratorAndValidatorView.tsx`)** :
-   - Câbler `onCreateBusinessPack` et `onPromoteAssetToPack` dans `GatesFeaturePanel` : crée et active le Pack métier dans `usePlatformSetup().registerPack(...)`, met à jour les simulations d'impact et certifications, et affiche une bannière de confirmation immédiate.
-   - Dans `HelpArticleGeneratorAndValidatorView` et `GatesFeaturePanel` : activer le bouton de validation/rattachement (`onGenerateAndAttach`) même à partir d'un état initial pour lancer la validation déterministe (`client.validateHelpArticle`) et afficher le résultat (`passed: true`) + confirmation de rattachement à chaud.
-3. **Correction de A3 (`apps/web/src/features/workspaces/index.tsx` & `DnaStarlarkCompilerAndGlossaryLifecycleView.tsx` & `CommandPaletteModal.tsx`)** :
-   - Dans `DnaStarlarkCompilerAndGlossaryLifecycleView.tsx` : afficher le bouton `Compiler une règle métier` même lorsque `mechanism === null` pour permettre à l'utilisateur de déclencher la compilation dès l'état initial.
-   - Dans `WorkspacesFeaturePanel` : câbler `onCompileFromNorm` (`client.compileDnaStarlark` + mise à jour de `mechanism`), `onSignAndActivate`, `onPromoteInFlow` (`addOntologyConcept`), `onRejectCandidate`, `onRegisterWaiver` et `onSelectItem` sur `CommandPaletteModal`.
-4. **Correction de A4 (`apps/web/src/features/inbox/index.tsx`, `AssistantGovernanceModalAndStudio.tsx`, `AssistantFoldersAndCollaborativeThreadView.tsx`)** :
-   - Dans `AssistantFoldersAndCollaborativeThreadView.tsx` : ajouter un bouton `+ Nouveau dossier` dans l'en-tête / l'onglet `📁 Dossiers` permettant de créer un dossier thématique dès l'état initial (`onCreateFolder`).
-   - Dans `InboxFeaturePanel` : câbler `onCreateFolder` (`client.createAssistantFolder`), `onSendCollaborativeMessage`, `onSaveDraft`, ainsi que `onSaveUserPreferences`, `onSaveWorkspaceSettings`, `onSaveStudioOverride` et `onResetStudioOverride` sur `AssistantGovernanceModalAndStudio` avec bandeau de confirmation immédiat.
-5. **Correction de A5 (`apps/web/src/components/ShellContainer.tsx`)** :
-   - Câbler `onQueryChange` et `onTriggerSpeed2Now` sur `TopHeaderSearchCommand` (`⌘K`) pour appeler `client.searchFederated` et afficher les résultats sémantiques `speed2Hits` (ou un retour immédiat).
-
-### 2.4 Comment s'assurer que cela ne se reproduise plus jamais ? (Double Barrière CI + Gouvernance `GEMINI.md` / `CLAUDE.md`)
-1. **Création d'une suite de tests d'audit automatisée bloquante en CI (`apps/web/src/__tests__/zero-dead-buttons-and-silent-catches-audit.test.tsx`)** :
-   - **Test Statique AST/Source n°1 (Zéro `.catch(() => undefined)` sur les actions utilisateur)** : Scanne tous les fichiers de `apps/web/src/features/` et `apps/web/src/routes/` pour interdire tout `.catch(() => undefined)` sur une action déclenchée par l'utilisateur.
-   - **Test Statique n°2 (Zéro Primitive `@orcia/ui` montée sans ses callbacks d'action dans `apps/web`)** : Vérifie que chaque primitive interactive montée dans `apps/web` (`AssistantSpeedSelectorAndStreamView`, `AssistantGovernanceModalAndStudio`, `AssistantFoldersAndCollaborativeThreadView`, `AssistantCitationPillsAndArtifactCard`, `RemoteServiceTestBenchAndMcpExposureView`, `PackBuilderProcessesStudioView`, `HelpArticleGeneratorAndValidatorView`, `DnaStarlarkCompilerAndGlossaryLifecycleView`, `WorkspaceFiveTabsAndExternalRebaseView`, `TopHeaderSearchCommand`, `CommandPaletteModal`) reçoit bien ses handlers d'action (`onSendTurn`, `onRunTestBench`, `onCreateBusinessPack`, `onGenerateAndAttach`, `onCompileFromNorm`, `onTriggerSpeed2Now`, `onSelectItem`, etc.).
-   - **Test Dynamique d'Interaction Bouton-par-Bouton** : Monte chaque écran de `apps/web`, clique sur les boutons d'action et vérifie que chaque clic produit un changement d'état visible dans le DOM (jamais un clic muet).
-2. **Ajout du Garde-Fou n°5 dans `GEMINI.md`** :
-   - Inscrire la règle **« Garde-Fou n°5 : Zéro Bouton Muet, Zéro Callback Optionnel Oublié & Zéro `.catch(() => undefined)` sur Action Utilisateur »** dans `GEMINI.md`.
+- `AgentsAndSkillsManagementService` (`packages/orcia-core/src/orcia_core/orchestration/agents_and_skills_manager.py`): `risk: LOW`, `impactedCount: 2` (`__init__.py`, `sql_agents_and_skills.py`) + `apps/api/src/orcia_api/routers/agents_and_skills.py`.
+- `RemoteServiceTestBenchAndGovernedMcpService` (`remote_test_bench_and_mcp_exposure.py`): used by `apps/api/src/orcia_api/routers/mcp_and_test_bench.py`.
+- `PackBuilderSystemService` (`pack_builder_processes.py`): used by `apps/api/src/orcia_api/routers/pack_builder.py`.
+- `DnaStarlarkAndGlossaryLifecycleService` (`dna_starlark_and_glossary_lifecycle.py`): used by `apps/api/src/orcia_api/routers/dna_and_glossary.py`.
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 2. Implementation Plan & New Systemic Guardrails
 
-### 3.1 Tableau des Fichiers Créés / Modifiés
+### 2.1 Persistence Layer & SQL Migrations (`infra/migrations/` & `packages/orcia-core/`)
+- No new Alembic migration required (`catalog_items`, `assistant_folders`, `workspace_exception_waivers`, `system_bootstrap_runs` tables already exist).
+- In `packages/orcia-core/src/orcia_core/orchestration/agents_and_skills_manager.py`:
+  - Add a backward-compatible optional parameter `llm_response_override: str | None = None` on `execute_agent` and `execute_skill` (matching `AssistantThreeSpeedRouterService`), so `apps/api` can inject the real response from the user-configured AI model (`gemma4:12b` / Ollama / OpenAI / Anthropic) while respecting `AD-19` (`0` network imports in `orcia_core`).
 
-| Fichier | Nature | Description |
+### 2.2 Backend API & SDK Layer (`apps/api/`, `packages/api-client/`)
+- In `apps/api/src/orcia_api/routers/agents_and_skills.py`:
+  - In `execute_agent_endpoint` and `execute_skill_endpoint`, invoke `invoke_configured_llm_for_assistant_turn` (`assistant_llm_bridge.py`) with the Agent's instructions (and attached skills) or the Skill's instructions as `system_instructions_override`, and pass the result to `svc.execute_agent(..., llm_response_override=...)` / `svc.execute_skill(..., llm_response_override=...)`.
+  - If the user clicks "Execute" in `My Agents` / `Skills` with an empty test input field, automatically pre-fill an operational test prompt on the UI side and accept a clean default value.
+
+### 2.3 User Interface Layer (`packages/ui/` & `apps/web/`)
+1. **Fix for A1 (`apps/web/src/features/catalog/index.tsx` & `packages/ui/src/components/AgentsAndSkillsManagerView.tsx`)**:
+   - Allow clicking `Run agent` / `Test skill` even if the test input field is empty (auto-fill a default test input + `Enter` key submission), display a `⏳ Running with your AI model...` state, and surface any errors instead of `.catch(() => undefined)`.
+   - Wire `RemoteServiceTestBenchAndMcpExposureView` in `CatalogFeaturePanel` with `onRunTestBench` (calling `client.runRemoteServiceTestBench` + updating `steps`, `discoveredCapabilities`, `canActivate`), `onActivateService` (activation confirmation banner), and `onToggleMcpExposure`.
+2. **Fix for A2 (`apps/web/src/features/gates/index.tsx` & `PackBuilderProcessesStudioView.tsx` & `HelpArticleGeneratorAndValidatorView.tsx`)**:
+   - Wire `onCreateBusinessPack` and `onPromoteAssetToPack` in `GatesFeaturePanel`: creates and activates the Business Pack in `usePlatformSetup().registerPack(...)`, updates impact simulations and certifications, and displays an immediate confirmation banner.
+   - In `HelpArticleGeneratorAndValidatorView` and `GatesFeaturePanel`: enable the validate/attach button (`onGenerateAndAttach`) even from an initial state to launch deterministic validation (`client.validateHelpArticle`) and display the result (`passed: true`) + live attachment confirmation.
+3. **Fix for A3 (`apps/web/src/features/workspaces/index.tsx` & `DnaStarlarkCompilerAndGlossaryLifecycleView.tsx` & `CommandPaletteModal.tsx`)**:
+   - In `DnaStarlarkCompilerAndGlossaryLifecycleView.tsx`: display the `Compile a business rule` button even when `mechanism === null` so the user can trigger compilation from the initial state.
+   - In `WorkspacesFeaturePanel`: wire `onCompileFromNorm` (`client.compileDnaStarlark` + `mechanism` update), `onSignAndActivate`, `onPromoteInFlow` (`addOntologyConcept`), `onRejectCandidate`, `onRegisterWaiver`, and `onSelectItem` on `CommandPaletteModal`.
+4. **Fix for A4 (`apps/web/src/features/inbox/index.tsx`, `AssistantGovernanceModalAndStudio.tsx`, `AssistantFoldersAndCollaborativeThreadView.tsx`)**:
+   - In `AssistantFoldersAndCollaborativeThreadView.tsx`: add a `+ New folder` button in the header / `📁 Folders` tab allowing creation of a thematic folder from the initial state (`onCreateFolder`).
+   - In `InboxFeaturePanel`: wire `onCreateFolder` (`client.createAssistantFolder`), `onSendCollaborativeMessage`, `onSaveDraft`, as well as `onSaveUserPreferences`, `onSaveWorkspaceSettings`, `onSaveStudioOverride`, and `onResetStudioOverride` on `AssistantGovernanceModalAndStudio` with an immediate confirmation banner.
+5. **Fix for A5 (`apps/web/src/components/ShellContainer.tsx`)**:
+   - Wire `onQueryChange` and `onTriggerSpeed2Now` on `TopHeaderSearchCommand` (`⌘K`) to call `client.searchFederated` and display `speed2Hits` semantic results (or immediate feedback).
+
+### 2.4 How to Ensure This Never Happens Again (Double CI Barrier + `GEMINI.md` / `CLAUDE.md` Governance)
+1. **Creation of an automated CI-blocking audit test suite (`apps/web/src/__tests__/zero-dead-buttons-and-silent-catches-audit.test.tsx`)**:
+   - **Static AST/Source Test #1 (Zero `.catch(() => undefined)` on user actions)**: Scans all files in `apps/web/src/features/` and `apps/web/src/routes/` to forbid any `.catch(() => undefined)` on a user-triggered action.
+   - **Static Test #2 (Zero `@orcia/ui` Primitive mounted without its action callbacks in `apps/web`)**: Verifies that every interactive primitive mounted in `apps/web` (`AssistantSpeedSelectorAndStreamView`, `AssistantGovernanceModalAndStudio`, `AssistantFoldersAndCollaborativeThreadView`, `AssistantCitationPillsAndArtifactCard`, `RemoteServiceTestBenchAndMcpExposureView`, `PackBuilderProcessesStudioView`, `HelpArticleGeneratorAndValidatorView`, `DnaStarlarkCompilerAndGlossaryLifecycleView`, `WorkspaceFiveTabsAndExternalRebaseView`, `TopHeaderSearchCommand`, `CommandPaletteModal`) receives its action handlers (`onSendTurn`, `onRunTestBench`, `onCreateBusinessPack`, `onGenerateAndAttach`, `onCompileFromNorm`, `onTriggerSpeed2Now`, `onSelectItem`, etc.).
+   - **Dynamic Button-by-Button Interaction Test**: Mounts each screen in `apps/web`, clicks action buttons, and verifies that every click produces a visible DOM state change (never a silent click).
+2. **Addition of Guardrail #5 in `GEMINI.md`**:
+   - Record the rule **"Guardrail #5: Zero Dead Buttons, Zero Forgotten Optional Callbacks & Zero `.catch(() => undefined)` on User Actions"** in `GEMINI.md`.
+
+---
+
+## 3. Summary of Changes & Results (Post-Implementation)
+
+### 3.1 Table of Created / Modified Files
+
+| File | Type | Description |
 | :--- | :--- | :--- |
-| `packages/orcia-core/src/orcia_core/orchestration/agents_and_skills_manager.py` | Modifié | Ajout de `llm_response_override: str \| None = None` sur `execute_agent` et `execute_skill` (`AD-19` pur, `0` import externe). |
-| `apps/api/src/orcia_api/routers/assistant_llm_bridge.py` | Modifié | Ajout de `system_instructions_override: str \| None = None` sur `invoke_configured_llm_for_assistant_turn` pour personnaliser l'instruction système lors de l'exécution d'un Agent ou d'une Compétence. |
-| `apps/api/src/orcia_api/routers/agents_and_skills.py` | Modifié | Câblage de `invoke_configured_llm_for_assistant_turn` dans `execute_agent_endpoint` et `execute_skill_endpoint`. |
-| `packages/ui/src/components/AgentsAndSkillsManagerView.tsx` | Modifié | Auto-remplissage d'une consigne d'essai par défaut si le champ de test est vide au clic sur `Exécuter` + soumission via touche `Entrée`. |
-| `packages/ui/src/primitives/DnaStarlarkCompilerAndGlossaryLifecycleView.tsx` | Modifié | Ajout du bouton `compile-starlark-btn` dans l'état vide (`dna-starlark-empty-state`) lorsque `onCompileFromNorm` est fourni. |
-| `packages/ui/src/primitives/HelpArticleGeneratorAndValidatorView.tsx` | Modifié | Activation de `generate-and-attach-help-btn` dès que `onGenerateAndAttach` est fourni. |
-| `packages/ui/src/primitives/AssistantFoldersAndCollaborativeThreadView.tsx` | Modifié | Ajout de la prop `onCreateFolder` et du formulaire rapide (`assistant-new-folder-title-input` + `assistant-create-folder-btn`) dans l'onglet `FOLDERS`. |
-| `apps/web/src/features/catalog/index.tsx` | Modifié | Câblage complet de `onRunTestBench`, `onActivateService`, `onToggleMcpExposure` et suppression des 6 `.catch(() => undefined)` au profit de `catalog-action-feedback-banner`. |
-| `apps/web/src/features/gates/index.tsx` | Modifié | Câblage de `onCreateBusinessPack`, `onPromoteAssetToPack` et `onGenerateAndAttach` avec retour visuel `gates-action-feedback-banner`. |
-| `apps/web/src/features/workspaces/index.tsx` | Modifié | Câblage de `onSelectItem`, `onRegisterWaiver`, `onCompileFromNorm`, `onSignAndActivate`, `onPromoteInFlow` et `onRejectCandidate` avec `workspaces-action-feedback-banner`. |
-| `apps/web/src/features/inbox/index.tsx` | Modifié | Câblage de `onSaveUserPreferences`, `onSaveWorkspaceSettings`, `onSaveStudioOverride`, `onResetStudioOverride`, `onCreateFolder`, `onSendCollaborativeMessage` et `onSaveDraft` avec `assistant-governance-feedback-banner`. |
-| `apps/web/src/components/ShellContainer.tsx` | Modifié | Câblage de `speed2Hits`, `speed2Loading`, `onQueryChange` et `onTriggerSpeed2Now` sur `TopHeaderSearchCommand` (`⌘K`). |
-| `apps/web/src/__tests__/zero-dead-buttons-and-silent-catches-audit.test.tsx` | Créé | **Garde-Fou CI Permanent (6 tests)** : audit statique anti-`.catch(() => undefined)`, audit statique de câblage des callbacks `@orcia/ui`, et tests dynamiques de clic sur tous les panneaux métiers. |
-| `GEMINI.md` | Modifié | Ajout du **Garde-Fou n°5** dans le Protocole Tech Lead. |
+| `packages/orcia-core/src/orcia_core/orchestration/agents_and_skills_manager.py` | Modified | Added `llm_response_override: str \| None = None` on `execute_agent` and `execute_skill` (pure `AD-19`, `0` external imports). |
+| `apps/api/src/orcia_api/routers/assistant_llm_bridge.py` | Modified | Added `system_instructions_override: str \| None = None` on `invoke_configured_llm_for_assistant_turn` to customize system instructions when executing an Agent or Skill. |
+| `apps/api/src/orcia_api/routers/agents_and_skills.py` | Modified | Wired `invoke_configured_llm_for_assistant_turn` in `execute_agent_endpoint` and `execute_skill_endpoint`. |
+| `packages/ui/src/components/AgentsAndSkillsManagerView.tsx` | Modified | Auto-filled a default test instruction when the test field is empty upon clicking `Run` + submission via `Enter` key. |
+| `packages/ui/src/primitives/DnaStarlarkCompilerAndGlossaryLifecycleView.tsx` | Modified | Added `compile-starlark-btn` button in the empty state (`dna-starlark-empty-state`) when `onCompileFromNorm` is provided. |
+| `packages/ui/src/primitives/HelpArticleGeneratorAndValidatorView.tsx` | Modified | Enabled `generate-and-attach-help-btn` whenever `onGenerateAndAttach` is provided. |
+| `packages/ui/src/primitives/AssistantFoldersAndCollaborativeThreadView.tsx` | Modified | Added `onCreateFolder` prop and quick form (`assistant-new-folder-title-input` + `assistant-create-folder-btn`) in the `FOLDERS` tab. |
+| `apps/web/src/features/catalog/index.tsx` | Modified | Full wiring of `onRunTestBench`, `onActivateService`, `onToggleMcpExposure`, and removal of all 6 `.catch(() => undefined)` blocks in favor of `catalog-action-feedback-banner`. |
+| `apps/web/src/features/gates/index.tsx` | Modified | Wired `onCreateBusinessPack`, `onPromoteAssetToPack`, and `onGenerateAndAttach` with `gates-action-feedback-banner` visual feedback. |
+| `apps/web/src/features/workspaces/index.tsx` | Modified | Wired `onSelectItem`, `onRegisterWaiver`, `onCompileFromNorm`, `onSignAndActivate`, `onPromoteInFlow`, and `onRejectCandidate` with `workspaces-action-feedback-banner`. |
+| `apps/web/src/features/inbox/index.tsx` | Modified | Wired `onSaveUserPreferences`, `onSaveWorkspaceSettings`, `onSaveStudioOverride`, `onResetStudioOverride`, `onCreateFolder`, `onSendCollaborativeMessage`, and `onSaveDraft` with `assistant-governance-feedback-banner`. |
+| `apps/web/src/components/ShellContainer.tsx` | Modified | Wired `speed2Hits`, `speed2Loading`, `onQueryChange`, and `onTriggerSpeed2Now` on `TopHeaderSearchCommand` (`⌘K`). |
+| `apps/web/src/__tests__/zero-dead-buttons-and-silent-catches-audit.test.tsx` | Created | **Permanent CI Guardrail (6 tests)**: static audit banning `.catch(() => undefined)`, static audit of `@orcia/ui` callback wiring, and dynamic click tests across all business panels. |
+| `GEMINI.md` | Modified | Added **Guardrail #5** to the Tech Lead Protocol. |
 
-### 3.2 Résultats des Portes de Vérification (`AD-17` & `AD-19`)
+### 3.2 Verification Gate Results (`AD-17` & `AD-19`)
 
-- **Ruff Check & Format** : `.venv/bin/ruff check . && .venv/bin/ruff format --check .` $\rightarrow$ **0 erreur (`529 files already formatted`)**.
-- **Mypy Strict** : `.venv/bin/mypy --strict packages/orcia-kernel packages/orcia-core apps/api apps/worker` $\rightarrow$ **0 erreur (`Success: no issues found in 210 source files`)**.
-- **Frontières Hexagonales (`lint-imports`)** : `.venv/bin/lint-imports` $\rightarrow$ **5 contrats respectés, 0 brisé**.
-- **Tests Unitaires Python (`pytest`)** : `.venv/bin/pytest tests/unit/test_agents_and_skills_router_and_service.py tests/unit/test_epic_10_story_10_2_three_speed_router.py` $\rightarrow$ **8 passed**.
-- **TypeScript (`pnpm turbo run lint typecheck test`)** :
-  - `@orcia/api-client` : `8 passed`
-  - `@orcia/ui` : `15 test files, 55 passed`
-  - `@orcia/web` : `4 test files, 34 passed` (incluant les **6 nouveaux tests de `zero-dead-buttons-and-silent-catches-audit.test.tsx`**).
+- **Ruff Check & Format**: `.venv/bin/ruff check . && .venv/bin/ruff format --check .` $\rightarrow$ **0 errors (`529 files already formatted`)**.
+- **Mypy Strict**: `.venv/bin/mypy --strict packages/orcia-kernel packages/orcia-core apps/api apps/worker` $\rightarrow$ **0 errors (`Success: no issues found in 210 source files`)**.
+- **Hexagonal Boundaries (`lint-imports`)**: `.venv/bin/lint-imports` $\rightarrow$ **5 contracts kept, 0 broken**.
+- **Python Unit Tests (`pytest`)**: `.venv/bin/pytest tests/unit/test_agents_and_skills_router_and_service.py tests/unit/test_epic_10_story_10_2_three_speed_router.py` $\rightarrow$ **8 passed**.
+- **TypeScript (`pnpm turbo run lint typecheck test`)**:
+  - `@orcia/api-client`: `8 passed`
+  - `@orcia/ui`: `15 test files, 55 passed`
+  - `@orcia/web`: `4 test files, 34 passed` (including the **6 new tests in `zero-dead-buttons-and-silent-catches-audit.test.tsx`**).

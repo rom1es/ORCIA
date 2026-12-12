@@ -1,14 +1,14 @@
 # 2026-11-23 — AI Model Edit API Key Exposure, Localized Preset Display Names & FR/EN Assistant Locale Alignment
 
 - **Date** : 2026-11-23
-- **Story / Clé Sprint** : `2026-11-23-ai-model-edit-api-key-and-fr-en-locale` (`Cross-Cutting UX & Locale Adjustment`)
-- **Capacité(s)** : `CAP-052`, `CAP-053`, `CAP-074`, `CAP-076`, `CAP-190` — classification : `ux`
-- **Auteur / Contexte** : Expose the optional API key input (`data-testid="ai-model-api-key-input"`) in `AiModelConfigModal` edit mode (`mode === "edit"` when `authMode === "api_key"`), localize provider preset display-name suffixes using `tierLabels` instead of raw tier keys, split oversized frontend i18n/form modules to stay strictly `<= 300` lines, and align backend French/English locale resolution and Assistant internal prompts (`resolve_request_locale`, `PROMPT_LOCALES["fr"].language_rule`, `_assistant_turn_producer_tool_loop.py`, `_assistant_turn_producer.py`).
-- **Commits associés** : `pending`
+- **Story / Sprint Key**: `2026-11-23-ai-model-edit-api-key-and-fr-en-locale` (`Cross-Cutting UX & Locale Adjustment`)
+- **Capability(ies)**: `CAP-052`, `CAP-053`, `CAP-074`, `CAP-076`, `CAP-190` — classification: `ux`
+- **Author / Context**: Expose the optional API key input (`data-testid="ai-model-api-key-input"`) in `AiModelConfigModal` edit mode (`mode === "edit"` when `authMode === "api_key"`), localize provider preset display-name suffixes using `tierLabels` instead of raw tier keys, split oversized frontend i18n/form modules to stay strictly `<= 300` lines, and align backend French/English locale resolution and Assistant internal prompts (`resolve_request_locale`, `PROMPT_LOCALES["fr"].language_rule`, `_assistant_turn_producer_tool_loop.py`, `_assistant_turn_producer.py`).
+- **Associated Commits**: `pending`
 
 ---
 
-## 1. Analyse du Besoin — Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
 ### 1.1 Context & Problem Statement
 - **Issue 1 — Missing API key input in AI Model edit mode (`AiModelFormFields.tsx`)**: Currently `data-testid="ai-model-api-key-input"` is rendered only when `mode === "create" && authMode === "api_key"`. Administrators editing an existing AI model mapping cannot update or switch to an API key directly inside the Edit modal, and `useAiModelConfigModalState.ts` omits `secret_input` from `AiModelPatchRequest` in `mode === "edit"`. Additionally, clicking a provider preset in `create` mode sets `displayName` using the raw internal key (`${preset.label} (${selectedTier})`) instead of the localized `tierLabels` badge.
@@ -32,7 +32,7 @@
 
 ---
 
-## 2. Plan d'Implémentation — Implementation Plan
+## 2. Implementation Plan
 
 ### 2.1 Database Schema & Alembic Migrations (`infra/migrations/versions/...`)
 - No Alembic migration required: `AiModelPatchRequest.secret_input` (`SecretInputPayload`) is already wired end-to-end in `apps/api/src/orcia_api/schemas/ai_models_hub.py`, `apps/api/src/orcia_api/routers/ai_models_hub.py`, and `packages/api-client/src/generated/ai_models_hub.ts`.
@@ -57,7 +57,7 @@
 
 ---
 
-## 3. Bilan des Modifications — Summary of Changes & Results
+## 3. Summary of Changes & Results
 
 ### 3.1 Modified & Created Files
 | File | Action | Lines (`wc -l`) | Summary |

@@ -1,139 +1,139 @@
-# 2026-11-05 — Audit & Mise en Conformité Architecturale : Séparation Design System (`@orcia/ui` Look & Feel), Contenus (`i18n`) et Logique Métier (`apps/web`)
+# 2026-11-05 — Architectural Audit & Compliance: Separation of Design System (`@orcia/ui` Look & Feel), Content (`i18n`), and Business Logic (`apps/web`)
 
-- **Date** : 2026-11-05
-- **Story / Clé Sprint** : `2026-11-05-audit-separation-design-system-look-and-feel-logique-et-contenus` (`Ajustement Transverse` — Architecture Design System `@orcia/ui` & `apps/web`)
-- **Auteur / Contexte** : Binôme **Sally (`bmad-agent-ux-designer`)** & **Winston (`bmad-agent-architect`)** — Audit architectural et UX/UI en réponse à la question stratégique de l'utilisateur : *« Si je souhaite changer tout le look&feel des écrans, peux-tu vérifier que tous les composants UX/UI sont dans le Design System séparés de toutes les logiques et contenus ? »*. Couvre les exigences `DESIGN.md`, `EXPERIENCE.md`, `AD-19` (frontières modulaires), `UX-DR1` à `UX-DR16` et les invariants de gouvernance `GEMINI.md` / `CLAUDE.md`.
-- **Commits associés** : `3525fa5` (`feat/design-system-look-and-feel-separation-audit`)
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte, Problématique & Dialogue Transparent Sally (UX/UI) × Winston (Architecte)
-
-#### Question Stratégique de l'Utilisateur
-> *« Si je souhaite changer tout le look&feel des écrans, peux-tu vérifier que tous les composants UX/UI sont dans le Design System séparés de toutes les logiques et contenus ? »*
-
-#### Dialogue d'Audit Franc & Complet — Sally (`🎨 UX Designer`) & Winston (`🏗️ System Architect`)
-
-- **🎨 Sally (UX Designer & UI Specialist)** :
-  « J'ai inspecté l'intégralité des **45 composants** de `packages/ui/src/` (`@orcia/ui`), la feuille maîtresse `packages/ui/src/styles/tokens.css` et les **37 fichiers** de `apps/web/src/`. Voici mon verdict franc en distinguant les **3 couches fondamentales** d'une architecture d'interface propre :
-  1. **Ce qui est déjà 100 % exemplaire dans `@orcia/ui` (`packages/ui`)** :
-     - Les **34 primitives et panneaux majeurs** (coquille 4 zones `FourZoneDirectionCShell`, `StreamlinedCockpitView`, `ProgressiveDay0AccostageBanner`, `TopHeaderSearchCommand`, `UserAccountDropdownAndSettingsModal`, `ContextualHelpColumnAndCenter`, `ContextualInfoTriggerButton`, `RgaaModalDialog`, `AgentsAndSkillsManagerView`, `WorkspaceFiveTabsAndExternalRebaseView`, `DnaStarlarkCompilerAndGlossaryLifecycleView`, `RemoteServiceTestBenchAndMcpExposureView`, `PackBuilderProcessesStudioView`, `HelpArticleGeneratorAndValidatorView`, `AssistantFoldersAndCollaborativeThreadView`, `AssistantSpeedSelectorAndStreamView`, `AssistantCitationPillsAndArtifactCard`, `AssistantGovernanceModalAndStudio`, `HumanLedAnchorCard`, `ArbitrationTieBreakCard`, `CognitiveReviewBriefingGrid`, `ChunkValidationCard`, `UpstreamChallengeRewindModal`, `BiModeLoginView`, `DurableWizardRunnerView`, `PermissionGuard`, `SecretField`, `InferenceTierAndEffortSelector`, `StatusBadge`, etc.) vivent **exclusivement dans `packages/ui/src/`**.
-     - Ils sont **100 % purs** : aucun appel API, aucun routeur, aucun store global, et tous leurs textes sont injectés par des interfaces typées `*Labels` (`FourZoneDirectionCShellLabels`, `StreamlinedCockpitLabels`, etc.).
-     - **Zéro couleur hexadécimale (`#...`)** n'existe hors de `packages/ui/src/styles/tokens.css`, et le violet `#6D28D9` (`--color-human-led-violet`) est réservé exclusivement à `HumanLedAnchorCard.tsx`.
-  2. **Les 3 écarts réels que notre audit a mis en lumière (et pourquoi changer `tokens.css` ne suffisait pas encore à 100 % sur certains sous-écrans)** :
-     - **Écart A — 22 variables CSS consommées dans `@orcia/ui` ou `apps/web` n'étaient pas déclarées dans `:root` de `tokens.css`** : Plusieurs primitives utilisaient des alias comme `--orcia-surface-primary`, `--orcia-surface-secondary`, `--orcia-border-subtle`, `--orcia-text-primary`, `--orcia-text-secondary`, `--orcia-action-primary`, `--orcia-text-on-action`, `--orcia-font-mono`, ou encore `--color-border-focus`, `--color-border-strong`, `--color-surface`, `--color-surface-canvas`, `--color-text-inverse`, `--color-text-muted`, `--color-verified-emerald`, `--color-verified-bg`, `--color-gate-pass`, `--color-gate-pass-bg`, `--color-status-completed`, `--color-status-failed`, `--color-status-success-subtle` et `--font-size-h3`. Sans définition dans `tokens.css`, le navigateur retombait sur des valeurs par défaut transparentes ou héritées !
-     - **Écart B — Absence de primitives atomiques de formulaires/contrôles (`Button`, `Input`, `Select`, `Textarea`, `SectionCard`, `TabBar`, `AlertBanner`) et de classes `.orcia-ds-*` dans `@orcia/ui`** : Faute de `<OrciaButton>`, `<OrciaInput>`, `<OrciaSelect>`, `<OrciaTextarea>`, `<OrciaSectionCard>`, `<OrciaTabBar>` et `<OrciaAlertBanner>` dans `@orcia/ui`, les écrans de paramétrage et d'assemblage de `apps/web/src/` (`SettingsAiModelsSection.tsx`, `SettingsIamOrganizationSection.tsx`, `SettingsPacksSection.tsx`, `SettingsSecondaryTabsSection.tsx`, `SimplifiedProcessBuilderSection.tsx`, `wizards.tsx`, `PlatformOnboardingChecklistCard.tsx`) redéfinissaient localement des objets `const inputStyle = { padding: "7px 10px", borderRadius: "var(--radius-sm)", ... }` et `primaryBtnStyle` (`260` attributs `style={{ ... }}` dans `apps/web/src/`). Si vous vouliez changer la hauteur, le padding, la bordure ou l'ombre de tous les boutons et champs de saisie d'ORCIA depuis `tokens.css`, ces styles inline locaux figeaient les paddings (`7px 10px`) dans `apps/web` !
-     - **Écart C — Couleurs de calque modale `rgba(15, 23, 42, 0.45)` en dur** : `RgaaModalDialog.tsx` et `ShellContainer.tsx` utilisaient encore `rgba(15, 23, 42, 0.45)` / `0.35` au lieu d'un token sémantique `var(--color-modal-backdrop)`. »
-
-- **🏗️ Winston (System Architect & Technical Design Leader)** :
-  « Excellente radiographie, Sally. Pour répondre avec une honnêteté architecturale totale à l'utilisateur :
-  - **Pourquoi `apps/web/src/` existe-t-il et que doit-il contenir ?**
-    Dans notre architecture hexagonale / SPA (`Vite 6 + TanStack Router v1`), le monorepo sépare strictement **3 responsabilités** :
-    1. **Couche 1 — Look & Feel & Composants UX/UI (`packages/ui` / `@orcia/ui`)** : Contient `tokens.css` (100 % des tokens de couleurs, typographies, rayons, ombres, espacements et classes `.orcia-ds-*` / `.orcia-bento-*`) + toutes les primitives visuelles (`packages/ui/src/primitives/*`, `components/*`, `shell/*`). Zéro dépendance vers `apps/web`, `@tanstack/*` ou `@orcia/api-client`.
-    2. **Couche 2 — Contenus & Microcopy Bilingue (`apps/web/src/i18n/locales/{fr,en}.ts` + `contextualHelpCatalog.ts`)** : Centralise les dictionnaires de traduction et les articles d'aide contextuelle `ⓘ` injectés via props dans `@orcia/ui`.
-    3. **Couche 3 — Logique d'Assemblage, Routing & Persistance (`apps/web/src/routes/*`, `features/*`, `platformSetupStore.tsx`)** : Ce sont les *Smart Containers* qui connectent TanStack Router, `@orcia/api-client` (PostgreSQL 18) et `useI18n()` aux composants de `@orcia/ui`.
-  - **Notre plan d'action immédiat pour garantir que 100 % du Look & Feel se pilote depuis `@orcia/ui`** :
-    1. **Unifier 100 % des variables CSS dans `packages/ui/src/styles/tokens.css`** : Déclarer dans `:root` et `[data-theme="dark"]` les 22 alias manquants (`--orcia-*`, `--color-border-focus`, `--color-modal-backdrop`, `--control-padding-*`, `--control-radius`, `--card-padding`, etc.) pour qu'aucun `var(--*)` utilisé dans le projet ne soit orphelin.
-    2. **Créer les classes maîtresses `.orcia-ds-*` dans `packages/ui/src/styles/tokens.css`** (`.orcia-ds-page`, `.orcia-ds-card`, `.orcia-ds-header`, `.orcia-ds-tabs`, `.orcia-ds-tab`, `.orcia-ds-input`, `.orcia-ds-select`, `.orcia-ds-textarea`, `.orcia-ds-btn`, `.orcia-ds-btn-primary`, `.orcia-ds-btn-secondary`, `.orcia-ds-btn-danger`, `.orcia-ds-alert-success`, `.orcia-ds-alert-warning`, `.orcia-ds-alert-error`, `.orcia-ds-alert-info`, `.orcia-ds-row`, `.orcia-ds-label`).
-    3. **Créer le socle de primitives atomiques `packages/ui/src/primitives/DesignSystemControls.tsx`** exporté par `@orcia/ui` (`OrciaButton`, `OrciaInput`, `OrciaSelect`, `OrciaTextarea`, `OrciaSectionCard`, `OrciaTabBar`, `OrciaAlertBanner`), 100 % sans état métier ni texte en dur, intégrant nativement les classes `.orcia-ds-*` et la protection anti-gestionnaire de mots de passe (`autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"`).
-    4. **Verrouiller ces 4 invariants d'or par une suite de tests d'architecture dédiée** dans `apps/web/src/__tests__/design-system-look-and-feel-isolation.test.tsx` qui vérifie statiquement et dynamiquement :
-       - **Invariant 1** : Pureté totale de `packages/ui/src/**` (zéro import `@tanstack/*`, `@orcia/api-client`, `fetch(`, `localStorage`, ni store de `apps/web`).
-       - **Invariant 2** : Zéro couleur hexadécimale (`#[0-9a-fA-F]{3,8}`) dans tous les fichiers `.ts`/`.tsx` de `packages/ui/src` et `apps/web/src`, et exclusivité absolue de `--color-human-led-violet` pour `HumanLedAnchorCard.tsx`.
-       - **Invariant 3** : 100 % des variables `var(--*)` utilisées dans `packages/ui/src/**` et `apps/web/src/**` sont effectivement définies dans `packages/ui/src/styles/tokens.css` (zéro token CSS orphelin !).
-       - **Invariant 4** : Fonctionnement complet et pilotage par classes `.orcia-ds-*` des nouvelles primitives `<OrciaButton>`, `<OrciaInput>`, `<OrciaSelect>`, `<OrciaTextarea>`, `<OrciaSectionCard>`, `<OrciaTabBar>` et `<OrciaAlertBanner>`. »
+- **Date**: 2026-11-05
+- **Story / Sprint Key**: `2026-11-05-audit-separation-design-system-look-and-feel-logique-et-contenus` (`Cross-Cutting Adjustment` — `@orcia/ui` & `apps/web` Design System Architecture)
+- **Author / Context**: **Sally (`bmad-agent-ux-designer`)** & **Winston (`bmad-agent-architect`)** — Architectural and UX/UI audit answering the user's strategic question: *"If I want to change the entire look & feel of all screens, can you verify that all UX/UI components live in the Design System separated from all logic and content?"*. Covers `DESIGN.md`, `EXPERIENCE.md`, `AD-19` (modular boundaries), `UX-DR1` to `UX-DR16`, and `GEMINI.md` / `CLAUDE.md` governance invariants.
+- **Associated Commits**: `3525fa5` (`feat/design-system-look-and-feel-separation-audit`)
 
 ---
 
-### 1.2 Exploration, Analyse d'Impact GitNexus, Cartographie des 3 Couches & Dette Technique
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-#### Analyse d'Impact GitNexus (`repo: "/home/romain/Documents/Projects/ORCIA"`)
-- `gitnexus_query({ search_query: "FourZoneDirectionCShell ContextualInfoTriggerButton StatusBadge RgaaModalDialog tokens.css" })` :
-  - Identifie la grappe centrale de composants `@orcia/ui` consommée par l'ensemble des routes et features de `apps/web/src/`.
-- `gitnexus_context({ name: "ContextualInfoTriggerButton" })` & `gitnexus_impact({ target: "ContextualInfoTriggerButton", direction: "upstream" })` :
-  - **Risque** : `MEDIUM` (`6` appelants directs dans `apps/web` : `ModuleWorkspaceView`, `CockpitFeaturePanel`, `InboxFeaturePanel`, `OntologyFeaturePanel`, `WorkspacesFeaturePanel`, `SettingsHubView` + sous-sections `/settings`).
-- `gitnexus_impact({ target: "FourZoneDirectionCShell", direction: "upstream" })` :
-  - **Risque** : `LOW` (`1` appelant direct : `InnerShellContainer` dans `apps/web/src/components/ShellContainer.tsx`, qui enveloppe 100 % des routes de l'application).
+### 1.1 Context, Problem Statement & Transparent Dialogue: Sally (UX/UI) × Winston (Architect)
 
-#### Cartographie Exacte des 3 Couches (Look & Feel vs Contenus vs Logique)
+#### User's Strategic Question
+> *"If I want to change the entire look & feel of all screens, can you verify that all UX/UI components live in the Design System separated from all logic and content?"*
 
-| Couche Architecturale | Emplacement dans le Monorepo | Rôle & Responsabilité | État vérifié & Garanties |
+#### Candid & Comprehensive Audit Dialogue — Sally (`🎨 UX Designer`) & Winston (`🏗️ System Architect`)
+
+- **🎨 Sally (UX Designer & UI Specialist)**:
+  "I inspected all **45 components** in `packages/ui/src/` (`@orcia/ui`), the master stylesheet `packages/ui/src/styles/tokens.css`, and the **37 files** in `apps/web/src/`. Here is my honest verdict distinguishing the **3 foundational layers** of a clean UI architecture:
+  1. **What is already 100% exemplary in `@orcia/ui` (`packages/ui`)**:
+     - The **34 major primitives and panels** (4-zone shell `FourZoneDirectionCShell`, `StreamlinedCockpitView`, `ProgressiveDay0AccostageBanner`, `TopHeaderSearchCommand`, `UserAccountDropdownAndSettingsModal`, `ContextualHelpColumnAndCenter`, `ContextualInfoTriggerButton`, `RgaaModalDialog`, `AgentsAndSkillsManagerView`, `WorkspaceFiveTabsAndExternalRebaseView`, `DnaStarlarkCompilerAndGlossaryLifecycleView`, `RemoteServiceTestBenchAndMcpExposureView`, `PackBuilderProcessesStudioView`, `HelpArticleGeneratorAndValidatorView`, `AssistantFoldersAndCollaborativeThreadView`, `AssistantSpeedSelectorAndStreamView`, `AssistantCitationPillsAndArtifactCard`, `AssistantGovernanceModalAndStudio`, `HumanLedAnchorCard`, `ArbitrationTieBreakCard`, `CognitiveReviewBriefingGrid`, `ChunkValidationCard`, `UpstreamChallengeRewindModal`, `BiModeLoginView`, `DurableWizardRunnerView`, `PermissionGuard`, `SecretField`, `InferenceTierAndEffortSelector`, `StatusBadge`, etc.) live **exclusively in `packages/ui/src/`**.
+     - They are **100% pure**: zero API calls, zero routers, zero global stores, and all their text is injected via typed `*Labels` interfaces (`FourZoneDirectionCShellLabels`, `StreamlinedCockpitLabels`, etc.).
+     - **Zero hex colors (`#...`)** exist outside `packages/ui/src/styles/tokens.css`, and violet `#6D28D9` (`--color-human-led-violet`) is reserved exclusively for `HumanLedAnchorCard.tsx`.
+  2. **The 3 real gaps uncovered by our audit (and why changing `tokens.css` alone was not yet 100% sufficient on certain sub-screens)**:
+     - **Gap A — 22 CSS variables consumed in `@orcia/ui` or `apps/web` were not declared in `:root` of `tokens.css`**: Several primitives used aliases such as `--orcia-surface-primary`, `--orcia-surface-secondary`, `--orcia-border-subtle`, `--orcia-text-primary`, `--orcia-text-secondary`, `--orcia-action-primary`, `--orcia-text-on-action`, `--orcia-font-mono`, as well as `--color-border-focus`, `--color-border-strong`, `--color-surface`, `--color-surface-canvas`, `--color-text-inverse`, `--color-text-muted`, `--color-verified-emerald`, `--color-verified-bg`, `--color-gate-pass`, `--color-gate-pass-bg`, `--color-status-completed`, `--color-status-failed`, `--color-status-success-subtle`, and `--font-size-h3`. Without definitions in `tokens.css`, the browser fell back to transparent or inherited defaults!
+     - **Gap B — Lack of atomic form/control primitives (`Button`, `Input`, `Select`, `Textarea`, `SectionCard`, `TabBar`, `AlertBanner`) and `.orcia-ds-*` classes in `@orcia/ui`**: Without `<OrciaButton>`, `<OrciaInput>`, `<OrciaSelect>`, `<OrciaTextarea>`, `<OrciaSectionCard>`, `<OrciaTabBar>`, and `<OrciaAlertBanner>` in `@orcia/ui`, settings and assembly screens in `apps/web/src/` (`SettingsAiModelsSection.tsx`, `SettingsIamOrganizationSection.tsx`, `SettingsPacksSection.tsx`, `SettingsSecondaryTabsSection.tsx`, `SimplifiedProcessBuilderSection.tsx`, `wizards.tsx`, `PlatformOnboardingChecklistCard.tsx`) locally redefined objects like `const inputStyle = { padding: "7px 10px", borderRadius: "var(--radius-sm)", ... }` and `primaryBtnStyle` (`260` `style={{ ... }}` attributes in `apps/web/src/`). If you wanted to change the height, padding, border, or shadow of all ORCIA buttons and input fields from `tokens.css`, those local inline styles froze paddings (`7px 10px`) inside `apps/web`!
+     - **Gap C — Hardcoded modal backdrop colors `rgba(15, 23, 42, 0.45)`**: `RgaaModalDialog.tsx` and `ShellContainer.tsx` still used `rgba(15, 23, 42, 0.45)` / `0.35` instead of a semantic `var(--color-modal-backdrop)` token."
+
+- **🏗️ Winston (System Architect & Technical Design Leader)**:
+  "Excellent X-ray, Sally. To answer the user with total architectural honesty:
+  - **Why does `apps/web/src/` exist and what should it contain?**
+    In our hexagonal / SPA architecture (`Vite 6 + TanStack Router v1`), the monorepo strictly separates **3 responsibilities**:
+    1. **Layer 1 — Look & Feel & UX/UI Components (`packages/ui` / `@orcia/ui`)**: Contains `tokens.css` (100% of color, typography, radius, shadow, spacing tokens, and `.orcia-ds-*` / `.orcia-bento-*` classes) + all visual primitives (`packages/ui/src/primitives/*`, `components/*`, `shell/*`). Zero dependencies on `apps/web`, `@tanstack/*`, or `@orcia/api-client`.
+    2. **Layer 2 — Content & Bilingual Microcopy (`apps/web/src/i18n/locales/{fr,en}.ts` + `contextualHelpCatalog.ts`)**: Centralizes translation dictionaries and `ⓘ` contextual help articles injected via props into `@orcia/ui`.
+    3. **Layer 3 — Assembly Logic, Routing & Persistence (`apps/web/src/routes/*`, `features/*`, `platformSetupStore.tsx`)**: These are the *Smart Containers* connecting TanStack Router, `@orcia/api-client` (PostgreSQL 18), and `useI18n()` to `@orcia/ui` components.
+  - **Our immediate action plan to ensure 100% of Look & Feel is driven from `@orcia/ui`**:
+    1. **Unify 100% of CSS variables in `packages/ui/src/styles/tokens.css`**: Declare all 22 missing aliases (`--orcia-*`, `--color-border-focus`, `--color-modal-backdrop`, `--control-padding-*`, `--control-radius`, `--card-padding`, etc.) in `:root` and `[data-theme="dark"]` so no `var(--*)` used in the project is orphaned.
+    2. **Create master `.orcia-ds-*` classes in `packages/ui/src/styles/tokens.css`** (`.orcia-ds-page`, `.orcia-ds-card`, `.orcia-ds-header`, `.orcia-ds-tabs`, `.orcia-ds-tab`, `.orcia-ds-input`, `.orcia-ds-select`, `.orcia-ds-textarea`, `.orcia-ds-btn`, `.orcia-ds-btn-primary`, `.orcia-ds-btn-secondary`, `.orcia-ds-btn-danger`, `.orcia-ds-alert-success`, `.orcia-ds-alert-warning`, `.orcia-ds-alert-error`, `.orcia-ds-alert-info`, `.orcia-ds-row`, `.orcia-ds-label`).
+    3. **Create the atomic primitives foundation `packages/ui/src/primitives/DesignSystemControls.tsx`** exported by `@orcia/ui` (`OrciaButton`, `OrciaInput`, `OrciaSelect`, `OrciaTextarea`, `OrciaSectionCard`, `OrciaTabBar`, `OrciaAlertBanner`), 100% free of business state or hardcoded text, natively integrating `.orcia-ds-*` classes and anti-password-manager protection (`autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"`).
+    4. **Lock down these 4 golden invariants with a dedicated architectural test suite** in `apps/web/src/__tests__/design-system-look-and-feel-isolation.test.tsx` that statically and dynamically verifies:
+       - **Invariant 1**: Complete purity of `packages/ui/src/**` (zero imports of `@tanstack/*`, `@orcia/api-client`, `fetch(`, `localStorage`, or `apps/web` stores).
+       - **Invariant 2**: Zero hex colors (`#[0-9a-fA-F]{3,8}`) across all `.ts`/`.tsx` files in `packages/ui/src` and `apps/web/src`, and strict exclusivity of `--color-human-led-violet` for `HumanLedAnchorCard.tsx`.
+       - **Invariant 3**: 100% of `var(--*)` variables used in `packages/ui/src/**` and `apps/web/src/**` are actually defined in `packages/ui/src/styles/tokens.css` (zero orphan CSS tokens!).
+       - **Invariant 4**: Full functionality and `.orcia-ds-*` class control of the new primitives `<OrciaButton>`, `<OrciaInput>`, `<OrciaSelect>`, `<OrciaTextarea>`, `<OrciaSectionCard>`, `<OrciaTabBar>`, and `<OrciaAlertBanner>`."
+
+---
+
+### 1.2 Exploration, GitNexus Impact Analysis, 3-Layer Mapping & Technical Debt
+
+#### GitNexus Impact Analysis (`repo: "/home/romain/Documents/Projects/ORCIA"`)
+- `gitnexus_query({ search_query: "FourZoneDirectionCShell ContextualInfoTriggerButton StatusBadge RgaaModalDialog tokens.css" })`:
+  - Identifies the core cluster of `@orcia/ui` components consumed by all routes and features in `apps/web/src/`.
+- `gitnexus_context({ name: "ContextualInfoTriggerButton" })` & `gitnexus_impact({ target: "ContextualInfoTriggerButton", direction: "upstream" })`:
+  - **Risk**: `MEDIUM` (`6` direct callers in `apps/web`: `ModuleWorkspaceView`, `CockpitFeaturePanel`, `InboxFeaturePanel`, `OntologyFeaturePanel`, `WorkspacesFeaturePanel`, `SettingsHubView` + `/settings` sub-sections).
+- `gitnexus_impact({ target: "FourZoneDirectionCShell", direction: "upstream" })`:
+  - **Risk**: `LOW` (`1` direct caller: `InnerShellContainer` in `apps/web/src/components/ShellContainer.tsx`, which wraps 100% of application routes).
+
+#### Exact Mapping of the 3 Layers (Look & Feel vs Content vs Logic)
+
+| Architectural Layer | Location in Monorepo | Role & Responsibility | Verified Status & Guarantees |
 | :--- | :--- | :--- | :--- |
-| **1. Look & Feel & Composants UX/UI (`@orcia/ui`)** | `packages/ui/src/styles/tokens.css`<br>`packages/ui/src/primitives/*.tsx`<br>`packages/ui/src/components/*.tsx`<br>`packages/ui/src/shell/*.tsx` | **100 % du système visuel** : tokens CSS (`--color-*`, `--font-*`, `--radius-*`, `--shadow-*`, `--control-*`), classes `.orcia-ds-*` & `.orcia-bento-*`, primitives atomiques (`DesignSystemControls.tsx`) et les 34 vues/modales riches. | **100 % isolé** : `0` import de routeur/API/store, `0` couleur hexadécimale hors `tokens.css`, `100 %` des `var(--*)` résolus dans `tokens.css`. |
-| **2. Contenus, Microcopy & Aide Contextuelle (`i18n` & `help`)** | `apps/web/src/i18n/locales/{fr,en}.ts`<br>`apps/web/src/i18n/locales/*_labels.ts`<br>`apps/web/src/components/contextualHelpCatalog.ts` | **Dictionnaires bilingues FR/EN** sans jargon interne et catalogue des sections d'aide contextuelle ouvertes par l'icône `ⓘ` (`ContextualInfoTriggerButton`). | Injectés dans `@orcia/ui` via des props typées `*Labels`. Modifiables sans toucher au CSS ni aux composants `@orcia/ui`. |
-| **3. Logique Métier, États & Conteneurs de Routes (`apps/web`)** | `apps/web/src/routes/*.tsx`<br>`apps/web/src/features/*`<br>`apps/web/src/components/platformSetupStore.tsx`<br>`apps/web/src/components/ShellContainer.tsx` | **Smart Containers** : récupération/sauvegarde PostgreSQL 18 via `@orcia/api-client`, routage TanStack Router, et passage des données/callbacks aux composants `@orcia/ui`. | Zéro couleur hexadécimale en dur. Peut consommer directement `<OrciaButton>`, `<OrciaInput>`, `<OrciaSelect>`, `<OrciaTextarea>`, `<OrciaSectionCard>`, `<OrciaTabBar>`, `<OrciaAlertBanner>` et `.orcia-ds-*`. |
+| **1. Look & Feel & UX/UI Components (`@orcia/ui`)** | `packages/ui/src/styles/tokens.css`<br>`packages/ui/src/primitives/*.tsx`<br>`packages/ui/src/components/*.tsx`<br>`packages/ui/src/shell/*.tsx` | **100% of the visual system**: CSS tokens (`--color-*`, `--font-*`, `--radius-*`, `--shadow-*`, `--control-*`), `.orcia-ds-*` & `.orcia-bento-*` classes, atomic primitives (`DesignSystemControls.tsx`), and the 34 rich views/modals. | **100% isolated**: `0` router/API/store imports, `0` hex colors outside `tokens.css`, `100%` of `var(--*)` resolved in `tokens.css`. |
+| **2. Content, Microcopy & Contextual Help (`i18n` & `help`)** | `apps/web/src/i18n/locales/{fr,en}.ts`<br>`apps/web/src/i18n/locales/*_labels.ts`<br>`apps/web/src/components/contextualHelpCatalog.ts` | **Bilingual FR/EN dictionaries** with zero internal jargon and catalog of contextual help sections opened by the `ⓘ` icon (`ContextualInfoTriggerButton`). | Injected into `@orcia/ui` via typed `*Labels` props. Modifiable without touching CSS or `@orcia/ui` components. |
+| **3. Business Logic, State & Route Containers (`apps/web`)** | `apps/web/src/routes/*.tsx`<br>`apps/web/src/features/*`<br>`apps/web/src/components/platformSetupStore.tsx`<br>`apps/web/src/components/ShellContainer.tsx` | **Smart Containers**: PostgreSQL 18 fetch/save via `@orcia/api-client`, TanStack Router routing, and passing data/callbacks to `@orcia/ui` components. | Zero hardcoded hex colors. Can directly consume `<OrciaButton>`, `<OrciaInput>`, `<OrciaSelect>`, `<OrciaTextarea>`, `<OrciaSectionCard>`, `<OrciaTabBar>`, `<OrciaAlertBanner>`, and `.orcia-ds-*`. |
 
 ---
 
-## 2. Plan d'Implémentation
+## 2. Implementation Plan
 
-### 2.1 Schéma de Données & Migrations Alembic (`infra/migrations/versions/...`, si applicable)
-- *Non applicable* (évolution purement Frontend / Design System `@orcia/ui` et tests d'isolation architecturale, sans modification du schéma PostgreSQL 18).
+### 2.1 Data Schema & Alembic Migrations (`infra/migrations/versions/...`, if applicable)
+- *Not applicable* (pure Frontend / `@orcia/ui` Design System and architectural isolation tests, with no PostgreSQL 18 schema changes).
 
-### 2.2 Noyau Métier Hexagonal, Orchestration & Workers (`packages/orcia-core/`, `apps/worker/`, `infra/sandbox/`)
-- *Non applicable* (aucune modification du noyau Python `orcia-kernel` / `orcia-core`).
+### 2.2 Hexagonal Core Domain, Orchestration & Workers (`packages/orcia-kernel`, `packages/orcia-core`, `apps/worker/`, `infra/sandbox/`)
+- *Not applicable* (no changes to Python `orcia-kernel` / `orcia-core`).
 
-### 2.3 Couche Backend API, Sécurité & Contrats (`apps/api/`, `packages/api-client/`)
-- *Non applicable* (contrat OpenAPI 3.1 et SDK `@orcia/api-client` inchangés, `0-diff`).
+### 2.3 Backend API Layer, Security & Contracts (`apps/api/`, `packages/api-client/`)
+- *Not applicable* (OpenAPI 3.1 contract and `@orcia/api-client` SDK unchanged, `0-diff`).
 
-### 2.4 Design System (`packages/ui` / `@orcia/ui`) & Vérification d'Isolation (`apps/web/`)
-1. **`packages/ui/src/styles/tokens.css`** :
-   - Déclarer tous les tokens et alias CSS manquants (`--orcia-*`, `--color-border-focus`, `--color-border-strong`, `--color-modal-backdrop`, `--color-surface`, `--color-surface-canvas`, `--color-text-inverse`, `--color-text-muted`, `--color-verified-emerald`, `--color-verified-bg`, `--color-gate-pass`, `--color-gate-pass-bg`, `--color-status-completed`, `--color-status-failed`, `--color-status-success-subtle`, `--font-size-h3`, ainsi que les tokens de géométrie des contrôles `--control-padding-x`, `--control-padding-y`, `--control-font-size`, `--btn-padding-x`, `--btn-padding-y`, `--card-padding`).
-   - Ajouter les classes sémantiques `.orcia-ds-*` :
+### 2.4 Design System (`packages/ui` / `@orcia/ui`) & Isolation Verification (`apps/web/`)
+1. **`packages/ui/src/styles/tokens.css`**:
+   - Declare all missing CSS tokens and aliases (`--orcia-*`, `--color-border-focus`, `--color-border-strong`, `--color-modal-backdrop`, `--color-surface`, `--color-surface-canvas`, `--color-text-inverse`, `--color-text-muted`, `--color-verified-emerald`, `--color-verified-bg`, `--color-gate-pass`, `--color-gate-pass-bg`, `--color-status-completed`, `--color-status-failed`, `--color-status-success-subtle`, `--font-size-h3`, as well as control geometry tokens `--control-padding-x`, `--control-padding-y`, `--control-font-size`, `--btn-padding-x`, `--btn-padding-y`, `--card-padding`).
+   - Add semantic `.orcia-ds-*` classes:
      - `.orcia-ds-page`, `.orcia-ds-card`, `.orcia-ds-header`,
      - `.orcia-ds-tabs`, `.orcia-ds-tab` (`.orcia-ds-tab[aria-selected="true"]`),
      - `.orcia-ds-input`, `.orcia-ds-select`, `.orcia-ds-textarea`,
      - `.orcia-ds-btn`, `.orcia-ds-btn-primary`, `.orcia-ds-btn-secondary`, `.orcia-ds-btn-danger`, `.orcia-ds-btn-ghost`,
      - `.orcia-ds-alert`, `.orcia-ds-alert-success`, `.orcia-ds-alert-warning`, `.orcia-ds-alert-error`, `.orcia-ds-alert-info`,
      - `.orcia-ds-row`, `.orcia-ds-label`.
-2. **`packages/ui/src/primitives/DesignSystemControls.tsx` & `packages/ui/src/index.ts`** :
-   - Créer les 7 primitives React pures du Design System :
+2. **`packages/ui/src/primitives/DesignSystemControls.tsx` & `packages/ui/src/index.ts`**:
+   - Create the 7 pure React Design System primitives:
      - `<OrciaButton variant="primary | secondary | danger | ghost" ... />`
-     - `<OrciaInput ... />` (avec `autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"` par défaut sauf si `allowPasswordManager={true}`)
-     - `<OrciaSelect ... />` (avec protection anti-LastPass par défaut)
-     - `<OrciaTextarea ... />` (avec protection anti-LastPass par défaut)
+     - `<OrciaInput ... />` (with `autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"` by default unless `allowPasswordManager={true}`)
+     - `<OrciaSelect ... />` (with anti-LastPass protection by default)
+     - `<OrciaTextarea ... />` (with anti-LastPass protection by default)
      - `<OrciaSectionCard title={...} subtitle={...} helpSectionId={...} helpLabel={...} onOpenHelpSection={...} actions={...}>`
      - `<OrciaTabBar tabs={...} activeTab={...} onSelectTab={...} ariaLabel={...} />`
      - `<OrciaAlertBanner tone="emerald | amber | crimson | cobalt" ... />`
-   - Exporter l'ensemble des composants et types associés dans `packages/ui/src/index.ts`.
-3. **`apps/web/src/__tests__/design-system-look-and-feel-isolation.test.tsx`** :
-   - Créer une suite de tests Vitest dédiée vérifiant les **4 Invariants d'Or** du changement de Look & Feel :
-     - **Invariant 1** : Pureté de `packages/ui/src/**` (aucun import `@tanstack/*`, `@orcia/api-client`, `fetch(`, `localStorage`, ni import relatif vers `apps/web`).
-     - **Invariant 2** : Zéro couleur hexadécimale (`#[0-9a-fA-F]{3,8}`) dans tous les fichiers `.ts`/`.tsx` de `packages/ui/src` et `apps/web/src`, et exclusivité de `--color-human-led-violet` pour `HumanLedAnchorCard.tsx`.
-     - **Invariant 3** : 100 % des variables `var(--*)` référencées dans `packages/ui/src` et `apps/web/src` sont définies dans `packages/ui/src/styles/tokens.css`, et toutes les classes `.orcia-ds-*` y sont présentes.
-     - **Invariant 4** : Rendu, accessibilité (`role="tab"`, `aria-selected`, `role="alert"`/`status`, bouton `ⓘ` `ContextualInfoTriggerButton`) et attributs anti-LastPass (`data-lpignore="true"`, `autoComplete="off"`) des 7 primitives de `DesignSystemControls.tsx`.
+   - Export all components and associated types in `packages/ui/src/index.ts`.
+3. **`apps/web/src/__tests__/design-system-look-and-feel-isolation.test.tsx`**:
+   - Create a dedicated Vitest suite verifying the **4 Golden Invariants** for changing Look & Feel:
+     - **Invariant 1**: Purity of `packages/ui/src/**` (no `@tanstack/*`, `@orcia/api-client`, `fetch(`, `localStorage`, or relative imports to `apps/web`).
+     - **Invariant 2**: Zero hex colors (`#[0-9a-fA-F]{3,8}`) across all `.ts`/`.tsx` files in `packages/ui/src` and `apps/web/src`, and strict exclusivity of `--color-human-led-violet` for `HumanLedAnchorCard.tsx`.
+     - **Invariant 3**: 100% of `var(--*)` variables referenced in `packages/ui/src` and `apps/web/src` are defined in `packages/ui/src/styles/tokens.css`, and all `.orcia-ds-*` classes are present there.
+     - **Invariant 4**: Rendering, accessibility (`role="tab"`, `aria-selected`, `role="alert"`/`status`, `ⓘ` `ContextualInfoTriggerButton`), and anti-LastPass attributes (`data-lpignore="true"`, `autoComplete="off"`) of the 7 primitives in `DesignSystemControls.tsx`.
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 3. Summary of Changes & Results (Post-Implementation)
 
-### 3.1 Fichiers Développés & Modifiés
-| Fichier | Nature (Création / Modification) | Description synthétique |
+### 3.1 Developed & Modified Files
+| File | Type (Created / Modified) | Summary Description |
 | :--- | :--- | :--- |
-| `packages/ui/src/styles/tokens.css` | Modification | Ajout des 22 tokens et alias CSS auparavant implicites (`--orcia-*`, `--color-border-focus`, `--color-border-strong`, `--color-modal-backdrop`, `--color-surface`, `--color-surface-canvas`, `--color-text-inverse`, `--color-text-muted`, `--color-verified-emerald`, `--color-verified-bg`, `--color-gate-pass`, `--color-gate-pass-bg`, `--color-status-completed`, `--color-status-failed`, `--color-status-success-subtle`, `--font-size-h3`, `--control-padding-*`, `--btn-padding-*`, `--card-padding`) et création des 20 classes maîtresses `.orcia-ds-*` (`.orcia-ds-page`, `.orcia-ds-card`, `.orcia-ds-header`, `.orcia-ds-tabs`, `.orcia-ds-tab`, `.orcia-ds-label`, `.orcia-ds-input`, `.orcia-ds-select`, `.orcia-ds-textarea`, `.orcia-ds-btn`, `.orcia-ds-btn-primary`, `.orcia-ds-btn-secondary`, `.orcia-ds-btn-danger`, `.orcia-ds-btn-ghost`, `.orcia-ds-row`, `.orcia-ds-alert*`). |
-| `packages/ui/src/primitives/DesignSystemControls.tsx` | Création (`293 lignes`) | Socle de 7 primitives React 100 % pures du Design System (`OrciaButton`, `OrciaInput`, `OrciaSelect`, `OrciaTextarea`, `OrciaSectionCard`, `OrciaTabBar`, `OrciaAlertBanner`) pilotées par `tokens.css` (`.orcia-ds-*`), intégrant le bouton d'aide contextuelle `ⓘ` (`ContextualInfoTriggerButton`) et la protection anti-gestionnaire de mots de passe (`autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"`) par défaut. |
-| `packages/ui/src/index.ts` | Modification | Export public des 7 primitives et des interfaces/types associés de `DesignSystemControls.tsx`. |
-| `apps/web/src/__tests__/design-system-look-and-feel-isolation.test.tsx` | Création (`266 lignes`) | Suite de tests automatisés vérifiant les **4 Invariants d'Or** de la séparation Look & Feel (`@orcia/ui` vs `apps/web` vs `i18n`). |
-| `docs/implementation-artifacts/tech-lead-reports/2026-11-05-audit-separation-design-system-look-and-feel-logique-et-contenus-tech-lead-report.md` | Création | Rapport Tech Lead pérenne (Dialogue Sally & Winston, cartographie des 3 couches et bilan des vérifications). |
-| `docs/implementation-artifacts/tech-lead-reports/README.md` | Modification | Référencement du rapport dans l'index général des rapports Tech Lead. |
+| `packages/ui/src/styles/tokens.css` | Modified | Added the 22 previously implicit CSS tokens and aliases (`--orcia-*`, `--color-border-focus`, `--color-border-strong`, `--color-modal-backdrop`, `--color-surface`, `--color-surface-canvas`, `--color-text-inverse`, `--color-text-muted`, `--color-verified-emerald`, `--color-verified-bg`, `--color-gate-pass`, `--color-gate-pass-bg`, `--color-status-completed`, `--color-status-failed`, `--color-status-success-subtle`, `--font-size-h3`, `--control-padding-*`, `--btn-padding-*`, `--card-padding`) and created the 20 master `.orcia-ds-*` classes (`.orcia-ds-page`, `.orcia-ds-card`, `.orcia-ds-header`, `.orcia-ds-tabs`, `.orcia-ds-tab`, `.orcia-ds-label`, `.orcia-ds-input`, `.orcia-ds-select`, `.orcia-ds-textarea`, `.orcia-ds-btn`, `.orcia-ds-btn-primary`, `.orcia-ds-btn-secondary`, `.orcia-ds-btn-danger`, `.orcia-ds-btn-ghost`, `.orcia-ds-row`, `.orcia-ds-alert*`). |
+| `packages/ui/src/primitives/DesignSystemControls.tsx` | Created (`293 lines`) | Foundation of 7 100% pure React Design System primitives (`OrciaButton`, `OrciaInput`, `OrciaSelect`, `OrciaTextarea`, `OrciaSectionCard`, `OrciaTabBar`, `OrciaAlertBanner`) driven by `tokens.css` (`.orcia-ds-*`), integrating the `ⓘ` contextual help button (`ContextualInfoTriggerButton`) and anti-password-manager protection (`autoComplete="off" data-lpignore="true" data-1p-ignore="true" data-form-type="other"`) by default. |
+| `packages/ui/src/index.ts` | Modified | Public export of the 7 primitives and associated interfaces/types from `DesignSystemControls.tsx`. |
+| `apps/web/src/__tests__/design-system-look-and-feel-isolation.test.tsx` | Created (`266 lines`) | Automated test suite verifying the **4 Golden Invariants** of Look & Feel separation (`@orcia/ui` vs `apps/web` vs `i18n`). |
+| `docs/implementation-artifacts/tech-lead-reports/2026-11-05-audit-separation-design-system-look-and-feel-logique-et-contenus-tech-lead-report.md` | Created | Permanent Tech Lead Report (Sally & Winston dialogue, 3-layer mapping, and verification summary). |
+| `docs/implementation-artifacts/tech-lead-reports/README.md` | Modified | Referenced the report in the general Tech Lead reports index. |
 
-### 3.2 Résultats Chiffrés, Métriques & Qualité
-- **Suites de tests TypeScript / Vitest (`pnpm turbo run lint typecheck test`)** :
-  - `9/9` tâches Turbo réussies (`@orcia/ui`, `@orcia/api-client`, `@orcia/web`).
-  - `apps/web` : `2` fichiers de tests passés (`24/24` tests verts, dont les `4` invariants de `design-system-look-and-feel-isolation.test.tsx` et les `20` tests d'intégration `i18n-and-shell.test.tsx`).
-  - `packages/ui` : `15` fichiers de tests passés (`100 %` verts, dont `ui-isolation.test.ts`).
-- **Qualité statique & Architecture** :
-  - `.venv/bin/ruff check .` & `.venv/bin/ruff format --check .` : `All checks passed! (519 files already formatted)`
-  - `pnpm turbo run lint typecheck` : `0 error`
-  - `.venv/bin/python .agent/skills/bmad-architecture/scripts/lint_spine.py` : `ok: true, total_findings: 0`
-  - `gitnexus_detect_changes({ scope: "all", repo: "/home/romain/Documents/Projects/ORCIA" })` : `risk_level: "low"`, `changed_files: 3`, `affected_count: 0` (aucune régression sur les flux existants).
+### 3.2 Quantitative Results, Metrics & Quality
+- **TypeScript / Vitest Test Suites (`pnpm turbo run lint typecheck test`)**:
+  - `9/9` Turbo tasks succeeded (`@orcia/ui`, `@orcia/api-client`, `@orcia/web`).
+  - `apps/web`: `2` test files passed (`24/24` green tests, including the `4` invariants of `design-system-look-and-feel-isolation.test.tsx` and the `20` integration tests in `i18n-and-shell.test.tsx`).
+  - `packages/ui`: `15` test files passed (`100%` green, including `ui-isolation.test.ts`).
+- **Static Quality & Architecture**:
+  - `.venv/bin/ruff check .` & `.venv/bin/ruff format --check .`: `All checks passed! (519 files already formatted)`
+  - `pnpm turbo run lint typecheck`: `0 error`
+  - `.venv/bin/python .agent/skills/bmad-architecture/scripts/lint_spine.py`: `ok: true, total_findings: 0`
+  - `gitnexus_detect_changes({ scope: "all", repo: "/home/romain/Documents/Projects/ORCIA" })`: `risk_level: "low"`, `changed_files: 3`, `affected_count: 0` (no regression on existing flows).
 
-### 3.3 Validation & Procédure de Test (5 Couches `AD-17` + 4 Invariants d'Isolation Look & Feel)
-- **Couche 1 — Tests Unitaires & Architecture Design System (`Vitest`)** :
-  - **Invariant 1 (Pureté de `@orcia/ui`)** : Vérifie que `packages/ui/src/**` n'importe jamais `@tanstack/*`, `@orcia/api-client`, `fetch(`, ni aucun store de `apps/web`.
-  - **Invariant 2 (Zéro couleur hexadécimale hors `tokens.css`)** : Vérifie qu'aucun fichier `.ts`/`.tsx` de `packages/ui/src` ni de `apps/web/src` ne contient de couleur `#...` en dur, et que `--color-human-led-violet` est réservé à `HumanLedAnchorCard.tsx`.
-  - **Invariant 3 (100 % des variables CSS résolues dans `tokens.css`)** : Extrait dynamiquement toutes les expressions `var(--*)` de `packages/ui/src` et `apps/web/src` (`91` variables distinctes) et prouve que **100 % d'entre elles (`0` variable manquante)** sont déclarées dans `packages/ui/src/styles/tokens.css`, aux côtés des 20 classes `.orcia-ds-*`.
-  - **Invariant 4 (Primitives `DesignSystemControls` & Anti-LastPass)** : Vérifie le rendu, les classes `.orcia-ds-*`, l'ouverture de l'aide contextuelle `ⓘ`, la navigation par onglets `aria-selected` et les attributs `data-lpignore="true"` / `autoComplete="off"`.
-- **Couches 2 à 5 — Non-Régression Verticale & Survie au `F5`** :
-  - Les `20` tests de `apps/web/src/__tests__/i18n-and-shell.test.tsx` (incluant la survie au `F5` `unmount() -> render()` et le câblage `@orcia/api-client`) passent à `100 %`.
+### 3.3 Validation & Testing Procedure (5 `AD-17` Layers + 4 Look & Feel Isolation Invariants)
+- **Layer 1 — Unit & Design System Architecture Tests (`Vitest`)**:
+  - **Invariant 1 (Purity of `@orcia/ui`)**: Verifies that `packages/ui/src/**` never imports `@tanstack/*`, `@orcia/api-client`, `fetch(`, or any `apps/web` store.
+  - **Invariant 2 (Zero hex colors outside `tokens.css`)**: Verifies that no `.ts`/`.tsx` file in `packages/ui/src` or `apps/web/src` contains hardcoded `#...` colors, and that `--color-human-led-violet` is reserved for `HumanLedAnchorCard.tsx`.
+  - **Invariant 3 (100% of CSS variables resolved in `tokens.css`)**: Dynamically extracts all `var(--*)` expressions across `packages/ui/src` and `apps/web/src` (`91` distinct variables) and proves that **100% of them (`0` missing variables)** are declared in `packages/ui/src/styles/tokens.css`, alongside the 20 `.orcia-ds-*` classes.
+  - **Invariant 4 (`DesignSystemControls` Primitives & Anti-LastPass)**: Verifies rendering, `.orcia-ds-*` classes, `ⓘ` contextual help opening, `aria-selected` tab navigation, and `data-lpignore="true"` / `autoComplete="off"` attributes.
+- **Layers 2 to 5 — Vertical Non-Regression & `F5` Survival**:
+  - All `20` tests in `apps/web/src/__tests__/i18n-and-shell.test.tsx` (including `F5` survival `unmount() -> render()` and `@orcia/api-client` wiring) pass `100%`.

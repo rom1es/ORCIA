@@ -1,102 +1,102 @@
-# 2026-11-06 — Streaming Progressif de `💬 Mon Assistant`, Bouton Play/Stop (`▶` / `■`) & Sous-Fenêtre de Réflexion avec Compteur Temps Réel
+# 2026-11-06 — Progressive Streaming of `💬 My Assistant`, Play/Stop Toggle Button (`▶` / `■`) & Thinking Sub-Window with Real-Time Counter
 
-- **Date** : 2026-11-06
-- **Story / Clé Sprint** : `2026-11-06-streaming-assistant-bouton-stop-et-sous-fenetre-reflexion` (`Post-Epic 12 / Epic 10 UX & Streaming LLM`)
-- **Auteur / Contexte** : Dialogue Tech Lead Sally (UX/UI) & Winston (Architecte) — Implémentation bout-en-bout du streaming progressif de `💬 Mon Assistant` (`/assistant`), du bouton d'action unique à bascule Triangle (`▶`) $\leftrightarrow$ Carré plein (`■`) avec interruption immédiate (`Stop`), et de la sous-fenêtre de réflexion intermédiaire repliable/dépliable avec compteur temps réel en secondes (`0s` $\rightarrow$ `1s` $\rightarrow$ `2s`…) et réponses des prompts intermédiaires (`intermediateOutput`).
-- **Commits associés** : Branche `feat/assistant-live-streaming-stop-button-and-thinking-subwindow`
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte & Problématique
-- **Problème constaté** :
-  1. Lorsqu'une question était envoyée à `💬 Mon Assistant`, le bouton d'envoi passait en état `disabled` (`⏳ ...`) sans possibilité d'interrompre la génération en cours.
-  2. Les étapes de réflexion n'apparaissaient qu'une fois l'appel HTTP complet terminé, sans compteur de temps réel en secondes ni affichage des réponses des prompts intermédiaires / du raisonnement (`thinking`) du modèle.
-  3. Le texte de la réponse principale s'affichait d'un seul bloc à la fin au lieu de s'écrire progressivement au fil de l'eau (streaming).
-- **Comportement attendu (validé avec l'utilisateur)** :
-  1. **Bouton d'action unique à bascule Triangle (`▶`) $\leftrightarrow$ Carré plein (`■`)** :
-     - À l'arrêt (`!isGenerating`) : affiche un triangle `▶` (`data-testid="assistant-send-play-icon"`) + libellé d'envoi ; cliquer lance l'appel.
-     - En cours de réflexion/génération (`isGenerating === true`) : le bouton **reste actif (non `disabled`)**, affiche un carré plein `■` (`data-testid="assistant-stop-square-icon"`, `aria-label="Arrêter la réflexion de Mon Assistant"`), et permet d'interrompre immédiatement la génération (`AbortController.abort()` + arrêt des timers), conserve à l'écran les étapes et le début de réponse déjà affichés avec le badge discret **`⏹ Génération interrompue par l'utilisateur`** (`data-testid="assistant-generation-stopped-badge"`), et redonne le focus au champ de saisie (`assistant-three-speed-input`).
-  2. **Sous-fenêtre de réflexion repliable/dépliable (`AssistantThinkingSubWindow`) avec compteur en secondes temps réel & réponses intermédiaires** :
-     - Placée juste au-dessus de la boîte de réponse principale (`assistant-streamed-response-box`).
-     - **Ouverte automatiquement** (`data-expanded="true"`) dès le lancement de la question (`isGenerating === true`), puis **repliée automatiquement** (`data-expanded="false"`) dès que la réponse finale s'écrit (ou se termine), tout en restant dépliable/repliable à tout moment au clic sur son en-tête (`data-testid="assistant-thinking-subwindow-toggle"`).
-     - Affiche un compteur en secondes temps réel (`0s` $\rightarrow$ `1s` $\rightarrow$ `2s`…) dans l'en-tête (`Réflexion en cours · Xs`) et sur chaque étape en cours (`data-testid="assistant-step-live-timer-${stepCode}"`), puis fige la durée une fois l'étape terminée.
-     - Affiche sous chaque étape un encadré lisible (`data-testid="assistant-step-intermediate-output-${stepCode}"`) contenant la réponse du prompt intermédiaire / le flux `thinking` du modèle.
-  3. **Streaming progressif au fil de l'eau** :
-     - Côté Backend (`assistant_llm_bridge.py`, `assistant_workspace.py`, `schemas/assistant.py`, `assistant_three_speed_router.py`) : enrichissement de `ThreeSpeedStepProgressItem` / `ThreeSpeedStepProgressSchemaItem` avec `intermediate_output: str | None = None`, extraction du raisonnement intermédiaire (`thinking` Ollama / analyse cadrée) et générateur de streaming `stream_configured_llm_for_assistant_turn(...)` sur `POST /api/v1/assistant/three-speed/stream` émettant `step_progress`, `thinking_delta`, `token_delta` / `token` et `turn_completed` / `done`.
-     - Côté Frontend (`useAssistantStreamingTurn.ts`, `InboxFeaturePanel`, `AssistantSpeedSelectorAndStreamView.tsx`) : progression temps réel des étapes dans la sous-fenêtre, écriture progressive du texte dans `assistant-streamed-response-box`, repli automatique de la sous-fenêtre de réflexion et support de l'arrêt immédiat via `AbortController`.
-
-### 1.2 Exploration, Analyse d'Impact GitNexus, Factorisation & Dette Technique
-- **Analyse d'Impact GitNexus (`gitnexus_query`, `gitnexus_context`, `gitnexus_impact`)** :
-  - `AssistantSpeedSelectorAndStreamView` (`packages/ui/src/primitives/AssistantSpeedSelectorAndStreamView.tsx`) : appelé dans `apps/web/src/features/inbox/index.tsx` et testé dans `packages/ui/src/__tests__/assistant-workspace.test.tsx` + `apps/web/src/__tests__/zero-dead-buttons-and-silent-catches-audit.test.tsx`.
-  - `invoke_configured_llm_for_assistant_turn` (`apps/api/src/orcia_api/routers/assistant_llm_bridge.py`) : appelé dans `apps/api/src/orcia_api/routers/assistant_workspace.py` (`execute_three_speed_turn_endpoint`, `stream_three_speed_turn_endpoint`) et testé dans `tests/unit/test_epic_10_story_10_2_three_speed_router.py`.
-- **Opportunités de Factorisation & Contrôle de Volumétrie (`< 400 lignes`)** :
-  - `packages/ui/src/primitives/AssistantSpeedSelectorAndStreamView.tsx` faisait `452 lignes` : extraction de la sous-fenêtre de réflexion dans `packages/ui/src/primitives/AssistantThinkingSubWindow.tsx` (`163 lignes`), ramenant `AssistantSpeedSelectorAndStreamView.tsx` à `376 lignes`.
-  - `apps/web/src/features/inbox/index.tsx` faisait `469 lignes` : extraction de la logique d'exécution et de streaming avec `AbortController` dans `apps/web/src/features/inbox/useAssistantStreamingTurn.ts` (`318 lignes`), ramenant `apps/web/src/features/inbox/index.tsx` à `388 lignes`.
+- **Date**: 2026-11-06
+- **Story / Sprint Key**: `2026-11-06-streaming-assistant-bouton-stop-et-sous-fenetre-reflexion` (`Post-Epic 12 / Epic 10 UX & LLM Streaming`)
+- **Author / Context**: Tech Lead Dialogue Sally (UX/UI) & Winston (Architect) — End-to-end implementation of progressive streaming in `💬 My Assistant` (`/assistant`), the single toggle action button Triangle (`▶`) $\leftrightarrow$ Solid Square (`■`) with immediate interruption (`Stop`), and the collapsible/expandable intermediate thinking sub-window with a real-time seconds counter (`0s` $\rightarrow$ `1s` $\rightarrow$ `2s`…) and intermediate prompt outputs (`intermediateOutput`).
+- **Associated Commits**: Branch `feat/assistant-live-streaming-stop-button-and-thinking-subwindow`
 
 ---
 
-## 2. Plan d'Implémentation
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 2.1 Schéma de Données & Migrations Alembic
-- Aucune migration SQL Alembic requise.
+### 1.1 Context & Problem Statement
+- **Observed issues**:
+  1. When a question was sent to `💬 My Assistant`, the send button became `disabled` (`⏳ ...`) with no way to interrupt ongoing generation.
+  2. Thinking steps appeared only once the full HTTP call finished, with no real-time seconds counter and no display of intermediate prompt outputs or the model's reasoning (`thinking`).
+  3. The main response text appeared all at once at the end instead of rendering progressively in real time (streaming).
+- **Expected behavior (validated with the user)**:
+  1. **Single Toggle Action Button Triangle (`▶`) $\leftrightarrow$ Solid Square (`■`)**:
+     - When stopped (`!isGenerating`): displays a triangle `▶` (`data-testid="assistant-send-play-icon"`) + send label; clicking launches the call.
+     - During thinking/generation (`isGenerating === true`): the button **remains active (not `disabled`)**, displays a solid square `■` (`data-testid="assistant-stop-square-icon"`, `aria-label="Arrêter la réflexion de Mon Assistant"`), allows immediate interruption of generation (`AbortController.abort()` + stopping timers), keeps the already-displayed steps and partial response on screen with the subtle badge **`⏹ Generation interrupted by user`** (`data-testid="assistant-generation-stopped-badge"`), and returns focus to the input field (`assistant-three-speed-input`).
+  2. **Collapsible/Expandable Thinking Sub-Window (`AssistantThinkingSubWindow`) with Real-Time Seconds Counter & Intermediate Outputs**:
+     - Placed directly above the main response box (`assistant-streamed-response-box`).
+     - **Automatically expanded** (`data-expanded="true"`) as soon as the question is launched (`isGenerating === true`), then **automatically collapsed** (`data-expanded="false"`) once the final response starts streaming (or finishes), while remaining expandable/collapsible at any time by clicking its header (`data-testid="assistant-thinking-subwindow-toggle"`).
+     - Displays a real-time seconds counter (`0s` $\rightarrow$ `1s` $\rightarrow$ `2s`…) in the header (`Thinking in progress · Xs`) and on each running step (`data-testid="assistant-step-live-timer-${stepCode}"`), then freezes the duration once the step completes.
+     - Displays a readable box below each step (`data-testid="assistant-step-intermediate-output-${stepCode}"`) containing the intermediate prompt output / model `thinking` stream.
+  3. **Progressive Real-Time Streaming**:
+     - Backend (`assistant_llm_bridge.py`, `assistant_workspace.py`, `schemas/assistant.py`, `assistant_three_speed_router.py`): enriched `ThreeSpeedStepProgressItem` / `ThreeSpeedStepProgressSchemaItem` with `intermediate_output: str | None = None`, extraction of intermediate reasoning (Ollama `thinking` / structured framing), and streaming generator `stream_configured_llm_for_assistant_turn(...)` on `POST /api/v1/assistant/three-speed/stream` emitting `step_progress`, `thinking_delta`, `token_delta` / `token`, and `turn_completed` / `done`.
+     - Frontend (`useAssistantStreamingTurn.ts`, `InboxFeaturePanel`, `AssistantSpeedSelectorAndStreamView.tsx`): real-time step progression in the sub-window, progressive text rendering in `assistant-streamed-response-box`, automatic collapse of the thinking sub-window, and immediate stop support via `AbortController`.
 
-### 2.2 Noyau Métier Hexagonal (`packages/orcia-core/src/orcia_core/orchestration/assistant_three_speed_router.py`)
-- Ajout du champ optionnel `intermediate_output: str | None = None` sur `ThreeSpeedStepProgressItem`.
-- Enrichissement des étapes `SPEED_1_FAST`, `SPEED_2_AGENT_TOOLS` et `SPEED_3_DEEP_AUDIT` avec des sorties intermédiaires explicites et structurées (`intermediate_output`), ainsi que la prise en compte d'un `llm_thinking_override: str | None = None` issu du pont LLM.
-- Mise à jour de `stream_three_speed_turn_sse` pour inclure `intermediate_output` dans chaque événement `step_progress`.
-
-### 2.3 Couche Backend API & SDK OpenAPI (`apps/api/`, `packages/api-client/`)
-- `apps/api/src/orcia_api/schemas/assistant.py` : ajout de `intermediate_output: str | None = None` sur `ThreeSpeedStepProgressSchemaItem`.
-- `apps/api/src/orcia_api/routers/assistant_llm_bridge.py` :
-  - Enrichissement de `LiveLlmTurnOutcome` avec `thinking_text: str | None = None`.
-  - Extraction du champ `thinking` / `reasoning` lorsqu'il est fourni par Ollama ou un endpoint compatible OpenAI, ou synthèse d'un cadrage intermédiaire structuré.
-  - Ajout de `stream_configured_llm_for_assistant_turn(...)` qui génère en temps réel les événements SSE (`thinking_delta`, `token_delta`, `turn_completed`).
-- `apps/api/src/orcia_api/routers/assistant_workspace.py` : propagation de `intermediate_output` dans `execute_three_speed_turn_endpoint` et enrichissement de `stream_three_speed_turn_endpoint`.
-- Régénération du SDK OpenAPI 3.1 via `.venv/bin/python scripts/export_openapi.py` (`0-diff`).
-
-### 2.4 Design System `@orcia/ui` & Interface `apps/web`
-- Création de `packages/ui/src/primitives/AssistantThinkingSubWindow.tsx` (`163 lignes`) :
-  - Sous-fenêtre accordéon (`data-testid="assistant-thinking-subwindow"`, `data-expanded="true|false"`), bouton d'en-tête (`data-testid="assistant-thinking-subwindow-toggle"`), compteur temps réel en secondes (`0s` $\rightarrow$ `1s` $\rightarrow$ `2s`…) tant que `isGenerating === true` et durées figées par étape (`data-testid="assistant-step-live-timer-${stepCode}"`), et affichage de `intermediateOutput` (`data-testid="assistant-step-intermediate-output-${stepCode}"`).
-  - Repli automatique dès que le texte principal arrive ou que la génération se termine, tout en restant ré-ouvrable au clic.
-- Mise à jour de `packages/ui/src/primitives/AssistantSpeedSelectorAndStreamView.tsx` (`376 lignes`) :
-  - Bouton unique à bascule Triangle (`▶`, `data-testid="assistant-send-play-icon"`) quand `!isGenerating` $\leftrightarrow$ Carré plein (`■`, `data-testid="assistant-stop-square-icon"`) actif (non `disabled`) quand `isGenerating === true`.
-  - Au clic sur `■`, appel de `onStopGeneration?.()` et remise immédiate du focus dans `assistant-three-speed-input`.
-  - Badge discret `⏹ Génération interrompue par l'utilisateur` (`data-testid="assistant-generation-stopped-badge"`) lorsque `generationStopped === true`.
-- Création de `apps/web/src/features/inbox/useAssistantStreamingTurn.ts` (`318 lignes`) et intégration dans `apps/web/src/features/inbox/index.tsx` (`388 lignes`).
+### 1.2 Exploration, GitNexus Impact Analysis, Factorization & Technical Debt
+- **GitNexus Impact Analysis (`gitnexus_query`, `gitnexus_context`, `gitnexus_impact`)**:
+  - `AssistantSpeedSelectorAndStreamView` (`packages/ui/src/primitives/AssistantSpeedSelectorAndStreamView.tsx`): called in `apps/web/src/features/inbox/index.tsx` and tested in `packages/ui/src/__tests__/assistant-workspace.test.tsx` + `apps/web/src/__tests__/zero-dead-buttons-and-silent-catches-audit.test.tsx`.
+  - `invoke_configured_llm_for_assistant_turn` (`apps/api/src/orcia_api/routers/assistant_llm_bridge.py`): called in `apps/api/src/orcia_api/routers/assistant_workspace.py` (`execute_three_speed_turn_endpoint`, `stream_three_speed_turn_endpoint`) and tested in `tests/unit/test_epic_10_story_10_2_three_speed_router.py`.
+- **Factorization Opportunities & File-Size Control (`< 400 lines`)**:
+  - `packages/ui/src/primitives/AssistantSpeedSelectorAndStreamView.tsx` was `452 lines`: extracted the thinking sub-window into `packages/ui/src/primitives/AssistantThinkingSubWindow.tsx` (`163 lines`), reducing `AssistantSpeedSelectorAndStreamView.tsx` to `376 lines`.
+  - `apps/web/src/features/inbox/index.tsx` was `469 lines`: extracted execution and streaming logic with `AbortController` into `apps/web/src/features/inbox/useAssistantStreamingTurn.ts` (`318 lines`), reducing `apps/web/src/features/inbox/index.tsx` to `388 lines`.
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 2. Implementation Plan
 
-### 3.1 Fichiers Développés & Modifiés
-| Fichier | Nature | Description synthétique |
+### 2.1 Data Schema & Alembic Migrations
+- No SQL Alembic migration required.
+
+### 2.2 Hexagonal Core (`packages/orcia-core/src/orcia_core/orchestration/assistant_three_speed_router.py`)
+- Added optional `intermediate_output: str | None = None` field on `ThreeSpeedStepProgressItem`.
+- Enriched `SPEED_1_FAST`, `SPEED_2_AGENT_TOOLS`, and `SPEED_3_DEEP_AUDIT` steps with explicit, structured intermediate outputs (`intermediate_output`), as well as support for `llm_thinking_override: str | None = None` from the LLM bridge.
+- Updated `stream_three_speed_turn_sse` to include `intermediate_output` in every `step_progress` event.
+
+### 2.3 Backend API Layer & OpenAPI SDK (`apps/api/`, `packages/api-client/`)
+- `apps/api/src/orcia_api/schemas/assistant.py`: added `intermediate_output: str | None = None` on `ThreeSpeedStepProgressSchemaItem`.
+- `apps/api/src/orcia_api/routers/assistant_llm_bridge.py`:
+  - Enriched `LiveLlmTurnOutcome` with `thinking_text: str | None = None`.
+  - Extracted `thinking` / `reasoning` field when provided by Ollama or an OpenAI-compatible endpoint, or synthesized structured intermediate framing.
+  - Added `stream_configured_llm_for_assistant_turn(...)` which emits SSE events in real time (`thinking_delta`, `token_delta`, `turn_completed`).
+- `apps/api/src/orcia_api/routers/assistant_workspace.py`: propagated `intermediate_output` in `execute_three_speed_turn_endpoint` and enriched `stream_three_speed_turn_endpoint`.
+- Regenerated the OpenAPI 3.1 SDK via `.venv/bin/python scripts/export_openapi.py` (`0-diff`).
+
+### 2.4 `@orcia/ui` Design System & `apps/web` Interface
+- Created `packages/ui/src/primitives/AssistantThinkingSubWindow.tsx` (`163 lines`):
+  - Accordion sub-window (`data-testid="assistant-thinking-subwindow"`, `data-expanded="true|false"`), header button (`data-testid="assistant-thinking-subwindow-toggle"`), real-time seconds counter (`0s` $\rightarrow$ `1s` $\rightarrow$ `2s`…) while `isGenerating === true` and frozen per-step durations (`data-testid="assistant-step-live-timer-${stepCode}"`), and display of `intermediateOutput` (`data-testid="assistant-step-intermediate-output-${stepCode}"`).
+  - Automatically collapses as soon as the main text arrives or generation ends, while remaining reopenable on click.
+- Updated `packages/ui/src/primitives/AssistantSpeedSelectorAndStreamView.tsx` (`376 lines`):
+  - Single toggle button Triangle (`▶`, `data-testid="assistant-send-play-icon"`) when `!isGenerating` $\leftrightarrow$ Solid Square (`■`, `data-testid="assistant-stop-square-icon"`) active (not `disabled`) when `isGenerating === true`.
+  - On clicking `■`, calls `onStopGeneration?.()` and immediately restores focus to `assistant-three-speed-input`.
+  - Subtle badge `⏹ Generation interrupted by user` (`data-testid="assistant-generation-stopped-badge"`) when `generationStopped === true`.
+- Created `apps/web/src/features/inbox/useAssistantStreamingTurn.ts` (`318 lines`) and integrated into `apps/web/src/features/inbox/index.tsx` (`388 lines`).
+
+---
+
+## 3. Summary of Changes & Results (Post-Implementation)
+
+### 3.1 Developed & Modified Files
+| File | Type | Summary Description |
 | :--- | :--- | :--- |
-| `packages/ui/src/primitives/AssistantThinkingSubWindow.tsx` | Création (`163` lignes) | Sous-fenêtre accordéon de réflexion intermédiaire avec compteur temps réel en secondes (`0s` $\rightarrow$ `1s`…), ouverture auto au lancement, repli auto à l'arrivée de la réponse, et encadrés `intermediateOutput`. |
-| `packages/ui/src/primitives/AssistantSpeedSelectorAndStreamView.tsx` | Modification (`376` lignes) | Bouton unique à bascule Triangle `▶` (`assistant-send-play-icon`) $\leftrightarrow$ Carré plein `■` (`assistant-stop-square-icon`, non `disabled`), intégration de `AssistantThinkingSubWindow`, badge `⏹ Génération interrompue par l'utilisateur` et reprise du focus dans le champ de saisie. |
-| `packages/ui/src/index.ts` | Modification | Export public de `AssistantThinkingSubWindow`, `formatStepDurationSeconds` et `AssistantThinkingSubWindowProps`. |
-| `apps/web/src/features/inbox/useAssistantStreamingTurn.ts` | Création (`318` lignes) | Hook dédié gérant `AbortController`, le timer temps réel des étapes en cours, le streaming progressif du texte de réponse et l'interruption immédiate (`stopGeneration`). |
-| `apps/web/src/features/inbox/index.tsx` | Refactoring (`388` lignes) | Intégration de `useAssistantStreamingTurn` et câblage de `onStopGeneration` + `generationStopped` sur `AssistantSpeedSelectorAndStreamView`. |
-| `packages/orcia-core/src/orcia_core/orchestration/assistant_three_speed_router.py` | Modification | Ajout de `intermediate_output` sur `ThreeSpeedStepProgressItem`, `llm_thinking_override` sur `execute_three_speed_turn` / `stream_three_speed_turn_sse`. |
-| `apps/api/src/orcia_api/schemas/assistant.py` | Modification | Ajout de `intermediate_output: str \| None = None` sur `ThreeSpeedStepProgressSchemaItem`. |
-| `apps/api/src/orcia_api/routers/assistant_llm_bridge.py` | Modification | Extraction de `thinking_text` sur `LiveLlmTurnOutcome` et ajout du générateur `stream_configured_llm_for_assistant_turn` (`thinking_delta`, `token_delta`, `turn_completed`). |
-| `apps/api/src/orcia_api/routers/assistant_workspace.py` | Modification | Propagation de `intermediate_output` et émission des événements SSE `thinking_delta`, `token_delta` et `turn_completed`. |
-| `packages/api-client/src/generated/schema.ts` | Régénération (`0-diff`) | Synchronisation OpenAPI 3.1 incluant `intermediate_output` sur `ThreeSpeedStepProgressSchemaItem`. |
-| `packages/ui/src/__tests__/assistant-workspace.test.tsx` | Modification | Ajout du test unitaire `Story 10.2b` validant la bascule `▶` / `■`, la sous-fenêtre `assistant-thinking-subwindow`, le compteur en secondes, le repli auto et le badge d'interruption. |
-| `apps/web/src/__tests__/zero-dead-buttons-and-silent-catches-audit.test.tsx` | Modification | Ajout de `onStopGeneration` aux callbacks obligatoires vérifiés sur `AssistantSpeedSelectorAndStreamView`. |
-| `tests/unit/test_epic_10_story_10_2_three_speed_router.py` | Modification | Vérification de `intermediate_output` et des événements SSE `thinking_delta`, `token_delta`, `turn_completed`. |
+| `packages/ui/src/primitives/AssistantThinkingSubWindow.tsx` | Created (`163` lines) | Intermediate thinking accordion sub-window with real-time seconds counter (`0s` $\rightarrow$ `1s`…), auto-open on launch, auto-collapse on response arrival, and `intermediateOutput` boxes. |
+| `packages/ui/src/primitives/AssistantSpeedSelectorAndStreamView.tsx` | Modified (`376` lines) | Single toggle button Triangle `▶` (`assistant-send-play-icon`) $\leftrightarrow$ Solid Square `■` (`assistant-stop-square-icon`, not `disabled`), integration of `AssistantThinkingSubWindow`, `⏹ Generation interrupted by user` badge, and focus restoration to the input field. |
+| `packages/ui/src/index.ts` | Modified | Public exports of `AssistantThinkingSubWindow`, `formatStepDurationSeconds`, and `AssistantThinkingSubWindowProps`. |
+| `apps/web/src/features/inbox/useAssistantStreamingTurn.ts` | Created (`318` lines) | Dedicated hook managing `AbortController`, real-time timer for running steps, progressive response text streaming, and immediate interruption (`stopGeneration`). |
+| `apps/web/src/features/inbox/index.tsx` | Refactored (`388` lines) | Integrated `useAssistantStreamingTurn` and wired `onStopGeneration` + `generationStopped` on `AssistantSpeedSelectorAndStreamView`. |
+| `packages/orcia-core/src/orcia_core/orchestration/assistant_three_speed_router.py` | Modified | Added `intermediate_output` on `ThreeSpeedStepProgressItem`, `llm_thinking_override` on `execute_three_speed_turn` / `stream_three_speed_turn_sse`. |
+| `apps/api/src/orcia_api/schemas/assistant.py` | Modified | Added `intermediate_output: str \| None = None` on `ThreeSpeedStepProgressSchemaItem`. |
+| `apps/api/src/orcia_api/routers/assistant_llm_bridge.py` | Modified | Extracted `thinking_text` on `LiveLlmTurnOutcome` and added `stream_configured_llm_for_assistant_turn` generator (`thinking_delta`, `token_delta`, `turn_completed`). |
+| `apps/api/src/orcia_api/routers/assistant_workspace.py` | Modified | Propagated `intermediate_output` and emitted `thinking_delta`, `token_delta`, and `turn_completed` SSE events. |
+| `packages/api-client/src/generated/schema.ts` | Regenerated (`0-diff`) | OpenAPI 3.1 sync including `intermediate_output` on `ThreeSpeedStepProgressSchemaItem`. |
+| `packages/ui/src/__tests__/assistant-workspace.test.tsx` | Modified | Added `Story 10.2b` unit test validating `▶` / `■` toggle, `assistant-thinking-subwindow`, seconds counter, auto-collapse, and interruption badge. |
+| `apps/web/src/__tests__/zero-dead-buttons-and-silent-catches-audit.test.tsx` | Modified | Added `onStopGeneration` to required callbacks verified on `AssistantSpeedSelectorAndStreamView`. |
+| `tests/unit/test_epic_10_story_10_2_three_speed_router.py` | Modified | Verified `intermediate_output` and `thinking_delta`, `token_delta`, `turn_completed` SSE events. |
 
-### 3.2 Résultats Chiffrés, Métriques & Qualité
-- **Tests TypeScript (`pnpm turbo run lint typecheck test`)** : `9/9 tasks successful` (`@orcia/ui`, `@orcia/api-client`, `@orcia/web` — `100 %` verts).
-- **Tests Python (`pytest tests/unit/test_epic_10_story_10_2_three_speed_router.py`)** : `5 passed` (`100 %` verts).
-- **Qualité statique & Architecture** :
-  - `ruff check .` & `ruff format --check .` : `0 warning`, `535 files already formatted`
-  - `mypy --strict packages/orcia-kernel packages/orcia-core apps/api apps/worker` : `Success: no issues found in 210 source files`
-  - `lint-imports` : `5 contracts kept, 0 broken`
-  - `scripts/export_openapi.py --check` : `0-diff`
+### 3.2 Quantitative Results, Metrics & Quality
+- **TypeScript Tests (`pnpm turbo run lint typecheck test`)**: `9/9 tasks successful` (`@orcia/ui`, `@orcia/api-client`, `@orcia/web` — `100%` green).
+- **Python Tests (`pytest tests/unit/test_epic_10_story_10_2_three_speed_router.py`)**: `5 passed` (`100%` green).
+- **Static Quality & Architecture**:
+  - `ruff check .` & `ruff format --check .`: `0 warning`, `535 files already formatted`
+  - `mypy --strict packages/orcia-kernel packages/orcia-core apps/api apps/worker`: `Success: no issues found in 210 source files`
+  - `lint-imports`: `5 contracts kept, 0 broken`
+  - `scripts/export_openapi.py --check`: `0-diff`
 
-### 3.3 Validation & Procédure de Test (5 Couches `AD-17` + 5 Garde-Fous de Câblage Vertical)
-- **Couche 1 — Tests Unitaires (`pytest`, `Vitest`)** : Bascule `▶` $\leftrightarrow$ `■`, clic sur `■` déclenchant `onStopGeneration` et affichant `⏹ Génération interrompue par l'utilisateur`, sous-fenêtre `assistant-thinking-subwindow` ouverte pendant la réflexion puis repliée automatiquement quand le texte principal arrive, compteur temps réel en secondes (`Xs`) et encadrés `intermediateOutput`.
-- **Couche 3 — Contrat OpenAPI (`0-diff`)** : `ThreeSpeedStepProgressSchemaItem.intermediate_output` synchronisé dans `packages/api-client/src/generated/schema.ts`.
-- **Garde-Fou n°5 (`zero-dead-buttons-and-silent-catches-audit.test.tsx`)** : `onSendTurn` et `onStopGeneration` tous deux exigés et câblés sur `<AssistantSpeedSelectorAndStreamView />`, zéro `.catch(() => undefined)`.
+### 3.3 Validation & Testing Procedure (5 Layers `AD-17` + 5 Vertical Wiring Guardrails)
+- **Layer 1 — Unit Tests (`pytest`, `Vitest`)**: `▶` $\leftrightarrow$ `■` toggle, clicking `■` triggers `onStopGeneration` and displays `⏹ Generation interrupted by user`, `assistant-thinking-subwindow` opens during thinking then auto-collapses when main text arrives, real-time seconds counter (`Xs`), and `intermediateOutput` boxes.
+- **Layer 3 — OpenAPI Contract (`0-diff`)**: `ThreeSpeedStepProgressSchemaItem.intermediate_output` synchronized in `packages/api-client/src/generated/schema.ts`.
+- **Guardrail #5 (`zero-dead-buttons-and-silent-catches-audit.test.tsx`)**: Both `onSendTurn` and `onStopGeneration` required and wired on `<AssistantSpeedSelectorAndStreamView />`, zero `.catch(() => undefined)`.
