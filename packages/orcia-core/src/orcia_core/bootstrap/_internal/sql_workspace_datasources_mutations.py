@@ -25,6 +25,7 @@ from orcia_core.bootstrap._internal.sql_workspace_datasources_queries import (
     ensure_workspace_datasources_schema,
 )
 from orcia_core.kernel import new_uuid7_str
+from orcia_core.permissions.enterprise_connectors_crypto import extract_url_host
 from orcia_core.permissions.errors import (
     ResourceNotFoundError,
     ValidationDomainError,
@@ -224,6 +225,13 @@ async def update_workspace_datasource_on_postgres18(
             "ds_id": ds_uuid,
             "wid": wid_uuid,
         }
+        host_changed = extract_url_host(str(params["uri"])) != extract_url_host(str(current[4]))
+        ssh_reset_sql = (
+            ", encrypted_ssh_private_key = NULL, ssh_public_key = NULL, "
+            "ssh_key_fingerprint = NULL, ssh_key_updated_at = NULL"
+            if host_changed
+            else ""
+        )
         row = (
             await conn.execute(
                 sa.text(
@@ -235,6 +243,7 @@ async def update_workspace_datasource_on_postgres18(
                         sync_mode = :sync_mode, target_scope = :target_scope,
                         target_ref = :target_ref, codegraph_enabled = :cg_enabled,
                         codegraph_auth_mode = :cg_auth, codegraph_owner_user_id = :cg_owner
+                        {ssh_reset_sql}
                     WHERE id = :ds_id AND workspace_id = :wid
                     RETURNING {_RETURNING_COLS}
                     """

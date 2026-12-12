@@ -119,6 +119,8 @@ class WorkspaceDatasourceRecord:
     codegraph_status_reason: str | None = None
     codegraph_last_indexed_at_iso: str | None = None
     codegraph_head_sha: str | None = None
+    ssh_public_key: str | None = None
+    ssh_key_fingerprint: str | None = None
 
 
 def evaluate_codegraph_governance_health(

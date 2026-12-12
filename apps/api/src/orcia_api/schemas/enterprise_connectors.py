@@ -10,10 +10,14 @@ from typing import Literal
 from pydantic import BaseModel, ConfigDict, Field
 
 EnterpriseConnectorKindLiteral = Literal[
-    "GITLAB", "JIRA", "CONFLUENCE", "OIDC_SSO", "S3_OBJECT_STORE", "SMTP_MAIL"
+    "GITHUB", "GITLAB", "JIRA", "CONFLUENCE", "OIDC_SSO", "S3_OBJECT_STORE", "SMTP_MAIL"
 ]
 EnterpriseConnectorAuthModeLiteral = Literal[
-    "OAUTH2_PASSTHROUGH", "PERSONAL_ACCESS_TOKEN", "OIDC_FEDERATION", "SERVICE_SECRET"
+    "OAUTH2_PASSTHROUGH",
+    "PERSONAL_ACCESS_TOKEN",
+    "OIDC_FEDERATION",
+    "SERVICE_SECRET",
+    "SSH_DEPLOY_KEY",
 ]
 SyncIdentityModeLiteral = Literal["SERVICE_ACCOUNT", "TEAM_REFERENT_USER"]
 DatasourceSyncStatusLiteral = Literal["ACTIVE", "PAUSED_REFERENT_RENEWAL_REQUIRED"]
@@ -56,6 +60,8 @@ class EnterpriseConnectorItemResponse(BaseModel):
     admin_secret_status: ConnectorSecretStatusResponse
     created_at_iso: str
     updated_at_iso: str
+    ssh_public_key: str | None = None
+    ssh_key_fingerprint: str | None = None
 
 
 class EnterpriseConnectorsListResponse(BaseModel):
@@ -74,7 +80,7 @@ class EnterpriseConnectorCreateRequest(BaseModel):
 
     connector_kind: EnterpriseConnectorKindLiteral
     name: str = Field(min_length=1, max_length=160)
-    base_url: str = Field(min_length=1, max_length=512)
+    base_url: str = Field(default="", max_length=512)
     auth_mode: EnterpriseConnectorAuthModeLiteral
     admin_secret_value: str | None = None
     enabled: bool = True
@@ -206,6 +212,8 @@ class WorkspaceDatasourceItemResponse(BaseModel):
     codegraph_status_reason: str | None = None
     codegraph_last_indexed_at_iso: str | None = None
     codegraph_head_sha: str | None = None
+    ssh_public_key: str | None = None
+    ssh_key_fingerprint: str | None = None
 
 
 class WorkspaceDatasourcesListResponse(BaseModel):
@@ -277,4 +285,39 @@ class TriggerWorkspaceDatasourceSyncResponse(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     datasource: WorkspaceDatasourceItemResponse
+    trace_id: str
+
+
+class SshDeployKeyResponse(BaseModel):
+    """Write-only Ed25519 SSH deploy key generation response (`INV-1`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    target_id: str
+    ssh_public_key: str
+    ssh_key_fingerprint: str
+    updated_at_iso: str | None = None
+    trace_id: str
+
+
+class GitProbeRequest(BaseModel):
+    """Optional parameters for live Git remote reachability probing (`REQ-04`)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    repository_uri: str | None = Field(default=None, max_length=512)
+    target_ref: str | None = Field(default=None, max_length=128)
+
+
+class GitProbeResponse(BaseModel):
+    """Structured live Git probe result (`REQ-04`, zero secret echo)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reachable: bool
+    status_code: str
+    head_sha: str | None = None
+    latency_ms: int
+    remediation: str | None = None
+    normalized_uri: str | None = None
     trace_id: str

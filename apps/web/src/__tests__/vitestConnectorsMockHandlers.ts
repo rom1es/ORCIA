@@ -8,16 +8,30 @@ import {
 
 export interface MockEnterpriseConnectorItem {
   id: string;
-  connector_kind: "GITLAB" | "JIRA" | "CONFLUENCE" | "OIDC_SSO" | "S3_OBJECT_STORE" | "SMTP_MAIL";
+  connector_kind:
+    | "GITHUB"
+    | "GITLAB"
+    | "JIRA"
+    | "CONFLUENCE"
+    | "OIDC_SSO"
+    | "S3_OBJECT_STORE"
+    | "SMTP_MAIL";
   name: string;
   base_url: string;
-  auth_mode: "OAUTH2_PASSTHROUGH" | "PERSONAL_ACCESS_TOKEN" | "OIDC_FEDERATION" | "SERVICE_SECRET";
+  auth_mode:
+    | "OAUTH2_PASSTHROUGH"
+    | "PERSONAL_ACCESS_TOKEN"
+    | "OIDC_FEDERATION"
+    | "SERVICE_SECRET"
+    | "SSH_DEPLOY_KEY";
   enabled: boolean;
   admin_secret_status: {
     configured: boolean;
     fingerprint: string | null;
     updated_at_iso: string | null;
   };
+  ssh_public_key?: string | null;
+  ssh_key_fingerprint?: string | null;
   created_at_iso: string;
   updated_at_iso: string;
 }
@@ -136,7 +150,16 @@ export function handleVitestConnectorsRoute(params: HandleConnectorsRouteParams)
       if (isObserver) {
         return problemResponse(403, "Mode observateur lecture seule", "Mutation interdite", "ERR_OBSERVER_MODE_READ_ONLY");
       }
-      const rawBaseUrl = String(body.base_url ?? "").trim();
+      const connectorKind = (body.connector_kind as MockEnterpriseConnectorItem["connector_kind"]) ?? "JIRA";
+      const rawInputUrl = String(body.base_url ?? "").trim();
+      const rawBaseUrl = !rawInputUrl && connectorKind === "GITHUB" ? "https://github.com" : rawInputUrl;
+      const requestedAuthMode = (body.auth_mode as MockEnterpriseConnectorItem["auth_mode"]) ?? "PERSONAL_ACCESS_TOKEN";
+      if (
+        connectorKind === "GITHUB" &&
+        !["PERSONAL_ACCESS_TOKEN", "SSH_DEPLOY_KEY", "OAUTH2_PASSTHROUGH"].includes(requestedAuthMode)
+      ) {
+        return problemResponse(422, "Mode d'authentification invalide", "Mode non supporté pour GitHub", "ERR_VALIDATION_DOMAIN");
+      }
       if (rawBaseUrl.includes("169.254.169.254")) {
         return problemResponse(422, "URL non sécurisée", "Metadata IP interdite", "ERR_UNSAFE_CONNECTOR_ENDPOINT_URL");
       }
@@ -146,22 +169,93 @@ export function handleVitestConnectorsRoute(params: HandleConnectorsRouteParams)
       const hasSecret = Boolean(body.admin_secret_value);
       const newConn: MockEnterpriseConnectorItem = {
         id,
-        connector_kind: (body.connector_kind as any) ?? "JIRA",
+        connector_kind: connectorKind,
         name: String(body.name ?? `Connecteur ${connectorSeq}`),
         base_url: rawBaseUrl,
-        auth_mode: (body.auth_mode as any) ?? "PERSONAL_ACCESS_TOKEN",
+        auth_mode: requestedAuthMode,
         enabled: body.enabled !== false,
         admin_secret_status: {
           configured: hasSecret,
           fingerprint: hasSecret ? `sha256:conn${connectorSeq}` : null,
           updated_at_iso: hasSecret ? now : null,
         },
+        ssh_public_key: null,
+        ssh_key_fingerprint: null,
         created_at_iso: now,
         updated_at_iso: now,
       };
       connectors.push(newConn);
       return jsonResponse(newConn, 201);
     }
+  }
+
+  // 1a. /api/v1/settings/connectors/{id}/ssh-key and /probe
+  const connSshMatch = /^\/api\/v1\/settings\/connectors\/([^/]+)\/ssh-key$/.exec(path);
+  if (connSshMatch && method === "POST") {
+    if (isObserver) {
+      return problemResponse(403, "Mode observateur lecture seule", "Mutation interdite", "ERR_OBSERVER_MODE_READ_ONLY");
+    }
+    const connId = decodeURIComponent(connSshMatch[1] ?? "");
+    const existing = connectors.find((c) => c.id === connId);
+    if (!existing) {
+      return problemResponse(404, "Connecteur introuvable", "Introuvable", "ERR_RESOURCE_NOT_FOUND");
+    }
+    const now = new Date().toISOString();
+    existing.ssh_public_key = `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMockVitestDeployKey00000000000000000000 orcia-connector-${connId}`;
+    existing.ssh_key_fingerprint = `SHA256:MockFp${connId}`;
+    existing.updated_at_iso = now;
+    return jsonResponse({
+      target_id: connId,
+      ssh_public_key: existing.ssh_public_key,
+      ssh_key_fingerprint: existing.ssh_key_fingerprint,
+      updated_at_iso: now,
+      trace_id: "0195f000-0000-7000-8000-000000000999",
+    });
+  }
+
+  const connProbeMatch = /^\/api\/v1\/settings\/connectors\/([^/]+)\/probe$/.exec(path);
+  if (connProbeMatch && method === "POST") {
+    if (isObserver) {
+      return problemResponse(403, "Mode observateur lecture seule", "Mutation interdite", "ERR_OBSERVER_MODE_READ_ONLY");
+    }
+    const connId = decodeURIComponent(connProbeMatch[1] ?? "");
+    const existing = connectors.find((c) => c.id === connId);
+    if (!existing) {
+      return problemResponse(404, "Connecteur introuvable", "Introuvable", "ERR_RESOURCE_NOT_FOUND");
+    }
+    const rawTarget = String(body.repository_uri ?? "").trim() || existing.base_url;
+    if (
+      rawTarget.startsWith("-") ||
+      rawTarget.includes("169.254.169.254") ||
+      rawTarget.startsWith("file://") ||
+      rawTarget.startsWith("ext::")
+    ) {
+      return problemResponse(422, "URL non sécurisée", "URI Git bloquée par la politique anti-SSRF", "ERR_UNSAFE_CONNECTOR_ENDPOINT_URL");
+    }
+    const scpMatch = /^([A-Za-z0-9._-]+)@([A-Za-z0-9.-]+):(.+)$/.exec(rawTarget);
+    const normalizedUri = scpMatch
+      ? `ssh://${scpMatch[1] ?? ""}@${scpMatch[2] ?? ""}/${(scpMatch[3] ?? "").replace(/^\/+/, "")}`
+      : rawTarget.replace(/\/+$/, "");
+    if (rawTarget.includes("unauthorized") || rawTarget.includes("401")) {
+      return jsonResponse({
+        reachable: false,
+        status_code: "AUTH_FAILED",
+        head_sha: null,
+        latency_ms: 35,
+        remediation: "Check PAT or register the Ed25519 deploy key on the repository.",
+        normalized_uri: normalizedUri,
+        trace_id: "0195f000-0000-7000-8000-000000000999",
+      });
+    }
+    return jsonResponse({
+      reachable: true,
+      status_code: "OK",
+      head_sha: "abcdef1234567890abcdef1234567890abcdef12",  // pragma: allowlist secret
+      latency_ms: 21,
+      remediation: null,
+      normalized_uri: normalizedUri,
+      trace_id: "0195f000-0000-7000-8000-000000000999",
+    });
   }
 
   // 1b. /api/v1/settings/connectors/{id}

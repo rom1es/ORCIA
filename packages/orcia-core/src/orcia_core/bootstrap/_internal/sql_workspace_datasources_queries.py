@@ -65,6 +65,10 @@ async def ensure_workspace_datasources_schema(conn: AsyncConnection) -> None:
                 codegraph_status VARCHAR(40) NOT NULL DEFAULT 'DISABLED',
                 codegraph_last_indexed_at TIMESTAMPTZ NULL,
                 codegraph_head_sha VARCHAR(64) NULL,
+                encrypted_ssh_private_key TEXT NULL,
+                ssh_public_key TEXT NULL,
+                ssh_key_fingerprint VARCHAR(64) NULL,
+                ssh_key_updated_at TIMESTAMPTZ NULL,
                 UNIQUE (workspace_id, alias)
             );
             """
@@ -98,6 +102,17 @@ async def ensure_workspace_datasources_schema(conn: AsyncConnection) -> None:
                         ADD COLUMN codegraph_head_sha VARCHAR(64) NULL;
                 END IF;
             END $$;
+            """
+        )
+    )
+    await conn.execute(
+        sa.text(
+            """
+            ALTER TABLE workspace_datasources
+                ADD COLUMN IF NOT EXISTS encrypted_ssh_private_key TEXT NULL,
+                ADD COLUMN IF NOT EXISTS ssh_public_key TEXT NULL,
+                ADD COLUMN IF NOT EXISTS ssh_key_fingerprint VARCHAR(64) NULL,
+                ADD COLUMN IF NOT EXISTS ssh_key_updated_at TIMESTAMPTZ NULL;
             """
         )
     )
@@ -232,6 +247,8 @@ def row_to_datasource_record(
         codegraph_status_reason=cg_reason,
         codegraph_last_indexed_at_iso=r[22].isoformat() if r[22] else None,
         codegraph_head_sha=str(r[23]) if r[23] else None,
+        ssh_public_key=str(r[24]) if (len(r) > 24 and r[24]) else None,
+        ssh_key_fingerprint=str(r[25]) if (len(r) > 25 and r[25]) else None,
     )
 
 
@@ -243,7 +260,8 @@ source_nature, sync_mode, target_scope, target_ref,
 last_sync_at, last_probe_at, fingerprint_hash,
 freshness_status, codegraph_enabled, codegraph_auth_mode,
 codegraph_owner_user_id, codegraph_status,
-codegraph_last_indexed_at, codegraph_head_sha
+codegraph_last_indexed_at, codegraph_head_sha,
+ssh_public_key, ssh_key_fingerprint
 """
 
 _SELECT_DATASOURCES_SQL = f"SELECT {_RETURNING_COLS} FROM workspace_datasources"

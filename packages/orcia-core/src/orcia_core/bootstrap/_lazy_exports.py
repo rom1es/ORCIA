@@ -52,6 +52,14 @@ SUBMODULE_EXPORTS: dict[str, tuple[str, ...]] = {
         "create_first_platform_admin_on_postgres18",
         "get_first_platform_admin_from_postgres18",
     ),
+    "orcia_core.bootstrap._internal.sql_git_deploy_keys": (
+        "GitProbeCredentials",
+        "SshDeployKeyMetadata",
+        "generate_and_store_connector_ssh_key_on_postgres18",
+        "generate_and_store_datasource_ssh_key_on_postgres18",
+        "load_connector_probe_credentials_on_postgres18",
+        "load_datasource_probe_credentials_on_postgres18",
+    ),
     "orcia_core.bootstrap._internal.sql_iam_accounts": (
         "create_iam_account_on_postgres18",
         "delete_iam_account_on_postgres18",

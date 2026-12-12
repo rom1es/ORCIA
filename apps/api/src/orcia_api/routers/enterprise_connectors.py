@@ -21,6 +21,9 @@ from orcia_api.dependencies import (
     get_auth_service,
     get_or_create_shared_db_engine,
 )
+from orcia_api.routers._git_connector_probe_routes import (
+    connectors_git_probe_router,
+)
 from orcia_api.routers.auth import resolve_request_user
 from orcia_api.schemas.enterprise_connectors import (
     ConnectorSecretStatusResponse,
@@ -53,6 +56,8 @@ from orcia_core.permissions.enterprise_connectors import (
     EnterpriseConnectorRecord,
     EnterpriseConnectorsGovernanceService,
     UserPassthroughConnectorView,
+    resolve_connector_base_url,
+    validate_connector_auth_mode,
     validate_safe_connector_base_url,
 )
 from orcia_core.permissions.errors import (
@@ -146,6 +151,8 @@ def _serialize_connector(rec: EnterpriseConnectorRecord) -> EnterpriseConnectorI
         ),
         created_at_iso=rec.created_at_iso,
         updated_at_iso=rec.updated_at_iso,
+        ssh_public_key=rec.ssh_public_key,
+        ssh_key_fingerprint=rec.ssh_key_fingerprint,
     )
 
 
@@ -222,8 +229,14 @@ async def create_enterprise_connector(
     persona: Annotated[str | None, Query(alias="persona")] = None,
 ) -> EnterpriseConnectorItemResponse:
     _enforce_mutation_access(request, require_admin=True, persona_key=persona)
+    validate_connector_auth_mode(
+        payload.connector_kind,
+        payload.auth_mode,
+        instance=str(request.url.path),
+    )
+    resolved_url = resolve_connector_base_url(payload.connector_kind, payload.base_url)
     validate_safe_connector_base_url(
-        payload.base_url,
+        resolved_url,
         instance=str(request.url.path),
         allow_smtp_schemes=(payload.connector_kind == "SMTP_MAIL"),
     )
@@ -236,7 +249,7 @@ async def create_enterprise_connector(
             cipher=auth_svc.vault_cipher,
             connector_kind=payload.connector_kind,
             name=payload.name,
-            base_url=payload.base_url,
+            base_url=resolved_url,
             auth_mode=payload.auth_mode,
             admin_secret_value=payload.admin_secret_value,
             enabled=payload.enabled,
@@ -247,7 +260,7 @@ async def create_enterprise_connector(
         rec = svc.create_connector(
             connector_kind=payload.connector_kind,
             name=payload.name,
-            base_url=payload.base_url,
+            base_url=resolved_url,
             auth_mode=payload.auth_mode,
             admin_secret_value=payload.admin_secret_value,
             enabled=payload.enabled,
@@ -496,3 +509,6 @@ async def revoke_user_passthrough_token(
         connector_id=connector_id,
         trace_id=_trace(request),
     )
+
+
+router.include_router(connectors_git_probe_router)

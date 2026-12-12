@@ -30,8 +30,11 @@ from orcia_core.permissions.enterprise_connectors import (
     compute_secret_fingerprint,
     extract_url_host,
     pack_encrypted_secret,
+    resolve_connector_base_url,
+    validate_connector_auth_mode,
     validate_safe_connector_base_url,
 )
+from orcia_core.permissions.enterprise_connectors_crypto import reencrypt_secret_host
 from orcia_core.permissions.errors import (
     ResourceNotFoundError,
     ValidationDomainError,
@@ -77,10 +80,25 @@ async def ensure_enterprise_connectors_schema(conn: AsyncConnection) -> None:
                 encrypted_admin_secret TEXT NULL,
                 admin_secret_fingerprint VARCHAR(32) NULL,
                 admin_secret_updated_at TIMESTAMPTZ NULL,
+                encrypted_ssh_private_key TEXT NULL,
+                ssh_public_key TEXT NULL,
+                ssh_key_fingerprint VARCHAR(64) NULL,
+                ssh_key_updated_at TIMESTAMPTZ NULL,
                 enabled BOOLEAN NOT NULL DEFAULT TRUE,
                 created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
                 updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
             );
+            """
+        )
+    )
+    await conn.execute(
+        sa.text(
+            """
+            ALTER TABLE enterprise_connectors
+                ADD COLUMN IF NOT EXISTS encrypted_ssh_private_key TEXT NULL,
+                ADD COLUMN IF NOT EXISTS ssh_public_key TEXT NULL,
+                ADD COLUMN IF NOT EXISTS ssh_key_fingerprint VARCHAR(64) NULL,
+                ADD COLUMN IF NOT EXISTS ssh_key_updated_at TIMESTAMPTZ NULL;
             """
         )
     )
@@ -119,6 +137,8 @@ def _row_to_connector_record(row: Any) -> EnterpriseConnectorRecord:
         enabled=bool(row[8]),
         created_at_iso=row[9].isoformat() if row[9] else "",
         updated_at_iso=row[10].isoformat() if row[10] else "",
+        ssh_public_key=str(row[11]) if (len(row) > 11 and row[11]) else None,
+        ssh_key_fingerprint=str(row[12]) if (len(row) > 12 and row[12]) else None,
     )
 
 
@@ -134,7 +154,8 @@ async def list_enterprise_connectors_from_postgres18(
                     """
                     SELECT id, connector_kind, name, base_url, auth_mode,
                            encrypted_admin_secret, admin_secret_fingerprint,
-                           admin_secret_updated_at, enabled, created_at, updated_at
+                           admin_secret_updated_at, enabled, created_at, updated_at,
+                           ssh_public_key, ssh_key_fingerprint
                     FROM enterprise_connectors
                     ORDER BY created_at ASC, name ASC
                     """
@@ -163,8 +184,9 @@ async def create_enterprise_connector_on_postgres18(
             detail_override="Connector name is required.",
             instance=instance,
         )
+    validate_connector_auth_mode(connector_kind, auth_mode, instance=instance)
     safe_url = validate_safe_connector_base_url(
-        base_url,
+        resolve_connector_base_url(connector_kind, base_url),
         instance=instance,
         allow_smtp_schemes=(connector_kind == "SMTP_MAIL"),
     )
@@ -201,7 +223,8 @@ async def create_enterprise_connector_on_postgres18(
                     )
                     RETURNING id, connector_kind, name, base_url, auth_mode,
                               encrypted_admin_secret, admin_secret_fingerprint,
-                              admin_secret_updated_at, enabled, created_at, updated_at
+                              admin_secret_updated_at, enabled, created_at, updated_at,
+                              ssh_public_key, ssh_key_fingerprint
                     """
                 ),
                 {
@@ -235,6 +258,7 @@ async def update_enterprise_connector_on_postgres18(
 ) -> EnterpriseConnectorRecord:
     """Update an existing Enterprise Connector and manage its AES-256-GCM admin secret."""
     cid_uuid = UUID(connector_id)
+    cid_str = str(cid_uuid)
     async with engine.begin() as conn:
         await ensure_enterprise_connectors_schema(conn)
         current = (
@@ -243,7 +267,8 @@ async def update_enterprise_connector_on_postgres18(
                     """
                     SELECT id, connector_kind, name, base_url, auth_mode,
                            encrypted_admin_secret, admin_secret_fingerprint,
-                           admin_secret_updated_at, enabled, created_at, updated_at
+                           admin_secret_updated_at, enabled, created_at, updated_at,
+                           encrypted_ssh_private_key
                     FROM enterprise_connectors
                     WHERE id = :id
                     FOR UPDATE
@@ -255,21 +280,28 @@ async def update_enterprise_connector_on_postgres18(
         if current is None:
             raise ResourceNotFoundError(instance=instance)
 
+        kind = cast(EnterpriseConnectorKind, str(current[1]))
+        if auth_mode is not None:
+            validate_connector_auth_mode(kind, auth_mode, instance=instance)
+        old_host = extract_url_host(str(current[3]))
         next_url = (
             validate_safe_connector_base_url(
-                base_url,
+                resolve_connector_base_url(kind, base_url),
                 instance=instance,
-                allow_smtp_schemes=(str(current[1]) == "SMTP_MAIL"),
+                allow_smtp_schemes=(kind == "SMTP_MAIL"),
             )
             if base_url is not None
             else str(current[3])
         )
+        next_host = extract_url_host(next_url)
+        host_changed = base_url is not None and next_host != old_host
         next_name = name.strip() if name and name.strip() else str(current[2])
         next_mode = auth_mode if auth_mode is not None else str(current[4])
         next_enabled = enabled if enabled is not None else bool(current[8])
 
         enc_secret: str | None = current[5]
         fingerprint: str | None = current[6]
+        enc_ssh_key: str | None = current[11]
         update_secret_timestamp = False
 
         if clear_admin_secret:
@@ -280,13 +312,59 @@ async def update_enterprise_connector_on_postgres18(
             plain = admin_secret_value.strip()
             enc_secret = pack_encrypted_secret(
                 cipher,
-                owner_id=f"admin:{connector_id}",
+                owner_id=f"admin:{cid_str}",
                 plaintext=plain,
-                scheme=str(current[1]),
-                host=extract_url_host(next_url),
+                scheme=kind,
+                host=next_host,
             )
-            fingerprint = compute_secret_fingerprint(connector_id, plain)
+            fingerprint = compute_secret_fingerprint(cid_str, plain)
             update_secret_timestamp = True
+        elif admin_secret_value is None and host_changed and enc_secret:
+            enc_secret = reencrypt_secret_host(
+                cipher,
+                owner_id=f"admin:{cid_str}",
+                packed=enc_secret,
+                scheme=kind,
+                old_host=old_host,
+                new_host=next_host,
+            )
+
+        if host_changed:
+            if enc_ssh_key:
+                enc_ssh_key = reencrypt_secret_host(
+                    cipher,
+                    owner_id=f"ssh-connector:{cid_str}",
+                    packed=enc_ssh_key,
+                    scheme="ssh",
+                    old_host=old_host,
+                    new_host=next_host,
+                )
+            tok_rows = (
+                await conn.execute(
+                    sa.text(
+                        "SELECT id, user_id, encrypted_token "
+                        "FROM user_connector_passthrough_tokens "
+                        "WHERE connector_id = :cid FOR UPDATE"
+                    ),
+                    {"cid": cid_uuid},
+                )
+            ).fetchall()
+            for tok_row in tok_rows:
+                re_tok = reencrypt_secret_host(
+                    cipher,
+                    owner_id=str(tok_row[1]).strip().lower(),
+                    packed=str(tok_row[2]),
+                    scheme=kind,
+                    old_host=old_host,
+                    new_host=next_host,
+                )
+                await conn.execute(
+                    sa.text(
+                        "UPDATE user_connector_passthrough_tokens SET encrypted_token = :enc "
+                        "WHERE id = :tid"
+                    ),
+                    {"enc": re_tok, "tid": tok_row[0]},
+                )
 
         ts_col = "NOW()" if update_secret_timestamp else "admin_secret_updated_at"
         row = (
@@ -301,11 +379,13 @@ async def update_enterprise_connector_on_postgres18(
                         encrypted_admin_secret = :enc_secret,
                         admin_secret_fingerprint = :fingerprint,
                         admin_secret_updated_at = {ts_col},
+                        encrypted_ssh_private_key = :enc_ssh_key,
                         updated_at = NOW()
                     WHERE id = :id
                     RETURNING id, connector_kind, name, base_url, auth_mode,
                               encrypted_admin_secret, admin_secret_fingerprint,
-                              admin_secret_updated_at, enabled, created_at, updated_at
+                              admin_secret_updated_at, enabled, created_at, updated_at,
+                              ssh_public_key, ssh_key_fingerprint
                     """
                 ),
                 {
@@ -316,6 +396,7 @@ async def update_enterprise_connector_on_postgres18(
                     "enabled": next_enabled,
                     "enc_secret": enc_secret,
                     "fingerprint": fingerprint,
+                    "enc_ssh_key": enc_ssh_key,
                 },
             )
         ).fetchone()

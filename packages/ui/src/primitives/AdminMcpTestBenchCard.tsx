@@ -72,7 +72,7 @@ export const AdminMcpTestBenchCard: React.FC<AdminMcpTestBenchCardProps> = ({
           {onRunTestBench && (
             <button
               type="button"
-              disabled={isTesting}
+              disabled={isTesting || !endpointUrl.trim()}
               data-testid="run-test-bench-btn"
               onClick={onRunTestBench}
               className="orcia-ds-btn orcia-ds-btn-secondary orcia-ds-btn-sm"

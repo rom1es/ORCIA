@@ -28,7 +28,9 @@ import type {
   CreateWorkspaceDatasourceRequest, EnterpriseConnectorCreateRequest,
   EnterpriseConnectorDeleteResponse, EnterpriseConnectorItemResponse,
   EnterpriseConnectorUpdateRequest, EnterpriseConnectorsListResponse,
-  RevokePassthroughTokenResponse, TriggerWorkspaceDatasourceSyncResponse,
+  GitProbeRequest, GitProbeResponse,
+  RevokePassthroughTokenResponse, SshDeployKeyResponse,
+  TriggerWorkspaceDatasourceSyncResponse,
   UpdateWorkspaceDatasourceRequest, UpsertPassthroughTokenRequest,
   UserAccountProfileResponse, UserPassthroughConnectorItemResponse,
   UserPassthroughTokensListResponse, WorkspaceDatasourceDeleteResponse,
@@ -256,6 +258,26 @@ export function createCatalogAndPermissionsDomainClient(requestJson: RequestJson
         "DELETE",
       );
     },
+    generateEnterpriseConnectorSshKey(
+      connectorId: string,
+      personaKey?: string,
+    ): Promise<SshDeployKeyResponse> {
+      return requestJson<SshDeployKeyResponse>(
+        `/api/v1/settings/connectors/${encodeURIComponent(connectorId)}/ssh-key${buildPersonaQuery(personaKey)}`,
+        "POST",
+      );
+    },
+    probeEnterpriseConnectorGit(
+      connectorId: string,
+      payload?: GitProbeRequest,
+      personaKey?: string,
+    ): Promise<GitProbeResponse> {
+      return requestJson<GitProbeResponse>(
+        `/api/v1/settings/connectors/${encodeURIComponent(connectorId)}/probe${buildPersonaQuery(personaKey)}`,
+        "POST",
+        payload ?? {},
+      );
+    },
     getUserAccountProfile(personaKey?: string): Promise<UserAccountProfileResponse> {
       return requestJson<UserAccountProfileResponse>(
         `/api/v1/users/me/account-profile${buildPersonaQuery(personaKey)}`,
@@ -335,6 +357,28 @@ export function createCatalogAndPermissionsDomainClient(requestJson: RequestJson
       return requestJson<TriggerWorkspaceDatasourceSyncResponse>(
         `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/datasources/${encodeURIComponent(datasourceId)}/sync${buildPersonaQuery(personaKey)}`,
         "POST",
+      );
+    },
+    generateWorkspaceDatasourceSshKey(
+      workspaceId: string,
+      datasourceId: string,
+      personaKey?: string,
+    ): Promise<SshDeployKeyResponse> {
+      return requestJson<SshDeployKeyResponse>(
+        `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/datasources/${encodeURIComponent(datasourceId)}/ssh-key${buildPersonaQuery(personaKey)}`,
+        "POST",
+      );
+    },
+    probeWorkspaceDatasourceGit(
+      workspaceId: string,
+      datasourceId: string,
+      payload?: GitProbeRequest,
+      personaKey?: string,
+    ): Promise<GitProbeResponse> {
+      return requestJson<GitProbeResponse>(
+        `/api/v1/workspaces/${encodeURIComponent(workspaceId)}/datasources/${encodeURIComponent(datasourceId)}/probe${buildPersonaQuery(personaKey)}`,
+        "POST",
+        payload ?? {},
       );
     },
     reconcileWorkspaceStaleness(

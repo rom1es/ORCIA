@@ -1532,9 +1532,9 @@ export interface components {
     };
     EnterpriseConnectorCreateRequest: {
       admin_secret_value?: string | null;
-      auth_mode: "OAUTH2_PASSTHROUGH" | "PERSONAL_ACCESS_TOKEN" | "OIDC_FEDERATION" | "SERVICE_SECRET";
-      base_url: string;
-      connector_kind: "GITLAB" | "JIRA" | "CONFLUENCE" | "OIDC_SSO" | "S3_OBJECT_STORE" | "SMTP_MAIL";
+      auth_mode: "OAUTH2_PASSTHROUGH" | "PERSONAL_ACCESS_TOKEN" | "OIDC_FEDERATION" | "SERVICE_SECRET" | "SSH_DEPLOY_KEY";
+      base_url?: string;
+      connector_kind: "GITHUB" | "GITLAB" | "JIRA" | "CONFLUENCE" | "OIDC_SSO" | "S3_OBJECT_STORE" | "SMTP_MAIL";
       enabled?: boolean;
       name: string;
     };
@@ -1545,18 +1545,20 @@ export interface components {
     };
     EnterpriseConnectorItemResponse: {
       admin_secret_status: components["schemas"]["ConnectorSecretStatusResponse"];
-      auth_mode: "OAUTH2_PASSTHROUGH" | "PERSONAL_ACCESS_TOKEN" | "OIDC_FEDERATION" | "SERVICE_SECRET";
+      auth_mode: "OAUTH2_PASSTHROUGH" | "PERSONAL_ACCESS_TOKEN" | "OIDC_FEDERATION" | "SERVICE_SECRET" | "SSH_DEPLOY_KEY";
       base_url: string;
-      connector_kind: "GITLAB" | "JIRA" | "CONFLUENCE" | "OIDC_SSO" | "S3_OBJECT_STORE" | "SMTP_MAIL";
+      connector_kind: "GITHUB" | "GITLAB" | "JIRA" | "CONFLUENCE" | "OIDC_SSO" | "S3_OBJECT_STORE" | "SMTP_MAIL";
       created_at_iso: string;
       enabled: boolean;
       id: string;
       name: string;
+      ssh_key_fingerprint?: string | null;
+      ssh_public_key?: string | null;
       updated_at_iso: string;
     };
     EnterpriseConnectorUpdateRequest: {
       admin_secret_value?: string | null;
-      auth_mode?: "OAUTH2_PASSTHROUGH" | "PERSONAL_ACCESS_TOKEN" | "OIDC_FEDERATION" | "SERVICE_SECRET" | null;
+      auth_mode?: "OAUTH2_PASSTHROUGH" | "PERSONAL_ACCESS_TOKEN" | "OIDC_FEDERATION" | "SERVICE_SECRET" | "SSH_DEPLOY_KEY" | null;
       base_url?: string | null;
       clear_admin_secret?: boolean;
       enabled?: boolean | null;
@@ -1875,6 +1877,19 @@ export interface components {
       signed_and_active: boolean;
       starlark_code: string;
       verified_badge_fr: string;
+    };
+    GitProbeRequest: {
+      repository_uri?: string | null;
+      target_ref?: string | null;
+    };
+    GitProbeResponse: {
+      head_sha?: string | null;
+      latency_ms: number;
+      normalized_uri?: string | null;
+      reachable: boolean;
+      remediation?: string | null;
+      status_code: string;
+      trace_id: string;
     };
     GlossaryCandidateSchema: {
       candidate_id: string;
@@ -3894,6 +3909,13 @@ export interface components {
       step_execution_id: string;
       workspace_id: string;
     };
+    SshDeployKeyResponse: {
+      ssh_key_fingerprint: string;
+      ssh_public_key: string;
+      target_id: string;
+      trace_id: string;
+      updated_at_iso?: string | null;
+    };
     StageJiraActionRequest: {
       action_type: "create_issue" | "update_issue" | "add_comment" | "transition_issue";
       fields_payload?: Record<string, unknown>;
@@ -4624,11 +4646,11 @@ export interface components {
       workspace_ids: (string)[];
     };
     UserPassthroughConnectorItemResponse: {
-      auth_mode: "OAUTH2_PASSTHROUGH" | "PERSONAL_ACCESS_TOKEN" | "OIDC_FEDERATION" | "SERVICE_SECRET";
+      auth_mode: "OAUTH2_PASSTHROUGH" | "PERSONAL_ACCESS_TOKEN" | "OIDC_FEDERATION" | "SERVICE_SECRET" | "SSH_DEPLOY_KEY";
       base_url: string;
       connected: boolean;
       connector_id: string;
-      connector_kind: "GITLAB" | "JIRA" | "CONFLUENCE" | "OIDC_SSO" | "S3_OBJECT_STORE" | "SMTP_MAIL";
+      connector_kind: "GITHUB" | "GITLAB" | "JIRA" | "CONFLUENCE" | "OIDC_SSO" | "S3_OBJECT_STORE" | "SMTP_MAIL";
       connector_name: string;
       external_author_login?: string | null;
       secret_status: components["schemas"]["ConnectorSecretStatusResponse"];
@@ -5125,6 +5147,8 @@ export interface components {
       scheme: string;
       service_account_id?: string | null;
       source_nature?: "DOCUMENT_KB" | "WORK_TRACKER" | "SOURCE_CODE" | "RELATIONAL_SCHEMA";
+      ssh_key_fingerprint?: string | null;
+      ssh_public_key?: string | null;
       sync_identity_mode?: "SERVICE_ACCOUNT" | "TEAM_REFERENT_USER";
       sync_mode?: "WEBHOOK_PUSH" | "POLLING_24H";
       sync_status?: "ACTIVE" | "PAUSED_REFERENT_RENEWAL_REQUIRED";
@@ -6763,6 +6787,20 @@ export interface paths {
       };
     };
   };
+  "/api/v1/settings/connectors/{connector_id}/probe": {
+    post: {
+      responses: {
+        200: components["schemas"]["GitProbeResponse"];
+      };
+    };
+  };
+  "/api/v1/settings/connectors/{connector_id}/ssh-key": {
+    post: {
+      responses: {
+        200: components["schemas"]["SshDeployKeyResponse"];
+      };
+    };
+  };
   "/api/v1/settings/connectors/{connector_id}/test-connection": {
     post: {
       responses: {
@@ -7164,6 +7202,20 @@ export interface paths {
       };
     };
   };
+  "/api/v1/workspaces/{workspace_id}/datasources/{datasource_id}/probe": {
+    post: {
+      responses: {
+        200: components["schemas"]["GitProbeResponse"];
+      };
+    };
+  };
+  "/api/v1/workspaces/{workspace_id}/datasources/{datasource_id}/ssh-key": {
+    post: {
+      responses: {
+        200: components["schemas"]["SshDeployKeyResponse"];
+      };
+    };
+  };
   "/api/v1/workspaces/{workspace_id}/datasources/{datasource_id}/sync": {
     post: {
       responses: {
@@ -7550,6 +7602,8 @@ export type GatePolicyRecommendationSchema = components["schemas"]["GatePolicyRe
 export type GenerateAndAttachHelpRequest = components["schemas"]["GenerateAndAttachHelpRequest"];
 export type GenerateAndAttachHelpResponse = components["schemas"]["GenerateAndAttachHelpResponse"];
 export type GeneratedStarlarkMechanismResponse = components["schemas"]["GeneratedStarlarkMechanismResponse"];
+export type GitProbeRequest = components["schemas"]["GitProbeRequest"];
+export type GitProbeResponse = components["schemas"]["GitProbeResponse"];
 export type GlossaryCandidateSchema = components["schemas"]["GlossaryCandidateSchema"];
 export type GovernedMcpInvokeRequest = components["schemas"]["GovernedMcpInvokeRequest"];
 export type GovernedMcpInvokeResponse = components["schemas"]["GovernedMcpInvokeResponse"];
@@ -7783,6 +7837,7 @@ export type SignedApprovalToken = components["schemas"]["SignedApprovalToken"];
 export type SignedApprovalTokenInput = components["schemas"]["SignedApprovalTokenInput"];
 export type SkillItemResponse = components["schemas"]["SkillItemResponse"];
 export type SseEventEnvelopeResponse = components["schemas"]["SseEventEnvelopeResponse"];
+export type SshDeployKeyResponse = components["schemas"]["SshDeployKeyResponse"];
 export type StageJiraActionRequest = components["schemas"]["StageJiraActionRequest"];
 export type StageJiraActionResponse = components["schemas"]["StageJiraActionResponse"];
 export type StagedJiraActionItemSchema = components["schemas"]["StagedJiraActionItemSchema"];

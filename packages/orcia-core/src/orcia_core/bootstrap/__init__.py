@@ -106,6 +106,24 @@ if TYPE_CHECKING:
     from orcia_core.bootstrap._internal.sql_first_user_guard import (
         get_first_platform_admin_from_postgres18 as get_first_platform_admin_from_postgres18,
     )
+    from orcia_core.bootstrap._internal.sql_git_deploy_keys import (
+        GitProbeCredentials as GitProbeCredentials,
+    )
+    from orcia_core.bootstrap._internal.sql_git_deploy_keys import (
+        SshDeployKeyMetadata as SshDeployKeyMetadata,
+    )
+    from orcia_core.bootstrap._internal.sql_git_deploy_keys import (
+        generate_and_store_connector_ssh_key_on_postgres18 as generate_and_store_connector_ssh_key_on_postgres18,  # noqa: E501
+    )
+    from orcia_core.bootstrap._internal.sql_git_deploy_keys import (
+        generate_and_store_datasource_ssh_key_on_postgres18 as generate_and_store_datasource_ssh_key_on_postgres18,  # noqa: E501
+    )
+    from orcia_core.bootstrap._internal.sql_git_deploy_keys import (
+        load_connector_probe_credentials_on_postgres18 as load_connector_probe_credentials_on_postgres18,  # noqa: E501
+    )
+    from orcia_core.bootstrap._internal.sql_git_deploy_keys import (
+        load_datasource_probe_credentials_on_postgres18 as load_datasource_probe_credentials_on_postgres18,  # noqa: E501
+    )
     from orcia_core.bootstrap._internal.sql_iam_accounts import (
         create_iam_account_on_postgres18 as create_iam_account_on_postgres18,
     )

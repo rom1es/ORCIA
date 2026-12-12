@@ -11,7 +11,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 142,
     "installedPacksCount": 2,
-    "alembicMigrationsCount": 64,
+    "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
     "techLeadReportsCount": 336,
@@ -269,7 +269,8 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "20261122_266a_story_26_6a_llm_supports_tools",
     "20261122_267_story_26_7_reflexive_execution_profile",
     "20261125_303_workflow_v2_runs",
-    "20261126_311_declarative_packs_v2"
+    "20261126_311_declarative_packs_v2",
+    "20261212_321_github_connector_ssh_deploy_keys"
   ],
   "architectureDecisions": [
     {
