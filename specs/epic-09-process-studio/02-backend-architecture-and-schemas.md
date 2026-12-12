@@ -97,9 +97,7 @@ class DeterministicControlSpec(BaseModel):
     name: str
     short_label: str
     status: ControlMaturityStatus = ControlMaturityStatus.IN_PLACE
-    runner_plugin_id: str = Field(
-        ..., description="Runner ID in the Pack Registry or Core Sandbox"
-    )
+    runner_plugin_id: str = Field(..., description="Runner ID in the Pack Registry or Core Sandbox")
     verifies_description: str
     on_ko_behavior: str
     max_self_heal_retries: int = Field(default=3, ge=0, le=5)

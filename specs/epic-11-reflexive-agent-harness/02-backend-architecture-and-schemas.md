@@ -34,9 +34,7 @@ class ProcessOrchestrationType(StrEnum):
     NON_DETERMINISTIC = (
         "non_deterministic"  # Dynamic LLM planning (Antigravity style, without DBOS)
     )
-    DETERMINISTIC_DBOS = (
-        "deterministic_dbos"  # Strict durable state machine (DBOS / PostgreSQL)
-    )
+    DETERMINISTIC_DBOS = "deterministic_dbos"  # Strict durable state machine (DBOS / PostgreSQL)
 
 
 class SurgicalPrimitiveName(StrEnum):
