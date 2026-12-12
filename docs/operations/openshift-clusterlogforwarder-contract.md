@@ -1,25 +1,25 @@
-# Contrat d'Intégration Plateforme OpenShift Logging (`OPS-OPENSHIFT-LOGGING-01`)
+# OpenShift Logging Platform Integration Contract (`OPS-OPENSHIFT-LOGGING-01`)
 
-- **Identifiant Contrat** : `OPS-OPENSHIFT-LOGGING-01`
-- **Références Architecture** : `AD-9`, `AD-12`, `AD-19`, `AD-23` (`AD-23.8`), `FR-28`, `NFR-OBS-1`, `NFR-SEC-1`, `NFR-SEC-4`, `Story 7.0c`
-- **Cible Plateforme** : OpenShift Container Platform (`SCC restricted`), OpenShift Logging (`ClusterLogForwarder` `5.9+` / `6.0`), Elasticsearch / OpenSearch d'entreprise, OpenTelemetry Collector / Tempo.
-
----
-
-## 1. Vue d'Ensemble & Principes 12-Factor
-
-Les conteneurs ORCIA (`api`, `worker-orchestration`, `worker-indexing`, `trigger-dispatcher`, `sandbox-runner`, `web`) fonctionnent sous le profil **OpenShift SCC `restricted`** :
-- UID/GID arbitraire non-root attribué dynamiquement par OpenShift (`runAsNonRoot: true`, aucun `runAsUser` ni `fsGroup` figé dans les manifestes).
-- Système de fichiers racine monté en lecture seule (`readOnlyRootFilesystem: true`, `allowPrivilegeEscalation: false`, `capabilities.drop: ["ALL"]`).
-- Aucun fichier de log technique ni état local n'est écrit sur disque : **100 % des journaux** sont émis en **JSON 1 ligne (schéma ECS)** sur `stdout`, avec les seuls répertoires temporaires montés en mémoire `tmpfs` (`emptyDir` sur `/tmp`).
-- Les sondes `livenessProbe` (`GET /api/v1/health`) et `readinessProbe` (`GET /ready`) répondent en `< 100 ms` sans requête SQL lourde et leurs réponses HTTP `< 400` sont filtrées par `HealthProbeLogFilter` pour éviter le bruit d'indexation.
+- **Contract ID**: `OPS-OPENSHIFT-LOGGING-01`
+- **Architecture References**: `AD-9`, `AD-12`, `AD-19`, `AD-23` (`AD-23.8`), `FR-28`, `NFR-OBS-1`, `NFR-SEC-1`, `NFR-SEC-4`, `Story 7.0c`
+- **Target Platform**: OpenShift Container Platform (`SCC restricted`), OpenShift Logging (`ClusterLogForwarder` `5.9+` / `6.0`), enterprise Elasticsearch / OpenSearch, OpenTelemetry Collector / Tempo.
 
 ---
 
-## 2. Les 4 Engagements Contractuels Plateforme (`Story 7.0c` / `AD-23.8`)
+## 1. Overview & 12-Factor Principles
 
-### Engagement 1 — Activation de `structuredTypeKey` sur `ClusterLogForwarder`
-L'équipe Plateforme OpenShift active le parsing JSON natif sur le pipeline `ClusterLogForwarder` (`logging.openshift.io/v1` / `observability.openshift.io/v1`) pour les pods du namespace ORCIA afin de préserver sans ré-encapsulation texte les attributs ECS émis sur `stdout` (`timestamp`, `level`, `logger`, `message`, `service`, `env`, `version`, `trace_id`, `span_id`, `workspace_id`, `run_id`, `step_id`, `ctx`, `exception`).
+ORCIA containers (`api`, `worker-orchestration`, `worker-indexing`, `trigger-dispatcher`, `sandbox-runner`, `web`) run under the **OpenShift SCC `restricted`** profile:
+- Arbitrary non-root UID/GID dynamically assigned by OpenShift (`runAsNonRoot: true`, with no hardcoded `runAsUser` or `fsGroup` in manifests).
+- Read-only root filesystem (`readOnlyRootFilesystem: true`, `allowPrivilegeEscalation: false`, `capabilities.drop: ["ALL"]`).
+- No technical log files or local state are written to disk: **100% of logs** are emitted as **single-line JSON (ECS schema)** to `stdout`, with only temporary directories mounted on in-memory `tmpfs` (`emptyDir` on `/tmp`).
+- The `livenessProbe` (`GET /api/v1/health`) and `readinessProbe` (`GET /ready`) endpoints respond in `< 100 ms` without heavy SQL queries, and HTTP `< 400` probe responses are filtered out by `HealthProbeLogFilter` to avoid indexing noise.
+
+---
+
+## 2. The 4 Platform Contractual Commitments (`Story 7.0c` / `AD-23.8`)
+
+### Commitment 1 — Enabling `structuredTypeKey` on `ClusterLogForwarder`
+The OpenShift Platform team enables native JSON parsing on the `ClusterLogForwarder` pipeline (`logging.openshift.io/v1` / `observability.openshift.io/v1`) for pods in the ORCIA namespace so ECS attributes emitted on `stdout` (`timestamp`, `level`, `logger`, `message`, `service`, `env`, `version`, `trace_id`, `span_id`, `workspace_id`, `run_id`, `step_id`, `ctx`, `exception`) are preserved without plain-text re-wrapping.
 
 ```yaml
 apiVersion: observability.openshift.io/v1
@@ -37,20 +37,20 @@ spec:
         structuredTypeKey: orcia.ecs
 ```
 
-### Engagement 2 — Compte de Service / Clé d'API Lecture Seule Scopée pour `LogSinkQueryPort`
-L'équipe Plateforme provisionne pour ORCIA un compte de service ou une clé d'API Elasticsearch/OpenSearch dédié :
-- **Principe de moindre privilège** : droits **lecture seule** (`read`, `view_index_metadata`) strictement restreints au motif d'index du namespace ORCIA (`ORCIA_LOG_SINK_INDEX`, ex. `app-orcia-*`), sans aucun droit d'écriture, de suppression ni d'administration de cluster.
-- **Transport sécurisé** : le jeton/clé est injecté hors Git via `Secret` OpenShift (`orcia-runtime-secrets-template` / ExternalSecrets) et résolu par `SecretProviderPort` (`SecretRef`) dans `LogSinkQueryPort`.
+### Commitment 2 — Scoped Read-Only Service Account / API Key for `LogSinkQueryPort`
+The Platform team provisions a dedicated Elasticsearch/OpenSearch service account or API key for ORCIA:
+- **Least-privilege principle**: **read-only** permissions (`read`, `view_index_metadata`) strictly scoped to the ORCIA namespace index pattern (`ORCIA_LOG_SINK_INDEX`, e.g. `app-orcia-*`), with no write, delete, or cluster administration permissions.
+- **Secure transport**: the token/key is injected outside Git via an OpenShift `Secret` (`orcia-runtime-secrets-template` / ExternalSecrets) and resolved through `SecretProviderPort` (`SecretRef`) in `LogSinkQueryPort`.
 
-### Engagement 3 — Politique `NetworkPolicy` d'Egress Contrôlée
-La `NetworkPolicy` du namespace ORCIA (`infra/k8s/base/networkpolicy-sandbox-runner.yaml` et `infra/k8s/base/networkpolicy-runtime-egress.yaml`) applique une séparation stricte :
-1. **`orcia-sandbox-runner-isolation`** : `egress: []` (aucune sortie réseau autorisée depuis `sandbox-runner`, zéro Podman-in-Pod / conteneur imbriqué, ingress limité à `api` et `worker-orchestration` sur le port TCP `8096`).
-2. **`orcia-runtime-controlled-egress`** : autorise explicitement les flux sortants de `api` et des workers vers :
-   - Elasticsearch / OpenSearch d'entreprise (`TCP 9200`) pour `LogSinkQueryPort`,
-   - Le collecteur OpenTelemetry / Tempo d'entreprise (`TCP 4317` gRPC / `TCP 4318` HTTP OTLP) pour les traces distribuées (`OTEL_EXPORTER_OTLP_ENDPOINT`),
-   - Le data plane interne (PostgreSQL 18 `5432`, Redis `6379`, SeaweedFS `9000`, `sandbox-runner` `8096`, DNS `53`).
+### Commitment 3 — Controlled Egress `NetworkPolicy`
+The ORCIA namespace `NetworkPolicy` (`infra/k8s/base/networkpolicy-sandbox-runner.yaml` and `infra/k8s/base/networkpolicy-runtime-egress.yaml`) enforces strict isolation:
+1. **`orcia-sandbox-runner-isolation`**: `egress: []` (no outbound network traffic allowed from `sandbox-runner`, zero Podman-in-Pod / nested containers, ingress restricted to `api` and `worker-orchestration` on TCP port `8096`).
+2. **`orcia-runtime-controlled-egress`**: explicitly allows outbound traffic from `api` and workers to:
+   - Enterprise Elasticsearch / OpenSearch (`TCP 9200`) for `LogSinkQueryPort`,
+   - Enterprise OpenTelemetry Collector / Tempo (`TCP 4317` gRPC / `TCP 4318` HTTP OTLP) for distributed traces (`OTEL_EXPORTER_OTLP_ENDPOINT`),
+   - The internal data plane (PostgreSQL 18 `5432`, Redis `6379`, SeaweedFS `9000`, `sandbox-runner` `8096`, DNS `53`).
 
-### Engagement 4 — Masquage Préalable Obligatoire des Secrets avant Émission (`NFR-SEC-4`)
-Comme les journaux `stdout` transitent par le réseau de la plateforme vers le puits centralisé :
-- Aucun secret en clair ne doit quitter le pod : le pipeline `structlog` (`mask_secrets_processor`, `scrub_sensitive_text`, `scrub_sensitive_dict`) masque systématiquement avant écriture sur `stdout` les en-têtes `Authorization: Bearer ...` / `Basic ...`, JWT (`eyJ...`), clés d'API (`sk-...`), PAT (`ghp_...`, `pat_...`), `SecretRef(...)`, `ORCIA_BOOTSTRAP_TOKEN`, champs sensibles (`password`, `secret`, `token`, `api_key`, etc.), exceptions et valeurs enregistrées via `register_sensitive_secret_value()`.
-- Les variables sensibles de déploiement ne figurent jamais en clair dans `infra/k8s/base/configmap.yaml` ni dans `secret-template.yaml`.
+### Commitment 4 — Mandatory Pre-Emission Secret Masking (`NFR-SEC-4`)
+Because `stdout` logs traverse the platform network toward the centralized log sink:
+- No plaintext secret may ever leave the pod: the `structlog` pipeline (`mask_secrets_processor`, `scrub_sensitive_text`, `scrub_sensitive_dict`) systematically masks `Authorization: Bearer ...` / `Basic ...` headers, JWTs (`eyJ...`), API keys (`sk-...`), PATs (`ghp_...`, `pat_...`), `SecretRef(...)`, `ORCIA_BOOTSTRAP_TOKEN`, sensitive fields (`password`, `secret`, `token`, `api_key`, etc.), exceptions, and values registered via `register_sensitive_secret_value()` before writing to `stdout`.
+- Sensitive deployment variables never appear in plaintext in `infra/k8s/base/configmap.yaml` or `secret-template.yaml`.
