@@ -14,6 +14,7 @@ from orcia_core.orchestration.ai_models_errors import (
     ModelDiscoveryNetworkError,
     UnsafeLlmEndpointUrlError,
 )
+from orcia_core.orchestration.ai_models_records import LlmProtocolMode
 
 
 @pytest.mark.asyncio
@@ -209,13 +210,115 @@ async def test_discover_gemini_native_success_with_pagination_and_usage_hints() 
 
 
 @pytest.mark.asyncio
-async def test_discover_ssrf_guard_blocks_cloud_metadata() -> None:
+@pytest.mark.parametrize(
+    ("endpoint_uri", "expected_path"),
+    [
+        ("https://generativelanguage.googleapis.com", "/v1beta/models"),
+        ("https://generativelanguage.googleapis.com/", "/v1beta/models"),
+        ("https://generativelanguage.googleapis.com/v1beta", "/v1beta/models"),
+        ("https://generativelanguage.googleapis.com/v1", "/v1/models"),
+        ("https://generativelanguage.googleapis.com/v1/models", "/v1/models"),
+        ("https://generativelanguage.googleapis.com/v1/models/gemini-2.5-flash", "/v1/models"),
+    ],
+)
+async def test_discover_gemini_native_endpoint_url_variants(
+    endpoint_uri: str, expected_path: str
+) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == expected_path
+        assert "/v1/v1beta" not in str(request.url)
+        assert request.headers.get("x-goog-api-key") == "gemini-api-key-test"
+        return httpx.Response(
+            200,
+            json={
+                "models": [
+                    {
+                        "name": "models/gemini-2.5-flash",
+                        "displayName": "Gemini 2.5 Flash",
+                        "supportedGenerationMethods": ["generateContent"],
+                    }
+                ]
+            },
+        )
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        models = await discover_models_from_provider(
+            http_client=client,
+            endpoint_uri=endpoint_uri,
+            protocol_mode="gemini_native",
+            provider_slug="google",
+            api_key="gemini-api-key-test",  # pragma: allowlist secret
+        )
+
+    assert [m.id for m in models] == ["gemini-2.5-flash"]
+    assert models[0].usage_hint == "chat"
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("endpoint_uri", "expected_path", "expect_gemini_native"),
+    [
+        ("https://generativelanguage.googleapis.com/v1", "/v1/models", True),
+        (
+            "https://generativelanguage.googleapis.com/v1beta/openai",
+            "/v1beta/openai/v1/models",
+            False,
+        ),
+        ("https://generativelanguage.googleapis.com/v1/openai", "/v1/openai/v1/models", False),
+    ],
+)
+async def test_discover_gemini_native_fallback_and_openai_preservation(
+    endpoint_uri: str, expected_path: str, expect_gemini_native: bool
+) -> None:
+    def handler(request: httpx.Request) -> httpx.Response:
+        assert request.url.path == expected_path
+        if expect_gemini_native:
+            assert request.headers.get("x-goog-api-key") == "test-key"
+            assert request.headers.get("Authorization") is None
+            return httpx.Response(
+                200,
+                json={
+                    "models": [
+                        {
+                            "name": "models/gemini-2.5-pro",
+                            "supportedGenerationMethods": ["generateContent"],
+                        }
+                    ]
+                },
+            )
+        assert request.headers.get("Authorization") == "Bearer test-key"
+        assert request.headers.get("x-goog-api-key") is None
+        return httpx.Response(200, json={"data": [{"id": "gemini-2.5-pro"}]})
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handler)) as client:
+        models = await discover_models_from_provider(
+            http_client=client,
+            endpoint_uri=endpoint_uri,
+            protocol_mode="openai_compatible",
+            provider_slug=None,
+            api_key="test-key",  # pragma: allowlist secret
+        )
+
+    assert [m.id for m in models] == ["gemini-2.5-pro"]
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("endpoint_uri", "protocol_mode"),
+    [
+        ("http://169.254.169.254/latest/meta-data", "openai_compatible"),
+        ("http://169.254.169.254/v1", "gemini_native"),
+    ],
+)
+async def test_discover_ssrf_guard_blocks_cloud_metadata(
+    endpoint_uri: str, protocol_mode: LlmProtocolMode
+) -> None:
     async with httpx.AsyncClient() as client:
         with pytest.raises(UnsafeLlmEndpointUrlError) as exc_info:
             await discover_models_from_provider(
                 http_client=client,
-                endpoint_uri="http://169.254.169.254/latest/meta-data",
-                protocol_mode="openai_compatible",
+                endpoint_uri=endpoint_uri,
+                protocol_mode=protocol_mode,
             )
         assert exc_info.value.http_status == 422
         assert exc_info.value.error_code == "ERR_UNSAFE_LLM_ENDPOINT_URL"
@@ -346,6 +449,17 @@ async def test_discover_ssrf_guard_blocks_cloud_metadata() -> None:
             "ERR_MODEL_DISCOVERY_NOT_SUPPORTED",
         ),
         (
+            "https://generativelanguage.googleapis.com/v1",
+            "gemini_native",
+            None,
+            None,
+            404,
+            None,
+            ModelDiscoveryEndpointNotFoundError,
+            404,
+            "ERR_MODEL_DISCOVERY_NOT_SUPPORTED",
+        ),
+        (
             "https://generativelanguage.googleapis.com",
             "gemini_native",
             None,
@@ -412,6 +526,7 @@ async def test_discover_ssrf_guard_blocks_cloud_metadata() -> None:
         "gemini_read_timeout",
         "gemini_connect_error",
         "gemini_404",
+        "gemini_v1_404",
         "gemini_500",
         "anthropic_read_timeout",
         "anthropic_connect_error",
@@ -421,7 +536,7 @@ async def test_discover_ssrf_guard_blocks_cloud_metadata() -> None:
 )
 async def test_discover_provider_error_mapping(
     endpoint_uri: str,
-    protocol_mode: str,
+    protocol_mode: LlmProtocolMode,
     provider_slug: str | None,
     api_key: str | None,
     status_code: int | None,

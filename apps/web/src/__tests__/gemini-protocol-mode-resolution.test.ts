@@ -1,23 +1,54 @@
 import { describe, expect, it } from "vitest";
-import { resolveEffectiveLlmProtocolMode } from "../routes/settingsAiModelsPresets";
+import {
+  detectGoogleGeminiProtocolMode,
+  resolveEffectiveLlmProtocolMode,
+} from "../routes/settingsAiModelsPresets";
 
 describe("resolveEffectiveLlmProtocolMode", () => {
-  it("resolves Gemini Mode B (/v1beta) to gemini_native", () => {
+  it("resolves Gemini Mode B (/v1beta, /v1, and bare host) to gemini_native", () => {
     expect(
       resolveEffectiveLlmProtocolMode(
         "Google Gemini",
         "https://generativelanguage.googleapis.com/v1beta",
       ),
     ).toBe("gemini_native");
+    expect(
+      resolveEffectiveLlmProtocolMode(
+        "Google Gemini",
+        "https://generativelanguage.googleapis.com/v1",
+      ),
+    ).toBe("gemini_native");
+    expect(
+      resolveEffectiveLlmProtocolMode(
+        "Google Gemini",
+        "https://generativelanguage.googleapis.com",
+      ),
+    ).toBe("gemini_native");
+    expect(
+      detectGoogleGeminiProtocolMode(
+        "https://generativelanguage.googleapis.com/v1",
+      ),
+    ).toBe("native");
   });
 
-  it("resolves Gemini Mode A (/v1beta/openai) to openai_compatible", () => {
+  it("resolves Gemini Mode A (/v1beta/openai and /v1/openai) to openai_compatible", () => {
     expect(
       resolveEffectiveLlmProtocolMode(
         "Google Gemini",
         "https://generativelanguage.googleapis.com/v1beta/openai",
       ),
     ).toBe("openai_compatible");
+    expect(
+      resolveEffectiveLlmProtocolMode(
+        "Google Gemini",
+        "https://generativelanguage.googleapis.com/v1/openai",
+      ),
+    ).toBe("openai_compatible");
+    expect(
+      detectGoogleGeminiProtocolMode(
+        "https://generativelanguage.googleapis.com/v1/openai",
+      ),
+    ).toBe("openai");
   });
 
   it("resolves Anthropic family or endpoint to anthropic_messages", () => {

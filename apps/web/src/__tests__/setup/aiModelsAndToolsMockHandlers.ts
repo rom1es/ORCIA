@@ -71,7 +71,9 @@ export function handleAiModelsAndToolsRoute(params: {
     const provider = String(body.provider_slug ?? "Anthropic");
     const model = String(body.model_name ?? "");
     const uri = String(body.endpoint_uri ?? "");
-    const isGeminiNative = uri.includes("/v1beta") && !uri.includes("/openai");
+    const isGeminiNative =
+      (uri.includes("generativelanguage.googleapis.com") || uri.includes("/v1beta")) &&
+      !uri.includes("/openai");
     const modeLabel = isGeminiNative ? " - Mode B" : "";
     return buildOpenApiMockResponse("POST /api/v1/bootstrap/welcome-setup/llm-test", {
       ok: true,

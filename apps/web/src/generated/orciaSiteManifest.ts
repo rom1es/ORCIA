@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-11",
+  "lastSyncedDate": "2026-12-12",
   "stats": {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 142,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 331,
+    "techLeadReportsCount": 332,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -564,6 +564,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-12",
+      "phaseOrStory": "7",
+      "reportFile": "2026-12-12-story-7-gemini-v1-endpoint-tech-lead-report.md",
+      "domain": "AI Models Hub — Gemini /v1 Endpoint Support (bugfix)",
+      "summary": "Support Gemini /v1 endpoint across model discovery, 1024-dim embeddings, connection probes, and AI Models Hub Mode B toggle state without /v1/v1beta duplication."
+    },
     {
       "date": "2026-12-11",
       "phaseOrStory": "AD17-07",

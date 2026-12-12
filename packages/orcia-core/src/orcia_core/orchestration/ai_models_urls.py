@@ -24,7 +24,7 @@ def is_anthropic_provider(
 def is_gemini_native_provider(
     endpoint_uri: str, provider: str | None = "", provider_slug: str | None = ""
 ) -> bool:
-    """Return True when targeting Google Gemini Native API (`/v1beta`), False for OpenAI Mode A."""
+    """Return True for Google Gemini Native (`/v1` or `/v1beta`), False for OpenAI Mode A."""
     u = (endpoint_uri or "").strip().lower().rstrip("/")
     p = ((provider_slug or provider) or "").strip().lower()
     if "/openai" in u or u.endswith("/chat/completions"):
@@ -79,6 +79,25 @@ def build_gemini_interactions_url(endpoint_uri: str) -> str:
     return f"{base}/interactions"
 
 
+def normalize_gemini_native_base_url(endpoint_uri: str) -> str:
+    """Append `/v1beta` only when path is empty, preserving `/v1`, `/v1beta`, and `/v1alpha`."""
+    base = endpoint_uri.strip().rstrip("/")
+    parsed = urlparse(base)
+    if not parsed.path or parsed.path == "/":
+        return f"{base}/v1beta"
+    return base
+
+
+def build_gemini_native_models_url(endpoint_uri: str) -> str:
+    """Construct Google Gemini Native model discovery URL (`.../models`)."""
+    base = normalize_gemini_native_base_url(endpoint_uri)
+    if "/models/" in base:
+        return f"{base.split('/models/', 1)[0].rstrip('/')}/models"
+    if base.endswith("/models"):
+        return base
+    return f"{base}/models"
+
+
 def build_gemini_native_chat_url(
     endpoint_uri: str,
     model_name: str,
@@ -99,9 +118,7 @@ def build_gemini_native_chat_url(
     if ":generateContent" in base or ":streamGenerateContent" in base:
         prefix = base.split(":generateContent")[0].split(":streamGenerateContent")[0]
         return f"{prefix}:{action}"
-    parsed = urlparse(base)
-    if not parsed.path or parsed.path == "/":
-        base = f"{base}/v1beta"
+    base = normalize_gemini_native_base_url(base)
     if base.endswith(f"/models/{model_id}"):
         return f"{base}:{action}"
     return (

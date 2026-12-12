@@ -14,6 +14,7 @@ from orcia_core.orchestration.ai_models_discovery_dialects import (
     discover_openai_compatible,
 )
 from orcia_core.orchestration.ai_models_records import LlmProtocolMode
+from orcia_core.orchestration.ai_models_urls import is_gemini_native_provider
 
 DEFAULT_DISCOVERY_TIMEOUT_SECONDS = 5.0
 
@@ -32,16 +33,18 @@ async def discover_models_from_provider(
     cleaned_uri = endpoint_uri.strip().rstrip("/")
     validate_safe_llm_endpoint_url(cleaned_uri, instance=instance)
 
-    if protocol_mode == "gemini_native":
-        return await discover_gemini_native(
+    if protocol_mode == "anthropic_messages":
+        return await discover_anthropic_messages(
             http_client=http_client,
             base_url=cleaned_uri,
             api_key=api_key,
             timeout_seconds=timeout_seconds,
             instance=instance,
         )
-    if protocol_mode == "anthropic_messages":
-        return await discover_anthropic_messages(
+    if protocol_mode == "gemini_native" or is_gemini_native_provider(
+        cleaned_uri, provider_slug=provider_slug
+    ):
+        return await discover_gemini_native(
             http_client=http_client,
             base_url=cleaned_uri,
             api_key=api_key,
