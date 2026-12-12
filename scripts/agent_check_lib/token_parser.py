@@ -16,12 +16,22 @@ from scripts.agent_check_lib.token_kpi import (
     PARENT_SENDER_RE as PARENT_SENDER_RE,
 )
 from scripts.agent_check_lib.token_kpi import (
+    READ_TOOLS as READ_TOOLS,
+)
+from scripts.agent_check_lib.token_kpi import (
+    WRITE_TOOLS as WRITE_TOOLS,
+)
+from scripts.agent_check_lib.token_kpi import (
+    coerce_line_int,
     extract_parent_from_text,
     extract_send_message_recipient,
     first_val,
+    is_docs_path,
+    is_test_path,
     normalize_conv_ids,
     record_non_llm_kpi_signals,
     record_step_index_transition,
+    unwrap_json_str,
 )
 
 TEST_CMD_RE = re.compile(
@@ -43,16 +53,6 @@ KV_CLIFF_FRESH_MIN = 50_000
 KV_CLIFF_MAX_HIT_RATE = 0.20
 SHELL_AND_CHAIN_RE = re.compile(r"\s&&\s")
 RAW_GREP_RG_RE = re.compile(r"(?:^|[;&]\s*)(?:(?:e|f)?grep\b|rg\b)")
-WRITE_TOOLS = frozenset(
-    (
-        "write_file",
-        "edit_file",
-        "replace_file_content",
-        "multi_replace_file_content",
-        "write_to_file",
-    )
-)
-READ_TOOLS = frozenset({"read_file", "view_file"})
 ACT_ORDER = (
     "run_test_or_check",
     "poll_task",
@@ -82,8 +82,10 @@ class ConversationStats:
     output_tokens: int = 0
     total_read_file_calls: int = 0
     duplicate_read_file_calls: int = 0
+    post_edit_reread_count: int = 0
     generated_full_read_count: int = 0
     r_read_02_full_read_count: int = 0
+    read_paths: set[str] = field(default_factory=set)
     kv_cache_cliff_count: int = 0
     shell_and_chain_count: int = 0
     raw_grep_or_rg_count: int = 0
@@ -136,21 +138,6 @@ def _extract_parent_from_head(path: Path) -> str | None:
             if parent:
                 return parent
     return None
-
-
-def _is_test_path(path_str: str) -> bool:
-    norm = path_str.replace("\\", "/")
-    return any(x in f"/{norm}" for x in ("/tests/", "/__tests__/", ".test.", ".spec.")) or (
-        Path(norm).name.startswith("test_")
-    )
-
-
-def _is_docs_path(path_str: str) -> bool:
-    norm = path_str.replace("\\", "/")
-    return any(x in f"/{norm}" for x in ("/docs/", "/.agents/")) or Path(norm).name in {
-        "AGENTS.md",
-        "CLAUDE.md",
-    }
 
 
 def extract_tokens(record: dict[str, Any]) -> tuple[int, int, int]:
@@ -210,14 +197,10 @@ def extract_tool_calls(record: dict[str, Any]) -> list[tuple[str, dict[str, Any]
 
 
 def _read_path_and_range(args: dict[str, Any]) -> tuple[str, int | None, int | None]:
-    path_val = str(first_val(args, "Path", "path", "file_path", "TargetFile") or "").strip()
-    start = first_val(args, "StartLine", "start_line")
-    end = first_val(args, "EndLine", "end_line")
-    return (
-        path_val,
-        int(start) if isinstance(start, int) else None,
-        int(end) if isinstance(end, int) else None,
-    )
+    path_val = unwrap_json_str(first_val(args, "Path", "path", "file_path", "TargetFile"))
+    start = coerce_line_int(first_val(args, "StartLine", "start_line"))
+    end = coerce_line_int(first_val(args, "EndLine", "end_line"))
+    return path_val, start, end
 
 
 def _is_dup_read(
@@ -242,9 +225,9 @@ def _classify_call(name: str, args: dict[str, Any]) -> str:
     if low in READ_TOOLS or low in WRITE_TOOLS:
         path_val, _, _ = _read_path_and_range(args)
         prefix = "read" if low in READ_TOOLS else "write"
-        if _is_test_path(path_val):
+        if is_test_path(path_val):
             return f"{prefix}_test"
-        return f"{prefix}_docs" if _is_docs_path(path_val) else f"{prefix}_src"
+        return f"{prefix}_docs" if is_docs_path(path_val) else f"{prefix}_src"
     if low in {"run_command", "bash", "shell"}:
         cmd = str(first_val(args, "CommandLine", "command") or "")
         return "run_test_or_check" if TEST_CMD_RE.search(cmd) else "shell_explore"
@@ -265,6 +248,7 @@ def analyze_transcript(jsonl_path: Path) -> ConversationStats:
     cid = _conv_id_from_path(jsonl_path)
     stats = ConversationStats(conv_id=cid)
     seen: dict[str, list[tuple[int | None, int | None]]] = defaultdict(list)
+    mutated_paths: set[str] = set()
     last_turn_ts: datetime | None = None
     last_step_index: int | None = None
 
@@ -319,12 +303,22 @@ def analyze_transcript(jsonl_path: Path) -> ConversationStats:
                     stats.shell_and_chain_count += 1
                 if RAW_GREP_RG_RE.search(cmd):
                     stats.raw_grep_or_rg_count += 1
+            if low_name in WRITE_TOOLS:
+                wp, _, _ = _read_path_and_range(args)
+                if wp:
+                    norm_wp = wp.replace("\\", "/")
+                    seen.pop(norm_wp, None)
+                    mutated_paths.add(norm_wp)
             if low_name in READ_TOOLS:
                 p, s, e = _read_path_and_range(args)
                 if p:
                     norm_p = p.replace("\\", "/")
                     stats.total_read_file_calls += 1
-                    stats.duplicate_read_file_calls += int(_is_dup_read(seen, norm_p, s, e))
+                    stats.read_paths.add(norm_p)
+                    if _is_dup_read(seen, norm_p, s, e):
+                        stats.duplicate_read_file_calls += 1
+                    elif norm_p in mutated_paths:
+                        stats.post_edit_reread_count += 1
                     seen[norm_p].append((s, e))
                     is_full = s is None and e is None
                     if is_full and GEN_PATH_RE.search(norm_p):

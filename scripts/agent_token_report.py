@@ -29,6 +29,7 @@ from scripts.agent_check_lib.model_catalog import (  # noqa: E402
     load_model_catalog_entries,
 )
 from scripts.agent_check_lib.token_kpi import (  # noqa: E402
+    compute_cross_conversation_rereads,
     count_reused_worker_sessions,
     normalize_conv_ids,
 )
@@ -126,6 +127,7 @@ def aggregate_reports(
     turns = sum(s.turns for s in stats_list)
     reads = sum(s.total_read_file_calls for s in stats_list)
     dupes = sum(s.duplicate_read_file_calls for s in stats_list)
+    cross_rereads, cross_reread_files = compute_cross_conversation_rereads(stats_list)
     subagents = sum(1 for s in stats_list if s.parent_conv_id is not None)
     all_acts = sorted({act for s in stats_list for act in s.activity_turns})
     all_models = sorted({m for s in stats_list for m in s.model_turns})
@@ -208,6 +210,9 @@ def aggregate_reports(
         "total_read_file_calls": reads,
         "duplicate_read_file_calls": dupes,
         "duplicate_read_rate": round(dupes / reads, 4) if reads else 0.0,
+        "post_edit_reread_count": sum(s.post_edit_reread_count for s in stats_list),
+        "cross_conversation_reread_count": cross_rereads,
+        "cross_conversation_reread_files": cross_reread_files,
         "generated_full_read_count": sum(s.generated_full_read_count for s in stats_list),
         "r_read_02_full_read_count": sum(s.r_read_02_full_read_count for s in stats_list),
         "kv_cache_cliff_count": sum(s.kv_cache_cliff_count for s in stats_list),
@@ -257,6 +262,9 @@ def format_markdown(r: dict[str, Any]) -> str:
         f"- Output: `{r['output_tokens']:,}`",
         f"- Weighted Cost: `{total_units:,.2f}` units (deep/pro share `{deep_pct:.1f}%`)",
         f"- Read Discipline: Duplicate `read_file` `{rate}` (`{dupes}`), "
+        f"post-edit re-reads `{r.get('post_edit_reread_count', 0)}`, "
+        f"cross-conv re-reads `{r.get('cross_conversation_reread_count', 0)}` "
+        f"(`{r.get('cross_conversation_reread_files', 0)}` files), "
         f"`generated/` full reads `{r['generated_full_read_count']}`, "
         f"`R-READ-02` full reads `{r['r_read_02_full_read_count']}`",
         f"- Session Hygiene: KV-Cache cliffs `{r.get('kv_cache_cliff_count', 0)}`, "

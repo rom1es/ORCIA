@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -17,6 +18,117 @@ _PATH_EXT_RE = re.compile(r"\.[A-Za-z][A-Za-z0-9]{0,9}$")
 _ROOT_FILENAMES: frozenset[str] = frozenset(
     {"AGENTS.md", "GEMINI.md", "README.md", "pyproject.toml", "package.json"}
 )
+TS_EXPORT_RE = re.compile(
+    r"^\s*export\s+(?:default\s+)?(?:async\s+)?"
+    r"(?:function|const|class|interface|type|enum)\s+([A-Za-z0-9_]+)"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class SymbolSlice:
+    """Compact symbol and 1-based line-range entry for scout pack manifests."""
+
+    path: str
+    start: int
+    end: int
+    symbol: str
+
+
+def extract_py_symbol_slices(
+    path: Path, rel_path: str, *, limit: int = 18
+) -> tuple[int, list[SymbolSlice]]:
+    """Extract top-level Python classes, direct methods, and functions with exact line ranges."""
+    text = path.read_text(encoding="utf-8", errors="replace")
+    line_count = len(text.splitlines())
+    try:
+        tree = ast.parse(text, filename=str(path))
+    except SyntaxError:
+        return line_count, [SymbolSlice(rel_path, 1, max(1, line_count), "<syntax-error>")]
+    slices: list[SymbolSlice] = []
+    for node in tree.body:
+        if len(slices) >= limit:
+            break
+        if isinstance(node, ast.ClassDef):
+            end = node.end_lineno or node.lineno
+            slices.append(SymbolSlice(rel_path, node.lineno, end, f"class {node.name}"))
+            for child in node.body:
+                if len(slices) >= limit:
+                    break
+                if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)) and not (
+                    child.name.startswith("__") and child.name.endswith("__")
+                ):
+                    c_end = child.end_lineno or child.lineno
+                    slices.append(
+                        SymbolSlice(rel_path, child.lineno, c_end, f"{node.name}.{child.name}")
+                    )
+        elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            if node.name.startswith("__") and node.name.endswith("__"):
+                continue
+            end = node.end_lineno or node.lineno
+            prefix = "async def" if isinstance(node, ast.AsyncFunctionDef) else "def"
+            slices.append(SymbolSlice(rel_path, node.lineno, end, f"{prefix} {node.name}"))
+    return line_count, slices
+
+
+def _find_ts_symbol_end(lines: list[str], start_line: int, max_line: int) -> int:
+    brace_depth = 0
+    paren_depth = 0
+    saw_brace = False
+    saw_paren = False
+    for lineno in range(start_line, max_line + 1):
+        line = lines[lineno - 1]
+        for ch in line:
+            if ch == "{":
+                brace_depth += 1
+                saw_brace = True
+            elif ch == "}":
+                brace_depth = max(0, brace_depth - 1)
+            elif ch == "(":
+                paren_depth += 1
+                saw_paren = True
+            elif ch == ")":
+                paren_depth = max(0, paren_depth - 1)
+        if saw_brace and brace_depth == 0:
+            return lineno
+        if not saw_brace and saw_paren and paren_depth == 0:
+            return lineno
+        if not saw_brace and not saw_paren and line.strip().endswith(";"):
+            return lineno
+    return start_line
+
+
+def extract_ts_symbol_slices(
+    path: Path, rel_path: str, *, limit: int = 18
+) -> tuple[int, list[SymbolSlice]]:
+    """Extract top-level TypeScript/TSX exports with brace/paren-balanced line ranges."""
+    lines = path.read_text(encoding="utf-8", errors="replace").splitlines()
+    hits: list[tuple[int, str]] = []
+    for idx, line in enumerate(lines, start=1):
+        match = TS_EXPORT_RE.match(line)
+        if match:
+            hits.append((idx, match.group(1)))
+            if len(hits) >= limit:
+                break
+    slices: list[SymbolSlice] = []
+    total = len(lines)
+    for idx, (start_line, name) in enumerate(hits):
+        max_line = hits[idx + 1][0] - 1 if idx + 1 < len(hits) else total
+        end_line = min(max_line, max(start_line, _find_ts_symbol_end(lines, start_line, max_line)))
+        slices.append(SymbolSlice(rel_path, start_line, end_line, f"export {name}"))
+    return total, slices
+
+
+def format_symbol_manifest_table(slices: list[SymbolSlice]) -> list[str]:
+    """Format extracted symbol slices into a compact Markdown `path:start-end` manifest table."""
+    if not slices:
+        return []
+    return [
+        "",
+        "### Symbol & Line-Range Manifest",
+        "| Slice (`path:start-end`) | Symbol |",
+        "| :--- | :--- |",
+        *(f"| `{s.path}:{s.start}-{s.end}` | `{s.symbol}` |" for s in slices),
+    ]
 
 
 class ScoutStoryError(ValueError):

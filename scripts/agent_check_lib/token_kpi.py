@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import re
+from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
 from typing import Any, Protocol
@@ -10,6 +12,16 @@ from typing import Any, Protocol
 PARENT_SENDER_RE = re.compile(r"\bsender=([0-9a-fA-F-]{8,})(?=\s|$)")
 CREATED_SUBAGENT_RE = re.compile(r'"conversationId"\s*:\s*"([^"]+)"')
 REUSED_TURN_GAP_SECONDS = 300.0
+WRITE_TOOLS = frozenset(
+    {
+        "write_file",
+        "edit_file",
+        "replace_file_content",
+        "multi_replace_file_content",
+        "write_to_file",
+    }
+)
+READ_TOOLS = frozenset({"read_file", "view_file"})
 
 
 class KpiStatsLike(Protocol):
@@ -22,6 +34,63 @@ class KpiStatsLike(Protocol):
     has_reused_turn_gap: bool
     step_index_inversions: int
     subagent_invocations: dict[str, int]
+    read_paths: set[str]
+
+
+def unwrap_json_str(raw: Any) -> str:
+    """Unwrap JSON-quoted string values (e.g. `'"/abs/path.py"'` -> `/abs/path.py`)."""
+    if raw is None:
+        return ""
+    text = str(raw).strip()
+    if len(text) >= 2 and text[0] == '"' and text[-1] == '"':
+        try:
+            decoded = json.loads(text)
+            if isinstance(decoded, str):
+                return decoded.strip()
+        except json.JSONDecodeError:
+            return text[1:-1].strip()
+    return text
+
+
+def coerce_line_int(raw: Any) -> int | None:
+    """Coerce int or stringified integer line bounds (`"150"` -> `150`), rejecting bools."""
+    if raw is None or isinstance(raw, bool):
+        return None
+    if isinstance(raw, int):
+        return raw
+    if isinstance(raw, str):
+        text = unwrap_json_str(raw)
+        if text and (text.isdigit() or (len(text) > 1 and text[0] in "+-" and text[1:].isdigit())):
+            return int(text)
+    return None
+
+
+def compute_cross_conversation_rereads(stats_list: Sequence[KpiStatsLike]) -> tuple[int, int]:
+    """Return `(cross_conversation_reread_count, affected_file_count)` across conversations."""
+    convs_by_path: dict[str, set[str]] = defaultdict(set)
+    for stats in stats_list:
+        for path in stats.read_paths:
+            convs_by_path[path].add(stats.conv_id)
+    affected_files = sum(1 for convs in convs_by_path.values() if len(convs) > 1)
+    reread_count = sum(len(convs) - 1 for convs in convs_by_path.values() if len(convs) > 1)
+    return reread_count, affected_files
+
+
+def is_test_path(path_str: str) -> bool:
+    """Return True when `path_str` refers to a test module or directory."""
+    norm = path_str.replace("\\", "/")
+    return any(x in f"/{norm}" for x in ("/tests/", "/__tests__/", ".test.", ".spec.")) or (
+        norm.rsplit("/", 1)[-1].startswith("test_")
+    )
+
+
+def is_docs_path(path_str: str) -> bool:
+    """Return True when `path_str` refers to documentation or agent instruction files."""
+    norm = path_str.replace("\\", "/")
+    return any(x in f"/{norm}" for x in ("/docs/", "/.agents/")) or norm.rsplit("/", 1)[-1] in {
+        "AGENTS.md",
+        "CLAUDE.md",
+    }
 
 
 def first_val(mapping: Mapping[str, Any], *keys: str) -> Any:
