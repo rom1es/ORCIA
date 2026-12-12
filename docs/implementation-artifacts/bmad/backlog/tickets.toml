@@ -109,3 +109,16 @@ references = ["spine — docs/architecture/ARCHITECTURE-SPINE.md", "capabilities
 notes = ["Create §1-§2 TLR before code edits per R-CORE-11; run .venv/bin/python scripts/export_openapi.py after modifying AiModelPatchRequest."]
 refine = false
 plan_checkpoint = true
+
+[[entry]]
+id = 10
+type = "story"
+title = "Hybrid Agentic Simplifications, Always-On Tooling & 400L Alignment"
+description = "Expose scripts/scout_pack.py and scripts/agent_check.py close-story concisely in AGENTS.md (keeping <= 4,096 B if clean, else raising max_agents_bytes to 5120 in eng-guardrails.toml and guardrails_config.py while keeping always-on <= 20,480 B), set DEBUG_PRINT_LIMIT=1000 directly in apps/web/package.json (and vitest.config.ts) instead of BMAD prose rules, align test_story_26_4a's <= 300 L AST check with R-CORE-11 (<= 400 L), make the Hybrid profile (native Plan-Execute + scout_pack.py + gate + stage-diff + 1 quick flash review lens + close-story) the default for single-lot stories (<= 12 files) while reserving bmad-dev-worker for multi-lot waves and thorough (3 lenses) strictly for Tier-1 / security / epic closure, and deduplicate repeated persistent_facts and lens blocks across _bmad/custom/{rules,bmad-build,bmad-build-auto,bmad-code-review}.toml."
+verify = "check_agent_rules.py, lint_agent_governance.py, _bmad/scripts/resolve_customization.py --check (all customized skills), targeted tooling unit tests (tests/unit/tooling/ + test_story_26_4a), and agent_check.py static all exit 0; total diff <= 15 files with zero runtime changes under apps/ or packages/."
+invariants = ["R-CORE-01", "R-CORE-11", "R-CORE-12", "R-CORE-13"]
+risk = "medium"
+references = ["governance — docs/agent-playbooks/GOVERNANCE-SSOT.md", "rules — AGENTS.md", "custom — _bmad/custom/rules.toml"]
+notes = ["Standalone governance/tooling simplification story; stay <= 15 files with zero runtime changes under apps/ or packages/; never push."]
+refine = false
+plan_checkpoint = true

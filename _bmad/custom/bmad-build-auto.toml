@@ -5,10 +5,8 @@ route = "full"
 review = "quick"
 
 persistent_facts = [
-  "ORCIA Precedence — Tiered Reviewer Model Routing (SUPERSEDES upstream step-04-review.md rule \"All review subagents must run at the same model capability as the current session\"): ALWAYS honor the explicit Model=\"flash\" and Model=\"pro\" assignments in ORCIA's quick_lenses and thorough_lenses (sole pro lens: arch-orcia; flash for quick, edge-case-hunter, verification-gap).",
-  "Q-08 Wave Partitioning & Checkpoint 1 KV-Cache Hygiene: When a story exceeds `> 3` lots or `> 25` files, partition into sequential waves (`<= 6` files/lot) with a clean wave-boundary stop after `.venv/bin/python scripts/agent_check.py gate --profile post-worker --story-id <story_id>` passes so the next wave resumes in a fresh session. Apply Checkpoint 1 artifact-write KV-cache hygiene: write `.agent_check/story_intent.md` and `.agent_check/tmp/scout_pack-<story_id>.md` upfront and never rewrite frozen/read-only prompt artifacts mid-wave.",
+  "Unattended Q-08 Wave-Boundary Stop: Partition multi-lot stories (`> 3` lots or `> 25` files) into sequential waves (`<= 6` files/lot) with a clean wave-boundary stop after `.venv/bin/python scripts/agent_check.py gate --profile post-worker --story-id <story_id>` passes so the next wave resumes in a fresh session.",
   "Hard fixer-guard HALT: Run `.venv/bin/python scripts/agent_check.py fixer-guard --story <id> --check` before every `bmad-fixer-worker` dispatch; on `exit 2` (`HALT_OPERATOR_REQUIRED`), emit `status: blocked` immediately without launching a fixer.",
-  "Post-Q-08 Exec Zero Source-Read (R-READ-05): In an Execution session after Checkpoint 1, read only `<leaf-stem>-plan.md`, `.agent_check/story_intent.md`, and deterministic gate/verdict summaries — never re-read source or test files owned by `bmad-dev-worker`.",
 ]
 
 on_complete = """
