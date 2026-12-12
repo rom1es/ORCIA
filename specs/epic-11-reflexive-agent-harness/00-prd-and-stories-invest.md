@@ -1,102 +1,102 @@
 ---
 epic_id: EPIC-11
-title: "Orchestration Non-Déterministe Réflexive (Assistant, Agents & Processus Dynamiques) vs Orchestration Déterministe (Processus DBOS)"
+title: "Non-Deterministic Reflexive Orchestration (Assistant, Agents & Dynamic Processes) vs Deterministic Orchestration (DBOS Processes)"
 version: "2.0.0"
 status: READY_FOR_BUILD
 owner: "Core Platform & AI Runtime Team"
 target_pi: "PI-13"
 dependencies:
-  - EPIC-01 (Permission Broker & Catalogue Fédéré)
-  - EPIC-03 (Moteur DBOS pour Processus Déterministes, Write-Preview 3.4, Gates 3.5)
+  - EPIC-01 (Permission Broker & Federated Catalog)
+  - EPIC-03 (DBOS Engine for Deterministic Processes, Write-Preview 3.4, Gates 3.5)
   - EPIC-09 (ORCIA Process Studio v2)
-  - EPIC-10 (packages/orcia-connectors & Packs Déclaratifs packs/<domaine>/)
+  - EPIC-10 (packages/orcia-connectors & Declarative Packs packs/<domain>/)
 ---
 
-# 1. Product Requirements Document (PRD) — Dualité d'Orchestration Non-Déterministe (Antigravity) et Déterministe (DBOS)
+# 1. Product Requirements Document (PRD) — Duality of Non-Deterministic (Antigravity) and Deterministic (DBOS) Orchestration
 
-## 1.1. Principe Directeur : Quel moteur orchestre quoi dans ORCIA ?
-Il est essentiel de ne pas sur-utiliser **DBOS** là où l'intelligence doit rester fluide, émergente et exploratoire. L'architecture d'ORCIA repose donc sur **deux moteurs d'orchestration complémentaires** selon l'objet manipulé :
+## 1.1. Guiding Principle: Which Engine Orchestrates What in ORCIA?
+It is essential not to overuse **DBOS** where intelligence must remain fluid, emergent, and exploratory. ORCIA's architecture therefore relies on **two complementary orchestration engines** depending on the object being handled:
 
-| Brique Fonctionnelle ORCIA | Mode d'Orchestration | Moteur d'Exécution (`packages/orcia-core`) | Justification & Comportement |
+| ORCIA Functional Block | Orchestration Mode | Execution Engine (`packages/orcia-core`) | Rationale & Behavior |
 | :--- | :--- | :--- | :--- |
-| **1. Mon Assistant** | **100 % Non-Déterministe** | `ReflexiveAsyncRuntime` *(Sans DBOS)* | L'assistant découpe dynamiquement la question à la volée (`Think -> Act -> Observe`), explore les fichiers par tranches `#L1-200` et répond en streaming SSE ultra-rapide sans créer de transactions SQL DBOS à chaque pensée. |
-| **2. Les Agents LLM** | **100 % Non-Déterministe** | `ReflexiveAsyncRuntime` *(Sans DBOS)* | Un agent est autonome dans son raisonnement interne : il choisit dynamiquement quels outils de lecture, *Skills* ou vérifications (`Check ...`) enchaîner jusqu'à produire son livrable. |
-| **3. Mes Processus (Mode A : Dynamique / Agentique)** | **Non-Déterministe** | `ReflexiveProcessPlanner` *(Sans DBOS)* | Processus piloté par l'objectif (comme dans l'écran express d'ORCIA ou une tâche complexe confiée à Antigravity) : le planificateur réflexif découpe et adapte dynamiquement la liste des étapes et agents à mobiliser en temps réel. |
-| **4. Mes Processus (Mode B : Gouverné / Machine à états)** | **Déterministe** | `DBOS Durable Engine` *(PostgreSQL)* | Processus d'entreprise formel à graphe d'étapes figé, conçu pour durer plusieurs jours/semaines avec checkpoints SQL durables, comités humains, SLAs et boucles de retour strictes. *(Conformément au Principe 7 de l'ADR-02, lorsqu'une étape DBOS appelle un Agent, l'agent s'exécute en interne via le `ReflexiveAsyncRuntime` non-déterministe).* |
+| **1. My Assistant** | **100% Non-Deterministic** | `ReflexiveAsyncRuntime` *(Without DBOS)* | The assistant dynamically breaks down the question on the fly (`Think -> Act -> Observe`), explores files in `#L1-200` slices, and replies via ultra-fast SSE streaming without creating SQL DBOS transactions for every thought. |
+| **2. LLM Agents** | **100% Non-Deterministic** | `ReflexiveAsyncRuntime` *(Without DBOS)* | An agent is autonomous in its internal reasoning: it dynamically chooses which read tools, *Skills*, or checks (`Check ...`) to chain until it produces its deliverable. |
+| **3. My Processes (Mode A: Dynamic / Agentic)** | **Non-Deterministic** | `ReflexiveProcessPlanner` *(Without DBOS)* | Goal-driven process (like ORCIA's express screen or a complex task delegated to Antigravity): the reflexive planner dynamically breaks down and adapts the list of steps and agents to mobilize in real time. |
+| **4. My Processes (Mode B: Governed / State Machine)** | **Deterministic** | `DBOS Durable Engine` *(PostgreSQL)* | Formal enterprise process with a fixed step graph, designed to span multiple days/weeks with durable SQL checkpoints, human committees, SLAs, and strict return loops. *(Per ADR-02 Principle 7, when a DBOS step calls an Agent, the agent executes internally via the non-deterministic `ReflexiveAsyncRuntime`).* |
 
 ---
 
-## 1.2. Fonctionnement du Moteur Non-Déterministe (`ReflexiveAsyncRuntime` — Style Antigravity)
-Pour **Mon Assistant**, les **Agents** et les **Processus Non-Déterministes**, ORCIA exécute une boucle asynchrone légère en mémoire (`asyncio` + journal de session *append-only* + streaming **Redis SSE**) qui reproduit exactement le mécanisme d'**Antigravity** :
+## 1.2. Operation of the Non-Deterministic Engine (`ReflexiveAsyncRuntime` — Antigravity Style)
+For **My Assistant**, **Agents**, and **Non-Deterministic Processes**, ORCIA runs a lightweight in-memory async loop (`asyncio` + *append-only* session log + **Redis SSE** streaming) that reproduces **Antigravity**'s exact mechanism:
 
-1. **Découpage et re-planification dynamique à chaque tour (`Think`) :**
-   * Face à une demande (ex. *« go pour les 2 points dans une branche git dédiée »*), l'orchestrateur non-déterministe ne suit aucun rail pré-programmé.
-   * Il émet une réflexion courte (`Thought for 13s ›`), formule une intention de phase (`Checking git worktrees and running dev servers`) et décide dynamiquement de la prochaine micro-action.
-2. **Introspection d'environnement et lecture chirurgicale (`Act & Observe`) :**
-   * L'agent invoque de lui-même les 4 primitives chirurgicales de `packages/orcia-connectors` :
+1. **Dynamic Breakdown & Re-planning at Every Turn (`Think`):**
+   * Faced with a request (e.g., *"go for both items in a dedicated git branch"*), the non-deterministic orchestrator follows no pre-programmed rail.
+   * It emits a brief thought (`Thought for 13s ›`), states a phase intent (`Checking git worktrees and running dev servers`), and dynamically decides the next micro-action.
+2. **Environment Introspection & Surgical Reading (`Act & Observe`):**
+   * The agent invokes the 4 surgical primitives from `packages/orcia-connectors` on its own:
      * `check_resource_state` $\rightarrow$ `Check git status and current branch ›`
-     * `outline_resource_structure` $\rightarrow$ Squelette des titres Markdown, clés YAML ou AST code.
-     * `search_workspace_snippets` $\rightarrow$ Recherche hybride `pgvector` + regex.
-     * `inspect_resource_lines` $\rightarrow$ `Analyzed capabilities.yaml #L1-200` puis `#L200-561`.
-3. **Gouvernance maintenue même en mode Non-Déterministe :**
-   * Bien que non orchestré par DBOS, le `ReflexiveAsyncRuntime` applique systématiquement le **Permission Broker** (contrôle des scopes RBAC/MCP), la **Write-Preview Gate** (validation humaine obligatoire avant toute écriture externe), le **plafond de tours/tokens** lié au niveau d'effort (`Rapide`, `Équilibré`, `Approfondi`) et l'exécution optionnelle des **Gates** sur le livrable final.
+     * `outline_resource_structure` $\rightarrow$ Outline of Markdown headings, YAML keys, or code AST.
+     * `search_workspace_snippets` $\rightarrow$ Hybrid `pgvector` + regex search.
+     * `inspect_resource_lines` $\rightarrow$ `Analyzed capabilities.yaml #L1-200` then `#L200-561`.
+3. **Governance Preserved Even in Non-Deterministic Mode:**
+   * Although not orchestrated by DBOS, `ReflexiveAsyncRuntime` systematically enforces the **Permission Broker** (RBAC/MCP scope checks), the **Write-Preview Gate** (mandatory human validation prior to any external write), the **turn/token ceiling** tied to the effort level (`Fast`, `Balanced`, `Deep`), and optional **Gates** execution on the final deliverable.
 
 ---
 
-# 2. Découpage en User Stories (Format Spec-Kit / SAFe / INVEST)
+# 2. User Story Breakdown (Spec-Kit / SAFe / INVEST Format)
 
-## Story 11.1 : Les 4 Primitives d'Exploration Chirurgicale dans `packages/orcia-connectors`
-* **En tant qu'** Assistant, Agent ou Processus Non-Déterministe,
-* **Je veux** interroger n'importe quel connecteur du Catalogue Fédéré via 4 primitives de lecture chirurgicale (`check_state`, `outline_structure`, `search_snippets`, `inspect_lines`),
-* **Afin d'** explorer activement les dépôts, documents et tickets par tranches de lignes (`#L1-200`) sans saturer ma fenêtre de contexte LLM.
-* **Critères d'Acceptation (Given / When / Then) :**
-  * **CA-11.1.1 (Lecture par plage de lignes `#Lstart-end`) :**
-    * *Given* une ressource accessible via un connecteur (`git`, `confluence`, `jira`, `workspace_docs`),
-    * *When* le runtime invoque `inspect_resource_lines(resource_uri, start_line=1, end_line=200)`,
-    * *Then* il reçoit uniquement les lignes $1$ à $200$ numérotées et un badge normalisé `Analyzed {badge} {filename} #L1-200` (plafonné à $250$ lignes max par appel).
-  * **CA-11.1.2 (Introspection d'état & Squelette) :**
-    * *Given* un besoin de vérification préalable,
-    * *When* le runtime invoque `check_resource_state` ou `outline_resource_structure`,
-    * *Then* il reçoit l'état temps réel (`Check ... ›`) ou la table des matières avec les numéros de lignes en moins de $150\text{ ms}$.
-
----
-
-## Story 11.2 : Moteur `ReflexiveAsyncRuntime` (Sans DBOS) pour l'Assistant et les Agents
-* **En tant qu'** Architecte Plateforme,
-* **Je veux** exécuter l'Assistant et les Agents sur un runtime asynchrone non-déterministe (`ReflexiveAsyncRuntime`) indépendant de DBOS,
-* **Afin de** garantir une réactivité maximale en temps réel (zéro latence de transaction SQL par pensée) tout en respectant les bornes d'effort cognitif et la *Write-Preview Gate*.
-* **Critères d'Acceptation :**
-  * **CA-11.2.1 (Exécution 100 % asynchrone sans overhead DBOS) :**
-    * *Given* une question posée dans **Mon Assistant** ou un appel direct à un **Agent**,
-    * *When* la boucle `Think -> Act -> Observe` s'exécute,
-    * *Then* elle tourne en mémoire via `asyncio`, diffuse chaque micro-étape sur Redis SSE en $< 30\text{ ms}$ et n'écrit aucune ligne dans les tables système de step DBOS. Une fois la boucle terminée, la trace complète et le livrable sont archivés en une seule opération via `ClaimCheckPointer` (SeaweedFS S3).
-  * **CA-11.2.2 (Enchaînement libre en lecture, Write-Preview Gate en écriture) :**
-    * *Given* la boucle non-déterministe de l'assistant ou d'un agent,
-    * *When* l'action décidée est une lecture (`read_only: true`), *Then* elle s'enchaîne immédiatement ;
-    * *When* l'action décidée est une écriture externe (`preview_write`), *Then* la boucle met son `asyncio.Event` / jeton de session en attente de la confirmation humaine sur la `WritePreviewCard`.
+## Story 11.1: The 4 Surgical Exploration Primitives in `packages/orcia-connectors`
+* **As** an Assistant, Agent, or Non-Deterministic Process,
+* **I want** to query any connector in the Federated Catalog via 4 surgical read primitives (`check_state`, `outline_structure`, `search_snippets`, `inspect_lines`),
+* **So that** I can actively explore repositories, documents, and tickets in line slices (`#L1-200`) without saturating my LLM context window.
+* **Acceptance Criteria (Given / When / Then):**
+  * **CA-11.1.1 (Line-Range Reading `#Lstart-end`):**
+    * *Given* a resource accessible via a connector (`git`, `confluence`, `jira`, `workspace_docs`),
+    * *When* the runtime invokes `inspect_resource_lines(resource_uri, start_line=1, end_line=200)`,
+    * *Then* it receives only numbered lines $1$ through $200$ and a standardized badge `Analyzed {badge} {filename} #L1-200` (capped at $250$ lines max per call).
+  * **CA-11.1.2 (State Introspection & Outline):**
+    * *Given* a need for preliminary verification,
+    * *When* the runtime invokes `check_resource_state` or `outline_resource_structure`,
+    * *Then* it receives the real-time state (`Check ... ›`) or the table of contents with line numbers in under $150\text{ ms}$.
 
 ---
 
-## Story 11.3 : Double Mode d'Orchestration dans « Mes Processus » (Processus Non-Déterministe vs Processus Déterministe DBOS)
-* **En tant que** Concepteur de Processus (`workflows:write`),
-* **Je veux** pouvoir choisir lors de la création ou de l'édition d'un Processus son mode d'orchestration : **Non-Déterministe (Planification Dynamique Agentique)** ou **Déterministe (Machine à états durable DBOS)**,
-* **Afin d'** utiliser le mode dynamique souple pour les processus exploratoires/rapides et de réserver DBOS aux processus d'entreprise stricts à fort enjeu de conformité et d'attente longue.
-* **Critères d'Acceptation :**
-  * **CA-11.3.1 (Mode Processus Non-Déterministe — `NON_DETERMINISTIC_AGENTIC`) :**
-    * *Given* un processus configuré en mode `Non-Déterministe` (avec un objectif, une équipe d'agents/skills autorisés et un gabarit de sortie),
-    * *When* l'utilisateur le lance,
-    * *Then* le `ReflexiveProcessPlanner` découpe dynamiquement le problème en étapes à la volée, mobilise les agents et outils nécessaires selon ses découvertes, puis soumet le livrable final aux Gates et à la validation humaine sans passer par un graphe DBOS figé.
-  * **CA-11.3.2 (Mode Processus Déterministe — `DETERMINISTIC_DBOS`) :**
-    * *Given* un processus configuré en mode `Déterministe (DBOS)`,
-    * *When* l'utilisateur le lance,
-    * *Then* DBOS orchestre strictement la séquence des étapes/sous-étapes, gère les checkpoints SQL durables et les boucles de retour. À l'intérieur d'une étape agentique DBOS, l'agent appelé exécute sa propre boucle non-déterministe via `ReflexiveAsyncRuntime` (Principe 7 de l'ADR-02).
+## Story 11.2: `ReflexiveAsyncRuntime` Engine (Without DBOS) for the Assistant and Agents
+* **As a** Platform Architect,
+* **I want** to execute the Assistant and Agents on a non-deterministic async runtime (`ReflexiveAsyncRuntime`) independent of DBOS,
+* **So that** I guarantee maximum real-time responsiveness (zero SQL transaction latency per thought) while enforcing cognitive effort bounds and the *Write-Preview Gate*.
+* **Acceptance Criteria:**
+  * **CA-11.2.1 (100% Async Execution Without DBOS Overhead):**
+    * *Given* a question asked in **My Assistant** or a direct call to an **Agent**,
+    * *When* the `Think -> Act -> Observe` loop executes,
+    * *Then* it runs in memory via `asyncio`, streams each micro-step over Redis SSE in $< 30\text{ ms}$, and writes zero rows to DBOS step system tables. Once the loop finishes, the full trace and deliverable are archived in a single operation via `ClaimCheckPointer` (SeaweedFS S3).
+  * **CA-11.2.2 (Free Chaining on Reads, Write-Preview Gate on Writes):**
+    * *Given* the non-deterministic loop of the assistant or an agent,
+    * *When* the chosen action is a read (`read_only: true`), *Then* it chains immediately;
+    * *When* the chosen action is an external write (`preview_write`), *Then* the loop pauses its `asyncio.Event` / session token awaiting human confirmation on the `WritePreviewCard`.
 
 ---
 
-## Story 11.4 : Composant UI `<AgentExecutionTrace />` & Inspecteur Chirurgical de Lignes (`#L1-200`)
-* **En tant qu'** Utilisateur de **Mon Assistant**, de **Mes Agents** ou de **Mes Processus**,
-* **Je veux** visualiser en temps réel la trace repliable d'Antigravity (`Checking ... ⌄`, `Thought for 13s ›`, `Check ... ›`, `Analyzed capabilities.yaml #L200-561`, `Working`) et ouvrir le fichier aux lignes exactes d'un simple clic,
-* **Afin de** suivre la progression dynamique de l'orchestration non-déterministe et vérifier chaque source inspectée.
-* **Critères d'Acceptation :**
-  * **CA-11.4.1 :** Affichage temps réel via SSE des pensées dépliables, des vérifications d'état et des fichiers analysés avec bouton `[⏹️ Arrêter & Répondre maintenant]`.
-  * **CA-11.4.2 :** Clic sur `#L200-561` ouvrant le volet `<SourceLineInspectorDrawer />` positionné et surligné sur les lignes $200$ à $561$.
+## Story 11.3: Dual Orchestration Mode in "My Processes" (Non-Deterministic Process vs Deterministic DBOS Process)
+* **As a** Process Designer (`workflows:write`),
+* **I want** to choose when creating or editing a Process its orchestration mode: **Non-Deterministic (Agentic Dynamic Planning)** or **Deterministic (Durable DBOS State Machine)**,
+* **So that** I can use the flexible dynamic mode for exploratory/fast processes and reserve DBOS for strict enterprise processes with high compliance stakes and long waits.
+* **Acceptance Criteria:**
+  * **CA-11.3.1 (Non-Deterministic Process Mode — `NON_DETERMINISTIC_AGENTIC`):**
+    * *Given* a process configured in `Non-Deterministic` mode (with a goal, a team of authorized agents/skills, and an output template),
+    * *When* the user launches it,
+    * *Then* `ReflexiveProcessPlanner` dynamically breaks the problem into steps on the fly, mobilizes the required agents and tools based on its discoveries, and submits the final deliverable to Gates and human validation without going through a fixed DBOS graph.
+  * **CA-11.3.2 (Deterministic Process Mode — `DETERMINISTIC_DBOS`):**
+    * *Given* a process configured in `Deterministic (DBOS)` mode,
+    * *When* the user launches it,
+    * *Then* DBOS strictly orchestrates the step/sub-step sequence, durable SQL checkpoints, and return loops. Inside an agentic DBOS step, the invoked agent runs its own non-deterministic loop via `ReflexiveAsyncRuntime` (ADR-02 Principle 7).
+
+---
+
+## Story 11.4: `<AgentExecutionTrace />` UI Component & Surgical Line Inspector (`#L1-200`)
+* **As a** User of **My Assistant**, **My Agents**, or **My Processes**,
+* **I want** to view Antigravity's collapsible trace in real time (`Checking ... ⌄`, `Thought for 13s ›`, `Check ... ›`, `Analyzed capabilities.yaml #L200-561`, `Working`) and open the file at the exact lines in one click,
+* **So that** I can track the dynamic progress of non-deterministic orchestration and verify every inspected source.
+* **Acceptance Criteria:**
+  * **CA-11.4.1:** Real-time SSE display of collapsible thoughts, state checks, and analyzed files with an `[⏹️ Stop & Answer now]` button.
+  * **CA-11.4.2:** Clicking `#L200-561` opens the `<SourceLineInspectorDrawer />` pane positioned and highlighted on lines $200$ to $561$.

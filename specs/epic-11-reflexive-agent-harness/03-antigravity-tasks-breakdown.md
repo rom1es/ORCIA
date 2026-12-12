@@ -5,68 +5,68 @@ version: "2.0.0"
 execution_engine: "Antigravity / bmad-build"
 ---
 
-# Plan d'Exécution des Tâches pour Antigravity — Epic 11 v2 (`TASK-11-01` à `TASK-11-06`)
+# Task Execution Plan for Antigravity — Epic 11 v2 (`TASK-11-01` to `TASK-11-06`)
 
-Ce plan met en œuvre le moteur réflexif **non-déterministe (sans DBOS)** pour **Mon Assistant**, les **Agents** et les **Processus Non-Déterministes**, tout en le connectant proprement aux **Processus Déterministes (DBOS)**.
-
----
-
-## TASK-11-01 : Implémentation des 4 Primitives d'Exploration Chirurgicale dans `packages/orcia-connectors`
-* **Cible :** `packages/orcia-connectors/src/orcia_connectors/surgical.py`
-* **Actions :**
-  1. Créer `SurgicalContextExplorer` implémentant les 4 primitives en lecture seule (`check_resource_state`, `outline_resource_structure`, `search_workspace_snippets`, `inspect_resource_lines` borné à $250$ lignes max avec numérotation `#L1-200` et badge `M↓`, `Y`, `TS`, `PY`, `DOC`).
-  2. Vérifier systématiquement le `ScopedExecutionToken` auprès du *Permission Broker*.
-* **Tests obligatoires :** `tests/unit/connectors/test_surgical_context_explorer.py`.
+This plan implements the **non-deterministic (without DBOS)** reflexive engine for **My Assistant**, **Agents**, and **Non-Deterministic Processes**, while connecting it cleanly to **Deterministic Processes (DBOS)**.
 
 ---
 
-## TASK-11-02 : Moteur `NonDeterministicReflexiveRuntime` (`asyncio` pur, sans DBOS) dans `packages/orcia-core`
-* **Cible :** `packages/orcia-core/src/orcia_core/agents/reflexive_schemas.py`, `packages/orcia-core/src/orcia_core/agents/reflexive_runtime.py`
-* **Actions :**
-  1. Créer `ProcessOrchestrationType` (`NON_DETERMINISTIC` vs `DETERMINISTIC_DBOS`), `ReflexiveRuntimeConfig`, `AgentTraceEvent` et `ReflexiveTurnDecision`.
-  2. Implémenter `NonDeterministicReflexiveRuntime.execute_reflexive_loop()` en **`asyncio` pur (aucun décorateur `@DBOS.workflow` ni `@DBOS.step`)** pour orchestrer de manière non-déterministe :
-     * **Mon Assistant** (`allow_sub_agent_delegation=False`).
-     * **Les Agents LLM** (`allow_sub_agent_delegation=False`).
-     * **Les Processus Non-Déterministes** (`allow_sub_agent_delegation=True`, permettant au planificateur de déléguer dynamiquement des sous-objectifs aux agents du Pack).
-  3. Intégrer l'interception `WritePreviewCard` via signalisation Redis asynchrone et l'archivage final unique dans SeaweedFS (`ClaimCheckPointer`).
-* **Tests obligatoires :**
-  * `tests/unit/core/test_non_deterministic_reflexive_runtime.py` : Vérifie que la boucle `Think -> Check -> Analyzed #L1-200 -> Final Answer` s'exécute sans toucher aux tables système de DBOS et respecte la *Write-Preview Gate*.
+## TASK-11-01: Implement the 4 Surgical Exploration Primitives in `packages/orcia-connectors`
+* **Target:** `packages/orcia-connectors/src/orcia_connectors/surgical.py`
+* **Actions:**
+  1. Create `SurgicalContextExplorer` implementing the 4 read-only primitives (`check_resource_state`, `outline_resource_structure`, `search_workspace_snippets`, `inspect_resource_lines` capped at $250$ lines max with `#L1-200` numbering and badge `M↓`, `Y`, `TS`, `PY`, `DOC`).
+  2. Systematically verify the `ScopedExecutionToken` with the *Permission Broker*.
+* **Mandatory tests:** `tests/unit/connectors/test_surgical_context_explorer.py`.
 
 ---
 
-## TASK-11-03 : Aiguilleur `ProcessExecutionDispatcher` (Processus Non-Déterministe vs Processus Déterministe DBOS)
-* **Cible :** `packages/orcia-core/src/orcia_core/workflows/dispatcher.py`, `packages/orcia-core/src/orcia_core/workflows/schemas_v2.py`
-* **Actions :**
-  1. Ajouter le champ `orchestration_type: ProcessOrchestrationType = ProcessOrchestrationType.NON_DETERMINISTIC` (ou `DETERMINISTIC_DBOS`) sur `WorkflowDefinitionV2`.
-  2. Implémenter `ProcessExecutionDispatcher` :
-     * Si `NON_DETERMINISTIC` : lance `NonDeterministicReflexiveRuntime` puis exécute le `GatePipelineExecutor` sur le livrable produit.
-     * Si `DETERMINISTIC_DBOS` : lance le workflow durable DBOS (`run_bounded_workflow_v2`). Lorsqu'une étape DBOS est de type `AGENT_EXECUTOR`, l'étape DBOS invoque `NonDeterministicReflexiveRuntime` en interne et ne persiste dans PostgreSQL que le `ClaimCheckPointer` final de l'étape.
-* **Tests obligatoires :**
-  * `tests/unit/core/test_process_orchestration_dispatcher.py` : Vérifie l'exécution d'un processus en mode `NON_DETERMINISTIC` (sans DBOS) et d'un processus en mode `DETERMINISTIC_DBOS` (avec DBOS).
+## TASK-11-02: `NonDeterministicReflexiveRuntime` Engine (pure `asyncio`, without DBOS) in `packages/orcia-core`
+* **Target:** `packages/orcia-core/src/orcia_core/agents/reflexive_schemas.py`, `packages/orcia-core/src/orcia_core/agents/reflexive_runtime.py`
+* **Actions:**
+  1. Create `ProcessOrchestrationType` (`NON_DETERMINISTIC` vs `DETERMINISTIC_DBOS`), `ReflexiveRuntimeConfig`, `AgentTraceEvent`, and `ReflexiveTurnDecision`.
+  2. Implement `NonDeterministicReflexiveRuntime.execute_reflexive_loop()` in **pure `asyncio` (zero `@DBOS.workflow` or `@DBOS.step` decorators)** to orchestrate non-deterministically:
+     * **My Assistant** (`allow_sub_agent_delegation=False`).
+     * **LLM Agents** (`allow_sub_agent_delegation=False`).
+     * **Non-Deterministic Processes** (`allow_sub_agent_delegation=True`, allowing the planner to dynamically delegate sub-objectives to Pack agents).
+  3. Integrate `WritePreviewCard` interception via async Redis signaling and single final archival in SeaweedFS (`ClaimCheckPointer`).
+* **Mandatory tests:**
+  * `tests/unit/core/test_non_deterministic_reflexive_runtime.py`: Verifies that the `Think -> Check -> Analyzed #L1-200 -> Final Answer` loop runs without touching DBOS system tables and enforces the *Write-Preview Gate*.
 
 ---
 
-## TASK-11-04 : Streaming SSE Redis des Événements de Trace & Route d'Inspection de Lignes (`apps/api`)
-* **Cible :** `apps/api/src/orcia_api/routers/executions_trace.py`, `apps/api/src/orcia_api/routers/sources.py`
-* **Actions :**
-  1. Créer l'endpoint SSE `GET /api/v1/executions/{execution_id}/trace-stream` diffusant en direct les `AgentTraceEvent` (`Thought`, `Check`, `Analyzed #L1-200`, `Delegated to @Agent`, `Working`).
-  2. Créer `POST /api/v1/executions/{execution_id}/early-stop` et `GET /api/v1/sources/inspect-lines?uri=...&start=...&end=...`.
-  3. Régénérer le client TypeScript `packages/api-client`.
-* **Tests obligatoires :** `tests/integration/api/test_trace_sse_and_line_inspector.py`.
+## TASK-11-03: `ProcessExecutionDispatcher` Router (Non-Deterministic Process vs Deterministic DBOS Process)
+* **Target:** `packages/orcia-core/src/orcia_core/workflows/dispatcher.py`, `packages/orcia-core/src/orcia_core/workflows/schemas_v2.py`
+* **Actions:**
+  1. Add field `orchestration_type: ProcessOrchestrationType = ProcessOrchestrationType.NON_DETERMINISTIC` (or `DETERMINISTIC_DBOS`) to `WorkflowDefinitionV2`.
+  2. Implement `ProcessExecutionDispatcher`:
+     * If `NON_DETERMINISTIC`: launches `NonDeterministicReflexiveRuntime` then runs `GatePipelineExecutor` on the produced deliverable.
+     * If `DETERMINISTIC_DBOS`: launches the durable DBOS workflow (`run_bounded_workflow_v2`). When a DBOS step is of type `AGENT_EXECUTOR`, the DBOS step invokes `NonDeterministicReflexiveRuntime` internally and persists only the step's final `ClaimCheckPointer` in PostgreSQL.
+* **Mandatory tests:**
+  * `tests/unit/core/test_process_orchestration_dispatcher.py`: Verifies execution of a process in `NON_DETERMINISTIC` mode (without DBOS) and a process in `DETERMINISTIC_DBOS` mode (with DBOS).
 
 ---
 
-## TASK-11-05 : Composant UI `<AgentExecutionTrace />` & Tiroir `<SourceLineInspectorDrawer />` (`packages/ui` & `apps/web`)
-* **Cible :** `packages/ui/src/components/agent-execution-trace.tsx`, `apps/web/src/features/sources/SourceLineInspectorDrawer.tsx`
-* **Actions :**
-  1. Créer `<AgentExecutionTrace />` reproduisant le visuel d'Antigravity (`Checking ... ⌄`, `Thought for Xs ›` dépliable, `Check ... ›`, `Analyzed <Badge> <fichier> #L1-200` cliquable, `Delegated to @Agent ⌄`, `◌ Working...`).
-  2. Créer `<SourceLineInspectorDrawer />` ouvrant et surlignant exactement les lignes `#Lstart-end` cliquées.
+## TASK-11-04: Redis SSE Streaming of Trace Events & Line Inspection Route (`apps/api`)
+* **Target:** `apps/api/src/orcia_api/routers/executions_trace.py`, `apps/api/src/orcia_api/routers/sources.py`
+* **Actions:**
+  1. Create SSE endpoint `GET /api/v1/executions/{execution_id}/trace-stream` streaming `AgentTraceEvent` live (`Thought`, `Check`, `Analyzed #L1-200`, `Delegated to @Agent`, `Working`).
+  2. Create `POST /api/v1/executions/{execution_id}/early-stop` and `GET /api/v1/sources/inspect-lines?uri=...&start=...&end=...`.
+  3. Regenerate TypeScript client `packages/api-client`.
+* **Mandatory tests:** `tests/integration/api/test_trace_sse_and_line_inspector.py`.
 
 ---
 
-## TASK-11-06 : Sélecteur de Mode d'Orchestration dans « Mes Processus » & Intégration dans « Mon Assistant » / « Mes Agents »
-* **Cible :** `apps/web/src/features/processes/`, `apps/web/src/features/assistant/`, `apps/web/src/features/agents/`, `packs/`
-* **Actions :**
-  1. Dans la création/édition de processus (`Mes Processus`), ajouter le sélecteur en haut de formulaire : **`⚡ Processus Non-Déterministe (Dynamique / Agentique — Sans DBOS)`** vs **`🛡️ Processus Déterministe (Machine à états durable — DBOS)`**.
-  2. Intégrer `<AgentExecutionTrace />` et `<SourceLineInspectorDrawer />` dans **Mon Assistant**, dans le **Banc de Test des Agents** et dans le suivi d'exécution des **Processus** (non-déterministes comme déterministes).
-  3. Configurer dans `packs/orcia-docs/` le processus de génération documentaire en mode `NON_DETERMINISTIC` et dans `packs/sdlc/` les processus du cycle SAFe avec le choix explicite du mode.
+## TASK-11-05: `<AgentExecutionTrace />` UI Component & `<SourceLineInspectorDrawer />` Drawer (`packages/ui` & `apps/web`)
+* **Target:** `packages/ui/src/components/agent-execution-trace.tsx`, `apps/web/src/features/sources/SourceLineInspectorDrawer.tsx`
+* **Actions:**
+  1. Create `<AgentExecutionTrace />` reproducing Antigravity's visual style (`Checking ... ⌄`, collapsible `Thought for Xs ›`, `Check ... ›`, clickable `Analyzed <Badge> <file> #L1-200`, `Delegated to @Agent ⌄`, `◌ Working...`).
+  2. Create `<SourceLineInspectorDrawer />` opening and highlighting the exact clicked `#Lstart-end` lines.
+
+---
+
+## TASK-11-06: Orchestration Mode Selector in "My Processes" & Integration in "My Assistant" / "My Agents"
+* **Target:** `apps/web/src/features/processes/`, `apps/web/src/features/assistant/`, `apps/web/src/features/agents/`, `packs/`
+* **Actions:**
+  1. In process creation/editing (`My Processes`), add the top-of-form selector: **`⚡ Non-Deterministic Process (Dynamic / Agentic — Without DBOS)`** vs **`🛡️ Deterministic Process (Durable State Machine — DBOS)`**.
+  2. Integrate `<AgentExecutionTrace />` and `<SourceLineInspectorDrawer />` in **My Assistant**, the **Agent Test Bench**, and execution tracking for **Processes** (both non-deterministic and deterministic).
+  3. Configure the documentation generation process in `packs/orcia-docs/` in `NON_DETERMINISTIC` mode and SAFe lifecycle processes in `packs/sdlc/` with explicit mode selection.

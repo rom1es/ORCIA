@@ -9,17 +9,17 @@ target_packages:
   - "apps/api/src/orcia_api/routers/"
 ---
 
-# Architecture Backend (v2) — Séparation Runtime Non-Déterministe (`asyncio`) et Moteur Déterministe (`DBOS`)
+# Backend Architecture (v2) — Separation of Non-Deterministic Runtime (`asyncio`) and Deterministic Engine (`DBOS`)
 
-Cette architecture implémente la règle stricte d'orchestration d'ORCIA :
-1. **L'Assistant et les Agents** sont **toujours** orchestrés par `NonDeterministicReflexiveRuntime` (`asyncio` pur + Redis SSE, **sans `@DBOS.workflow` ni `@DBOS.step`**).
-2. **Les Processus** portent un attribut discriminant `orchestration_type: ProcessOrchestrationType` :
-   * `NON_DETERMINISTIC` $\rightarrow$ Exécuté par `NonDeterministicProcessRunner` (planification dynamique d'étapes et d'agents en mémoire + Gates finales).
-   * `DETERMINISTIC_DBOS` $\rightarrow$ Exécuté par `run_bounded_workflow_v2` sous **DBOS** (machine à états persistée dans PostgreSQL). Lorsqu'une étape DBOS invoque un Agent, l'activité DBOS appelle en interne `NonDeterministicReflexiveRuntime` (encapsulation Macro-Déterministe / Micro-Non-Déterministe du Principe 7 de l'ADR-02).
+This architecture implements ORCIA's strict orchestration rule:
+1. **The Assistant and Agents** are **always** orchestrated by `NonDeterministicReflexiveRuntime` (pure `asyncio` + Redis SSE, **without `@DBOS.workflow` or `@DBOS.step`**).
+2. **Processes** carry a discriminating attribute `orchestration_type: ProcessOrchestrationType`:
+   * `NON_DETERMINISTIC` $\rightarrow$ Executed by `NonDeterministicProcessRunner` (in-memory dynamic step and agent planning + final Gates).
+   * `DETERMINISTIC_DBOS` $\rightarrow$ Executed by `run_bounded_workflow_v2` under **DBOS** (state machine persisted in PostgreSQL). When a DBOS step invokes an Agent, the DBOS activity internally calls `NonDeterministicReflexiveRuntime` (Macro-Deterministic / Micro-Non-Deterministic encapsulation from ADR-02 Principle 7).
 
 ---
 
-## 1. Schémas Pydantic v2 (`packages/orcia-core/src/orcia_core/agents/reflexive_schemas.py`)
+## 1. Pydantic v2 Schemas (`packages/orcia-core/src/orcia_core/agents/reflexive_schemas.py`)
 
 ```python
 from enum import StrEnum
@@ -29,13 +29,13 @@ from orcia_core.workflows.schemas_v2 import ClaimCheckPointer, CognitiveEffortLe
 
 
 class ProcessOrchestrationType(StrEnum):
-    """Sélecteur du moteur d'orchestration pour un Processus ORCIA."""
+    """Selector for the orchestration engine of an ORCIA Process."""
 
     NON_DETERMINISTIC = (
-        "non_deterministic"  # Planification dynamique par LLM (Style Antigravity, sans DBOS)
+        "non_deterministic"  # Dynamic LLM planning (Antigravity style, without DBOS)
     )
     DETERMINISTIC_DBOS = (
-        "deterministic_dbos"  # Machine à états stricte et durable (DBOS / PostgreSQL)
+        "deterministic_dbos"  # Strict durable state machine (DBOS / PostgreSQL)
     )
 
 
@@ -47,7 +47,7 @@ class SurgicalPrimitiveName(StrEnum):
 
 
 class ReflexiveRuntimeConfig(BaseModel):
-    """Configuration de l'orchestrateur non-déterministe (utilisé par Assistant, Agents et Processus Non-Déterministes)."""
+    """Configuration for the non-deterministic orchestrator (used by Assistant, Agents, and Non-Deterministic Processes)."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -58,7 +58,7 @@ class ReflexiveRuntimeConfig(BaseModel):
     )
     allow_sub_agent_delegation: bool = Field(
         default=False,
-        description="Activé pour les Processus Non-Déterministes pouvant déléguer à plusieurs agents du Pack",
+        description="Enabled for Non-Deterministic Processes able to delegate to multiple Pack agents",
     )
     show_thoughts_in_ui: bool = True
     show_line_ranges_in_ui: bool = True
@@ -110,7 +110,7 @@ class AgentTraceEvent(BaseModel):
 
 
 class ReflexiveTurnDecision(BaseModel):
-    """Décision dynamique prise à chaque tour par l'Assistant, l'Agent ou le Processus Non-Déterministe."""
+    """Dynamic decision taken at each turn by the Assistant, Agent, or Non-Deterministic Process."""
 
     model_config = ConfigDict(extra="forbid")
 
@@ -126,7 +126,7 @@ class ReflexiveTurnDecision(BaseModel):
     ]
     target_name: str | None = Field(
         default=None,
-        description="Nom de la primitive chirurgicale, du skill, de l'outil MCP ou de l'agent délégué",
+        description="Name of the surgical primitive, skill, MCP tool, or delegated agent",
     )
     arguments: dict[str, Any] = Field(default_factory=dict)
     final_response_markdown: str | None = None
@@ -135,9 +135,9 @@ class ReflexiveTurnDecision(BaseModel):
 
 ---
 
-## 2. Le Moteur Non-Déterministe Pur (`packages/orcia-core/src/orcia_core/agents/reflexive_runtime.py`)
+## 2. The Pure Non-Deterministic Engine (`packages/orcia-core/src/orcia_core/agents/reflexive_runtime.py`)
 
-Aucun décorateur `@DBOS.workflow()` ni `@DBOS.step` n'est utilisé ici. Le moteur tourne en `asyncio` natif, publie en direct sur **Redis Pub/Sub (SSE)** et gère les pauses d'écriture (`Write-Preview Gate`) via un canal de signalisation Redis asynchrone léger :
+No `@DBOS.workflow()` or `@DBOS.step` decorator is used here. The engine runs in native `asyncio`, publishes live to **Redis Pub/Sub (SSE)**, and handles write pauses (`Write-Preview Gate`) via a lightweight async Redis signaling channel:
 
 ```python
 import time
@@ -153,10 +153,10 @@ from orcia_core.workflows.schemas_v2 import ClaimCheckPointer, CognitiveEffortLe
 
 class NonDeterministicReflexiveRuntime:
     """
-    Orchestrateur non-déterministe (style Antigravity) pour :
-    1. Mon Assistant
-    2. Les Agents LLM
-    3. Les Processus configurés en mode NON_DETERMINISTIC
+    Non-deterministic orchestrator (Antigravity style) for:
+    1. My Assistant
+    2. LLM Agents
+    3. Processes configured in NON_DETERMINISTIC mode
     """
 
     def __init__(
@@ -190,7 +190,7 @@ class NonDeterministicReflexiveRuntime:
                 (turn == max_turns) or (cumulative_tokens >= int(max_tokens * 0.9)) or early_stop
             )
 
-            # 1. THINK : Raisonnement et planification dynamique du prochain pas (sans DBOS)
+            # 1. THINK: Reasoning and dynamic planning of the next step (without DBOS)
             t0 = time.monotonic()
             decision, tokens_used = await self.llm.decide_next_reflexive_step(
                 actor_slug=actor_slug,
@@ -227,7 +227,7 @@ class NonDeterministicReflexiveRuntime:
                     max_turns=max_turns,
                 )
 
-            # 2. FINAL ANSWER : Fin de la boucle non-déterministe & archivage unique Claim-Check S3
+            # 2. FINAL ANSWER: End of non-deterministic loop & single S3 Claim-Check archival
             if decision.next_action_type == "final_answer" or force_final:
                 pointer: ClaimCheckPointer = await self.store.put_artifact_and_trace(
                     execution_id=execution_id,
@@ -251,7 +251,7 @@ class NonDeterministicReflexiveRuntime:
                     "tokens_used": cumulative_tokens,
                 }
 
-            # 3. ACT & OBSERVE : Exploration chirurgicale (#L1-200) ou Vérification d'état (Check ...)
+            # 3. ACT & OBSERVE: Surgical exploration (#L1-200) or State Check (Check ...)
             if decision.next_action_type == "call_surgical_read_tool":
                 obs = await self.explorer.execute_primitive(
                     primitive_name=decision.target_name,
@@ -287,7 +287,7 @@ class NonDeterministicReflexiveRuntime:
                     )
                 continue
 
-            # 4. DÉLÉGATION DYNAMIQUE À UN AGENT (Utilisé par les Processus Non-Déterministes)
+            # 4. DYNAMIC DELEGATION TO AN AGENT (Used by Non-Deterministic Processes)
             if (
                 decision.next_action_type == "delegate_to_specialist_agent"
                 and config.allow_sub_agent_delegation
@@ -313,7 +313,7 @@ class NonDeterministicReflexiveRuntime:
                 )
                 continue
 
-            # 5. WRITE-PREVIEW GATE : Validation humaine obligatoire avant toute écriture externe
+            # 5. WRITE-PREVIEW GATE: Mandatory human validation prior to any external write
             if decision.next_action_type == "propose_external_write_preview":
                 preview_card = await self.broker.prepare_write_preview(
                     scoped_token=scoped_token,
@@ -349,9 +349,9 @@ class NonDeterministicReflexiveRuntime:
 
 ---
 
-## 3. Articulation dans « Mes Processus » : `ProcessExecutionDispatcher` (`packages/orcia-core/src/orcia_core/workflows/dispatcher.py`)
+## 3. Dispatch in "My Processes": `ProcessExecutionDispatcher` (`packages/orcia-core/src/orcia_core/workflows/dispatcher.py`)
 
-Lorsqu'un utilisateur lance un **Processus** dans ORCIA, le dispatcher aiguille vers le bon moteur selon `workflow_spec.orchestration_type` :
+When a user launches a **Process** in ORCIA, the dispatcher routes to the right engine based on `workflow_spec.orchestration_type`:
 
 ```python
 from orcia_core.agents.reflexive_schemas import ProcessOrchestrationType
@@ -360,18 +360,18 @@ from orcia_core.workflows.schemas_v2 import WorkflowDefinitionV2
 
 class ProcessExecutionDispatcher:
     """
-    Aiguilleur central des Processus ORCIA :
-    - Si orchestration_type == NON_DETERMINISTIC : exécute `NonDeterministicReflexiveRuntime`
-      avec `allow_sub_agent_delegation=True`, puis passe le livrable dans le `GatePipelineExecutor`.
-    - Si orchestration_type == DETERMINISTIC_DBOS : démarre le workflow durable `@DBOS.workflow()`
-      `run_bounded_workflow_v2` dans PostgreSQL.
+    Central router for ORCIA Processes:
+    - If orchestration_type == NON_DETERMINISTIC: executes `NonDeterministicReflexiveRuntime`
+      with `allow_sub_agent_delegation=True`, then passes the deliverable through `GatePipelineExecutor`.
+    - If orchestration_type == DETERMINISTIC_DBOS: starts the durable `@DBOS.workflow()`
+      `run_bounded_workflow_v2` in PostgreSQL.
     """
 
     async def start_process(
         self, workflow: WorkflowDefinitionV2, inputs: dict, scoped_token: str
     ) -> dict:
         if workflow.orchestration_type == ProcessOrchestrationType.NON_DETERMINISTIC:
-            # Exécution dynamique de bout en bout sans DBOS
+            # End-to-end dynamic execution without DBOS
             result = await self.reflexive_runtime.execute_reflexive_loop(
                 execution_id=inputs["run_id"],
                 actor_slug=workflow.slug,
@@ -380,13 +380,13 @@ class ProcessExecutionDispatcher:
                 config=workflow.reflexive_config,
                 scoped_token=scoped_token,
             )
-            # Application des Gates de sortie (Déterministes puis Contradictoires) sur l'artefact produit
+            # Apply output Gates (Deterministic then Adversarial) on the produced artifact
             gate_report = await self.gate_executor.evaluate_output(
                 workflow=workflow, artifact_pointer=result["artifact_pointer"]
             )
             return {"mode": "non_deterministic", "result": result, "gate_report": gate_report}
 
-        # Sinon : Processus Déterministe orchestré par DBOS
+        # Otherwise: Deterministic Process orchestrated by DBOS
         handle = await self.dbos_launcher.start_durable_workflow(workflow, inputs, scoped_token)
         return {"mode": "deterministic_dbos", "workflow_handle_id": handle.workflow_id}
 ```
