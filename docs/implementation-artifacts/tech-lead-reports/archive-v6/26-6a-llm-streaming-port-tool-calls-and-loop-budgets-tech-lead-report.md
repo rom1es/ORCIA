@@ -8,7 +8,7 @@
 
 ---
 
-## 1. Need Analysis & Tech Lead Impact Study (Analyse du Besoin)
+## 1. Needs Analysis & Tech Lead Impact Study
 
 ### 1.1 Context & Problem Statement
 - **Current Gaps (`H-03`, `H-04`, `H-27`, `D5 + R7`)**:
@@ -40,7 +40,7 @@
 
 ---
 
-## 2. Implementation Plan (Plan d'Implémentation)
+## 2. Implementation Plan
 
 ### 2.1 Data Schema & Alembic Migrations (`infra/migrations/versions/`)
 - **`infra/migrations/versions/20261122_266a_story_26_6a_llm_supports_tools.py`**:
@@ -89,7 +89,7 @@
 
 ---
 
-## 3. Summary of Modifications & Results (Bilan des Modifications)
+## 3. Summary of Changes & Results
 
 ### 3.1 Delivered Files & Line-Count Compliance (`<= 300` Lines)
 All modified and newly created non-generated backend/infrastructure source files stay strictly at or below `300` lines:

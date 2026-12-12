@@ -1,131 +1,131 @@
-# Story 25.3 — Sobriété Cockpit Jour 0, Purge du Run Démo RAM (`marc.lead@orcia.io`) & Retrait des Blocs d'Attente à Vide
+# Story 25.3 — Day 0 Cockpit Sobriety, RAM Demo Run Purge (`marc.lead@orcia.io`) & Removal of Empty Waiting Blocks
 
-- **Date** : 2026-11-20
-- **Story / Clé Sprint** : `25-3-sobriete-cockpit-jour0-purge-run-demo-ram-et-retrait-blocs-attente` (`Epic 25`)
-- **Capacité(s)** : `CAP-005`, `CAP-023`, `CAP-060`, `CAP-100` — classification : `feature` / `ux` / `hygiène`
-- **Auteur / Contexte** : Architecte (`Winston`), UX Designer (`Sally`) & Tech Lead — Purge définitive du run démo en mémoire RAM (`marc.lead@orcia.io` / `claims-engineering-delivery`), synchronisation stricte de `_runs_by_id` avec PostgreSQL 18, suppression de `DEFAULT_ARBITRATION_OPTIONS` et `DEFAULT_FALLBACK_WORKSPACE_ID` dans le Cockpit, affichage strictement conditionnel des cartes Human-Led (`HumanLedAnchorCard` / `ArbitrationTieBreakCard`) sur les seules actions réellement en attente en PG18, et suppression du bandeau `"Aucune décision en attente"` et du bloc `"Accès rapide à Mon Assistant"` (`AD-17`, `DESIGN.md`, `EXPERIENCE.md`).
-- **Commits associés** : *(en cours d'implémentation)*
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte & Problématique
-- **Comportement actuel** :
-  1. `build_default_orchestration_setup_service()` dans `packages/orcia-core/src/orcia_core/orchestration/seeds.py` instancie en RAM un `WorkflowRunEntity` fictif attribué à `marc.lead@orcia.io` sur `orcia://workflows/claims-engineering-delivery` et `0192c4e0-0000-7000-8000-000000000201` (appelé au démarrage dans `core_and_lifespan.py` et lors de la création du 1er admin dans `bootstrap_accostage.py`).
-  2. `hydrate_orchestration_runs_from_sql()` dans `apps/api/src/orcia_api/routers/_orchestration_sql_hydration.py` ajoute les lignes PostgreSQL 18 dans `svc._runs_by_id` sans purger les entrées RAM devenues obsolètes après un `pnpm db:reset` ou une suppression SQL.
-  3. Côté Frontend (`apps/web/src/features/cockpit/`), `cockpitGovernanceHelpers.ts`, `useCockpitGovernanceController.ts` et `CockpitHumanLedGovernanceSection.tsx` embarquent les constantes fictives `DEFAULT_ARBITRATION_OPTIONS` (`"Option A — Taux Spot 15 min"`, `"Option B — Taux Bloqué 48h"`) et `DEFAULT_FALLBACK_WORKSPACE_ID`, montent systématiquement `<HumanLedAnchorCard>` et `<ArbitrationTieBreakCard>` dès qu'un run est détecté (même sans action humaine requise ou sans arbitrage réel en base), et conservent un bouton d'escalade factice alimenté par `DEFAULT_ARBITRATION_OPTIONS`.
-  4. Côté `@orcia/ui` (`CockpitOrientationCards.tsx` / `StreamlinedCockpitView.tsx`), l'état à 0 décision affiche encore le bandeau `"Aucune décision en attente"` (`zeroDecisionsBanner`) et le bloc prompt rapide `"Accès rapide à Mon Assistant"` (`quickAssistantBox`).
-- **Comportement attendu** :
-  1. Zéro `WorkflowRunEntity` démo injecté en RAM au démarrage ou au bootstrap du 1er admin (`0` run par défaut).
-  2. Synchronisation autoritative de `svc._runs_by_id` sur `workflow_runs` PostgreSQL 18 dans `hydrate_orchestration_runs_from_sql` (suppression immédiate de tout run absent de PG18).
-  3. Exposition explicite des arbitrages en attente (`pending_arbitrations`) et signatures d'ancrage (`human_anchors`) persistés en PG18 sur `GET /api/v1/orchestration/runs/{run_id}/blackboard` pour éliminer tout fallback statique côté UI.
-  4. Suppression intégrale de `DEFAULT_ARBITRATION_OPTIONS`, `DEFAULT_FALLBACK_WORKSPACE_ID` et `DEFAULT_WORKFLOW_URI` dans `apps/web/src/features/cockpit/`. Montage de `CockpitHumanLedGovernanceSection` uniquement lorsqu'un run actif réel en PG18 sur le périmètre courant requiert effectivement une ancre humaine non encore signée (`human_authored_required`) ou un arbitrage réel `WAITING_FOR_HUMAN_ARBITRATION` / `PENDING` (avec ses vraies options), et masquage automatique dès résolution en base.
-  5. Retrait définitif du bandeau `"Aucune décision en attente"` / `"No pending decisions"` et du bloc `"Accès rapide à Mon Assistant"` / `"Quick access to My Assistant"` dans `CockpitOrientationCards.tsx` / `StreamlinedCockpitView.tsx` en conservant uniquement les 3 tuiles sobres (`Mon Assistant`, `Mes Processus`, `Mes Espaces`) et `<= 3` blocs à l'écran.
-
-### 1.2 Exploration, Analyse d'Impact GitNexus, Factorisation & Dette Technique
-- **Analyse d'Impact GitNexus (`gitnexus_context` & `gitnexus_impact` sur `/home/romain/Documents/Projects/ORCIA` + vérification exhaustive `git grep`)** :
-  - Index GitNexus rafraîchi via `npx gitnexus analyze` (`42,315` nœuds, `231,692` arêtes, `717` clusters, `1,483` flux).
-  - `build_default_orchestration_setup_service` (`packages/orcia-core/src/orcia_core/orchestration/seeds.py`) : appelé par `apps/api/src/orcia_api/dependencies/core_and_lifespan.py:250`, `apps/api/src/orcia_api/routers/bootstrap_accostage.py:248`, `apps/worker/src/orcia_worker/dbos_workflow_runner.py:57`, et dans les suites unitaires/evals (`test_durable_orchestration_and_blackboard.py`, `test_story_3_2b_persistence_dbos_otel.py`, `test_workflow_as_code_and_run_lock.py`, `test_orchestration_governance_gates_and_kill_switch_guard.py`, `test_story_3_3_assistant_agent_5_nodes_and_context_ports.py`, `test_assistant_and_ontology_evals.py`).
-  - `hydrate_orchestration_runs_from_sql` (`apps/api/src/orcia_api/routers/_orchestration_sql_hydration.py`) : appelé par `apps/api/src/orcia_api/routers/orchestration.py:215` (`GET /api/v1/orchestration/state`) et réexporté par `orchestration_sql_wiring.py:322`.
-  - `CockpitOrientationCards` (`packages/ui/src/primitives/CockpitOrientationCards.tsx`) : appelé uniquement par `StreamlinedCockpitView` (`packages/ui/src/primitives/StreamlinedCockpitView.tsx:112`). `StreamlinedCockpitView` est consommé par `CockpitFeaturePanel` (`apps/web/src/features/cockpit/index.tsx:235`).
-  - `CockpitHumanLedGovernanceSection` (`apps/web/src/features/cockpit/CockpitHumanLedGovernanceSection.tsx`) : monté exclusivement par `CockpitFeaturePanel` (`apps/web/src/features/cockpit/index.tsx:276`).
-  - Vérification `packages/orcia-core/src/orcia_core/permissions/_default_service.py` : `marc.lead@orcia.io` n'est injecté que sous `if seed_reference_personas:`, qui vaut `False` en runtime réel et `ORCIA_ENV=e2e` via `should_seed_test_personas_in_memory()`.
-  - Vérification du badge `"Contexte actif"` : déjà purgé des composants UI de production lors de `Story 25.2` (confirmé par `git grep`).
-- **Opportunités de Factorisation & Résorption de Dette Technique Naissante** :
-  - `apps/api/src/orcia_api/routers/blackboard_and_engine.py` atteint `399` lignes (seuil `< 350` lignes) : découpage propre en extrayant les routes d'arbitrage / reprise / audit rapide dans `_blackboard_arbitration_routes.py` inclus sur `router` afin de maintenir chaque fichier `< 250` lignes tout en préservant `100 %` des routes et contrats OpenAPI.
-  - Centralisation de la lecture SQL d'arbitrages/ancres dans `_orchestration_sql_hydration.py` (`read_sql_run_governance_if_available`) plutôt que de dupliquer des requêtes dans les routeurs.
-  - `StreamlinedCockpitLabels` (`packages/ui/src/primitives/StreamlinedCockpitView.tsx`) : passage en optionnel des 4 champs supprimés de l'affichage (`zeroDecisionsBanner?`, `quickAssistantTitle?`, `quickAssistantPlaceholder?`, `quickAssistantCta?`) pour nettoyer `shell_and_search_labels.ts` sans casser la compilation `tsc --noEmit` des tests `@orcia/ui` avant leur mise à jour par le sous-agent QA.
+- **Date:** 2026-11-20
+- **Story / Sprint Key:** `25-3-sobriete-cockpit-jour0-purge-run-demo-ram-et-retrait-blocs-attente` (`Epic 25`)
+- **Capability(ies):** `CAP-005`, `CAP-023`, `CAP-060`, `CAP-100` — classification: `feature` / `ux` / `hygiene`
+- **Author / Context:** Architect (`Winston`), UX Designer (`Sally`) & Tech Lead — Definitive purge of the in-memory demo run (`marc.lead@orcia.io` / `claims-engineering-delivery`), strict synchronization of `_runs_by_id` with PostgreSQL 18, removal of `DEFAULT_ARBITRATION_OPTIONS` and `DEFAULT_FALLBACK_WORKSPACE_ID` in Cockpit, strictly conditional rendering of Human-Led cards (`HumanLedAnchorCard` / `ArbitrationTieBreakCard`) solely for actions genuinely pending in PG18, and removal of the `Aucune décision en attente` banner and `Accès rapide à Mon Assistant` block (`AD-17`, `DESIGN.md`, `EXPERIENCE.md`).
+- **Associated Commits:** *(implementation in progress)*
 
 ---
 
-## 2. Plan d'Implémentation
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 2.1 Schéma de Données & Migrations Alembic (`infra/migrations/versions/...`)
-- Aucune migration Alembic requise : les tables `workflow_runs`, `step_executions`, `human_anchor_signatures` (`0015`), `human_arbitration_requests` (`0015`) et `blackboard_snapshots` existent déjà en PostgreSQL 18.
+### 1.1 Context & Problem Statement
+- **Current Behavior:**
+  1. `build_default_orchestration_setup_service()` in `packages/orcia-core/src/orcia_core/orchestration/seeds.py` instantiates a fictitious `WorkflowRunEntity` in RAM attributed to `marc.lead@orcia.io` on `orcia://workflows/claims-engineering-delivery` and `0192c4e0-0000-7000-8000-000000000201` (called at startup in `core_and_lifespan.py` and upon 1st admin creation in `bootstrap_accostage.py`).
+  2. `hydrate_orchestration_runs_from_sql()` in `apps/api/src/orcia_api/routers/_orchestration_sql_hydration.py` appends PostgreSQL 18 rows into `svc._runs_by_id` without purging stale RAM entries after `pnpm db:reset` or SQL deletion.
+  3. On the Frontend (`apps/web/src/features/cockpit/`), `cockpitGovernanceHelpers.ts`, `useCockpitGovernanceController.ts`, and `CockpitHumanLedGovernanceSection.tsx` embed hardcoded fictitious constants `DEFAULT_ARBITRATION_OPTIONS` (`"Option A — Taux Spot 15 min"`, `"Option B — Taux Bloqué 48h"`) and `DEFAULT_FALLBACK_WORKSPACE_ID`, systematically mount `<HumanLedAnchorCard>` and `<ArbitrationTieBreakCard>` as soon as any run is detected (even with no human action required or real arbitration in DB), and keep a dummy escalation button backed by `DEFAULT_ARBITRATION_OPTIONS`.
+  4. On `@orcia/ui` (`CockpitOrientationCards.tsx` / `StreamlinedCockpitView.tsx`), the 0-decision state still displays the `Aucune décision en attente` banner (`zeroDecisionsBanner`) and the `Accès rapide à Mon Assistant` quick-prompt box (`quickAssistantBox`).
+- **Expected Behavior:**
+  1. Zero demo `WorkflowRunEntity` injected into RAM at startup or 1st admin bootstrap (`0` runs by default).
+  2. Authoritative synchronization of `svc._runs_by_id` against PostgreSQL 18 `workflow_runs` in `hydrate_orchestration_runs_from_sql` (immediate removal of any run absent from PG18).
+  3. Explicit exposure of pending arbitrations (`pending_arbitrations`) and anchor signatures (`human_anchors`) persisted in PG18 on `GET /api/v1/orchestration/runs/{run_id}/blackboard` to eliminate all static UI fallbacks.
+  4. Complete removal of `DEFAULT_ARBITRATION_OPTIONS`, `DEFAULT_FALLBACK_WORKSPACE_ID`, and `DEFAULT_WORKFLOW_URI` in `apps/web/src/features/cockpit/`. Mount `CockpitHumanLedGovernanceSection` only when an active real run in PG18 within the current scope actually requires an unsigned human anchor (`human_authored_required`) or a real `WAITING_FOR_HUMAN_ARBITRATION` / `PENDING` arbitration (with its real options), and automatically hide upon DB resolution.
+  5. Permanent removal of the `Aucune décision en attente` / `"No pending decisions"` banner and `Accès rapide à Mon Assistant` / `"Quick access to My Assistant"` box in `CockpitOrientationCards.tsx` / `StreamlinedCockpitView.tsx`, keeping only the 3 clean shortcut tiles (`Mon Assistant`, `Mes Processus`, `Mes Espaces`) and `<= 3` blocks on screen.
 
-### 2.2 Noyau Métier Hexagonal, Orchestration & Workers (`packages/orcia-core/`, `apps/worker/`)
-- `packages/orcia-core/src/orcia_core/orchestration/seeds.py` :
-  - Supprimer l'instanciation fictive de `lead_user` (`marc.lead@orcia.io`) et l'appel `svc.instantiate_workflow_run(..., workflow_uri="orcia://workflows/claims-engineering-delivery", workspace_id="0192c4e0-0000-7000-8000-000000000201")` dans `build_default_orchestration_setup_service()`.
-  - Le service démarre désormais à `0` run par défaut (`svc.runs == ()`).
-
-### 2.3 Couche Backend API, Sécurité & Contrats (`apps/api/`, `packages/api-client/`)
-- `apps/api/src/orcia_api/routers/bootstrap_accostage.py` :
-  - Vérifier que `create_welcome_setup_first_admin()` (`L248`) réinitialise `app.state.orchestration_service` via `build_default_orchestration_setup_service(...)` à `0` run sans aucune réinjection démo.
-- `apps/api/src/orcia_api/routers/_orchestration_sql_hydration.py` :
-  - Dans `hydrate_orchestration_runs_from_sql()`, lorsque PG18 est connecté (`resolve_optional_dbos_uow(request)` non `None` et `list_workflow_runs_with_locks_sql(uow)` réussi), synchroniser exactement `svc._runs_by_id` et `svc._idempotency_index` avec les lignes PG18 en purgeant tout `run_id` absent de `sql_runs`.
-  - Ajouter `read_sql_run_governance_if_available(request, svc, run_id)` retournant `(pending_arbitrations, human_anchors)` depuis PG18 (`list_human_arbitrations_sql` / `list_human_anchor_signatures_sql`) avec repli sur le service en mémoire uniquement hors PG18.
-- `apps/api/src/orcia_api/schemas/blackboard.py` & `apps/api/src/orcia_api/routers/blackboard_and_engine.py` (+ `_blackboard_arbitration_routes.py`) :
-  - Enrichir `RunBlackboardStateResponse` avec `pending_arbitrations: list[HumanArbitrationRequestSchemaItem]` et `human_anchors: list[HumanAnchorSignatureSchemaItem]` (valeurs par défaut `[]`) et alimenter ces champs dans `GET /api/v1/orchestration/runs/{run_id}/blackboard`.
-  - Extraire les routes d'arbitrage, reprise et audit rapide dans `_blackboard_arbitration_routes.py` pour garder tous les fichiers `< 350` lignes.
-- `packages/api-client/` :
-  - Régénérer `openapi.json`, `src/generated/schema.ts` et les shards TS via `.venv/bin/python scripts/export_openapi.py` et vérifier `--check` (`0-diff`).
-
-### 2.4 Interface Utilisateur & Expérience (`packages/ui/`, `apps/web/`)
-- `packages/ui/src/primitives/CockpitOrientationCards.tsx` & `packages/ui/src/primitives/StreamlinedCockpitView.tsx` :
-  - Retirer définitivement le bandeau `cockpit-zero-decisions-banner` (`"Aucune décision en attente"` / `"No pending decisions"`) et le bloc `cockpit-quick-assistant-box` (`"Accès rapide à Mon Assistant"` / `"Quick access to My Assistant"`).
-  - Conserver uniquement les 3 tuiles raccourcis sobres (`Mon Assistant`, `Mes Processus`, `Mes Espaces`) respectant `disabledMenuKeys` et `onNavigateModule`.
-- `apps/web/src/i18n/locales/shell_and_search_labels.ts` :
-  - Retirer les 4 chaînes `zeroDecisionsBanner`, `quickAssistantTitle`, `quickAssistantPlaceholder`, `quickAssistantCta` (FR et EN).
-- `apps/web/src/features/cockpit/cockpitGovernanceHelpers.ts` :
-  - Supprimer intégralement `DEFAULT_ARBITRATION_OPTIONS`, `DEFAULT_FALLBACK_WORKSPACE_ID`, `DEFAULT_WORKFLOW_URI` et les titres codés en dur dans `formatOptionTitle`.
-  - Ajouter une fonction pure d'analyse d'état réel `derivePendingGovernanceFromBlackboard(blackboard, workflow)` qui détermine :
-    - s'il existe une étape `human_authored_required: true` non encore signée (`pendingAnchorStepKey`, `pendingAnchorSectionKey`, `pendingAnchorTitle`),
-    - s'il existe une requête d'arbitrage en attente (`status === "PENDING"` dans `pending_arbitrations`, ou étape `WAITING_FOR_HUMAN_ARBITRATION` portant `options_matrix` réel avec `>= 2` options),
-    - en retournant `hasPendingAction = Boolean(pendingAnchor || pendingArbitration)`.
-- `apps/web/src/features/cockpit/useCockpitGovernanceController.ts` & `CockpitHumanLedGovernanceSection.tsx` & `apps/web/src/features/cockpit/index.tsx` :
-  - Supprimer `handleRequestArbitration` / `ensureServerRun` / le bouton factice `cockpit-request-arbitration-btn`.
-  - Dans `CockpitFeaturePanel` (`index.tsx`), interroger `GET /api/v1/orchestration/state` (filtré strictement sur les runs actifs non terminaux du périmètre courant) puis `GET /api/v1/orchestration/runs/{id}/blackboard` pour déterminer l'existence d'une action humaine réelle en attente (`pendingGovernanceRunId`).
-  - Ne monter `<CockpitHumanLedGovernanceSection>` que si `pendingGovernanceRunId !== null`.
-  - À l'intérieur de `CockpitHumanLedGovernanceSection`, n'afficher `<HumanLedAnchorCard>` que si une ancre requise est en attente, n'afficher `<ArbitrationTieBreakCard>` (avec les vraies options de l'API, sans fallback fictif) que si un arbitrage `PENDING` est en attente, et retourner `null` dès que tout est résolu en PG18.
-  - Après signature d'ancre (`signHumanAnchor`) ou résolution d'arbitrage (`resolveHumanArbitration`), réhydrater immédiatement depuis PG18 et notifier le parent (`onGovernanceStateChanged`) afin de faire disparaître la carte résolue (ou toute la section si plus rien n'est en attente).
-
-### 2.5 Analyse d'Impact sur la Pyramide des Tests (`AD-17` — Transmission au sous-agent QA indépendant)
-- **Couche 1a (Unitaires Python `tests/unit/`)** :
-  - `tests/unit/test_durable_orchestration_and_blackboard.py` (`L53, L104, L170, L200`) et `tests/unit/test_story_3_2b_persistence_dbos_otel.py` (`L335`) devront instancier explicitement un run dans les tests au lieu de supposer `svc.runs[0]` pré-peuplé.
-- **Couche 1b (Frontend TS `Vitest`)** :
-  - `packages/ui/src/__tests__/four-zone-shell-and-cockpit.test.tsx` (`L207-L210`) et `packages/ui/src/__tests__/story-23-5-sobriety-and-login-brand.test.tsx` (`L217-L221`) à adapter suite au retrait de `cockpit-zero-decisions-banner` et `cockpit-quick-assistant-box`.
-  - `apps/web/src/__tests__/story-23-5-sobriety-and-citations-wiring.test.tsx` (`L120-L138`) à adapter aux nouveaux critères de montage conditionnel sur action humaine en attente.
-- **Couche 2 (Intégration Verticale `HTTP ➔ PG18`) & Couche 3 (Contrats OpenAPI `0-diff`)** :
-  - Vérification `scripts/export_openapi.py --check` (`0-diff`) et tests d'intégration `hydrate_orchestration_runs_from_sql` / `get_run_blackboard_state`.
-- **Couche 5 (E2E Playwright `apps/web/e2e/`)** :
-  - `apps/web/e2e/03-human-led-anchor-and-arbitration.spec.ts` (`L126` : bouton `cockpit-request-arbitration-btn` supprimé et disparition des cartes après résolution) et `apps/web/e2e/19-orchestration-whatif-replay-and-gates.spec.ts` (`L49-L64`) à aligner par le sous-agent QA.
+### 1.2 Exploration, GitNexus Impact Analysis, Refactoring & Technical Debt
+- **GitNexus Impact Analysis (`gitnexus_context` & `gitnexus_impact` on `/home/romain/Documents/Projects/ORCIA` + exhaustive `git grep` verification):**
+  - GitNexus index refreshed via `npx gitnexus analyze` (`42,315` nodes, `231,692` edges, `717` clusters, `1,483` flows).
+  - `build_default_orchestration_setup_service` (`packages/orcia-core/src/orcia_core/orchestration/seeds.py`): called by `apps/api/src/orcia_api/dependencies/core_and_lifespan.py:250`, `apps/api/src/orcia_api/routers/bootstrap_accostage.py:248`, `apps/worker/src/orcia_worker/dbos_workflow_runner.py:57`, and in unit/eval suites (`test_durable_orchestration_and_blackboard.py`, `test_story_3_2b_persistence_dbos_otel.py`, `test_workflow_as_code_and_run_lock.py`, `test_orchestration_governance_gates_and_kill_switch_guard.py`, `test_story_3_3_assistant_agent_5_nodes_and_context_ports.py`, `test_assistant_and_ontology_evals.py`).
+  - `hydrate_orchestration_runs_from_sql` (`apps/api/src/orcia_api/routers/_orchestration_sql_hydration.py`): called by `apps/api/src/orcia_api/routers/orchestration.py:215` (`GET /api/v1/orchestration/state`) and re-exported by `orchestration_sql_wiring.py:322`.
+  - `CockpitOrientationCards` (`packages/ui/src/primitives/CockpitOrientationCards.tsx`): called only by `StreamlinedCockpitView` (`packages/ui/src/primitives/StreamlinedCockpitView.tsx:112`). `StreamlinedCockpitView` is consumed by `CockpitFeaturePanel` (`apps/web/src/features/cockpit/index.tsx:235`).
+  - `CockpitHumanLedGovernanceSection` (`apps/web/src/features/cockpit/CockpitHumanLedGovernanceSection.tsx`): mounted exclusively by `CockpitFeaturePanel` (`apps/web/src/features/cockpit/index.tsx:276`).
+  - Verified `packages/orcia-core/src/orcia_core/permissions/_default_service.py`: `marc.lead@orcia.io` is only injected under `if seed_reference_personas:`, which is `False` in real runtime and `ORCIA_ENV=e2e` via `should_seed_test_personas_in_memory()`.
+  - Verified `"Contexte actif"` badge: already purged from production UI components during `Story 25.2` (confirmed by `git grep`).
+- **Refactoring Opportunities & Nascent Technical Debt Remediation:**
+  - `apps/api/src/orcia_api/routers/blackboard_and_engine.py` reaches `399` lines (`< 350` lines threshold): clean split by extracting arbitration / resume / quick-audit routes into `_blackboard_arbitration_routes.py` included on `router` to keep every file `< 250` lines while preserving `100%` of routes and OpenAPI contracts.
+  - Centralized SQL reading of arbitrations/anchors in `_orchestration_sql_hydration.py` (`read_sql_run_governance_if_available`) rather than duplicating queries across routers.
+  - `StreamlinedCockpitLabels` (`packages/ui/src/primitives/StreamlinedCockpitView.tsx`): made the 4 removed display fields optional (`zeroDecisionsBanner?`, `quickAssistantTitle?`, `quickAssistantPlaceholder?`, `quickAssistantCta?`) to clean up `shell_and_search_labels.ts` without breaking `tsc --noEmit` on `@orcia/ui` tests before QA updates them.
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 2. Implementation Plan
 
-### 3.1 Fichiers Développés & Modifiés
+### 2.1 Data Schema & Alembic Migrations (`infra/migrations/versions/...`)
+- No Alembic migration required: `workflow_runs`, `step_executions`, `human_anchor_signatures` (`0015`), `human_arbitration_requests` (`0015`), and `blackboard_snapshots` tables already exist in PostgreSQL 18.
 
-| Fichier | Rôle / Nature de l'évolution |
+### 2.2 Hexagonal Business Core, Orchestration & Workers (`packages/orcia-core/`, `apps/worker/`)
+- `packages/orcia-core/src/orcia_core/orchestration/seeds.py`:
+  - Remove the fictitious instantiation of `lead_user` (`marc.lead@orcia.io`) and the `svc.instantiate_workflow_run(..., workflow_uri="orcia://workflows/claims-engineering-delivery", workspace_id="0192c4e0-0000-7000-8000-000000000201")` call in `build_default_orchestration_setup_service()`.
+  - The service now starts with `0` runs by default (`svc.runs == ()`).
+
+### 2.3 Backend API, Security & Contracts (`apps/api/`, `packages/api-client/`)
+- `apps/api/src/orcia_api/routers/bootstrap_accostage.py`:
+  - Verify `create_welcome_setup_first_admin()` (`L248`) resets `app.state.orchestration_service` via `build_default_orchestration_setup_service(...)` to `0` runs without any demo reinjection.
+- `apps/api/src/orcia_api/routers/_orchestration_sql_hydration.py`:
+  - In `hydrate_orchestration_runs_from_sql()`, when PG18 is connected (`resolve_optional_dbos_uow(request)` is not `None` and `list_workflow_runs_with_locks_sql(uow)` succeeds), synchronize `svc._runs_by_id` and `svc._idempotency_index` exactly with PG18 rows by purging any `run_id` absent from `sql_runs`.
+  - Add `read_sql_run_governance_if_available(request, svc, run_id)` returning `(pending_arbitrations, human_anchors)` from PG18 (`list_human_arbitrations_sql` / `list_human_anchor_signatures_sql`) with fallback to the in-memory service only outside PG18.
+- `apps/api/src/orcia_api/schemas/blackboard.py` & `apps/api/src/orcia_api/routers/blackboard_and_engine.py` (+ `_blackboard_arbitration_routes.py`):
+  - Enrich `RunBlackboardStateResponse` with `pending_arbitrations: list[HumanArbitrationRequestSchemaItem]` and `human_anchors: list[HumanAnchorSignatureSchemaItem]` (default `[]`) and populate these fields in `GET /api/v1/orchestration/runs/{run_id}/blackboard`.
+  - Extract arbitration, resume, and quick-audit routes into `_blackboard_arbitration_routes.py` to keep all files `< 350` lines.
+- `packages/api-client/`:
+  - Regenerate `openapi.json`, `src/generated/schema.ts`, and TS shards via `.venv/bin/python scripts/export_openapi.py` and verify `--check` (`0-diff`).
+
+### 2.4 User Interface & Experience (`packages/ui/`, `apps/web/`)
+- `packages/ui/src/primitives/CockpitOrientationCards.tsx` & `packages/ui/src/primitives/StreamlinedCockpitView.tsx`:
+  - Permanently remove the `cockpit-zero-decisions-banner` (`Aucune décision en attente` / `"No pending decisions"`) banner and `cockpit-quick-assistant-box` (`Accès rapide à Mon Assistant` / `"Quick access to My Assistant"`) block.
+  - Keep only the 3 clean shortcut tiles (`Mon Assistant`, `Mes Processus`, `Mes Espaces`) respecting `disabledMenuKeys` and `onNavigateModule`.
+- `apps/web/src/i18n/locales/shell_and_search_labels.ts`:
+  - Remove the 4 strings `zeroDecisionsBanner`, `quickAssistantTitle`, `quickAssistantPlaceholder`, `quickAssistantCta` (FR and EN).
+- `apps/web/src/features/cockpit/cockpitGovernanceHelpers.ts`:
+  - Completely remove `DEFAULT_ARBITRATION_OPTIONS`, `DEFAULT_FALLBACK_WORKSPACE_ID`, `DEFAULT_WORKFLOW_URI`, and hardcoded titles in `formatOptionTitle`.
+  - Add a pure state-analysis function `derivePendingGovernanceFromBlackboard(blackboard, workflow)` that determines:
+    - whether there is an unsigned `human_authored_required: true` step (`pendingAnchorStepKey`, `pendingAnchorSectionKey`, `pendingAnchorTitle`),
+    - whether there is a pending arbitration request (`status === "PENDING"` in `pending_arbitrations`, or a `WAITING_FOR_HUMAN_ARBITRATION` step carrying a real `options_matrix` with `>= 2` options),
+    - returning `hasPendingAction = Boolean(pendingAnchor || pendingArbitration)`.
+- `apps/web/src/features/cockpit/useCockpitGovernanceController.ts` & `CockpitHumanLedGovernanceSection.tsx` & `apps/web/src/features/cockpit/index.tsx`:
+  - Remove `handleRequestArbitration` / `ensureServerRun` / dummy button `cockpit-request-arbitration-btn`.
+  - In `CockpitFeaturePanel` (`index.tsx`), query `GET /api/v1/orchestration/state` (strictly filtered to active non-terminal runs in the current scope) then `GET /api/v1/orchestration/runs/{id}/blackboard` to determine whether a real pending human action exists (`pendingGovernanceRunId`).
+  - Mount `<CockpitHumanLedGovernanceSection>` only when `pendingGovernanceRunId !== null`.
+  - Inside `CockpitHumanLedGovernanceSection`, display `<HumanLedAnchorCard>` only if a required anchor is pending, display `<ArbitrationTieBreakCard>` (with real API options, zero fictitious fallback) only if a `PENDING` arbitration is awaiting resolution, and return `null` as soon as everything is resolved in PG18.
+  - After signing an anchor (`signHumanAnchor`) or resolving an arbitration (`resolveHumanArbitration`), immediately rehydrate from PG18 and notify the parent (`onGovernanceStateChanged`) to hide the resolved card (or the entire section if nothing remains pending).
+
+### 2.5 Test Pyramid Impact Analysis (`AD-17` — Handled by independent QA subagent)
+- **Layer 1a (Python Unit `tests/unit/`):**
+  - `tests/unit/test_durable_orchestration_and_blackboard.py` (`L53, L104, L170, L200`) and `tests/unit/test_story_3_2b_persistence_dbos_otel.py` (`L335`) must explicitly instantiate a run in tests instead of assuming pre-populated `svc.runs[0]`.
+- **Layer 1b (Frontend TS `Vitest`):**
+  - `packages/ui/src/__tests__/four-zone-shell-and-cockpit.test.tsx` (`L207-L210`) and `packages/ui/src/__tests__/story-23-5-sobriety-and-login-brand.test.tsx` (`L217-L221`) to be adapted after removing `cockpit-zero-decisions-banner` and `cockpit-quick-assistant-box`.
+  - `apps/web/src/__tests__/story-23-5-sobriety-and-citations-wiring.test.tsx` (`L120-L138`) to be adapted to the new conditional mounting criteria for pending human actions.
+- **Layer 2 (Vertical Integration `HTTP ➔ PG18`) & Layer 3 (OpenAPI `0-diff` Contracts):**
+  - Verification of `scripts/export_openapi.py --check` (`0-diff`) and integration tests for `hydrate_orchestration_runs_from_sql` / `get_run_blackboard_state`.
+- **Layer 5 (Playwright E2E `apps/web/e2e/`):**
+  - `apps/web/e2e/03-human-led-anchor-and-arbitration.spec.ts` (`L126`: removed `cockpit-request-arbitration-btn` and card disappearance after resolution) and `apps/web/e2e/19-orchestration-whatif-replay-and-gates.spec.ts` (`L49-L64`) to be aligned by the QA subagent.
+
+---
+
+## 3. Summary of Changes & Results (Post-Implementation)
+
+### 3.1 Developed & Modified Files
+
+| File | Role / Nature of Change |
 | :--- | :--- |
-| `packages/orcia-core/src/orcia_core/orchestration/seeds.py` | Purge du run démo RAM (`marc.lead@orcia.io` / `claims-engineering-delivery`) dans `build_default_orchestration_setup_service()` (`svc.runs == ()`). |
-| `apps/api/src/orcia_api/routers/_orchestration_sql_hydration.py` | Synchronisation autoritative de `svc._runs_by_id` et `_idempotency_index` sur PostgreSQL 18 (purge des runs absents de PG18) + `read_sql_run_governance_if_available()`. |
-| `apps/api/src/orcia_api/schemas/blackboard.py` | Ajout de `pending_arbitrations` et `human_anchors` à `RunBlackboardStateResponse`. |
-| `apps/api/src/orcia_api/routers/blackboard_and_engine.py` | Alimentation de `pending_arbitrations` & `human_anchors` sur `GET /api/v1/orchestration/runs/{run_id}/blackboard` + découpage `< 250` lignes via `_blackboard_arbitration_routes.py`. |
-| `apps/api/src/orcia_api/routers/_blackboard_arbitration_routes.py` | Sous-routeur extrait des routes d'arbitrage, reprise et audit rapide (`222` lignes). |
-| `apps/api/src/orcia_api/routers/orchestration_sql_wiring.py` | Réexport de `read_sql_run_governance_if_available`. |
-| `packages/api-client/openapi.json` & `src/generated/schema.ts` | Régénération SDK OpenAPI 3.1 (`0-diff`). |
-| `packages/ui/src/primitives/CockpitOrientationCards.tsx` | Retrait définitif de `cockpit-zero-decisions-banner` et `cockpit-quick-assistant-box` ; conservation des 3 tuiles sobres (`Mon Assistant`, `Mes Processus`, `Mes Espaces`). |
-| `packages/ui/src/primitives/StreamlinedCockpitView.tsx` | Retrait des 4 champs dépréciés dans `StreamlinedCockpitLabels` et `onOpenAssistant` dans `StreamlinedCockpitViewProps`. |
-| `apps/web/src/i18n/locales/shell_and_search_labels.ts` | Retrait des chaînes `zeroDecisionsBanner`, `quickAssistantTitle`, `quickAssistantPlaceholder`, `quickAssistantCta` (FR/EN). |
-| `apps/web/src/features/cockpit/cockpitGovernanceHelpers.ts` | Suppression de `DEFAULT_ARBITRATION_OPTIONS`, `DEFAULT_FALLBACK_WORKSPACE_ID` et `DEFAULT_WORKFLOW_URI` ; ajout de `derivePendingGovernanceFromBlackboard()`. |
-| `apps/web/src/features/cockpit/useCockpitGovernanceController.ts` & `CockpitHumanLedGovernanceSection.tsx` & `index.tsx` | Montage strictement conditionnel des cartes Human-Led (`HumanLedAnchorCard` / `ArbitrationTieBreakCard`) sur les actions réelles en attente PG18, masquage dès résolution, et rattachement conditionnel de `CockpitUpstreamChallengePanel` sur run à ancrage signé ou alerte d'obsolescence. |
-| `tests/unit/test_durable_orchestration_and_blackboard.py`, `test_story_3_2b_persistence_dbos_otel.py`, `test_workflow_as_code_and_run_lock.py`, `test_story_25_3_cockpit_zero_demo_run.py` | Alignement sur 0 run au démarrage et couverture unitaire Story 25.3 (`svc.runs == ()`, purge RAM, `pending_arbitrations`/`human_anchors`). |
-| `tests/integration/api/test_story_25_3_orchestration_zero_demo_postgres18.py` | Intégration verticale `create_app()` PG18 + Redis (`testcontainers`, sans `dependency_overrides`), sécurité `403 ERR_OBSERVER_MODE_READ_ONLY`, `SELECT` PG18 et purge RAM après suppression SQL. |
-| `packages/ui/src/__tests__/four-zone-shell-and-cockpit.test.tsx`, `story-23-5-sobriety-and-login-brand.test.tsx` | Adaptation Vitest `@orcia/ui` suite au retrait des blocs d'attente. |
-| `apps/web/src/__tests__/setup/mockBackendState.ts`, `orchestrationRunsMockHandlers.ts`, `orchestration-rewind-modal-and-gates-view.test.tsx`, `story-23-5-sobriety-and-citations-wiring.test.tsx`, `story-25-3-cockpit-empty-vs-real-pending.test.tsx`, `anti-jargon-and-secrets-ui-audit.test.ts` | Réalignement harnais OpenAPI Vitest et suite `RouterProvider` réelle Story 25.3 (`0` bloc d'attente à vide, montage sélectif ancrage/arbitrage réels, disparition après résolution). |
-| `apps/web/e2e/03-human-led-anchor-and-arbitration.spec.ts`, `19-orchestration-whatif-replay-and-gates.spec.ts`, `21-assistant-citations-v5-audit-help-showcase.spec.ts` | Validation E2E sobriété Jour 0, ancrage/arbitrage PG18 réel et disparition après F5, challenge What-If et Zone 4. |
-| `docs/product/capabilities.yaml`, `docs/implementation-artifacts/sprint-status.yaml` | Enregistrement de `_blackboard_arbitration_routes.py` sous `CAP-023` et passage de `25-3` à `done`. |
+| `packages/orcia-core/src/orcia_core/orchestration/seeds.py` | Purged RAM demo run (`marc.lead@orcia.io` / `claims-engineering-delivery`) in `build_default_orchestration_setup_service()` (`svc.runs == ()`). |
+| `apps/api/src/orcia_api/routers/_orchestration_sql_hydration.py` | Authoritative synchronization of `svc._runs_by_id` and `_idempotency_index` against PostgreSQL 18 (purging runs absent from PG18) + `read_sql_run_governance_if_available()`. |
+| `apps/api/src/orcia_api/schemas/blackboard.py` | Added `pending_arbitrations` and `human_anchors` to `RunBlackboardStateResponse`. |
+| `apps/api/src/orcia_api/routers/blackboard_and_engine.py` | Populated `pending_arbitrations` & `human_anchors` on `GET /api/v1/orchestration/runs/{run_id}/blackboard` + `< 250`-line split via `_blackboard_arbitration_routes.py`. |
+| `apps/api/src/orcia_api/routers/_blackboard_arbitration_routes.py` | Extracted sub-router for arbitration, resume, and quick-audit routes (`222` lines). |
+| `apps/api/src/orcia_api/routers/orchestration_sql_wiring.py` | Re-exported `read_sql_run_governance_if_available`. |
+| `packages/api-client/openapi.json` & `src/generated/schema.ts` | Regenerated OpenAPI 3.1 SDK (`0-diff`). |
+| `packages/ui/src/primitives/CockpitOrientationCards.tsx` | Permanently removed `cockpit-zero-decisions-banner` and `cockpit-quick-assistant-box`; retained the 3 clean tiles (`Mon Assistant`, `Mes Processus`, `Mes Espaces`). |
+| `packages/ui/src/primitives/StreamlinedCockpitView.tsx` | Removed the 4 deprecated fields from `StreamlinedCockpitLabels` and `onOpenAssistant` from `StreamlinedCockpitViewProps`. |
+| `apps/web/src/i18n/locales/shell_and_search_labels.ts` | Removed `zeroDecisionsBanner`, `quickAssistantTitle`, `quickAssistantPlaceholder`, `quickAssistantCta` strings (FR/EN). |
+| `apps/web/src/features/cockpit/cockpitGovernanceHelpers.ts` | Removed `DEFAULT_ARBITRATION_OPTIONS`, `DEFAULT_FALLBACK_WORKSPACE_ID`, and `DEFAULT_WORKFLOW_URI`; added `derivePendingGovernanceFromBlackboard()`. |
+| `apps/web/src/features/cockpit/useCockpitGovernanceController.ts` & `CockpitHumanLedGovernanceSection.tsx` & `index.tsx` | Strictly conditional mounting of Human-Led cards (`HumanLedAnchorCard` / `ArbitrationTieBreakCard`) on real pending PG18 actions, hiding upon resolution, and conditional attachment of `CockpitUpstreamChallengePanel` on runs with signed anchors or staleness alerts. |
+| `tests/unit/test_durable_orchestration_and_blackboard.py`, `test_story_3_2b_persistence_dbos_otel.py`, `test_workflow_as_code_and_run_lock.py`, `test_story_25_3_cockpit_zero_demo_run.py` | Aligned on `0` runs at startup and Story 25.3 unit coverage (`svc.runs == ()`, RAM purge, `pending_arbitrations`/`human_anchors`). |
+| `tests/integration/api/test_story_25_3_orchestration_zero_demo_postgres18.py` | Vertical integration `create_app()` PG18 + Redis (`testcontainers`, without `dependency_overrides`), `403 ERR_OBSERVER_MODE_READ_ONLY` security check, PG18 `SELECT`, and RAM purge after SQL deletion. |
+| `packages/ui/src/__tests__/four-zone-shell-and-cockpit.test.tsx`, `story-23-5-sobriety-and-login-brand.test.tsx` | Adapted `@orcia/ui` Vitest suite after removing waiting blocks. |
+| `apps/web/src/__tests__/setup/mockBackendState.ts`, `orchestrationRunsMockHandlers.ts`, `orchestration-rewind-modal-and-gates-view.test.tsx`, `story-23-5-sobriety-and-citations-wiring.test.tsx`, `story-25-3-cockpit-empty-vs-real-pending.test.tsx`, `anti-jargon-and-secrets-ui-audit.test.ts` | Realigned OpenAPI Vitest harness and real `<RouterProvider>` Story 25.3 suite (`0` empty waiting blocks, selective mounting on real pending anchor/arbitration, disappearance after resolution). |
+| `apps/web/e2e/03-human-led-anchor-and-arbitration.spec.ts`, `19-orchestration-whatif-replay-and-gates.spec.ts`, `21-assistant-citations-v5-audit-help-showcase.spec.ts` | E2E validation of Day 0 sobriety, real PG18 anchor/arbitration and disappearance after `F5`, What-If challenge, and Zone 4. |
+| `docs/product/capabilities.yaml`, `docs/implementation-artifacts/sprint-status.yaml` | Registered `_blackboard_arbitration_routes.py` under `CAP-023` and marked `25-3` as `done`. |
 
-### 3.2 Métriques, Couverture & Validation des 5 Couches `AD-17`
+### 3.2 Metrics, Coverage & `AD-17` 5-Layer Validation
 
-| Vérification | Périmètre | Résultat exact |
+| Check | Scope | Exact Result |
 | :--- | :--- | :--- |
-| **Analyse statique Python** | `.venv/bin/ruff check .`, `ruff format --check .` (`1332` fichiers), `mypy --strict` (`578` fichiers), `lint-imports` (`621` fichiers), `export_openapi.py --check`, `lint_spine.py` | **0 erreur** (`5/5` contrats `AD-19`/`AD-20` KEPT, `0-diff` OpenAPI 3.1, `0` finding spine) |
-| **Couche 1a — Unitaires Python & Couverture** | `.venv/bin/pytest tests/unit tests/security tests/evals -ra` | **`1044 passed`** (0 failed) ; couverture ciblée Story 25.3 (`seeds.py` `93 %`, `blackboard_and_engine.py` `100 %`, `schemas/blackboard.py` `100 %`, `_orchestration_sql_hydration.py` `87 %`, `_blackboard_arbitration_routes.py` `86 %`) : **`94.07 %`** ($\ge 90\%$ PASS) |
-| **Couche 2 & Sécurité — PG18 Réel (`testcontainers`)** | `tests/integration/api/test_story_25_3_orchestration_zero_demo_postgres18.py` sur `create_app()` sans `dependency_overrides` | **PASS** (`runs == []` Jour 0, cold restart PG18, `SELECT` `human_anchor_signatures` & `human_arbitration_requests`, purge RAM post-`DELETE`, rejet `403 ERR_OBSERVER_MODE_READ_ONLY`) |
-| **Couche 1b — Frontend TS (`Turborepo` / `Vitest`)** | `pnpm turbo run lint typecheck test` (`@orcia/api-client`, `@orcia/ui`, `@orcia/web`) | **`9/9` tâches vertes** (`3/3` fichiers `@orcia/api-client`, `34/34` fichiers / `136/136` tests `@orcia/ui`, `64/64` fichiers / `251/251` tests `@orcia/web`) |
-| **Couche 5 — E2E Playwright (`desktop-cockpit`)** | `shell.spec.ts`, `00-stack-smoke.spec.ts`, `01-day0-boot-and-f5-persistence.spec.ts`, `03-human-led-anchor-and-arbitration.spec.ts`, `19-orchestration-whatif-replay-and-gates.spec.ts`, `21-assistant-citations-v5-audit-help-showcase.spec.ts` | **`15 passed, 0 failed`** (pile éphémère PG18 + Redis `ORCIA_E2E_CAMPAIGN_DIR=/tmp/orcia-e2e-story-25-3`) |
-| **GitNexus (`detect_changes` post-index)** | `npx gitnexus analyze` (`42,412` nœuds, `239,031` arêtes) + `detect_changes(scope: "all")` | `13` symboles modifiés détectés, `0` référence résiduelle à `DEFAULT_ARBITRATION_OPTIONS` / `Taux Spot 15 min` / `Taux Bloqué 48h` / `cockpit-zero-decisions-banner` / `cockpit-quick-assistant-box` / run démo `marc.lead@orcia.io` dans `packages/` et `apps/` (hors `tests/`). |
-| **Catalogue Produit & Docs** | `sync_site_catalog.py --check` & `check_implementation_docs.py` | **0 erreur** |
+| **Python Static Analysis** | `.venv/bin/ruff check .`, `ruff format --check .` (`1332` files), `mypy --strict` (`578` files), `lint-imports` (`621` files), `export_openapi.py --check`, `lint_spine.py` | **0 errors** (`5/5` `AD-19`/`AD-20` contracts KEPT, OpenAPI 3.1 `0-diff`, `0` spine findings) |
+| **Layer 1a — Python Unit & Coverage** | `.venv/bin/pytest tests/unit tests/security tests/evals -ra` | **`1044 passed`** (0 failed); Story 25.3 targeted coverage (`seeds.py` `93%`, `blackboard_and_engine.py` `100%`, `schemas/blackboard.py` `100%`, `_orchestration_sql_hydration.py` `87%`, `_blackboard_arbitration_routes.py` `86%`): **`94.07%`** ($\ge 90\%$ PASS) |
+| **Layer 2 & Security — Real PG18 (`testcontainers`)** | `tests/integration/api/test_story_25_3_orchestration_zero_demo_postgres18.py` on `create_app()` without `dependency_overrides` | **PASS** (`runs == []` Day 0, PG18 cold restart, `SELECT` `human_anchor_signatures` & `human_arbitration_requests`, post-`DELETE` RAM purge, `403 ERR_OBSERVER_MODE_READ_ONLY` rejection) |
+| **Layer 1b — Frontend TS (`Turborepo` / `Vitest`)** | `pnpm turbo run lint typecheck test` (`@orcia/api-client`, `@orcia/ui`, `@orcia/web`) | **`9/9` green tasks** (`3/3` files `@orcia/api-client`, `34/34` files / `136/136` tests `@orcia/ui`, `64/64` files / `251/251` tests `@orcia/web`) |
+| **Layer 5 — Playwright E2E (`desktop-cockpit`)** | `shell.spec.ts`, `00-stack-smoke.spec.ts`, `01-day0-boot-and-f5-persistence.spec.ts`, `03-human-led-anchor-and-arbitration.spec.ts`, `19-orchestration-whatif-replay-and-gates.spec.ts`, `21-assistant-citations-v5-audit-help-showcase.spec.ts` | **`15 passed, 0 failed`** (ephemeral PG18 + Redis stack `ORCIA_E2E_CAMPAIGN_DIR=/tmp/orcia-e2e-story-25-3`) |
+| **GitNexus (post-index `detect_changes`)** | `npx gitnexus analyze` (`42,412` nodes, `239,031` edges) + `detect_changes(scope: "all")` | `13` modified symbols detected, `0` residual references to `DEFAULT_ARBITRATION_OPTIONS` / `Taux Spot 15 min` / `Taux Bloqué 48h` / `cockpit-zero-decisions-banner` / `cockpit-quick-assistant-box` / demo run `marc.lead@orcia.io` in `packages/` and `apps/` (excluding `tests/`). |
+| **Product Catalog & Docs** | `sync_site_catalog.py --check` & `check_implementation_docs.py` | **0 errors** |

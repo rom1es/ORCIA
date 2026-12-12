@@ -1,74 +1,74 @@
-# Story 9.2 — Parcours d'Accostage Progressif Jour 0 (`Accostage 1/6`), Protection Anti-*First-User Takeover* & Palier Progressif `1 Modèle → ≥ 2 Familles AD-10`
+# Story 9.2 — Progressive Day 0 Onboarding Journey (`Accostage 1/6`), Anti-*First-User Takeover* Protection & Progressive Tier `1 Model → ≥ 2 Families AD-10`
 
-- **Date** : 2026-10-31
-- **Story / Clé Sprint** : `9-2-parcours-d-accostage-progressif-jour-0-accostage-1-6-protecti` (`Epic 9`)
-- **Auteur / Contexte** : Sécurisation du premier accès `/welcome-setup` contre les prises de contrôle concurrentes (*First-User Takeover*) par verrou exclusif `LOCK TABLE users IN EXCLUSIVE MODE` (`COUNT(*) FROM users == 0`) et jeton d'amorçage `ORCIA_BOOTSTRAP_TOKEN` (`HTTP 403 ERR_INVALID_BOOTSTRAP_TOKEN` pour `ORCIA_ENV != "local"`), activation du **Mode Essai Rapide** dès le 1er modèle LLM configuré puis déblocage automatique des **Gates Agentiques (`AD-10`)** dès la 2e famille orthogonale, et bandeau interactif de progression `Accostage 1/6` (`Section 2`, `AD-10`, `AD-16`, `AD-19`).
-- **Commits associés** : `Story 9.2`
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte & Problématique
-- Au Jour 0 sur une instance vierge d'ORCIA (`COUNT(*) FROM users == 0`), deux risques opposés menacent l'adoption :
-  1. **Risque de sécurité (*First-User Takeover*)** : Si deux requêtes concurrentes atteignent `/welcome-setup` simultanément ou si une instance exposée hors `local` (`ORCIA_ENV != "local"`) ne vérifie pas le jeton d'amorçage `ORCIA_BOOTSTRAP_TOKEN`, un attaquant pourrait créer le premier compte `PLATFORM_ADMIN`.
-  2. **Risque de friction cognitive au Jour 0** : Exiger d'emblée $\ge 2$ familles de modèles LLM orthogonales avant même de pouvoir tester `Mon Assistant` bloque l'administrateur qui ne dispose que d'une clé API ou d'un `Ollama local`. Le système doit permettre un **Mode Essai Rapide** dès `1` modèle configuré (avec avertissement ambre non bloquant `⚠️ 1 seule famille de modèles configurée — Ajoutez une 2e famille dans Configuration › Modèles IA pour activer les Gates Agentiques AD-10`), puis déverrouiller les **Gates Agentiques (`AD-10`)** dès qu'une 2e famille distincte est validée, tout en guidant l'opérateur via le bandeau interactif **`Accostage 1/6`**.
-
-### 1.2 Exploration, Analyse d'Impact GitNexus, Factorisation & Dette Technique
-- **Analyse d'Impact GitNexus (`gitnexus_query`, `gitnexus_impact` sur `repo: "ORCIA"`)** :
-  - `ModelRouterService.evaluate_orthogonality` (`packages/orcia-core/src/orcia_core/bootstrap/models.py`) : `risk: LOW`, `impactedCount: 1` (`enforce_orthogonality_gate`).
-- **Opportunités de Factorisation & Contrôle de Volumétrie (`< 300 lignes`)** :
-  - Création d'un module dédié `packages/orcia-core/src/orcia_core/bootstrap/progressive_accostage.py` (`< 250 lignes`) encapsulant :
-    - `InvalidBootstrapTokenError` (`HTTP 403 ERR_INVALID_BOOTSTRAP_TOKEN`) et `FirstUserAlreadyInitializedError` (`HTTP 409 ERR_FIRST_USER_ALREADY_INITIALIZED`) enregistrés dans le catalogue RFC 9457 (`orcia_kernel.errors`).
-    - `ProgressiveDay0AccostageService` gérant :
-      - La création atomique du premier `PLATFORM_ADMIN` (`LOCK TABLE users IN EXCLUSIVE MODE` + vérification `COUNT(*) FROM users == 0` + comparaison en temps constant `hmac.compare_digest` de `ORCIA_BOOTSTRAP_TOKEN` si `ORCIA_ENV != "local"`).
-      - L'évaluation du palier progressif LLM (`UNCONFIGURED` $\rightarrow$ `QUICK_TRIAL_SINGLE_FAMILY` avec badge ambre $\rightarrow$ `FULL_ORTHOGONAL_AD10` avec Gates Agentiques débloquées).
-      - La progression interactive `Accostage 1/6` à `6/6` (6 jalons Jour 0).
-  - Création de la primitive `@orcia/ui` `ProgressiveDay0AccostageBanner.tsx` (`< 260 lignes`) pour `/welcome-setup` (Assistant de Bienvenue en 3 étapes) et le bandeau `Accostage 1/6` dans le `Cockpit`.
+- **Date**: 2026-10-31
+- **Story / Sprint Key**: `9-2-parcours-d-accostage-progressif-jour-0-accostage-1-6-protecti` (`Epic 9`)
+- **Author / Context**: Securing first access to `/welcome-setup` against concurrent takeovers (*First-User Takeover*) via exclusive lock `LOCK TABLE users IN EXCLUSIVE MODE` (`COUNT(*) FROM users == 0`) and bootstrap token `ORCIA_BOOTSTRAP_TOKEN` (`HTTP 403 ERR_INVALID_BOOTSTRAP_TOKEN` for `ORCIA_ENV != "local"`), enabling **Quick Trial Mode** from the very 1st configured LLM model followed by automatic unlocking of **Agentic Gates (`AD-10`)** as soon as a 2nd orthogonal family is added, and interactive `Accostage 1/6` progress banner (`Section 2`, `AD-10`, `AD-16`, `AD-19`).
+- **Associated Commits**: `Story 9.2`
 
 ---
 
-## 2. Plan d'Implémentation
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 2.1 Noyau Métier & Concurrence SQL (`packages/orcia-core/src/orcia_core/bootstrap/`)
-- `packages/orcia-core/src/orcia_core/bootstrap/errors.py` :
-  - Ajout de `InvalidBootstrapTokenError` (`HTTP 403 ERR_INVALID_BOOTSTRAP_TOKEN`) et `FirstUserAlreadyInitializedError` (`HTTP 409 ERR_FIRST_USER_ALREADY_INITIALIZED`).
-- `packages/orcia-core/src/orcia_core/bootstrap/progressive_accostage.py` :
-  - `ProgressiveDay0AccostageService` (mémoire + exécution transactionnelle PostgreSQL 18 `LOCK TABLE users IN EXCLUSIVE MODE`).
+### 1.1 Context & Problem Statement
+- On Day 0 on a fresh ORCIA instance (`COUNT(*) FROM users == 0`), two opposing risks threaten adoption:
+  1. **Security risk (*First-User Takeover*)**: If two concurrent requests hit `/welcome-setup` simultaneously or if an instance exposed outside `local` (`ORCIA_ENV != "local"`) does not verify the bootstrap token `ORCIA_BOOTSTRAP_TOKEN`, an attacker could create the first `PLATFORM_ADMIN` account.
+  2. **Day 0 cognitive friction risk**: Requiring $\ge 2$ orthogonal LLM model families upfront before even trying `Mon Assistant` blocks administrators who only have a single API key or a local `Ollama` instance. The system must allow **Quick Trial Mode** as soon as `1` model is configured (with a non-blocking amber warning `⚠️ 1 seule famille de modèles configurée — Ajoutez une 2e famille dans Configuration › Modèles IA pour activer les Gates Agentiques AD-10`), then unlock **Agentic Gates (`AD-10`)** once a 2nd distinct family is validated, while guiding the operator via the interactive **`Accostage 1/6`** banner.
 
-### 2.2 Couche Backend FastAPI & Contrats OpenAPI (`apps/api/`)
-- `apps/api/src/orcia_api/schemas/bootstrap.py` & `apps/api/src/orcia_api/routers/bootstrap.py` :
+### 1.2 Exploration, GitNexus Impact Analysis, Refactoring & Technical Debt
+- **GitNexus Impact Analysis (`gitnexus_query`, `gitnexus_impact` on `repo: "ORCIA"`)**:
+  - `ModelRouterService.evaluate_orthogonality` (`packages/orcia-core/src/orcia_core/bootstrap/models.py`): `risk: LOW`, `impactedCount: 1` (`enforce_orthogonality_gate`).
+- **Refactoring & Line-Count Control Opportunities (`< 300 lines`)**:
+  - Created a dedicated module `packages/orcia-core/src/orcia_core/bootstrap/progressive_accostage.py` (`< 250 lines`) encapsulating:
+    - `InvalidBootstrapTokenError` (`HTTP 403 ERR_INVALID_BOOTSTRAP_TOKEN`) and `FirstUserAlreadyInitializedError` (`HTTP 409 ERR_FIRST_USER_ALREADY_INITIALIZED`) registered in the RFC 9457 catalog (`orcia_kernel.errors`).
+    - `ProgressiveDay0AccostageService` managing:
+      - Atomic creation of the first `PLATFORM_ADMIN` (`LOCK TABLE users IN EXCLUSIVE MODE` + `COUNT(*) FROM users == 0` check + constant-time `hmac.compare_digest` check of `ORCIA_BOOTSTRAP_TOKEN` if `ORCIA_ENV != "local"`).
+      - Evaluation of the progressive LLM tier (`UNCONFIGURED` $\rightarrow$ `QUICK_TRIAL_SINGLE_FAMILY` with amber badge $\rightarrow$ `FULL_ORTHOGONAL_AD10` with Agentic Gates unlocked).
+      - Interactive progression from `Accostage 1/6` to `6/6` (6 Day 0 milestones).
+  - Created the `@orcia/ui` primitive `ProgressiveDay0AccostageBanner.tsx` (`< 260 lines`) for `/welcome-setup` (3-step Welcome Wizard) and the `Accostage 1/6` banner in the `Cockpit`.
+
+---
+
+## 2. Implementation Plan
+
+### 2.1 Business Core & SQL Concurrency (`packages/orcia-core/src/orcia_core/bootstrap/`)
+- `packages/orcia-core/src/orcia_core/bootstrap/errors.py`:
+  - Added `InvalidBootstrapTokenError` (`HTTP 403 ERR_INVALID_BOOTSTRAP_TOKEN`) and `FirstUserAlreadyInitializedError` (`HTTP 409 ERR_FIRST_USER_ALREADY_INITIALIZED`).
+- `packages/orcia-core/src/orcia_core/bootstrap/progressive_accostage.py`:
+  - `ProgressiveDay0AccostageService` (in-memory + PostgreSQL 18 transactional execution `LOCK TABLE users IN EXCLUSIVE MODE`).
+
+### 2.2 FastAPI Backend Layer & OpenAPI Contracts (`apps/api/`)
+- `apps/api/src/orcia_api/schemas/bootstrap.py` & `apps/api/src/orcia_api/routers/bootstrap.py`:
   - `GET /api/v1/bootstrap/accostage-status`
   - `POST /api/v1/bootstrap/welcome-setup/first-admin`
   - `POST /api/v1/bootstrap/welcome-setup/progressive-llm`
-- Régénération du SDK OpenAPI 3.1 (`scripts/export_openapi.py` `0-diff`).
+- Regenerated the OpenAPI 3.1 SDK (`scripts/export_openapi.py` `0-diff`).
 
 ### 2.3 Design System (`@orcia/ui`) & Frontend (`apps/web/`)
-- `packages/ui/src/primitives/ProgressiveDay0AccostageBanner.tsx` :
-  - Bandeau interactif `Accostage 1/6` (`Cockpit`), badge ambre Mode Essai Rapide (`1 seule famille`) vs badge émeraude Gates Agentiques (`>= 2 familles AD-10`), et Assistant de Bienvenue en 3 étapes (`/welcome-setup`).
+- `packages/ui/src/primitives/ProgressiveDay0AccostageBanner.tsx`:
+  - Interactive `Accostage 1/6` banner (`Cockpit`), Quick Trial Mode amber badge (`1` family) vs Agentic Gates emerald badge (`>= 2 AD-10 families`), and 3-step Welcome Assistant (`/welcome-setup`).
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 3. Summary of Changes & Results (Post-Implementation)
 
-### 3.1 Fichiers Développés & Modifiés
-| Fichier | Nature | Description synthétique |
+### 3.1 Files Created & Modified
+| File | Type | Summary Description |
 | :--- | :--- | :--- |
-| `packages/orcia-core/src/orcia_core/bootstrap/errors.py` | Modification | Ajout de `InvalidBootstrapTokenError` (`403 ERR_INVALID_BOOTSTRAP_TOKEN`) & `FirstUserAlreadyInitializedError` (`409`) |
-| `packages/orcia-core/src/orcia_core/bootstrap/progressive_accostage.py` | Création | Service `ProgressiveDay0AccostageService` (`LOCK TABLE users IN EXCLUSIVE MODE`, `ORCIA_BOOTSTRAP_TOKEN`, palier `1 Modèle -> >= 2 Familles AD-10` & `Accostage 1/6`) |
-| `apps/api/src/orcia_api/schemas/bootstrap.py` | Modification | Schémas HTTP/OpenAPI pour `/welcome-setup` et `Accostage 1/6` |
-| `apps/api/src/orcia_api/routers/bootstrap.py` | Modification | Endpoints `GET /accostage-status`, `POST /welcome-setup/first-admin` et `POST /welcome-setup/progressive-llm` |
-| `packages/ui/src/primitives/ProgressiveDay0AccostageBanner.tsx` | Création | Primitive `@orcia/ui` du bandeau `Accostage 1/6` et de l'Assistant de Bienvenue 3 étapes |
-| `tests/unit/test_epic_9_story_9_2_accostage_and_first_user.py` | Création | Tests unitaires & d'intégration PG18 sous concurrence (`LOCK TABLE users IN EXCLUSIVE MODE`) |
+| `packages/orcia-core/src/orcia_core/bootstrap/errors.py` | Modified | Added `InvalidBootstrapTokenError` (`403 ERR_INVALID_BOOTSTRAP_TOKEN`) & `FirstUserAlreadyInitializedError` (`409`) |
+| `packages/orcia-core/src/orcia_core/bootstrap/progressive_accostage.py` | Created | `ProgressiveDay0AccostageService` service (`LOCK TABLE users IN EXCLUSIVE MODE`, `ORCIA_BOOTSTRAP_TOKEN`, `1 Model -> >= 2 Families AD-10` tier & `Accostage 1/6`) |
+| `apps/api/src/orcia_api/schemas/bootstrap.py` | Modified | HTTP/OpenAPI schemas for `/welcome-setup` and `Accostage 1/6` |
+| `apps/api/src/orcia_api/routers/bootstrap.py` | Modified | `GET /accostage-status`, `POST /welcome-setup/first-admin`, and `POST /welcome-setup/progressive-llm` endpoints |
+| `packages/ui/src/primitives/ProgressiveDay0AccostageBanner.tsx` | Created | `@orcia/ui` primitive for the `Accostage 1/6` banner and 3-step Welcome Assistant |
+| `tests/unit/test_epic_9_story_9_2_accostage_and_first_user.py` | Created | Unit & PG18 concurrency integration tests (`LOCK TABLE users IN EXCLUSIVE MODE`) |
 
-### 3.2 Résultats Chiffrés, Métriques & Qualité
-- **Couverture de tests** : `>= 90 %` sur `progressive_accostage.py` et `ProgressiveDay0AccostageBanner.tsx`.
-- **Qualité statique & Architecture** :
-  - `.venv/bin/ruff check .` & `.venv/bin/mypy --strict` : `0 error`
-  - `.venv/bin/lint-imports` : `0 broken`
-  - `pnpm turbo run lint typecheck test` : `0 error`
+### 3.2 Quantitative Results, Metrics & Quality
+- **Test coverage**: `>= 90%` on `progressive_accostage.py` and `ProgressiveDay0AccostageBanner.tsx`.
+- **Static Quality & Architecture**:
+  - `.venv/bin/ruff check .` & `.venv/bin/mypy --strict`: `0 errors`
+  - `.venv/bin/lint-imports`: `0 broken`
+  - `pnpm turbo run lint typecheck test`: `0 errors`
 
-### 3.3 Validation & Procédure de Test (5 Couches `AD-17`)
-- **Couche 1 (`pytest` + `Vitest`)** : Validation de `ORCIA_BOOTSTRAP_TOKEN` (`ORCIA_ENV != "local"` -> `403 ERR_INVALID_BOOTSTRAP_TOKEN`), du Mode Essai Rapide (`1` modèle -> badge ambre) puis du déblocage automatique des Gates Agentiques (`>= 2` familles `AD-10`), et du bandeau `Accostage 1/6`.
-- **Couche 2 (`testcontainers` PostgreSQL 18)** : Test de requêtes concurrentes sur table `users` vierge avec `LOCK TABLE users IN EXCLUSIVE MODE` garantissant qu'un seul premier administrateur `PLATFORM_ADMIN` est créé.
-- **Couche 3 (`OpenAPI 0-diff`)** : `scripts/export_openapi.py --check` (`0 diff`).
+### 3.3 Validation & Testing Procedure (5 `AD-17` Layers)
+- **Layer 1 (`pytest` + `Vitest`)**: Verified `ORCIA_BOOTSTRAP_TOKEN` (`ORCIA_ENV != "local"` -> `403 ERR_INVALID_BOOTSTRAP_TOKEN`), Quick Trial Mode (`1` model -> amber badge) then automatic unlocking of Agentic Gates (`>= 2 AD-10` families), and the `Accostage 1/6` banner.
+- **Layer 2 (`testcontainers` PostgreSQL 18)**: Concurrent request test on an empty `users` table with `LOCK TABLE users IN EXCLUSIVE MODE` guaranteeing that only one first `PLATFORM_ADMIN` administrator is created.
+- **Layer 3 (`OpenAPI 0-diff`)**: `scripts/export_openapi.py --check` (`0 diff`).

@@ -1,136 +1,136 @@
-# Rapport Tech Lead — Story 17.1 : Coquille UI Direction C — Reset Boutons, Icônes SVG Filaires Monochromes, Barre de Repli & 5 Onglets de Configuration
+# Tech Lead Report — Story 17.1: Direction C UI Shell — Button Reset, Monochrome Wireframe SVG Icons, Collapse Bar & 5 Configuration Tabs
 
-- **Date** : `2026-11-11`
-- **Auteur** : Équipe Tech Lead / Dev Senior ORCIA
-- **Périmètre** : `Story 17.1` (`17-1-coquille-ui-direction-c-reset-boutons-icones-svg-filaires-et-5-onglets-configuration` — Epic 17 : Refonte Gouvernance IAM, Hiérarchie Organisationnelle & Coquille UI Direction C)
-- **Statut** : `completed`
-- **Capacité(s)** : `CAP-058`, `CAP-060`, `CAP-100`
-- **Classification** : `ux` / `feature`
+- **Date**: `2026-11-11`
+- **Author**: ORCIA Tech Lead / Senior Dev Team
+- **Scope**: `Story 17.1` (`17-1-coquille-ui-direction-c-reset-boutons-icones-svg-filaires-et-5-onglets-configuration` — Epic 17: IAM Governance Redesign, Organizational Hierarchy & Direction C UI Shell)
+- **Status**: `completed`
+- **Capability(ies)**: `CAP-058`, `CAP-060`, `CAP-100`
+- **Classification**: `ux` / `feature`
 
 ---
 
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Avant Implémentation)
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 1.1 Objectif Métier & Critères d'Acceptation
+### 1.1 Business Objective & Acceptance Criteria
 
-La **Story 17.1** aligne la coquille applicative 4 zones (`FourZoneDirectionCShell`), le système d'icônes centralisé (`@orcia/ui`) et l'écran `/settings` sur les standards visuels et de gouvernance **Direction C (`DESIGN.md` / `EXPERIENCE.md`)** :
+**Story 17.1** aligns the 4-zone application shell (`FourZoneDirectionCShell`), the centralized icon system (`@orcia/ui`), and the `/settings` screen with **Direction C (`DESIGN.md` / `EXPERIENCE.md`)** visual and governance standards:
 
-1. **CA-17.1.1 — Reset CSS `<button>` & Harmonisation Visuelle Direction C** :
-   - Suppression des bordures par défaut navigateur (`2px outset`) sur les `<button>` via une règle `@layer base` dans `packages/ui/src/styles/tokens.css`, garantissant que les boutons de navigation de la barre latérale ont un fond transparent au repos, un survol discret (`--color-bg-secondary`) et un état actif sobre (`--color-action-primary-subtle` + `--color-action-primary`), sans écraser les classes utilitaires ni `.orcia-ds-*`.
-   - Alignement visuel des actions de pied de barre latérale (**Mon Compte** et **Documentation**) sur le style exact des 8 entrées de navigation principales.
-   - Enrichissement de la variante sémantique `.orcia-ds-btn-danger` autour du jeton `--color-stale-crimson` (`#DC2626`) avec contraste AA, état `:hover:not(:disabled)`, anneau `:focus-visible` et état `:disabled`.
+1. **CA-17.1.1 — `<button>` CSS Reset & Direction C Visual Harmonization**:
+   - Remove default browser borders (`2px outset`) on `<button>` elements via an `@layer base` rule in `packages/ui/src/styles/tokens.css`, ensuring sidebar navigation buttons have a transparent background at rest, a subtle hover (`--color-bg-secondary`), and a restrained active state (`--color-action-primary-subtle` + `--color-action-primary`), without overriding utility classes or `.orcia-ds-*`.
+   - Visually align the sidebar footer actions (`Mon Compte` / My Account and `Documentation`) with the exact styling of the 8 primary navigation entries.
+   - Enhance the `.orcia-ds-btn-danger` semantic variant around the `--color-stale-crimson` (`#DC2626`) token with AA contrast, `:hover:not(:disabled)` state, `:focus-visible` ring, and `:disabled` state.
 
-2. **CA-17.1.2 — Registre d'Icônes SVG Filaires Monochromes 16px & Barre de Repli Propre** :
-   - Bascule du rendu visuel de `<OrciaIcon />` (`packages/ui/src/components/icons/`) sur des tracés vectoriels `<svg>` filaires monochromes `16px` (`viewBox="0 0 24 24"`, `fill="none"`, `stroke="currentColor"`, `strokeWidth={1.75}`, `strokeLinecap="round"`, `strokeLinejoin="round"`, `aria-hidden="true"` par défaut), tout en préservant l'export `getOrciaIconGlyph()` et la réactivité du registre `ORCIA_ICONS`.
-   - Ajout des clés d'icônes dédiées à la coquille et aux 5 onglets de configuration : `nav.collapse`, `nav.expand`, `nav.account`, `settings.org`, `settings.iam`, `settings.models`, `settings.connectors`, `settings.packs`.
-   - Refonte du bandeau supérieur de repli de la Sidebar : en mode déployé (`240px`), ligne d'en-tête alignée avec icône filaire `nav.collapse`, libellé épuré (`Replier le menu` / `Collapse menu`, sans parenthèse parasite `([)`) et badge clavier `<kbd>[</kbd>` aligné à droite ; en mode replié (`68px`), bouton icône centré `nav.expand` avec `title` / `aria-label` explicite (`Déplier le menu ([)`).
+2. **CA-17.1.2 — 16px Monochrome Wireframe SVG Icon Registry & Clean Collapse Bar**:
+   - Switch visual rendering of `<OrciaIcon />` (`packages/ui/src/components/icons/`) to `16px` monochrome wireframe `<svg>` vector paths (`viewBox="0 0 24 24"`, `fill="none"`, `stroke="currentColor"`, `strokeWidth={1.75}`, `strokeLinecap="round"`, `strokeLinejoin="round"`, `aria-hidden="true"` by default), while preserving the `getOrciaIconGlyph()` export and reactivity of the `ORCIA_ICONS` registry.
+   - Add dedicated icon keys for the shell and the 5 configuration tabs: `nav.collapse`, `nav.expand`, `nav.account`, `settings.org`, `settings.iam`, `settings.models`, `settings.connectors`, `settings.packs`.
+   - Redesign the top Sidebar collapse banner: in expanded mode (`240px`), aligned header row with wireframe icon `nav.collapse`, clean label (`Replier le menu` / `Collapse menu`, without trailing stray parentheses `([)`) and right-aligned keyboard badge `<kbd>[</kbd>`; in collapsed mode (`68px`), centered `nav.expand` icon button with explicit `title` / `aria-label` (`Déplier le menu ([)`).
 
-3. **CA-17.1.3 — 5 Onglets Adaptatifs dans `/settings`, Rôle Dynamique & Entrée « Mon Compte »** :
-   - Remplacement des 6 onglets historiques de `/settings` par **5 onglets adaptatifs** éliminant les doublons avec `/processes` (`Atelier de Processus`) et `/workspaces` (`Glossaire & Règles`) :
-     1. `organization` (**Organisation**) — hiérarchie Directions/BU & Équipes (`SettingsOrganizationUnitsBlock`), séparée des habilitations.
-     2. `iam` (**Comptes & Habilitations**) — règles d'habilitation IAM (`SettingsIamPermissionsSection`), séparées de l'organigramme.
-     3. `models` (**Modèles IA**) — configuration et banc de test des paliers LLM.
-     4. `connectors` (**Connecteurs & SSO**) — sources documentaires et connecteurs externes.
-     5. `packs` (**Packs Métiers**) — catalogue et activation des packs métiers.
-   - Suppression du `useState(["create", "read", "update", "delete", "execute", "grant"])` codé en dur dans `settings.tsx` au profit d'un store typé `useAuthSessionStore` et du résolveur pur `resolveSettingsAccess(session)` :
-     - `PLATFORM_ADMIN` et `SECOPS` (hors mode observateur) : accès aux 5 onglets + verbes d'administration complets.
-     - `BU_LEAD` et `TEAM_LEAD` (hors mode observateur) : affichage adaptatif limité aux 2 onglets `organization` et `iam` + verbes de gestion sur leur périmètre.
-     - `CONTRIBUTOR` et `OBSERVER` (`READ_ONLY_OBSERVER` ou `readOnlyObserver === true`) : `allowedVerbs = ["read"]` uniquement, masquage/désactivation des contrôles de mutation et bandeau explicite de lecture seule avec bouton d'accès rapide à **Mon Compte** (`UserSettingsModal`).
-   - Remplacement du `userHatLabel="Administrateur de la plateforme"` codé en dur dans `ShellContainer.tsx` par une résolution dynamique localisée (`FR`/`EN`), suppression des pluriels bruts `(s)` (`Équipe(s)`, `Direction(s)`, `Espace(s)`), et ajout d'une entrée dédiée **Mon Compte** (`nav.account`) en pied de Sidebar ouvrant `UserSettingsModal` au même titre que le contrôle profil de la Topbar.
+3. **CA-17.1.3 — 5 Adaptive Tabs in `/settings`, Dynamic Role & `Mon Compte` Entry**:
+   - Replace the 6 legacy `/settings` tabs with **5 adaptive tabs** eliminating duplicates with `/processes` (Process Studio) and `/workspaces` (Glossary & Rules):
+     1. `organization` (**Organization**) — Divisions/BU & Teams hierarchy (`SettingsOrganizationUnitsBlock`), separated from permissions.
+     2. `iam` (**Accounts & Permissions**) — IAM permission rules (`SettingsIamPermissionsSection`), separated from the org chart.
+     3. `models` (**AI Models**) — LLM tier configuration and test bench.
+     4. `connectors` (**Connectors & SSO**) — document sources and external connectors.
+     5. `packs` (**Business Packs**) — business pack catalog and activation.
+   - Remove the hardcoded `useState(["create", "read", "update", "delete", "execute", "grant"])` in `settings.tsx` in favor of a typed `useAuthSessionStore` store and the pure resolver `resolveSettingsAccess(session)`:
+     - `PLATFORM_ADMIN` and `SECOPS` (outside observer mode): access to all 5 tabs + full administration verbs.
+     - `BU_LEAD` and `TEAM_LEAD` (outside observer mode): adaptive display limited to the 2 tabs `organization` and `iam` + management verbs within their scope.
+     - `CONTRIBUTOR` and `OBSERVER` (`READ_ONLY_OBSERVER` or `readOnlyObserver === true`): `allowedVerbs = ["read"]` only, mutation controls hidden/disabled, and an explicit read-only banner with quick access button to `Mon Compte` (`UserSettingsModal`).
+   - Replace the hardcoded `userHatLabel="Administrateur de la plateforme"` in `ShellContainer.tsx` with a localized dynamic resolution (`FR`/`EN`), remove raw `(s)` plurals (`Équipe(s)`, `Direction(s)`, `Espace(s)`), and add a dedicated `Mon Compte` (`nav.account`) entry in the Sidebar footer opening `UserSettingsModal` just like the Topbar profile control.
 
-### 1.2 Décisions d'Architecture & Spécifications UX Aplicables
+### 1.2 Architecture Decisions & Applicable UX Specifications
 
-- **`AD-19` & Isolation `@orcia/ui`** : Tous les composants visuels (`FourZoneDirectionCShell`, `OrciaIcon`, `UserAccountDropdownAndSettingsModal`) et jetons CSS (`tokens.css`) restent strictement confinés dans `packages/ui` sans aucune dépendance vers `@tanstack/react-router` ni `@orcia/api-client`.
-- **Direction C (`DESIGN.md` / `EXPERIENCE.md`)** : Zéro couleur hexadécimale hors `packages/ui/src/styles/tokens.css` ; jeton `--color-human-led-violet` (`#6D28D9`) strictement réservé à `HumanLedAnchorCard.tsx` ; icônes monochromes `currentColor` héritant de la couleur sémantique du texte parent.
-- **Internationalisation (`FR` par défaut, parité `FR`/`EN`)** : Tous les nouveaux libellés (5 onglets `/settings`, sous-titre, rôles gouvernance, barre de repli, entrée `Mon Compte`, bandeau lecture seule, pluriels accordés) sont centralisés dans `apps/web/src/i18n/locales/`.
+- **`AD-19` & `@orcia/ui` Isolation**: All visual components (`FourZoneDirectionCShell`, `OrciaIcon`, `UserAccountDropdownAndSettingsModal`) and CSS tokens (`tokens.css`) remain strictly confined within `packages/ui` with zero dependencies on `@tanstack/react-router` or `@orcia/api-client`.
+- **Direction C (`DESIGN.md` / `EXPERIENCE.md`)**: Zero hex colors outside `packages/ui/src/styles/tokens.css`; `--color-human-led-violet` (`#6D28D9`) token strictly reserved for `HumanLedAnchorCard.tsx`; monochrome `currentColor` icons inheriting the semantic color of parent text.
+- **Internationalization (`FR` default, `FR`/`EN` parity)**: All new labels (5 `/settings` tabs, subtitle, governance roles, collapse bar, `Mon Compte` entry, read-only banner, inflected plurals) are centralized in `apps/web/src/i18n/locales/`.
 
-### 1.3 Analyse d'Impact GitNexus (Symboles & Dépendances Amont/Aval)
+### 1.3 GitNexus Impact Analysis (Symbols & Upstream/Downstream Dependencies)
 
-| Symbole / Module analysé | Fichier source | Appelants amont (`upstream`) | Niveau de risque | Décision Tech Lead |
+| Analyzed Symbol / Module | Source File | Upstream Callers | Risk Level | Tech Lead Decision |
 | :--- | :--- | :--- | :---: | :--- |
-| `FourZoneDirectionCShell` | `packages/ui/src/primitives/FourZoneDirectionCShell.tsx` | `InnerShellContainer` $\rightarrow$ `ShellContainer` $\rightarrow$ `RootLayoutComponent` (`3` appelants hors tests) | `LOW` | Préserver la signature publique de `FourZoneDirectionCShellProps` et `ORCIA_EIGHT_MENU_ICON_NAMES` ; découper le fichier (`753` lignes $\rightarrow$ `< 350` lignes) en extrayant TopHeaderBar et NotificationsDrawer. |
-| `OrciaIcon` / `ORCIA_ICONS` | `packages/ui/src/components/icons/{OrciaIcon.tsx,iconRegistry.ts}` | `39` composants UI & Web + `icon-registry-centralization.test.tsx` | `MEDIUM` | Conserver `ORCIA_ICONS`, `getOrciaIconDefinition`, `getOrciaIconGlyph`, `data-orcia-icon` et `aria-hidden` ; loger les tracés vectoriels dans `packages/ui/src/components/icons/iconSvgPaths.ts` (autorisé par Audit Gate 1). |
-| `UserAccountDropdownAndSettingsModal` | `packages/ui/src/primitives/UserAccountDropdownAndSettingsModal.tsx` | `ShellContainer.tsx` + tests RGAA / Shell | `LOW` | Ajouter le pilotage contrôlé optionnel `modalOpen` / `onModalOpenChange` et les libellés localisés des 6 rôles gouvernance ; découper (`633` lignes $\rightarrow$ `< 395` lignes). |
-| `SettingsRoutePage` | `apps/web/src/routes/settings.tsx` | Route TanStack `/settings` (`router.tsx`) | `LOW` | Remplacer les 6 onglets par les 5 onglets adaptatifs gouvernés par `resolveSettingsAccess(session)` ; séparer `organization` et `iam`. |
+| `FourZoneDirectionCShell` | `packages/ui/src/primitives/FourZoneDirectionCShell.tsx` | `InnerShellContainer` $\rightarrow$ `ShellContainer` $\rightarrow$ `RootLayoutComponent` (`3` non-test callers) | `LOW` | Preserve public signature of `FourZoneDirectionCShellProps` and `ORCIA_EIGHT_MENU_ICON_NAMES`; split the file (`753` lines $\rightarrow$ `< 350` lines) by extracting TopHeaderBar and NotificationsDrawer. |
+| `OrciaIcon` / `ORCIA_ICONS` | `packages/ui/src/components/icons/{OrciaIcon.tsx,iconRegistry.ts}` | `39` UI & Web components + `icon-registry-centralization.test.tsx` | `MEDIUM` | Preserve `ORCIA_ICONS`, `getOrciaIconDefinition`, `getOrciaIconGlyph`, `data-orcia-icon`, and `aria-hidden`; place vector paths in `packages/ui/src/components/icons/iconSvgPaths.ts` (allowed by Audit Gate 1). |
+| `UserAccountDropdownAndSettingsModal` | `packages/ui/src/primitives/UserAccountDropdownAndSettingsModal.tsx` | `ShellContainer.tsx` + RGAA / Shell tests | `LOW` | Add optional controlled open state `modalOpen` / `onModalOpenChange` and localized labels for the 6 governance roles; split (`633` lines $\rightarrow$ `< 395` lines). |
+| `SettingsRoutePage` | `apps/web/src/routes/settings.tsx` | TanStack Route `/settings` (`router.tsx`) | `LOW` | Replace the 6 tabs with the 5 adaptive tabs governed by `resolveSettingsAccess(session)`; separate `organization` and `iam`. |
 
-### 1.4 Opportunités de Factorisation & Dette Technique Identifiées
+### 1.4 Refactoring Opportunities & Identified Technical Debt
 
-1. **Contrôle strict de volumétrie (`< 400` lignes par fichier créé/refactorisé)** :
-   - `FourZoneDirectionCShell.tsx` (`753` lignes) cumule la TopHeaderBar, le tiroir de notifications `420px`, la Sidebar `240px/68px` et la grille 4 zones $\rightarrow$ extraction de `FourZoneSidebarRail.tsx`, `FourZoneTopHeaderSection.tsx` et `FourZoneNotificationsDrawer.tsx`.
-   - `UserAccountDropdownAndSettingsModal.tsx` (`633` lignes) cumule le menu déroulant rapide et la modale RGAA 4 onglets $\rightarrow$ extraction de `UserAccountDropdownMenu.tsx` et `UserSettingsModalDialog.tsx`.
-   - `ShellContainer.tsx` (`560` lignes) cumule la modale de recherche fédérée 2 vitesses et l'assemblage 4 zones $\rightarrow$ extraction de `ShellFederatedSearchModal.tsx`.
-   - `SettingsOrganizationUnitsBlock.tsx` et `SettingsIamOrganizationSection.tsx` $\rightarrow$ séparation franche entre `SettingsOrganizationUnitsBlock.tsx` + `SettingsOrganizationUnitRow.tsx` pour l'onglet 1 `organization` et `SettingsIamOrganizationSection.tsx` + `SettingsIamGrantsList.tsx` pour l'onglet 2 `iam`.
-2. **Factorisation de l'accord pluriel (`formatCountNoun`)** : Utilitaire pur partagé dans `authSessionStore.ts` éliminant tous les `(s)` bruts (`Équipe(s)`, `Direction(s)`, `Espace(s)`, `règle(s)`) dans `SettingsOrganizationUnitsBlock`, `SettingsIamGrantsList` et `platformSetupStore`.
-3. **Continuité vers `Story 17.2` et `Story 17.3`** : Le store `useAuthSessionStore` et le contrat `resolveSettingsAccess` préparent directement le câblage serveur RBAC/organigramme PostgreSQL de `Story 17.2` et la gestion complète des comptes de `Story 17.3` sans aucun refactoring cassant ultérieur. Aucun ticket intercalaire `17.1a` supplémentaire n'est requis.
-
----
-
-## 2. Plan d'Implémentation
-
-### 2.1 Schéma de Données & Migrations Alembic (`infra/migrations/`)
-- Aucune migration Alembic requise pour `Story 17.1` (périmètre Coquille UI Direction C, Design System `@orcia/ui` et gouvernance d'affichage `/settings` ; les évolutions SQL d'organigramme récursif et de comptes relèvent des Stories `17.2` et `17.3`).
-
-### 2.2 Noyau Métier Hexagonal & Workers (`packages/orcia-core`, `packages/orcia-connectors`, `apps/worker`)
-- Aucun changement dans les packages Python backend.
-
-### 2.3 Backend FastAPI & Contrat OpenAPI (`apps/api`, `packages/api-client`)
-- Aucun changement d'endpoint FastAPI ni régénération OpenAPI requise dans `Story 17.1`.
-
-### 2.4 Interface SPA Vite + TanStack Router (`packages/ui`, `apps/web` — Direction C)
-1. **Design System CSS (`packages/ui/src/styles/tokens.css`)** :
-   - Ajout de `@layer base` réinitialisant `button` (`border: 0; background-color: transparent; color: inherit; font: inherit; cursor: pointer;`).
-   - Ajout des classes sémantiques `.orcia-sidebar-nav-btn`, `.orcia-sidebar-rail-header`, `.orcia-kbd-badge` et enrichissement de `.orcia-ds-btn-danger` (`:hover:not(:disabled)`, `:focus-visible`, `:disabled`).
-2. **Système d'icônes SVG filaires (`packages/ui/src/components/icons/`)** :
-   - Création de `iconSvgPaths.ts` contenant les tracés vectoriels `24×24` (`stroke="currentColor"`, `strokeWidth={1.75}`) pour l'ensemble des `106` clés sémantiques (`98` clés existantes + `nav.collapse`, `nav.expand`, `nav.account`, `settings.org`, `settings.iam`, `settings.models`, `settings.connectors`, `settings.packs`).
-   - Mise à jour de `iconRegistry.ts` et `OrciaIcon.tsx` pour rendre un `<svg>` filaire monochrome `16px` par défaut tout en conservant `getOrciaIconGlyph()` et la réactivité `ORCIA_ICONS`.
-3. **Coquille 4 zones & Modale Compte (`packages/ui/src/primitives/`)** :
-   - Découpage de `FourZoneDirectionCShell.tsx` (`322` lignes) + `FourZoneSidebarRail.tsx` (`218` lignes) + `FourZoneTopHeaderSection.tsx` (`244` lignes) + `FourZoneNotificationsDrawer.tsx` (`173` lignes) avec barre de repli propre (`<OrciaIcon name="nav.collapse" />` + libellé sans `([)` + `<kbd>[</kbd>` en mode déployé ; bouton centré `nav.expand` avec `title`/`aria-label` `"Déplier le menu ([)"` en mode rail `68px`), slot `renderSidebarFooter` et boutons de navigation sans bordure parasite.
-   - Découpage de `UserAccountDropdownAndSettingsModal.tsx` (`393` lignes) + `UserAccountDropdownMenu.tsx` (`144` lignes) + `UserSettingsModalDialog.tsx` (`184` lignes) + support de l'ouverture contrôlée `modalOpen` / `onModalOpenChange` et des 6 rôles gouvernance localisés (`FR`/`EN`).
-4. **Store de session RBAC, ShellContainer & `/settings` (`apps/web/src/`)** :
-   - Création de `apps/web/src/stores/authSessionStore.ts` (`216` lignes : `useAuthSessionStore`, `resolveSettingsAccess`, `resolveSessionHatLabel`, `formatCountNoun`, `SETTINGS_TAB_ICON_NAMES`) avec réinitialisation propre dans `vitest.setup.ts`.
-   - Mise à jour des dictionnaires `FR`/`EN` (`shell_and_search_labels.ts`, `admin_and_studio_labels.ts`).
-   - Découpage de `ShellContainer.tsx` (`384` lignes) + `ShellFederatedSearchModal.tsx` (`205` lignes) : `userHatLabel` dynamique localisé, bouton **Mon Compte** (`sidebar-open-my-account-btn`, `nav.account`) et bouton **Documentation** (`open-orcia-showcase-site-btn`, `bookOpen`) harmonisés en pied de Sidebar.
-   - Refonte de `apps/web/src/routes/settings.tsx` (`243` lignes) et découpage de `SettingsOrganizationUnitsBlock.tsx` (`337` lignes) + `SettingsOrganizationUnitRow.tsx` (`155` lignes) et `SettingsIamOrganizationSection.tsx` (`398` lignes) + `SettingsIamGrantsList.tsx` (`171` lignes) autour des 5 onglets adaptatifs (`organization`, `iam`, `models`, `connectors`, `packs`), `.orcia-ds-btn-danger` sur les actions destructrices, zéro `(s)` brut, et bandeau lecture seule avec accès direct à **Mon Compte**.
-5. **Tests TDD (`packages/ui` & `apps/web`)** :
-   - Création de `packages/ui/src/__tests__/story-17-1-wireframe-icons-and-shell-rail.test.tsx` (`198` lignes) et `apps/web/src/__tests__/story-17-1-settings-5-tabs-and-rbac.test.tsx` (`229` lignes), et alignement des assertions de migration d'onglets/icônes SVG dans `i18n-and-shell.test.tsx`, `zero-dead-buttons-and-silent-catches-audit.test.tsx`, `icon-registry-centralization.test.tsx`, `four-zone-shell-and-cockpit.test.tsx`, `assistant-workspace.test.tsx` et `agents-and-skills.test.tsx`.
+1. **Strict Line-Count Control (`< 400` lines per created/refactored file)**:
+   - `FourZoneDirectionCShell.tsx` (`753` lines) combines TopHeaderBar, the `420px` notifications drawer, the `240px/68px` Sidebar, and the 4-zone grid $\rightarrow$ extract `FourZoneSidebarRail.tsx`, `FourZoneTopHeaderSection.tsx`, and `FourZoneNotificationsDrawer.tsx`.
+   - `UserAccountDropdownAndSettingsModal.tsx` (`633` lines) combines the quick dropdown menu and the 4-tab RGAA modal $\rightarrow$ extract `UserAccountDropdownMenu.tsx` and `UserSettingsModalDialog.tsx`.
+   - `ShellContainer.tsx` (`560` lines) combines the 2-speed federated search modal and the 4-zone assembly $\rightarrow$ extract `ShellFederatedSearchModal.tsx`.
+   - `SettingsOrganizationUnitsBlock.tsx` and `SettingsIamOrganizationSection.tsx` $\rightarrow$ clean separation between `SettingsOrganizationUnitsBlock.tsx` + `SettingsOrganizationUnitRow.tsx` for tab 1 `organization` and `SettingsIamOrganizationSection.tsx` + `SettingsIamGrantsList.tsx` for tab 2 `iam`.
+2. **Plural Agreement Extraction (`formatCountNoun`)**: Shared pure utility in `authSessionStore.ts` eliminating all raw `(s)` suffixes (`Équipe(s)`, `Direction(s)`, `Espace(s)`, `règle(s)`) in `SettingsOrganizationUnitsBlock`, `SettingsIamGrantsList`, and `platformSetupStore`.
+3. **Continuity Toward `Story 17.2` and `Story 17.3`**: The `useAuthSessionStore` store and `resolveSettingsAccess` contract directly prepare the PostgreSQL RBAC/org-chart server wiring in `Story 17.2` and full account management in `Story 17.3` with zero subsequent breaking refactoring. No additional intermediate `17.1a` ticket is needed.
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Après Implémentation)
+## 2. Implementation Plan
 
-### 3.1 Tableau Récapitulatif des Fichiers Créés & Modifiés
+### 2.1 Data Schema & Alembic Migrations (`infra/migrations/`)
+- No Alembic migration required for `Story 17.1` (scope limited to Direction C UI Shell, `@orcia/ui` Design System, and `/settings` display governance; SQL changes for recursive org charts and accounts belong to Stories `17.2` and `17.3`).
 
-| Fichier | Action | Volumétrie | Rôle & Responsabilité |
+### 2.2 Hexagonal Core & Workers (`packages/orcia-core`, `packages/orcia-connectors`, `apps/worker`)
+- No changes in backend Python packages.
+
+### 2.3 FastAPI Backend & OpenAPI Contract (`apps/api`, `packages/api-client`)
+- No FastAPI endpoint changes or OpenAPI regeneration required in `Story 17.1`.
+
+### 2.4 Vite + TanStack Router SPA Interface (`packages/ui`, `apps/web` — Direction C)
+1. **CSS Design System (`packages/ui/src/styles/tokens.css`)**:
+   - Add `@layer base` resetting `button` (`border: 0; background-color: transparent; color: inherit; font: inherit; cursor: pointer;`).
+   - Add semantic classes `.orcia-sidebar-nav-btn`, `.orcia-sidebar-rail-header`, `.orcia-kbd-badge`, and enhance `.orcia-ds-btn-danger` (`:hover:not(:disabled)`, `:focus-visible`, `:disabled`).
+2. **Wireframe SVG Icon System (`packages/ui/src/components/icons/`)**:
+   - Create `iconSvgPaths.ts` containing `24×24` vector paths (`stroke="currentColor"`, `strokeWidth={1.75}`) for all `106` semantic keys (`98` existing keys + `nav.collapse`, `nav.expand`, `nav.account`, `settings.org`, `settings.iam`, `settings.models`, `settings.connectors`, `settings.packs`).
+   - Update `iconRegistry.ts` and `OrciaIcon.tsx` to render a `16px` monochrome wireframe `<svg>` by default while keeping `getOrciaIconGlyph()` and `ORCIA_ICONS` reactivity.
+3. **4-Zone Shell & Account Modal (`packages/ui/src/primitives/`)**:
+   - Split `FourZoneDirectionCShell.tsx` (`322` lines) + `FourZoneSidebarRail.tsx` (`218` lines) + `FourZoneTopHeaderSection.tsx` (`244` lines) + `FourZoneNotificationsDrawer.tsx` (`173` lines) with a clean collapse bar (`<OrciaIcon name="nav.collapse" />` + label without `([)` + `<kbd>[</kbd>` when expanded; centered `nav.expand` button with `title`/`aria-label` `"Déplier le menu ([)"` in `68px` rail mode), `renderSidebarFooter` slot, and navigation buttons free of stray borders.
+   - Split `UserAccountDropdownAndSettingsModal.tsx` (`393` lines) + `UserAccountDropdownMenu.tsx` (`144` lines) + `UserSettingsModalDialog.tsx` (`184` lines) + support for controlled opening `modalOpen` / `onModalOpenChange` and the 6 localized governance roles (`FR`/`EN`).
+4. **RBAC Session Store, ShellContainer & `/settings` (`apps/web/src/`)**:
+   - Create `apps/web/src/stores/authSessionStore.ts` (`216` lines: `useAuthSessionStore`, `resolveSettingsAccess`, `resolveSessionHatLabel`, `formatCountNoun`, `SETTINGS_TAB_ICON_NAMES`) with clean reset in `vitest.setup.ts`.
+   - Update `FR`/`EN` dictionaries (`shell_and_search_labels.ts`, `admin_and_studio_labels.ts`).
+   - Split `ShellContainer.tsx` (`384` lines) + `ShellFederatedSearchModal.tsx` (`205` lines): dynamic localized `userHatLabel`, aligned `Mon Compte` (`sidebar-open-my-account-btn`, `nav.account`) and `Documentation` (`open-orcia-showcase-site-btn`, `bookOpen`) buttons in the Sidebar footer.
+   - Refactor `apps/web/src/routes/settings.tsx` (`243` lines) and split `SettingsOrganizationUnitsBlock.tsx` (`337` lines) + `SettingsOrganizationUnitRow.tsx` (`155` lines) and `SettingsIamOrganizationSection.tsx` (`398` lines) + `SettingsIamGrantsList.tsx` (`171` lines) around the 5 adaptive tabs (`organization`, `iam`, `models`, `connectors`, `packs`), `.orcia-ds-btn-danger` on destructive actions, zero raw `(s)`, and a read-only banner with direct access to `Mon Compte`.
+5. **TDD Tests (`packages/ui` & `apps/web`)**:
+   - Create `packages/ui/src/__tests__/story-17-1-wireframe-icons-and-shell-rail.test.tsx` (`198` lines) and `apps/web/src/__tests__/story-17-1-settings-5-tabs-and-rbac.test.tsx` (`229` lines), and align tab/SVG icon migration assertions in `i18n-and-shell.test.tsx`, `zero-dead-buttons-and-silent-catches-audit.test.tsx`, `icon-registry-centralization.test.tsx`, `four-zone-shell-and-cockpit.test.tsx`, `assistant-workspace.test.tsx`, and `agents-and-skills.test.tsx`.
+
+---
+
+## 3. Summary of Changes & Results (Post-Implementation)
+
+### 3.1 Summary Table of Created & Modified Files
+
+| File | Action | Line Count | Role & Responsibility |
 | :--- | :---: | :---: | :--- |
-| `packages/ui/src/styles/tokens.css` | Modifié | `~340` l. | Reset `@layer base { button }`, classes `.orcia-sidebar-rail-header`, `.orcia-sidebar-nav-btn`, `.orcia-kbd-badge` et variante `.orcia-ds-btn-danger` (`--color-stale-crimson` `#DC2626`). |
-| `packages/ui/src/components/icons/iconSvgPaths.ts` | Créé | `119` l. | Tracés vectoriels `24×24` filaires monochromes pour les `106` clés `OrciaIconName`. |
-| `packages/ui/src/components/icons/iconRegistry.ts` | Modifié | `286` l. | Ajout de `nav.collapse`, `nav.expand`, `nav.account`, `settings.org`, `settings.iam`, `settings.models`, `settings.connectors`, `settings.packs` + `svgPaths`. |
-| `packages/ui/src/components/icons/OrciaIcon.tsx` | Modifié | `80` l. | Rendu `<svg>` filaire `16px` (`viewBox="0 0 24 24"`, `fill="none"`, `stroke="currentColor"`, `strokeWidth={1.75}`, `aria-hidden="true"`). |
-| `packages/ui/src/components/icons/index.ts` & `packages/ui/src/index.ts` | Modifié | `14` / `205` l. | Ré-export propre des types/helpers d'icônes et des 6 libellés localisés de rôles gouvernance. |
-| `packages/ui/src/primitives/FourZoneDirectionCShell.tsx` | Modifié | `322` l. | Coquille 4 zones Direction C découplée (`< 350` l.) avec `renderSidebarFooter`. |
-| `packages/ui/src/primitives/FourZoneSidebarRail.tsx` | Créé | `218` l. | Bandeau de repli épuré (`nav.collapse` + `<kbd>[</kbd>` déployé ; `nav.expand` centré en rail `68px`), 8 entrées sans bordure et pied de barre. |
-| `packages/ui/src/primitives/FourZoneTopHeaderSection.tsx` | Créé | `244` l. | En-tête supérieur Direction C extrait de `FourZoneDirectionCShell`. |
-| `packages/ui/src/primitives/FourZoneNotificationsDrawer.tsx` | Créé | `173` l. | Tiroir de notifications `420px` extrait de `FourZoneDirectionCShell`. |
-| `packages/ui/src/primitives/UserAccountDropdownAndSettingsModal.tsx` | Modifié | `393` l. | Ouverture contrôlée `modalOpen`/`onModalOpenChange` et dictionnaires `ROLE_DISPLAY_LABELS_FR`/`EN` des 6 rôles gouvernance. |
-| `packages/ui/src/primitives/UserAccountDropdownMenu.tsx` | Créé | `144` l. | Menu déroulant rapide profil extrait sous `< 200` lignes. |
-| `packages/ui/src/primitives/UserSettingsModalDialog.tsx` | Créé | `184` l. | Modale RGAA 4 onglets `Mon Compte` extraite sous `< 200` lignes. |
-| `apps/web/src/stores/authSessionStore.ts` | Créé | `216` l. | Store typé `useAuthSessionStore`, résolveur pur `resolveSettingsAccess`, `resolveSessionHatLabel`, `formatCountNoun` et `SETTINGS_TAB_ICON_NAMES`. |
-| `apps/web/src/components/ShellContainer.tsx` | Modifié | `384` l. | `userHatLabel` dynamique localisé, pilotage partagé de `UserSettingsModal` et entrées Sidebar `Mon Compte` + `Documentation`. |
-| `apps/web/src/components/ShellFederatedSearchModal.tsx` | Créé | `205` l. | Modale de recherche fédérée `⌘K` extraite de `ShellContainer`. |
-| `apps/web/src/routes/settings.tsx` | Modifié | `243` l. | 5 onglets adaptatifs (`organization`, `iam`, `models`, `connectors`, `packs`), suppression des doublons `workflows`/`glossary`, bandeau lecture seule + accès `Mon Compte`. |
-| `apps/web/src/routes/SettingsOrganizationUnitsBlock.tsx` & `SettingsOrganizationUnitRow.tsx` | Modifié / Créé | `337` / `155` l. | Onglet 1 `Organisation` dédié aux Directions (BU) & Équipes, suppression `.orcia-ds-btn-danger` et accords pluriels propres. |
-| `apps/web/src/routes/SettingsIamOrganizationSection.tsx` & `SettingsIamGrantsList.tsx` | Modifié / Créé | `398` / `171` l. | Onglet 2 `Comptes & Habilitations` dédié aux règles IAM, désactivation en lecture seule (`canMutate`), suppression `.orcia-ds-btn-danger`. |
-| `apps/web/src/routes/SettingsSecondaryTabsSection.tsx` & `apps/web/src/components/platformSetupStore.tsx` | Modifié | `215` l. | Nettoyage des onglets supprimés (`workflows`, `glossary`), icône `<OrciaIcon name="settings.connectors" />` et suppression des `(s)` bruts. |
-| `apps/web/src/i18n/locales/{shell_and_search_labels.ts,admin_and_studio_labels.ts}` | Modifié | `314` / `203` l. | Parité `FR`/`EN` complète pour les 5 onglets `/settings`, la barre de repli, le bandeau lecture seule et le pied de Sidebar. |
-| `packages/ui/src/__tests__/story-17-1-wireframe-icons-and-shell-rail.test.tsx` | Créé | `198` l. | Tests unitaires `CA-17.1.1` & `CA-17.1.2` (reset CSS `tokens.css`, `.orcia-ds-btn-danger`, `106` icônes `<svg>`, barre de repli `240px`/`68px`, `modalOpen`). |
-| `apps/web/src/__tests__/story-17-1-settings-5-tabs-and-rbac.test.tsx` | Créé | `229` l. | Tests unitaires & rendu `CA-17.1.3` (matrice RBAC des 6 rôles gouvernance + `readOnlyObserver`, séparation `organization`/`iam`, zéro `(s)` brut, ouverture `Mon Compte` depuis la Sidebar). |
-| `docs/implementation-artifacts/sprint-status.yaml` & `docs/product/capabilities.yaml` | Modifié | — | `17-1` $\rightarrow$ `done`, `17-2` $\rightarrow$ `ready-for-dev` ; mise à jour `CAP-058` & `CAP-060` + synchronisation `/showcase`. |
+| `packages/ui/src/styles/tokens.css` | Modified | `~340` lines | `@layer base { button }` reset, `.orcia-sidebar-rail-header`, `.orcia-sidebar-nav-btn`, `.orcia-kbd-badge` classes, and `.orcia-ds-btn-danger` variant (`--color-stale-crimson` `#DC2626`). |
+| `packages/ui/src/components/icons/iconSvgPaths.ts` | Created | `119` lines | `24×24` monochrome wireframe vector paths for all `106` `OrciaIconName` keys. |
+| `packages/ui/src/components/icons/iconRegistry.ts` | Modified | `286` lines | Added `nav.collapse`, `nav.expand`, `nav.account`, `settings.org`, `settings.iam`, `settings.models`, `settings.connectors`, `settings.packs` + `svgPaths`. |
+| `packages/ui/src/components/icons/OrciaIcon.tsx` | Modified | `80` lines | `16px` wireframe `<svg>` rendering (`viewBox="0 0 24 24"`, `fill="none"`, `stroke="currentColor"`, `strokeWidth={1.75}`, `aria-hidden="true"`). |
+| `packages/ui/src/components/icons/index.ts` & `packages/ui/src/index.ts` | Modified | `14` / `205` lines | Clean re-export of icon types/helpers and the 6 localized governance role labels. |
+| `packages/ui/src/primitives/FourZoneDirectionCShell.tsx` | Modified | `322` lines | Decoupled Direction C 4-zone shell (`< 350` lines) with `renderSidebarFooter`. |
+| `packages/ui/src/primitives/FourZoneSidebarRail.tsx` | Created | `218` lines | Clean collapse bar (`nav.collapse` + `<kbd>[</kbd>` expanded; `nav.expand` centered in `68px` rail), 8 borderless entries, and footer. |
+| `packages/ui/src/primitives/FourZoneTopHeaderSection.tsx` | Created | `244` lines | Direction C top header extracted from `FourZoneDirectionCShell`. |
+| `packages/ui/src/primitives/FourZoneNotificationsDrawer.tsx` | Created | `173` lines | `420px` notifications drawer extracted from `FourZoneDirectionCShell`. |
+| `packages/ui/src/primitives/UserAccountDropdownAndSettingsModal.tsx` | Modified | `393` lines | Controlled opening `modalOpen`/`onModalOpenChange` and `ROLE_DISPLAY_LABELS_FR`/`EN` dictionaries for the 6 governance roles. |
+| `packages/ui/src/primitives/UserAccountDropdownMenu.tsx` | Created | `144` lines | Profile quick dropdown menu extracted under `< 200` lines. |
+| `packages/ui/src/primitives/UserSettingsModalDialog.tsx` | Created | `184` lines | 4-tab RGAA `Mon Compte` modal extracted under `< 200` lines. |
+| `apps/web/src/stores/authSessionStore.ts` | Created | `216` lines | Typed `useAuthSessionStore` store, pure `resolveSettingsAccess`, `resolveSessionHatLabel`, `formatCountNoun`, and `SETTINGS_TAB_ICON_NAMES`. |
+| `apps/web/src/components/ShellContainer.tsx` | Modified | `384` lines | Dynamic localized `userHatLabel`, shared control of `UserSettingsModal`, and Sidebar entries `Mon Compte` + `Documentation`. |
+| `apps/web/src/components/ShellFederatedSearchModal.tsx` | Created | `205` lines | `⌘K` federated search modal extracted from `ShellContainer`. |
+| `apps/web/src/routes/settings.tsx` | Modified | `243` lines | 5 adaptive tabs (`organization`, `iam`, `models`, `connectors`, `packs`), removal of `workflows`/`glossary` duplicates, read-only banner + `Mon Compte` access. |
+| `apps/web/src/routes/SettingsOrganizationUnitsBlock.tsx` & `SettingsOrganizationUnitRow.tsx` | Modified / Created | `337` / `155` lines | Tab 1 `Organization` dedicated to Divisions (BU) & Teams, `.orcia-ds-btn-danger` deletion, and proper plural agreement. |
+| `apps/web/src/routes/SettingsIamOrganizationSection.tsx` & `SettingsIamGrantsList.tsx` | Modified / Created | `398` / `171` lines | Tab 2 `Accounts & Permissions` dedicated to IAM rules, read-only disablement (`canMutate`), `.orcia-ds-btn-danger` deletion. |
+| `apps/web/src/routes/SettingsSecondaryTabsSection.tsx` & `apps/web/src/components/platformSetupStore.tsx` | Modified | `215` lines | Cleanup of removed tabs (`workflows`, `glossary`), `<OrciaIcon name="settings.connectors" />` icon, and removal of raw `(s)` suffixes. |
+| `apps/web/src/i18n/locales/{shell_and_search_labels.ts,admin_and_studio_labels.ts}` | Modified | `314` / `203` lines | Full `FR`/`EN` parity for the 5 `/settings` tabs, collapse bar, read-only banner, and Sidebar footer. |
+| `packages/ui/src/__tests__/story-17-1-wireframe-icons-and-shell-rail.test.tsx` | Created | `198` lines | Unit tests `CA-17.1.1` & `CA-17.1.2` (`tokens.css` CSS reset, `.orcia-ds-btn-danger`, `106` `<svg>` icons, `240px`/`68px` collapse bar, `modalOpen`). |
+| `apps/web/src/__tests__/story-17-1-settings-5-tabs-and-rbac.test.tsx` | Created | `229` lines | Unit & rendering tests `CA-17.1.3` (RBAC matrix for 6 governance roles + `readOnlyObserver`, `organization`/`iam` separation, zero raw `(s)`, opening `Mon Compte` from Sidebar). |
+| `docs/implementation-artifacts/sprint-status.yaml` & `docs/product/capabilities.yaml` | Modified | — | `17-1` $\rightarrow$ `done`, `17-2` $\rightarrow$ `ready-for-dev`; updated `CAP-058` & `CAP-060` + `/showcase` sync. |
 
-### 3.2 Métriques Qualité & Validation des Portes (`AD-17` & Garde-Fous CI)
+### 3.2 Quality Metrics & Gate Validation (`AD-17` & CI Guardrails)
 
-- **Tests Unitaires & Intégration Composants (`@orcia/ui`)** : `18/18` fichiers de tests passants (`77/77` tests verts), incluant `story-17-1-wireframe-icons-and-shell-rail.test.tsx` et `icon-registry-centralization.test.tsx`.
-- **Tests Unitaires, Intégration Routes & Garde-Fous (`@orcia/web`)** : `10/10` fichiers de tests passants (`58/58` tests verts), incluant `story-17-1-settings-5-tabs-and-rbac.test.tsx`, `design-system-look-and-feel-isolation.test.tsx` (zéro hex hors `tokens.css`, `#6D28D9` exclusif à `HumanLedAnchorCard.tsx`), `zero-dead-buttons-and-silent-catches-audit.test.tsx`, `i18n-and-shell.test.tsx` et `orcia-showcase-site.test.tsx`.
-- **Qualité Statique & Architecture** :
-  - `pnpm turbo run lint typecheck test` : `0` erreur ESLint, `0` erreur TypeScript (`tsc --noEmit`), `100 %` des suites vertes.
-  - `pnpm site:sync && pnpm site:check` : `0` écart entre `capabilities.yaml`, `tech-lead-reports/README.md`, `orciaSiteManifest.ts` et `docs/site-catalog/index.html`.
-  - `.venv/bin/ruff check .` & `lint_spine.py` : `0` anomalie (`0 findings`, aucune dépendance tierce ajoutée).
+- **Component Unit & Integration Tests (`@orcia/ui`)**: `18/18` test files passing (`77/77` green tests), including `story-17-1-wireframe-icons-and-shell-rail.test.tsx` and `icon-registry-centralization.test.tsx`.
+- **Unit, Route Integration & Guardrail Tests (`@orcia/web`)**: `10/10` test files passing (`58/58` green tests), including `story-17-1-settings-5-tabs-and-rbac.test.tsx`, `design-system-look-and-feel-isolation.test.tsx` (zero hex outside `tokens.css`, `#6D28D9` exclusive to `HumanLedAnchorCard.tsx`), `zero-dead-buttons-and-silent-catches-audit.test.tsx`, `i18n-and-shell.test.tsx`, and `orcia-showcase-site.test.tsx`.
+- **Static Quality & Architecture**:
+  - `pnpm turbo run lint typecheck test`: `0` ESLint errors, `0` TypeScript errors (`tsc --noEmit`), `100%` of suites green.
+  - `pnpm site:sync && pnpm site:check`: `0` drift across `capabilities.yaml`, `tech-lead-reports/README.md`, `orciaSiteManifest.ts`, and `docs/site-catalog/index.html`.
+  - `.venv/bin/ruff check .` & `lint_spine.py`: `0` issues (`0 findings`, no third-party dependencies added).

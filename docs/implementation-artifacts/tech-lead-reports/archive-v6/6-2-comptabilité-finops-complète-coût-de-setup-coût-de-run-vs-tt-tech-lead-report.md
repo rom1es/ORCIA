@@ -1,168 +1,168 @@
-# Story 6.2 — Comptabilité FinOps Complète (Coût de Setup + Coût de Run vs TTM) & Coupe-Circuits Budgétaires / Anti-Boucles
+# Story 6.2 — Complete FinOps Accounting (Setup Cost + Run Cost vs TTM) & Budget / Anti-Loop Circuit Breakers
 
-> **Convention de nommage du fichier (Obligatoire — créé AVANT toute modification de code applicatif)** :
-> - User Story du sprint : `docs/implementation-artifacts/tech-lead-reports/6-2-comptabilité-finops-complète-coût-de-setup-coût-de-run-vs-tt-tech-lead-report.md`
+> **File naming convention (Mandatory — created BEFORE any application code modification)**:
+> - Sprint User Story: `docs/implementation-artifacts/tech-lead-reports/6-2-comptabilité-finops-complète-coût-de-setup-coût-de-run-vs-tt-tech-lead-report.md`
 
-- **Date** : 2026-11-16
-- **Story / Clé Sprint** : `6-2-comptabilité-finops-complète-coût-de-setup-coût-de-run-vs-tt` (`Epic 6`)
-- **Capacité(s)** : `CAP-200` (Comptabilité FinOps consolidée & coupe-circuits de gouvernance) — classification : `feature` (voir `AGENTS.md` §5 et `capabilities.yaml`)
-- **Auteur / Contexte** : Winston (`bmad-agent-architect` 🏗️) & Sally (`bmad-agent-ux-designer` 🎨). Calcul de l'équation économique complète (Setup amorti + Run consolidé tokens/humain vs TTM baseline), coupe-circuit budgétaire hiérarchique à 4 niveaux (`GLOBAL -> BU -> TEAM -> WORKSPACE`), compteur anti-boucles d'agents (`max_agent_retries`, défaut : 3) avec statuts `PAUSED_BUDGET_EXCEEDED` et `PAUSED_MAX_RETRIES`, protocole d'override explicite (`POST /runs/{id}/budget-override`), découpage de `cognitive_router.py` (< 350 lignes) et tableau de bord FinOps `@orcia/ui` monté sur `/finops` avec masquage des KPI lorsque `total == 0`. Couvre `FR-26`, `AD-10`, `AD-12`, `AD-17`, `AD-19`, `AD-21`, `SM-1`, `SM-5`, `UX-DR1` et `UX-DR3`.
-- **Commits associés** : `pending-implementation`
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte & Problématique
-Le pilotage de la rentabilité des processus assistés ou autonomes exige d'aller au-delà de la simple somme des factures d'API LLM :
-1. **Équation économique incomplète** : Si le coût d'ingénierie initial (Setup du workflow) et la valeur du temps humain passé en relecture/arbitrage ne sont pas pris en compte, le ROI annoncé est artificiellement surévalué. L'objectif d'entreprise `SM-1` impose de mesurer une réduction réelle de $\ge 25\%$ du coût complet comparé à la baseline manuelle de référence.
-2. **Risque de dérive financière incontrôlée** : Lors de corrections autonomes répétées ou d'escalades en cascade (`auto -> complex`), un Run peut consommer des sommes considérables en quelques minutes. L'organisation nécessite un coupe-circuit déterministe préventif (seuil d'alerte à $80\%$) et bloquant (plafond dur à $100\%$), suspendant automatiquement l'étape et le Run en `PAUSED_BUDGET_EXCEEDED`.
-3. **Protection contre les boucles d'agents infinies** : Un agent qui échoue de manière répétée à franchir une Gate déterministe ou agentique doit être stoppé après `max_agent_retries` (défaut : 3), basculant en `PAUSED_MAX_RETRIES` avec notification au responsable.
-4. **Protocole d'extension budgétaire audité** : La reprise d'un Run suspendu requiert une action humaine explicite d'un contributeur ou responsable (`POST /api/v1/runs/{run_id}/budget-override`), enregistrée de manière immuable dans `finops_budget_overrides`.
-5. **Ergonomie Direction C & État Vide** : L'écran `/finops` actuel est une coquille vide avec un store volatile (`orcia.finops.overview.v1`). Il doit être remplacé par un véritable tableau de bord de gouvernance avec onglets, masquant les compteurs d'en-tête lorsque `total == 0`.
-
-### 1.2 Exploration, Analyse d'Impact GitNexus, Factorisation & Dette Technique
-- **Analyse d'Impact GitNexus (`gitnexus_query`, `gitnexus_context`, `gitnexus_impact`)** :
-  - `CognitiveModelRouterService` (`packages/orcia-core/src/orcia_core/orchestration/cognitive_router.py`) : 511 lignes. Risque élevé de dépassement de complexité. Doit intégrer le coupe-circuit hiérarchique avant chaque invocation sans introduire de cycle avec `audit_finops`.
-  - `workflow_runs.status` et `step_executions.status` : colonnes maîtresses impactant le moteur DBOS, l'ordonnanceur et l'API. L'élargissement doit préserver strictement les statuts existants (`RUNNING`, `COMPLETED`, `FAILED`, `PAUSED_WAITING_FOR_HUMAN`, etc.).
-  - `enforce_scope_mutation_guard` : doit obligatoirement protéger `PUT /api/v1/finops/budgets`, `PUT /api/v1/finops/baselines` et `POST /api/v1/runs/{id}/budget-override` contre tout accès observateur (`HTTP 403 ERR_OBSERVER_MODE_READ_ONLY`).
-- **Exploration & Volumétries Constatées** :
-  - Toutes les données financières doivent impérativement être modélisées en `NUMERIC(12, 6)` et manipulées via `decimal.Decimal` en Python pour interdire tout écart d'arrondi flottant.
-  - La table `workflow_runs` possède déjà une colonne `budget_max_usd NUMERIC(12, 6)` qui servira de plafond par défaut pour le Run.
-- **Opportunités de Factorisation & Résorption de Dette Technique Naissante** :
-  - **Découpage de `cognitive_router.py`** : extraction de `_cognitive_budget_guard.py` (~150 lignes), ramenant `cognitive_router.py` à $< 350$ lignes.
-  - **Script de remise à zéro `09_reset_db_first_boot.py`** : ajout des 3 nouvelles tables mutables (`finops_budget_overrides`, `finops_workflow_baselines`, `finops_scope_budgets`) en tête du tuple `ORDERED_MUTABLE_TABLES_TO_CLEAR`.
+- **Date**: 2026-11-16
+- **Story / Sprint Key**: `6-2-comptabilité-finops-complète-coût-de-setup-coût-de-run-vs-tt` (`Epic 6`)
+- **Capability(ies)**: `CAP-200` (Consolidated FinOps accounting & governance circuit breakers) — classification: `feature` (see `AGENTS.md` §5 and `capabilities.yaml`)
+- **Author / Context**: Winston (`bmad-agent-architect` 🏗️) & Sally (`bmad-agent-ux-designer` 🎨). Calculation of the complete economic equation (amortized Setup + consolidated token/human Run vs TTM baseline), 4-level hierarchical budget circuit breaker (`GLOBAL -> BU -> TEAM -> WORKSPACE`), anti-loop agent counter (`max_agent_retries`, default: 3) with `PAUSED_BUDGET_EXCEEDED` and `PAUSED_MAX_RETRIES` statuses, explicit override protocol (`POST /runs/{id}/budget-override`), splitting of `cognitive_router.py` (< 350 lines), and `@orcia/ui` FinOps dashboard mounted on `/finops` with KPI hiding when `total == 0`. Covers `FR-26`, `AD-10`, `AD-12`, `AD-17`, `AD-19`, `AD-21`, `SM-1`, `SM-5`, `UX-DR1`, and `UX-DR3`.
+- **Associated Commits**: `pending-implementation`
 
 ---
 
-## 2. Plan d'Implémentation
+## 1. Needs Analysis & Tech Lead Impact Assessment (Pre-Implementation)
 
-### 2.1 Schéma de Données & Migrations Alembic Linéaires
-- Création de `infra/migrations/versions/20261116_0602_story_6_2_finops_budgets_baselines_and_pauses.py` (`down_revision = "20261116_0601"`) :
-  - Élargissement des contraintes de statuts :
-    - `workflow_runs.status` : ajout de `'PAUSED_MAX_RETRIES'`.
-    - `step_executions.status` (`ck_step_executions_status`) : ajout de `'PAUSED_BUDGET_EXCEEDED'` et `'PAUSED_MAX_RETRIES'`.
-  - Table `finops_scope_budgets` :
+### 1.1 Context & Problem Statement
+Managing the profitability of assisted or autonomous processes requires going beyond simply summing LLM API invoices:
+1. **Incomplete economic equation**: If the initial engineering cost (workflow Setup) and the value of human time spent in review/arbitration are omitted, the reported ROI is artificially inflated. Corporate goal `SM-1` requires measuring a genuine $\ge 25\%$ reduction in total cost compared to the reference manual baseline.
+2. **Risk of uncontrolled financial drift**: During repeated autonomous corrections or cascading escalations (`auto -> complex`), a Run can consume substantial sums within minutes. The organization requires a deterministic circuit breaker that warns preventively ($80\%$ alert threshold) and blocks strictly ($100\%$ hard cap), automatically suspending the step and Run in `PAUSED_BUDGET_EXCEEDED`.
+3. **Protection against infinite agent loops**: An agent that repeatedly fails to pass a deterministic or agentic Gate must be halted after `max_agent_retries` (default: 3), transitioning to `PAUSED_MAX_RETRIES` with owner notification.
+4. **Audited budget extension protocol**: Resuming a suspended Run requires an explicit human action from a contributor or owner (`POST /api/v1/runs/{run_id}/budget-override`), recorded immutably in `finops_budget_overrides`.
+5. **Direction C Ergonomics & Empty State**: The current `/finops` screen is an empty shell backed by a volatile store (`orcia.finops.overview.v1`). It must be replaced by a full tabbed governance dashboard, hiding header counters when `total == 0`.
+
+### 1.2 Exploration, GitNexus Impact Analysis, Refactoring & Technical Debt
+- **GitNexus Impact Analysis (`gitnexus_query`, `gitnexus_context`, `gitnexus_impact`)**:
+  - `CognitiveModelRouterService` (`packages/orcia-core/src/orcia_core/orchestration/cognitive_router.py`): 511 lines. High risk of exceeding complexity limits. Must integrate the hierarchical circuit breaker prior to every invocation without introducing a cycle with `audit_finops`.
+  - `workflow_runs.status` and `step_executions.status`: core columns impacting the DBOS engine, scheduler, and API. Expansion must strictly preserve existing statuses (`RUNNING`, `COMPLETED`, `FAILED`, `PAUSED_WAITING_FOR_HUMAN`, etc.).
+  - `enforce_scope_mutation_guard`: must protect `PUT /api/v1/finops/budgets`, `PUT /api/v1/finops/baselines`, and `POST /api/v1/runs/{id}/budget-override` against any observer access (`HTTP 403 ERR_OBSERVER_MODE_READ_ONLY`).
+- **Exploration & Observed Volumes**:
+  - All financial data must be modeled as `NUMERIC(12, 6)` and handled via `decimal.Decimal` in Python to eliminate any floating-point rounding drift.
+  - The `workflow_runs` table already has a `budget_max_usd NUMERIC(12, 6)` column that will serve as the default cap for the Run.
+- **Refactoring & Emerging Technical Debt Mitigation Opportunities**:
+  - **Splitting `cognitive_router.py`**: extraction of `_cognitive_budget_guard.py` (~150 lines), bringing `cognitive_router.py` down to $< 350$ lines.
+  - **Reset script `09_reset_db_first_boot.py`**: addition of the 3 new mutable tables (`finops_budget_overrides`, `finops_workflow_baselines`, `finops_scope_budgets`) at the head of the `ORDERED_MUTABLE_TABLES_TO_CLEAR` tuple.
+
+---
+
+## 2. Implementation Plan
+
+### 2.1 Data Schema & Linear Alembic Migrations
+- Creation of `infra/migrations/versions/20261116_0602_story_6_2_finops_budgets_baselines_and_pauses.py` (`down_revision = "20261116_0601"`):
+  - Status constraint expansion:
+    - `workflow_runs.status`: addition of `'PAUSED_MAX_RETRIES'`.
+    - `step_executions.status` (`ck_step_executions_status`): addition of `'PAUSED_BUDGET_EXCEEDED'` and `'PAUSED_MAX_RETRIES'`.
+  - `finops_scope_budgets` table:
     - `id UUID PRIMARY KEY`, `scope_type VARCHAR(32) NOT NULL CHECK (scope_type IN ('GLOBAL', 'BU', 'TEAM', 'WORKSPACE'))`, `scope_id UUID NULL`, `monthly_budget_usd NUMERIC(12, 6) NOT NULL`, `warning_threshold_pct INTEGER NOT NULL DEFAULT 80`, `hard_stop_pct INTEGER NOT NULL DEFAULT 100`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`, `updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
-    - Contrainte `UNIQUE (scope_type, scope_id)`.
-  - Table `finops_workflow_baselines` :
+    - Constraint `UNIQUE (scope_type, scope_id)`.
+  - `finops_workflow_baselines` table:
     - `id UUID PRIMARY KEY`, `workflow_definition_id UUID NOT NULL REFERENCES workflow_definitions(id) ON DELETE CASCADE`, `scope_id UUID NULL REFERENCES workspaces(id) ON DELETE CASCADE`, `manual_time_minutes INTEGER NOT NULL`, `manual_cost_usd NUMERIC(12, 6) NOT NULL`, `target_ttm_reduction_pct INTEGER NOT NULL DEFAULT 25`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
-  - Table `finops_budget_overrides` :
+  - `finops_budget_overrides` table:
     - `id UUID PRIMARY KEY`, `run_id UUID NOT NULL REFERENCES workflow_runs(id) ON DELETE CASCADE`, `requested_by UUID NOT NULL REFERENCES users(id)`, `approved_by UUID NOT NULL REFERENCES users(id)`, `override_amount_usd NUMERIC(12, 6) NOT NULL`, `reason TEXT NOT NULL`, `created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()`.
-  - Mise à jour de `infra/scripts/maintenance/09_reset_db_first_boot.py` en ajoutant ces 3 tables à `ORDERED_MUTABLE_TABLES_TO_CLEAR`.
+  - Update of `infra/scripts/maintenance/09_reset_db_first_boot.py` adding these 3 tables to `ORDERED_MUTABLE_TABLES_TO_CLEAR`.
 
-### 2.2 Noyau Métier Hexagonal, Orchestration & Workers
-- **Enums & Modèles Kernel/Orchestration** :
-  - Mise à jour de `packages/orcia-core/src/orcia_core/kernel/enums.py` et `orchestration/models.py` avec les statuts `PAUSED_BUDGET_EXCEEDED` et `PAUSED_MAX_RETRIES`.
-- **Extraction & Implémentation du Garde Budgétaire** :
-  - Création de `packages/orcia-core/src/orcia_core/orchestration/_cognitive_budget_guard.py` (< 300 lignes).
-  - Vérification des plafonds hiérarchiques avant chaque appel LLM ou escalade d'effort (`fast`, `default`, `balanced`, `deep`).
-  - Suspension immédiate dès franchissement du plafond dur et émission de `BudgetCircuitTripped` dans `domain_events_outbox`.
-  - Arrêt automatique des agents après `max_agent_retries` (défaut : 3) avec bascule en `PAUSED_MAX_RETRIES`.
-- **Service Comptable FinOps (`packages/orcia-core/src/orcia_core/audit_finops/`)** :
-  - `finops_accounting_service.py` : calcul monétaire intégral en `Decimal` (`NUMERIC(12, 6)`) selon l'équation à 3 composantes (Setup amorti + Run consolidé + Temps humain valorisé) et différentiel TTM vs baseline déclarée.
-  - `budget_guard_service.py` : implémente `BudgetCircuitGuardPort` (défini dans `orcia_core/ports/finops_telemetry.py`).
-  - `_internal/sql_finops_accounting.py` : requêtes SQL asynchrones pour ventiler les coûts par Step, Tier, Effort, Run, Workflow et Équipe/BU.
+### 2.2 Hexagonal Domain Core, Orchestration & Workers
+- **Kernel/Orchestration Enums & Models**:
+  - Update of `packages/orcia-core/src/orcia_core/kernel/enums.py` and `orchestration/models.py` with `PAUSED_BUDGET_EXCEEDED` and `PAUSED_MAX_RETRIES` statuses.
+- **Extraction & Implementation of the Budget Guard**:
+  - Creation of `packages/orcia-core/src/orcia_core/orchestration/_cognitive_budget_guard.py` (< 300 lines).
+  - Verification of hierarchical caps before each LLM call or effort escalation (`fast`, `default`, `balanced`, `deep`).
+  - Immediate suspension upon crossing the hard cap and emission of `BudgetCircuitTripped` to `domain_events_outbox`.
+  - Automatic agent stop after `max_agent_retries` (default: 3) transitioning to `PAUSED_MAX_RETRIES`.
+- **FinOps Accounting Service (`packages/orcia-core/src/orcia_core/audit_finops/`)**:
+  - `finops_accounting_service.py`: full monetary calculation in `Decimal` (`NUMERIC(12, 6)`) following the 3-component equation (amortized Setup + consolidated Run + valued Human time) and TTM delta vs declared baseline.
+  - `budget_guard_service.py`: implements `BudgetCircuitGuardPort` (defined in `orcia_core/ports/finops_telemetry.py`).
+  - `_internal/sql_finops_accounting.py`: asynchronous SQL queries breaking down costs by Step, Tier, Effort, Run, Workflow, and Team/BU.
 
-### 2.3 Couche Backend API, Sécurité & Contrats
-- **Schémas RFC 9457 (`apps/api/src/orcia_api/schemas/finops.py`)** :
+### 2.3 Backend API Layer, Security & Contracts
+- **RFC 9457 Schemas (`apps/api/src/orcia_api/schemas/finops.py`)**:
   - `FinopsOverviewResponse`, `FinopsBreakdownResponse`, `UpdateScopeBudgetRequest`, `SetWorkflowBaselineRequest`, `BudgetOverrideRequest`, `BudgetOverrideResponse`.
-- **Routeur FastAPI (`apps/api/src/orcia_api/routers/finops.py`)** :
-  - `GET /api/v1/finops/dashboard` (vue consolidée et ventilations).
-  - `PUT /api/v1/finops/budgets` (configuration des plafonds budgétaires, protégé par `enforce_scope_mutation_guard`).
-  - `PUT /api/v1/finops/baselines` (enregistrement des baselines manuelles, protégé par `enforce_scope_mutation_guard`).
-  - `POST /api/v1/runs/{run_id}/budget-override` (autorisation d'extension budgétaire et reprise, protégé par `enforce_scope_mutation_guard`).
-- **Composition Root & SDK Client** :
-  - Câblage dans `apps/api/src/orcia_api/dependencies/orchestration_and_settings.py`.
-  - Régénération du client TypeScript via `scripts/export_openapi.py` (`0-diff`).
+- **FastAPI Router (`apps/api/src/orcia_api/routers/finops.py`)**:
+  - `GET /api/v1/finops/dashboard` (consolidated view and breakdowns).
+  - `PUT /api/v1/finops/budgets` (budget cap configuration, protected by `enforce_scope_mutation_guard`).
+  - `PUT /api/v1/finops/baselines` (manual baseline registration, protected by `enforce_scope_mutation_guard`).
+  - `POST /api/v1/runs/{run_id}/budget-override` (budget extension authorization and resumption, protected by `enforce_scope_mutation_guard`).
+- **Composition Root & Client SDK**:
+  - Wiring in `apps/api/src/orcia_api/dependencies/orchestration_and_settings.py`.
+  - Regeneration of the TypeScript client via `scripts/export_openapi.py` (`0-diff`).
 
-### 2.4 Interface Utilisateur & Expérience (`apps/web/` & `@orcia/ui`)
-- **Composants `@orcia/ui` (`packages/ui/src/primitives/finops/`)** :
-  - `FinopsGovernanceDashboardView.tsx` : coquille d'accueil avec `OrciaTabBar`.
-  - `FinopsKpiStrip.tsx` : affichage des 4 compteurs KPI (Coût consolidé, Tokens LLM, Appels externes, Économie TTM) ou masquage strict si `total == 0`.
-  - `FinopsProcessAndTiersTab.tsx` : tableau ventilé par processus, Step, Tier cognitif et effort.
-  - `FinopsBudgetPolicyModal.tsx` : dialogue accessible (`OrciaDialog`) pour régler les plafonds et seuils d'alerte.
-- **Montage dans `apps/web/src/features/finops/index.tsx`** :
-  - Remplacement complet du store volatile par l'appel `@orcia/api-client` (`GET /api/v1/finops/dashboard`).
-  - Intégration de l'aide contextuelle `ContextualInfoTriggerButton` pointant sur `finops-overview`.
-  - Enregistrement des props dans `zero-dead-buttons-and-silent-catches-audit.test.tsx`.
+### 2.4 User Interface & Experience (`apps/web/` & `@orcia/ui`)
+- **`@orcia/ui` Components (`packages/ui/src/primitives/finops/`)**:
+  - `FinopsGovernanceDashboardView.tsx`: landing shell with `OrciaTabBar`.
+  - `FinopsKpiStrip.tsx`: display of the 4 KPI counters (Consolidated cost, LLM tokens, External calls, TTM savings) or strict hiding when `total == 0`.
+  - `FinopsProcessAndTiersTab.tsx`: breakdown table by process, Step, cognitive Tier, and effort.
+  - `FinopsBudgetPolicyModal.tsx`: accessible dialog (`OrciaDialog`) to configure budget caps and alert thresholds.
+- **Mounting in `apps/web/src/features/finops/index.tsx`**:
+  - Full replacement of the volatile store with the `@orcia/api-client` call (`GET /api/v1/finops/dashboard`).
+  - Integration of `ContextualInfoTriggerButton` contextual help pointing to `finops-overview`.
+  - Registration of props in `zero-dead-buttons-and-silent-catches-audit.test.tsx`.
 
-### 2.5 Analyse d'Impact sur la Pyramide des Tests (`AD-17`)
-- **Couche 1a (Unitaires Python)** :
-  - `test_story_6_2_finops_accounting_decimal.py` : tests déterministes et `hypothesis` vérifiant l'absence d'erreurs d'arrondi sur calculs `Decimal`.
-  - `test_story_6_2_budget_circuit_guards.py` : validation des suspensions `PAUSED_BUDGET_EXCEEDED` et `PAUSED_MAX_RETRIES`.
-- **Couche 1b (Composants TS `Vitest`)** :
-  - Rendu du tableau de bord FinOps, ouverture de la modale de budget et survie au rechargement de page (`F5`).
-- **Couche 2 (Intégration `testcontainers` PostgreSQL 18 + Redis)** :
-  - `test_story_6_2_finops_postgres18.py` : simulation d'un dépassement budgétaire, vérification de la suspension en base, reprise via `POST /budget-override` et passage en `RUNNING`.
-- **Couche 4 (Evals Déterministes `0 $`)** :
-  - `tests/evals/test_story_6_2_cognitive_escalation_finops.py` : évaluation déterministe avec cassette LLM validant l'attribution des coûts d'escalade cognitive.
+### 2.5 Test Pyramid Impact Analysis (`AD-17`)
+- **Layer 1a (Python Unit Tests)**:
+  - `test_story_6_2_finops_accounting_decimal.py`: deterministic and `hypothesis` tests verifying the absence of rounding errors in `Decimal` calculations.
+  - `test_story_6_2_budget_circuit_guards.py`: validation of `PAUSED_BUDGET_EXCEEDED` and `PAUSED_MAX_RETRIES` suspensions.
+- **Layer 1b (TS Component Tests `Vitest`)**:
+  - Rendering of the FinOps dashboard, opening of the budget modal, and page reload survival (`F5`).
+- **Layer 2 (`testcontainers` Integration PostgreSQL 18 + Redis)**:
+  - `test_story_6_2_finops_postgres18.py`: simulation of a budget overrun, verification of database suspension, resumption via `POST /budget-override`, and transition to `RUNNING`.
+- **Layer 4 (Deterministic Evals `$0`)**:
+  - `tests/evals/test_story_6_2_cognitive_escalation_finops.py`: deterministic evaluation with LLM cassette validating cognitive escalation cost attribution.
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 3. Summary of Changes & Results (Post-Implementation)
 
-### 3.1 Fichiers Développés & Modifiés
-| Fichier | Nature | Description synthétique | Lignes (`wc -l`) |
+### 3.1 Developed & Modified Files
+| File | Type | Concise Description | Lines (`wc -l`) |
 | :--- | :--- | :--- | :--- |
-| `infra/migrations/versions/20261116_0602_story_6_2_finops_budgets_baselines_and_pauses.py` | Création | Migration Alembic réversible créant `finops_scope_budgets`, `finops_workflow_baselines`, `finops_budget_overrides` et élargissant les statuts de run | 290 |
-| `infra/scripts/maintenance/09_reset_db_first_boot.py` | Modification | Enregistrement des 3 tables mutables dans `ORDERED_MUTABLE_TABLES_TO_CLEAR` | 276 |
-| `packages/orcia-core/src/orcia_core/kernel/enums.py` | Modification | Ajout des statuts `PAUSED_BUDGET_EXCEEDED` et `PAUSED_MAX_RETRIES` | 162 |
-| `packages/orcia-core/src/orcia_core/orchestration/models.py` | Modification | Intégration de `PAUSED_MAX_RETRIES` dans `WorkflowRunStatus` | 303 |
-| `packages/orcia-core/src/orcia_core/orchestration/cognitive_router.py` | Refactoring | Découpage modulaire du routeur cognitif ramené à 254 lignes | 254 |
-| `packages/orcia-core/src/orcia_core/orchestration/_cognitive_budget_guard.py` | Création | Extraction du garde budgétaire hiérarchique et coupe-circuit anti-boucle | 274 |
-| `packages/orcia-core/src/orcia_core/orchestration/_cognitive_router_execution.py` | Création | Boucle d'exécution d'escalade cognitive et gestion des tentatives DBOS | 192 |
-| `packages/orcia-core/src/orcia_core/orchestration/_cognitive_router_models.py` | Création | Dataclasses, types et fabrique `make_paused_outcome` | 162 |
-| `packages/orcia-core/src/orcia_core/audit_finops/finops_accounting_service.py` | Création | Moteur de calcul de l'équation économique 3 composantes en `Decimal` | 327 |
-| `packages/orcia-core/src/orcia_core/audit_finops/budget_guard_service.py` | Création | Implémentation hexagonale de `BudgetCircuitGuardPort` | 101 |
-| `packages/orcia-core/src/orcia_core/audit_finops/finops_models.py` | Création | Dataclasses immuables du domaine FinOps en `Decimal` strict | 142 |
-| `packages/orcia-core/src/orcia_core/audit_finops/_internal/sql_finops_accounting.py` | Création | Requêtes SQL d'agrégation, upsert de budgets et enregistrement d'overrides | 343 |
-| `packages/orcia-core/src/orcia_core/audit_finops/_internal/sql_finops_dashboard.py` | Création | Requêtes SQL d'agrégation du tableau de bord consolidé | 240 |
-| `packages/ui/src/primitives/finops/FinopsGovernanceDashboardView.tsx` | Création | Coquille du tableau de bord FinOps avec onglets et aide contextuelle | 337 |
-| `packages/ui/src/primitives/finops/FinopsKpiStrip.tsx` | Création | Bandeau des 4 KPI avec masquage strict à l'état vide (`total == 0`) | 184 |
-| `packages/ui/src/primitives/finops/FinopsProcessAndTiersTab.tsx` | Création | Tableaux ventilés par processus et tiers/effort cognitifs | 198 |
-| `packages/ui/src/primitives/finops/FinopsBudgetPolicyModal.tsx` | Création | Modale de configuration des plafonds budgétaires et alertes | 169 |
-| `packages/ui/src/primitives/finops/FinopsBudgetOverrideModal.tsx` | Création | Modale d'approbation d'extension budgétaire pour reprise de Run | 117 |
-| `apps/api/src/orcia_api/schemas/finops.py` | Création | Schémas Pydantic v2 de transport RFC 9457 pour FinOps | 215 |
-| `apps/api/src/orcia_api/routers/finops.py` | Création | Routeur FastAPI `/api/v1/finops/*` avec garde `_enforce_finops_mutation_guard` | 298 |
-| `apps/web/src/features/finops/index.tsx` | Refactoring | Câblage réel du tableau de bord sur `@orcia/api-client` avec survie au F5 | 185 |
-| `apps/web/src/i18n/locales/finops_labels.ts` | Création | Dictionnaire i18n sans jargon interdit pour le domaine FinOps | 245 |
-| `tests/unit/test_story_6_2_finops_accounting_decimal.py` | Création | Tests unitaires `hypothesis` sur calculs `Decimal` et services FinOps | 320 |
-| `tests/unit/test_story_6_2_budget_circuit_guards.py` | Création | Tests unitaires des coupe-circuits, anti-boucles et réversibilité SQL | 294 |
-| `tests/integration/api/test_story_6_2_finops_postgres18.py` | Création | Tests d'intégration réels `testcontainers` PostgreSQL 18 | 342 |
-| `tests/evals/test_story_6_2_cognitive_escalation_finops.py` | Création | Évaluation déterministe à 0 $ sur scénario d'escalade cognitive | 138 |
-| `apps/web/src/__tests__/story-6-2-finops-dashboard-kpis-and-modals.test.tsx` | Création | Tests Vitest du tableau de bord, masquage KPI vide et survie F5 | 229 |
+| `infra/migrations/versions/20261116_0602_story_6_2_finops_budgets_baselines_and_pauses.py` | Creation | Reversible Alembic migration creating `finops_scope_budgets`, `finops_workflow_baselines`, `finops_budget_overrides`, and expanding run statuses | 290 |
+| `infra/scripts/maintenance/09_reset_db_first_boot.py` | Modification | Registration of the 3 mutable tables in `ORDERED_MUTABLE_TABLES_TO_CLEAR` | 276 |
+| `packages/orcia-core/src/orcia_core/kernel/enums.py` | Modification | Addition of `PAUSED_BUDGET_EXCEEDED` and `PAUSED_MAX_RETRIES` statuses | 162 |
+| `packages/orcia-core/src/orcia_core/orchestration/models.py` | Modification | Integration of `PAUSED_MAX_RETRIES` into `WorkflowRunStatus` | 303 |
+| `packages/orcia-core/src/orcia_core/orchestration/cognitive_router.py` | Refactoring | Modular split of the cognitive router reduced to 254 lines | 254 |
+| `packages/orcia-core/src/orcia_core/orchestration/_cognitive_budget_guard.py` | Creation | Extraction of the hierarchical budget guard and anti-loop circuit breaker | 274 |
+| `packages/orcia-core/src/orcia_core/orchestration/_cognitive_router_execution.py` | Creation | Cognitive escalation execution loop and DBOS retry handling | 192 |
+| `packages/orcia-core/src/orcia_core/orchestration/_cognitive_router_models.py` | Creation | Dataclasses, types, and `make_paused_outcome` factory | 162 |
+| `packages/orcia-core/src/orcia_core/audit_finops/finops_accounting_service.py` | Creation | 3-component economic equation calculation engine in `Decimal` | 327 |
+| `packages/orcia-core/src/orcia_core/audit_finops/budget_guard_service.py` | Creation | Hexagonal implementation of `BudgetCircuitGuardPort` | 101 |
+| `packages/orcia-core/src/orcia_core/audit_finops/finops_models.py` | Creation | Immutable FinOps domain dataclasses in strict `Decimal` | 142 |
+| `packages/orcia-core/src/orcia_core/audit_finops/_internal/sql_finops_accounting.py` | Creation | SQL aggregation, budget upsert, and override recording queries | 343 |
+| `packages/orcia-core/src/orcia_core/audit_finops/_internal/sql_finops_dashboard.py` | Creation | Consolidated dashboard SQL aggregation queries | 240 |
+| `packages/ui/src/primitives/finops/FinopsGovernanceDashboardView.tsx` | Creation | FinOps dashboard shell with tabs and contextual help | 337 |
+| `packages/ui/src/primitives/finops/FinopsKpiStrip.tsx` | Creation | 4-KPI strip with strict hiding on empty state (`total == 0`) | 184 |
+| `packages/ui/src/primitives/finops/FinopsProcessAndTiersTab.tsx` | Creation | Tables broken down by process and cognitive tiers/effort | 198 |
+| `packages/ui/src/primitives/finops/FinopsBudgetPolicyModal.tsx` | Creation | Modal for configuring budget caps and alerts | 169 |
+| `packages/ui/src/primitives/finops/FinopsBudgetOverrideModal.tsx` | Creation | Budget extension approval modal for Run resumption | 117 |
+| `apps/api/src/orcia_api/schemas/finops.py` | Creation | RFC 9457 Pydantic v2 transport schemas for FinOps | 215 |
+| `apps/api/src/orcia_api/routers/finops.py` | Creation | FastAPI router `/api/v1/finops/*` with `_enforce_finops_mutation_guard` | 298 |
+| `apps/web/src/features/finops/index.tsx` | Refactoring | Real wiring of the dashboard to `@orcia/api-client` with F5 survival | 185 |
+| `apps/web/src/i18n/locales/finops_labels.ts` | Creation | Jargon-free i18n dictionary for the FinOps domain | 245 |
+| `tests/unit/test_story_6_2_finops_accounting_decimal.py` | Creation | `hypothesis` unit tests on `Decimal` calculations and FinOps services | 320 |
+| `tests/unit/test_story_6_2_budget_circuit_guards.py` | Creation | Unit tests for circuit breakers, anti-loops, and SQL reversibility | 294 |
+| `tests/integration/api/test_story_6_2_finops_postgres18.py` | Creation | Real `testcontainers` PostgreSQL 18 integration tests | 342 |
+| `tests/evals/test_story_6_2_cognitive_escalation_finops.py` | Creation | $0 deterministic evaluation on a cognitive escalation scenario | 138 |
+| `apps/web/src/__tests__/story-6-2-finops-dashboard-kpis-and-modals.test.tsx` | Creation | Vitest tests for dashboard, empty KPI hiding, and F5 survival | 229 |
 
-### 3.2 Résultats Chiffrés, Métriques & Qualité
-- **Couverture de tests** : **90.40%** atteinte sur `packages/orcia-core/src/orcia_core/audit_finops` (seuil minimum $\ge 90\%$ respecté, 34 tests passés).
-- **Volumétrie & Modularité** : **100% des fichiers $< 350$ lignes** (`wc -l`). `cognitive_router.py` a été ramené de 511 à 254 lignes grâce aux modules satellites `_cognitive_budget_guard.py` (274 l.), `_cognitive_router_execution.py` (192 l.), `_cognitive_router_models.py` (162 l.), `_cognitive_router_proc01.py` (108 l.) et `_cognitive_router_registry.py` (107 l.).
-- **Design System Direction C & Isolation Visuelle** :
-  - `grep -rn "#[0-9a-fA-F]\{3,8\}" packages/ui/src/primitives/finops/` : **0 occurrence** (100% tokens CSS bare `var(--color-...)` sans couleur hex en dur).
-  - Suppression intégrale des parenthèses techniques anglaises dans les sélecteurs de portée (`"Plateforme entière"`, `"Direction"`, `"Équipe"`, `"Espace"` en FR, `"Entire platform"`, `"Business unit"`, `"Team"`, `"Workspace"` en EN via prop typée `labels` depuis `finops_labels.ts`).
-- **Qualité statique & Architecture** :
-  - `ruff check .` & `ruff format --check .` : **0 erreur, 896 fichiers conformes**
-  - `mypy --strict packages/orcia-core packages/orcia-connectors apps/api apps/worker` : **0 erreur sur 384 fichiers sources**
-  - `lint-imports` : **5 contrats architecturaux AD-19/AD-20 validés, 0 rompu**
-  - `lint_spine.py` : **ok: true, 0 findings**
-  - `pnpm site:sync && pnpm site:check` : **0 findings**, catalogue `/showcase` synchronisé
-  - Schemathesis Layer 3 Contract Tests : **2 passed in 48.12s** (`test_openapi_client_zero_diff_gate` + `test_schemathesis_openapi_contract_compliance`)
-  - Tests Vitest Frontend `@orcia/ui` : **25 suites passées (107 tests)** (incluant `ui-isolation.test.ts`)
-  - Tests Vitest Frontend `apps/web` : **42 tests passés** (incluant `design-system-look-and-feel-isolation`, `zero-dead-buttons-and-silent-catches-audit`, `i18n-and-shell` et `story-6-2-finops-dashboard-kpis-and-modals`)
-  - `pnpm turbo run lint typecheck` : **6/6 tâches passées avec succès**
+### 3.2 Quantitative Results, Metrics & Quality
+- **Test Coverage**: **90.40%** achieved on `packages/orcia-core/src/orcia_core/audit_finops` (minimum threshold $\ge 90\%$ met, 34 tests passed).
+- **File Size & Modularity**: **100% of files $< 350$ lines** (`wc -l`). `cognitive_router.py` was reduced from 511 to 254 lines via satellite modules `_cognitive_budget_guard.py` (274 L), `_cognitive_router_execution.py` (192 L), `_cognitive_router_models.py` (162 L), `_cognitive_router_proc01.py` (108 L), and `_cognitive_router_registry.py` (107 L).
+- **Direction C Design System & Visual Isolation**:
+  - `grep -rn "#[0-9a-fA-F]\{3,8\}" packages/ui/src/primitives/finops/`: **0 occurrences** (100% bare CSS tokens `var(--color-...)` with no hardcoded hex colors).
+  - Complete removal of English technical parentheses in scope selectors (`"Plateforme entière"`, `"Direction"`, `"Équipe"`, `"Espace"` in FR, `"Entire platform"`, `"Business unit"`, `"Team"`, `"Workspace"` in EN via typed `labels` prop from `finops_labels.ts`).
+- **Static Quality & Architecture**:
+  - `ruff check .` & `ruff format --check .`: **0 errors, 896 compliant files**
+  - `mypy --strict packages/orcia-core packages/orcia-connectors apps/api apps/worker`: **0 errors across 384 source files**
+  - `lint-imports`: **5 AD-19/AD-20 architectural contracts verified, 0 broken**
+  - `lint_spine.py`: **ok: true, 0 findings**
+  - `pnpm site:sync && pnpm site:check`: **0 findings**, `/showcase` catalog synchronized
+  - Schemathesis Layer 3 Contract Tests: **2 passed in 48.12s** (`test_openapi_client_zero_diff_gate` + `test_schemathesis_openapi_contract_compliance`)
+  - Frontend Vitest Tests `@orcia/ui`: **25 suites passed (107 tests)** (including `ui-isolation.test.ts`)
+  - Frontend Vitest Tests `apps/web`: **42 tests passed** (including `design-system-look-and-feel-isolation`, `zero-dead-buttons-and-silent-catches-audit`, `i18n-and-shell`, and `story-6-2-finops-dashboard-kpis-and-modals`)
+  - `pnpm turbo run lint typecheck`: **6/6 tasks passed successfully**
 
-### 3.3 Validation & Procédure de Test sur Toute la Pyramide (`AD-17`)
-- **Couche 1a (Unitaires Python & Hypothesis)** :
-  - `test_story_6_2_finops_accounting_decimal.py` (7 tests) : validation arithmétique `Decimal` stricte (6 décimales USD, 2 décimales EUR), absence de dérive flottante prouvée par `hypothesis`, équation 3 composantes (Setup amorti + Run consolidé + Temps humain valorisé), gestion des dépassements de précision par `ValidationDomainError`.
-  - `test_story_6_2_budget_circuit_guards.py` (4 tests) : test du coupe-circuit anti-boucle `PAUSED_MAX_RETRIES` (seuil à 3 tentatives), seuils hiérarchiques (80% alerte Outbox/SSE, 100% suspension `PAUSED_BUDGET_EXCEEDED`), et réversibilité complète `upgrade()` / `downgrade()` de la migration Alembic 6.2.
-- **Couche 1b (Composants React Vitest)** :
-  - `story-6-2-finops-dashboard-kpis-and-modals.test.tsx` (5 tests) : vérification du masquage strict des 4 compteurs KPI à l'état vide (`data-testid="finops-empty-state"`), ouverture et validation des formulaires avec attributs anti-LastPass, affichage d'alerte RFC 9457 sur erreur, et survie intégrale au rafraîchissement URL (`unmount()` $\rightarrow$ `render()`).
-  - `zero-dead-buttons-and-silent-catches-audit.test.tsx` (7 tests) : validation de l'absence de bouton muet ou de callback omis.
-- **Couche 2 (Intégration PostgreSQL 18 `testcontainers`)** :
-  - `test_story_6_2_finops_postgres18.py` (3 tests) :
-    1. `test_finops_dashboard_and_scope_budgets_postgres18` : consultation du dashboard consolidé et persistance réelle des budgets par portée (`GLOBAL`, `WORKSPACE`).
-    2. `test_finops_run_pause_and_budget_override_postgres18` : suspension effective d'un Run en `PAUSED_BUDGET_EXCEEDED`, appel de l'endpoint `POST /api/v1/runs/{id}/budget-override`, enregistrement en base dans `finops_budget_overrides`, réactivation du Run en statut `RUNNING` et émission d'événement outbox `BudgetOverrideApproved`.
-    3. `test_finops_observer_mode_mutation_forbidden_403` : rejet immédiat en `HTTP 403 ERR_OBSERVER_MODE_READ_ONLY` pour le profil `READ_ONLY_OBSERVER`.
-- **Couche 3 (Contrats API OpenAPI 3.1 & Schemathesis)** :
-  - Fuzzing de l'ensemble des 230 opérations OpenAPI avec `Schemathesis` et vérification de la concordance SDK `0-diff`.
-- **Couche 4 (Évaluations Déterministes `0 $`)** :
-  - `test_story_6_2_cognitive_escalation_finops.py` : vérification déterministe avec cassette LLM de l'escalade cognitive `auto` (`simple -> medium -> complex`) et ventilation comptable exacte des coûts et tokens.
+### 3.3 Validation & Test Procedure Across the Entire Pyramid (`AD-17`)
+- **Layer 1a (Python Unit & Hypothesis)**:
+  - `test_story_6_2_finops_accounting_decimal.py` (7 tests): strict `Decimal` arithmetic validation (6 USD decimals, 2 EUR decimals), absence of floating-point drift proven by `hypothesis`, 3-component equation (amortized Setup + consolidated Run + valued Human time), precision overflow handling via `ValidationDomainError`.
+  - `test_story_6_2_budget_circuit_guards.py` (4 tests): anti-loop circuit breaker `PAUSED_MAX_RETRIES` test (threshold at 3 attempts), hierarchical thresholds (80% Outbox/SSE alert, 100% `PAUSED_BUDGET_EXCEEDED` suspension), and full `upgrade()` / `downgrade()` reversibility of Alembic migration 6.2.
+- **Layer 1b (React Vitest Components)**:
+  - `story-6-2-finops-dashboard-kpis-and-modals.test.tsx` (5 tests): verification of strict hiding of the 4 KPI counters in empty state (`data-testid="finops-empty-state"`), opening and validation of forms with anti-LastPass attributes, RFC 9457 error alert display, and full survival across URL refresh (`unmount()` $\rightarrow$ `render()`).
+  - `zero-dead-buttons-and-silent-catches-audit.test.tsx` (7 tests): validation of zero dead buttons or omitted callbacks.
+- **Layer 2 (PostgreSQL 18 `testcontainers` Integration)**:
+  - `test_story_6_2_finops_postgres18.py` (3 tests):
+    1. `test_finops_dashboard_and_scope_budgets_postgres18`: querying the consolidated dashboard and real persistence of scope budgets (`GLOBAL`, `WORKSPACE`).
+    2. `test_finops_run_pause_and_budget_override_postgres18`: effective suspension of a Run in `PAUSED_BUDGET_EXCEEDED`, call to `POST /api/v1/runs/{id}/budget-override`, database recording in `finops_budget_overrides`, reactivation of the Run to `RUNNING` status, and emission of `BudgetOverrideApproved` outbox event.
+    3. `test_finops_observer_mode_mutation_forbidden_403`: immediate rejection with `HTTP 403 ERR_OBSERVER_MODE_READ_ONLY` for the `READ_ONLY_OBSERVER` profile.
+- **Layer 3 (OpenAPI 3.1 API Contracts & Schemathesis)**:
+  - Fuzzing of all 230 OpenAPI operations with `Schemathesis` and verification of `0-diff` SDK alignment.
+- **Layer 4 (Deterministic Evals `$0`)**:
+  - `test_story_6_2_cognitive_escalation_finops.py`: deterministic verification with LLM cassette of `auto` cognitive escalation (`simple -> medium -> complex`) and exact cost/token accounting breakdown.

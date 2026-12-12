@@ -1,106 +1,106 @@
-# Rapport Tech Lead & Dev Senior — `8-6-parcours-initialisation-wizards-durables`
+# Tech Lead & Senior Dev Report — `8-6-parcours-initialisation-wizards-durables`
 
-- **Story Key** : `8-6-parcours-initialisation-wizards-durables`
-- **Titre** : Parcours d'Initialisation en Wizards Durables DBOS (`/wizards/*`) & Seeding Idempotent des 4 Workflows `orcia://system/wizards/*`
-- **Epic** : `Epic 8` — Hub de Paramétrage Post-Jour 0 (`/settings/*`), Gouvernance d'Entreprise, Routage Cognitif Abstrait, Studio Visuel Avancé & Wizards Durables
-- **Date d'analyse** : `2026-10-30`
-- **Statut** : `done`
-- **Auteur** : Agent Tech Lead / Dev Senior
+- **Story Key**: `8-6-parcours-initialisation-wizards-durables`
+- **Title**: DBOS Durable Initialization Wizards (`/wizards/*`) & Idempotent Seeding of the 4 `orcia://system/wizards/*` Workflows
+- **Epic**: `Epic 8` — Post-Day 0 Settings Hub (`/settings/*`), Enterprise Governance, Abstract Cognitive Routing, Advanced Visual Studio & Durable Wizards
+- **Analysis Date**: `2026-10-30`
+- **Status**: `done`
+- **Author**: Tech Lead / Senior Dev Agent
 
 ---
 
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 1.1 Rappel du Besoin & Problématique Métier
+### 1.1 Business Requirements & Problem Statement
 
-Remplacer les configurations ad-hoc par **4 parcours d'initialisation guidés (Wizards Durables)** orchestrés de manière transactionnelle et persistés dans `wizard_sessions` :
-1. `orcia://system/wizards/platform-bootstrap@1.0.0` : Initialisation Jour 0 de la plateforme (Identité OIDC, Paliers LLM `simple|medium|complex|auto`, Budgets FinOps, Politique de Rétention).
-2. `orcia://system/wizards/workspace-onboarding@1.0.0` : Création d'un nouvel Espace de Travail (Métadonnées `BU/TEAM/WORKSPACE`, Pack de Workflows initial, Membres & Rôles, Plafond FinOps).
-3. `orcia://system/wizards/connector-setup@1.0.0` : Configuration d'un Connecteur & Ingestion RAG initiale (Sélection du type, Secret write-only, Sonde de connectivité, Premier lot d'ingestion).
-4. `orcia://system/wizards/pack-builder@1.0.0` : Création & Publication assistée d'un Pack de Workflows (Squelette DAG + Ancres Humaines, Contrats E/S & Pré-prompts, Simulation Dry-Run, Signature `SHA-256` & Publication SemVer).
+Replace ad-hoc configurations with **4 guided initialization journeys (Durable Wizards)** orchestrated transactionally and persisted in `wizard_sessions`:
+1. `orcia://system/wizards/platform-bootstrap@1.0.0`: Day 0 platform initialization (OIDC Identity, LLM Tiers `simple|medium|complex|auto`, FinOps Budgets, Retention Policy).
+2. `orcia://system/wizards/workspace-onboarding@1.0.0`: Creation of a new Workspace (`BU/TEAM/WORKSPACE` metadata, initial Workflow Pack, Members & Roles, FinOps Cap).
+3. `orcia://system/wizards/connector-setup@1.0.0`: Connector setup & initial RAG ingestion (Type selection, Write-only secret, Connectivity probe, First ingestion batch).
+4. `orcia://system/wizards/pack-builder@1.0.0`: Assisted creation & publication of a Workflow Pack (DAG Skeleton + Human Anchors, I/O Contracts & Pre-prompts, Dry-Run Simulation, `SHA-256` Signature & SemVer Publication).
 
-Chaque Wizard supporte la reprise sur interruption (`resume_or_start_wizard`), le retour arrière multi-étapes sans perte des saisies (`step_back`), la validation stricte par étape (`submit_step`), et la redirection vers `/wizards/platform-bootstrap` (`HTTP 428 ERR_PLATFORM_BOOTSTRAP_INCOMPLETE`) tant que le socle Jour 0 n'est pas finalisé.
+Each Wizard supports resuming after interruption (`resume_or_start_wizard`), multi-step backward navigation without losing inputs (`step_back`), strict per-step validation (`submit_step`), and redirection to `/wizards/platform-bootstrap` (`HTTP 428 ERR_PLATFORM_BOOTSTRAP_INCOMPLETE`) until the Day 0 foundation is finalized.
 
-### 1.2 Analyse d'Impact GitNexus (Graphe d'Appels & Blast Radius)
+### 1.2 GitNexus Impact Analysis (Call Graph & Blast Radius)
 
-| Symbole / Fichier Cible | Type | `risk` GitNexus | Appelants Directs (`d=1`) | Flux d'Exécution Affectés | Action Requise |
+| Target Symbol / File | Type | GitNexus `risk` | Direct Callers (`d=1`) | Affected Execution Flows | Required Action |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `build_bootstrap_upsert_specs` (`bootstrap/seeder.py`) | Function | `LOW` | `test_bootstrap_seeder.py` | Seeding système idempotent | Ajout des 4 `UpsertSpec` `orcia://system/wizards/*` |
-| `DurableWizardService` (`bootstrap/durable_wizards.py`) | Service | `LOW` | `settings_and_studio.py` | `/api/v1/wizards/*` | Nouveau service d'orchestration des Wizards durables |
-| `DurableWizardRunnerView` (`packages/ui/src/primitives/DurableWizardRunnerView.tsx`) | UI Primitive | `LOW` | `wizards.tsx` | `/wizards` | Nouveau composant `@orcia/ui` |
+| `build_bootstrap_upsert_specs` (`bootstrap/seeder.py`) | Function | `LOW` | `test_bootstrap_seeder.py` | Idempotent system seeding | Add the 4 `orcia://system/wizards/*` `UpsertSpec` entries |
+| `DurableWizardService` (`bootstrap/durable_wizards.py`) | Service | `LOW` | `settings_and_studio.py` | `/api/v1/wizards/*` | New durable Wizards orchestration service |
+| `DurableWizardRunnerView` (`packages/ui/src/primitives/DurableWizardRunnerView.tsx`) | UI Primitive | `LOW` | `wizards.tsx` | `/wizards` | New `@orcia/ui` component |
 
-### 1.3 Exploration de la Base de Données & Métriques Existantes
+### 1.3 Database Exploration & Existing Metrics
 
-- Table `wizard_sessions` créée dans la migration `0022_epic_8` avec contrainte de statut (`IN_PROGRESS`, `PAUSED`, `COMPLETED`, `ABORTED`) et clé d'idempotence `idempotency_key`.
-- Seeder [`seeder.py`](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/bootstrap/seeder.py) enrichi de `9` à `13` `UpsertSpec` idempotents (`ON CONFLICT (uri) DO UPDATE`).
+- `wizard_sessions` table created in migration `0022_epic_8` with status constraint (`IN_PROGRESS`, `PAUSED`, `COMPLETED`, `ABORTED`) and idempotency key `idempotency_key`.
+- Seeder [`seeder.py`](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/bootstrap/seeder.py) expanded from `9` to `13` idempotent `UpsertSpec` entries (`ON CONFLICT (uri) DO UPDATE`).
 
-### 1.4 Opportunités de Factorisation & Découpage Modulaire (`DRY`)
+### 1.4 Refactoring & Modular Decomposition Opportunities (`DRY`)
 
-- Factorisation des 4 catalogues d'étapes dans `WIZARD_DEFINITIONS` ([`durable_wizards.py`](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/bootstrap/durable_wizards.py)) et rendu unifié via [`DurableWizardRunnerView.tsx`](file:///home/romain/Documents/Projects/ORCIA/packages/ui/src/primitives/DurableWizardRunnerView.tsx).
+- Factored the 4 step catalogs into `WIZARD_DEFINITIONS` ([`durable_wizards.py`](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/bootstrap/durable_wizards.py)) and unified rendering via [`DurableWizardRunnerView.tsx`](file:///home/romain/Documents/Projects/ORCIA/packages/ui/src/primitives/DurableWizardRunnerView.tsx).
 
-### 1.5 Dette Technique Identifiée & Tickets Créés
+### 1.5 Identified Technical Debt & Created Tickets
 
-| ID Ticket (`sprint-status.yaml` / `epics.md`) | Description de la Dette / Refactoring | Portée (`Pre-Story` / `Story N.Ma` / `action_items`) | Statut |
+| Ticket ID (`sprint-status.yaml` / `epics.md`) | Debt / Refactoring Description | Scope (`Pre-Story` / `Story N.Ma` / `action_items`) | Status |
 | :--- | :--- | :--- | :--- |
-| `NONE` | Aucune dette résiduelle (`durable_wizards.py` = 285 lignes) | `N/A` | `done` |
+| `NONE` | No residual debt (`durable_wizards.py` = 285 lines) | `N/A` | `done` |
 
 ---
 
-## 2. Plan d'Implémentation
+## 2. Implementation Plan
 
-### 2.1 Base de Données & Migrations (`infra/migrations/`)
+### 2.1 Database & Migrations (`infra/migrations/`)
 
-- Table `wizard_sessions` livrée dans [`0022_epic_8_settings_rbac_llm_tiers_and_wizards.py`](file:///home/romain/Documents/Projects/ORCIA/infra/migrations/versions/0022_epic_8_settings_rbac_llm_tiers_and_wizards.py).
+- `wizard_sessions` table delivered in [`0022_epic_8_settings_rbac_llm_tiers_and_wizards.py`](file:///home/romain/Documents/Projects/ORCIA/infra/migrations/versions/0022_epic_8_settings_rbac_llm_tiers_and_wizards.py).
 
-### 2.2 Noyau Métier, Ports & Adaptateurs (`packages/orcia-kernel`, `packages/orcia-core`, `apps/worker`)
+### 2.2 Business Core, Ports & Adapters (`packages/orcia-kernel`, `packages/orcia-core`, `apps/worker`)
 
-- Ajout des 4 constantes `WIZARD_*_URI` dans [`seeder.py`](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/bootstrap/seeder.py) et export dans [`bootstrap/__init__.py`](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/bootstrap/__init__.py).
-- Création de [`durable_wizards.py`](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/bootstrap/durable_wizards.py) :
-  - `start_or_resume_wizard(...)` : reprise idempotente d'une session `IN_PROGRESS` ou création d'une nouvelle session `UUIDv7` associée à un `dbos_workflow_id`.
-  - `submit_step(...)` : validation des champs requis (`ERR_WIZARD_STEP_PREREQUISITE_UNMET`), sauvegarde incrémentale dans `step_payloads_json`, transition atomique vers `COMPLETED` à la dernière étape et déverrouillage `is_platform_bootstrapped() = True`.
-  - `step_back(...)` : retour à l'étape précédente en conservant intactes les saisies dans `step_payloads_json`.
-  - `require_platform_bootstrapped()` : lève `PlatformBootstrapIncompleteError` (`HTTP 428 ERR_PLATFORM_BOOTSTRAP_INCOMPLETE`) tant que le Wizard Jour 0 n'est pas complété.
+- Added the 4 `WIZARD_*_URI` constants in [`seeder.py`](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/bootstrap/seeder.py) and exported them in [`bootstrap/__init__.py`](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/bootstrap/__init__.py).
+- Created [`durable_wizards.py`](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/bootstrap/durable_wizards.py):
+  - `start_or_resume_wizard(...)`: idempotent resumption of an `IN_PROGRESS` session or creation of a new `UUIDv7` session linked to a `dbos_workflow_id`.
+  - `submit_step(...)`: required field validation (`ERR_WIZARD_STEP_PREREQUISITE_UNMET`), incremental saving in `step_payloads_json`, atomic transition to `COMPLETED` on the final step, and unlocking `is_platform_bootstrapped() = True`.
+  - `step_back(...)`: returns to the previous step while keeping inputs intact in `step_payloads_json`.
+  - `require_platform_bootstrapped()`: raises `PlatformBootstrapIncompleteError` (`HTTP 428 ERR_PLATFORM_BOOTSTRAP_INCOMPLETE`) until the Day 0 Wizard is completed.
 
-### 2.3 API FastAPI & Contrat OpenAPI 3.1 (`apps/api`, `packages/api-client`)
+### 2.3 FastAPI API & OpenAPI 3.1 Contract (`apps/api`, `packages/api-client`)
 
-- Routes `/api/v1/wizards`, `/api/v1/wizards/sessions` (`POST`), `/api/v1/wizards/sessions/{session_id}/step` (`POST`) et `/api/v1/wizards/sessions/{session_id}/back` (`POST`) dans [`settings_and_studio.py`](file:///home/romain/Documents/Projects/ORCIA/apps/api/src/orcia_api/routers/settings_and_studio.py).
+- Routes `/api/v1/wizards`, `/api/v1/wizards/sessions` (`POST`), `/api/v1/wizards/sessions/{session_id}/step` (`POST`), and `/api/v1/wizards/sessions/{session_id}/back` (`POST`) in [`settings_and_studio.py`](file:///home/romain/Documents/Projects/ORCIA/apps/api/src/orcia_api/routers/settings_and_studio.py).
 
-### 2.4 Interface Utilisateur Direction C (`packages/ui`, `apps/web`)
+### 2.4 Direction C User Interface (`packages/ui`, `apps/web`)
 
-- Création de [`DurableWizardRunnerView.tsx`](file:///home/romain/Documents/Projects/ORCIA/packages/ui/src/primitives/DurableWizardRunnerView.tsx) dans `@orcia/ui`.
-- Création de la route [`wizards.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/routes/wizards.tsx) (`/wizards`) enregistrée dans [`router.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/router.tsx).
+- Created [`DurableWizardRunnerView.tsx`](file:///home/romain/Documents/Projects/ORCIA/packages/ui/src/primitives/DurableWizardRunnerView.tsx) in `@orcia/ui`.
+- Created the [`wizards.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/routes/wizards.tsx) route (`/wizards`) registered in [`router.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/router.tsx).
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 3. Summary of Changes & Results (Post-Implementation)
 
-### 3.1 Fichiers Créés, Modifiés ou Supprimés
+### 3.1 Files Created, Modified or Deleted
 
-| Fichier | Action (`Créé` / `Modifié` / `Supprimé`) | Lignes (`+/-`) | Responsabilité Unique |
+| File | Action (`Created` / `Modified` / `Deleted`) | Lines (`+/-`) | Single Responsibility |
 | :--- | :--- | :--- | :--- |
-| `packages/orcia-core/src/orcia_core/bootstrap/durable_wizards.py` | `Créé` | `+285 / -0` | Orchestration durable des 4 Wizards d'initialisation |
-| `packages/orcia-core/src/orcia_core/bootstrap/seeder.py` | `Modifié` | `+82 / -2` | Seeding idempotent des 4 `orcia://system/wizards/*` |
-| `packages/ui/src/primitives/DurableWizardRunnerView.tsx` | `Créé` | `+162 / -0` | Vue pas-à-pas Direction C pour les Wizards durables |
-| `apps/web/src/routes/wizards.tsx` | `Créé` | `+195 / -0` | Route `/wizards` connectée à l'API `/api/v1/wizards/*` |
+| `packages/orcia-core/src/orcia_core/bootstrap/durable_wizards.py` | `Created` | `+285 / -0` | Durable orchestration of the 4 initialization Wizards |
+| `packages/orcia-core/src/orcia_core/bootstrap/seeder.py` | `Modified` | `+82 / -2` | Idempotent seeding of the 4 `orcia://system/wizards/*` |
+| `packages/ui/src/primitives/DurableWizardRunnerView.tsx` | `Created` | `+162 / -0` | Direction C step-by-step view for durable Wizards |
+| `apps/web/src/routes/wizards.tsx` | `Created` | `+195 / -0` | `/wizards` route connected to `/api/v1/wizards/*` API |
 
-### 3.2 Métriques de Qualité, Couverture & Volumétrie
+### 3.2 Quality, Coverage & Size Metrics
 
-| Métrique | CibleProjet (`AD-17` / `AD-19`) | Résultat Observé | Statut |
+| Metric | Project Target (`AD-17` / `AD-19`) | Observed Result | Status |
 | :--- | :--- | :--- | :--- |
-| Couverture de tests unitaires (`pytest --cov`) | $\ge 90\%$ | `91.48%` (`orcia-kernel` + `orcia-core`) | `PASS` |
-| Taille maximale des fichiers touchés | $< 350$ lignes | `285 lignes` (`durable_wizards.py`) | `PASS` |
-| Typage strict (`mypy --strict` & `pnpm typecheck`) | `0 erreur` | `0 erreur` | `PASS` |
-| Contrats d'architecture (`lint-imports` & `lint_spine.py`) | `0 violation` | `7/7 kept, 0 broken` / `0 findings` | `PASS` |
+| Unit test coverage (`pytest --cov`) | $\ge 90\%$ | `91.48%` (`orcia-kernel` + `orcia-core`) | `PASS` |
+| Max size of touched files | $< 350$ lines | `285 lines` (`durable_wizards.py`) | `PASS` |
+| Strict typing (`mypy --strict` & `pnpm typecheck`) | `0 errors` | `0 errors` | `PASS` |
+| Architecture contracts (`lint-imports` & `lint_spine.py`) | `0 violations` | `7/7 kept, 0 broken` / `0 findings` | `PASS` |
 
-### 3.3 Validation des 5 Couches de Tests (`AD-17`)
+### 3.3 Validation of the 5 Test Layers (`AD-17`)
 
-- [x] **Couche 1 — Unitaires purs & Property-Based (`Hypothesis`)** : `test_story_8_6_durable_wizards_lifecycle_resume_back_and_seeder` (`PASSED`).
-- [x] **Couche 2 — Intégration DB & Workers (`Testcontainers`)** : `test_bootstrap_seeder.py` + `test_migration_0022_epic_8_sql_invariants` (`PASSED`).
-- [x] **Couche 3 — Contrats HTTP/SSE & Fuzzing (`Schemathesis` + `0-diff` OpenAPI)** : `test_epic_8_http_endpoints_and_rfc9457_errors` + `test_openapi_contract.py` (`PASSED`).
-- [x] **Couche 4 — Golden Tasks Agentiques (`DeterministicCassetteLLM`)** : `0 $` d'appels externes.
-- [x] **Couche 5 — E2E Full-Stack & Accessibilité (`Vitest` + `@orcia/ui`)** : `DurableWizardRunnerView` testé dans `epic8-primitives.test.tsx` (`PASSED`).
+- [x] **Layer 1 — Pure Unit & Property-Based (`Hypothesis`)**: `test_story_8_6_durable_wizards_lifecycle_resume_back_and_seeder` (`PASSED`).
+- [x] **Layer 2 — DB & Worker Integration (`Testcontainers`)**: `test_bootstrap_seeder.py` + `test_migration_0022_epic_8_sql_invariants` (`PASSED`).
+- [x] **Layer 3 — HTTP/SSE Contracts & Fuzzing (`Schemathesis` + `0-diff` OpenAPI)**: `test_epic_8_http_endpoints_and_rfc9457_errors` + `test_openapi_contract.py` (`PASSED`).
+- [x] **Layer 4 — Agentic Golden Tasks (`DeterministicCassetteLLM`)**: `0 $` in external calls.
+- [x] **Layer 5 — Full-Stack E2E & Accessibility (`Vitest` + `@orcia/ui`)**: `DurableWizardRunnerView` tested in `epic8-primitives.test.tsx` (`PASSED`).
 
-### 3.4 Vérification Post-Changement GitNexus (`detect_changes`)
+### 3.4 Post-Change GitNexus Verification (`detect_changes`)
 
-- **Commande exécutée** : `npx gitnexus analyze` + `detect_changes({scope: "all", repo: "ORCIA"})`
-- **Verdict de régression** : `0 régression inter-domaine`.
+- **Command executed**: `npx gitnexus analyze` + `detect_changes({scope: "all", repo: "ORCIA"})`
+- **Regression verdict**: `0 cross-domain regressions`.

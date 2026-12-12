@@ -1,160 +1,160 @@
-# Story 17.4 — Onglet `Connecteurs & SSO` (Socle), Enrichissement de `👤 Mon Compte` (`Passthrough` par Connecteur) & Synchronisation RAG dans `Mes Espaces › Sources` avec Repli sur Membre Référent
+# Story 17.4 — `Connecteurs & SSO` Tab (Platform Foundation), `👤 Mon Compte` Enrichment (`Passthrough` per Connector) & RAG Sync in `Mes Espaces › Sources` with Referent Member Fallback
 
-- **Date** : 2026-11-11
-- **Story / Clé Sprint** : `17-4-connecteurs-sso-socle-compte-utilisateur-passthrough-et-repli-referent-rag` (`Epic 17` — ultime User Story clôturant l'Epic 17)
-- **Capacité(s)** : `CAP-003`, `CAP-054`, `CAP-063`, `CAP-080` — classification : `feature`
-- **Auteur / Contexte** : Résolution complète de la confusion structurelle entre les **Connecteurs d'Entreprise & SSO du Socle** (`/settings` › onglet 4 `Connecteurs & SSO`), les **Jetons personnels `Passthrough` par outil** (`👤 Mon Compte` › `Mes Connexions Outils`) garantissant l'attribution nominative des actions Jira/Git, et les **Sources documentaires d'Espace** (`Mes Espaces › Sources`) dotées d'un choix explicite d'identité de synchronisation RAG lecture seule (`SERVICE_ACCOUNT` vs `TEAM_REFERENT_USER` avec bascule automatique en pause `PAUSED_REFERENT_RENEWAL_REQUIRED`). Exigences couvertes : `FR-21`, `FR-22`, `FR-31`, `FR-32`, `FR-34`, `AD-6`, `AD-19`, `AD-21`, `NFR-SEC-4`.
-- **Commits associés** : _À compléter en Section 3 après validation des portes CI_
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte & Problématique
-- **Anomalies structurelles identifiées lors de l'audit Epic 17 (Décisions #8, #9, #10, #11)** :
-  1. **Pollution de `workspaces[0]` et faux secret dans `/settings`** : `SettingsSecondaryTabsSection.tsx` utilisait un `<SecretField />` purement éphémère en `useState` (perdu au `F5`) et appelait `registerDatasource({ workspaceName: workspaces[0]?.name })`, injectant une source projet parasite dans le premier espace au lieu d'enregistrer une instance d'outil d'entreprise au niveau Socle.
-  2. **Modale `👤 Mon Compte` incomplète** : `UserSettingsModalTabs.tsx` affichait uniquement deux lignes statiques dans `Profil & Sécurité` (sans équipes de facturation FinOps en lecture) et un simple bouton local `Tester ma connexion` dans `Mes Connexions aux Outils` au lieu d'un jeton personnel chiffré `AES-256-GCM` par Connecteur d'entreprise (1 fois par outil Jira/GitLab/Confluence, jamais 1 fois par source) ni ouverture directe sur un onglet cible depuis la bannière *Cold-Start*.
-  3. **Absence de repli pragmatique pour l'indexation RAG sans Compte de service DSI** : `WorkspaceDetailTabsPanel.tsx` ne distinguait pas l'identité d'indexation lecture seule (`Compte de service` vs `Membre référent de l'équipe`) et ne détectait pas le départ d'équipe, la désactivation du compte ou la révocation du jeton du référent (`PAUSED_REFERENT_RENEWAL_REQUIRED`).
-- **Invariants non négociables (`ARCHITECTURE-SPINE.md` & `GEMINI.md`)** :
-  - **Étanchéité `AD-21` Write-Only + `AES-256-GCM`** (`PassthroughVaultCipher`) : aucun secret administrateur (`encrypted_admin_secret`) ni jeton utilisateur (`encrypted_token`) n'est jamais retourné en clair ; seul `SecretStatus` (`{ configured, fingerprint: "sha256:<8-hex>", updated_at }`) est exposé.
-  - **Garde-fou anti-SSRF obligatoire** : validation stricte de `base_url` rejetant `169.254.169.254`, `169.254.0.0/16`, `fe80::/10`, `metadata.google.internal`, `100.100.100.200` avec `HTTP 422 ERR_UNSAFE_CONNECTOR_ENDPOINT_URL` (RFC 9457) tout en autorisant `.local` et `.internal` (`https://gitlab.corp.internal`).
-  - **Pureté `@orcia/ui` & `orcia_core.permissions`** : zéro import `@orcia/api-client` / `@tanstack/react-router` dans `packages/ui`, zéro import SQL/FastAPI dans `orcia_core.permissions`, et zéro fichier `> 350–400` lignes.
-
-### 1.2 Exploration, Analyse d'Impact GitNexus, Factorisation & Dette Technique
-- **Analyse d'Impact GitNexus (`gitnexus_query`, `gitnexus_context`, `gitnexus_impact`)** :
-  - `gitnexus_impact({target: "UserAccountDropdownAndSettingsModal", direction: "upstream"})` : `impactedCount: 3`, risque `LOW` (`InnerShellContainer` $\rightarrow$ `ShellContainer` $\rightarrow$ `RootLayoutComponent`). L'ajout de props optionnelles contrôlées (`activeTab` / `onActiveTabChange`, `accountProfile`, `passthroughConnectors`, `onSavePassthroughToken`, `onRevokePassthroughToken`) préserve `100 %` de rétrocompatibilité avec les tests unitaires `@orcia/ui` existants.
-  - `gitnexus_context({name: "WorkspaceDetailTabsPanel"})` : `1` appelant direct (`WorkspaceStudioCardsAndDetailView.tsx`), processus `proc_207_workspacestudiocards`.
-  - `gitnexus_impact({target: "PassthroughVaultCipher", direction: "upstream"})` : réutilisé par `AuthAndOrganizationService`, `PermissionBrokerService` et `EnvelopeVaultSecretProvider` — primitive cryptographique canonique `AES-256-GCM` HKDF-SHA256 déjà éprouvée.
-- **Exploration Schéma PostgreSQL 18 (`0002` & `0013`)** :
-  - La table `workspace_datasources` (`0002`) possède `id UUID PK`, `workspace_id UUID FK workspaces(id)`, `alias VARCHAR(128)`, `scheme VARCHAR(32) FK connector_schemes(scheme)` (`0013`), `uri TEXT`, `role VARCHAR(64)`, `execution_identity VARCHAR(32)` (`passthrough | service_principal`), `freshness_ttl_days INT` et `UNIQUE (workspace_id, alias)`.
-  - La migration `20261111_1704` étend `workspace_datasources` de manière additive et réversible avec `connector_id UUID NULL REFERENCES enterprise_connectors(id) ON DELETE SET NULL`, `sync_identity_mode VARCHAR(32) NOT NULL DEFAULT 'SERVICE_ACCOUNT'`, `service_account_id VARCHAR(128) NULL`, `referent_user_id VARCHAR(128) NULL`.
-- **Opportunités de Factorisation & Contrôle de Volumétrie (`< 350` lignes)** :
-  - Découpage proactif des fichiers proches du plafond avant ajout fonctionnel :
-    - `packages/ui/src/primitives/UserAccountDropdownAndSettingsModal.tsx` (`393` l.) $\rightarrow$ extraction des types/constantes dans `UserAccountDropdownTypes.ts` (`~135` l.) + composant principal (`~270` l.).
-    - `packages/ui/src/primitives/UserSettingsModalTabs.tsx` (`304` l.) $\rightarrow$ extraction des onglets Profil & Passthrough dans `UserSettingsProfileAndPassthroughTabs.tsx` (`~220` l.) + `UserSettingsModalTabs.tsx` (`~195` l.).
-    - `apps/web/src/components/ShellContainer.tsx` (`384` l.) $\rightarrow$ extraction du contrôle d'en-tête connecté à `@orcia/api-client` dans `ShellHeaderAccountControl.tsx` (`~170` l.), ramenant `ShellContainer.tsx` sous `355` lignes.
-    - `apps/web/src/features/workspaces/WorkspaceDetailTabsPanel.tsx` (`375` l.) $\rightarrow$ extraction de l'onglet `SOURCES` dans `WorkspaceSourcesRagTab.tsx` (`~310` l.), ramenant `WorkspaceDetailTabsPanel.tsx` sous `190` lignes.
-    - `SettingsSecondaryTabsSection.tsx` délègue à `apps/web/src/features/admin/connectors/EnterpriseConnectorsSettingsSection.tsx` + `EnterpriseConnectorModal.tsx` (`< 320` l. chacun).
+- **Date**: `2026-11-11`
+- **Story / Sprint Key**: `17-4-connecteurs-sso-socle-compte-utilisateur-passthrough-et-repli-referent-rag` (`Epic 17` — final User Story closing Epic 17)
+- **Capability(ies)**: `CAP-003`, `CAP-054`, `CAP-063`, `CAP-080` — classification: `feature`
+- **Author / Context**: Complete resolution of the structural confusion between **Platform Foundation Enterprise Connectors & SSO** (`/settings` › tab 4 `Connecteurs & SSO`), **Personal `Passthrough` Tokens per Tool** (`👤 Mon Compte` › `Mes Connexions Outils`) ensuring nominative attribution of Jira/Git actions, and **Workspace Document Sources** (`Mes Espaces › Sources`) equipped with an explicit read-only RAG sync identity choice (`SERVICE_ACCOUNT` vs `TEAM_REFERENT_USER` with automatic pause fallback `PAUSED_REFERENT_RENEWAL_REQUIRED`). Covered requirements: `FR-21`, `FR-22`, `FR-31`, `FR-32`, `FR-34`, `AD-6`, `AD-19`, `AD-21`, `NFR-SEC-4`.
+- **Associated Commits**: _To be completed in Section 3 after CI gate validation_
 
 ---
 
-## 2. Plan d'Implémentation
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 2.1 Schéma de Données & Migrations Alembic (`infra/migrations/versions/20261111_1704_story_17_4_connectors_passthrough_and_rag_referent.py`)
-- Révision `20261111_1704` (`down_revision = "20261111_1703"`), SQL brut pur (`op.execute(sa.text(...))`), zéro import ORM :
-  1. Création de `enterprise_connectors` (`UUIDv7` PK, `connector_kind` `GITLAB | JIRA | CONFLUENCE | OIDC_SSO | S3_OBJECT_STORE`, `name`, `base_url`, `auth_mode` `OAUTH2_PASSTHROUGH | PERSONAL_ACCESS_TOKEN | OIDC_FEDERATION | SERVICE_SECRET`, `encrypted_admin_secret`, `admin_secret_fingerprint`, `admin_secret_updated_at`, `enabled`, `created_at`, `updated_at`) + index `idx_enterprise_connectors_kind_enabled`.
-  2. Création de `user_connector_passthrough_tokens` (`UUIDv7` PK, `user_id`, `connector_id FK ON DELETE CASCADE`, `external_author_login`, `encrypted_token`, `secret_fingerprint`, `status`, `updated_at`, `UNIQUE (user_id, connector_id)`) + index `idx_user_connector_passthrough_user`.
-  3. Extension de `workspace_datasources` (`connector_id`, `sync_identity_mode`, `service_account_id`, `referent_user_id`) + index `idx_workspace_datasources_connector_id`.
-  4. `downgrade()` complet supprimant dans l'ordre inverse les index/colonnes de `workspace_datasources`, `user_connector_passthrough_tokens` et `enterprise_connectors`.
+### 1.1 Context & Problem Statement
+- **Structural anomalies identified during the Epic 17 audit (Decisions #8, #9, #10, #11)**:
+  1. **`workspaces[0]` pollution and fake secret in `/settings`**: `SettingsSecondaryTabsSection.tsx` used a purely ephemeral `<SecretField />` in `useState` (lost on `F5`) and called `registerDatasource({ workspaceName: workspaces[0]?.name })`, injecting a stray project source into the first workspace instead of registering a Platform Foundation enterprise tool instance.
+  2. **Incomplete `👤 Mon Compte` modal**: `UserSettingsModalTabs.tsx` displayed only two static lines in `Profil & Sécurité` (without read-only FinOps billing teams) and a simple local `Tester ma connexion` button in `Mes Connexions aux Outils` instead of a personal `AES-256-GCM` encrypted token per enterprise Connector (once per Jira/GitLab/Confluence tool, never once per source) or direct opening to a target tab from the *Cold-Start* banner.
+  3. **No pragmatic fallback for RAG indexing without an IT Service Account**: `WorkspaceDetailTabsPanel.tsx` did not distinguish the read-only indexing identity (`Compte de service` vs `Membre référent de l'équipe`) and did not detect team departure, account deactivation, or referent token revocation (`PAUSED_REFERENT_RENEWAL_REQUIRED`).
+- **Non-negotiable invariants (`ARCHITECTURE-SPINE.md` & `GEMINI.md`)**:
+  - **`AD-21` Write-Only Isolation + `AES-256-GCM`** (`PassthroughVaultCipher`): no admin secret (`encrypted_admin_secret`) or user token (`encrypted_token`) is ever returned in plaintext; only `SecretStatus` (`{ configured, fingerprint: "sha256:<8-hex>", updated_at }`) is exposed.
+  - **Mandatory anti-SSRF guardrail**: strict `base_url` validation rejecting `169.254.169.254`, `169.254.0.0/16`, `fe80::/10`, `metadata.google.internal`, `100.100.100.200` with `HTTP 422 ERR_UNSAFE_CONNECTOR_ENDPOINT_URL` (RFC 9457) while allowing `.local` and `.internal` (`https://gitlab.corp.internal`).
+  - **`@orcia/ui` & `orcia_core.permissions` purity**: zero `@orcia/api-client` / `@tanstack/react-router` imports in `packages/ui`, zero SQL/FastAPI imports in `orcia_core.permissions`, and zero files `> 350–400` lines.
 
-### 2.2 Noyau Métier Hexagonal (`packages/orcia-core/`)
-- `packages/orcia-core/src/orcia_core/permissions/errors.py` : ajout de `UnsafeConnectorEndpointUrlError` (`HTTP 422 ERR_UNSAFE_CONNECTOR_ENDPOINT_URL`) bilingue FR/EN enregistré dans `PERMISSIONS_ERROR_CATALOG` et `apps/api/src/orcia_api/errors/registry.py`.
-- `packages/orcia-core/src/orcia_core/permissions/enterprise_connectors.py` (domaine pur `0` SQL / `0` FastAPI) :
-  - `validate_safe_connector_base_url` (anti-SSRF strict sur métadonnées Cloud/link-local, autorise `.local` / `.internal`).
+### 1.2 Exploration, GitNexus Impact Analysis, Refactoring & Technical Debt
+- **GitNexus Impact Analysis (`gitnexus_query`, `gitnexus_context`, `gitnexus_impact`)**:
+  - `gitnexus_impact({target: "UserAccountDropdownAndSettingsModal", direction: "upstream"})`: `impactedCount: 3`, risk `LOW` (`InnerShellContainer` $\rightarrow$ `ShellContainer` $\rightarrow$ `RootLayoutComponent`). Adding optional controlled props (`activeTab` / `onActiveTabChange`, `accountProfile`, `passthroughConnectors`, `onSavePassthroughToken`, `onRevokePassthroughToken`) maintains `100%` backward compatibility with existing `@orcia/ui` unit tests.
+  - `gitnexus_context({name: "WorkspaceDetailTabsPanel"})`: `1` direct caller (`WorkspaceStudioCardsAndDetailView.tsx`), process `proc_207_workspacestudiocards`.
+  - `gitnexus_impact({target: "PassthroughVaultCipher", direction: "upstream"})`: reused by `AuthAndOrganizationService`, `PermissionBrokerService`, and `EnvelopeVaultSecretProvider` — proven canonical `AES-256-GCM` HKDF-SHA256 cryptographic primitive.
+- **PostgreSQL 18 Schema Exploration (`0002` & `0013`)**:
+  - The `workspace_datasources` table (`0002`) has `id UUID PK`, `workspace_id UUID FK workspaces(id)`, `alias VARCHAR(128)`, `scheme VARCHAR(32) FK connector_schemes(scheme)` (`0013`), `uri TEXT`, `role VARCHAR(64)`, `execution_identity VARCHAR(32)` (`passthrough | service_principal`), `freshness_ttl_days INT`, and `UNIQUE (workspace_id, alias)`.
+  - Migration `20261111_1704` additively and reversibly extends `workspace_datasources` with `connector_id UUID NULL REFERENCES enterprise_connectors(id) ON DELETE SET NULL`, `sync_identity_mode VARCHAR(32) NOT NULL DEFAULT 'SERVICE_ACCOUNT'`, `service_account_id VARCHAR(128) NULL`, `referent_user_id VARCHAR(128) NULL`.
+- **Refactoring Opportunities & Line-Count Control (`< 350` lines)**:
+  - Proactive split of files near the limit before feature additions:
+    - `packages/ui/src/primitives/UserAccountDropdownAndSettingsModal.tsx` (`393` lines) $\rightarrow$ extract types/constants to `UserAccountDropdownTypes.ts` (`~135` lines) + main component (`~270` lines).
+    - `packages/ui/src/primitives/UserSettingsModalTabs.tsx` (`304` lines) $\rightarrow$ extract Profile & Passthrough tabs into `UserSettingsProfileAndPassthroughTabs.tsx` (`~220` lines) + `UserSettingsModalTabs.tsx` (`~195` lines).
+    - `apps/web/src/components/ShellContainer.tsx` (`384` lines) $\rightarrow$ extract the header control connected to `@orcia/api-client` into `ShellHeaderAccountControl.tsx` (`~170` lines), bringing `ShellContainer.tsx` under `355` lines.
+    - `apps/web/src/features/workspaces/WorkspaceDetailTabsPanel.tsx` (`375` lines) $\rightarrow$ extract the `SOURCES` tab into `WorkspaceSourcesRagTab.tsx` (`~310` lines), bringing `WorkspaceDetailTabsPanel.tsx` under `190` lines.
+    - `SettingsSecondaryTabsSection.tsx` delegates to `apps/web/src/features/admin/connectors/EnterpriseConnectorsSettingsSection.tsx` + `EnterpriseConnectorModal.tsx` (`< 320` lines each).
+
+---
+
+## 2. Implementation Plan
+
+### 2.1 Data Schema & Alembic Migrations (`infra/migrations/versions/20261111_1704_story_17_4_connectors_passthrough_and_rag_referent.py`)
+- Revision `20261111_1704` (`down_revision = "20261111_1703"`), pure raw SQL (`op.execute(sa.text(...))`), zero ORM imports:
+  1. Create `enterprise_connectors` (`UUIDv7` PK, `connector_kind` `GITLAB | JIRA | CONFLUENCE | OIDC_SSO | S3_OBJECT_STORE`, `name`, `base_url`, `auth_mode` `OAUTH2_PASSTHROUGH | PERSONAL_ACCESS_TOKEN | OIDC_FEDERATION | SERVICE_SECRET`, `encrypted_admin_secret`, `admin_secret_fingerprint`, `admin_secret_updated_at`, `enabled`, `created_at`, `updated_at`) + index `idx_enterprise_connectors_kind_enabled`.
+  2. Create `user_connector_passthrough_tokens` (`UUIDv7` PK, `user_id`, `connector_id FK ON DELETE CASCADE`, `external_author_login`, `encrypted_token`, `secret_fingerprint`, `status`, `updated_at`, `UNIQUE (user_id, connector_id)`) + index `idx_user_connector_passthrough_user`.
+  3. Extend `workspace_datasources` (`connector_id`, `sync_identity_mode`, `service_account_id`, `referent_user_id`) + index `idx_workspace_datasources_connector_id`.
+  4. Full `downgrade()` dropping indexes/columns from `workspace_datasources`, `user_connector_passthrough_tokens`, and `enterprise_connectors` in reverse order.
+
+### 2.2 Hexagonal Core (`packages/orcia-core/`)
+- `packages/orcia-core/src/orcia_core/permissions/errors.py`: add bilingual FR/EN `UnsafeConnectorEndpointUrlError` (`HTTP 422 ERR_UNSAFE_CONNECTOR_ENDPOINT_URL`) registered in `PERMISSIONS_ERROR_CATALOG` and `apps/api/src/orcia_api/errors/registry.py`.
+- `packages/orcia-core/src/orcia_core/permissions/enterprise_connectors.py` (pure domain `0` SQL / `0` FastAPI):
+  - `validate_safe_connector_base_url` (strict anti-SSRF on Cloud/link-local metadata, allows `.local` / `.internal`).
   - `compute_secret_fingerprint`, `pack_encrypted_secret` / `unpack_encrypted_secret` via `PassthroughVaultCipher` (`AES-256-GCM`).
-  - `evaluate_datasource_sync_health` calculant de manière déterministe `ACTIVE` vs `PAUSED_REFERENT_RENEWAL_REQUIRED` (`REFERENT_LEFT_TEAM` | `REFERENT_ACCOUNT_DISABLED` | `REFERENT_TOKEN_MISSING`).
-  - `EnterpriseConnectorsGovernanceService` pour le mode en mémoire hors PG (`ORCIA_DISABLE_PG_BOOTSTRAP_SYNC=1`) et les tests unitaires rapides.
-- `packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_enterprise_connectors.py` & `sql_workspace_datasources.py` :
-  - Adaptateurs PostgreSQL 18 asynchrones sans requête `N+1`, chiffrant les secrets via `PassthroughVaultCipher` avant `INSERT/UPDATE`, résolvant les équipes de facturation (`org_units`) pour `/users/me/account-profile` et calculant dynamiquement `sync_status` + `sync_status_reason` à la lecture/écriture des sources d'espace.
+  - `evaluate_datasource_sync_health` deterministically computing `ACTIVE` vs `PAUSED_REFERENT_RENEWAL_REQUIRED` (`REFERENT_LEFT_TEAM` | `REFERENT_ACCOUNT_DISABLED` | `REFERENT_TOKEN_MISSING`).
+  - `EnterpriseConnectorsGovernanceService` for non-PG in-memory mode (`ORCIA_DISABLE_PG_BOOTSTRAP_SYNC=1`) and fast unit tests.
+- `packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_enterprise_connectors.py` & `sql_workspace_datasources.py`:
+  - Async PostgreSQL 18 adapters without `N+1` queries, encrypting secrets via `PassthroughVaultCipher` prior to `INSERT/UPDATE`, resolving billing teams (`org_units`) for `/users/me/account-profile`, and dynamically computing `sync_status` + `sync_status_reason` on workspace source read/write.
 
-### 2.3 Couche Backend API, Sécurité & Contrats (`apps/api/`, `packages/api-client/`)
-- `apps/api/src/orcia_api/schemas/enterprise_connectors.py` (enregistré dans `SCHEMA_DOMAIN_MODULES` de `scripts/export_openapi.py`).
-- `apps/api/src/orcia_api/routers/enterprise_connectors.py` :
-  - `GET / POST / PATCH / DELETE /api/v1/settings/connectors` (mutations réservées `PLATFORM_ADMIN` / `SECOPS`, `403 ERR_OBSERVER_MODE_READ_ONLY` en mode observateur).
+### 2.3 Backend API Layer, Security & Contracts (`apps/api/`, `packages/api-client/`)
+- `apps/api/src/orcia_api/schemas/enterprise_connectors.py` (registered in `SCHEMA_DOMAIN_MODULES` of `scripts/export_openapi.py`).
+- `apps/api/src/orcia_api/routers/enterprise_connectors.py`:
+  - `GET / POST / PATCH / DELETE /api/v1/settings/connectors` (mutations restricted to `PLATFORM_ADMIN` / `SECOPS`, `403 ERR_OBSERVER_MODE_READ_ONLY` in observer mode).
   - `GET /api/v1/users/me/account-profile`
   - `GET /api/v1/users/me/passthrough-tokens`
-  - `PUT / DELETE /api/v1/users/me/passthrough-tokens/{connector_id}` (`403 ERR_OBSERVER_MODE_READ_ONLY` en mode observateur).
-- `apps/api/src/orcia_api/routers/workspace_datasources.py` :
+  - `PUT / DELETE /api/v1/users/me/passthrough-tokens/{connector_id}` (`403 ERR_OBSERVER_MODE_READ_ONLY` in observer mode).
+- `apps/api/src/orcia_api/routers/workspace_datasources.py`:
   - `GET / POST /api/v1/workspaces/{workspace_id}/datasources`
   - `PATCH /api/v1/workspaces/{workspace_id}/datasources/{datasource_id}`
-- Régénération `0-diff` de `packages/api-client/openapi.json` et `packages/api-client/src/generated/` + méthodes typées dans `packages/api-client/src/domains/catalogAndPermissions.ts`.
+- `0-diff` regeneration of `packages/api-client/openapi.json` and `packages/api-client/src/generated/` + typed methods in `packages/api-client/src/domains/catalogAndPermissions.ts`.
 
-### 2.4 Interface Utilisateur & Expérience (`packages/ui/` & `apps/web/`)
-- **Onglet `Connecteurs & SSO`** (`apps/web/src/features/admin/connectors/EnterpriseConnectorsSettingsSection.tsx` + `EnterpriseConnectorModal.tsx`) : suppression définitive de la pollution de `workspaces[0]`, CRUD complet en PostgreSQL 18 (survie au `F5`), badge Write-Only `SecretStatus` (`sha256:<8-hex>` ou mention Passthrough sans secret admin), bouton `.orcia-ds-btn-danger` de suppression et affichage explicite des erreurs RFC 9457 (`422` SSRF / `403` Observer).
-- **Modale `👤 Mon Compte`** (`packages/ui/src/primitives/UserSettingsProfileAndPassthroughTabs.tsx` + `apps/web/src/components/ShellHeaderAccountControl.tsx` + `authSessionStore.ts` `openUserSettingsModalAtTab`) :
-  - Onglet `Profil & Sécurité` : identité réelle, badges des rôles actifs et section lecture seule **« Mes équipes & rattachements FinOps »**.
-  - Onglet `Mes Connexions aux Outils` : connecteurs d'entreprise du socle, explication de l'attribution nominative Jira/Git, saisie `@login` externe + jeton personnel Write-Only (`PUT`) et révocation (`DELETE`) persistés au `F5`.
-- **`Mes Espaces › Sources`** (`apps/web/src/features/workspaces/WorkspaceSourcesRagTab.tsx`) :
-  - Bannière douce *Cold-Start* 1-clic ouvrant directement `👤 Mon Compte › Mes Connexions aux Outils` (`PASSTHROUGH_SOURCES`).
-  - Choix explicite d'identité de synchronisation RAG entre `Compte de service (recommandé)` (`SERVICE_ACCOUNT`) et `Membre référent de l'équipe (repli sans compte de service)` (`TEAM_REFERENT_USER`).
-  - Badge `Synchronisation active` vs badge ambre **`Synchronisation en pause — Référent à renouveler`** (`PAUSED_REFERENT_RENEWAL_REQUIRED`) + action rapide `Renouveler le référent` (`PATCH`) et rappel du filtrage `Passthrough` du lecteur courant sur `[S1]`.
+### 2.4 UI & User Experience (`packages/ui/` & `apps/web/`)
+- **`Connecteurs & SSO` Tab** (`apps/web/src/features/admin/connectors/EnterpriseConnectorsSettingsSection.tsx` + `EnterpriseConnectorModal.tsx`): permanent removal of `workspaces[0]` pollution, full PostgreSQL 18 CRUD (`F5` survival), Write-Only `SecretStatus` badge (`sha256:<8-hex>` or Passthrough notice without admin secret), `.orcia-ds-btn-danger` delete button, and explicit display of RFC 9457 errors (`422` SSRF / `403` Observer).
+- **`👤 Mon Compte` Modal** (`packages/ui/src/primitives/UserSettingsProfileAndPassthroughTabs.tsx` + `apps/web/src/components/ShellHeaderAccountControl.tsx` + `authSessionStore.ts` `openUserSettingsModalAtTab`):
+  - `Profil & Sécurité` tab: real identity, active role badges, and read-only section `Mes équipes & rattachements FinOps`.
+  - `Mes Connexions aux Outils` tab: platform enterprise connectors, explanation of Jira/Git nominative attribution, external `@login` input + Write-Only personal token (`PUT`) and revocation (`DELETE`) persisted across `F5`.
+- **`Mes Espaces › Sources`** (`apps/web/src/features/workspaces/WorkspaceSourcesRagTab.tsx`):
+  - Soft 1-click *Cold-Start* banner opening directly `👤 Mon Compte › Mes Connexions aux Outils` (`PASSTHROUGH_SOURCES`).
+  - Explicit RAG sync identity choice between `Compte de service (recommandé)` (`SERVICE_ACCOUNT`) and `Membre référent de l'équipe (repli sans compte de service)` (`TEAM_REFERENT_USER`).
+  - `Synchronisation active` badge vs amber badge `Synchronisation en pause — Référent à renouveler` (`PAUSED_REFERENT_RENEWAL_REQUIRED`) + quick action `Renouveler le référent` (`PATCH`) and reminder of current reader `Passthrough` filtering on `[S1]`.
 
-### 2.5 Analyse d'Impact sur la Pyramide des Tests (`AD-17` — Couches 1 à 5 + Sécurité)
-- **Couche 1a (Unitaires Python)** : `tests/unit/test_story_17_4_connectors_passthrough_and_rag_referent.py` (anti-SSRF, `AES-256-GCM` & secret canari absent des DTO, machine d'état `sync_status` sur départ d'équipe / compte désactivé / jeton révoqué).
-- **Couche 1b (Unitaires/Composants TS `Vitest`)** : `apps/web/src/__tests__/story-17-4-connectors-account-passthrough-and-rag-referent.test.tsx` + `zero-dead-buttons-and-silent-catches-audit.test.tsx` + `design-system-look-and-feel-isolation.test.tsx`.
-- **Couche 2 (Intégration Verticale `HTTP FastAPI ➔ PostgreSQL 18`)** : `tests/integration/api/test_story_17_4_connectors_passthrough_and_rag_referent_postgres18.py` (`upgrade -> downgrade 20261111_1703 -> upgrade`, `0` pollution `workspaces`, SSRF `422`, Observer `403`, chiffrement `AES-256-GCM` en SQL, cycle `ACTIVE -> PAUSED_REFERENT_RENEWAL_REQUIRED -> ACTIVE`).
-- **Couche 3 (Contrats OpenAPI 3.1 `0-diff` & `lint-imports`)** : `scripts/export_openapi.py --check`, `tests/contract/test_openapi_contract.py`, `.venv/bin/lint-imports`.
-- **Couche Sécurité** : `tests/security/test_api_security_baseline.py` + assertions secret canari et anti-SSRF.
+### 2.5 Test Pyramid Impact Analysis (`AD-17` — Layers 1 to 5 + Security)
+- **Layer 1a (Python Unit Tests)**: `tests/unit/test_story_17_4_connectors_passthrough_and_rag_referent.py` (anti-SSRF, `AES-256-GCM` & canary secret absent from DTOs, `sync_status` state machine on team departure / disabled account / revoked token).
+- **Layer 1b (TS Unit/Component Tests `Vitest`)**: `apps/web/src/__tests__/story-17-4-connectors-account-passthrough-and-rag-referent.test.tsx` + `zero-dead-buttons-and-silent-catches-audit.test.tsx` + `design-system-look-and-feel-isolation.test.tsx`.
+- **Layer 2 (Vertical Integration `HTTP FastAPI ➔ PostgreSQL 18`)**: `tests/integration/api/test_story_17_4_connectors_passthrough_and_rag_referent_postgres18.py` (`upgrade -> downgrade 20261111_1703 -> upgrade`, `0` `workspaces` pollution, SSRF `422`, Observer `403`, `AES-256-GCM` encryption in SQL, `ACTIVE -> PAUSED_REFERENT_RENEWAL_REQUIRED -> ACTIVE` cycle).
+- **Layer 3 (`0-diff` OpenAPI 3.1 Contracts & `lint-imports`)**: `scripts/export_openapi.py --check`, `tests/contract/test_openapi_contract.py`, `.venv/bin/lint-imports`.
+- **Security Layer**: `tests/security/test_api_security_baseline.py` + canary secret and anti-SSRF assertions.
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 3. Summary of Changes & Results (Post-Implementation)
 
-### 3.1 Fichiers Développés & Modifiés
-| Fichier | Nature | Description synthétique |
+### 3.1 Developed & Modified Files
+| File | Kind | Concise Description |
 | :--- | :--- | :--- |
-| `infra/migrations/versions/20261111_1704_story_17_4_connectors_passthrough_and_rag_referent.py` | Création | Migration Alembic bidirectionnelle créant les tables `enterprise_connectors`, `user_connector_credentials` et étendant `workspace_datasources` avec `sync_identity_type`, `referent_user_id`, `sync_status`, `sync_status_reason`. |
-| `packages/orcia-core/src/orcia_core/permissions/errors.py` | Modification | Ajout de l'erreur `UnsafeConnectorEndpointUrlError` (`HTTP 422 ERR_UNSAFE_CONNECTOR_ENDPOINT_URL`). |
-| `packages/orcia-core/src/orcia_core/permissions/enterprise_connectors.py` | Création | Modèle de domaine pur, chiffrement `PassthroughVaultCipher` (AES-256-GCM), validation anti-SSRF `validate_safe_connector_base_url`, machine d'état RAG `evaluate_datasource_sync_health`. |
-| `packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_enterprise_connectors.py` | Création | Adaptateur PostgreSQL 18 asynchrone pour les connecteurs d'entreprise, les jetons passthrough et le profil utilisateur. |
-| `packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_workspace_datasources.py` | Création | Adaptateur PostgreSQL 18 pour les sources d'espace avec calcul dynamique de santé du référent RAG. |
-| `packages/orcia-core/src/orcia_core/bootstrap/__init__.py` | Modification | Export des adaptateurs SQL et types associés. |
-| `apps/api/src/orcia_api/schemas/enterprise_connectors.py` | Création | Schémas de transport Pydantic v2 pour les connecteurs, le passthrough utilisateur et les datasources d'espace. |
-| `apps/api/src/orcia_api/routers/enterprise_connectors.py` | Création | Routeurs FastAPI pour `/api/v1/settings/connectors`, `/api/v1/users/me/account-profile` et `/api/v1/users/me/passthrough-tokens`. |
-| `apps/api/src/orcia_api/routers/workspace_datasources.py` | Création | Routeur FastAPI pour `/api/v1/workspaces/{workspace_id}/datasources`. |
-| `apps/api/src/orcia_api/errors/registry.py` | Modification | Enregistrement de `UnsafeConnectorEndpointUrlError`. |
-| `apps/api/src/orcia_api/main.py` | Modification | Montage des routeurs `enterprise_connectors` et `workspace_datasources`. |
-| `scripts/export_openapi.py` | Modification | Ajout du domaine `enterprise_connectors` aux modules de schéma OpenAPI. |
-| `packages/api-client/openapi.json` | Modification | Schéma OpenAPI 3.1 synchronisé (`0-diff`). |
-| `packages/api-client/src/generated/schema.ts` | Modification | Types TypeScript OpenAPI régénérés. |
-| `packages/api-client/src/generated/enterprise_connectors.ts` | Création | Client OpenAPI généré pour le domaine `enterprise_connectors`. |
-| `packages/api-client/src/domains/catalogAndPermissions.ts` | Modification | Méthodes typées du client API pour les connecteurs d'entreprise, passthrough et sources d'espace. |
-| `packages/ui/src/primitives/UserAccountDropdownTypes.ts` | Création | Types et énumération des onglets `Mon Compte` (`PROFILE_FINOPS`, `PASSTHROUGH_SOURCES`). |
-| `packages/ui/src/primitives/UserSettingsProfileAndPassthroughTabs.tsx` | Création | Composants des onglets `Mon Compte` avec rattachements FinOps et jetons Write-Only anti-LastPass. |
-| `packages/ui/src/primitives/UserSettingsModalDialog.tsx` | Modification | Intégration des onglets `Mon Compte` et suppression des onglets obsolètes. |
-| `packages/ui/src/primitives/UserSettingsModalTabs.tsx` | Modification | Adaptation des onglets du profil utilisateur. |
-| `packages/ui/src/primitives/UserAccountDropdownAndSettingsModal.tsx` | Modification | Support du deep-linking vers un onglet spécifique (`initialTab`). |
-| `packages/ui/src/index.ts` | Modification | Export des nouveaux composants et types de compte utilisateur. |
-| `apps/web/src/features/admin/connectors/EnterpriseConnectorsSettingsSection.tsx` | Création | Vue de gestion des connecteurs socle dans `/settings` (CRUD complet PostgreSQL 18, badges Write-Only, anti-SSRF). |
-| `apps/web/src/features/admin/connectors/EnterpriseConnectorModal.tsx` | Création | Modale de création/édition d'un connecteur d'entreprise. |
-| `apps/web/src/features/workspaces/WorkspaceSourcesRagTab.tsx` | Création | Onglet Sources RAG avec choix d'identité (Service Account vs Membre Référent) et alerte de repli `PAUSED_REFERENT_RENEWAL_REQUIRED`. |
-| `apps/web/src/features/workspaces/WorkspaceDetailTabsPanel.tsx` | Modification | Câblage de `WorkspaceSourcesRagTab` dans la vue détail d'espace. |
-| `apps/web/src/components/ShellHeaderAccountControl.tsx` | Création | Contrôle du compte utilisateur dans le header avec bouton d'ouverture directe de la modale `Mon Compte`. |
-| `apps/web/src/components/ShellContainer.tsx` | Modification | Intégration du composant de compte utilisateur et gestion d'état centralisée. |
-| `apps/web/src/stores/authSessionStore.ts` | Modification | Ajout de l'action `openUserSettingsModalAtTab` pour le deep-linking inter-écrans. |
-| `apps/web/src/routes/SettingsSecondaryTabsSection.tsx` | Modification | Intégration de `EnterpriseConnectorsSettingsSection` dans l'onglet Connecteurs & SSO. |
-| `apps/web/src/routes/SettingsOrganizationUnitRow.tsx` | Modification | Remplacement de `aria-hidden` par `role="presentation"` sur les glyphes de structure d'arbre. |
-| `apps/web/src/__tests__/story-17-4-connectors-account-passthrough-and-rag-referent.test.tsx` | Création | 3 tests Vitest dédiés (F5 survival, passthrough Write-Only, alerte RAG référent). |
-| `apps/web/src/__tests__/vitestConnectorsMockHandlers.ts` | Création | Handlers de mock MSW/fetch pour les routes connecteurs, passthrough et sources d'espace. |
-| `tests/unit/test_story_17_4_connectors_passthrough_and_rag_referent.py` | Création | Tests unitaires Python (anti-SSRF, AES-256-GCM, machine d'état de santé du référent). |
-| `tests/integration/api/test_story_17_4_connectors_passthrough_and_rag_referent_postgres18.py` | Création | Tests d'intégration verticale HTTP ➔ PostgreSQL 18 (cycle migration Alembic, persistance, sécurité). |
+| `infra/migrations/versions/20261111_1704_story_17_4_connectors_passthrough_and_rag_referent.py` | Created | Bidirectional Alembic migration creating `enterprise_connectors`, `user_connector_credentials`, and extending `workspace_datasources` with `sync_identity_type`, `referent_user_id`, `sync_status`, `sync_status_reason`. |
+| `packages/orcia-core/src/orcia_core/permissions/errors.py` | Modified | Added `UnsafeConnectorEndpointUrlError` (`HTTP 422 ERR_UNSAFE_CONNECTOR_ENDPOINT_URL`). |
+| `packages/orcia-core/src/orcia_core/permissions/enterprise_connectors.py` | Created | Pure domain model, `PassthroughVaultCipher` encryption (AES-256-GCM), `validate_safe_connector_base_url` anti-SSRF validation, `evaluate_datasource_sync_health` RAG state machine. |
+| `packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_enterprise_connectors.py` | Created | Async PostgreSQL 18 adapter for enterprise connectors, passthrough tokens, and user profile. |
+| `packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_workspace_datasources.py` | Created | PostgreSQL 18 adapter for workspace sources with dynamic RAG referent health computation. |
+| `packages/orcia-core/src/orcia_core/bootstrap/__init__.py` | Modified | Exported SQL adapters and associated types. |
+| `apps/api/src/orcia_api/schemas/enterprise_connectors.py` | Created | Pydantic v2 transport schemas for connectors, user passthrough, and workspace datasources. |
+| `apps/api/src/orcia_api/routers/enterprise_connectors.py` | Created | FastAPI routers for `/api/v1/settings/connectors`, `/api/v1/users/me/account-profile`, and `/api/v1/users/me/passthrough-tokens`. |
+| `apps/api/src/orcia_api/routers/workspace_datasources.py` | Created | FastAPI router for `/api/v1/workspaces/{workspace_id}/datasources`. |
+| `apps/api/src/orcia_api/errors/registry.py` | Modified | Registered `UnsafeConnectorEndpointUrlError`. |
+| `apps/api/src/orcia_api/main.py` | Modified | Mounted `enterprise_connectors` and `workspace_datasources` routers. |
+| `scripts/export_openapi.py` | Modified | Added `enterprise_connectors` domain to OpenAPI schema modules. |
+| `packages/api-client/openapi.json` | Modified | Synchronized OpenAPI 3.1 schema (`0-diff`). |
+| `packages/api-client/src/generated/schema.ts` | Modified | Regenerated OpenAPI TypeScript types. |
+| `packages/api-client/src/generated/enterprise_connectors.ts` | Created | Generated OpenAPI client for the `enterprise_connectors` domain. |
+| `packages/api-client/src/domains/catalogAndPermissions.ts` | Modified | Typed API client methods for enterprise connectors, passthrough, and workspace sources. |
+| `packages/ui/src/primitives/UserAccountDropdownTypes.ts` | Created | Types and enum for `Mon Compte` tabs (`PROFILE_FINOPS`, `PASSTHROUGH_SOURCES`). |
+| `packages/ui/src/primitives/UserSettingsProfileAndPassthroughTabs.tsx` | Created | `Mon Compte` tab components with FinOps attachments and anti-LastPass Write-Only tokens. |
+| `packages/ui/src/primitives/UserSettingsModalDialog.tsx` | Modified | Integrated `Mon Compte` tabs and removed obsolete tabs. |
+| `packages/ui/src/primitives/UserSettingsModalTabs.tsx` | Modified | Adapted user profile tabs. |
+| `packages/ui/src/primitives/UserAccountDropdownAndSettingsModal.tsx` | Modified | Support for deep-linking to a specific tab (`initialTab`). |
+| `packages/ui/src/index.ts` | Modified | Exported new user account components and types. |
+| `apps/web/src/features/admin/connectors/EnterpriseConnectorsSettingsSection.tsx` | Created | Platform connector management view in `/settings` (full PostgreSQL 18 CRUD, Write-Only badges, anti-SSRF). |
+| `apps/web/src/features/admin/connectors/EnterpriseConnectorModal.tsx` | Created | Creation/edit modal for an enterprise connector. |
+| `apps/web/src/features/workspaces/WorkspaceSourcesRagTab.tsx` | Created | RAG Sources tab with identity choice (Service Account vs Referent Member) and `PAUSED_REFERENT_RENEWAL_REQUIRED` fallback alert. |
+| `apps/web/src/features/workspaces/WorkspaceDetailTabsPanel.tsx` | Modified | Wired `WorkspaceSourcesRagTab` into the workspace detail view. |
+| `apps/web/src/components/ShellHeaderAccountControl.tsx` | Created | Header user account control with direct open button for the `Mon Compte` modal. |
+| `apps/web/src/components/ShellContainer.tsx` | Modified | Integrated user account component and centralized state management. |
+| `apps/web/src/stores/authSessionStore.ts` | Modified | Added `openUserSettingsModalAtTab` action for cross-screen deep-linking. |
+| `apps/web/src/routes/SettingsSecondaryTabsSection.tsx` | Modified | Integrated `EnterpriseConnectorsSettingsSection` into the `Connecteurs & SSO` tab. |
+| `apps/web/src/routes/SettingsOrganizationUnitRow.tsx` | Modified | Replaced `aria-hidden` with `role="presentation"` on tree structure glyphs. |
+| `apps/web/src/__tests__/story-17-4-connectors-account-passthrough-and-rag-referent.test.tsx` | Created | 3 dedicated Vitest tests (`F5` survival, Write-Only passthrough, RAG referent alert). |
+| `apps/web/src/__tests__/vitestConnectorsMockHandlers.ts` | Created | MSW/fetch mock handlers for connectors, passthrough, and workspace sources routes. |
+| `tests/unit/test_story_17_4_connectors_passthrough_and_rag_referent.py` | Created | Python unit tests (anti-SSRF, AES-256-GCM, referent health state machine). |
+| `tests/integration/api/test_story_17_4_connectors_passthrough_and_rag_referent_postgres18.py` | Created | Vertical `HTTP ➔ PostgreSQL 18` integration tests (Alembic migration cycle, persistence, security). |
 
-### 3.2 Résultats Chiffrés, Métriques & Qualité
-- **Couverture de tests** :
-  - Python (unit + integration + anti-patterns) : 21 tests passés, 100% au vert.
-  - Vitest (@orcia/ui + @orcia/web) : 100% des tests passés (77 tests UI, 66 tests Web dont les 3 tests 17.4 et les 26 tests de `i18n-and-shell.test.tsx`).
-- **Qualité statique & Architecture** :
-  - `ruff check .` : `All checks passed!`
-  - `ruff format --check .` : `688 files already formatted`
-  - `mypy --strict packages/orcia-core packages/orcia-connectors apps/api apps/worker` : `Success: no issues found in 285 source files`
-  - `lint-imports` : `5 contracts kept, 0 broken`
-  - `test_openapi_contract.py` : `2 passed` (0-diff garanti)
-  - `turbo run lint typecheck test` : `Tasks: 9 successful, 9 total` (100% au vert)
+### 3.2 Quantitative Results, Metrics & Quality
+- **Test coverage**:
+  - Python (unit + integration + anti-patterns): 21 tests passed, 100% green.
+  - Vitest (@orcia/ui + @orcia/web): 100% of tests passed (77 UI tests, 66 Web tests including the 3 tests for 17.4 and the 26 tests of `i18n-and-shell.test.tsx`).
+- **Static quality & Architecture**:
+  - `ruff check .`: `All checks passed!`
+  - `ruff format --check .`: `688 files already formatted`
+  - `mypy --strict packages/orcia-core packages/orcia-connectors apps/api apps/worker`: `Success: no issues found in 285 source files`
+  - `lint-imports`: `5 contracts kept, 0 broken`
+  - `test_openapi_contract.py`: `2 passed` (0-diff guaranteed)
+  - `turbo run lint typecheck test`: `Tasks: 9 successful, 9 total` (100% green)
 
-### 3.3 Validation & Procédure de Test sur Toute la Pyramide (`AD-17` + 5 Garde-Fous de Câblage Vertical)
-- **Couche 1a — Tests Unitaires Python** :
-  - `validate_safe_connector_base_url` : bloque les adresses link-local / métadonnées cloud (`169.254.169.254`, `metadata.google.internal`) et valide les URI internes légitimes.
-  - `PassthroughVaultCipher` : vérifie le chiffrement AES-256-GCM, l'absence de secret en clair dans les logs ou DTO, et le calcul de fingerprint SHA-256 tronqué.
-  - `evaluate_datasource_sync_health` : vérifie la transition déterministe vers `PAUSED_REFERENT_RENEWAL_REQUIRED` sur départ de l'équipe, désactivation de compte ou jeton révoqué.
-- **Couche 1b — Tests Composants TS (`Vitest`)** :
-  - `story-17-4-connectors-account-passthrough-and-rag-referent.test.tsx` : vérifie la survie au rafraîchissement F5 (`unmount` + `render`), la saisie et masquage des jetons Write-Only anti-LastPass, et l'affichage de l'alerte RAG avec bouton de renouvellement.
-  - `zero-dead-buttons-and-silent-catches-audit.test.tsx` : vérifie l'absence de bouton muet ou de callback silencieux.
-- **Couche 2 — Intégration Verticale `HTTP ➔ PostgreSQL 18`** :
-  - `test_story_17_4_connectors_passthrough_and_rag_referent_postgres18.py` : teste l'aller-retour complet migration Alembic `upgrade -> downgrade -> upgrade`, l'absence de pollution de `workspaces`, le rejet SSRF en HTTP 422, le rejet observateur en HTTP 403, et la persistance réelle en base PostgreSQL 18.
-- **Couche 3 — Contrats API & Frontières Monolithiques** :
-  - Schéma OpenAPI 3.1 validé avec 0 écart via `test_openapi_contract.py`.
-  - Règles d'importation unilatérale `AD-19` et `AD-20` vérifiées par `lint-imports`.
-- **Couche Sécurité** :
-  - Anti-SSRF strict sur les URL de connecteurs.
-  - Masquage intégral des secrets (zéro type="password" hors `BiModeLoginView.tsx`, attributs anti-password-manager complets).
-  - Contrôle d'accès RBAC et mode lecture seule observateur (`ERR_OBSERVER_MODE_READ_ONLY`).
+### 3.3 Full-Pyramid Validation & Test Procedure (`AD-17` + 5 Vertical Wiring Guardrails)
+- **Layer 1a — Python Unit Tests**:
+  - `validate_safe_connector_base_url`: blocks link-local / cloud metadata addresses (`169.254.169.254`, `metadata.google.internal`) and validates legitimate internal URIs.
+  - `PassthroughVaultCipher`: verifies AES-256-GCM encryption, absence of plaintext secrets in logs or DTOs, and truncated SHA-256 fingerprint computation.
+  - `evaluate_datasource_sync_health`: verifies deterministic transition to `PAUSED_REFERENT_RENEWAL_REQUIRED` upon team departure, account deactivation, or revoked token.
+- **Layer 1b — TS Component Tests (`Vitest`)**:
+  - `story-17-4-connectors-account-passthrough-and-rag-referent.test.tsx`: verifies F5 refresh survival (`unmount` + `render`), anti-LastPass Write-Only token entry and masking, and display of the RAG alert with renewal button.
+  - `zero-dead-buttons-and-silent-catches-audit.test.tsx`: verifies absence of dead buttons or silent callbacks.
+- **Layer 2 — Vertical Integration `HTTP ➔ PostgreSQL 18`**:
+  - `test_story_17_4_connectors_passthrough_and_rag_referent_postgres18.py`: tests full Alembic migration round-trip `upgrade -> downgrade -> upgrade`, absence of `workspaces` pollution, SSRF rejection with HTTP 422, observer rejection with HTTP 403, and actual persistence in PostgreSQL 18.
+- **Layer 3 — API Contracts & Monolithic Boundaries**:
+  - OpenAPI 3.1 schema validated with 0 drift via `test_openapi_contract.py`.
+  - Unilateral import rules `AD-19` and `AD-20` verified by `lint-imports`.
+- **Security Layer**:
+  - Strict anti-SSRF on connector URLs.
+  - Complete secret masking (zero `type="password"` outside `BiModeLoginView.tsx`, full anti-password-manager attributes).
+  - RBAC access control and observer read-only mode (`ERR_OBSERVER_MODE_READ_ONLY`).

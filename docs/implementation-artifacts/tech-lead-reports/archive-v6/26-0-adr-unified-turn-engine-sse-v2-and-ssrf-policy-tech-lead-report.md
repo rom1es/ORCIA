@@ -8,7 +8,7 @@
 
 ---
 
-## 1. Requirements & Tech Lead Impact Analysis (Analyse du Besoin)
+## 1. Needs Analysis & Tech Lead Impact Study
 
 ### 1.1 Context & Problem Statement
 - **Audit Baseline (`H-01..H-38`):** The comprehensive audit recorded in [`2026-11-21-audit-harnais-assistant-et-plan-remediation-tech-lead-report.md`](./2026-11-21-audit-harnais-assistant-et-plan-remediation-tech-lead-report.md) revealed 38 findings (14 P0 [13 confirmed, 1 partial], 16 P1, 6 P2, 2 P3):
@@ -41,7 +41,7 @@
 
 ---
 
-## 2. Implementation Plan (Plan d'Implémentation)
+## 2. Implementation Plan
 
 ### 2.1 Data Schema & Alembic Plan (`architecture.md` §4 & §8, no migrations executed in `26.0`)
 - Specify two new PostgreSQL 18 tables in the ERD (`architecture.md` §4 & §8, to be migrated sequentially in Lot 3 `26.4a`/`26.4b` and Lot 4 `26.5`):
@@ -76,7 +76,7 @@
 
 ---
 
-## 3. Modifications Summary & Verification Results (Bilan des Modifications)
+## 3. Summary of Changes & Verification Results
 
 ### 3.1 Created & Modified Files
 | File | Kind | Summary |

@@ -8,7 +8,7 @@
 
 ---
 
-## 1. Requirements & Tech Lead Impact Analysis (Analyse du Besoin)
+## 1. Needs Analysis & Tech Lead Impact Study
 
 ### 1.1 Context & Problem Statement
 - **Mode A Governance RAM State & Unused Mode B Studio (`H-09`, `R2`, `R4`):** `AssistantFourLevelGovernanceService` stores `_user_prefs`, `_workspace_settings`, `_team_instructions`, `_team_mcp_frozen`, `_studio_graphs`, and `_overrides` in process-local Python dictionaries instead of persisting `TEAM` / `WORKSPACE` / `USER` Mode A overrides into the existing PostgreSQL 18 table `workspace_customization_overrides` (migration `0003`). Meanwhile, `POST /api/v1/assistant/governance/mode-b/save` and `mode-b/reset` have zero UI callers and must be deleted directly under `R2`/`R4` (`ACTION_ITEM-26.1`), returning Mode A configuration only on `GET /api/v1/assistant/governance`.
@@ -33,7 +33,7 @@
 
 ---
 
-## 2. Implementation Plan (Plan d'Implémentation)
+## 2. Implementation Plan
 
 ### 2.1 Data Schema & Alembic Migrations (`infra/migrations/versions/`)
 - **`infra/migrations/versions/20261122_264b_story_26_4b_assistant_feedback_and_folder_meta.py` (`down_revision = "20261122_264a"`):**
@@ -87,7 +87,7 @@
 
 ---
 
-## 3. Modifications Summary & Verification Results (Bilan des Modifications)
+## 3. Summary of Changes & Verification Results
 
 ### 3.1 Inventory of Created, Modified & Deleted Files (All Non-Generated Source Files `<= 299` Lines)
 

@@ -1,121 +1,121 @@
-# Story 7.0a — Socle de Journalisation Unifié 12-Factor (JSON stdout), Masquage des Secrets & Niveau de Log Dynamique
+# Story 7.0a — Unified 12-Factor Logging Foundation (JSON stdout), Secret Masking & Dynamic Log Level
 
-- **Date** : 2026-11-17
-- **Story / Clé Sprint** : `7-0a-socle-de-journalisation-unifie-12-factor-json-stdout` (`Epic 7` / Socle d'Observabilité 12-Factor)
-- **Capacité(s)** : `CAP-202` (existant dans `docs/product/capabilities.yaml`, `planned` → `partial` après 7.0a) — classification : `hygiène` (`AGENTS.md` §5)
-- **Auteur / Contexte** : Tech Lead / Senior Dev — Mise en œuvre du socle de journalisation 12-Factor unifié sur `stdout` (`JSON` 1 ligne aligné ECS), masquage récursif des secrets (`NFR-SEC-4`), niveau de log dynamique `LOG_LEVEL`, filtrage des sondes HTTP de santé (`/api/v1/health`, `/ready`), rotation bornée à `50 Mo` dans `scripts/manage.py` et suppression de `pino` dans `apps/web/package.json` (`NFR-OBS-1`, `AD-12`, `AD-23`, Décisions D1, D2).
-- **Commits associés** : *(géré par l'orchestrateur parent après validation)*
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte & Problématique
-- **Comportement actuel** :
-  - `packages/orcia-core/src/orcia_core/observability/logging.py` (`248` lignes) configure `structlog` via `PrintLoggerFactory()` et un niveau statique codé en dur (`20` / `INFO`), sans unifier les loggers `logging` de la bibliothèque standard (`uvicorn`, `uvicorn.error`, `uvicorn.access`, `dramatiq`, `dbos`, `sqlalchemy`).
-  - Les exceptions et stacktraces émises via `stdlib logging` ou serveurs ASGI/workers sortent en texte brut multi-lignes sur `stderr`, ce qui brise le contrat 12-Factor et l'ingestion native par les collecteurs de conteneurs (`ClusterLogForwarder`, Vector, OTel Collector).
-  - Le schéma JSON actuel émet `"event"` à plat sans normalisation ECS (`message`, `service`, `env`, `version`, `logger`, regroupement des attributs dynamiques sous `ctx` pour éviter l'explosion de mapping Elasticsearch/OpenSearch).
-  - Plusieurs appels existants dans `packages/` et `apps/` utilisent le formatage positionnel `%s` (`logger.warning("...: %s", exc)`) qui nécessite `structlog.stdlib.PositionalArgumentsFormatter()` et `LoggerFactory()`.
-  - `scripts/manage.py` ouvre `.orcia-run/<component>.log` via `log_path.open("ab")` sans borne de taille ni rotation, exposant le poste local au risque de saturation disque.
-  - `apps/web/package.json` déclare la dépendance inutilisée `"pino": "^9.6.0"` (absente de `apps/web/src/`).
-- **Comportement attendu** :
-  - `configure_logging(service: str = "api", log_level: str | None = None, env: str | None = None, version: str = "0.1.0")` unifie `structlog` et `logging` stdlib sur un unique `StreamHandler(sys.stdout)` via `structlog.stdlib.ProcessorFormatter`, garantissant **1 ligne = 1 événement JSON** aligné ECS (`timestamp`, `level`, `logger`, `message`, `service`, `env`, `version`, `trace_id`, `span_id`, `workspace_id`, `run_id`, `step_id`, `exception` aplati en chaîne unique, `ctx`), **0 stacktrace brute sur `stderr`**.
-  - `LOG_LEVEL` (`DEBUG | INFO | WARNING | ERROR | CRITICAL`, défaut `INFO`) pilote dynamiquement tous les processus (`apps/api`, `apps/worker`, `scripts/`).
-  - `HealthProbeLogFilter` supprime les logs d'accès HTTP réguliers (`< 400`) sur `/api/v1/health` et `/ready` tout en conservant les erreurs `>= 400` (`4xx`/`5xx`).
-  - `mask_secrets_processor` masque récursivement les secrets (`password`, `token`, `secret`, `api_key`, `authorization`, `bearer`, `pat`, `jwt`, `ORCIA_BOOTSTRAP_TOKEN`, `Bearer ...`, `eyJ...`, `sk-...`, `SecretRef`) dans `message`, `ctx` et `exception`.
-  - `scripts/manage.py` applique une rotation bornée à `50 Mo` max (`RotatingFileHandler(maxBytes=50 * 1024 * 1024, backupCount=3)` ou flux borné asynchrone/helper lors du spawn des daemons locaux) et `pino` est retiré de `apps/web/package.json`.
-- **Contraintes `ARCHITECTURE-SPINE.md` (`AD-19`, `AD-23`)** :
-  - `orcia_core.observability` est en **couche 5** du Contrat 2 `[tool.importlinter]` : il ne peut importer **que** `orcia_core.kernel` (couche 6) — zéro import vers `permissions`, `catalog`, `orchestration`, `audit_finops`, `gates`, `orcia_api`, `orcia_worker` ou `orcia_connectors`.
-  - Conservation stricte de la rétrocompatibilité de `configure_structlog()` et `get_logger(name: str = "orcia")` (et compatibilité `caplog`/`capsys` dans les tests existants).
-
-### 1.2 Exploration, Analyse d'Impact GitNexus, Factorisation & Dette Technique
-- **Analyse d'Impact GitNexus (`gitnexus_context`, `gitnexus_impact` sur `repo: "/home/romain/Documents/Projects/ORCIA"`)** :
-  - `configure_structlog` (`packages/orcia-core/src/orcia_core/observability/logging.py:228-242`) : `impactedCount: 0` dans le graphe d'appel statique (`staleness: 3 commits behind`), mais `grep` confirme `apps/api/src/orcia_api/main.py:72,78`, `tests/unit/test_orcia_core_and_api.py:53,173` et `tests/unit/test_story_4_2_agentic_gates_and_secrets.py:39,235`. Conservation en tant qu'alias appelant `configure_logging(service="api")`.
-  - `get_logger` (`packages/orcia-core/src/orcia_core/observability/logging.py:245-248`) : `risk: HIGH`, `impactedCount: 44` (`22` appels directs de profondeur 1 dans `audit_finops`, `bootstrap`, `orchestration`, `rag`, `gates`; `14` en profondeur 2 ; `8` en profondeur 3 ; `4` processus affectés dans `apps/api/src/orcia_api/routers/blackboard_and_engine.py`). De plus, `grep` recense `7` appels avec formatage positionnel `%s` (`sql_datasource_freshness.py`, `sql_connector_circuit.py`, `datasource_webhooks.py`, `codegraph_indexer.py`) et `test_epic_18_sources_and_codegraph_security.py` utilise `caplog` sur le logger racine.
-  - Conséquence architecturale : `get_logger(name)` doit utiliser `structlog.get_logger(name)` avec `structlog.stdlib.LoggerFactory()`, `PositionalArgumentsFormatter()` et laisser `orcia.*` propager vers `root` (pour préserver `caplog`), tout en isolant `uvicorn`, `uvicorn.error`, `uvicorn.access`, `dramatiq`, `dbos` et `sqlalchemy` (`propagate = False`, `handlers = [handler]`).
-- **Exploration & Volumétrie** :
-  - `logging.py` fait actuellement `248` lignes ; l'extraction du formatage ECS, de la résolution `LOG_LEVEL`, du filtre `HealthProbeLogFilter` et du masquage renforcé vers `packages/orcia-core/src/orcia_core/observability/_internal/ecs_formatter.py` maintient chaque module sous `280` lignes.
-  - `apps/web/package.json` contient `"pino": "^9.6.0"` (ligne 22) et `0` import de `pino` dans `apps/web/src/` et `apps/web/scripts/`.
-  - `tests/security/test_epic_18_sources_and_codegraph_security.py` utilise `caplog` et `tests/unit/test_story_4_2_agentic_gates_and_secrets.py` utilise `capsys` : l'utilisation d'un proxy dynamique vers `sys.stdout` courant dans le `StreamHandler` garantit la capture `capsys` même après une initialisation préalable.
-- **Opportunités de Factorisation & Dette Technique** :
-  - Extraction des primitives pures dans `_internal/ecs_formatter.py` (`resolve_log_level`, `HealthProbeLogFilter`, `scrub_sensitive_text`, `scrub_sensitive_dict`, `mask_secrets_processor`, `build_ecs_event_processor`, `build_json_processor_formatter`).
-  - Helper réutilisable dans `scripts/manage.py` (`_RotatingLogPipe` / `append_bounded_process_log` s'appuyant sur `logging.handlers.RotatingFileHandler(maxBytes=50 * 1024 * 1024, backupCount=3)`) pour borner la sortie combinée `stdout`/`stderr` des daemons locaux à `50 Mo`.
-  - Aucune nouvelle dette technique générée ; `CAP-202` restera suivie pour les Stories `7.0b` et `7.0c`.
+- **Date**: 2026-11-17
+- **Story / Sprint Key**: `7-0a-socle-de-journalisation-unifie-12-factor-json-stdout` (`Epic 7` / 12-Factor Observability Foundation)
+- **Capability(ies)**: `CAP-202` (existing in `docs/product/capabilities.yaml`, `planned` → `partial` after 7.0a) — classification: `hygiene` (`AGENTS.md` §5)
+- **Author / Context**: Tech Lead / Senior Dev — Implementation of the unified 12-Factor logging foundation on `stdout` (single-line ECS-aligned `JSON`), recursive secret masking (`NFR-SEC-4`), dynamic `LOG_LEVEL`, HTTP health probe filtering (`/api/v1/health`, `/ready`), bounded rotation at `50 MB` in `scripts/manage.py`, and removal of `pino` in `apps/web/package.json` (`NFR-OBS-1`, `AD-12`, `AD-23`, Decisions D1, D2).
+- **Associated Commits**: *(managed by the parent orchestrator after validation)*
 
 ---
 
-## 2. Plan d'Implémentation
+## 1. Needs Analysis & Tech Lead Impact Assessment (Pre-Implementation)
 
-### 2.1 Schéma de Données & Migrations Alembic
-- Non applicable (`Story 7.0a` ne modifie aucune table PostgreSQL ni migration Alembic).
+### 1.1 Context & Problem Statement
+- **Current behavior**:
+  - `packages/orcia-core/src/orcia_core/observability/logging.py` (`248` lines) configures `structlog` via `PrintLoggerFactory()` and a hardcoded static level (`20` / `INFO`), without unifying standard library `logging` loggers (`uvicorn`, `uvicorn.error`, `uvicorn.access`, `dramatiq`, `dbos`, `sqlalchemy`).
+  - Exceptions and stacktraces emitted via `stdlib logging` or ASGI/worker servers output as multi-line plain text to `stderr`, breaking the 12-Factor contract and native ingestion by container collectors (`ClusterLogForwarder`, Vector, OTel Collector).
+  - The current JSON schema emits `"event"` flatly without ECS normalization (`message`, `service`, `env`, `version`, `logger`, grouping dynamic attributes under `ctx` to prevent Elasticsearch/OpenSearch mapping explosion).
+  - Several existing call sites in `packages/` and `apps/` use `%s` positional formatting (`logger.warning("...: %s", exc)`) which requires `structlog.stdlib.PositionalArgumentsFormatter()` and `LoggerFactory()`.
+  - `scripts/manage.py` opens `.orcia-run/<component>.log` via `log_path.open("ab")` without a size cap or rotation, exposing the local machine to disk saturation risk.
+  - `apps/web/package.json` declares the unused dependency `"pino": "^9.6.0"` (absent from `apps/web/src/`).
+- **Expected behavior**:
+  - `configure_logging(service: str = "api", log_level: str | None = None, env: str | None = None, version: str = "0.1.0")` unifies `structlog` and `stdlib logging` onto a single `StreamHandler(sys.stdout)` via `structlog.stdlib.ProcessorFormatter`, guaranteeing **1 line = 1 ECS-aligned JSON event** (`timestamp`, `level`, `logger`, `message`, `service`, `env`, `version`, `trace_id`, `span_id`, `workspace_id`, `run_id`, `step_id`, `exception` flattened into a single string, `ctx`), and **0 raw stacktraces on `stderr`**.
+  - `LOG_LEVEL` (`DEBUG | INFO | WARNING | ERROR | CRITICAL`, default `INFO`) dynamically drives all processes (`apps/api`, `apps/worker`, `scripts/`).
+  - `HealthProbeLogFilter` suppresses regular HTTP access logs (`< 400`) on `/api/v1/health` and `/ready` while retaining `>= 400` (`4xx`/`5xx`) errors.
+  - `mask_secrets_processor` recursively masks secrets (`password`, `token`, `secret`, `api_key`, `authorization`, `bearer`, `pat`, `jwt`, `ORCIA_BOOTSTRAP_TOKEN`, `Bearer ...`, `eyJ...`, `sk-...`, `SecretRef`) in `message`, `ctx`, and `exception`.
+  - `scripts/manage.py` applies rotation bounded to `50 MB` max (`RotatingFileHandler(maxBytes=50 * 1024 * 1024, backupCount=3)` or bounded async stream/helper when spawning local daemons) and `pino` is removed from `apps/web/package.json`.
+- **`ARCHITECTURE-SPINE.md` Constraints (`AD-19`, `AD-23`)**:
+  - `orcia_core.observability` is in **layer 5** of Contract 2 `[tool.importlinter]`: it may **only** import `orcia_core.kernel` (layer 6) — zero imports from `permissions`, `catalog`, `orchestration`, `audit_finops`, `gates`, `orcia_api`, `orcia_worker`, or `orcia_connectors`.
+  - Strict preservation of backward compatibility for `configure_structlog()` and `get_logger(name: str = "orcia")` (and `caplog`/`capsys` compatibility in existing tests).
 
-### 2.2 Noyau Métier Hexagonal, Orchestration & Workers (`packages/orcia-core/`, `apps/worker/`, `scripts/`)
-- `packages/orcia-core/src/orcia_core/observability/_internal/ecs_formatter.py` (`< 280` lignes) :
-  - `resolve_log_level(explicit_level: str | None = None) -> int` lisant `explicit_level or os.environ.get("LOG_LEVEL", "INFO")` (supportant `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`, défaut `INFO` si absent ou invalide).
-  - `HealthProbeLogFilter(logging.Filter)` filtrant les accès HTTP réguliers (`status < 400` ou sans statut d'erreur) sur `/api/v1/health` et `/ready`, tout en laissant passer toute entrée `>= 400` ou `levelno >= WARNING`.
-  - `scrub_sensitive_text`, `scrub_sensitive_dict`, `register_sensitive_secret_value`, `clear_sensitive_secret_values` et `mask_secrets_processor` : masquage récursif des clés sensibles (`password`, `token`, `secret`, `api_key`, `authorization`, `bearer`, `pat`, `jwt`, `ORCIA_BOOTSTRAP_TOKEN`, `SecretRef`, etc.) et des motifs inline (`Bearer ...`, `Basic ...`, `eyJ...`, `sk-...`, `ghp_...`, `pat_...`, `CANARY_SECRET_...`, `ORCIA_BOOTSTRAP_TOKEN=...`, `password=...`, etc.) dans `message`, `ctx` et `exception`.
-  - Normalisation ECS à 1 ligne (`build_ecs_normalizer(service, env, version)`) garantissant les clés `timestamp` (ISO-8601 UTC), `level`, `logger`, `message`, `service`, `env`, `version`, `trace_id`, `span_id`, `workspace_id`, `run_id`, `step_id`, `exception` (chaîne unique aplatie lorsque présente) et `ctx` (clés dynamiques isolées).
-  - Uniquement stdlib + `structlog` (respect absolu du Contrat 2 couche 5 `lint-imports` — aucun import de domaine métier).
-- `packages/orcia-core/src/orcia_core/observability/logging.py` (`< 250` lignes) :
-  - Conserver `TraceContext`, `generate_trace_id`, `generate_span_id`, `resolve_or_create_trace_id`, `bind_trace_context`, `clear_trace_context`, `get_current_trace_context`, `get_current_trace_id`.
-  - Implémenter `configure_logging(service: str = "api", log_level: str | None = None, env: str | None = None, version: str = "0.1.0") -> None` configurant `structlog.configure(...)` (`wrap_for_formatter`, `PositionalArgumentsFormatter`, `LoggerFactory`) et attachant un unique `logging.StreamHandler` sur `stdout` (proxy dynamique vers `sys.stdout` compatible `capsys`) doté du `ProcessorFormatter` JSON et du `HealthProbeLogFilter` sur `root`, `uvicorn`, `uvicorn.error`, `uvicorn.access`, `dramatiq`, `dbos` et `sqlalchemy` (`propagate = False` sur ces loggers tiers, tout en laissant `orcia.*` propager vers `root` pour `caplog`).
-  - Conserver `configure_structlog() -> None` (alias vers `configure_logging(service="api")`) et `get_logger(name: str = "orcia") -> structlog.stdlib.BoundLogger`.
-- `packages/orcia-core/src/orcia_core/observability/__init__.py` :
-  - Exporter `configure_logging` et `resolve_log_level` en plus des exports existants.
-- `apps/worker/src/orcia_worker/` (`broker.py`, `roles.py`, `outbox_relay.py`, `dbos_workflow_runner.py`, `docling_indexer.py`, `codegraph_indexer.py`, `rag_reindexer.py`) :
-  - Configurer `configure_logging(service=os.environ.get("ORCIA_WORKER_ROLE", "worker"))` au démarrage des points d'entrée / acteurs et dans `roles.py:main()` sans casser l'isolation paresseuse de `docling_indexer` (Contrat 5 `lint-imports`).
-- `scripts/manage.py` :
-  - Remplacer `log_path.open("ab")` par un helper de journalisation locale bornée s'appuyant sur `RotatingFileHandler(maxBytes=50 * 1024 * 1024, backupCount=3)` (avec option `ORCIA_MANAGE_LOG_STDOUT=1` ou redirection bornée à `50 Mo` max sans blocage du daemon détaché).
-
-### 2.3 Couche Backend API, Sécurité & Contrats (`apps/api/`)
-- `apps/api/src/orcia_api/main.py` : remplacer `configure_structlog()` par `configure_logging(service="api")`.
-- `scripts/run_api.py` : appeler `configure_logging(service="api")` au démarrage et passer `log_config=None` à `uvicorn.run(...)` afin d'empêcher Uvicorn d'écraser le `ProcessorFormatter`.
-- Aucune modification des schémas HTTP OpenAPI 3.1 ni du SDK `@orcia/api-client`.
-
-### 2.4 Interface Utilisateur & Expérience (`apps/web/`)
-- `apps/web/package.json` & `pnpm-lock.yaml` : suppression de la dépendance inutilisée `"pino": "^9.6.0"` puis exécution de `pnpm install`.
-
-### 2.5 Analyse d'Impact sur la Pyramide des Tests (`AD-17` — Couches 1 à 5 + Sécurité, Obligatoire)
-- **Couche 1a (Unitaires Python `tests/unit/`)** :
-  - Création de `tests/unit/test_story_7_0a_unified_ecs_logging_and_masking.py` couvrant : **1 ligne = 1 JSON valide** sur `stdout` (`0` sortie multi-ligne sur `stderr`) pour `structlog`, `uvicorn.access`, `dramatiq`, `sqlalchemy.engine`, `dbos` ; sérialisation d'exception aplatie dans `exception` ; présence des champs ECS (`timestamp`, `level`, `logger`, `message`, `service`, `env`, `version`, `trace_id`, `span_id`, `workspace_id`, `run_id`, `step_id`, `ctx`) ; `LOG_LEVEL` dynamique (`DEBUG`, `WARNING`, `ERROR`, défaut `INFO`) ; filtrage `/api/v1/health` et `/ready` (`200` filtré, `500` conservé) ; rotation bornée `50 Mo` dans `scripts/manage.py` ; absence de `pino` dans `apps/web/package.json`.
-  - Non-régression des tests existants (`test_orcia_core_and_api.py`, `test_story_4_2_agentic_gates_and_secrets.py`, `test_codebase_architectural_anti_patterns_audit.py`).
-- **Couche 1b (Frontend TS `Vitest`)** : `pnpm turbo run lint typecheck test`.
-- **Couche 3 (`lint-imports`)** : `5 contracts kept, 0 broken`.
-- **Couche Sécurité (`tests/security/`)** :
-  - Création de `tests/security/test_story_7_0a_log_secret_masking.py` validant le **secret témoin** (`NFR-SEC-4`) injecté dans `structlog`, `stdlib`, `ctx`, `ORCIA_BOOTSTRAP_TOKEN`, `Bearer`, `eyJ...`, `sk-...`, `SecretRef` et dans une exception Python : `0` fuite en clair dans `stdout` et `stderr`.
+### 1.2 Exploration, GitNexus Impact Analysis, Refactoring & Technical Debt
+- **GitNexus Impact Analysis (`gitnexus_context`, `gitnexus_impact` on `repo: "/home/romain/Documents/Projects/ORCIA"`)**:
+  - `configure_structlog` (`packages/orcia-core/src/orcia_core/observability/logging.py:228-242`): `impactedCount: 0` in the static call graph (`staleness: 3 commits behind`), but `grep` confirms `apps/api/src/orcia_api/main.py:72,78`, `tests/unit/test_orcia_core_and_api.py:53,173`, and `tests/unit/test_story_4_2_agentic_gates_and_secrets.py:39,235`. Retained as an alias calling `configure_logging(service="api")`.
+  - `get_logger` (`packages/orcia-core/src/orcia_core/observability/logging.py:245-248`): `risk: HIGH`, `impactedCount: 44` (`22` direct depth-1 calls in `audit_finops`, `bootstrap`, `orchestration`, `rag`, `gates`; `14` at depth 2; `8` at depth 3; `4` affected processes in `apps/api/src/orcia_api/routers/blackboard_and_engine.py`). In addition, `grep` identifies `7` calls with `%s` positional formatting (`sql_datasource_freshness.py`, `sql_connector_circuit.py`, `datasource_webhooks.py`, `codegraph_indexer.py`) and `test_epic_18_sources_and_codegraph_security.py` uses `caplog` on the root logger.
+  - Architectural consequence: `get_logger(name)` must use `structlog.get_logger(name)` with `structlog.stdlib.LoggerFactory()`, `PositionalArgumentsFormatter()`, and allow `orcia.*` to propagate to `root` (to preserve `caplog`), while isolating `uvicorn`, `uvicorn.error`, `uvicorn.access`, `dramatiq`, `dbos`, and `sqlalchemy` (`propagate = False`, `handlers = [handler]`).
+- **Exploration & File Sizes**:
+  - `logging.py` is currently `248` lines; extracting ECS formatting, `LOG_LEVEL` resolution, `HealthProbeLogFilter`, and enhanced masking into `packages/orcia-core/src/orcia_core/observability/_internal/ecs_formatter.py` keeps each module under `280` lines.
+  - `apps/web/package.json` contains `"pino": "^9.6.0"` (line 22) and `0` imports of `pino` in `apps/web/src/` and `apps/web/scripts/`.
+  - `tests/security/test_epic_18_sources_and_codegraph_security.py` uses `caplog` and `tests/unit/test_story_4_2_agentic_gates_and_secrets.py` uses `capsys`: using a dynamic proxy to the current `sys.stdout` inside the `StreamHandler` ensures `capsys` capture even after prior initialization.
+- **Refactoring & Technical Debt Opportunities**:
+  - Extraction of pure primitives into `_internal/ecs_formatter.py` (`resolve_log_level`, `HealthProbeLogFilter`, `scrub_sensitive_text`, `scrub_sensitive_dict`, `mask_secrets_processor`, `build_ecs_event_processor`, `build_json_processor_formatter`).
+  - Reusable helper in `scripts/manage.py` (`_RotatingLogPipe` / `append_bounded_process_log` backed by `logging.handlers.RotatingFileHandler(maxBytes=50 * 1024 * 1024, backupCount=3)`) to bound combined `stdout`/`stderr` output of local daemons to `50 MB`.
+  - Zero new technical debt generated; `CAP-202` will continue to be tracked for Stories `7.0b` and `7.0c`.
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 2. Implementation Plan
 
-### 3.1 Fichiers Développés & Modifiés
-| Fichier | Nature | Description synthétique |
+### 2.1 Data Schema & Alembic Migrations
+- Not applicable (`Story 7.0a` does not modify any PostgreSQL table or Alembic migration).
+
+### 2.2 Hexagonal Domain Core, Orchestration & Workers (`packages/orcia-core/`, `apps/worker/`, `scripts/`)
+- `packages/orcia-core/src/orcia_core/observability/_internal/ecs_formatter.py` (`< 280` lines):
+  - `resolve_log_level(explicit_level: str | None = None) -> int` reading `explicit_level or os.environ.get("LOG_LEVEL", "INFO")` (supporting `DEBUG`, `INFO`, `WARNING`, `ERROR`, `CRITICAL`, defaulting to `INFO` if missing or invalid).
+  - `HealthProbeLogFilter(logging.Filter)` filtering regular HTTP accesses (`status < 400` or without error status) on `/api/v1/health` and `/ready`, while letting any `>= 400` or `levelno >= WARNING` entry pass.
+  - `scrub_sensitive_text`, `scrub_sensitive_dict`, `register_sensitive_secret_value`, `clear_sensitive_secret_values`, and `mask_secrets_processor`: recursive masking of sensitive keys (`password`, `token`, `secret`, `api_key`, `authorization`, `bearer`, `pat`, `jwt`, `ORCIA_BOOTSTRAP_TOKEN`, `SecretRef`, etc.) and inline patterns (`Bearer ...`, `Basic ...`, `eyJ...`, `sk-...`, `ghp_...`, `pat_...`, `CANARY_SECRET_...`, `ORCIA_BOOTSTRAP_TOKEN=...`, `password=...`, etc.) in `message`, `ctx`, and `exception`.
+  - Single-line ECS normalization (`build_ecs_normalizer(service, env, version)`) guaranteeing keys `timestamp` (ISO-8601 UTC), `level`, `logger`, `message`, `service`, `env`, `version`, `trace_id`, `span_id`, `workspace_id`, `run_id`, `step_id`, `exception` (flattened single string when present), and `ctx` (isolated dynamic keys).
+  - Stdlib + `structlog` only (strict compliance with Contract 2 layer 5 `lint-imports` — zero domain imports).
+- `packages/orcia-core/src/orcia_core/observability/logging.py` (`< 250` lines):
+  - Retain `TraceContext`, `generate_trace_id`, `generate_span_id`, `resolve_or_create_trace_id`, `bind_trace_context`, `clear_trace_context`, `get_current_trace_context`, `get_current_trace_id`.
+  - Implement `configure_logging(service: str = "api", log_level: str | None = None, env: str | None = None, version: str = "0.1.0") -> None` configuring `structlog.configure(...)` (`wrap_for_formatter`, `PositionalArgumentsFormatter`, `LoggerFactory`) and attaching a single `logging.StreamHandler` on `stdout` (dynamic proxy to `sys.stdout` compatible with `capsys`) equipped with the JSON `ProcessorFormatter` and `HealthProbeLogFilter` on `root`, `uvicorn`, `uvicorn.error`, `uvicorn.access`, `dramatiq`, `dbos`, and `sqlalchemy` (`propagate = False` on these third-party loggers, while leaving `orcia.*` propagating to `root` for `caplog`).
+  - Retain `configure_structlog() -> None` (alias to `configure_logging(service="api")`) and `get_logger(name: str = "orcia") -> structlog.stdlib.BoundLogger`.
+- `packages/orcia-core/src/orcia_core/observability/__init__.py`:
+  - Export `configure_logging` and `resolve_log_level` in addition to existing exports.
+- `apps/worker/src/orcia_worker/` (`broker.py`, `roles.py`, `outbox_relay.py`, `dbos_workflow_runner.py`, `docling_indexer.py`, `codegraph_indexer.py`, `rag_reindexer.py`):
+  - Configure `configure_logging(service=os.environ.get("ORCIA_WORKER_ROLE", "worker"))` at entry-point/actor startup and in `roles.py:main()` without breaking `docling_indexer` lazy isolation (Contract 5 `lint-imports`).
+- `scripts/manage.py`:
+  - Replace `log_path.open("ab")` with a bounded local logging helper backed by `RotatingFileHandler(maxBytes=50 * 1024 * 1024, backupCount=3)` (with `ORCIA_MANAGE_LOG_STDOUT=1` option or redirection capped at `50 MB` max without blocking the detached daemon).
+
+### 2.3 Backend API Layer, Security & Contracts (`apps/api/`)
+- `apps/api/src/orcia_api/main.py`: replace `configure_structlog()` with `configure_logging(service="api")`.
+- `scripts/run_api.py`: call `configure_logging(service="api")` at startup and pass `log_config=None` to `uvicorn.run(...)` to prevent Uvicorn from overwriting the `ProcessorFormatter`.
+- No modification to HTTP OpenAPI 3.1 schemas or the `@orcia/api-client` SDK.
+
+### 2.4 User Interface & Experience (`apps/web/`)
+- `apps/web/package.json` & `pnpm-lock.yaml`: removal of unused dependency `"pino": "^9.6.0"` followed by `pnpm install`.
+
+### 2.5 Test Pyramid Impact Analysis (`AD-17` — Layers 1 to 5 + Security, Mandatory)
+- **Layer 1a (Python Unit Tests `tests/unit/`)**:
+  - Creation of `tests/unit/test_story_7_0a_unified_ecs_logging_and_masking.py` covering: **1 line = 1 valid JSON** on `stdout` (`0` multi-line output on `stderr`) for `structlog`, `uvicorn.access`, `dramatiq`, `sqlalchemy.engine`, `dbos`; exception serialization flattened in `exception`; presence of ECS fields (`timestamp`, `level`, `logger`, `message`, `service`, `env`, `version`, `trace_id`, `span_id`, `workspace_id`, `run_id`, `step_id`, `ctx`); dynamic `LOG_LEVEL` (`DEBUG`, `WARNING`, `ERROR`, default `INFO`); `/api/v1/health` and `/ready` filtering (`200` filtered, `500` preserved); `50 MB` bounded rotation in `scripts/manage.py`; absence of `pino` in `apps/web/package.json`.
+  - Non-regression of existing tests (`test_orcia_core_and_api.py`, `test_story_4_2_agentic_gates_and_secrets.py`, `test_codebase_architectural_anti_patterns_audit.py`).
+- **Layer 1b (Frontend TS `Vitest`)**: `pnpm turbo run lint typecheck test`.
+- **Layer 3 (`lint-imports`)**: `5 contracts kept, 0 broken`.
+- **Security Layer (`tests/security/`)**:
+  - Creation of `tests/security/test_story_7_0a_log_secret_masking.py` validating the **canary secret** (`NFR-SEC-4`) injected into `structlog`, `stdlib`, `ctx`, `ORCIA_BOOTSTRAP_TOKEN`, `Bearer`, `eyJ...`, `sk-...`, `SecretRef`, and a Python exception: `0` plaintext leaks in `stdout` and `stderr`.
+
+---
+
+## 3. Summary of Changes & Results (Post-Implementation)
+
+### 3.1 Developed & Modified Files
+| File | Type | Concise Description |
 | :--- | :--- | :--- |
-| `packages/orcia-core/src/orcia_core/observability/_internal/ecs_formatter.py` | Création (`293` l.) | Briques pures ECS : `resolve_log_level`, `HealthProbeLogFilter`, `mask_secrets_processor` / `scrub_sensitive_*` renforcés (`password`, `token`, `secret`, `api_key`, `authorization`, `bearer`, `pat`, `jwt`, `ORCIA_BOOTSTRAP_TOKEN`, `eyJ...`, `sk-...`, `SecretRef`), `build_ecs_normalizer`, `build_json_processor_formatter`. |
-| `packages/orcia-core/src/orcia_core/observability/logging.py` | Modification (`295` l.) | Remplacement de `PrintLoggerFactory` par `configure_logging(service, log_level, env, version)` unifiant `structlog` + stdlib (`root`, `uvicorn`, `uvicorn.error`, `uvicorn.access`, `dramatiq`, `dbos`, `sqlalchemy`) sur `stdout` via `_DynamicStdoutStream`, réactivation des loggers désactivés par `fileConfig`, `ensure_logging_configured`, conservation de `configure_structlog()` et `get_logger()`. |
-| `packages/orcia-core/src/orcia_core/observability/__init__.py` | Modification | Export de `configure_logging`, `ensure_logging_configured`, `HealthProbeLogFilter` et `resolve_log_level`. |
-| `apps/api/src/orcia_api/main.py` | Modification | Remplacement de `configure_structlog()` par `configure_logging(service="api")`. |
-| `scripts/run_api.py` | Modification | Appel à `configure_logging(service="api")` et `uvicorn.run(..., log_config=None)`. |
-| `apps/worker/src/orcia_worker/` (`broker.py`, `roles.py`, `outbox_relay.py`, `dbos_workflow_runner.py`, `docling_indexer.py`, `codegraph_indexer.py`, `rag_reindexer.py`) | Modification | Configuration de journalisation `ensure_logging_configured` / `configure_logging(service=os.environ.get("ORCIA_WORKER_ROLE", ...))` dans les points d'entrée CLI et acteurs sans casser l'isolation `docling`. |
-| `scripts/manage.py` | Modification | Helper `create_bounded_log_handler` (`RotatingFileHandler`, `maxBytes=50 * 1024 * 1024`, `backupCount=3`) + support `ORCIA_MANAGE_LOG_STDOUT=1`. |
-| `apps/web/package.json` & `pnpm-lock.yaml` | Modification | Suppression de la dépendance inutilisée `"pino"` et mise à jour du lockfile (`pnpm install`). |
-| `tests/unit/test_story_7_0a_unified_ecs_logging_and_masking.py` | Création | Tests unitaires (ECS 1 ligne JSON `stdout`, 0 `stderr`, `exception` JSON, `LOG_LEVEL`, `HealthProbeLogFilter`, rotation `50 Mo`, absence `pino`, `roles.py`). |
-| `tests/security/test_story_7_0a_log_secret_masking.py` | Création | Test du secret témoin (`NFR-SEC-4`) sur `structlog`, `stdlib`, `ctx`, `ORCIA_BOOTSTRAP_TOKEN`, `Bearer`, `eyJ...`, `sk-...`, `SecretRef` et exception Python. |
-| `docs/implementation-artifacts/sprint-status.yaml` & `docs/product/capabilities.yaml` | Modification | `epic-7: in-progress`, `7-0a-...: done`, `CAP-202` mise à jour (`status: partial`, `verification: runtime`). |
+| `packages/orcia-core/src/orcia_core/observability/_internal/ecs_formatter.py` | Creation (`293` L) | Pure ECS building blocks: `resolve_log_level`, `HealthProbeLogFilter`, enhanced `mask_secrets_processor` / `scrub_sensitive_*` (`password`, `token`, `secret`, `api_key`, `authorization`, `bearer`, `pat`, `jwt`, `ORCIA_BOOTSTRAP_TOKEN`, `eyJ...`, `sk-...`, `SecretRef`), `build_ecs_normalizer`, `build_json_processor_formatter`. |
+| `packages/orcia-core/src/orcia_core/observability/logging.py` | Modification (`295` L) | Replacement of `PrintLoggerFactory` with `configure_logging(service, log_level, env, version)` unifying `structlog` + stdlib (`root`, `uvicorn`, `uvicorn.error`, `uvicorn.access`, `dramatiq`, `dbos`, `sqlalchemy`) on `stdout` via `_DynamicStdoutStream`, reactivation of loggers disabled by `fileConfig`, `ensure_logging_configured`, retention of `configure_structlog()` and `get_logger()`. |
+| `packages/orcia-core/src/orcia_core/observability/__init__.py` | Modification | Export of `configure_logging`, `ensure_logging_configured`, `HealthProbeLogFilter`, and `resolve_log_level`. |
+| `apps/api/src/orcia_api/main.py` | Modification | Replacement of `configure_structlog()` with `configure_logging(service="api")`. |
+| `scripts/run_api.py` | Modification | Call to `configure_logging(service="api")` and `uvicorn.run(..., log_config=None)`. |
+| `apps/worker/src/orcia_worker/` (`broker.py`, `roles.py`, `outbox_relay.py`, `dbos_workflow_runner.py`, `docling_indexer.py`, `codegraph_indexer.py`, `rag_reindexer.py`) | Modification | Logging configuration `ensure_logging_configured` / `configure_logging(service=os.environ.get("ORCIA_WORKER_ROLE", ...))` in CLI entry points and actors without breaking `docling` isolation. |
+| `scripts/manage.py` | Modification | `create_bounded_log_handler` helper (`RotatingFileHandler`, `maxBytes=50 * 1024 * 1024`, `backupCount=3`) + `ORCIA_MANAGE_LOG_STDOUT=1` support. |
+| `apps/web/package.json` & `pnpm-lock.yaml` | Modification | Removal of unused dependency `"pino"` and lockfile update (`pnpm install`). |
+| `tests/unit/test_story_7_0a_unified_ecs_logging_and_masking.py` | Creation | Unit tests (single-line ECS JSON `stdout`, 0 `stderr`, JSON `exception`, `LOG_LEVEL`, `HealthProbeLogFilter`, `50 MB` rotation, absence of `pino`, `roles.py`). |
+| `tests/security/test_story_7_0a_log_secret_masking.py` | Creation | Canary secret test (`NFR-SEC-4`) on `structlog`, `stdlib`, `ctx`, `ORCIA_BOOTSTRAP_TOKEN`, `Bearer`, `eyJ...`, `sk-...`, `SecretRef`, and Python exception. |
+| `docs/implementation-artifacts/sprint-status.yaml` & `docs/product/capabilities.yaml` | Modification | `epic-7: in-progress`, `7-0a-...: done`, `CAP-202` updated (`status: partial`, `verification: runtime`). |
 
-### 3.2 Résultats Chiffrés, Métriques & Qualité
-- **Couverture de tests** :
-  - `packages/orcia-core/src/orcia_core/observability/` : **`96.79 %`** (`328` stmts, `5` miss, `108` branches, `9` brpart — `logging.py` à `99 %`, `ecs_formatter.py` à `94 %`, `otel_sqlalchemy.py` à `100 %`) sur `tests/unit/test_story_7_0a_*`, `tests/security/test_story_7_0a_*`, `test_story_3_2b_*` et `test_orcia_core_and_api.py` (`25 passed`).
-  - Suite unitaire/sécurité ciblée Story 7.0a + anti-patterns + secrets (`73 passed`) ; suite complète `pytest tests/unit tests/security`: `603 passed`, `1` échec isolé hors périmètre sous charge (`test_pack_builder_fastapi_endpoints`, qui passe `4 passed` en exécution dédiée ; la couverture globale unit+security seule sans `tests/integration/` PG18 sur `packages/orcia-core` est de `84.46 %` du fait des adaptateurs SQL testés en Couche 2).
-  - Frontend (`pnpm turbo run lint typecheck test`) : **`9/9` tâches réussies** (`@orcia/web` : `29` fichiers, `128` tests `passed`).
-- **Qualité statique & Architecture** :
-  - `ruff check .` & `ruff format --check .` : `0` erreur (`935` fichiers conformes).
-  - `mypy --strict packages/orcia-core packages/orcia-connectors apps/api apps/worker` : `Success: no issues found in 408 source files`.
-  - `lint-imports` : `5 contracts kept, 0 broken` (`451` fichiers, `3005` dépendances).
-  - `pnpm site:sync && pnpm site:check` : `OK` (`146` -> `147` rapports après ajout, `60/60` capacités live testées).
-  - `gitnexus detect-changes --scope all --repo .` : `Changes: 16 files, 18 symbols | Affected processes: 0 | Risk level: low`.
+### 3.2 Quantitative Results, Metrics & Quality
+- **Test Coverage**:
+  - `packages/orcia-core/src/orcia_core/observability/`: **`96.79%`** (`328` stmts, `5` miss, `108` branches, `9` brpart — `logging.py` at `99%`, `ecs_formatter.py` at `94%`, `otel_sqlalchemy.py` at `100%`) across `tests/unit/test_story_7_0a_*`, `tests/security/test_story_7_0a_*`, `test_story_3_2b_*`, and `test_orcia_core_and_api.py` (`25 passed`).
+  - Targeted Story 7.0a + anti-patterns + secrets unit/security suite (`73 passed`); full suite `pytest tests/unit tests/security`: `603 passed`, `1` isolated out-of-scope failure under load (`test_pack_builder_fastapi_endpoints`, which passes `4 passed` in dedicated run; overall unit+security coverage alone without PG18 `tests/integration/` on `packages/orcia-core` is `84.46%` due to SQL adapters tested in Layer 2).
+  - Frontend (`pnpm turbo run lint typecheck test`): **`9/9` tasks succeeded** (`@orcia/web`: `29` files, `128` tests `passed`).
+- **Static Quality & Architecture**:
+  - `ruff check .` & `ruff format --check .`: `0` errors (`935` compliant files).
+  - `mypy --strict packages/orcia-core packages/orcia-connectors apps/api apps/worker`: `Success: no issues found in 408 source files`.
+  - `lint-imports`: `5 contracts kept, 0 broken` (`451` files, `3005` dependencies).
+  - `pnpm site:sync && pnpm site:check`: `OK` (`146` -> `147` reports after addition, `60/60` live capabilities tested).
+  - `gitnexus detect-changes --scope all --repo .`: `Changes: 16 files, 18 symbols | Affected processes: 0 | Risk level: low`.
 
-### 3.3 Validation & Procédure de Test sur Toute la Pyramide (`AD-17`)
-- **Couche 1a & 1b (Unitaires Python & Vitest)** : `test_story_7_0a_unified_ecs_logging_and_masking.py` (ECS JSON 1 ligne, exceptions aplaties, `LOG_LEVEL`, filtre `/api/v1/health` et `/ready`, rotation `50 Mo`, `roles.py`, retrait `pino`) + `pnpm turbo run lint typecheck test`.
-- **Couche 3 (Contrats & Isolation)** : `lint-imports` (`5/5` contrats conservés) et `test_codebase_architectural_anti_patterns_audit.py`.
-- **Couche Sécurité (`tests/security/`)** : `test_story_7_0a_log_secret_masking.py` (`0` fuite de secret témoin sur `stdout` et `stderr`) + non-régression `test_epic_18_sources_and_codegraph_security.py`.
+### 3.3 Validation & Test Procedure Across the Entire Pyramid (`AD-17`)
+- **Layer 1a & 1b (Python Unit & Vitest)**: `test_story_7_0a_unified_ecs_logging_and_masking.py` (single-line ECS JSON, flattened exceptions, `LOG_LEVEL`, `/api/v1/health` and `/ready` filter, `50 MB` rotation, `roles.py`, `pino` removal) + `pnpm turbo run lint typecheck test`.
+- **Layer 3 (Contracts & Isolation)**: `lint-imports` (`5/5` contracts kept) and `test_codebase_architectural_anti_patterns_audit.py`.
+- **Security Layer (`tests/security/`)**: `test_story_7_0a_log_secret_masking.py` (`0` canary secret leaks on `stdout` and `stderr`) + non-regression `test_epic_18_sources_and_codegraph_security.py`.

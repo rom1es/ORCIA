@@ -1,105 +1,105 @@
-# Rapport d'Analyse & d'Implémentation Tech Lead — Story 1.3 : Catalogue Fédéré Multi-Sources (`N × git://`, `N × jira://`, `N × confluence://`, `db://`, `nexus://`), Cache CAS `SHA-256`, Surcharges à 4 Niveaux (`Base → Team → Workspace → User`) & Adaptateur BMAD
+# Tech Lead Analysis & Implementation Report — Story 1.3: Multi-Source Federated Catalog (`N × git://`, `N × jira://`, `N × confluence://`, `db://`, `nexus://`), `SHA-256` CAS Cache, 4-Layer Overrides (`Base → Team → Workspace → User`) & BMAD Adapter
 
-- **Clé de la Story** : `1-3-catalogue-fédéré-multi-sources-n-git-n-jira-n-confluence-db`
-- **Epic parent** : `Epic 1 — Amorçage Gouverné de l'Organisation, Onboarding Autonome d'Équipe (TEAM_LEAD), Catalogue Fédéré & Permission Broker connecté à Jira`
-- **Date** : `2026-10-25`
-- **Auteur** : `Tech Lead Agent (Antigravity)`
-- **Statut** : `done`
-- **Commits associés** : `Enregistré en fin de Story 1.3`
+- **Story Key**: `1-3-catalogue-fédéré-multi-sources-n-git-n-jira-n-confluence-db`
+- **Parent Epic**: `Epic 1 — Governed Organization Bootstrap, Autonomous Team Onboarding (TEAM_LEAD), Federated Catalog & Jira-Connected Permission Broker`
+- **Date**: `2026-10-25`
+- **Author**: `Tech Lead Agent (Antigravity)`
+- **Status**: `done`
+- **Associated Commits**: `Recorded at end of Story 1.3`
 
 ---
 
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 1.1. Contexte & Problématique Métier / Technique
-La **Story 1.3** (`FR-20`, `FR-21`, `AD-5`, `AD-14`, `AR-5`, `UX-DR8`, `NFR-PERF-3`) construit le moteur du **Catalogue Fédéré Multi-Sources** d'ORCIA :
-1. **Enregistrement et cycle de publication hiérarchique (`FR-21`)** : Les ressources (`workflow`, `agent`, `skill`, `template`, `datasource`) sont référencées par leur URI canonique (`db://`, `git://`, `nexus://`, `confluence://<space>/<page>@v<N>`, `jira://<project>/<issue>`, `orcia://`) et promues à travers le cycle `DRAFT -> SHARED_WORKSPACE -> SHARED_TEAM -> SHARED_BU -> PENDING_APPROVAL -> PUBLISHED_ORG`.
-2. **Résolution à la volée vers le Cache Immuable CAS `SHA-256` (`AD-5`, `NFR-PERF-3`)** : Le `FederatedUriResolver` télécharge ou extrait la ressource à la première demande, vérifie/calcule son empreinte `SHA-256`, la persiste de manière immuable sous la clé `cas/<sha256>` (en mémoire + adaptateur compatible MinIO/S3 via `ObjectStoragePortProtocol`), et sert tout appel ultérieur sur cache chaud en `< 50 ms`.
-3. **Fusion Déclarative Déterministe à 4 Niveaux & Épinglage `run-lock.json` (`AD-5`, `AD-14`)** : Le `FourLayerOverrideMerger` fusionne sans muter la ressource de base les 4 couches (`1. Base -> 2. Team [Arbre Équipe Parente -> Sous-Équipe] -> 3. Workspace [Solution Multi-Sources] -> 4. User`) : écrasement des scalaires, concaténation dédupliquée des listes (`datasources`, `rules`, `facts`), et fusion par clé `code` des lentilles d'évaluation (`lenses`), puis génère le manifeste immuable `run-lock.json` contenant le vecteur complet des triplets `(alias, uri, resolved_version, sha256)` de toutes les sources du Workspace.
-4. **Adaptateur Natif de Packs de Skills BMAD (`BmadSkillPackAdapter`, `AR-5`, `AD-14`)** : Importe et convertit sans perte un répertoire ou descripteur de skill BMAD (`SKILL.md` + `customize.toml` + `steps/*.md`) référencé via `git://` ou `nexus://` en une `WorkflowDefinitionEntity` exécutable ORCIA.
-5. **Interface Utilisateur Direction C (`UX-DR8`)** : Composant pur `FederatedUriBadge` (`uri-badge`, police `JetBrains Mono 12px`, `rounded-sm`, distinguant visuellement `git://` en ambre, `nexus://` en bleu cobalt, `db://` en vert émeraude, `confluence://`, `jira://`, `orcia://`, les permissions effectives `DISCOVER`/`EXECUTE`/`🔒 Source masquée` et le `SHA-256` tronqué) et vue du module **📦 3. Catalogue Fédéré** (`CatalogExplorerPanel`) dans `@orcia/ui` et `apps/web` (`i18n` `fr`/`en`).
+### 1.1. Business / Technical Context & Problem Statement
+**Story 1.3** (`FR-20`, `FR-21`, `AD-5`, `AD-14`, `AR-5`, `UX-DR8`, `NFR-PERF-3`) builds ORCIA's **Multi-Source Federated Catalog** engine:
+1. **Registration and Hierarchical Publication Lifecycle (`FR-21`)**: Resources (`workflow`, `agent`, `skill`, `template`, `datasource`) are referenced by their canonical URI (`db://`, `git://`, `nexus://`, `confluence://<space>/<page>@v<N>`, `jira://<project>/<issue>`, `orcia://`) and promoted through the lifecycle `DRAFT -> SHARED_WORKSPACE -> SHARED_TEAM -> SHARED_BU -> PENDING_APPROVAL -> PUBLISHED_ORG`.
+2. **On-Demand Resolution to the Immutable `SHA-256` CAS Cache (`AD-5`, `NFR-PERF-3`)**: `FederatedUriResolver` fetches or extracts the resource on first request, verifies/computes its `SHA-256` digest, persists it immutably under the `cas/<sha256>` key (in memory + MinIO/S3-compatible adapter via `ObjectStoragePortProtocol`), and serves every subsequent warm-cache call in `< 50 ms`.
+3. **Deterministic 4-Layer Declarative Merge & `run-lock.json` Pinning (`AD-5`, `AD-14`)**: `FourLayerOverrideMerger` merges the 4 layers (`1. Base -> 2. Team [Parent Team -> Sub-Team Tree] -> 3. Workspace [Multi-Source Solution] -> 4. User`) without mutating the base resource: scalar override, deduplicated list concatenation (`datasources`, `rules`, `facts`), and key-based merge by `code` for evaluation lenses (`lenses`), then generates the immutable `run-lock.json` manifest containing the full vector of `(alias, uri, resolved_version, sha256)` triplets for all Workspace sources.
+4. **Native BMAD Skill Pack Adapter (`BmadSkillPackAdapter`, `AR-5`, `AD-14`)**: Losslessly imports and converts a BMAD skill directory or descriptor (`SKILL.md` + `customize.toml` + `steps/*.md`) referenced via `git://` or `nexus://` into an executable ORCIA `WorkflowDefinitionEntity`.
+5. **Direction C User Interface (`UX-DR8`)**: Pure `FederatedUriBadge` component (`uri-badge`, `JetBrains Mono 12px` font, `rounded-sm`, visually distinguishing `git://` in amber, `nexus://` in cobalt blue, `db://` in emerald green, `confluence://`, `jira://`, `orcia://`, effective permissions `DISCOVER`/`EXECUTE`/`🔒 Source masked`, and truncated `SHA-256`) and view for module **📦 3. Federated Catalog** (`CatalogExplorerPanel`) in `@orcia/ui` and `apps/web` (`fr`/`en` `i18n`).
 
-### 1.2. Analyse d'Impact GitNexus (`repo: "ORCIA"`)
-- **Symboles analysés via `gitnexus_query` et `gitnexus_impact`** :
-  - [`MatrixPermissionEvaluator`](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/permissions/evaluator.py#L34-L283) (`evaluate_catalog_resource`) : Réutilisé directement pour calculer les 5 permissions dissociées (`DISCOVER`, `EXECUTE`, `READ_SOURCE`, `EDIT`, `ADMIN`) et l'état boîte noire (`source_masked`) sur chaque entrée du catalogue.
-  - [`resolve_request_user`](file:///home/romain/Documents/Projects/ORCIA/apps/api/src/orcia_api/routers/auth.py#L52-L60) : Réutilisé dans le routeur `/api/v1/catalog/*` et `/api/v1/cas/*` pour identifier l'appelant et appliquer `ScopeAccessGuard` sur toute publication/promotion ou enregistrement de surcharge (`HTTP 403 ERR_OBSERVER_MODE_READ_ONLY`).
-  - [`packages/orcia-core/src/orcia_core/catalog/__init__.py`](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/catalog/__init__.py) : Contexte borné 3 actuellement réduit à `DOMAIN_NAME = "catalog"`, prêt à accueillir `models.py`, `cas_resolver.py`, `override_merger.py`, `bmad_adapter.py` et `service.py`.
+### 1.2. GitNexus Impact Analysis (`repo: "ORCIA"`)
+- **Symbols analyzed via `gitnexus_query` and `gitnexus_impact`**:
+  - [`MatrixPermissionEvaluator`](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/permissions/evaluator.py#L34-L283) (`evaluate_catalog_resource`): Directly reused to compute the 5 dissociated permissions (`DISCOVER`, `EXECUTE`, `READ_SOURCE`, `EDIT`, `ADMIN`) and the black-box state (`source_masked`) on each catalog entry.
+  - [`resolve_request_user`](file:///home/romain/Documents/Projects/ORCIA/apps/api/src/orcia_api/routers/auth.py#L52-L60): Reused in the `/api/v1/catalog/*` and `/api/v1/cas/*` router to identify the caller and enforce `ScopeAccessGuard` on any publication/promotion or override registration (`HTTP 403 ERR_OBSERVER_MODE_READ_ONLY`).
+  - [`packages/orcia-core/src/orcia_core/catalog/__init__.py`](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/catalog/__init__.py): Bounded context 3 currently limited to `DOMAIN_NAME = "catalog"`, ready to host `models.py`, `cas_resolver.py`, `override_merger.py`, `bmad_adapter.py`, and `service.py`.
 
-### 1.3. Exploration de la Base de Données & Chiffres Clés
-- **Révision Alembic existante** : `0002_story_1_2` (`org_units`, `users`, `transverse_groups`, `workspaces`, `workspace_datasources`, `workspace_memberships`, `workspace_invitations`, `user_passthrough_credentials`, `catalog_acl_entries`).
-- **Nouvelle révision `0003_story_1_3_federated_catalog_overrides_and_run_lock.py`** :
+### 1.3. Database Exploration & Key Figures
+- **Existing Alembic Revision**: `0002_story_1_2` (`org_units`, `users`, `transverse_groups`, `workspaces`, `workspace_datasources`, `workspace_memberships`, `workspace_invitations`, `user_passthrough_credentials`, `catalog_acl_entries`).
+- **New Revision `0003_story_1_3_federated_catalog_overrides_and_run_lock.py`**:
   1. `catalog_items` (PK `UUIDv7`, `resource_id UNIQUE`, `uri`, `resource_type`, `source_format ('ORCIA'|'BMAD_PACK')`, `version`, `sha256`, `cas_key`, `visibility_scope`, `owner_org_unit_id`, `owner_workspace_id`).
   2. `workflow_definitions` (PK `UUIDv7`, `workspace_id`, `uri`, `version`, `source_format ('ORCIA'|'BMAD_PACK')`, `steps_schema_jsonb`, `adaptive_gate_policy`, `sha256`).
   3. `workspace_customization_overrides` (PK `UUIDv7`, `org_unit_id`, `workspace_id`, `user_id`, `target_uri`, `override_layer ('TEAM'|'WORKSPACE'|'USER')`, `override_manifest_jsonb`, `sha256`).
 
-### 1.4. Opportunités de Factorisation & Contrôle de Volumétrie (`< 300` lignes)
-- Découpage modulaire de `packages/orcia-core/src/orcia_core/catalog/` en 5 fichiers spécialisés (`<= 290` lignes chacun) :
-  - `models.py` (`233` lignes) : Entités immuables (`ParsedFederatedUri`, `CatalogItemEntity`, `WorkflowDefinitionEntity`, `CustomizationOverrideEntity`, `RunLockSourceTriplet`, `RunLockManifest`, `BmadSkillPackDescriptor`).
-  - `cas_resolver.py` (`<= 290` lignes) : Parseur d'URI fédérées (`db://`, `git://`, `nexus://`, `confluence://`, `jira://`, `orcia://`), port `CasObjectStoreProtocol` (adaptateur mémoire + adaptateur compatible MinIO/S3) et `FederatedUriResolver` (`cas/<sha256>`, latence `< 50 ms`).
-  - `override_merger.py` (`286` lignes) : `FourLayerOverrideMerger` (`Base -> Team [Parent -> Sub-Team] -> Workspace -> User`) et générateur déterministe de `RunLockManifest` (`run-lock.json`).
-  - `bmad_adapter.py` (`286` lignes) : `BmadSkillPackAdapter` convertissant un pack BMAD (`SKILL.md` YAML frontmatter + `customize.toml` + `steps/*.md`) en `WorkflowDefinitionEntity` sans perte.
-  - `service.py` (`287` lignes) : `FederatedCatalogService` orchestrant le cycle de promotion (`DRAFT -> ... -> PUBLISHED_ORG`), la résolution CAS, la fusion 4 niveaux et l'import BMAD.
-- **Découpage préventif d'`apps/web/src/components/ModuleWorkspaceView.tsx`** : Ce fichier atteignant `239` lignes en Story 1.2, les données et cartes de démonstration du Catalogue Fédéré (`FederatedUriBadge` + `CatalogExplorerPanel`) sont isolées dans `@orcia/ui` (`packages/ui/src/shell/FederatedUriBadge.tsx` et `CatalogExplorerPanel.tsx`) et `apps/web/src/components/workspaceFixtures.ts`.
+### 1.4. Factorization Opportunities & Volume Control (`< 300` lines)
+- Modular split of `packages/orcia-core/src/orcia_core/catalog/` into 5 specialized files (`<= 290` lines each):
+  - `models.py` (`233` lines): Immutable entities (`ParsedFederatedUri`, `CatalogItemEntity`, `WorkflowDefinitionEntity`, `CustomizationOverrideEntity`, `RunLockSourceTriplet`, `RunLockManifest`, `BmadSkillPackDescriptor`).
+  - `cas_resolver.py` (`<= 290` lines): Federated URI parser (`db://`, `git://`, `nexus://`, `confluence://`, `jira://`, `orcia://`), `CasObjectStoreProtocol` port (in-memory adapter + MinIO/S3-compatible adapter), and `FederatedUriResolver` (`cas/<sha256>`, `< 50 ms` latency).
+  - `override_merger.py` (`286` lines): `FourLayerOverrideMerger` (`Base -> Team [Parent -> Sub-Team] -> Workspace -> User`) and deterministic generator for `RunLockManifest` (`run-lock.json`).
+  - `bmad_adapter.py` (`286` lines): `BmadSkillPackAdapter` losslessly converting a BMAD pack (`SKILL.md` YAML frontmatter + `customize.toml` + `steps/*.md`) into a `WorkflowDefinitionEntity`.
+  - `service.py` (`287` lines): `FederatedCatalogService` orchestrating the promotion lifecycle (`DRAFT -> ... -> PUBLISHED_ORG`), CAS resolution, 4-layer merge, and BMAD import.
+- **Preventive Split of `apps/web/src/components/ModuleWorkspaceView.tsx`**: Since this file reached `239` lines in Story 1.2, the demo data and cards for the Federated Catalog (`FederatedUriBadge` + `CatalogExplorerPanel`) are isolated in `@orcia/ui` (`packages/ui/src/shell/FederatedUriBadge.tsx` and `CatalogExplorerPanel.tsx`) and `apps/web/src/components/workspaceFixtures.ts`.
 
-### 1.5. Décisions de Dette Technique & Tickets Créés
-- **Étape 0 (Pre-Story Refactoring)** : Extraction dans `packages/orcia-core/src/orcia_core/bootstrap/seeder.py` des semences de workflows et de surcharges 4 niveaux (`DEFAULT_CATALOG_ITEM_SEEDS`, `DEFAULT_OVERRIDE_SEEDS`) réutilisées par le script de maintenance `infra/scripts/maintenance/02_backfill_federated_catalog.py`.
-- Aucun ticket de dette technique externe n'est requis.
-
----
-
-## 2. Plan d'Implémentation
-
-### 2.1. Base de Données, Migrations Alembic & Scripts de Maintenance (`AD-16`)
-- Créer [0003_story_1_3_federated_catalog_overrides_and_run_lock.py](file:///home/romain/Documents/Projects/ORCIA/infra/migrations/versions/0003_story_1_3_federated_catalog_overrides_and_run_lock.py) (`down_revision = "0002_story_1_2"`) en SQL brut avec `upgrade()` et `downgrade()`.
-- Enrichir [seeder.py](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/bootstrap/seeder.py) et créer [02_backfill_federated_catalog.py](file:///home/romain/Documents/Projects/ORCIA/infra/scripts/maintenance/02_backfill_federated_catalog.py) (`--dry-run` par défaut, `--apply`).
-
-### 2.2. Noyau Domaine Hexagonal (`packages/orcia-core/catalog`)
-- Implémenter `models.py`, `cas_resolver.py`, `override_merger.py`, `bmad_adapter.py`, `service.py` et `__init__.py` avec `0` import externe interdit (`fastapi`, `sqlalchemy`, `dramatiq`, `redis`, `litellm`).
-
-### 2.3. API FastAPI (`apps/api`) & Contrat OpenAPI (`packages/api-client`)
-- Créer [catalog.py](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/schemas/catalog.py) et [catalog.py](file:///home/romain/Documents/Projects/ORCIA/apps/api/src/orcia_api/routers/catalog.py) exposant :
-  - `GET /api/v1/catalog/items` (liste filtrée par RBAC avec `uri`, `scheme`, `sha256_short`, `visibility_scope`, `granted_permissions`, `source_masked`).
-  - `POST /api/v1/catalog/items/{resource_id}/promote` (promotion le long de `DRAFT -> SHARED_WORKSPACE -> SHARED_TEAM -> SHARED_BU -> PENDING_APPROVAL -> PUBLISHED_ORG`, protégée par `ScopeAccessGuard`).
-  - `POST /api/v1/catalog/resolve` & `GET /api/v1/cas/{sha256}` (résolution à la volée vers `cas/<sha256>` en `< 50 ms` sur cache chaud).
-  - `POST /api/v1/catalog/workflows/resolve-effective` (fusion 4 niveaux `Base -> Team -> Workspace -> User` + génération de `run-lock.json` avec les triplets `(alias, uri, resolved_version, sha256)`).
-  - `POST /api/v1/catalog/bmad-packs/import` (conversion sans perte via `BmadSkillPackAdapter`, protégée contre `READ_ONLY_OBSERVER`).
-- Régénérer `packages/api-client` en `0-diff` et exposer les méthodes typées dans `packages/api-client/src/index.ts`.
-
-### 2.4. Interface Utilisateur Next.js 16 & Design System `@orcia/ui` (Direction C & `i18n` `fr`/`en`)
-- Créer dans `packages/ui/src/shell/` le composant `FederatedUriBadge.tsx` (`data-testid="uri-badge"`, `UX-DR8`) et `CatalogExplorerPanel.tsx`, et les intégrer dans `apps/web` avec parité `i18n` `fr`/`en`.
+### 1.5. Technical Debt Decisions & Created Tickets
+- **Step 0 (Pre-Story Refactoring)**: Extraction in `packages/orcia-core/src/orcia_core/bootstrap/seeder.py` of the workflow and 4-layer override seeds (`DEFAULT_CATALOG_ITEM_SEEDS`, `DEFAULT_OVERRIDE_SEEDS`) reused by the maintenance script `infra/scripts/maintenance/02_backfill_federated_catalog.py`.
+- No external technical debt tickets are required.
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 2. Implementation Plan
 
-### 3.1. Fichiers Développés & Modifiés
-| Fichier | Nature | Description synthétique |
+### 2.1. Database, Alembic Migrations & Maintenance Scripts (`AD-16`)
+- Create [0003_story_1_3_federated_catalog_overrides_and_run_lock.py](file:///home/romain/Documents/Projects/ORCIA/infra/migrations/versions/0003_story_1_3_federated_catalog_overrides_and_run_lock.py) (`down_revision = "0002_story_1_2"`) in raw SQL with `upgrade()` and `downgrade()`.
+- Enrich [seeder.py](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/bootstrap/seeder.py) and create [02_backfill_federated_catalog.py](file:///home/romain/Documents/Projects/ORCIA/infra/scripts/maintenance/02_backfill_federated_catalog.py) (`--dry-run` by default, `--apply`).
+
+### 2.2. Hexagonal Domain Core (`packages/orcia-core/catalog`)
+- Implement `models.py`, `cas_resolver.py`, `override_merger.py`, `bmad_adapter.py`, `service.py`, and `__init__.py` with `0` forbidden external imports (`fastapi`, `sqlalchemy`, `dramatiq`, `redis`, `litellm`).
+
+### 2.3. FastAPI API (`apps/api`) & OpenAPI Contract (`packages/api-client`)
+- Create [catalog.py](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/schemas/catalog.py) and [catalog.py](file:///home/romain/Documents/Projects/ORCIA/apps/api/src/orcia_api/routers/catalog.py) exposing:
+  - `GET /api/v1/catalog/items` (RBAC-filtered list with `uri`, `scheme`, `sha256_short`, `visibility_scope`, `granted_permissions`, `source_masked`).
+  - `POST /api/v1/catalog/items/{resource_id}/promote` (promotion along `DRAFT -> SHARED_WORKSPACE -> SHARED_TEAM -> SHARED_BU -> PENDING_APPROVAL -> PUBLISHED_ORG`, protected by `ScopeAccessGuard`).
+  - `POST /api/v1/catalog/resolve` & `GET /api/v1/cas/{sha256}` (on-demand resolution to `cas/<sha256>` in `< 50 ms` on warm cache).
+  - `POST /api/v1/catalog/workflows/resolve-effective` (4-layer merge `Base -> Team -> Workspace -> User` + `run-lock.json` generation with `(alias, uri, resolved_version, sha256)` triplets).
+  - `POST /api/v1/catalog/bmad-packs/import` (lossless conversion via `BmadSkillPackAdapter`, protected against `READ_ONLY_OBSERVER`).
+- Regenerate `packages/api-client` with `0-diff` and expose typed methods in `packages/api-client/src/index.ts`.
+
+### 2.4. Next.js 16 UI & `@orcia/ui` Design System (Direction C & `fr`/`en` `i18n`)
+- Create in `packages/ui/src/shell/` the `FederatedUriBadge.tsx` (`data-testid="uri-badge"`, `UX-DR8`) and `CatalogExplorerPanel.tsx` components, and integrate them into `apps/web` with `fr`/`en` `i18n` parity.
+
+---
+
+## 3. Summary of Changes & Results (Post-Implementation)
+
+### 3.1. Files Created & Modified
+| File | Type | Summary Description |
 | :--- | :--- | :--- |
-| `infra/migrations/versions/0003_story_1_3_federated_catalog_overrides_and_run_lock.py` | Création | Révision Alembic `0003` (`down_revision = "0002_story_1_2"`) créant `catalog_items`, `workflow_definitions` et `workspace_customization_overrides` à clés `UUIDv7` avec tests `upgrade -> downgrade -> upgrade`. |
-| `packages/orcia-core/src/orcia_core/bootstrap/{catalog_seeds.py,seeder.py}` | Création / Modification | Semences idempotentes (`DEFAULT_CATALOG_ITEM_SEEDS`, `DEFAULT_WORKFLOW_DEFINITION_SEEDS`, `DEFAULT_CUSTOMIZATION_OVERRIDE_SEEDS`) et générateurs SQL `INSERT ... ON CONFLICT DO UPDATE`. |
-| `infra/scripts/maintenance/02_backfill_federated_catalog.py` | Création | Script de maintenance idempotent (`--dry-run` par défaut avec `ROLLBACK`, `--apply` avec `COMMIT` par lot) peuplant le catalogue fédéré, les workflows et les surcharges 4 niveaux (incluant la FK `user_id`). |
-| `packages/orcia-core/src/orcia_core/catalog/{models.py,cas_resolver.py,override_merger.py,bmad_adapter.py,service.py,__init__.py}` | Création / Modification | Cœur hexagonal pur (`0` import externe interdit, chaque module `<= 290` lignes) : `parse_federated_uri`, `FederatedUriResolver` (`cas/<sha256>`, `< 50 ms`, `InMemoryCasObjectStore` + `S3CompatibleCasObjectStore`), `FourLayerOverrideMerger` (`Base -> Team -> Workspace -> User` + `run-lock.json`), `BmadSkillPackAdapter` (`SKILL.md` + `customize.toml` + `steps/*.md` + `.tar.gz`/`.zip`) et `FederatedCatalogService`. |
-| `packages/orcia-core/src/orcia_core/permissions/evaluator.py` | Modification | Ajout de `upsert_catalog_acl`, `get_primary_catalog_acl` et prise en charge de la gouvernance `PENDING_APPROVAL` / découverte `PLATFORM_ADMIN` et `BU_DIRECTOR`. |
-| `packages/orcia-core/src/orcia_core/schemas/{catalog.py,__init__.py}` | Création / Modification | Schémas Pydantic v2 stricts (`extra="forbid"`) avec contraintes regex OpenAPI 3.1 pour le Catalogue Fédéré, le CAS, la fusion 4 niveaux (`run-lock.json`) et l'import BMAD. |
-| `apps/api/src/orcia_api/routers/catalog.py` & `apps/api/src/orcia_api/main.py` | Création / Modification | Routeur FastAPI (`290` lignes) `/api/v1/catalog/items`, `/api/v1/catalog/items/{resource_id}/promote`, `/api/v1/catalog/resolve`, `/api/v1/cas/{sha256}`, `/api/v1/catalog/workflows/resolve-effective`, `/api/v1/catalog/bmad-packs/import` protégé par `ScopeAccessGuard`. |
-| `packages/api-client/{openapi.json,src/generated/schema.ts,src/index.ts,src/__tests__/client.test.ts}` | Modification | Régénération `0-diff` du schéma OpenAPI 3.1 et ajout des méthodes typées `listCatalogItems`, `promoteCatalogItem`, `resolveCatalogUri`, `getCasObject`, `resolveEffectiveWorkflow`, `importBmadSkillPack`. |
-| `packages/ui/src/shell/{FederatedUriBadge.tsx,CatalogExplorerPanel.tsx,types.ts}`, `packages/ui/src/index.ts` & `packages/ui/src/__tests__/shell.test.tsx` | Création / Modification | Composants Direction C `FederatedUriBadge` (`data-testid="uri-badge"`, `UX-DR8`, monospace `JetBrains Mono 12px`, schémas colorés `git://` ambre, `nexus://` bleu cobalt, `db://` émeraude) et `CatalogExplorerPanel` isolés dans `@orcia/ui`. |
-| `apps/web/src/{i18n/types.ts,i18n/locales/fr.ts,i18n/locales/en.ts,components/workspaceFixtures.ts,components/ModuleWorkspaceView.tsx,__tests__/i18n-and-shell.test.tsx}` & `apps/web/e2e/shell.spec.ts` | Création / Modification | Intégration du module **📦 3. Catalogue Fédéré** dans `apps/web` avec parité `100 %` du dictionnaire `i18n` (`fr`/`en`) et extraction de `workspaceFixtures.ts`. |
-| `tests/unit/test_federated_catalog.py` & `tests/integration/test_real_containers.py` | Création / Modification | Tests unitaires et basés sur les propriétés (`hypothesis`) + tests d'intégration `testcontainers` (migration `0003` sur PostgreSQL 18 et écriture/lecture réelle `cas/<sha256>` dans MinIO). |
+| `infra/migrations/versions/0003_story_1_3_federated_catalog_overrides_and_run_lock.py` | Created | Alembic revision `0003` (`down_revision = "0002_story_1_2"`) creating `catalog_items`, `workflow_definitions`, and `workspace_customization_overrides` with `UUIDv7` keys and `upgrade -> downgrade -> upgrade` tests. |
+| `packages/orcia-core/src/orcia_core/bootstrap/{catalog_seeds.py,seeder.py}` | Created / Modified | Idempotent seeds (`DEFAULT_CATALOG_ITEM_SEEDS`, `DEFAULT_WORKFLOW_DEFINITION_SEEDS`, `DEFAULT_CUSTOMIZATION_OVERRIDE_SEEDS`) and SQL `INSERT ... ON CONFLICT DO UPDATE` generators. |
+| `infra/scripts/maintenance/02_backfill_federated_catalog.py` | Created | Idempotent maintenance script (`--dry-run` by default with `ROLLBACK`, `--apply` with batched `COMMIT`) populating the federated catalog, workflows, and 4-layer overrides (including the `user_id` FK). |
+| `packages/orcia-core/src/orcia_core/catalog/{models.py,cas_resolver.py,override_merger.py,bmad_adapter.py,service.py,__init__.py}` | Created / Modified | Pure hexagonal core (`0` forbidden external imports, each module `<= 290` lines): `parse_federated_uri`, `FederatedUriResolver` (`cas/<sha256>`, `< 50 ms`, `InMemoryCasObjectStore` + `S3CompatibleCasObjectStore`), `FourLayerOverrideMerger` (`Base -> Team -> Workspace -> User` + `run-lock.json`), `BmadSkillPackAdapter` (`SKILL.md` + `customize.toml` + `steps/*.md` + `.tar.gz`/`.zip`), and `FederatedCatalogService`. |
+| `packages/orcia-core/src/orcia_core/permissions/evaluator.py` | Modified | Addition of `upsert_catalog_acl`, `get_primary_catalog_acl`, and support for `PENDING_APPROVAL` governance / `PLATFORM_ADMIN` and `BU_DIRECTOR` discovery. |
+| `packages/orcia-core/src/orcia_core/schemas/{catalog.py,__init__.py}` | Created / Modified | Strict Pydantic v2 schemas (`extra="forbid"`) with OpenAPI 3.1 regex constraints for the Federated Catalog, CAS, 4-layer merge (`run-lock.json`), and BMAD import. |
+| `apps/api/src/orcia_api/routers/catalog.py` & `apps/api/src/orcia_api/main.py` | Created / Modified | FastAPI router (`290` lines) `/api/v1/catalog/items`, `/api/v1/catalog/items/{resource_id}/promote`, `/api/v1/catalog/resolve`, `/api/v1/cas/{sha256}`, `/api/v1/catalog/workflows/resolve-effective`, `/api/v1/catalog/bmad-packs/import` protected by `ScopeAccessGuard`. |
+| `packages/api-client/{openapi.json,src/generated/schema.ts,src/index.ts,src/__tests__/client.test.ts}` | Modified | `0-diff` regeneration of the OpenAPI 3.1 schema and addition of typed methods `listCatalogItems`, `promoteCatalogItem`, `resolveCatalogUri`, `getCasObject`, `resolveEffectiveWorkflow`, `importBmadSkillPack`. |
+| `packages/ui/src/shell/{FederatedUriBadge.tsx,CatalogExplorerPanel.tsx,types.ts}`, `packages/ui/src/index.ts` & `packages/ui/src/__tests__/shell.test.tsx` | Created / Modified | Direction C components `FederatedUriBadge` (`data-testid="uri-badge"`, `UX-DR8`, `JetBrains Mono 12px` monospace, color-coded schemes `git://` amber, `nexus://` cobalt blue, `db://` emerald) and `CatalogExplorerPanel` isolated in `@orcia/ui`. |
+| `apps/web/src/{i18n/types.ts,i18n/locales/fr.ts,i18n/locales/en.ts,components/workspaceFixtures.ts,components/ModuleWorkspaceView.tsx,__tests__/i18n-and-shell.test.tsx}` & `apps/web/e2e/shell.spec.ts` | Created / Modified | Integration of module **📦 3. Federated Catalog** into `apps/web` with `100%` parity of the `i18n` dictionary (`fr`/`en`) and extraction of `workspaceFixtures.ts`. |
+| `tests/unit/test_federated_catalog.py` & `tests/integration/test_real_containers.py` | Created / Modified | Unit and property-based tests (`hypothesis`) + `testcontainers` integration tests (migration `0003` on PostgreSQL 18 and real `cas/<sha256>` read/write in MinIO). |
 
-### 3.2. Résultats Chiffrés, Métriques & Qualité
-- **Couverture de tests Python (`pytest --cov=packages/orcia-core --cov-fail-under=90`)** : **`>= 97 %`** global sur `packages/orcia-core` (`25 passed`), dont `100 %` sur `catalog/models.py`, `100 %` sur `catalog/override_merger.py`, `100 %` sur `catalog/__init__.py`, `>= 97 %` sur `catalog/bmad_adapter.py`, `>= 95 %` sur `catalog/cas_resolver.py`, `100 %` sur `bootstrap/catalog_seeds.py` et `100 %` sur `bootstrap/seeder.py`.
-- **Couverture & tests TypeScript (`pnpm turbo run lint typecheck test`)** : **`9/9` tâches Turborepo réussies** (`@orcia/api-client` 5 tests, `@orcia/ui` 7 tests, `@orcia/web` 4 tests).
-- **Performances mesurées (`NFR-PERF-3`)** : Résolution sur cache chaud `cas/<sha256>` mesurée à **`< 1 ms`** (exigence `< 50 ms`).
-- **Qualité statique & Architecture** :
-  - `.venv/bin/ruff check .` & `.venv/bin/ruff format --check .` : `0 erreur, 127 fichiers formatés`
-  - `.venv/bin/mypy --strict packages/orcia-core apps/api apps/worker` : `Success: no issues found in 48 source files`
-  - `.venv/bin/python .agent/skills/bmad-architecture/scripts/lint_spine.py` : `{"ok": true, "total_findings": 0}`
-  - `npx gitnexus analyze` & `gitnexus_detect_changes()` : `2,449 nodes | 3,676 edges | 44 clusters | 143 flows`, `changed_files: 21`, `changed_count: 102`, `partial: false`.
+### 3.2. Quantitative Results, Metrics & Quality
+- **Python Test Coverage (`pytest --cov=packages/orcia-core --cov-fail-under=90`)**: **`>= 97%`** overall on `packages/orcia-core` (`25 passed`), including `100%` on `catalog/models.py`, `100%` on `catalog/override_merger.py`, `100%` on `catalog/__init__.py`, `>= 97%` on `catalog/bmad_adapter.py`, `>= 95%` on `catalog/cas_resolver.py`, `100%` on `bootstrap/catalog_seeds.py`, and `100%` on `bootstrap/seeder.py`.
+- **TypeScript Coverage & Tests (`pnpm turbo run lint typecheck test`)**: **`9/9` Turborepo tasks succeeded** (`@orcia/api-client` 5 tests, `@orcia/ui` 7 tests, `@orcia/web` 4 tests).
+- **Measured Performance (`NFR-PERF-3`)**: Warm-cache resolution `cas/<sha256>` measured at **`< 1 ms`** (requirement `< 50 ms`).
+- **Static Quality & Architecture**:
+  - `.venv/bin/ruff check .` & `.venv/bin/ruff format --check .`: `0 errors, 127 files formatted`
+  - `.venv/bin/mypy --strict packages/orcia-core apps/api apps/worker`: `Success: no issues found in 48 source files`
+  - `.venv/bin/python .agent/skills/bmad-architecture/scripts/lint_spine.py`: `{"ok": true, "total_findings": 0}`
+  - `npx gitnexus analyze` & `gitnexus_detect_changes()`: `2,449 nodes | 3,676 edges | 44 clusters | 143 flows`, `changed_files: 21`, `changed_count: 102`, `partial: false`.
 
-### 3.3. Validation & Procédure de Test (5 Couches `AD-17`)
-- **Couche 1 — Tests Unitaires & Propriétés (`pytest` + `hypothesis`, `Vitest`)** : Validation du parseur d'URI (`git://`, `nexus://`, `db://`, `confluence://`, `jira://`, `orcia://`), du cache `cas/<sha256>` (`< 50 ms`), de l'ordre déterministe de fusion à 4 niveaux (`1. Base -> 2. Team [Parent -> Sub-Team] -> 3. Workspace -> 4. User`) via `hypothesis`, de l'absence de mutation de la ressource de base, de l'adaptateur `BmadSkillPackAdapter` (`SKILL.md` + `customize.toml` + `steps/*.md` + `.tar.gz`/`.zip`) et des composants `@orcia/ui` (`FederatedUriBadge`, `CatalogExplorerPanel`).
-- **Couche 2 — Tests d'Intégration (`testcontainers-python` : PostgreSQL 18 + `pgvector`, Redis 7.4, MinIO)** : Vérification du cycle complet `alembic upgrade head -> downgrade 0002_story_1_2 -> downgrade base -> upgrade head`, de l'idempotence de `02_backfill_federated_catalog.py` (`--dry-run` rollback puis `--apply` commit de 6 items catalogue, 1 workflow et 4 surcharges), et de l'écriture/lecture réelle d'un objet `cas/<sha256>` dans le conteneur éphémère MinIO.
-- **Couche 3 — Tests de Contrat API (`openapi-typescript` 0-diff + `Schemathesis`)** : `test_openapi_client_zero_diff_gate` (`0 diff`) et fuzzing ASGI `Schemathesis` (`test_schemathesis_openapi_contract_compliance`) validant toutes les opérations OpenAPI 3.1 et les enveloppes RFC 9457 (`application/problem+json` + `trace_id`).
-- **Couche 4 — Tests d'Orchestration IA (`DeterministicCassetteLLM`)** : Validation déterministe sans appel LLM externe (`0 $`).
-- **Couche 5 — Tests E2E & Accessibilité (`@playwright/test` Desktop `1600x1000` & Mobile `390x844`)** : `2 passed (6.3s)` validant la navigation vers **📦 3. Catalogue Fédéré**, l'affichage des 6 badges `uri-badge` (`UX-DR8`), le filtrage par source `BMAD_PACK`, la résolution CAS `< 50 ms`, la fusion 4 niveaux + `run-lock.json`, le basculement `FR`/`EN` et `0` violation WCAG 2.1 AA (`@axe-core/playwright`).
+### 3.3. Validation & Test Procedure (5 Layers `AD-17`)
+- **Layer 1 — Unit & Property-Based Tests (`pytest` + `hypothesis`, `Vitest`)**: Validation of the URI parser (`git://`, `nexus://`, `db://`, `confluence://`, `jira://`, `orcia://`), `cas/<sha256>` cache (`< 50 ms`), deterministic 4-layer merge order (`1. Base -> 2. Team [Parent -> Sub-Team] -> 3. Workspace -> 4. User`) via `hypothesis`, non-mutation of the base resource, `BmadSkillPackAdapter` (`SKILL.md` + `customize.toml` + `steps/*.md` + `.tar.gz`/`.zip`), and `@orcia/ui` components (`FederatedUriBadge`, `CatalogExplorerPanel`).
+- **Layer 2 — Integration Tests (`testcontainers-python`: PostgreSQL 18 + `pgvector`, Redis 7.4, MinIO)**: Verification of the full cycle `alembic upgrade head -> downgrade 0002_story_1_2 -> downgrade base -> upgrade head`, idempotency of `02_backfill_federated_catalog.py` (`--dry-run` rollback then `--apply` commit of 6 catalog items, 1 workflow, and 4 overrides), and real read/write of a `cas/<sha256>` object in the ephemeral MinIO container.
+- **Layer 3 — API Contract Tests (`openapi-typescript` 0-diff + `Schemathesis`)**: `test_openapi_client_zero_diff_gate` (`0 diff`) and ASGI `Schemathesis` fuzzing (`test_schemathesis_openapi_contract_compliance`) validating all OpenAPI 3.1 operations and RFC 9457 envelopes (`application/problem+json` + `trace_id`).
+- **Layer 4 — AI Orchestration Tests (`DeterministicCassetteLLM`)**: Deterministic validation with no external LLM calls (`$0`).
+- **Layer 5 — E2E & Accessibility Tests (`@playwright/test` Desktop `1600x1000` & Mobile `390x844`)**: `2 passed (6.3s)` validating navigation to **📦 3. Federated Catalog**, display of the 6 `uri-badge` badges (`UX-DR8`), filtering by `BMAD_PACK` source, `< 50 ms` CAS resolution, 4-layer merge + `run-lock.json`, `FR`/`EN` switching, and `0` WCAG 2.1 AA violations (`@axe-core/playwright`).
