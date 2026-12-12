@@ -23,7 +23,7 @@ from orcia_core.orchestration.llm_provider_parsing import (
 )
 from orcia_core.orchestration.llm_tool_dialects import format_messages_for_dialect
 from orcia_core.orchestration.llm_usage_telemetry import (
-    extract_usage_tokens_from_payload,
+    extract_usage_breakdown_from_payload,
     resolve_usage_with_fallback,
 )
 from orcia_core.ports.llm_streaming_port import (
@@ -61,6 +61,11 @@ def build_effective_request_parts(
         tools=tools,
         tool_choice=tool_choice,
         include_thoughts=request.include_thoughts,
+        reasoning_effort=request.reasoning_effort,
+        temperature=request.temperature,
+        top_p=request.top_p,
+        max_output_tokens=request.max_output_tokens,
+        stop_sequences=request.stop_sequences,
     )
     return target_url, headers, body, msgs
 
@@ -126,6 +131,15 @@ def build_openai_fallback_body(
         "messages": formatted,
         "stream": stream,
     }
+    if request.temperature is not None:
+        body["temperature"] = float(request.temperature)
+    if request.top_p is not None:
+        body["top_p"] = float(request.top_p)
+    if request.max_output_tokens is not None and request.max_output_tokens > 0:
+        body["max_tokens"] = int(request.max_output_tokens)
+    stops = [s for s in request.stop_sequences if s]
+    if stops:
+        body["stop"] = stops
     if ep.supports_tools and request.tools:
         body["tools"] = list(request.tools)
         if request.tool_choice is not None:
@@ -145,12 +159,12 @@ def build_non_stream_turn_outcome(
     clean_content, thinking_text, tool_calls, finish_reason = parse_non_stream_outcome(data)
     if not clean_content and not tool_calls:
         return None
-    obs = extract_usage_tokens_from_payload(data)
+    obs = extract_usage_breakdown_from_payload(data)
     in_tok, out_tok, u_src = resolve_usage_with_fallback(
         messages=msgs,
         reply_text=f"{clean_content}\n{thinking_text}",
-        observed_input_tokens=obs[0] if obs else 0,
-        observed_output_tokens=obs[1] if obs else 0,
+        observed_input_tokens=obs.input_tokens if obs else 0,
+        observed_output_tokens=obs.output_tokens if obs else 0,
         saw_provider_usage=obs is not None,
     )
     return LlmChatTurnOutcome(
@@ -162,6 +176,8 @@ def build_non_stream_turn_outcome(
         output_tokens=out_tok,
         usage_source=u_src,
         finish_reason=finish_reason,
+        cached_input_tokens=obs.cached_input_tokens if obs is not None else None,
+        reasoning_tokens=obs.reasoning_tokens if obs is not None else None,
     )
 
 
@@ -176,6 +192,8 @@ def build_stream_terminal_events(
     obs_out_tok: int,
     saw_usage: bool,
     t0: float,
+    obs_cached_in_tok: int | None = None,
+    obs_reasoning_tok: int | None = None,
 ) -> tuple[Usage, Finish]:
     """Build final `(Usage, Finish)` typed stream events."""
     in_tok, out_tok, u_src = resolve_usage_with_fallback(
@@ -185,7 +203,13 @@ def build_stream_terminal_events(
         observed_output_tokens=obs_out_tok,
         saw_provider_usage=saw_usage,
     )
-    usage_ev = Usage(input_tokens=in_tok, output_tokens=out_tok, usage_source=u_src)
+    usage_ev = Usage(
+        input_tokens=in_tok,
+        output_tokens=out_tok,
+        usage_source=u_src,
+        cached_input_tokens=obs_cached_in_tok,
+        reasoning_tokens=obs_reasoning_tok,
+    )
     finish_ev = Finish(
         finish_reason=finish_reason or ("tool_calls" if final_tcs else "stop"),
         accumulated_text=resp_txt,
@@ -195,6 +219,8 @@ def build_stream_terminal_events(
         input_tokens=in_tok,
         output_tokens=out_tok,
         usage_source=u_src,
+        cached_input_tokens=obs_cached_in_tok,
+        reasoning_tokens=obs_reasoning_tok,
     )
     return usage_ev, finish_ev
 

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from orcia_core.orchestration._llm_gemini_helpers import sanitize_gemini_tool_schema
 from orcia_core.orchestration.llm_gemini_dialect import separate_think_tags
 
 
@@ -28,7 +29,7 @@ def build_gemini_interactions_probe_body(
 ) -> dict[str, Any]:
     """Build minimal connection test payload for `/v1beta/interactions`."""
     model_id = (model_name or "").strip().removeprefix("models/").strip()
-    return {"agent" if use_agent_field else "model": model_id, "input": "ping"}
+    return {"agent" if use_agent_field else "model": model_id, "input": "ping", "store": False}
 
 
 def build_gemini_interactions_request_body(
@@ -63,6 +64,7 @@ def build_gemini_interactions_request_body(
     body: dict[str, Any] = {
         "agent" if use_agent_field else "model": model_id,
         "input": input_val,
+        "store": False,
     }
     if stream:
         body["stream"] = True
@@ -73,7 +75,9 @@ def build_gemini_interactions_request_body(
             {
                 "name": str(t.get("function", {}).get("name") or "tool"),
                 "description": str(t.get("function", {}).get("description") or ""),
-                "parameters": t.get("function", {}).get("parameters") or {"type": "object"},
+                "parameters": sanitize_gemini_tool_schema(
+                    t.get("function", {}).get("parameters") or {"type": "object"}
+                ),
             }
             for t in tools
             if isinstance(t, dict)

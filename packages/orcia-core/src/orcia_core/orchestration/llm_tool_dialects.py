@@ -263,13 +263,14 @@ class ToolCallAccumulator:
         result: list[dict[str, Any]] = []
         for idx, slot in ordered:
             raw_args = "".join(slot["arg_chunks"])
-            result.append(
-                {
-                    "id": str(slot.get("id") or f"call_{idx + 1}"),
-                    "name": str(slot.get("name") or ""),
-                    "arguments": parse_json_arguments(raw_args),
-                }
-            )
+            entry: dict[str, Any] = {
+                "id": str(slot.get("id") or f"call_{idx + 1}"),
+                "name": str(slot.get("name") or ""),
+                "arguments": parse_json_arguments(raw_args),
+            }
+            if isinstance(pm := slot.get("provider_metadata"), dict) and pm:
+                entry["provider_metadata"] = dict(pm)
+            result.append(entry)
         return tuple(result)
 
 

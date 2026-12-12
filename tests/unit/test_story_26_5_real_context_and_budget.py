@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import Any
+
 import pytest
 
 from orcia_core.ontology import (
@@ -25,7 +28,7 @@ from orcia_kernel.context_ports import ContextSliceRecord
 class _StubEmbeddingPort:
     dimension = 1024
 
-    async def embed(self, texts: list[str] | tuple[str, ...]) -> list[list[float]]:
+    async def embed(self, texts: Sequence[str]) -> list[list[float]]:
         out: list[list[float]] = []
         for txt in texts:
             low = txt.lower()
@@ -35,7 +38,7 @@ class _StubEmbeddingPort:
                 out.append([0.0, 1.0] + [0.0] * 1022)
         return out
 
-    async def embed_texts(self, texts: list[str] | tuple[str, ...]) -> list[list[float]]:
+    async def embed_texts(self, texts: Sequence[str]) -> list[list[float]]:
         return await self.embed(texts)
 
     async def embed_query(self, query: str) -> list[float]:
@@ -256,3 +259,105 @@ def test_token_budget_trimmer_preserves_newest_turns_and_layer1() -> None:
     assert "recent turn answer" in contents
     assert contents[-1] == "Final user follow-up question"
     assert not any("oldest turn" in c for c in contents)
+
+
+def test_gemini_context_budget_decoupling_and_atomic_tool_loop_bounding(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """AC-08: Gemini `8192` unlocks `128_000`; `bound_tool_loop_messages` keeps atomic groups."""
+    from orcia_core.orchestration.assistant_context_budget import (
+        bound_tool_loop_messages,
+        resolve_effective_input_context_budget,
+    )
+    from orcia_core.ports.llm_streaming_port import LlmEndpointConfig
+
+    monkeypatch.delenv("ORCIA_GEMINI_INPUT_CONTEXT_BUDGET", raising=False)
+    ep_gem_default = LlmEndpointConfig(
+        provider="google",
+        model_name="gemini-3-pro",
+        endpoint_uri="https://generativelanguage.googleapis.com/v1beta",
+        auth_mode="api_key",
+        protocol_mode="gemini_native",
+        max_tokens_budget=8192,
+    )
+    assert resolve_effective_input_context_budget(None) == 8192
+    assert resolve_effective_input_context_budget(ep_gem_default) == 128_000
+
+    monkeypatch.setenv("ORCIA_GEMINI_INPUT_CONTEXT_BUDGET", "256000")
+    assert resolve_effective_input_context_budget(ep_gem_default) == 256_000
+
+    ep_gem_custom_small = LlmEndpointConfig(
+        provider="google",
+        model_name="gemini-3-pro",
+        endpoint_uri="https://generativelanguage.googleapis.com/v1beta",
+        auth_mode="api_key",
+        max_tokens_budget=4096,
+    )
+    ep_gem_custom_large = LlmEndpointConfig(
+        provider="google",
+        model_name="gemini-3-pro",
+        endpoint_uri="https://generativelanguage.googleapis.com/v1beta",
+        auth_mode="api_key",
+        max_tokens_budget=262144,
+    )
+    ep_oai = LlmEndpointConfig(
+        provider="openai",
+        model_name="gpt-4o",
+        endpoint_uri="https://api.openai.com/v1",
+        auth_mode="api_key",
+        max_tokens_budget=8192,
+    )
+    assert resolve_effective_input_context_budget(ep_gem_custom_small) == 4096
+    assert resolve_effective_input_context_budget(ep_gem_custom_large) == 262144
+    assert resolve_effective_input_context_budget(ep_oai) == 8192
+
+    loop_msgs: list[dict[str, Any]] = [
+        {"role": "system", "content": "System prompt"},
+        {"role": "user", "content": "Initial user task"},
+        {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+                {
+                    "id": "old_1",
+                    "name": "search",
+                    "arguments": {"q": "old"},
+                    "provider_metadata": {"thought_signature": "sig_old"},
+                }
+            ],
+        },
+        {"role": "tool", "tool_call_id": "old_1", "name": "search", "content": "X" * 1600},
+        {
+            "role": "assistant",
+            "content": "",
+            "tool_calls": [
+                {
+                    "id": "new_1",
+                    "name": "fetch",
+                    "arguments": {"q": "new"},
+                    "provider_metadata": {"thought_signature": "sig_new"},
+                }
+            ],
+        },
+        {"role": "tool", "tool_call_id": "new_1", "name": "fetch", "content": "Recent result"},
+    ]
+    bounded = bound_tool_loop_messages(loop_msgs, max_tokens_budget=256)
+    assert bounded[0]["role"] == "system"
+    assert bounded[1] == {"role": "user", "content": "Initial user task"}
+    assert len(bounded) == 4
+    assert bounded[2]["tool_calls"][0]["id"] == "new_1"
+    assert bounded[2]["tool_calls"][0]["provider_metadata"] == {"thought_signature": "sig_new"}
+    assert bounded[3]["tool_call_id"] == "new_1"
+
+    monkeypatch.setenv("ORCIA_GEMINI_INPUT_CONTEXT_BUDGET", "not-an-int")
+    assert resolve_effective_input_context_budget(ep_gem_default) == 128_000
+
+    three_groups: list[dict[str, Any]] = [
+        {"role": "system", "content": "System prompt"},
+        {"role": "user", "content": "Initial user task"},
+        {"role": "assistant", "content": "G1 " + ("A" * 80)},
+        {"role": "assistant", "content": "G2 " + ("B" * 800)},
+        {"role": "assistant", "content": "G3 recent"},
+    ]
+    kept = bound_tool_loop_messages(three_groups, max_tokens_budget=128)
+    assert [m["content"] for m in kept] == ["System prompt", "Initial user task", "G3 recent"]

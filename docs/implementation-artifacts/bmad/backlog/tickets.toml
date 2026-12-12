@@ -122,3 +122,17 @@ references = ["governance — docs/agent-playbooks/GOVERNANCE-SSOT.md", "rules �
 notes = ["Standalone governance/tooling simplification story; stay <= 15 files with zero runtime changes under apps/ or packages/; never push."]
 refine = false
 plan_checkpoint = true
+
+[[entry]]
+id = 11
+type = "story"
+title = "Google Gemini conversational optimization, multi-turn thoughtSignature preservation, and stateless sovereignty"
+description = "Deliver P0 and P1 Google Gemini conversational optimizations: (1) P0 thoughtSignature capture/replay via opaque provider_metadata across streaming and non-streaming Gemini tool loops; (2) P0 store=False enforcement on /v1beta/interactions request and probe payloads (DEC-SEC-01); (3) P1 provider-agnostic reasoning_effort (fast/balanced/deep) mapped to Gemini thinkingConfig (thinkingLevel for Gemini 3+/4+, thinkingBudget for Gemini 2.5) and scaled deep-reasoning inter_chunk_timeout_s (120s default); (4) P1 Implicit Context Caching prefix ordering in format_conversational_system_instructions() plus cachedContentTokenCount and thoughtsTokenCount telemetry on Usage/Finish/LlmStreamDelta/LlmChatTurnOutcome; (5) P1 Gemini tool schema sanitization, toolConfig.functionCallingConfig (tool_choice) forwarding, and functionResponse.id emission; (6) P1 provider-agnostic generation parameters (temperature, top_p, max_output_tokens, stop_sequences), large-context Gemini default input budget decoupling (128_000), and invariant-safe bounded working_msgs across tool rounds."
+verify = "Scoped $0 Python L1a unit/regression suites (httpx.MockTransport), ruff check, ruff format --check, mypy --strict, lint-imports, diff-cover >= 80%, and agent_check.py (static, impact, gate, stage-diff, close-story) all exit 0 with all touched files <= 400 L."
+covers = ["CAP-075", "CAP-076", "CAP-190", "CAP-200", "CAP-260"]
+invariants = ["AD-10", "AD-17", "AD-19", "AD-21", "DEC-SEC-01", "R-CORE-11", "R-CORE-12"]
+risk = "medium"
+references = ["spine — docs/architecture/ARCHITECTURE-SPINE.md", "capabilities — docs/product/capabilities-index.md (CAP-075, CAP-076, CAP-190, CAP-200, CAP-260)", "story — docs/implementation-artifacts/bmad/backlog/story-11-gemini-chat-optimization-and-sovereignty.md", "plan — docs/implementation-artifacts/bmad/backlog/story-11-gemini-chat-optimization-and-sovereignty-plan.md"]
+notes = ["Create §1-§2 TLR before any code edit per R-CORE-11; extract _llm_gemini_helpers.py so llm_gemini_dialect.py stays <= 400 L; resolves deferred-work.md item on max_output_tokens forwarding."]
+refine = false
+plan_checkpoint = true

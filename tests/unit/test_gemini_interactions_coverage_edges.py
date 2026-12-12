@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
 from typing import Any
 
 import pytest
@@ -13,6 +14,7 @@ from orcia_core.orchestration.ai_models_urls import (
     is_gemini_interactions_url,
 )
 from orcia_core.orchestration.llm_gemini_interactions import (
+    build_gemini_interactions_probe_body,
     build_gemini_interactions_request_body,
     extract_gemini_interactions_stream_deltas,
     parse_gemini_interactions_response,
@@ -24,6 +26,7 @@ from orcia_core.orchestration.llm_provider_parsing import (
     make_thinking_evt,
     parse_non_stream_outcome,
 )
+from orcia_core.orchestration.llm_streaming_httpx import HttpxMultiProviderLlmStreamingAdapter
 from orcia_core.orchestration.llm_usage_telemetry import (
     extract_usage_tokens_from_payload,
     persist_assistant_turn_ledger_entry,
@@ -58,9 +61,36 @@ def test_interactions_dialect_and_url_helpers_branches() -> None:
         use_agent_field=True,
     )
     assert multi["agent"] == "deep-research-pro"
+    assert multi["store"] is False
     assert multi["system_instruction"] == "Be concise"
     assert len(multi["input"]) == 2 and multi["input"][0]["role"] == "user"
     assert multi["tools"][0]["function_declarations"][0]["name"] == "search"
+
+    probe_model = build_gemini_interactions_probe_body("models/gemini-3-flash")
+    probe_agent = build_gemini_interactions_probe_body("deep-agent", use_agent_field=True)
+    assert probe_model == {"model": "gemini-3-flash", "input": "ping", "store": False}
+    assert probe_agent == {"agent": "deep-agent", "input": "ping", "store": False}
+    assert build_gemini_interactions_request_body(
+        "m1",
+        [{"role": "user", "content": "hi"}],
+        tools=[
+            {
+                "function": {
+                    "name": "t1",
+                    "parameters": {
+                        "$schema": "https://json-schema.org/draft/2020-12/schema",
+                        "type": "object",
+                        "additionalProperties": False,
+                        "properties": {"default": {"type": "string", "default": "x"}},
+                    },
+                }
+            }
+        ],
+    )["tools"][0]["function_declarations"][0]["parameters"] == {
+        "type": "object",
+        "properties": {"default": {"type": "string"}},
+    }
+    assert build_gemini_interactions_request_body("m1", [])["store"] is False
 
     assert build_gemini_interactions_request_body("m1", [])["input"] == "Hello"
 
@@ -237,8 +267,42 @@ async def test_telemetry_provider_parsing_and_ports_branches() -> None:
         async def complete_chat(self, request: LlmStreamRequest) -> None:
             return None
 
-        async def stream_chat_sse(self, request: LlmStreamRequest):
+        async def stream_chat_sse(self, request: LlmStreamRequest) -> AsyncIterator[LlmStreamDelta]:
             yield LlmStreamDelta(event="token_delta", delta="hi", accumulated_text="hi")
 
     req = LlmStreamRequest(endpoint=ep_az, messages=[{"role": "user", "content": "hi"}])
     assert len([e async for e in iter_typed_stream_events(_SseOnlyPort(), req)]) == 1
+
+
+@pytest.mark.asyncio
+async def test_interactions_fallback_enforces_store_false_over_httpx_mock_transport() -> None:
+    """AC-02: Every /v1beta/interactions wire request carries `store: False`."""
+    import json
+
+    import httpx
+
+    seen_bodies: list[dict[str, Any]] = []
+
+    def _handler(request: httpx.Request) -> httpx.Response:
+        body = json.loads(request.content.decode("utf-8"))
+        seen_bodies.append(body)
+        if ":generateContent" in str(request.url):
+            return httpx.Response(400, text="Use Interactions API")
+        return httpx.Response(200, json={"outputs": [{"type": "text", "text": "Stateless ok"}]})
+
+    ep = LlmEndpointConfig(
+        provider="google",
+        model_name="gemini-3-pro",
+        endpoint_uri="https://generativelanguage.googleapis.com/v1beta",
+        auth_mode="api_key",
+        api_key="AIza-test-key",  # pragma: allowlist secret
+        protocol_mode="gemini_native",
+    )
+    async with httpx.AsyncClient(transport=httpx.MockTransport(_handler)) as client:
+        adapter = HttpxMultiProviderLlmStreamingAdapter(http_client=client, max_stream_retries=0)
+        outcome = await adapter.complete_chat(
+            LlmStreamRequest(endpoint=ep, messages=[{"role": "user", "content": "hi"}])
+        )
+    assert outcome is not None and outcome.content == "Stateless ok"
+    assert len(seen_bodies) == 2
+    assert seen_bodies[1]["store"] is False

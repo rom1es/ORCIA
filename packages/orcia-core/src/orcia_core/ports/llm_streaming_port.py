@@ -2,151 +2,48 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncIterator, Sequence
-from dataclasses import dataclass, field
-from typing import Any, Literal, Protocol, runtime_checkable
+from collections.abc import AsyncIterator
+from typing import Protocol, runtime_checkable
 
-LlmStreamEventType = Literal[
-    "thinking_delta",
-    "token_delta",
-    "tool_call_delta",
-    "usage",
-    "turn_completed",
-    "stream_error",
-]
-
-
-@dataclass(frozen=True, slots=True)
-class LlmEndpointConfig:
-    """Resolved provider endpoint configuration for a streaming or chat turn."""
-
-    provider: str
-    model_name: str
-    endpoint_uri: str
-    auth_mode: str
-    tier: str = "medium"
-    api_key: str | None = None
-    protocol_mode: str = ""
-    max_tokens_budget: int = 8192
-    supports_tools: bool = False
-    fallback_model_name: str | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class LlmStreamRequest:
-    """Provider-agnostic chat/streaming request passed to `LlmStreamingPort`."""
-
-    endpoint: LlmEndpointConfig
-    messages: Sequence[dict[str, Any]]
-    tools: Sequence[dict[str, Any]] = ()
-    tool_choice: str | dict[str, Any] | None = None
-    stream: bool = True
-    include_thoughts: bool = True
-    inter_chunk_timeout_s: float | None = None
-
-
-@dataclass(frozen=True, slots=True)
-class ContentDelta:
-    """Typed incremental content token delta."""
-
-    delta: str
-    accumulated_text: str = ""
-
-
-@dataclass(frozen=True, slots=True)
-class ReasoningDelta:
-    """Typed incremental reasoning/thinking delta."""
-
-    delta: str
-    thinking_text: str = ""
-    elapsed_ms: float = 0.0
-    step_code: str = "NODE_5_SINGLE_STREAM_LLM"
-
-
-@dataclass(frozen=True, slots=True)
-class ToolCallDelta:
-    """Typed incremental native tool call delta fragment."""
-
-    index: int = 0
-    tool_call_id: str = ""
-    name: str = ""
-    arguments_delta: str = ""
-
-
-@dataclass(frozen=True, slots=True)
-class Usage:
-    """Typed token usage event emitted by provider or estimator."""
-
-    input_tokens: int = 0
-    output_tokens: int = 0
-    usage_source: str = "estimated"
-
-
-@dataclass(frozen=True, slots=True)
-class Finish:
-    """Typed terminal completion event carrying reassembled tool calls and finish reason."""
-
-    finish_reason: str = "stop"
-    accumulated_text: str = ""
-    thinking_text: str = ""
-    tool_calls: tuple[dict[str, Any], ...] = field(default_factory=tuple)
-    latency_ms: float = 0.0
-    input_tokens: int = 0
-    output_tokens: int = 0
-    usage_source: str = "estimated"
-
-
-@dataclass(frozen=True, slots=True)
-class StreamErrorEvent:
-    """Typed terminal stream error event."""
-
-    error_message: str
-    error_code: str = "ERR_INTERNAL_SERVER_ERROR"
-    http_status: int = 502
-
-
-LlmTypedStreamEvent = (
-    ContentDelta | ReasoningDelta | ToolCallDelta | Usage | Finish | StreamErrorEvent
+from orcia_core.ports._llm_streaming_models import (
+    ContentDelta as ContentDelta,
 )
-
-
-@dataclass(frozen=True, slots=True)
-class LlmStreamDelta:
-    """Normalized SSE delta emitted by `LlmStreamingPort.stream_chat_sse`."""
-
-    event: LlmStreamEventType
-    delta: str = ""
-    accumulated_text: str = ""
-    thinking_text: str = ""
-    elapsed_ms: float = 0.0
-    latency_ms: float = 0.0
-    input_tokens: int = 0
-    output_tokens: int = 0
-    usage_source: str = "estimated"
-    error_message: str = ""
-    error_code: str = ""
-    http_status: int = 0
-    step_code: str = "NODE_5_SINGLE_STREAM_LLM"
-    tool_call_index: int = 0
-    tool_call_id: str = ""
-    tool_name: str = ""
-    arguments_delta: str = ""
-    tool_calls: tuple[dict[str, Any], ...] = field(default_factory=tuple)
-    finish_reason: str = ""
-
-
-@dataclass(frozen=True, slots=True)
-class LlmChatTurnOutcome:
-    """Normalized non-streaming chat completion outcome."""
-
-    content: str
-    thinking_text: str
-    latency_ms: float
-    tool_calls: tuple[dict[str, Any], ...] = field(default_factory=tuple)
-    input_tokens: int = 0
-    output_tokens: int = 0
-    usage_source: str = "estimated"
-    finish_reason: str = "stop"
+from orcia_core.ports._llm_streaming_models import (
+    Finish as Finish,
+)
+from orcia_core.ports._llm_streaming_models import (
+    LlmChatTurnOutcome as LlmChatTurnOutcome,
+)
+from orcia_core.ports._llm_streaming_models import (
+    LlmEndpointConfig as LlmEndpointConfig,
+)
+from orcia_core.ports._llm_streaming_models import (
+    LlmStreamDelta as LlmStreamDelta,
+)
+from orcia_core.ports._llm_streaming_models import (
+    LlmStreamEventType as LlmStreamEventType,
+)
+from orcia_core.ports._llm_streaming_models import (
+    LlmStreamRequest as LlmStreamRequest,
+)
+from orcia_core.ports._llm_streaming_models import (
+    LlmTypedStreamEvent as LlmTypedStreamEvent,
+)
+from orcia_core.ports._llm_streaming_models import (
+    ReasoningDelta as ReasoningDelta,
+)
+from orcia_core.ports._llm_streaming_models import (
+    ReasoningEffort as ReasoningEffort,
+)
+from orcia_core.ports._llm_streaming_models import (
+    StreamErrorEvent as StreamErrorEvent,
+)
+from orcia_core.ports._llm_streaming_models import (
+    ToolCallDelta as ToolCallDelta,
+)
+from orcia_core.ports._llm_streaming_models import (
+    Usage as Usage,
+)
 
 
 def delta_to_typed_event(delta: LlmStreamDelta) -> LlmTypedStreamEvent:
@@ -172,6 +69,8 @@ def delta_to_typed_event(delta: LlmStreamDelta) -> LlmTypedStreamEvent:
             input_tokens=delta.input_tokens,
             output_tokens=delta.output_tokens,
             usage_source=delta.usage_source,
+            cached_input_tokens=delta.cached_input_tokens,
+            reasoning_tokens=delta.reasoning_tokens,
         )
     if delta.event == "stream_error":
         return StreamErrorEvent(
@@ -188,6 +87,8 @@ def delta_to_typed_event(delta: LlmStreamDelta) -> LlmTypedStreamEvent:
         input_tokens=delta.input_tokens,
         output_tokens=delta.output_tokens,
         usage_source=delta.usage_source,
+        cached_input_tokens=delta.cached_input_tokens,
+        reasoning_tokens=delta.reasoning_tokens,
     )
 
 
@@ -221,6 +122,8 @@ def typed_event_to_delta(event: LlmTypedStreamEvent) -> LlmStreamDelta:
             input_tokens=event.input_tokens,
             output_tokens=event.output_tokens,
             usage_source=event.usage_source,
+            cached_input_tokens=event.cached_input_tokens,
+            reasoning_tokens=event.reasoning_tokens,
         )
     if isinstance(event, StreamErrorEvent):
         return LlmStreamDelta(
@@ -239,6 +142,8 @@ def typed_event_to_delta(event: LlmTypedStreamEvent) -> LlmStreamDelta:
         usage_source=event.usage_source,
         tool_calls=event.tool_calls,
         finish_reason=event.finish_reason,
+        cached_input_tokens=event.cached_input_tokens,
+        reasoning_tokens=event.reasoning_tokens,
     )
 
 
@@ -280,6 +185,7 @@ __all__ = [
     "LlmStreamingPort",
     "LlmTypedStreamEvent",
     "ReasoningDelta",
+    "ReasoningEffort",
     "StreamErrorEvent",
     "ToolCallDelta",
     "Usage",

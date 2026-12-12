@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 64,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 335,
+    "techLeadReportsCount": 336,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -584,6 +584,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-12-story-7-gemini-v1-endpoint-tech-lead-report.md",
       "domain": "AI Models Hub — Gemini /v1 Endpoint Support (bugfix)",
       "summary": "Support Gemini /v1 endpoint across model discovery, 1024-dim embeddings, connection probes, and AI Models Hub Mode B toggle state without /v1/v1beta duplication."
+    },
+    {
+      "date": "2026-12-12",
+      "phaseOrStory": "11",
+      "reportFile": "2026-12-12-story-11-gemini-chat-optimization-and-sovereignty-tech-lead-report.md",
+      "domain": "Orchestration & Gemini Conversational Optimization (feature)",
+      "summary": "Deliver P0 and P1 Google Gemini conversational optimizations: (1) P0 thoughtSignature capture/replay via opaque provider_metadata across streaming and non-streaming Gemini tool loops; (2) P0 store=Fa…"
     },
     {
       "date": "2026-12-12",

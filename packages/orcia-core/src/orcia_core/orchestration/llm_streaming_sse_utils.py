@@ -24,10 +24,22 @@ def resolve_stream_retry_base_delay_s() -> float:
         return 0.25
 
 
-def resolve_inter_chunk_timeout_s(explicit: float | None = None) -> float:
-    """Resolve inter-chunk idle timeout from request/adapter or env (default 30s)."""
+def resolve_inter_chunk_timeout_s(
+    explicit: float | None = None,
+    *,
+    reasoning_effort: str | None = None,
+) -> float:
+    """Resolve inter-chunk idle timeout from request/adapter, effort, or env."""
     if explicit is not None and explicit > 0:
         return float(explicit)
+    if (reasoning_effort or "").strip().lower() == "deep":
+        try:
+            return max(
+                0.02,
+                float(os.environ.get("ORCIA_LLM_STREAM_DEEP_IDLE_TIMEOUT_S", "120.0").strip()),
+            )
+        except ValueError:
+            return 120.0
     try:
         return max(0.02, float(os.environ.get("ORCIA_LLM_STREAM_IDLE_TIMEOUT_S", "30.0").strip()))
     except ValueError:
@@ -107,14 +119,16 @@ def delta_to_sse_dict(delta: LlmStreamDelta) -> dict[str, Any]:
             },
         }
     if delta.event == "usage":
-        return {
-            "event": "usage",
-            "data": {
-                "input_tokens": delta.input_tokens,
-                "output_tokens": delta.output_tokens,
-                "usage_source": delta.usage_source,
-            },
+        usage_data: dict[str, Any] = {
+            "input_tokens": delta.input_tokens,
+            "output_tokens": delta.output_tokens,
+            "usage_source": delta.usage_source,
         }
+        if delta.cached_input_tokens is not None:
+            usage_data["cached_input_tokens"] = delta.cached_input_tokens
+        if delta.reasoning_tokens is not None:
+            usage_data["reasoning_tokens"] = delta.reasoning_tokens
+        return {"event": "usage", "data": usage_data}
     if delta.event == "stream_error":
         payload: dict[str, Any] = {"message": delta.error_message}
         if delta.error_code:
@@ -132,6 +146,10 @@ def delta_to_sse_dict(delta: LlmStreamDelta) -> dict[str, Any]:
     }
     if delta.finish_reason:
         completed_data["finish_reason"] = delta.finish_reason
+    if delta.cached_input_tokens is not None:
+        completed_data["cached_input_tokens"] = delta.cached_input_tokens
+    if delta.reasoning_tokens is not None:
+        completed_data["reasoning_tokens"] = delta.reasoning_tokens
     if delta.tool_calls:
         completed_data["tool_calls"] = list(delta.tool_calls)
     return {"event": "turn_completed", "data": completed_data}

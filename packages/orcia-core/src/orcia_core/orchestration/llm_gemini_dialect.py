@@ -3,10 +3,18 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
 from typing import Any
 from urllib.parse import urlparse
 
+from orcia_core.orchestration._llm_gemini_helpers import (
+    build_gemini_function_declarations,
+    build_gemini_generation_config,
+    build_gemini_tool_config,
+    extract_thought_signature_from_tool_call,
+)
 from orcia_core.orchestration.llm_tool_dialects import parse_json_arguments
+from orcia_core.ports.llm_streaming_port import ReasoningEffort
 
 _THINK_TAG_RE = re.compile(r"<think>(.*?)</think>", re.DOTALL | re.IGNORECASE)
 _UNCLOSED_THINK_RE = re.compile(r"<think>(.*)$", re.DOTALL | re.IGNORECASE)
@@ -77,6 +85,13 @@ def build_gemini_native_request_body(
     *,
     include_thoughts: bool = True,
     tools: list[dict[str, Any]] | None = None,
+    model_name: str = "",
+    reasoning_effort: ReasoningEffort | None = None,
+    tool_choice: str | dict[str, Any] | None = None,
+    temperature: float | None = None,
+    top_p: float | None = None,
+    max_output_tokens: int | None = None,
+    stop_sequences: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Build Google Gemini Native `:generateContent` JSON body with `thinkingConfig`."""
     sys_blocks = [
@@ -106,20 +121,24 @@ def build_gemini_native_request_body(
                 if tc_id and tc_name:
                     tool_names_by_id[tc_id] = tc_name
                 raw_args = tc["arguments"] if "arguments" in tc else fn_obj.get("arguments")
-                parts.append(
-                    {"functionCall": {"name": tc_name, "args": parse_json_arguments(raw_args)}}
-                )
+                fc_part: dict[str, Any] = {
+                    "functionCall": {"name": tc_name, "args": parse_json_arguments(raw_args)}
+                }
+                if (sig := extract_thought_signature_from_tool_call(tc)) is not None:
+                    fc_part["thoughtSignature"] = sig
+                parts.append(fc_part)
             contents.append({"role": "model", "parts": parts})
             continue
         if role == "tool":
             tc_id = str(m.get("tool_call_id") or "")
             fn_name = str(m.get("name") or tool_names_by_id.get(tc_id) or "tool")
-            fr_part = {
-                "functionResponse": {
-                    "name": fn_name,
-                    "response": {"content": str(m.get("content") or "")},
-                }
+            fr_body: dict[str, Any] = {
+                "name": fn_name,
+                "response": {"content": str(m.get("content") or "")},
             }
+            if tc_id:
+                fr_body["id"] = tc_id
+            fr_part = {"functionResponse": fr_body}
             if (
                 contents
                 and contents[-1].get("role") == "user"
@@ -142,20 +161,23 @@ def build_gemini_native_request_body(
     }
     if sys_blocks:
         body["systemInstruction"] = {"parts": [{"text": "\n\n".join(sys_blocks)}]}
-    if include_thoughts:
-        body["generationConfig"] = {"thinkingConfig": {"includeThoughts": True}}
+    gen_cfg = build_gemini_generation_config(
+        model_name=model_name,
+        include_thoughts=include_thoughts,
+        reasoning_effort=reasoning_effort,
+        temperature=temperature,
+        top_p=top_p,
+        max_output_tokens=max_output_tokens,
+        stop_sequences=stop_sequences,
+    )
+    if gen_cfg is not None:
+        body["generationConfig"] = gen_cfg
     if tools:
-        decls = [
-            {
-                "name": str(t.get("function", {}).get("name") or "tool"),
-                "description": str(t.get("function", {}).get("description") or ""),
-                "parameters": t.get("function", {}).get("parameters") or {"type": "object"},
-            }
-            for t in tools
-            if isinstance(t, dict)
-        ]
+        decls = build_gemini_function_declarations(tools)
         if decls:
             body["tools"] = [{"functionDeclarations": decls}]
+            if (tool_cfg := build_gemini_tool_config(tool_choice)) is not None:
+                body["toolConfig"] = tool_cfg
     return body
 
 
@@ -179,13 +201,15 @@ def parse_gemini_native_response(
             content_parts.append(txt)
         if isinstance(part.get("functionCall"), dict):
             fc = part["functionCall"]
-            tool_calls.append(
-                {
-                    "id": str(fc.get("id") or f"gemini_call_{idx + 1}"),
-                    "name": str(fc.get("name") or ""),
-                    "arguments": fc.get("args") if isinstance(fc.get("args"), dict) else {},
-                }
-            )
+            tc_entry: dict[str, Any] = {
+                "id": str(fc.get("id") or f"gemini_call_{idx + 1}"),
+                "name": str(fc.get("name") or ""),
+                "arguments": fc.get("args") if isinstance(fc.get("args"), dict) else {},
+            }
+            raw_sig = part.get("thoughtSignature") or part.get("thought_signature")
+            if isinstance(raw_sig, str) and raw_sig.strip():
+                tc_entry["provider_metadata"] = {"thought_signature": raw_sig}
+            tool_calls.append(tc_entry)
     explicit_thinking = "\n\n".join(t.strip() for t in thinking_parts if t.strip())
     clean, think = separate_think_tags("".join(content_parts), explicit_thinking)
     return clean, think, tuple(tool_calls)
@@ -214,18 +238,32 @@ def build_anthropic_native_request_body(
     stream: bool,
     tools: list[dict[str, Any]] | None = None,
     tool_choice: str | dict[str, Any] | None = None,
+    temperature: float | None = None,
+    top_p: float | None = None,
+    max_output_tokens: int | None = None,
+    stop_sequences: Sequence[str] = (),
 ) -> dict[str, Any]:
     """Build Anthropic `/v1/messages` JSON request body."""
     from orcia_core.orchestration.llm_tool_dialects import format_messages_for_dialect
 
     sys_blocks = [str(m.get("content") or "") for m in messages if m.get("role") == "system"]
     conv_msgs = format_messages_for_dialect(messages, dialect="anthropic_messages")
+    max_tok = (
+        int(max_output_tokens) if max_output_tokens is not None and max_output_tokens > 0 else 4096
+    )
     body: dict[str, Any] = {
         "model": model_name,
-        "max_tokens": 4096,
+        "max_tokens": max_tok,
         "messages": conv_msgs or [{"role": "user", "content": "Hello"}],
         "stream": stream,
     }
+    if temperature is not None:
+        body["temperature"] = float(temperature)
+    if top_p is not None:
+        body["top_p"] = float(top_p)
+    stops = [s for s in stop_sequences if s]
+    if stops:
+        body["stop_sequences"] = stops
     if sys_blocks:
         body["system"] = "\n\n".join(sys_blocks)
     if tools:
