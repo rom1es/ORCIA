@@ -291,4 +291,49 @@ describe("Story 17.5 — AI Models Hub UI Lifecycle, Modals & F5 Survival", () =
     const testBtn = screen.getByTestId("test-ai-model-btn-01932900-0001-7000-8000-000000000001");
     expect(testBtn.hasAttribute("disabled")).toBe(true);
   });
+
+  it("marks Mode B pressed for Gemini /v1 and /v1beta URLs and Mode A pressed for /openai URLs", () => {
+    render(
+      <I18nProvider initialLocale="fr">
+        <AiModelConfigModal
+          open={true}
+          onOpenChange={() => undefined}
+          mode="create"
+          initialMapping={null}
+          labels={AI_MODELS_HUB_FR}
+          tierLabels={sampleTierLabels}
+          isFr={true}
+          onSubmitCreate={vi.fn().mockResolvedValue(true)}
+          onSubmitPatch={vi.fn().mockResolvedValue(true)}
+        />
+      </I18nProvider>,
+    );
+
+    fireEvent.click(screen.getByTestId("llm-provider-preset-google"));
+
+    const endpointInput = screen.getByTestId("ai-model-endpoint-uri-input") as HTMLInputElement;
+    const modeBBtn = screen.getByTestId("google-gemini-mode-native-btn");
+    const modeABtn = screen.getByTestId("google-gemini-mode-openai-btn");
+
+    expect(modeBBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(modeABtn.getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.change(endpointInput, {
+      target: { value: "https://generativelanguage.googleapis.com/v1" },
+    });
+    expect(modeBBtn.getAttribute("aria-pressed")).toBe("true");
+    expect(modeABtn.getAttribute("aria-pressed")).toBe("false");
+
+    fireEvent.change(endpointInput, {
+      target: { value: "https://generativelanguage.googleapis.com/v1/openai" },
+    });
+    expect(modeBBtn.getAttribute("aria-pressed")).toBe("false");
+    expect(modeABtn.getAttribute("aria-pressed")).toBe("true");
+
+    fireEvent.change(endpointInput, {
+      target: { value: "https://generativelanguage.googleapis.com/v1beta/openai" },
+    });
+    expect(modeBBtn.getAttribute("aria-pressed")).toBe("false");
+    expect(modeABtn.getAttribute("aria-pressed")).toBe("true");
+  });
 });

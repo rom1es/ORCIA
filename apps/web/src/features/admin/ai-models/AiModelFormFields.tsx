@@ -11,6 +11,7 @@ import {
   AI_PROVIDER_PRESETS,
   GOOGLE_GEMINI_NATIVE_ENDPOINT,
   GOOGLE_GEMINI_OPENAI_ENDPOINT,
+  detectGoogleGeminiProtocolMode,
 } from "../../../routes/settingsAiModelsPresets";
 import {
   AiModelAuthAndEndpointFields,
@@ -100,6 +101,10 @@ export function AiModelFormFields({
     auto: tierLabels.autoBadge,
   };
 
+  const geminiProtocolMode = isGemini
+    ? detectGoogleGeminiProtocolMode(endpointUri)
+    : null;
+
   return (
     <>
       {mode === "create" && (
@@ -157,7 +162,7 @@ export function AiModelFormFields({
           <button
             type="button"
             data-testid="google-gemini-mode-native-btn"
-            aria-pressed={endpointUri === GOOGLE_GEMINI_NATIVE_ENDPOINT}
+            aria-pressed={geminiProtocolMode === "native"}
             onClick={() => setEndpointUri(GOOGLE_GEMINI_NATIVE_ENDPOINT)}
             className="orcia-ds-btn orcia-ds-btn-secondary"
           >
@@ -166,7 +171,7 @@ export function AiModelFormFields({
           <button
             type="button"
             data-testid="google-gemini-mode-openai-btn"
-            aria-pressed={endpointUri === GOOGLE_GEMINI_OPENAI_ENDPOINT}
+            aria-pressed={geminiProtocolMode === "openai"}
             onClick={() => setEndpointUri(GOOGLE_GEMINI_OPENAI_ENDPOINT)}
             className="orcia-ds-btn orcia-ds-btn-secondary"
           >

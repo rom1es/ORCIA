@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import math
 import socket
 from typing import Any
@@ -136,13 +137,47 @@ async def test_httpx_openai_compatible_embedding_ollama_embed_endpoint() -> None
 
 
 @pytest.mark.asyncio
-async def test_httpx_gemini_native_embedding_adapter_success() -> None:
+@pytest.mark.parametrize(
+    ("endpoint_uri", "model_name", "expected_path"),
+    [
+        (
+            "https://generativelanguage.googleapis.com",
+            "text-embedding-004",
+            "/v1beta/models/text-embedding-004:batchEmbedContents",
+        ),
+        (
+            "https://generativelanguage.googleapis.com/v1beta",
+            "text-embedding-004",
+            "/v1beta/models/text-embedding-004:batchEmbedContents",
+        ),
+        (
+            "https://generativelanguage.googleapis.com/v1",
+            "gemini-embedding-001",
+            "/v1/models/gemini-embedding-001:batchEmbedContents",
+        ),
+        (
+            "https://generativelanguage.googleapis.com/v1/models",
+            "gemini-embedding-001",
+            "/v1/models/gemini-embedding-001:batchEmbedContents",
+        ),
+        (
+            "https://generativelanguage.googleapis.com/v1/models/gemini-embedding-001",
+            "models/gemini-embedding-001",
+            "/v1/models/gemini-embedding-001:batchEmbedContents",
+        ),
+    ],
+)
+async def test_httpx_gemini_native_embedding_adapter_success(
+    endpoint_uri: str, model_name: str, expected_path: str
+) -> None:
     """Verify gemini_native adapter calls :batchEmbedContents with outputDimensionality=1024."""
     test_key = "gemini-secret-canary"
 
     def mock_handler(request: httpx.Request) -> httpx.Response:
-        assert ":batchEmbedContents" in request.url.path
+        assert request.url.path == expected_path
         assert request.headers.get("x-goog-api-key") == test_key
+        body = json.loads(request.content.decode("utf-8"))
+        assert body["requests"][0]["outputDimensionality"] == 1024
         return httpx.Response(
             200,
             json={
@@ -157,8 +192,8 @@ async def test_httpx_gemini_native_embedding_adapter_success() -> None:
     async with httpx.AsyncClient(transport=transport) as client:
         adapter = HttpxGeminiNativeEmbeddingAdapter(
             http_client=client,
-            endpoint_uri="https://generativelanguage.googleapis.com",
-            model_name="text-embedding-004",
+            endpoint_uri=endpoint_uri,
+            model_name=model_name,
             api_key=test_key,
         )
         assert adapter.dimension == 1024
@@ -196,9 +231,9 @@ async def test_httpx_embedding_adapters_dimension_mismatch_and_http_errors() -> 
             model_name="model",
             api_key="bad-key",  # pragma: allowlist secret
         )
-        with pytest.raises(EmbeddingGenerationFailedError) as exc_info:
+        with pytest.raises(EmbeddingGenerationFailedError) as exc_info_401:
             await adapter.embed_texts(["test"])
-        assert exc_info.value.http_status == 502
+        assert exc_info_401.value.http_status == 502
 
 
 @pytest.mark.asyncio

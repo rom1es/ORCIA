@@ -22,7 +22,10 @@ from orcia_core.orchestration.ai_models_errors import (
     ModelDiscoveryNetworkError,
 )
 from orcia_core.orchestration.ai_models_pinned_http import prepare_pinned_http_request
-from orcia_core.orchestration.ai_models_urls import is_gemini_interactions_only_model
+from orcia_core.orchestration.ai_models_urls import (
+    build_gemini_native_models_url,
+    is_gemini_interactions_only_model,
+)
 
 logger = get_logger(__name__)
 
@@ -36,7 +39,7 @@ async def discover_gemini_native(
     instance: str,
 ) -> list[DiscoveredModel]:
     """Discover Gemini Native models with pagination."""
-    models_url = f"{base_url}/models" if "/v1beta" in base_url else f"{base_url}/v1beta/models"
+    models_url = build_gemini_native_models_url(base_url)
     headers: dict[str, str] = {"Accept": "application/json"}
     if api_key:
         headers["x-goog-api-key"] = api_key

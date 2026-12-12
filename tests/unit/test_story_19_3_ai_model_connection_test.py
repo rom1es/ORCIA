@@ -135,7 +135,24 @@ async def test_chat_connection_anthropic_messages_success() -> None:
 
 
 @pytest.mark.asyncio
-async def test_chat_connection_gemini_native_success() -> None:
+@pytest.mark.parametrize(
+    ("endpoint_uri", "expected_path"),
+    [
+        (
+            "https://generativelanguage.googleapis.com",
+            "/v1beta/models/gemini-2.5-flash:generateContent",
+        ),
+        (
+            "https://generativelanguage.googleapis.com/v1beta",
+            "/v1beta/models/gemini-2.5-flash:generateContent",
+        ),
+        (
+            "https://generativelanguage.googleapis.com/v1",
+            "/v1/models/gemini-2.5-flash:generateContent",
+        ),
+    ],
+)
+async def test_chat_connection_gemini_native_success(endpoint_uri: str, expected_path: str) -> None:
     captured_requests: list[httpx.Request] = []
 
     def handler(request: httpx.Request) -> httpx.Response:
@@ -158,7 +175,7 @@ async def test_chat_connection_gemini_native_success() -> None:
     async with httpx.AsyncClient(transport=transport) as client:
         result = await test_ai_model_endpoint_connection(
             http_client=client,
-            endpoint_uri="https://generativelanguage.googleapis.com/v1beta",
+            endpoint_uri=endpoint_uri,
             protocol_mode="gemini_native",
             model_name="gemini-2.5-flash",
             usage="chat",
@@ -170,7 +187,7 @@ async def test_chat_connection_gemini_native_success() -> None:
     assert result.latency_ms >= 0
     assert len(captured_requests) == 1
     req = captured_requests[0]
-    assert ":generateContent" in str(req.url)
+    assert req.url.path == expected_path
     assert req.headers["x-goog-api-key"] == "AIzaSy-test-key"
 
 
@@ -415,9 +432,33 @@ async def test_embedding_connection_dimension_mismatch_rejection() -> None:
 
 
 @pytest.mark.asyncio
-async def test_embedding_connection_gemini_native_success() -> None:
+@pytest.mark.parametrize(
+    ("endpoint_uri", "model_name", "expected_path"),
+    [
+        (
+            "https://generativelanguage.googleapis.com",
+            "text-embedding-004",
+            "/v1beta/models/text-embedding-004:batchEmbedContents",
+        ),
+        (
+            "https://generativelanguage.googleapis.com/v1beta",
+            "text-embedding-004",
+            "/v1beta/models/text-embedding-004:batchEmbedContents",
+        ),
+        (
+            "https://generativelanguage.googleapis.com/v1",
+            "gemini-embedding-001",
+            "/v1/models/gemini-embedding-001:batchEmbedContents",
+        ),
+    ],
+)
+async def test_embedding_connection_gemini_native_success(
+    endpoint_uri: str, model_name: str, expected_path: str
+) -> None:
     def handler(request: httpx.Request) -> httpx.Response:
-        assert ":batchEmbedContents" in str(request.url)
+        assert request.url.path == expected_path
+        body = json.loads(request.content.decode("utf-8"))
+        assert body["requests"][0]["outputDimensionality"] == 1024
         return httpx.Response(
             200,
             json={"embeddings": [{"values": [0.001] * 1024}]},
@@ -427,9 +468,9 @@ async def test_embedding_connection_gemini_native_success() -> None:
     async with httpx.AsyncClient(transport=transport) as client:
         result = await test_ai_model_endpoint_connection(
             http_client=client,
-            endpoint_uri="https://generativelanguage.googleapis.com",
+            endpoint_uri=endpoint_uri,
             protocol_mode="gemini_native",
-            model_name="text-embedding-004",
+            model_name=model_name,
             usage="embedding",
             api_key="gemini-key",  # pragma: allowlist secret
             provider_slug="google",

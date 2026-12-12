@@ -204,12 +204,19 @@ class HttpxGeminiNativeEmbeddingAdapter(EmbeddingPort):
             if self._model_name.startswith("models/")
             else f"models/{self._model_name}"
         )
+        model_id = model_path.removeprefix("models/")
         if ":batchEmbedContents" in self._raw_endpoint:
             return self._raw_endpoint, model_path
-        if "/v1beta" in self._raw_endpoint:
-            base = self._raw_endpoint
-        else:
-            base = f"{self._raw_endpoint}/v1beta"
+        parsed = urlparse(self._raw_endpoint)
+        base = (
+            f"{self._raw_endpoint}/v1beta"
+            if (not parsed.path or parsed.path == "/")
+            else self._raw_endpoint
+        )
+        if base.endswith(f"/models/{model_id}"):
+            return f"{base}:batchEmbedContents", model_path
+        if base.endswith("/models"):
+            return f"{base}/{model_id}:batchEmbedContents", model_path
         return f"{base}/{model_path}:batchEmbedContents", model_path
 
     async def _embed_batch(self, batch: list[str]) -> list[list[float]]:
