@@ -1,3 +1,3 @@
-# Hunter : Contradicteur d'Architecture & Sécurité
+# Hunter: Architecture & Security Challenger
 
-Évalue les scénarios d'architecture proposés, détecte les angles morts de sécurité/résilience et vérifie la fidélité au socle.
+Evaluates proposed architecture scenarios, identifies security and resilience blind spots, and verifies alignment with the architecture baseline.

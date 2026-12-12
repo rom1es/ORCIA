@@ -1,6 +1,6 @@
 ---
-name: Qualification du besoin
-description: Analyse la demande brute, confronte au socle Confluence et génère un questionnaire de clarification borné.
+name: Need Qualification
+description: Analyzes the raw request, cross-checks it against the Confluence knowledge base, and generates a bounded clarification questionnaire.
 x-orcia:
   command_handle: /qualification-besoin
   input_parameters:
@@ -11,6 +11,6 @@ x-orcia:
   human_authored_required: false
   status: active
 ---
-# Skill : Qualification du besoin & Questionnaire ciblé
+# Skill: Need Qualification & Targeted Questionnaire
 
-Analyse la demande brute, confronte au socle Confluence et génère un questionnaire de clarification borné (3 à 7 questions).
+Analyzes the raw request, cross-checks it against the Confluence knowledge base, and generates a bounded clarification questionnaire (3 to 7 questions).
