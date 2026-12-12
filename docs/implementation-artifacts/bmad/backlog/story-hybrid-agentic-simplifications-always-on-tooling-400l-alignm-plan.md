@@ -3,7 +3,7 @@ title: 'Story 10: Hybrid Agentic Simplifications, Always-On Tooling & 400L Align
 type: chore
 ticket: '10'
 created: '2026-12-12'
-status: built
+status: done
 baseline_revision: '838b7010b9dd9175f1b551e5518e5ce6d159f146' # pragma: allowlist secret
 route: full
 route_source: pinned
