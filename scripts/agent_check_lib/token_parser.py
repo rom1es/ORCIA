@@ -6,7 +6,6 @@ import ast
 import json
 import re
 from collections import defaultdict
-from collections.abc import Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -21,21 +20,26 @@ from scripts.agent_check_lib.token_kpi import (
 from scripts.agent_check_lib.token_kpi import (
     WRITE_TOOLS as WRITE_TOOLS,
 )
-from scripts.agent_check_lib.token_kpi import (
+from scripts.agent_check_lib.token_kpi import (  # noqa: E402
+    _conv_id_from_path as _conv_id_from_path,
+)
+from scripts.agent_check_lib.token_kpi import (  # noqa: E402
     coerce_line_int,
     extract_parent_from_text,
     extract_send_message_recipient,
     first_val,
     is_docs_path,
     is_test_path,
-    normalize_conv_ids,
     record_non_llm_kpi_signals,
     record_step_index_transition,
     unwrap_json_str,
 )
+from scripts.agent_check_lib.token_kpi import (  # noqa: E402
+    discover_transcript_files as discover_transcript_files,
+)
 
 TEST_CMD_RE = re.compile(
-    r"\b(?:agent_check\.py\s+(?:static|impact|full|all|fuzz|budget|gate|e2e-shards)|"
+    r"\b(?:agent_check\.py\s+(?:static|impact|full|all|fuzz|budget|gate|e2e-shards|fmt-check)|"
     r"pytest|vitest|ruff|mypy|lint-imports|playwright|turbo|"
     r"site:check|coverage|lint_spine\.py|lint_tests\.py|mutmut|"
     r"check_agent_rules\.py|lint_agent_governance\.py|check_implementation_docs\.py|"
@@ -101,43 +105,6 @@ class ConversationStats:
     model_fresh_input_tokens: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     model_cached_input_tokens: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     model_output_tokens: dict[str, int] = field(default_factory=lambda: defaultdict(int))
-
-
-def _conv_id_from_path(jsonl_path: Path) -> str:
-    if jsonl_path.stem.startswith("transcript"):
-        if (
-            jsonl_path.parent.name == "logs"
-            and len(jsonl_path.parents) >= 3
-            and jsonl_path.parents[1].name == ".system_generated"
-        ):
-            return jsonl_path.parents[2].name
-        return jsonl_path.parent.name
-    return jsonl_path.stem
-
-
-def _read_head_lines(path: Path, max_lines: int = 5) -> list[str]:
-    with path.open("r", encoding="utf-8", errors="replace") as fh:
-        return [line.rstrip("\r\n") for _, line in zip(range(max_lines), fh, strict=False)]
-
-
-def _extract_parent_from_head(path: Path) -> str | None:
-    own_id = _conv_id_from_path(path)
-    for line_idx, raw in enumerate(_read_head_lines(path, max_lines=3)):
-        if not raw.strip():
-            continue
-        try:
-            rec = json.loads(raw)
-        except json.JSONDecodeError:
-            continue
-        if (
-            isinstance(rec, dict)
-            and rec.get("type") == "SYSTEM_MESSAGE"
-            and rec.get("step_index", line_idx) == 0
-        ):
-            parent = extract_parent_from_text(str(rec.get("content") or ""), own_id)
-            if parent:
-                return parent
-    return None
 
 
 def extract_tokens(record: dict[str, Any]) -> tuple[int, int, int]:
@@ -329,64 +296,3 @@ def analyze_transcript(jsonl_path: Path) -> ConversationStats:
         stats.activity_turns[primary] += 1
         stats.activity_input_tokens[primary] += fresh + cached
     return stats
-
-
-def _canonical_transcripts(tdir: Path) -> list[Path]:
-    by_parent: dict[Path, dict[str, Path]] = defaultdict(dict)
-    for cand in sorted(tdir.rglob("*.jsonl")):
-        if "chunks" not in cand.parts:
-            by_parent[cand.parent][cand.name] = cand
-    selected: list[Path] = []
-    for parent in sorted(by_parent):
-        names = by_parent[parent]
-        pick = names.get("transcript_full.jsonl") or names.get("transcript.jsonl")
-        selected.extend([pick] if pick else names.values())
-    return selected
-
-
-def _matches(path: Path, *, story: str | None, convs: list[str]) -> bool:
-    posix = path.as_posix()
-    if convs and not any(c in posix for c in convs):
-        return False
-    if not story:
-        return True
-    low = story.lower()
-    norm_story = low.replace(".", "-")
-    posix_low = posix.lower()
-    if low in posix_low or norm_story in posix_low.replace(".", "-"):
-        return True
-    head_low = "\n".join(_read_head_lines(path, max_lines=50)).lower()
-    return low in head_low or norm_story in head_low.replace(".", "-")
-
-
-def discover_transcript_files(
-    tdir: Path,
-    *,
-    story: str | None = None,
-    convs: Sequence[str] | None = None,
-    include_subagents: bool = True,
-) -> list[Path]:
-    """Locate canonical transcript JSONLs, optionally expanding spawned subagent transcripts."""
-    if not tdir.is_dir():
-        return []
-    conv_filters = normalize_conv_ids(convs)
-    canonical = _canonical_transcripts(tdir)
-    matched = [p for p in canonical if _matches(p, story=story, convs=conv_filters)]
-    if not include_subagents or (not conv_filters and not story):
-        return matched
-
-    parent_map = {p: _extract_parent_from_head(p) for p in canonical}
-    known_ids = set(conv_filters) | {_conv_id_from_path(p) for p in matched}
-    matched_set = set(matched)
-    changed = True
-    while changed:
-        changed = False
-        for cand in canonical:
-            if cand in matched_set:
-                continue
-            parent_id = parent_map.get(cand)
-            if parent_id and any(k == parent_id or k in parent_id for k in known_ids):
-                matched_set.add(cand)
-                known_ids.add(_conv_id_from_path(cand))
-                changed = True
-    return [p for p in canonical if p in matched_set]

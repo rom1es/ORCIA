@@ -240,21 +240,28 @@ def test_token_report_sums_step_index_inversions_across_multiple_sessions(
     assert per_conv == {c1: 1, c2: 2}
 
 
-def test_token_report_empty_or_comma_only_conv_without_story_matches_zero(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+def test_token_report_empty_or_comma_only_conv_fails_closed_and_missing_conv_strict(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
     tdir = tmp_path / "brain"
     _write_jsonl(
         tdir / "conv-existing" / "transcript.jsonl",
         [_planner(fresh=500, cached=500, out=50)],
     )
-    assert report_main(["--transcripts-dir", str(tdir), "--conv", " , ", "--format", "json"]) == 0
+    assert report_main(["--transcripts-dir", str(tdir), "--conv", " , ", "--format", "json"]) == 2
+    assert "brain-wide --story sweeps are forbidden" in capsys.readouterr().err
+
+    assert (
+        report_main(["--transcripts-dir", str(tdir), "--conv", "missing-id", "--format", "json"])
+        == 0
+    )
     payload = json.loads(capsys.readouterr().out)
     assert payload["conversations_matched"] == 0
     assert payload["matched_conv_ids"] == []
 
     rc_strict = report_main(
-        ["--transcripts-dir", str(tdir), "--conv", " , ", "--strict", "--format", "markdown"]
+        ["--transcripts-dir", str(tdir), "--conv", "missing-id", "--strict", "--format", "markdown"]
     )
     assert rc_strict == 1
     assert "> WARNING: 0 transcript files matched" in capsys.readouterr().out

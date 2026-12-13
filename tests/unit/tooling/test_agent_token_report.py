@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import json
+import os
+import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
@@ -74,7 +76,21 @@ def test_token_report_handles_edge_records_and_secondary_activities(
     }
     lines = ["{not-json", '"scalar-line"', json.dumps(r1), json.dumps(r2)]
     conv_file.write_text("\n".join(lines) + "\n", encoding="utf-8")
-    assert report_main(["--transcripts-dir", str(tdir), "--story", "32-2", "--format", "json"]) == 0
+    assert (
+        report_main(
+            [
+                "--transcripts-dir",
+                str(tdir),
+                "--conv",
+                "story_edge",
+                "--story",
+                "32-2",
+                "--format",
+                "json",
+            ]
+        )
+        == 0
+    )
     data = json.loads(capsys.readouterr().out)
     assert data["conversations_matched"] == 1
     assert data["turns"] == 2
@@ -186,7 +202,7 @@ def test_token_report_parses_epic31_schema_activities_dupes_and_generated_reads(
     )
 
     monkeypatch.setenv("ORCIA_TRANSCRIPTS_DIR", str(tdir))
-    assert report_main(["--story", "32-1", "--format", "json"]) == 0
+    assert report_main(["--conv", "32-1-coder-conv", "--story", "32-1", "--format", "json"]) == 0
     payload = json.loads(capsys.readouterr().out)
 
     assert payload["conversations_matched"] == 1
@@ -327,7 +343,18 @@ def test_token_report_story_scan_checks_50_lines_and_normalizes_separators(
     ]
     records.append({**_planner("flash", 250, 0, 25, []), "content": f"Story {header_tag} run"})
     _write_jsonl(tdir / "conv-a" / "transcript.jsonl", records)
-    rc = report_main(["--transcripts-dir", str(tdir), "--story", query_story, "--format", "json"])
+    rc = report_main(
+        [
+            "--transcripts-dir",
+            str(tdir),
+            "--conv",
+            "conv-a",
+            "--story",
+            query_story,
+            "--format",
+            "json",
+        ]
+    )
     assert rc == 0
     payload = json.loads(capsys.readouterr().out)
     assert payload["conversations_matched"] == 1
@@ -347,7 +374,10 @@ def test_token_report_weighted_cost_model_across_tiers_and_markdown(
             _planner("gemini-4-carbon-high", 1000, 2000, 100),
         ],
     )
-    assert report_main(["--transcripts-dir", str(tdir), "--format", "json"]) == 0
+    assert (
+        report_main(["--transcripts-dir", str(tdir), "--conv", "conv-tiers", "--format", "json"])
+        == 0
+    )
     data = json.loads(capsys.readouterr().out)
     assert data["weighted_cost_units"] == pytest.approx(9200.0)
     expected_tiers = {
@@ -369,7 +399,12 @@ def test_token_report_weighted_cost_model_across_tiers_and_markdown(
         assert models[m_name]["weighted_cost_units"] == pytest.approx(exp_units)
     assert sum(m["cost_share_pct"] for m in models.values()) == pytest.approx(100.0, abs=0.05)
 
-    assert report_main(["--transcripts-dir", str(tdir), "--format", "markdown"]) == 0
+    assert (
+        report_main(
+            ["--transcripts-dir", str(tdir), "--conv", "conv-tiers", "--format", "markdown"]
+        )
+        == 0
+    )
     md = capsys.readouterr().out
     assert "Weighted Cost: `9,200.00` units (deep/pro share `52.2%`)" in md
     assert (
@@ -398,10 +433,69 @@ def test_token_report_custom_cost_config_override(
     }
     cfg.write_text(json.dumps(cfg_data), encoding="utf-8")
     rc = report_main(
-        ["--transcripts-dir", str(tdir), "--cost-config", str(cfg), "--format", "json"]
+        [
+            "--transcripts-dir",
+            str(tdir),
+            "--conv",
+            "conv-custom",
+            "--cost-config",
+            str(cfg),
+            "--format",
+            "json",
+        ]
     )
     assert rc == 0
     data = json.loads(capsys.readouterr().out)
     assert data["weighted_cost_units"] == pytest.approx(2100.0)
     expected = {"router": 0.0, "quick": 0.0, "standard": 600.0, "deep": 1500.0, "unknown": 0.0}
     assert data["weighted_cost_by_tier"] == expected
+
+
+def test_token_report_fails_closed_without_conv_and_supports_env_plan_and_window(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tdir = tmp_path / "brain"
+    plan_id = "11111111-aaaa-1111-1111-111111111111"
+    exec_id = "22222222-bbbb-2222-2222-222222222222"
+    sub_id = "33333333-cccc-3333-3333-333333333333"
+    old_id = "44444444-dddd-4444-4444-444444444444"
+    _write_jsonl(tdir / plan_id / "transcript.jsonl", [_planner("flash", 100, 0, 10)])
+    _write_jsonl(tdir / exec_id / "transcript.jsonl", [_planner("flash", 200, 0, 20)])
+    sub_file = tdir / sub_id / "transcript.jsonl"
+    _write_jsonl(
+        sub_file,
+        [{"type": "SYSTEM_MESSAGE", "content": f"sender={exec_id}"}, _planner("flash", 50, 0, 5)],
+    )
+    old_file = tdir / old_id / "transcript.jsonl"
+    _write_jsonl(
+        old_file,
+        [{"type": "SYSTEM_MESSAGE", "content": f"sender={exec_id}"}, _planner("flash", 999, 0, 99)],
+    )
+    old_ts = time.time() - (72 * 3600)
+    os.utime(old_file, (old_ts, old_ts))
+
+    out_file = tmp_path / "report.json"
+    out_file.write_text('{"stale": true}\n', encoding="utf-8")
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
+    rc_fail = report_main(
+        ["--transcripts-dir", str(tdir), "--story", "any-story", "--output", str(out_file)]
+    )
+    assert rc_fail == 2
+    assert "brain-wide --story sweeps are forbidden" in capsys.readouterr().err
+    assert not out_file.exists()
+
+    # Env fallback + --plan plan_conv_id + mtime-windowed subagent filtering
+    plan_md = tmp_path / "story-1-plan.md"
+    plan_md.write_text(
+        f"---\ntitle: Test\nplan_conv_id: '{plan_id}'\n---\n\n# Plan\n",
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", exec_id)
+    rc_ok = report_main(
+        ["--transcripts-dir", str(tdir), "--plan", str(plan_md), "--format", "json"]
+    )
+    assert rc_ok == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert sorted(payload["matched_conv_ids"]) == sorted([plan_id, exec_id, sub_id])
+    assert old_id not in payload["matched_conv_ids"]
+    assert payload["fresh_input_tokens"] == 350

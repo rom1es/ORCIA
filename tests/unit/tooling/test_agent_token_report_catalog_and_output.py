@@ -114,7 +114,16 @@ def test_token_report_output_writes_valid_json_when_transcripts_exist(
     out_file = tmp_path / ".agent_check" / "token_report.json"
 
     rc = report_main(
-        ["--transcripts-dir", str(tdir), "--format", "json", "--output", str(out_file)]
+        [
+            "--transcripts-dir",
+            str(tdir),
+            "--conv",
+            "conv-1",
+            "--format",
+            "json",
+            "--output",
+            str(out_file),
+        ]
     )
     assert rc == 0
     cap = capsys.readouterr()
@@ -190,14 +199,22 @@ def test_unrecognized_models_are_flagged_explicitly_in_json_and_markdown(
             _planner("claude-fable-1", fresh=100, cached=0, out=25),
         ],
     )
-    assert report_main(["--transcripts-dir", str(tdir), "--format", "json"]) == 0
+    assert (
+        report_main(["--transcripts-dir", str(tdir), "--conv", "conv-unknown", "--format", "json"])
+        == 0
+    )
     data = json.loads(capsys.readouterr().out)
     assert data["unrecognized_models"] == ["my-private-model-v1"]
     assert data["model_breakdown"]["my-private-model-v1"]["tier"] == "unknown"
     assert data["weighted_cost_by_tier"]["unknown"] == pytest.approx(200.0)
     assert data["weighted_cost_by_tier"]["deep"] == pytest.approx(600.0)
 
-    assert report_main(["--transcripts-dir", str(tdir), "--format", "markdown"]) == 0
+    assert (
+        report_main(
+            ["--transcripts-dir", str(tdir), "--conv", "conv-unknown", "--format", "markdown"]
+        )
+        == 0
+    )
     md = capsys.readouterr().out
     assert (
         "Unrecognized Models (`unknown` tier, `1.0x` default weight): `my-private-model-v1`" in md
@@ -213,7 +230,10 @@ def test_xhigh_tiered_models_weight_deep_3x_vs_quick_1x_and_unknown_1x(
     unk = "my-private-model-xhigh"
     rows = [_planner(xh, 100, 0, 25), _planner(hi, 100, 0, 25), _planner(unk, 100, 0, 25)]
     _write_jsonl(tdir / "conv-xhigh" / "transcript.jsonl", rows)
-    assert report_main(["--transcripts-dir", str(tdir), "--format", "json"]) == 0
+    assert (
+        report_main(["--transcripts-dir", str(tdir), "--conv", "conv-xhigh", "--format", "json"])
+        == 0
+    )
     data = json.loads(capsys.readouterr().out)
     mb, tiers = data["model_breakdown"], data["weighted_cost_by_tier"]
     assert (mb[xh]["tier"], mb[hi]["tier"], mb[unk]["tier"]) == ("deep", "quick", "unknown")
@@ -259,13 +279,21 @@ def test_kv_cache_cliff_and_shell_hygiene_telemetry_in_json_and_markdown(
         ],
     )
 
-    assert report_main(["--transcripts-dir", str(tdir), "--format", "json"]) == 0
+    assert (
+        report_main(["--transcripts-dir", str(tdir), "--conv", "conv-hygiene", "--format", "json"])
+        == 0
+    )
     data = json.loads(capsys.readouterr().out)
     assert data["kv_cache_cliff_count"] == 2
     assert data["shell_and_chain_count"] == 2
     assert data["raw_grep_or_rg_count"] == 5
 
-    assert report_main(["--transcripts-dir", str(tdir), "--format", "markdown"]) == 0
+    assert (
+        report_main(
+            ["--transcripts-dir", str(tdir), "--conv", "conv-hygiene", "--format", "markdown"]
+        )
+        == 0
+    )
     md = capsys.readouterr().out
     assert "- Session Hygiene: KV-Cache cliffs `2`, `&&` chains `2`, raw `grep`/`rg` `5`" in md
 

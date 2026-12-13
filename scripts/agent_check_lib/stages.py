@@ -26,6 +26,7 @@ from scripts.agent_check_lib.receipts import (
     BounceDecision,
     clear_failure_state,
     clear_failure_state_if_matches,
+    compute_code_digest,
     compute_worktree_digest,
     evaluate_bounce_rule,
     has_matching_receipt,
@@ -155,7 +156,7 @@ def run_stage_full(
     """Run Stage 3 (`full`): unit(-n 4)+PG18+ESC under coverage, `diff-cover`, Vitest, docs."""
     root = env_info.repo_root
     sub_env = env_info.subprocess_env()
-    digest = compute_worktree_digest(root, env_info)
+    digest = compute_code_digest(root, env_info)
     patch_path = root / ".agent_check" / "diff_cover.patch"
     has_py_changes = build_diff_cover_patch(root, out_path=patch_path, base_rev=base_rev)
     coverage_xml_path = root / ".agent_check" / "coverage.xml"

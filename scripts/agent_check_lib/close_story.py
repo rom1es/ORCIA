@@ -15,16 +15,18 @@ from scripts.agent_check_lib.coverage_gate import build_diff_cover_patch
 from scripts.agent_check_lib.env import ToolchainEnv, resolve_toolchain_env
 from scripts.agent_check_lib.output import format_skip_line
 from scripts.agent_check_lib.receipts import (
-    compute_worktree_digest,
+    compute_code_digest,
     has_full_receipt_candidates,
     has_matching_full_receipt,
 )
 from scripts.agent_check_lib.runner_exec import CommandResult, run_cmd
 from scripts.agent_check_lib.token_kpi import normalize_conv_ids
-from scripts.tlr_generator_lib.parsers import parse_yaml_frontmatter
+from scripts.tlr_generator_lib.lineage import TlrValidationError
+from scripts.tlr_generator_lib.parsers import parse_plan_document
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 ALLOWED_CLOSURE_STATUSES: frozenset[str] = frozenset({"built", "done"})
+CLOSE_STORY_TOTAL_STEPS: int = 11
 DEFAULT_STEP_TIMEOUT_S: float = 600.0
 STEP_TIMEOUTS_S: dict[str, float] = {
     "full": 1800.0,
@@ -68,7 +70,7 @@ def _can_skip_full_step(
 ) -> tuple[bool, str | None]:
     if no_skip or not has_full_receipt_candidates(repo_root):
         return False, None
-    digest = compute_worktree_digest(repo_root, env_info)
+    digest = compute_code_digest(repo_root, env_info)
     try:
         has_py_changes = build_diff_cover_patch(
             repo_root,
@@ -93,10 +95,14 @@ def validate_close_story_preconditions(
     *,
     base_rev_override: str | None = None,
 ) -> tuple[str, str, dict[str, Any]]:
-    """Verify plan existence, terminal status (`built`/`done`), and valid `baseline_revision`."""
+    """Verify plan existence, terminal status, valid `baseline_revision`, and AD-17 table."""
     if not plan_path.is_file():
         raise CloseStoryError(f"Missing plan file: {plan_path}")
-    frontmatter, _ = parse_yaml_frontmatter(plan_path.read_text(encoding="utf-8"))
+    try:
+        plan_doc = parse_plan_document(plan_path)
+    except TlrValidationError as exc:
+        raise CloseStoryError(str(exc)) from exc
+    frontmatter = plan_doc.frontmatter
     status = str(frontmatter.get("status") or "").strip().lower()
     if status not in ALLOWED_CLOSURE_STATUSES:
         raise CloseStoryError(
@@ -110,6 +116,8 @@ def validate_close_story_preconditions(
     effective_base_rev = raw_base_rev.strip()
     if not effective_base_rev or effective_base_rev.upper() == "NO_VCS":
         raise CloseStoryError(f"Missing, empty, or NO_VCS baseline_revision in {plan_path}")
+    if plan_doc.ad17_errors:
+        raise CloseStoryError(f"{'; '.join(plan_doc.ad17_errors)} ({plan_path})")
     return status, effective_base_rev, frontmatter
 
 
@@ -142,7 +150,7 @@ def build_close_story_steps(
     date: str | None = None,
     frontmatter: dict[str, Any] | None = None,
 ) -> list[tuple[str, list[str]]]:
-    """Construct the ordered 8-step closure sequence (`full` through `site:check`)."""
+    """Construct the ordered 11-step fail-fast closure sequence."""
     py = str(env_info.python_bin)
     pnpm = env_info.pnpm_bin
     root = env_info.repo_root
@@ -153,7 +161,19 @@ def build_close_story_steps(
         or str(fm.get("ticket") or "").strip()
         or plan_path.stem.removesuffix("-plan")
     )
-    conv_ids = normalize_conv_ids(conv)
+    raw_plan_conv = fm.get("plan_conv_id")
+    plan_conv_ids = normalize_conv_ids(
+        [str(x) for x in raw_plan_conv]
+        if isinstance(raw_plan_conv, Sequence) and not isinstance(raw_plan_conv, str)
+        else (str(raw_plan_conv) if raw_plan_conv is not None else None)
+    )
+    exec_list = [conv] if isinstance(conv, str) else list(conv or [])
+    exec_ids = (
+        normalize_conv_ids(exec_list)
+        if exec_list
+        else normalize_conv_ids(os.environ.get("ANTIGRAVITY_CONVERSATION_ID"))
+    )
+    conv_ids = normalize_conv_ids([*plan_conv_ids, *exec_ids])
 
     token_cmd = [
         py,
@@ -161,11 +181,8 @@ def build_close_story_steps(
         "--transcripts-dir",
         _resolve_transcripts_dir(transcripts_dir),
     ]
-    if conv_ids:
-        for cid in conv_ids:
-            token_cmd.extend(["--conv", cid])
-    elif token_story:
-        token_cmd.extend(["--story", token_story])
+    for cid in conv_ids:
+        token_cmd.extend(["--conv", cid])
     token_cmd.extend(["--format", "json", "--output", ".agent_check/token_report.json"])
 
     tlr_cmd = [py, "scripts/generate_story_tlr.py", "--repo-root", str(root)]
@@ -196,25 +213,18 @@ def build_close_story_steps(
         tlr_cmd.extend(["--mutmut-results", str(resolved_mutmut)])
     tlr_cmd.append("--sync-index")
 
+    ruff = str(env_info.ruff_bin)
+    pre_merge_cmd = [
+        py, "scripts/agent_check.py", "gate", "--profile", "pre-merge",
+        "--base-rev", base_rev, "--skip-docs-site",
+    ]  # fmt: skip
     return [
-        (
-            "full",
-            [py, "scripts/agent_check.py", "full", "--base-rev", base_rev, "--skip-docs-site"],
-        ),
-        (
-            "pre-merge",
-            [
-                py,
-                "scripts/agent_check.py",
-                "gate",
-                "--profile",
-                "pre-merge",
-                "--base-rev",
-                base_rev,
-                "--skip-docs-site",
-            ],
-        ),
+        ("ruff-check", [ruff, "check", "."]),
+        ("ruff-format", [ruff, "format", "--check", "."]),
+        ("pre-merge-fast", [*pre_merge_cmd, "--skip-coverage"]),
         ("budget", [py, "scripts/agent_check.py", "budget"]),
+        ("full", [*pre_merge_cmd[:2], "full", "--base-rev", base_rev, "--skip-docs-site"]),
+        ("pre-merge", pre_merge_cmd),
         ("token-report", token_cmd),
         ("generate-tlr", tlr_cmd),
         ("site:sync", [pnpm, "site:sync"]),
@@ -250,7 +260,7 @@ def run_close_story(
         return CloseStoryResult(
             passed=False,
             steps_executed=0,
-            total_steps=8,
+            total_steps=CLOSE_STORY_TOTAL_STEPS,
             failed_step="preconditions",
             returncode=1,
             message=str(exc),

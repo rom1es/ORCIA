@@ -3,12 +3,24 @@
 from __future__ import annotations
 
 import json
+import subprocess
+from collections.abc import Callable
+from pathlib import Path
 
 from scripts.agent_check_lib.changes import normalize_rel_posix_path
 from scripts.agent_check_lib.runner_exec import CommandResult
 
 SPINE_SCRIPT_REL = "scripts/lint_spine.py"
 SPINE_WORKSPACE_REL = "docs/architecture"
+FULL_MYPY_PKGS = ("packages/orcia-core", "packages/orcia-connectors", "apps/api", "apps/worker")
+PRE_MERGE_OPTIONAL_SCRIPTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("rules-lint", "scripts/check_agent_rules.py", ()),
+    ("governance-lint", "scripts/lint_agent_governance.py", ()),
+    ("fixture-index", "scripts/generate_test_fixture_index.py", ("--check",)),
+    ("implementation-docs", "scripts/check_implementation_docs.py", ()),
+    ("openapi-check", "scripts/export_openapi.py", ("--check",)),
+    ("vitest-openapi-mocks", "scripts/generate_vitest_openapi_mocks.py", ("--check",)),
+)
 
 
 def _norm_rel(path_str: str) -> str:
@@ -48,3 +60,33 @@ def validate_gate_result(gate_name: str, res: CommandResult) -> CommandResult:
         err = res.stderr or f"lint-spine failed: ok={payload.get('ok')}, findings={findings_cnt}"
         return CommandResult(returncode=1, stdout=res.stdout, stderr=err)
     return res
+
+
+def run_auto_format(
+    ruff_bin: Path,
+    root: Path,
+    sub_env: dict[str, str],
+    touched_files: list[str],
+    runner: Callable[[list[str], Path, dict[str, str], int], CommandResult],
+    timeout_s: int,
+) -> None:
+    """Deterministically run `ruff check --fix` and `ruff format` before gate specs."""
+    if not ruff_bin.exists():
+        return
+    py_targets = [
+        rel
+        for rel in (_norm_rel(f) for f in touched_files)
+        if rel.endswith(".py") and (root / rel).is_file()
+    ]
+    if py_targets:
+        targets = py_targets
+    elif not touched_files:
+        targets = ["."]
+    else:
+        return
+    ruff = str(ruff_bin)
+    for cmd in ([ruff, "check", "--fix", *targets], [ruff, "format", *targets]):
+        try:
+            runner(cmd, root, sub_env, timeout_s)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
