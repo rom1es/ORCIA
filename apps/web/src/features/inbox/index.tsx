@@ -218,8 +218,9 @@ function AssistantInboxFeatureContent() {
                 activeConversation &&
                 activeConversation.turns.length > 0,
             )}
-            fullHeightCanvas={true}
+            fullHeightCanvas={!isMobile}
             resetSignal={newConversationSeq}
+            activeConversationId={activeConversationId}
             cacheHit={streaming.cacheHit}
             cacheLookupMs={streaming.cacheLookupMs}
             nodes1To4DeterministicMs={streaming.nodes1To4Ms}

@@ -194,15 +194,78 @@ export function findTopAutocompleteMatch(
   return null;
 }
 
-export function useAssistantPinnedScroll(deps: readonly unknown[]) {
+export function useAssistantPinnedScroll(
+  deps: readonly unknown[],
+  resetKeys: readonly unknown[] = [],
+) {
   const scrollContainerRef = useRef<HTMLDivElement | null>(null);
+  const streamContentRef = useRef<HTMLDivElement | null>(null);
   const isUserPinnedToBottomRef = useRef<boolean>(true);
+  const isProgrammaticScrollRef = useRef<boolean>(false);
+  const lastProgrammaticScrollTopRef = useRef<number | null>(null);
+  const lastScrollTopRef = useRef<number | null>(null);
+  const lastScrollHeightRef = useRef<number | null>(null);
+  const rafIdRef = useRef<number | null>(null);
+  const prevResetKeysRef = useRef<readonly unknown[]>(resetKeys);
   const [isPinnedToBottom, setIsPinnedToBottom] = useState<boolean>(true);
+
+  const applyProgrammaticScrollToBottom = (el: HTMLDivElement) => {
+    isProgrammaticScrollRef.current = true;
+    el.scrollTop = el.scrollHeight;
+    lastProgrammaticScrollTopRef.current = el.scrollTop;
+    lastScrollTopRef.current = el.scrollTop;
+    lastScrollHeightRef.current = el.scrollHeight;
+    if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
+      if (rafIdRef.current !== null && typeof window.cancelAnimationFrame === "function") {
+        window.cancelAnimationFrame(rafIdRef.current);
+      }
+      rafIdRef.current = window.requestAnimationFrame(() => {
+        rafIdRef.current = null;
+        const currentEl = scrollContainerRef.current;
+        if (!currentEl || !isUserPinnedToBottomRef.current) {
+          isProgrammaticScrollRef.current = false;
+          return;
+        }
+        currentEl.scrollTop = currentEl.scrollHeight;
+        lastProgrammaticScrollTopRef.current = currentEl.scrollTop;
+        lastScrollTopRef.current = currentEl.scrollTop;
+        lastScrollHeightRef.current = currentEl.scrollHeight;
+        isProgrammaticScrollRef.current = false;
+      });
+    } else {
+      isProgrammaticScrollRef.current = false;
+    }
+  };
 
   const handleStreamScroll = () => {
     const el = scrollContainerRef.current;
     if (!el) return;
     const distanceFromBottom = el.scrollHeight - el.scrollTop - el.clientHeight;
+    const prevScrollTop = lastScrollTopRef.current;
+    const prevScrollHeight = lastScrollHeightRef.current;
+    lastScrollTopRef.current = el.scrollTop;
+    lastScrollHeightRef.current = el.scrollHeight;
+
+    if (isProgrammaticScrollRef.current) {
+      const matchesProgrammaticTop =
+        lastProgrammaticScrollTopRef.current !== null &&
+        Math.abs(el.scrollTop - lastProgrammaticScrollTopRef.current) <= 1;
+      isProgrammaticScrollRef.current = false;
+      if (matchesProgrammaticTop) {
+        return;
+      }
+    }
+    if (
+      prevScrollHeight !== null &&
+      prevScrollHeight > 0 &&
+      el.scrollHeight > prevScrollHeight &&
+      prevScrollTop !== null &&
+      el.scrollTop === prevScrollTop &&
+      isUserPinnedToBottomRef.current
+    ) {
+      return;
+    }
+
     if (distanceFromBottom > 48 && isUserPinnedToBottomRef.current) {
       isUserPinnedToBottomRef.current = false;
       setIsPinnedToBottom(false);
@@ -216,7 +279,7 @@ export function useAssistantPinnedScroll(deps: readonly unknown[]) {
     const el = scrollContainerRef.current;
     isUserPinnedToBottomRef.current = true;
     setIsPinnedToBottom(true);
-    if (el) el.scrollTop = el.scrollHeight;
+    if (el) applyProgrammaticScrollToBottom(el);
   };
 
   const pinToBottomRef = () => {
@@ -227,18 +290,55 @@ export function useAssistantPinnedScroll(deps: readonly unknown[]) {
   useEffect(() => {
     const el = scrollContainerRef.current;
     if (isUserPinnedToBottomRef.current && deps.some(Boolean) && el) {
-      el.scrollTop = el.scrollHeight;
-      if (typeof window !== "undefined" && typeof window.requestAnimationFrame === "function") {
-        window.requestAnimationFrame(() => {
-          el.scrollTop = el.scrollHeight;
-        });
-      }
+      applyProgrammaticScrollToBottom(el);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, deps);
 
+  useEffect(() => {
+    const prev = prevResetKeysRef.current;
+    const changed =
+      prev.length !== resetKeys.length ||
+      resetKeys.some((value, index) => !Object.is(value, prev[index]));
+    if (!changed) return;
+    prevResetKeysRef.current = resetKeys;
+    isUserPinnedToBottomRef.current = true;
+    setIsPinnedToBottom(true);
+    if (scrollContainerRef.current) {
+      applyProgrammaticScrollToBottom(scrollContainerRef.current);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, resetKeys);
+
+  useEffect(() => {
+    const contentEl = streamContentRef.current;
+    const observer =
+      typeof ResizeObserver !== "undefined" && contentEl
+        ? new ResizeObserver(() => {
+            if (isUserPinnedToBottomRef.current && scrollContainerRef.current) {
+              applyProgrammaticScrollToBottom(scrollContainerRef.current);
+            }
+          })
+        : null;
+    if (observer && contentEl) {
+      observer.observe(contentEl);
+    }
+    return () => {
+      observer?.disconnect();
+      if (
+        rafIdRef.current !== null &&
+        typeof window !== "undefined" &&
+        typeof window.cancelAnimationFrame === "function"
+      ) {
+        window.cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
+      }
+    };
+  }, []);
+
   return {
     scrollContainerRef,
+    streamContentRef,
     isPinnedToBottom,
     handleStreamScroll,
     scrollToStreamBottom,

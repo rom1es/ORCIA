@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 339,
+    "techLeadReportsCount": 340,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -578,6 +578,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-13-story-guided-git-repository-onboarding-and-unified-sources-table-ux-tech-lead-report.md",
       "domain": "General (feature)",
       "summary": "Replace the raw 12-field source attach form with a guided Git onboarding flow (URL auto-detection, single access selector) and unify the Workspace Sources table labels, provider copy, and health badg…"
+    },
+    {
+      "date": "2026-12-13",
+      "phaseOrStory": "docs/implementation-artifacts/bmad/backlog/story-12-assistant-viewport-layout-and-autoscroll.md",
+      "reportFile": "2026-12-13-story-docs-implementation-artifacts-bmad-backlog-story-12-assistant-vi-fix-assistant-viewport-locked-layout-and-auto-scroll-behavior-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Restore the 100dvh flex/height chain across SpaceLayoutGuardView and ModuleWorkspaceView, preserve the mobile maxHeight fallback in InboxFeaturePanel, and harden useAssistantPinnedScroll triggers, pr…"
     },
     {
       "date": "2026-12-12",

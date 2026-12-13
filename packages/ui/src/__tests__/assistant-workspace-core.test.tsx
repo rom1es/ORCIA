@@ -1,11 +1,18 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import React from "react";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   AssistantSpeedSelectorAndStreamView,
   type AssistantSpeedSelectorAndStreamViewLabels,
+  type AssistantSpeedSelectorAndStreamViewProps,
 } from "../index";
 import { TEST_ASSISTANT_SPEED_DEFAULTS } from "./assistantLabelsFixture";
+
+afterEach(() => {
+  cleanup();
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
 
 const SPEED_LABELS: AssistantSpeedSelectorAndStreamViewLabels = {
   ...TEST_ASSISTANT_SPEED_DEFAULTS,
@@ -19,7 +26,25 @@ const SPEED_LABELS: AssistantSpeedSelectorAndStreamViewLabels = {
   ttftBadgePrefix: "TTFT",
   inputPlaceholder: "Posez votre question...",
   sendPromptCta: "Envoyer",
+  defaultGreetingPrompt: "Bonjour",
 };
+
+function buildStreamView(
+  overrides: Partial<AssistantSpeedSelectorAndStreamViewProps> = {},
+): React.JSX.Element {
+  return (
+    <AssistantSpeedSelectorAndStreamView
+      workspaceId="ws-1"
+      userId="admin@orcia.io"
+      hat="PLATFORM_ADMIN"
+      hideTechnicalCacheHeader={true}
+      hideLegacySpeedPills={true}
+      stepProgress={[]}
+      labels={SPEED_LABELS}
+      {...overrides}
+    />
+  );
+}
 
 describe("Mon Assistant — Core Rendering, Progressive Steps & Viewport Layout", () => {
   it("Story 10.2c — renders FormattedMarkdownContent (headings, fenced code blocks with python language header & Copy button, bold/inline code, lists), clears input on send, strips internal jargon in AssistantThinkingSubWindow, and shows a single clean duration in seconds", () => {
@@ -140,28 +165,23 @@ describe("Mon Assistant — Core Rendering, Progressive Steps & Viewport Layout"
     ];
 
     // Rule B: Progressive steps in Approfondi mode -> Step 1 starts RUNNING (collapse show)
+    const step1Running = {
+      stepCode: "STEP_1_SPEC_EDGE_CASES",
+      label: "Spécification et cas limites",
+      durationMs: 0,
+      status: "RUNNING" as const,
+      intermediateOutput: "Cadrage des entrées/sorties et cas particuliers.",
+    };
+    const step1Done = { ...step1Running, durationMs: 1200, status: "COMPLETED" as const };
+    const step2Running = {
+      stepCode: "STEP_2_IMPLEMENTATION_DESIGN",
+      label: "Conception de l'implémentation",
+      durationMs: 0,
+      status: "RUNNING" as const,
+      intermediateOutput: "Structuration du code et choix techniques.",
+    };
     const { rerender } = render(
-      <AssistantSpeedSelectorAndStreamView
-        workspaceId="ws-1"
-        userId="admin@orcia.io"
-        hat="PLATFORM_ADMIN"
-        modelOptions={singleModelOptions}
-        hideTechnicalCacheHeader={true}
-        hideLegacySpeedPills={true}
-        isGenerating={true}
-        stepProgress={[
-          {
-            stepCode: "STEP_1_SPEC_EDGE_CASES",
-            label: "Spécification et cas limites",
-            durationMs: 0,
-            status: "RUNNING",
-            intermediateOutput: "Cadrage des entrées/sorties et cas particuliers.",
-          },
-        ]}
-        streamedText=""
-        labels={SPEED_LABELS}
-        onSendTurn={onSendTurn}
-      />,
+      buildStreamView({ modelOptions: singleModelOptions, isGenerating: true, stepProgress: [step1Running], streamedText: "", onSendTurn }),
     );
 
     const step1Item = screen.getByTestId("assistant-step-item-STEP_1_SPEC_EDGE_CASES");
@@ -172,34 +192,7 @@ describe("Mon Assistant — Core Rendering, Progressive Steps & Viewport Layout"
 
     // When Step 2 starts RUNNING, Step 1 transitions to COMPLETED and auto-collapses (collapse hide), while Step 2 opens (collapse show)
     rerender(
-      <AssistantSpeedSelectorAndStreamView
-        workspaceId="ws-1"
-        userId="admin@orcia.io"
-        hat="PLATFORM_ADMIN"
-        modelOptions={singleModelOptions}
-        hideTechnicalCacheHeader={true}
-        hideLegacySpeedPills={true}
-        isGenerating={true}
-        stepProgress={[
-          {
-            stepCode: "STEP_1_SPEC_EDGE_CASES",
-            label: "Spécification et cas limites",
-            durationMs: 1200,
-            status: "COMPLETED",
-            intermediateOutput: "Cadrage des entrées/sorties et cas particuliers.",
-          },
-          {
-            stepCode: "STEP_2_IMPLEMENTATION_DESIGN",
-            label: "Conception de l'implémentation",
-            durationMs: 0,
-            status: "RUNNING",
-            intermediateOutput: "Structuration du code et choix techniques.",
-          },
-        ]}
-        streamedText=""
-        labels={SPEED_LABELS}
-        onSendTurn={onSendTurn}
-      />,
+      buildStreamView({ modelOptions: singleModelOptions, isGenerating: true, stepProgress: [step1Done, step2Running], streamedText: "", onSendTurn }),
     );
 
     expect(
@@ -219,34 +212,13 @@ describe("Mon Assistant — Core Rendering, Progressive Steps & Viewport Layout"
     ).toBe("true");
 
     rerender(
-      <AssistantSpeedSelectorAndStreamView
-        workspaceId="ws-1"
-        userId="admin@orcia.io"
-        hat="PLATFORM_ADMIN"
-        modelOptions={singleModelOptions}
-        hideTechnicalCacheHeader={true}
-        hideLegacySpeedPills={true}
-        isGenerating={false}
-        stepProgress={[
-          {
-            stepCode: "STEP_1_SPEC_EDGE_CASES",
-            label: "Spécification et cas limites",
-            durationMs: 1200,
-            status: "COMPLETED",
-            intermediateOutput: "Cadrage des entrées/sorties et cas particuliers.",
-          },
-          {
-            stepCode: "STEP_2_IMPLEMENTATION_DESIGN",
-            label: "Conception de l'implémentation",
-            durationMs: 1400,
-            status: "COMPLETED",
-            intermediateOutput: "Structuration du code et choix techniques.",
-          },
-        ]}
-        streamedText="Voici l'implémentation finale."
-        labels={SPEED_LABELS}
-        onSendTurn={onSendTurn}
-      />,
+      buildStreamView({
+        modelOptions: singleModelOptions,
+        isGenerating: false,
+        stepProgress: [step1Done, { ...step2Running, durationMs: 1400, status: "COMPLETED" }],
+        streamedText: "Voici l'implémentation finale.",
+        onSendTurn,
+      }),
     );
 
     // Step 1 remains expanded (manually opened by user), while Step 2 auto-collapsed on completion
@@ -259,16 +231,11 @@ describe("Mon Assistant — Core Rendering, Progressive Steps & Viewport Layout"
 
     // LIVE_MODEL_REASONING (delta.reasoning) starts in collapse hide (data-expanded="false" and data-step-expanded="false") while timer ticks, and opens on click
     rerender(
-      <AssistantSpeedSelectorAndStreamView
-        workspaceId="ws-1"
-        userId="admin@orcia.io"
-        hat="PLATFORM_ADMIN"
-        modelOptions={singleModelOptions}
-        hideTechnicalCacheHeader={true}
-        hideLegacySpeedPills={true}
-        isGenerating={true}
-        initialElapsedSeconds={14}
-        stepProgress={[
+      buildStreamView({
+        modelOptions: singleModelOptions,
+        isGenerating: true,
+        initialElapsedSeconds: 14,
+        stepProgress: [
           {
             stepCode: "LIVE_MODEL_REASONING",
             label: "Raisonnement du modèle en cours",
@@ -276,11 +243,10 @@ describe("Mon Assistant — Core Rendering, Progressive Steps & Viewport Layout"
             status: "RUNNING",
             intermediateOutput: "Analyse combinatoire du déplacement du cavalier sur un échiquier 8x8...",
           },
-        ]}
-        streamedText=""
-        labels={SPEED_LABELS}
-        onSendTurn={onSendTurn}
-      />,
+        ],
+        streamedText: "",
+        onSendTurn,
+      }),
     );
 
     const reasoningSubWindow = screen.getByTestId("assistant-thinking-subwindow");
@@ -301,20 +267,9 @@ describe("Mon Assistant — Core Rendering, Progressive Steps & Viewport Layout"
   });
 
   it("Story 10.2f — enforces Viewport-Locked Chat Layout with sticky prompt footer, renders previousTurnsSlot inside central stream, and applies Smart Sticky Scroll (auto-scroll when pinned, stops auto-scroll when user scrolls up, and resumes via ↓ Suivre la réponse en direct)", () => {
+    const prevSlot = <div data-testid="mock-previous-turns-slot">Tour précédent #1</div>;
     const { rerender } = render(
-      <AssistantSpeedSelectorAndStreamView
-        workspaceId="ws-1"
-        userId="admin@orcia.io"
-        hat="PLATFORM_ADMIN"
-        hideTechnicalCacheHeader={true}
-        hideLegacySpeedPills={true}
-        previousTurnsSlot={<div data-testid="mock-previous-turns-slot">Tour précédent #1</div>}
-        activeUserPrompt="Écris une longue synthèse détaillée"
-        isGenerating={true}
-        stepProgress={[]}
-        streamedText="Ligne 1\nLigne 2\n"
-        labels={SPEED_LABELS}
-      />,
+      buildStreamView({ previousTurnsSlot: prevSlot, activeUserPrompt: "Écris une longue synthèse détaillée", isGenerating: true, streamedText: "Ligne 1\nLigne 2\n" }),
     );
 
     // 1. Sticky prompt footer is permanently anchored at bottom: 0
@@ -338,19 +293,7 @@ describe("Mon Assistant — Core Rendering, Progressive Steps & Viewport Layout"
     // 3. When pinned to bottom (true), new streamed chunks auto-scroll scrollTop to scrollHeight
     Object.defineProperty(streamEl, "scrollHeight", { value: 1100, configurable: true });
     rerender(
-      <AssistantSpeedSelectorAndStreamView
-        workspaceId="ws-1"
-        userId="admin@orcia.io"
-        hat="PLATFORM_ADMIN"
-        hideTechnicalCacheHeader={true}
-        hideLegacySpeedPills={true}
-        previousTurnsSlot={<div data-testid="mock-previous-turns-slot">Tour précédent #1</div>}
-        activeUserPrompt="Écris une longue synthèse détaillée"
-        isGenerating={true}
-        stepProgress={[]}
-        streamedText="Ligne 1\nLigne 2\nLigne 3\nLigne 4\n"
-        labels={SPEED_LABELS}
-      />,
+      buildStreamView({ previousTurnsSlot: prevSlot, activeUserPrompt: "Écris une longue synthèse détaillée", isGenerating: true, streamedText: "Ligne 1\nLigne 2\nLigne 3\nLigne 4\n" }),
     );
     expect(streamEl.scrollTop).toBe(1100);
 
@@ -365,19 +308,7 @@ describe("Mon Assistant — Core Rendering, Progressive Steps & Viewport Layout"
     // 5. Subsequent streaming chunks append at the bottom WITHOUT hijacking user's manual scrollTop (stays 150)
     Object.defineProperty(streamEl, "scrollHeight", { value: 1400, configurable: true });
     rerender(
-      <AssistantSpeedSelectorAndStreamView
-        workspaceId="ws-1"
-        userId="admin@orcia.io"
-        hat="PLATFORM_ADMIN"
-        hideTechnicalCacheHeader={true}
-        hideLegacySpeedPills={true}
-        previousTurnsSlot={<div data-testid="mock-previous-turns-slot">Tour précédent #1</div>}
-        activeUserPrompt="Écris une longue synthèse détaillée"
-        isGenerating={true}
-        stepProgress={[]}
-        streamedText="Ligne 1\nLigne 2\nLigne 3\nLigne 4\nLigne 5\nLigne 6\n"
-        labels={SPEED_LABELS}
-      />,
+      buildStreamView({ previousTurnsSlot: prevSlot, activeUserPrompt: "Écris une longue synthèse détaillée", isGenerating: true, streamedText: "Ligne 1\nLigne 2\nLigne 3\nLigne 4\nLigne 5\nLigne 6\n" }),
     );
     expect(streamEl.scrollTop).toBe(150);
 
@@ -386,5 +317,70 @@ describe("Mon Assistant — Core Rendering, Progressive Steps & Viewport Layout"
     expect(streamEl.getAttribute("data-pinned-to-bottom")).toBe("true");
     expect(streamEl.scrollTop).toBe(1400);
     expect(screen.queryByTestId("assistant-resume-autoscroll-btn")).toBeNull();
+  });
+
+  it("Story 12 — expands auto-scroll triggers + ResizeObserver, guards >48px chunk growth & rAF pin state, and resets pin on resetSignal or thread switch (REQ-06..REQ-10)", () => {
+    let roCallback: ResizeObserverCallback | undefined;
+    vi.stubGlobal("ResizeObserver", class {
+      constructor(cb: ResizeObserverCallback) { roCallback = cb; }
+      observe() {}
+      disconnect() {}
+    });
+    const triggerRo = () => roCallback?.([], {} as ResizeObserver);
+    const rafQueue: FrameRequestCallback[] = [];
+    vi.spyOn(window, "requestAnimationFrame").mockImplementation((cb) => rafQueue.push(cb));
+    vi.spyOn(window, "cancelAnimationFrame").mockImplementation(() => {});
+
+    const { rerender } = render(buildStreamView({ activeConversationId: "t-1", resetSignal: 0 }));
+    const streamEl = screen.getByTestId("assistant-central-scrollable-stream");
+    Object.defineProperty(streamEl, "clientHeight", { value: 300, configurable: true });
+    const setH = (h: number) => Object.defineProperty(streamEl, "scrollHeight", { value: h, configurable: true });
+    const triggerChecks: Array<[number, Partial<AssistantSpeedSelectorAndStreamViewProps>]> = [
+      [800, { activeUserPrompt: "Question 1" }],
+      [950, { activeUserPrompt: "Question 1", reflexiveTraceSlot: <div>Trace</div> }],
+      [1050, { activeUserPrompt: "Question 1", stepProgress: [{ stepCode: "S1", label: "S1", durationMs: 10, status: "COMPLETED" }, { stepCode: "S2", label: "S2", durationMs: 10, status: "RUNNING" }] }],
+      [1150, { activeUserPrompt: "Question 1", errorMessage: "Erreur flux" }],
+      [1220, { activeUserPrompt: "Question 1", errorSlot: <div>Erreur slot</div> }],
+      [1300, { activeUserPrompt: "Question 1", generationStopped: true }],
+    ];
+    for (const [h, props] of triggerChecks) {
+      setH(h);
+      rerender(buildStreamView({ activeConversationId: "t-1", ...props }));
+      expect(streamEl.scrollTop).toBe(h);
+    }
+    setH(1400);
+    triggerRo();
+    expect(streamEl.scrollTop).toBe(1400);
+
+    // REQ-07: large >48px scrollHeight growth during programmatic scroll keeps pin true
+    setH(1650);
+    rerender(buildStreamView({ activeConversationId: "t-1", activeUserPrompt: "Question 1", streamedText: "Gros bloc\n".repeat(12) }));
+    fireEvent.scroll(streamEl);
+    expect(streamEl.getAttribute("data-pinned-to-bottom")).toBe("true");
+
+    // REQ-08 & REQ-09: manual scroll up >48px unpins; queued rAF checks pin and does NOT overwrite manual scrollTop
+    rafQueue.length = 0;
+    setH(1800);
+    rerender(buildStreamView({ activeConversationId: "t-1", activeUserPrompt: "Question 1", streamedText: "Encore plus de texte" }));
+    expect(rafQueue.length).toBeGreaterThan(0);
+    streamEl.scrollTop = 120;
+    fireEvent.scroll(streamEl);
+    expect(streamEl.getAttribute("data-pinned-to-bottom")).toBe("false");
+    setH(1900);
+    triggerRo();
+    for (const cb of rafQueue) cb(16);
+    expect(streamEl.scrollTop).toBe(120);
+
+    // REQ-10: resetSignal increments -> re-pins and scrolls to bottom; thread switch resets pin too
+    rerender(buildStreamView({ activeConversationId: "t-1", resetSignal: 1 }));
+    expect(streamEl.getAttribute("data-pinned-to-bottom")).toBe("true");
+    expect(streamEl.scrollTop).toBe(1900);
+    streamEl.scrollTop = 100;
+    fireEvent.scroll(streamEl);
+    expect(streamEl.getAttribute("data-pinned-to-bottom")).toBe("false");
+    setH(2000);
+    rerender(buildStreamView({ activeConversationId: "t-2", resetSignal: 1 }));
+    expect(streamEl.getAttribute("data-pinned-to-bottom")).toBe("true");
+    expect(streamEl.scrollTop).toBe(2000);
   });
 });

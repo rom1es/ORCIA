@@ -53,7 +53,7 @@ export function ModuleWorkspaceView({
   return (
     <div
       data-testid={`module-view-${currentModule}`}
-      className={isAssistantFullCanvas ? "flex h-full min-h-0 flex-col gap-3" : undefined}
+      className={isAssistantFullCanvas ? "flex h-full min-h-0 flex-1 flex-col gap-3" : undefined}
       style={
         isAssistantFullCanvas
           ? undefined
