@@ -21,9 +21,17 @@ from pathlib import Path
 import dramatiq
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from orcia_connectors.git_probe import GitCommandRunner, _scrub_secrets
+from orcia_connectors.git_transport import (
+    GitTransportAuthError,
+    GitTransportError,
+    sync_git_repository_shallow,
+)
 from orcia_core.bootstrap._internal.sql_datasource_freshness import (
+    DatasourceWebhookContext,
     get_datasource_webhook_context_from_postgres18,
     resolve_codegraph_indexer_token,
+    resolve_codegraph_ssh_private_key,
     update_datasource_freshness_state,
 )
 from orcia_core.observability.logging import (
@@ -33,7 +41,14 @@ from orcia_core.observability.logging import (
 )
 from orcia_core.permissions.crypto import PassthroughVaultCipher
 from orcia_core.permissions.enterprise_connectors_crypto import (
+    NormalizedGitUri,
+    normalize_and_validate_git_uri,
+    validate_probe_target_matches_bound_uri,
     validate_safe_connector_base_url,
+)
+from orcia_core.permissions.errors import (
+    UnsafeConnectorEndpointUrlError,
+    ValidationDomainError,
 )
 
 logger = get_logger("orcia.worker.codegraph_indexer")
@@ -95,6 +110,39 @@ def purge_confined_graph_dir(
     return False
 
 
+async def _resolve_git_credentials(
+    engine: AsyncEngine,
+    *,
+    datasource_id: str,
+    ds_ctx: DatasourceWebhookContext,
+    parsed_scheme: str | None,
+    cipher: PassthroughVaultCipher,
+) -> tuple[str | None, str | None, bool]:
+    """Resolve PAT or SSH private key for indexing, respecting public HTTPS."""
+    needs_ssh = (
+        parsed_scheme == "ssh"
+        or ds_ctx.connector_auth_mode == "SSH_DEPLOY_KEY"
+        or (ds_ctx.connector_id is None and ds_ctx.has_datasource_ssh_key)
+    )
+    is_public_https = (
+        not needs_ssh
+        and ds_ctx.connector_id is None
+        and parsed_scheme in ("http", "https")
+        and ds_ctx.codegraph_auth_mode != "WORKSPACE_LEAD_TOKEN"
+    )
+    if needs_ssh:
+        ssh_key = await resolve_codegraph_ssh_private_key(
+            engine, datasource_id=datasource_id, vault_cipher=cipher
+        )
+        return (None, ssh_key, ssh_key is not None)
+    if is_public_https:
+        return (None, None, True)
+    token, _ = await resolve_codegraph_indexer_token(
+        engine, datasource_id=datasource_id, vault_cipher=cipher
+    )
+    return (token, None, token is not None)
+
+
 async def execute_codegraph_index_job_async(
     *,
     workspace_id: str,
@@ -104,6 +152,7 @@ async def execute_codegraph_index_job_async(
     engine: AsyncEngine | None = None,
     vault_cipher: PassthroughVaultCipher | None = None,
     index_runner: Callable[[Path, str | None, str | None], tuple[str, int]] | None = None,
+    git_runner: GitCommandRunner | None = None,
 ) -> CodegraphIndexExecutionResult:
     """Async execution of GitNexus code graph indexing or purge."""
     ctx = bind_trace_context(trace_id)
@@ -129,6 +178,15 @@ async def execute_codegraph_index_job_async(
     ds_ctx = await get_datasource_webhook_context_from_postgres18(
         engine, datasource_id=datasource_id
     )
+    if ds_ctx is not None and ds_ctx.workspace_id != workspace_id:
+        logger.warning(
+            "Tenant isolation mismatch in codegraph_indexer: ds=%s ws=%s expected=%s",
+            datasource_id,
+            workspace_id,
+            ds_ctx.workspace_id,
+        )
+        raise ValidationDomainError(detail_override="Datasource workspace_id mismatch.")
+
     if ds_ctx is None or not ds_ctx.codegraph_enabled:
         purged = purge_confined_graph_dir(resolved_root, workspace_id, datasource_id)
         await update_datasource_freshness_state(
@@ -146,45 +204,75 @@ async def execute_codegraph_index_job_async(
             trace_id=ctx.trace_id,
         )
 
-    # Validate connector URL against SSRF
-    if ds_ctx.connector_base_url:
-        validate_safe_connector_base_url(ds_ctx.connector_base_url)
+    secrets: list[str] = []
+    try:
+        # Validate connector & datasource URIs against SSRF / host-drift before creds or disk ops
+        if ds_ctx.connector_base_url:
+            validate_safe_connector_base_url(ds_ctx.connector_base_url)
+        repo_uri = (ds_ctx.datasource_uri or "").strip() or (
+            ds_ctx.connector_base_url or ""
+        ).strip()
+        parsed_uri: NormalizedGitUri | None
+        if ds_ctx.connector_id and ds_ctx.connector_base_url and repo_uri:
+            parsed_uri = validate_probe_target_matches_bound_uri(
+                repo_uri, ds_ctx.connector_base_url
+            )
+        else:
+            parsed_uri = normalize_and_validate_git_uri(repo_uri) if repo_uri else None
 
-    # Resolve token according to codegraph_auth_mode
-    token, auth_status = await resolve_codegraph_indexer_token(
-        engine,
-        datasource_id=datasource_id,
-        vault_cipher=cipher,
-    )
-    if token is None:
-        await update_datasource_freshness_state(
+        token, ssh_key, auth_ok = await _resolve_git_credentials(
             engine,
             datasource_id=datasource_id,
-            codegraph_status="PAUSED_REFERENT_RENEWAL_REQUIRED",
+            ds_ctx=ds_ctx,
+            parsed_scheme=parsed_uri.scheme if parsed_uri is not None else None,
+            cipher=cipher,
         )
-        return CodegraphIndexExecutionResult(
-            workspace_id=workspace_id,
-            datasource_id=datasource_id,
-            status="PAUSED_REFERENT_RENEWAL_REQUIRED",
-            head_sha=None,
-            purged=False,
-            trace_id=ctx.trace_id,
-        )
+        secrets = [s for s in (token, ssh_key) if s]
+        if not auth_ok:
+            await update_datasource_freshness_state(
+                engine,
+                datasource_id=datasource_id,
+                freshness_status="SYNC_ERROR",
+                codegraph_status="PAUSED_REFERENT_RENEWAL_REQUIRED",
+            )
+            return CodegraphIndexExecutionResult(
+                workspace_id=workspace_id,
+                datasource_id=datasource_id,
+                status="PAUSED_REFERENT_RENEWAL_REQUIRED",
+                head_sha=None,
+                purged=False,
+                trace_id=ctx.trace_id,
+            )
 
-    confined_dir = resolve_confined_graph_dir(resolved_root, workspace_id, datasource_id)
-    confined_dir.mkdir(parents=True, exist_ok=True)
+        confined_dir = resolve_confined_graph_dir(resolved_root, workspace_id, datasource_id)
+        confined_dir.mkdir(parents=True, exist_ok=True)
 
-    try:
         if index_runner is not None:
-            head_sha, _count = index_runner(confined_dir, ds_ctx.connector_base_url, token)
+            head_sha, _count = index_runner(confined_dir, repo_uri or None, token)
         else:
-            # Default fallback for unit testing: record placeholder commit
-            head_sha = "head-ast-ready"
+            if not repo_uri:
+                raise GitTransportError(
+                    "No repository URI configured for codegraph indexing.",
+                    status_code="UNREACHABLE",
+                    remediation="Configure a Git repository URI on the datasource or connector.",
+                    normalized_uri=None,
+                )
+            sync_res = await sync_git_repository_shallow(
+                repo_uri,
+                confined_dir,
+                pat_token=token,
+                ssh_private_key_pem=ssh_key,
+                target_ref=ds_ctx.target_ref,
+                runner=git_runner,
+            )
+            head_sha = sync_res.head_sha
 
         now = datetime.now(UTC)
         await update_datasource_freshness_state(
             engine,
             datasource_id=datasource_id,
+            freshness_status="SYNCED",
+            last_sync_at=now,
             codegraph_status="READY",
             codegraph_head_sha=head_sha,
             codegraph_last_indexed_at=now,
@@ -197,12 +285,35 @@ async def execute_codegraph_index_job_async(
             purged=False,
             trace_id=ctx.trace_id,
         )
-    except Exception as exc:
-        logger.error("Failed during GitNexus index runner execution: %s", exc)
+    except GitTransportAuthError as exc:
+        logger.warning(
+            "Git authentication rejected during codegraph indexing: %s",
+            _scrub_secrets(str(exc), secrets),
+        )
         await update_datasource_freshness_state(
             engine,
             datasource_id=datasource_id,
-            codegraph_status="SYNC_ERROR",
+            freshness_status="SYNC_ERROR",
+            codegraph_status="PAUSED_REFERENT_RENEWAL_REQUIRED",
+        )
+        return CodegraphIndexExecutionResult(
+            workspace_id=workspace_id,
+            datasource_id=datasource_id,
+            status="PAUSED_REFERENT_RENEWAL_REQUIRED",
+            head_sha=None,
+            purged=False,
+            trace_id=ctx.trace_id,
+        )
+    except Exception as exc:
+        logger.error(
+            "Failed during GitNexus index runner execution: %s",
+            _scrub_secrets(str(exc), secrets),
+        )
+        await update_datasource_freshness_state(
+            engine,
+            datasource_id=datasource_id,
+            freshness_status="SYNC_ERROR",
+            codegraph_status="ERROR",
         )
         raise
 
@@ -216,6 +327,7 @@ def execute_codegraph_index_job(
     engine: AsyncEngine | None = None,
     vault_cipher: PassthroughVaultCipher | None = None,
     index_runner: Callable[[Path, str | None, str | None], tuple[str, int]] | None = None,
+    git_runner: GitCommandRunner | None = None,
 ) -> CodegraphIndexExecutionResult:
     """Synchronous facade running the async indexing job."""
     return asyncio.run(
@@ -227,6 +339,7 @@ def execute_codegraph_index_job(
             engine=engine,
             vault_cipher=vault_cipher,
             index_runner=index_runner,
+            git_runner=git_runner,
         )
     )
 
@@ -240,9 +353,17 @@ def codegraph_indexer_actor(
 ) -> None:
     """Idempotent Dramatiq actor for background GitNexus graph maintenance."""
     ensure_logging_configured(service=os.environ.get("ORCIA_WORKER_ROLE", "worker"))
-    execute_codegraph_index_job(
-        workspace_id=workspace_id,
-        datasource_id=datasource_id,
-        trace_id=trace_id,
-        storage_root=storage_root,
-    )
+    try:
+        execute_codegraph_index_job(
+            workspace_id=workspace_id,
+            datasource_id=datasource_id,
+            trace_id=trace_id,
+            storage_root=storage_root,
+        )
+    except (UnsafeConnectorEndpointUrlError, ValidationDomainError) as exc:
+        logger.error("Deterministic validation failure in codegraph_indexer_actor: %s", exc)
+    except GitTransportError as exc:
+        if exc.status_code == "NOT_FOUND":
+            logger.error("Deterministic repository not found in codegraph_indexer_actor: %s", exc)
+            return
+        raise

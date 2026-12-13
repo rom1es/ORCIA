@@ -17,6 +17,7 @@ Covers:
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import hmac
 import os
@@ -31,15 +32,19 @@ from tests.unit.fakes.test_app_helpers import use_cassette_llm
 from orcia_api.routers.datasource_webhooks import _verify_hmac
 from orcia_connectors.codegraph.models import validate_read_span_params
 from orcia_connectors.codegraph.providers import GitNexusMcpHttpProvider
+from orcia_connectors.git_transport import GitTransportError, sync_git_repository_shallow
 from orcia_core.bootstrap._internal.sql_datasource_freshness import DatasourceWebhookContext
 from orcia_core.permissions import (
     can_manage_workspace_codegraph,
     compute_webhook_hmac_sha256,
     verify_webhook_hmac_sha256,
 )
+from orcia_core.permissions.enterprise_connectors_crypto import generate_ed25519_deploy_keypair
 from orcia_core.permissions.errors import (
     CodegraphWorkspaceLeadRequiredError,
     ObserverModeReadOnlyError,
+    UnsafeConnectorEndpointUrlError,
+    ValidationDomainError,
 )
 from orcia_worker.codegraph_indexer import (
     purge_confined_graph_dir,
@@ -338,3 +343,58 @@ async def test_zero_canary_secret_in_provider_http_error_log(
     for record in caplog.records:
         assert CANARY_SECRET not in record.getMessage()
         assert CANARY_SECRET not in str(record.__dict__)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("bad_uri", "bad_ref"),
+    [
+        ("http://169.254.169.254/latest/meta-data", None),
+        ("file:///etc/passwd", None),
+        ("--upload-pack=evil", None),
+        ("https://github.com/org/repo.git", "--exec=evil"),
+    ],
+)
+async def test_git_transport_rejects_ssrf_and_flag_injection_before_exec(
+    bad_uri: str, bad_ref: str | None, tmp_path: Path
+) -> None:
+    ran = False
+
+    async def _runner(_a: list[str], _e: dict[str, str], _t: float) -> tuple[int, str, str]:
+        nonlocal ran
+        ran = True
+        return 0, "", ""
+
+    with pytest.raises((UnsafeConnectorEndpointUrlError, ValidationDomainError)):
+        await sync_git_repository_shallow(bad_uri, tmp_path, target_ref=bad_ref, runner=_runner)
+    assert ran is False
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize("mode", ["timeout", "oserror", "nonzero"])
+async def test_git_transport_unlinks_ssh_key_and_scrubs_secrets_on_crash(
+    mode: str, tmp_path: Path
+) -> None:
+    kp = generate_ed25519_deploy_keypair(comment="sec")
+    pat = "ghp_canary_transport_secret_987654"  # pragma: allowlist secret
+    b64 = base64.b64encode(f"x-access-token:{pat}".encode()).decode("ascii")
+    seen: list[str] = []
+
+    async def _crash(_a: list[str], env: dict[str, str], _t: float) -> tuple[int, str, str]:
+        seen.append(env["GIT_SSH_COMMAND"].split("-i ", 1)[1].split(" ", 1)[0].strip("'\""))
+        if mode == "timeout":
+            raise TimeoutError("timed out")
+        if mode == "oserror":
+            raise OSError(f"failed {pat} {kp.private_key_pem}")
+        return 128, "", f"fatal: Authorization: Basic {b64} {pat}\n{kp.private_key_pem}"
+
+    with pytest.raises(GitTransportError) as exc:
+        await sync_git_repository_shallow(
+            "https://github.com/org/repo.git",
+            tmp_path / "r",
+            pat_token=pat,
+            ssh_private_key_pem=kp.private_key_pem,
+            runner=_crash,
+        )
+    assert seen and not Path(seen[0]).exists()
+    assert all(s not in str(exc.value) for s in (pat, b64, "PRIVATE KEY"))

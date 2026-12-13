@@ -329,6 +329,7 @@ export function WorkspaceSourceAttachModal({
         ) : null}
 
         <WorkspaceSourceAttachSyncFields
+          datasourceId={editingDatasource?.id ?? activeDatasourceId}
           targetScope={form.targetScope}
           targetRef={form.targetRef}
           syncMode={form.syncMode}

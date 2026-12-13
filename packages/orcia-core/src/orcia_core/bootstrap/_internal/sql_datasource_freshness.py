@@ -45,6 +45,10 @@ class DatasourceWebhookContext:
     codegraph_auth_mode: str
     codegraph_owner_user_id: str | None
     codegraph_status: str
+    datasource_uri: str | None = None
+    connector_auth_mode: str | None = None
+    has_datasource_ssh_key: bool = False
+    has_connector_ssh_key: bool = False
 
 
 async def get_datasource_webhook_context_from_postgres18(
@@ -78,7 +82,11 @@ async def get_datasource_webhook_context_from_postgres18(
             ds.codegraph_enabled,
             ds.codegraph_auth_mode,
             ds.codegraph_owner_user_id,
-            ds.codegraph_status
+            ds.codegraph_status,
+            ds.uri,
+            ec.auth_mode,
+            (ds.encrypted_ssh_private_key IS NOT NULL) AS has_ds_ssh_key,
+            (ec.encrypted_ssh_private_key IS NOT NULL) AS has_ec_ssh_key
         FROM workspace_datasources ds
         LEFT JOIN enterprise_connectors ec ON ec.id = ds.connector_id
         WHERE ds.id = CAST(:datasource_id AS uuid);
@@ -106,6 +114,10 @@ async def get_datasource_webhook_context_from_postgres18(
             codegraph_auth_mode=str(row[13] or "SERVICE_ACCOUNT"),
             codegraph_owner_user_id=str(row[14]) if row[14] else None,
             codegraph_status=str(row[15] or "DISABLED"),
+            datasource_uri=str(row[16]) if row[16] else None,
+            connector_auth_mode=str(row[17]) if row[17] else None,
+            has_datasource_ssh_key=bool(row[18]),
+            has_connector_ssh_key=bool(row[19]),
         )
 
 
@@ -216,27 +228,18 @@ async def update_datasource_freshness_state(
     clauses: list[str] = []
     params: dict[str, Any] = {"datasource_id": datasource_id}
 
-    if freshness_status is not None:
-        clauses.append("freshness_status = :freshness_status")
-        params["freshness_status"] = freshness_status
-    if fingerprint_hash is not None:
-        clauses.append("fingerprint_hash = :fingerprint_hash")
-        params["fingerprint_hash"] = fingerprint_hash
-    if last_sync_at is not None:
-        clauses.append("last_sync_at = :last_sync_at")
-        params["last_sync_at"] = last_sync_at
-    if last_probe_at is not None:
-        clauses.append("last_probe_at = :last_probe_at")
-        params["last_probe_at"] = last_probe_at
-    if codegraph_status is not None:
-        clauses.append("codegraph_status = :codegraph_status")
-        params["codegraph_status"] = codegraph_status
-    if codegraph_head_sha is not None:
-        clauses.append("codegraph_head_sha = :codegraph_head_sha")
-        params["codegraph_head_sha"] = codegraph_head_sha
-    if codegraph_last_indexed_at is not None:
-        clauses.append("codegraph_last_indexed_at = :codegraph_last_indexed_at")
-        params["codegraph_last_indexed_at"] = codegraph_last_indexed_at
+    for col, val in (
+        ("freshness_status", freshness_status),
+        ("fingerprint_hash", fingerprint_hash),
+        ("last_sync_at", last_sync_at),
+        ("last_probe_at", last_probe_at),
+        ("codegraph_status", codegraph_status),
+        ("codegraph_head_sha", codegraph_head_sha),
+        ("codegraph_last_indexed_at", codegraph_last_indexed_at),
+    ):
+        if val is not None:
+            clauses.append(f"{col} = :{col}")
+            params[col] = val
 
     if not clauses:
         return
@@ -285,18 +288,21 @@ async def resolve_codegraph_indexer_token(
             enc_secret = res_sa.scalar_one_or_none()
         if not enc_secret:
             return None, "PAUSED_REFERENT_RENEWAL_REQUIRED"
-        try:
-            token = unpack_encrypted_secret(
-                vault_cipher,
-                owner_id=ctx.connector_id,
-                packed=enc_secret,
-                scheme=scheme,
-                host=host,
-            )
-            return token, "SERVICE_ACCOUNT"
-        except Exception as exc:
-            logger.warning("Failed to decrypt connector admin secret: %s", exc)
-            return None, "PAUSED_REFERENT_RENEWAL_REQUIRED"
+        last_exc: Exception | None = None
+        for owner_cand in (f"admin:{ctx.connector_id}", ctx.connector_id):
+            try:
+                token = unpack_encrypted_secret(
+                    vault_cipher,
+                    owner_id=owner_cand,
+                    packed=enc_secret,
+                    scheme=scheme,
+                    host=host,
+                )
+                return token, "SERVICE_ACCOUNT"
+            except Exception as exc:
+                last_exc = exc
+        logger.warning("Failed to decrypt connector admin secret: %s", last_exc)
+        return None, "PAUSED_REFERENT_RENEWAL_REQUIRED"
 
     # WORKSPACE_LEAD_TOKEN
     owner_id = ctx.codegraph_owner_user_id
@@ -335,3 +341,53 @@ async def resolve_codegraph_indexer_token(
     except Exception as exc:
         logger.warning("Failed to decrypt workspace lead token: %s", exc)
         return None, "PAUSED_REFERENT_RENEWAL_REQUIRED"
+
+
+async def resolve_codegraph_ssh_private_key(
+    engine: AsyncEngine,
+    *,
+    datasource_id: str,
+    vault_cipher: PassthroughVaultCipher,
+) -> str | None:
+    """Resolve decrypted Ed25519 SSH private key PEM (datasource key > connector key)."""
+    try:
+        ds_uuid = UUID(datasource_id.strip())
+    except (ValueError, AttributeError):
+        return None
+    ds_str = str(ds_uuid)
+    stmt = sa.text(
+        """
+        SELECT ds.uri, ds.connector_id, ds.encrypted_ssh_private_key,
+               ec.base_url, ec.encrypted_ssh_private_key
+        FROM workspace_datasources ds
+        LEFT JOIN enterprise_connectors ec ON ec.id = ds.connector_id
+        WHERE ds.id = CAST(:datasource_id AS uuid);
+        """
+    )
+    async with engine.connect() as conn:
+        row = (await conn.execute(stmt, {"datasource_id": ds_str})).fetchone()
+    if row is None:
+        return None
+    ds_uri = str(row[0] or "")
+    cid_str = str(row[1]) if row[1] else None
+    try:
+        if row[2]:
+            return unpack_encrypted_secret(
+                vault_cipher,
+                owner_id=f"ssh-datasource:{ds_str}",
+                packed=str(row[2]),
+                scheme="ssh",
+                host=extract_url_host(ds_uri),
+            )
+        if row[4] and cid_str:
+            return unpack_encrypted_secret(
+                vault_cipher,
+                owner_id=f"ssh-connector:{cid_str}",
+                packed=str(row[4]),
+                scheme="ssh",
+                host=extract_url_host(str(row[3] or ds_uri)),
+            )
+    except Exception as exc:
+        logger.warning("Failed to decrypt SSH deploy private key: %s", exc)
+        return None
+    return None

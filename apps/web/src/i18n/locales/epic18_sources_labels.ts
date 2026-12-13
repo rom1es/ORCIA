@@ -133,6 +133,16 @@ export interface Epic18SourcesLabels {
       gitTargetScopePlaceholder: string;
       gitTargetRefPlaceholder: string;
     };
+    webhookGuidance: {
+      title: string;
+      endpointLabel: string;
+      copyUrlBtn: string;
+      copiedUrlBtn: string;
+      unsavedPlaceholderHint: string;
+      step1Endpoint: string;
+      step2Secret: string;
+      step3SignatureHeader: string;
+    };
   };
   settingsDeportBanner: {
     title: string;

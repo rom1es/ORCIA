@@ -134,6 +134,20 @@ export const EPIC18_SOURCES_LABELS_FR: Epic18SourcesLabels = {
       gitTargetScopePlaceholder: "ex: apps/api (optionnel)",
       gitTargetRefPlaceholder: "ex: main (optionnel)",
     },
+    webhookGuidance: {
+      title: "Configuration du webhook push",
+      endpointLabel: "URL de réception du webhook",
+      copyUrlBtn: "Copier l'URL",
+      copiedUrlBtn: "URL copiée",
+      unsavedPlaceholderHint:
+        "Enregistrez d'abord la source pour remplacer <datasource-id> par son identifiant définitif.",
+      step1Endpoint:
+        "1. Configurez un webhook push (application/json) sur votre fournisseur Git vers cette URL.",
+      step2Secret:
+        "2. Renseignez le secret webhook HMAC-SHA256 configuré sur le connecteur associé.",
+      step3SignatureHeader:
+        "3. Signez la requête avec l'en-tête X-Hub-Signature-256 ou X-Orcia-Webhook-Signature.",
+    },
   },
   settingsDeportBanner: {
     title: "Gestion des Sources par Espace d'Équipe",

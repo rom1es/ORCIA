@@ -1,8 +1,11 @@
 import React from "react";
 import { useI18n } from "../../../i18n";
+import type { Epic18SourcesLabels } from "../../../i18n/locales/epic18_sources_labels";
 import { FormInput, modalInputStyle } from "./WorkspaceSourceAttachCodegraphFields";
+import { WorkspaceSourceWebhookGuidance } from "./WorkspaceSourceWebhookGuidance";
 
 export interface WorkspaceSourceAttachSyncFieldsProps {
+  readonly datasourceId?: string | null;
   readonly targetScope: string;
   readonly targetRef: string;
   readonly syncMode: "POLLING_24H" | "WEBHOOK_PUSH";
@@ -21,6 +24,7 @@ export interface WorkspaceSourceAttachSyncFieldsProps {
     readonly ragReferentUser: string;
     readonly referentUserIdLabel: string;
     readonly serviceAccountIdLabel: string;
+    readonly webhookGuidance: Epic18SourcesLabels["modal"]["webhookGuidance"];
   };
   readonly onTargetScopeChange: (val: string) => void;
   readonly onTargetRefChange: (val: string) => void;
@@ -31,6 +35,7 @@ export interface WorkspaceSourceAttachSyncFieldsProps {
 }
 
 export function WorkspaceSourceAttachSyncFields({
+  datasourceId,
   targetScope,
   targetRef,
   syncMode,
@@ -88,6 +93,13 @@ export function WorkspaceSourceAttachSyncFields({
           </select>
         </div>
       </div>
+
+      {syncMode === "WEBHOOK_PUSH" ? (
+        <WorkspaceSourceWebhookGuidance
+          datasourceId={datasourceId ?? null}
+          copy={copy.webhookGuidance}
+        />
+      ) : null}
 
       {!hideIdentityFields ? (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
