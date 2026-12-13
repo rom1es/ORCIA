@@ -255,6 +255,7 @@ def write_full_receipt(
     payload = {
         "stage": "full",
         "digest": digest,
+        "docs_digest": compute_docs_digest(repo_root),
         "summary": summary,
         "base_rev": (base_rev or "").strip(),
         "skip_docs_site": bool(skip_docs_site),

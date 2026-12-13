@@ -11,6 +11,12 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
+from scripts.agent_check_lib.token_discovery import (  # noqa: E402
+    _conv_id_from_path as _conv_id_from_path,
+)
+from scripts.agent_check_lib.token_discovery import (  # noqa: E402
+    discover_transcript_files as discover_transcript_files,
+)
 from scripts.agent_check_lib.token_kpi import (
     PARENT_SENDER_RE as PARENT_SENDER_RE,
 )
@@ -19,9 +25,6 @@ from scripts.agent_check_lib.token_kpi import (
 )
 from scripts.agent_check_lib.token_kpi import (
     WRITE_TOOLS as WRITE_TOOLS,
-)
-from scripts.agent_check_lib.token_kpi import (  # noqa: E402
-    _conv_id_from_path as _conv_id_from_path,
 )
 from scripts.agent_check_lib.token_kpi import (  # noqa: E402
     coerce_line_int,
@@ -33,9 +36,6 @@ from scripts.agent_check_lib.token_kpi import (  # noqa: E402
     record_non_llm_kpi_signals,
     record_step_index_transition,
     unwrap_json_str,
-)
-from scripts.agent_check_lib.token_kpi import (  # noqa: E402
-    discover_transcript_files as discover_transcript_files,
 )
 
 TEST_CMD_RE = re.compile(

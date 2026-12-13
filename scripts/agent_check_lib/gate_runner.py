@@ -27,12 +27,16 @@ from scripts.agent_check_lib.runner_exec import CommandResult
 SPINE_SCRIPT_REL = _gate_contracts.SPINE_SCRIPT_REL
 SPINE_WORKSPACE_REL = _gate_contracts.SPINE_WORKSPACE_REL
 _norm_rel = _gate_contracts._norm_rel
+extract_worker_claim_passed = _gate_contracts.extract_worker_claim_passed
+_has_changed_python_sources = _gate_contracts.has_changed_python_sources
+_resolve_gate_mypy_targets = _gate_contracts.resolve_gate_mypy_targets
+_format_excerpt = _gate_contracts.format_gate_excerpt
 run_auto_format = _gate_contracts.run_auto_format
 should_trigger_site_check = _gate_contracts.should_trigger_site_check
 validate_gate_result = _gate_contracts.validate_gate_result
 
 DEFAULT_VERDICT_REL = Path(".agent_check/gate_verdict.json")
-MAX_EXCERPT_CHARS = 800
+MAX_EXCERPT_CHARS = _gate_contracts.MAX_EXCERPT_CHARS
 VALID_GATE_PROFILES: frozenset[str] = frozenset({"post-worker", "post-fixer", "pre-merge"})
 _FULL_MYPY_PKGS = _gate_contracts.FULL_MYPY_PKGS
 _PRE_MERGE_OPTIONAL_SCRIPTS = _gate_contracts.PRE_MERGE_OPTIONAL_SCRIPTS
@@ -101,48 +105,6 @@ def write_verdict_json(verdict: GateVerdict, verdict_path: Path) -> Path:
         Path(tmp_name).unlink(missing_ok=True)
         raise
     return verdict_path
-
-
-def extract_worker_claim_passed(worker_finish: dict[str, Any] | None) -> bool | None:
-    """Extract worker narrative claim solely for contradiction telemetry."""
-    if not isinstance(worker_finish, dict):
-        return None
-    if isinstance(raw_passed := worker_finish.get("passed"), bool):
-        return raw_passed
-    if isinstance(raw_status := worker_finish.get("status"), str):
-        norm = raw_status.strip().lower()
-        if norm in {"pass", "passed", "success", "succeeded", "ok", "green"}:
-            return True
-        return False if norm in {"fail", "failed", "failure", "error", "red"} else None
-    return None
-
-
-def _has_changed_python_sources(touched_files: list[str]) -> bool:
-    return any(
-        r.endswith(".py") and r.startswith(("packages/", "apps/", "scripts/"))
-        for r in (_norm_rel(f) for f in touched_files)
-    )
-
-
-def _resolve_gate_mypy_targets(
-    root: Path, profile: str, touched_files: list[str], extra_mypy_targets: list[str] | None
-) -> list[str]:
-    is_pre = profile == "pre-merge"
-    targets = {pkg for pkg in _FULL_MYPY_PKGS if is_pre and (root / pkg).is_dir()}
-    prefixes = ("scripts/", "tests/") if is_pre else ("packages/", "apps/", "scripts/", "tests/")
-    for raw in touched_files:
-        rel = _norm_rel(raw)
-        if not rel.endswith(".py") or not (root / rel).is_file():
-            continue
-        pkg = next(
-            (p for p in _FULL_MYPY_PKGS if rel.startswith(f"{p}/") and (root / p).is_dir()), None
-        )
-        if profile != "pre-merge" and pkg is not None:
-            targets.add(pkg)
-        elif rel.startswith(prefixes):
-            targets.add(rel)
-    targets.update(c for extra in (extra_mypy_targets or ()) if (c := _norm_rel(extra)))
-    return sorted(targets)
 
 
 def _resolve_pre_merge_coverage_inputs(
@@ -279,15 +241,6 @@ def _run_subprocess_with_timeout(
         timed_out=res.timed_out,
         log_path=res.log_path,
     )
-
-
-def _format_excerpt(stdout: str | bytes | None, stderr: str | bytes | None) -> str:
-    raw = [
-        c.decode("utf-8", errors="replace") if isinstance(c, bytes) else c
-        for c in (stdout, stderr)
-        if c
-    ]
-    return "\n".join(raw).strip()[:MAX_EXCERPT_CHARS]
 
 
 def _execute_spec(

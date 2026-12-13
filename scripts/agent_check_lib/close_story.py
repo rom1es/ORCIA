@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Fail-closed 8-step deterministic story closure runner (`REQ-01`, `REQ-02`, `INV-4`)."""
+"""Fail-closed 11-step deterministic story closure runner (`REQ-01`, `REQ-02`, `INV-4`)."""
 
 from __future__ import annotations
 
@@ -137,6 +137,13 @@ def _resolve_transcripts_dir(transcripts_dir: str | None) -> str:
     return str(Path.home() / ".gemini" / "antigravity" / "brain")
 
 
+def _resolve_exec_conv_ids(conv: str | Sequence[str] | None) -> list[str]:
+    exec_list = [conv] if isinstance(conv, str) else list(conv or [])
+    if exec_list:
+        return normalize_conv_ids(exec_list)
+    return normalize_conv_ids(os.environ.get("ANTIGRAVITY_CONVERSATION_ID"))
+
+
 def build_close_story_steps(
     env_info: ToolchainEnv,
     *,
@@ -167,12 +174,7 @@ def build_close_story_steps(
         if isinstance(raw_plan_conv, Sequence) and not isinstance(raw_plan_conv, str)
         else (str(raw_plan_conv) if raw_plan_conv is not None else None)
     )
-    exec_list = [conv] if isinstance(conv, str) else list(conv or [])
-    exec_ids = (
-        normalize_conv_ids(exec_list)
-        if exec_list
-        else normalize_conv_ids(os.environ.get("ANTIGRAVITY_CONVERSATION_ID"))
-    )
+    exec_ids = _resolve_exec_conv_ids(conv)
     conv_ids = normalize_conv_ids([*plan_conv_ids, *exec_ids])
 
     token_cmd = [
@@ -223,7 +225,10 @@ def build_close_story_steps(
         ("ruff-format", [ruff, "format", "--check", "."]),
         ("pre-merge-fast", [*pre_merge_cmd, "--skip-coverage"]),
         ("budget", [py, "scripts/agent_check.py", "budget"]),
-        ("full", [*pre_merge_cmd[:2], "full", "--base-rev", base_rev, "--skip-docs-site"]),
+        (
+            "full",
+            [py, "scripts/agent_check.py", "full", "--base-rev", base_rev, "--skip-docs-site"],
+        ),
         ("pre-merge", pre_merge_cmd),
         ("token-report", token_cmd),
         ("generate-tlr", tlr_cmd),
@@ -248,13 +253,19 @@ def run_close_story(
     env_info: ToolchainEnv | None = None,
     runner: CloseRunnerFn | None = None,
 ) -> CloseStoryResult:
-    """Validate closure preconditions and execute steps 1–8 sequentially (fail-fast)."""
+    """Validate closure preconditions and execute steps 1–11 sequentially (fail-fast)."""
     resolved_root = repo_root.resolve()
     resolved_plan = plan_path if plan_path.is_absolute() else (resolved_root / plan_path)
     try:
         _, effective_base_rev, fm = validate_close_story_preconditions(
             resolved_plan, base_rev_override=base_rev
         )
+        tdir_path = Path(_resolve_transcripts_dir(transcripts_dir)).expanduser()
+        if tdir_path.is_dir() and not _resolve_exec_conv_ids(conv):
+            raise CloseStoryError(
+                "Missing execution conversation ID (--conv or ANTIGRAVITY_CONVERSATION_ID) "
+                "while transcripts directory exists; plan_conv_id alone is insufficient."
+            )
         active_env = env_info if env_info is not None else resolve_toolchain_env(resolved_root)
     except (CloseStoryError, RuntimeError) as exc:
         return CloseStoryResult(
@@ -327,7 +338,7 @@ def run_close_story(
 def _build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="agent_check.py close-story",
-        description="Run deterministic 8-step story closure (`full` through `site:check`).",
+        description="Run deterministic 11-step story closure (`ruff-check` through `site:check`).",
     )
     parser.add_argument("--plan", type=Path, required=True, help="Path to `<leaf-stem>-plan.md`.")
     parser.add_argument("--story", default=None, help="Optional story ID for TLR & telemetry.")
