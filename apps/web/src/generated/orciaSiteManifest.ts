@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 338,
+    "techLeadReportsCount": 339,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -565,6 +565,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-13",
+      "phaseOrStory": "story-real-git-clone-indexing-ephemeral-ssh-transport-and-sync-status",
+      "reportFile": "2026-12-13-story-real-git-clone-indexing-ephemeral-ssh-transport-and-sync-status-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Execute real shallow Git clone/fetch inside codegraph_indexer using public HTTPS, PAT, or ephemeral 0600 SSH keyfiles, persist actual remote HEAD SHAs, propagate auth failures cleanly, and surf…"
+    },
     {
       "date": "2026-12-13",
       "phaseOrStory": "story-guided-git-repository-onboarding-and-unified-sources-table-ux",
