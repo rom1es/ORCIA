@@ -92,14 +92,14 @@ review_loop_iteration: 0
 - `packages/ui/src/__tests__/human-gates.test.tsx` *(query-match)*
 
 #### 3. Candidate Capabilities (`docs/product/capabilities-index.md`)
-| `CAP-033` | Actions et transitions Jira multi-projets (staged aux gates) | feature | live | runtime | UJ-3, UJ-6 | 2 |
-| `CAP-002` | Catalogue fédéré multi-sources (db/git/nexus/confluence/jira) et surc… | feature | live | runtime | UJ-9, UJ-19 | 1 |
-| `CAP-004` | Workflows système d'amorçage Jour 0 et onboarding d'équipe | feature | live | runtime | UJ-13 | 1 |
-| `CAP-020` | Workflow-as-code YAML/JSON et gabarits d'artefact multi-audience | feature | live | runtime | UJ-1, UJ-10 | 1 |
-| `CAP-030` | Sandbox hors processus bimodale (wasmtime T1 / conteneur T2) et gates… | feature | live | runtime | UJ-6 | 1 |
-| `CAP-031` | Gates agentiques (orthogonalité des modèles, scrub PII, SecretRef DEK… | feature | live | runtime | UJ-6 | 1 |
-| `CAP-032` | Gates humaines adaptatives, briefing 4 blocs, validation par découpage | feature | live | runtime | UJ-6 | 2 |
-| `CAP-054` | Hub Connecteurs (Git, Jira, Confluence, SMTP_MAIL) et gestion des sec… | feature | live | runtime | UJ-15 | 1 |
+| `CAP-033` | Multi-project Jira actions and transitions (staged at gates) | feature | live | runtime | UJ-3, UJ-6 | 2 |
+| `CAP-002` | Multi-source federated catalog (db/git/nexus/confluence/jira) and 4-l… | feature | live | runtime | UJ-9, UJ-19 | 1 |
+| `CAP-004` | Day-0 bootstrap system workflows and team onboarding | feature | live | runtime | UJ-13 | 1 |
+| `CAP-020` | Workflow-as-code YAML/JSON and multi-audience artifact templates | feature | live | runtime | UJ-1, UJ-10 | 1 |
+| `CAP-030` | Bimodal out-of-process sandbox (wasmtime T1 / container T2) and deter… | feature | live | runtime | UJ-6 | 1 |
+| `CAP-031` | Agentic gates (model orthogonality, PII scrubbing, SecretRef DEK/KEK) | feature | live | runtime | UJ-6 | 1 |
+| `CAP-032` | Adaptive human gates, 4-block briefing, slice-based validation | feature | live | runtime | UJ-6 | 2 |
+| `CAP-054` | Connector Hub (Git, Jira, Confluence, SMTP_MAIL) and secret management | feature | live | runtime | UJ-15 | 1 |
 
 #### 4. Reusable Fixtures & Fakes (`tests/README.md`)
 | `apps/web/src/__tests__/setup/autonomyTriggersAndWorkflowsV2Handlers.ts` | Vitest setup/mock helper module. | `handleAutonomyTriggersAndWorkflowsV2Route` |

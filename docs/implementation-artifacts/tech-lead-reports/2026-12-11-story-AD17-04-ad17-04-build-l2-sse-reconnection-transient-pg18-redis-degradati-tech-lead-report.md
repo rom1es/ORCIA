@@ -94,14 +94,14 @@ review_loop_iteration: 0
 - `apps/web/src/__tests__/story-25-1-personal-workspace-accostage-and-processes.test.tsx` *(query-match)*
 
 #### 3. Candidate Capabilities (`docs/product/capabilities-index.md`)
-| `CAP-052` | Abstraction LLM multi-fournisseurs et routage automatique par tiers | feature | live | runtime | UJ-15 | 1 |
-| `CAP-074` | Câblage LLM réel et streaming SSE multi-fournisseurs (« Envoyer à Mon… | feature | live | runtime | UJ-17 | 1 |
-| `CAP-076` | Refactorisation LLM agnostique/async et vrai streaming SSE ; intégrat… | feature | live | runtime | UJ-17 | 1 |
-| `CAP-083` | Atelier orcia-pack-builder (processus 1-5, generate-and-attach, valid… | feature | live | runtime | UJ-10, UJ-19 | 1 |
-| `CAP-010` | Ontologie 4 niveaux PG18 (héritage, rôle ONTOLOGY_LEAD, extraction te… | feature | live | runtime | UJ-5, UJ-18 | 2 |
-| `CAP-030` | Sandbox hors processus bimodale (wasmtime T1 / conteneur T2) et gates… | feature | live | runtime | UJ-6 | 1 |
-| `CAP-051` | Annuaire des comptes (anti-lockout), mot de passe temporaire 12 car.,… | feature | live | runtime | UJ-14 | 1 |
-| `CAP-062` | Recherche fédérée contextuelle ⌘K à 2 vitesses | feature | live | runtime | UJ-20 | 1 |
+| `CAP-052` | Multi-provider LLM abstraction and automatic tier-based routing | feature | live | runtime | UJ-15 | 1 |
+| `CAP-074` | Real LLM wiring and multi-provider SSE streaming ('Send to My Assista… | feature | live | runtime | UJ-17 | 1 |
+| `CAP-076` | Provider-agnostic async LLM refactoring and real SSE streaming; Gemin… | feature | live | runtime | UJ-17 | 1 |
+| `CAP-083` | orcia-pack-builder workshop (processes 1-5, generate-and-attach, vali… | feature | live | runtime | UJ-10, UJ-19 | 1 |
+| `CAP-010` | 4-level PG18 ontology (inheritance, ONTOLOGY_LEAD role, real-time ext… | feature | live | runtime | UJ-5, UJ-18 | 2 |
+| `CAP-030` | Bimodal out-of-process sandbox (wasmtime T1 / container T2) and deter… | feature | live | runtime | UJ-6 | 1 |
+| `CAP-051` | Account directory (anti-lockout), 12-char temporary password, 6-role… | feature | live | runtime | UJ-14 | 1 |
+| `CAP-062` | 2-speed contextual federated search (⌘K) | feature | live | runtime | UJ-20 | 1 |
 
 #### 4. Reusable Fixtures & Fakes (`tests/README.md`)
 | `tests/integration/_shared_topology_fixture.py` | Session-scoped PG18/Redis/SeaweedFS topology and `flock` template cloning helpers. | `SharedIntegrationTopology`, `clone_worker_database_from_template()`, `open_shared_integration_topology()`, `prepare_dbos_template_database()`, `prepare_pg18_template_database()`, `resolve_template_clone_lock_path()`, `resolve_worker_identity()`, `run_alembic_upgrade_head()`, `run_dbos_schema_migrations()` |

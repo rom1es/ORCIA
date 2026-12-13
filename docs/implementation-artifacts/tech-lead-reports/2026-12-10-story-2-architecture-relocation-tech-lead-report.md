@@ -96,9 +96,9 @@ review_loop_iteration: 0
 - `apps/web/src/__tests__/story-19-5-ai-models-usage-and-active-embedding.test.tsx` *(query-match)*
 
 #### 3. Candidate Capabilities (`docs/product/capabilities-index.md`)
-| `CAP-030` | Sandbox hors processus bimodale (wasmtime T1 / conteneur T2) et gates… | feature | live | runtime | UJ-6 | 1 |
-| `CAP-083` | Atelier orcia-pack-builder (processus 1-5, generate-and-attach, valid… | feature | live | runtime | UJ-10, UJ-19 | 1 |
-| `CAP-140` | ORCIA Process Studio v2 — Chaîne de Valeur Interactive (Macro-VSM 11… | feature | live | runtime | UJ-10, UJ-19 | 4 |
+| `CAP-030` | Bimodal out-of-process sandbox (wasmtime T1 / container T2) and deter… | feature | live | runtime | UJ-6 | 1 |
+| `CAP-083` | orcia-pack-builder workshop (processes 1-5, generate-and-attach, vali… | feature | live | runtime | UJ-10, UJ-19 | 1 |
+| `CAP-140` | ORCIA Process Studio v2 — Interactive Value Stream Map (11-step Macro… | feature | live | runtime | UJ-10, UJ-19 | 4 |
 
 #### 4. Reusable Fixtures & Fakes (`tests/README.md`)
 | `apps/web/src/__tests__/setup/installedPacksMockHandler.ts` | Vitest setup/mock helper module. | `handleInstalledPacksRoute`, `seedVitestActivePacks` |

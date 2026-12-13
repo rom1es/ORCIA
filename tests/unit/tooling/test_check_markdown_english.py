@@ -11,6 +11,7 @@ from scripts.check_markdown_english import (
     detect_french_signals,
     is_excluded_path,
     main,
+    normalize_rel_path,
     run_audit,
     strip_non_prose,
 )
@@ -47,6 +48,8 @@ def test_detects_french_prose_signals(tmp_path: Path, line: str, expected_token:
         "This platform orchestrates intelligent agents with full traceability.",
         "Use a clean facade, naive fallback, and resume the workflow.",
         'Preserved UI localization label `"Niveau de modèle"` in inline code.',
+        'Preserved nested label `` `"Niveau de modèle"` `` in double backticks.',
+        "Reject generic AI clichés in visual mockups.",
         "See faq-architecture-modele-metier.md and 1-1-amorçage-monorepo.md.",
         "Open [the guide](docs/architecture/AD-01-monorepo-hybride-typescript-python-spa-pure.md).",
         "Connector URI: pack://sdlc/skills/redaction-prd-wsjf.md and https://example.org/café.",
@@ -218,3 +221,21 @@ def test_git_ls_markdown_discovers_utf8_accented_filenames(tmp_path: Path) -> No
     clean_report = run_audit(tmp_path)
     assert clean_report.files_scanned == 1
     assert clean_report.hits == ()
+
+
+def test_normalize_rel_path_preserves_dot_prefixed_directories(tmp_path: Path) -> None:
+    """Keep leading dot on dot-directories like `.agents/` while trimming `./`."""
+    dot_doc = tmp_path / ".agents" / "skills" / "doc.md"
+    dot_doc.parent.mkdir(parents=True, exist_ok=True)
+    dot_doc.write_text("# Agents\n\nCette règle est en français.\n", encoding="utf-8")
+
+    assert normalize_rel_path(dot_doc, tmp_path) == ".agents/skills/doc.md"
+    assert normalize_rel_path(Path("./.agents/doc.md"), tmp_path) == ".agents/doc.md"
+    assert is_excluded_path("./docs/help/fr/guide.md") is True
+    assert is_excluded_path("/./docs/help/fr/guide.md") is True
+    assert is_excluded_path("./.agents/doc.md") is False
+    assert is_excluded_path(".agents/skills/doc.md") is False
+
+    report = run_audit(tmp_path)
+    assert len(report.hits) == 1
+    assert report.hits[0].path == ".agents/skills/doc.md"

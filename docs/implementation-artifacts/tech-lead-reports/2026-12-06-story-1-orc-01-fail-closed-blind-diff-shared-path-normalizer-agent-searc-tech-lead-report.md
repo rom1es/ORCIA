@@ -63,14 +63,14 @@ review_loop_iteration: 0
 - `tests/integration/api/test_story_23_5_search_scope_and_cache_postgres18.py` [legacy-story-file; shared-topology] *(via query-match)*
 
 #### 3. Candidate Capabilities (`docs/product/capabilities-index.md`)
-| `CAP-031` | Gates agentiques (orthogonalité des modèles, scrub PII, SecretRef DEK… | feature | live | runtime | UJ-6 | 1 |
-| `CAP-033` | Actions et transitions Jira multi-projets (staged aux gates) | feature | live | runtime | UJ-3, UJ-6 | 2 |
-| `CAP-011` | Indexation différenciée incrémentale et graphe tripartite Confluence↔… | feature | live | runtime | UJ-3, UJ-18 | 1 |
-| `CAP-022` | Agent assistant DAG 5 nœuds (AssistantHarness 5 couches) | feature | live | runtime | UJ-1, UJ-17 | 3 |
-| `CAP-030` | Sandbox hors processus bimodale (wasmtime T1 / conteneur T2) et gates… | feature | live | runtime | UJ-6 | 1 |
-| `CAP-032` | Gates humaines adaptatives, briefing 4 blocs, validation par découpage | feature | live | runtime | UJ-6 | 2 |
-| `CAP-061` | Accostage progressif Jour 0 (1/6) et protections | feature | live | runtime | UJ-13 | 2 |
-| `CAP-069` | Page Profil utilisateur (/profile), 4 KPIs tokens/séries, éléments po… | feature | live | runtime | UJ-16 | 1 |
+| `CAP-031` | Agentic gates (model orthogonality, PII scrubbing, SecretRef DEK/KEK) | feature | live | runtime | UJ-6 | 1 |
+| `CAP-033` | Multi-project Jira actions and transitions (staged at gates) | feature | live | runtime | UJ-3, UJ-6 | 2 |
+| `CAP-011` | Incremental differentiated indexing and tripartite Confluence↔Jira↔Gi… | feature | live | runtime | UJ-3, UJ-18 | 1 |
+| `CAP-022` | 5-node DAG assistant agent (5-layer AssistantHarness) | feature | live | runtime | UJ-1, UJ-17 | 3 |
+| `CAP-030` | Bimodal out-of-process sandbox (wasmtime T1 / container T2) and deter… | feature | live | runtime | UJ-6 | 1 |
+| `CAP-032` | Adaptive human gates, 4-block briefing, slice-based validation | feature | live | runtime | UJ-6 | 2 |
+| `CAP-061` | Progressive Day-0 onboarding (1/6) and safeguards | feature | live | runtime | UJ-13 | 2 |
+| `CAP-069` | User Profile page (/profile), 4 token/series KPIs, popular items, and… | feature | live | runtime | UJ-16 | 1 |
 
 #### 4. Reusable Fixtures & Fakes (`tests/README.md`)
 | `apps/web/src/__tests__/setup/agentsAndSkillsMockHandlers.ts` | Vitest setup/mock helper module. | `handleAgentsAndSkillsMockRoute` |

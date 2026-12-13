@@ -18,7 +18,7 @@ _FR_ELISION_RE = re.compile(rf"\b(?:l|d|qu|n|c|j)[’'][a-z{_FR_CHARS}]{{2,}}\b"
 _GUILLEMET_RE = re.compile(r"[«»]")
 _WORD_RE = re.compile(rf"\b[A-Za-z{_FR_CHARS}]+\b")
 
-_INLINE_CODE_RE = re.compile(r"`[^`]+`")
+_INLINE_CODE_RE = re.compile(r"(?<!`)(`+)(.+?)(?<!`)\1(?!`)")
 _MD_LINK_URL_RE = re.compile(r"\]\([^)]+\)")
 _URL_RE = re.compile(r"https?://\S+|pack://\S+|file://\S+")
 _SLASH_PATH_RE = re.compile(rf"(?:[A-Za-z0-9_.-]+/)+[A-Za-z0-9_.{_FR_CHARS}-]+")
@@ -42,7 +42,7 @@ def _wordset(words: str) -> frozenset[str]:
 
 
 _EN_LOANWORDS: frozenset[str] = _wordset(
-    "attaché café cliché coöperate crème déjà entrée exposé façade fiancé "
+    "attaché café cliché clichés coöperate crème déjà entrée exposé façade fiancé "
     "mêlée naïve protégé résumé rôle soirée soupçon touché vis-à-vis über"
 )
 
@@ -94,18 +94,26 @@ class AuditReport:
         }
 
 
+def _strip_leading_rel_prefix(path_posix: str) -> str:
+    """Normalize separators and trim leading `./` or `/` without stripping dotfiles."""
+    norm = path_posix.replace("\\", "/")
+    while norm.startswith(("./", "/")):
+        norm = norm[2:] if norm.startswith("./") else norm[1:]
+    return norm
+
+
 def normalize_rel_path(path: Path, repo_root: Path) -> str:
     """Return a normalized POSIX path relative to `repo_root` when possible."""
     try:
         rel = path.resolve().relative_to(repo_root.resolve()).as_posix()
     except ValueError:
         rel = path.as_posix()
-    return rel.replace("\\", "/").lstrip("./")
+    return _strip_leading_rel_prefix(rel)
 
 
 def is_excluded_path(path_posix: str) -> bool:
     """Return True if `path_posix` is an i18n French help file or protected TLR index."""
-    norm = path_posix.replace("\\", "/").lstrip("./")
+    norm = _strip_leading_rel_prefix(path_posix)
     if "/help/fr/" in f"/{norm}":
         return True
     return norm == "docs/implementation-artifacts/tech-lead-reports/README.md" or norm.endswith(
