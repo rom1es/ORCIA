@@ -7,6 +7,7 @@ from orcia_core.agents._assistant_profile_guard import (
     assert_profile_allows_write_action,
 )
 from orcia_core.agents._assistant_tool_catalog import build_authorized_tool_catalog
+from orcia_core.agents._assistant_tool_execution import CodegraphToolRunnerCallback
 from orcia_core.agents._assistant_tool_idempotency import (
     RedisToolIdempotencyStore,
     build_tool_idempotency_key,
@@ -53,6 +54,7 @@ __all__ = [
     "APPROFONDI_MAX_TOKENS",
     "APPROFONDI_MAX_TURNS",
     "AgentTraceEvent",
+    "CodegraphToolRunnerCallback",
     "ExecutionProfile",
     "GatewayReflexiveLlmAdapter",
     "GovernedAssistantToolRouter",

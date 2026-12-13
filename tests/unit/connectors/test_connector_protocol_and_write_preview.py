@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import httpx
 import pytest
 
 from orcia_connectors.adapters.atlassian_confluence import AtlassianConfluenceConnector
@@ -10,6 +11,7 @@ from orcia_connectors.adapters.codegraph_mcp import CodegraphMcpConnector
 from orcia_connectors.adapters.git_provider import GitProviderConnector
 from orcia_connectors.adapters.mcp_client_bridge import McpClientBridgeConnector
 from orcia_connectors.adapters.sql_readonly import SqlReadonlyConnector
+from orcia_connectors.codegraph.providers import GitNexusMcpHttpProvider
 from orcia_connectors.protocol import (
     OrciaConnectorProtocol,
     SignedApprovalToken,
@@ -21,19 +23,26 @@ from orcia_core.kernel.errors import PolicyDeniedError
 @pytest.mark.asyncio
 async def test_all_enterprise_connectors_implement_orcia_connector_protocol() -> None:
     """Verify Jira, Confluence, Git, SQL and MCP Bridge implement `OrciaConnectorProtocol`."""
-    connectors: list[OrciaConnectorProtocol] = [
-        AtlassianJiraConnector(),
-        AtlassianConfluenceConnector(),
-        GitProviderConnector(),
-        SqlReadonlyConnector(),
-        McpClientBridgeConnector(),
-        CodegraphMcpConnector(),
-    ]
-    for conn in connectors:
-        assert isinstance(conn, OrciaConnectorProtocol)
-        health = await conn.healthcheck()
-        assert health.ok is True
-        assert health.connector_type == conn.connector_type
+    async with httpx.AsyncClient(
+        transport=httpx.MockTransport(
+            lambda _req: httpx.Response(
+                200, json={"jsonrpc": "2.0", "id": 1, "result": {"ok": True}}
+            )
+        )
+    ) as mock_client:
+        connectors: list[OrciaConnectorProtocol] = [
+            AtlassianJiraConnector(),
+            AtlassianConfluenceConnector(),
+            GitProviderConnector(),
+            SqlReadonlyConnector(),
+            McpClientBridgeConnector(),
+            CodegraphMcpConnector(provider=GitNexusMcpHttpProvider(http_client=mock_client)),
+        ]
+        for conn in connectors:
+            assert isinstance(conn, OrciaConnectorProtocol)
+            health = await conn.healthcheck()
+            assert health.ok is True
+            assert health.connector_type == conn.connector_type
 
 
 @pytest.mark.asyncio

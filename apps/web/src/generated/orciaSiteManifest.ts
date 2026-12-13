@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 346,
+    "techLeadReportsCount": 347,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -606,6 +606,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-13-story-docs-implementation-artifacts-bmad-backlog-story-12-assistant-vi-fix-assistant-viewport-locked-layout-and-auto-scroll-behavior-tech-lead-report.md",
       "domain": "General (feature)",
       "summary": "Restore the 100dvh flex/height chain across SpaceLayoutGuardView and ModuleWorkspaceView, preserve the mobile maxHeight fallback in InboxFeaturePanel, and harden useAssistantPinnedScroll triggers, pr…"
+    },
+    {
+      "date": "2026-12-13",
+      "phaseOrStory": "4",
+      "reportFile": "2026-12-13-story-4-governed-codegraph-assistant-tools-and-reliable-sidecar-provider-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Fix ORCIA_CODEGRAPH_INTERNAL_TOKEN and remove fabricated outputs in GitNexusMcpHttpProvider, add PgAstFallbackCodegraphProvider, and wire the 5 read-only codegraph_* tools into GovernedAssis…"
     },
     {
       "date": "2026-12-13",

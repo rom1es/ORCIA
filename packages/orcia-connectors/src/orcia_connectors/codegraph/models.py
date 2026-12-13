@@ -11,6 +11,7 @@ Defines the 5 normalized read-only codegraph tools:
 from __future__ import annotations
 
 from typing import Literal
+from urllib.parse import unquote
 
 from pydantic import BaseModel, Field
 
@@ -41,11 +42,29 @@ def validate_read_span_params(file_path: str, start_line: int, end_line: int) ->
     cleaned = (file_path or "").strip()
     if not cleaned:
         raise ValueError("file_path cannot be empty")
-    if "\x00" in cleaned or ".." in cleaned or cleaned.startswith("/") or cleaned.startswith("\\"):
+    decoded = cleaned
+    for _ in range(5):
+        nxt = unquote(decoded)
+        if nxt == decoded:
+            break
+        decoded = nxt
+    if (
+        "\x00" in decoded
+        or ".." in decoded
+        or "%2e%2e" in decoded.lower()
+        or decoded.startswith(("/", "\\"))
+    ):
         raise ValueError(
             f"Invalid file_path for codegraph_read_span: traversal or absolute path detected: "
             f"{file_path!r}"
         )
+    if (
+        isinstance(start_line, bool)
+        or isinstance(end_line, bool)
+        or not isinstance(start_line, int)
+        or not isinstance(end_line, int)
+    ):
+        raise ValueError("start_line and end_line must be integers")
     if start_line < 1:
         raise ValueError(f"start_line must be >= 1, got {start_line}")
     if end_line < start_line:
@@ -73,6 +92,8 @@ class SymbolLocationResult(BaseModel):
     symbols: list[SymbolLocation] = Field(default_factory=list)
     indexed_commit_sha: str | None = None
     drift_warning: DriftWarningType | None = None
+    status: str | None = None
+    error: str | None = None
 
 
 class CallHierarchyNode(BaseModel):
@@ -91,6 +112,8 @@ class CallGraphResult(BaseModel):
     nodes: list[CallHierarchyNode] = Field(default_factory=list)
     indexed_commit_sha: str | None = None
     drift_warning: DriftWarningType | None = None
+    status: str | None = None
+    error: str | None = None
 
 
 class ReferenceLocation(BaseModel):
@@ -105,6 +128,8 @@ class ReferenceLocationList(BaseModel):
     references: list[ReferenceLocation] = Field(default_factory=list)
     indexed_commit_sha: str | None = None
     drift_warning: DriftWarningType | None = None
+    status: str | None = None
+    error: str | None = None
 
 
 class ImpactReport(BaseModel):
@@ -117,6 +142,8 @@ class ImpactReport(BaseModel):
     blast_radius_score: float = 0.0
     risk_level: BlastRadiusRiskLevel = "LOW"
     drift_warning: DriftWarningType | None = None
+    status: str | None = None
+    error: str | None = None
 
 
 class CodeSpanResult(BaseModel):
@@ -128,6 +155,8 @@ class CodeSpanResult(BaseModel):
     content: str
     indexed_commit_sha: str | None = None
     drift_warning: DriftWarningType | None = None
+    status: str | None = None
+    error: str | None = None
 
 
 __all__ = [

@@ -24,6 +24,7 @@ from orcia_core.agents._assistant_tool_audit import (
 )
 from orcia_core.agents._assistant_tool_catalog import build_authorized_tool_catalog
 from orcia_core.agents._assistant_tool_execution import (
+    CodegraphToolRunnerCallback,
     McpToolRunnerCallback,
     OntologyLookupCallback,
     RagSearchCallback,
@@ -73,6 +74,7 @@ class GovernedAssistantToolRouter(AssistantToolExecutorPort):
         ontology_lookup_fn: OntologyLookupCallback | None = None,
         skill_runner_fn: SkillRunnerCallback | None = None,
         mcp_tool_runner_fn: McpToolRunnerCallback | None = None,
+        codegraph_tool_runner_fn: CodegraphToolRunnerCallback | None = None,
         outbox_enqueue_fn: OutboxEnqueueCallback | None = None,
         default_timeout_s: float = 10.0,
     ) -> None:
@@ -88,6 +90,7 @@ class GovernedAssistantToolRouter(AssistantToolExecutorPort):
             ontology_lookup_fn=ontology_lookup_fn,
             skill_runner_fn=skill_runner_fn,
             mcp_tool_runner_fn=mcp_tool_runner_fn,
+            codegraph_tool_runner_fn=codegraph_tool_runner_fn,
             default_timeout_s=default_timeout_s,
         )
 
@@ -190,9 +193,13 @@ class GovernedAssistantToolRouter(AssistantToolExecutorPort):
             deps=self._dispatch_deps,
         )
         verdict: ToolVerdict = (
-            "TIMED_OUT"
-            if exec_status == "TIMED_OUT"
-            else ("ERROR" if exec_status == "ERROR" else "EXECUTED")
+            "DENIED"
+            if exec_status == "DENIED"
+            else (
+                "TIMED_OUT"
+                if exec_status == "TIMED_OUT"
+                else ("ERROR" if exec_status == "ERROR" else "EXECUTED")
+            )
         )
         audit_type: ToolAuditEventType = (
             "ASSISTANT_TOOL_INVOKED" if verdict == "EXECUTED" else "ASSISTANT_TOOL_DENIED"

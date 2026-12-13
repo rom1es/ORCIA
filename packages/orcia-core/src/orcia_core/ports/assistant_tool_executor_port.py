@@ -10,7 +10,9 @@ from collections.abc import Sequence
 from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, runtime_checkable
 
-ToolCategory = Literal["surgical_read", "kb_search", "ontology_lookup", "skill", "mcp_tool"]
+ToolCategory = Literal[
+    "surgical_read", "kb_search", "ontology_lookup", "codegraph_read", "skill", "mcp_tool"
+]
 ToolVerdict = Literal[
     "EXECUTED",
     "DENIED",
@@ -109,6 +111,7 @@ class AssistantToolCatalogContext:
     mcp_tools: tuple[McpExposedToolSpec, ...] = ()
     can_use_surgical: bool = True
     can_use_ontology: bool = True
+    ready_codegraph_repo_aliases: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)

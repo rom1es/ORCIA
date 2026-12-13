@@ -21,6 +21,7 @@ from orcia_connectors.codegraph.models import (
 from orcia_connectors.codegraph.providers import (
     CodegraphBackendProvider,
     GitNexusMcpHttpProvider,
+    PgAstFallbackCodegraphProvider,
     SourcegraphScipMcpProvider,
     build_codegraph_provider,
 )
@@ -36,6 +37,7 @@ __all__ = [
     "DriftWarningType",
     "GitNexusMcpHttpProvider",
     "ImpactReport",
+    "PgAstFallbackCodegraphProvider",
     "ReferenceLocation",
     "ReferenceLocationList",
     "SourcegraphScipMcpProvider",

@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from fastapi import Request
 
+from orcia_api.dependencies._assistant_tools_codegraph import (
+    build_codegraph_tool_runner,
+    resolve_ready_codegraph_repo_aliases,
+)
 from orcia_api.dependencies._assistant_tools_helpers import (
     build_tool_execution_callbacks,
     collect_authorized_mcp_specs,
@@ -153,6 +157,9 @@ async def build_assistant_tool_catalog_context_async(
         workspace_slug=ws_slug,
         loaded_agents=scoped_agents,
     )
+    ready_codegraph_aliases = await resolve_ready_codegraph_repo_aliases(
+        request, workspace_id=ws_uuid
+    )
     return AssistantToolCatalogContext(
         workspace_id=workspace_id,
         user_id=user.id if user is not None else "u-anonymous",
@@ -163,6 +170,7 @@ async def build_assistant_tool_catalog_context_async(
         rag_active=rag_active,
         skills=tuple(skills_by_id.values()),
         mcp_tools=tuple(mcp_specs),
+        ready_codegraph_repo_aliases=ready_codegraph_aliases,
     )
 
 
@@ -201,6 +209,7 @@ def get_governed_assistant_tool_router(request: Request) -> AssistantToolExecuto
         ontology_lookup_fn=onto_fn,
         skill_runner_fn=skill_fn,
         mcp_tool_runner_fn=mcp_fn,
+        codegraph_tool_runner_fn=build_codegraph_tool_runner(request),
         outbox_enqueue_fn=_outbox_enqueue,
     )
     request.app.state.governed_assistant_tool_router = router

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import asyncio
-from typing import Any
+from typing import Any, cast
 
 import pytest
 
@@ -11,6 +11,15 @@ from orcia_core.agents import (
     GovernedAssistantToolRouter,
     RedisToolIdempotencyStore,
     build_authorized_tool_catalog,
+)
+from orcia_core.agents._assistant_tool_execution import (
+    ToolDispatchDependencies,
+    _caller_has_read_source,
+    _coerce_int,
+    _execute_skill_tool,
+    _execute_surgical_tool,
+    execute_with_timeout,
+    is_unavailable_codegraph_payload,
 )
 from orcia_core.permissions import build_default_auth_and_org_service
 from orcia_core.permissions.broker import PermissionBrokerService
@@ -34,23 +43,36 @@ from orcia_kernel.ports import SandboxExecutionRequest, SandboxExecutionResult, 
 class _StubSurgicalExplorer(SurgicalExplorerPort):
     def __init__(self, *, content: str = "Line 1 content") -> None:
         self.calls: list[str] = []
+        self.call_kwargs: list[dict[str, Any]] = []
         self._content = content
 
     async def execute_primitive(
         self,
         primitive: SurgicalPrimitiveName,
         *,
-        resource_uri: str,
-        workspace_id: str,
-        actor_id: str,
-        has_read_source: bool = True,
+        resource_uri: str = "",
         query: str = "",
         start_line: int = 1,
         end_line: int = 200,
         max_results: int = 20,
+        workspace_id: str | None = None,
+        actor_id: str | None = None,
+        has_read_source: bool = True,
     ) -> SurgicalObservation:
-        del workspace_id, actor_id, has_read_source, query, max_results
         self.calls.append(primitive.value)
+        self.call_kwargs.append(
+            {
+                "primitive": primitive.value,
+                "resource_uri": resource_uri,
+                "query": query,
+                "start_line": start_line,
+                "end_line": end_line,
+                "max_results": max_results,
+                "workspace_id": workspace_id,
+                "actor_id": actor_id,
+                "has_read_source": has_read_source,
+            }
+        )
         return SurgicalObservation(
             kind=primitive,
             resource_uri=resource_uri,
@@ -59,6 +81,26 @@ class _StubSurgicalExplorer(SurgicalExplorerPort):
             end_line=end_line,
             summary=self._content,
             lines=[SurgicalLineEntry(line_number=start_line, content=self._content)],
+        )
+
+    async def inspect_lines(
+        self,
+        resource_uri: str,
+        *,
+        start_line: int = 1,
+        end_line: int = 200,
+        workspace_id: str | None = None,
+        actor_id: str | None = None,
+        has_read_source: bool = True,
+    ) -> SurgicalObservation:
+        return await self.execute_primitive(
+            SurgicalPrimitiveName.INSPECT_RESOURCE_LINES,
+            resource_uri=resource_uri,
+            start_line=start_line,
+            end_line=end_line,
+            workspace_id=workspace_id,
+            actor_id=actor_id,
+            has_read_source=has_read_source,
         )
 
 
@@ -217,7 +259,7 @@ async def test_step_a_permission_broker_observer_scope_and_read_source_denials()
     )
 
     broker = PermissionBrokerService(
-        policies=DEFAULT_PERMISSION_BROKER_POLICY_SEEDS,
+        policies=cast(Any, DEFAULT_PERMISSION_BROKER_POLICY_SEEDS),
         evaluator=auth_svc.evaluator,
     )
     audit_sink = _StubAuditSink()
@@ -750,3 +792,599 @@ async def test_edge_branches_redis_store_sandbox_fail_acl_and_error_handling() -
         )
         is None
     )
+
+
+@pytest.mark.asyncio
+async def test_codegraph_catalog_and_router_governance_and_unavailable_skip_idempotency() -> None:
+    """REQ-15 & REQ-16: dynamic READY codegraph catalog, DENIED mapping & non-cached unavailable."""
+    sink = _StubAuditSink()
+    idem = RedisToolIdempotencyStore()
+    runner_calls: list[str] = []
+    mode: dict[str, str] = {"next": "ok"}
+
+    async def _runner(desc: Any, req: AssistantToolExecutionRequest) -> dict[str, Any]:
+        runner_calls.append(f"{desc.tool_name}:{req.tool_call_id}")
+        if mode["next"] == "perm":
+            raise PermissionError("Repository alias 'other' is not attached to workspace")
+        if mode["next"] == "val":
+            raise ValueError("Invalid file_path for codegraph_read_span")
+        if mode["next"] == "gitnexus_unavail":
+            return {"status": "unavailable", "error": "sidecar down", "content": ""}
+        if mode["next"] == "pg_ast_unavail":
+            return {"ok": False, "status": "unavailable", "error": "PG18 engine not configured"}
+        return {"repo_alias": "core-api", "symbols": [{"symbol_name": "login"}]}
+
+    router = GovernedAssistantToolRouter(
+        audit_ledger_sink=sink,
+        idempotency_store=idem,
+        codegraph_tool_runner_fn=_runner,
+    )
+
+    empty_cat = router.build_authorized_catalog(
+        AssistantToolCatalogContext(
+            workspace_id="ws-cg",
+            user_id="u-dev",
+            user_role="CONTRIBUTOR",
+            ready_codegraph_repo_aliases=(),
+        )
+    )
+    assert not any(d.tool_name.startswith("codegraph_") for d in empty_cat)
+
+    ready_cat = router.build_authorized_catalog(
+        AssistantToolCatalogContext(
+            workspace_id="ws-cg",
+            user_id="u-obs",
+            user_role="OBSERVER",
+            user_permissions=frozenset({"read"}),
+            ready_codegraph_repo_aliases=("core-api", "core-api", "docs-cli"),
+        )
+    )
+    cg_tools = [d for d in ready_cat if d.tool_name.startswith("codegraph_")]
+    assert len(cg_tools) == 5
+    assert all(d.read_only and d.required_permission == "read" for d in cg_tools)
+    assert cg_tools[0].parameters_schema["properties"]["repo_alias"]["enum"] == [
+        "core-api",
+        "docs-cli",
+    ]
+
+    req_ok = AssistantToolExecutionRequest(
+        turn_id="t-cg",
+        iteration=0,
+        tool_call_id="c-cg-1",
+        tool_name="codegraph_locate_symbol",
+        workspace_id="ws-cg",
+        user_id="u-obs",
+        user_role="OBSERVER",
+        arguments={"repo_alias": "core-api", "query": "login"},
+    )
+    r_ok = await router.execute_tool_call(req_ok, catalog=ready_cat)
+    assert r_ok.verdict == "EXECUTED" and r_ok.audit_event_type == "ASSISTANT_TOOL_INVOKED"
+    assert "<untrusted_tool_output" in r_ok.delimited_output
+    r_dedup = await router.execute_tool_call(req_ok, catalog=ready_cat)
+    assert r_dedup.verdict == "DEDUPLICATED" and len(runner_calls) == 1
+
+    # PermissionError -> DENIED (never cached)
+    mode["next"] = "perm"
+    req_perm = AssistantToolExecutionRequest(
+        turn_id="t-cg",
+        iteration=0,
+        tool_call_id="c-cg-perm",
+        tool_name="codegraph_locate_symbol",
+        workspace_id="ws-cg",
+        user_id="u-obs",
+        user_role="OBSERVER",
+        arguments={"repo_alias": "other", "query": "login"},
+    )
+    r_perm = await router.execute_tool_call(req_perm, catalog=ready_cat)
+    assert r_perm.verdict == "DENIED" and r_perm.audit_event_type == "ASSISTANT_TOOL_DENIED"
+    r_perm_2 = await router.execute_tool_call(req_perm, catalog=ready_cat)
+    assert r_perm_2.verdict == "DENIED" and len(runner_calls) == 3
+
+    # ValueError -> ERROR (never cached)
+    mode["next"] = "val"
+    req_val = AssistantToolExecutionRequest(
+        turn_id="t-cg",
+        iteration=0,
+        tool_call_id="c-cg-val",
+        tool_name="codegraph_read_span",
+        workspace_id="ws-cg",
+        user_id="u-obs",
+        user_role="OBSERVER",
+        arguments={"repo_alias": "core-api", "file_path": "../x", "start_line": 1, "end_line": 5},
+    )
+    r_val = await router.execute_tool_call(req_val, catalog=ready_cat)
+    assert r_val.verdict == "ERROR" and r_val.audit_event_type == "ASSISTANT_TOOL_DENIED"
+
+    # Both unavailable shapes skip idempotency cache so retries execute the runner again
+    for idx, unavail_mode in enumerate(("gitnexus_unavail", "pg_ast_unavail"), start=1):
+        mode["next"] = unavail_mode
+        req_unavail = AssistantToolExecutionRequest(
+            turn_id="t-cg",
+            iteration=0,
+            tool_call_id=f"c-cg-unavail-{idx}",
+            tool_name="codegraph_locate_symbol",
+            workspace_id="ws-cg",
+            user_id="u-obs",
+            user_role="OBSERVER",
+            arguments={"repo_alias": "core-api", "query": "login"},
+        )
+        before_calls = len(runner_calls)
+        r_u1 = await router.execute_tool_call(req_unavail, catalog=ready_cat)
+        r_u2 = await router.execute_tool_call(req_unavail, catalog=ready_cat)
+        assert r_u1.verdict == "ERROR" and r_u2.verdict == "ERROR"
+        assert r_u1.deduplicated is False and r_u2.deduplicated is False
+        assert len(runner_calls) == before_calls + 2
+
+    # Unconfigured codegraph runner -> ERROR (unavailable) and non-cached
+    bare_cg_router = GovernedAssistantToolRouter(idempotency_store=RedisToolIdempotencyStore())
+    r_unconf = await bare_cg_router.execute_tool_call(req_ok, catalog=ready_cat)
+    assert r_unconf.verdict == "ERROR" and "ERR_CODEGRAPH_UNAVAILABLE" in r_unconf.delimited_output
+    assert r_unconf.audit_event_type == "ASSISTANT_TOOL_DENIED"
+    assert r_unconf.cost_usd == 0.0 and r_unconf.latency_ms >= 0.0
+
+
+@pytest.mark.asyncio
+async def test_execution_helpers_boundaries_sandbox_and_permission_mapping() -> None:
+    assert _coerce_int("bad", 7, minimum=1, maximum=10) == 7
+    assert _coerce_int(-5, 7, minimum=1, maximum=10) == 1
+    assert _coerce_int(99, 7, minimum=1, maximum=10) == 10
+    assert _coerce_int("5", 7, minimum=1, maximum=10) == 5
+
+    assert (
+        _caller_has_read_source(
+            AssistantToolExecutionRequest(
+                turn_id="t",
+                iteration=0,
+                tool_call_id="c",
+                tool_name="x",
+                workspace_id="w",
+                user_id="",
+                user_role="CONTRIBUTOR",
+                arguments={},
+            )
+        )
+        is False
+    )
+    assert (
+        _caller_has_read_source(
+            AssistantToolExecutionRequest(
+                turn_id="t",
+                iteration=0,
+                tool_call_id="c",
+                tool_name="x",
+                workspace_id="w",
+                user_id="u-anonymous",
+                user_role="CONTRIBUTOR",
+                arguments={},
+            )
+        )
+        is False
+    )
+    assert (
+        _caller_has_read_source(
+            AssistantToolExecutionRequest(
+                turn_id="t",
+                iteration=0,
+                tool_call_id="c",
+                tool_name="x",
+                workspace_id="w",
+                user_id="u-1",
+                user_role="BU_DIRECTOR",
+                arguments={},
+            )
+        )
+        is False
+    )
+    assert (
+        _caller_has_read_source(
+            AssistantToolExecutionRequest(
+                turn_id="t",
+                iteration=0,
+                tool_call_id="c",
+                tool_name="x",
+                workspace_id="w",
+                user_id="u-1",
+                user_role="CONTRIBUTOR",
+                arguments={},
+            )
+        )
+        is True
+    )
+
+    assert is_unavailable_codegraph_payload("plain") is False
+    assert is_unavailable_codegraph_payload({"ok": True, "status": "ok"}) is False
+    assert is_unavailable_codegraph_payload({"ok": False}) is True
+    assert is_unavailable_codegraph_payload({"status": " UNAVAILABLE "}) is True
+
+    explorer = _StubSurgicalExplorer()
+    from orcia_core.ports.assistant_tool_executor_port import AuthorizedToolDescriptor
+
+    surg_desc = AuthorizedToolDescriptor(
+        tool_name="inspect_resource_lines",
+        description="Inspect",
+        parameters_schema={},
+        category="surgical_read",
+        read_only=True,
+    )
+    surg_req = AssistantToolExecutionRequest(
+        turn_id="t",
+        iteration=0,
+        tool_call_id="c",
+        tool_name="inspect_resource_lines",
+        workspace_id="ws-x",
+        user_id="u-x",
+        user_role="OBSERVER",
+        arguments={
+            "resource_uri": "orcia://d",
+            "query": "q",
+            "start_line": 0,
+            "end_line": 10,
+            "max_results": 999,
+        },
+    )
+    tag_s, payload_s, to_s = await execute_with_timeout(
+        descriptor=surg_desc,
+        request=surg_req,
+        deps=ToolDispatchDependencies(surgical_explorer=explorer),
+    )
+    assert tag_s == "EXECUTED" and to_s is False and isinstance(payload_s, dict)
+    assert explorer.call_kwargs[-1]["workspace_id"] == "ws-x"
+    assert explorer.call_kwargs[-1]["actor_id"] == "u-x"
+    assert explorer.call_kwargs[-1]["has_read_source"] is False
+    assert explorer.call_kwargs[-1]["start_line"] == 1
+    assert explorer.call_kwargs[-1]["max_results"] == 50
+
+    # Sandbox tier_2 + str skill runner + SANDBOX_FAILED + empty callbacks
+    sb_ok = _FakeSandbox(passed=True)
+    skill_t2 = AuthorizedToolDescriptor(
+        tool_name="skill_t2",
+        description="T2",
+        parameters_schema={},
+        category="skill",
+        sandbox_tier="TIER_2_CONTAINER",
+        skill_id="sk-t2",
+        timeout_s=100.0,
+    )
+
+    async def _str_runner(_d: Any, _a: dict[str, Any], _w: str) -> str:
+        return "raw-skill-out"
+
+    tag_k, payload_k, _ = await execute_with_timeout(
+        descriptor=skill_t2,
+        request=surg_req,
+        deps=ToolDispatchDependencies(
+            sandbox_port=sb_ok, skill_runner_fn=_str_runner, default_timeout_s=5.0
+        ),
+    )
+    assert tag_k == "EXECUTED" and payload_k == "raw-skill-out"
+    assert sb_ok.requests[-1].tier == "TIER_2_CONTAINER"
+    assert sb_ok.requests[-1].max_memory_mb == 1024
+    assert sb_ok.requests[-1].timeout_ms == 60000
+    assert sb_ok.requests[-1].entrypoint == "skill_t2"
+    assert sb_ok.requests[-1].payload["skill_id"] == "sk-t2"
+    assert sb_ok.requests[-1].payload["workspace_id"] == "ws-x"
+    assert sb_ok.requests[-1].payload["artifact"] == {
+        "skill_id": "sk-t2",
+        "arguments": surg_req.arguments,
+        "workspace_id": "ws-x",
+        "user_id": "u-x",
+    }
+    rule_ids = {
+        p["rule_id"]: p["pattern"] for p in sb_ok.requests[-1].payload["forbidden_patterns"]
+    }
+    assert rule_ids == {
+        "SANDBOX-EXEC-EVAL": "__import__('os').system",
+        "SANDBOX-EXEC-SUBPROC": "subprocess.popen",
+    }
+
+    # Skill tool: TIER_1_WASM, min timeout clamp (100ms), dict merge, SANDBOX_FAILED, None sandbox
+    skill_t1 = AuthorizedToolDescriptor(
+        tool_name="skill_t1",
+        description="T1",
+        parameters_schema={},
+        category="skill",
+        sandbox_tier="TIER_1_WASM",
+        skill_id="",
+        timeout_s=0.01,
+    )
+
+    async def _dict_runner(_d: Any, _a: dict[str, Any], _w: str) -> dict[str, Any]:
+        return {"answer": 42}
+
+    merged = await _execute_skill_tool(
+        skill_t1,
+        surg_req,
+        ToolDispatchDependencies(sandbox_port=sb_ok, skill_runner_fn=_dict_runner),
+    )
+    assert merged == {"answer": 42, "sandbox_tier": "TIER_1_WASM", "sandbox_duration_ms": 4}
+    assert sb_ok.requests[-1].max_memory_mb == 256 and sb_ok.requests[-1].timeout_ms == 100
+
+    sb_fail = _FakeSandbox(passed=False)
+    failed_out = await _execute_skill_tool(
+        skill_t1, surg_req, ToolDispatchDependencies(sandbox_port=sb_fail)
+    )
+    assert failed_out == {
+        "status": "SANDBOX_FAILED",
+        "exit_code": 1,
+        "stderr": "sandbox error",
+        "duration_ms": 4,
+    }
+    no_runner_out = await _execute_skill_tool(
+        skill_t1, surg_req, ToolDispatchDependencies(sandbox_port=sb_ok, skill_runner_fn=None)
+    )
+    assert no_runner_out == {
+        "status": "EXECUTED",
+        "sandbox_tier": "TIER_1_WASM",
+        "duration_ms": 4,
+        "stdout": '{"ok": true}',
+    }
+    direct_out = await _execute_skill_tool(
+        skill_t1,
+        surg_req,
+        ToolDispatchDependencies(sandbox_port=None, skill_runner_fn=_dict_runner),
+    )
+    assert direct_out == {"answer": 42}
+    plain_out = await _execute_skill_tool(
+        skill_t1, surg_req, ToolDispatchDependencies(sandbox_port=None, skill_runner_fn=None)
+    )
+    assert plain_out == {
+        "status": "EXECUTED",
+        "skill_id": "skill_t1",
+        "arguments": surg_req.arguments,
+    }
+
+    # Surgical explorer=None exact payload + default args
+    unavail_surg = await _execute_surgical_tool(surg_desc, surg_req, None)
+    assert unavail_surg == {
+        "status": "UNAVAILABLE",
+        "tool": "inspect_resource_lines",
+        "detail": "SurgicalContextExplorer is not configured.",
+    }
+    min_req = AssistantToolExecutionRequest(
+        turn_id="t",
+        iteration=0,
+        tool_call_id="c",
+        tool_name="inspect_resource_lines",
+        workspace_id="ws-x",
+        user_id="u-x",
+        user_role="CONTRIBUTOR",
+        arguments={},
+    )
+    await _execute_surgical_tool(surg_desc, min_req, explorer)
+    assert explorer.call_kwargs[-1]["start_line"] == 1
+    assert explorer.call_kwargs[-1]["end_line"] == 200
+    assert explorer.call_kwargs[-1]["max_results"] == 20
+    assert explorer.call_kwargs[-1]["resource_uri"] == ""
+    assert explorer.call_kwargs[-1]["query"] == ""
+
+    # kb_search, ontology_lookup, mcp_tool, codegraph_read dispatch exact forwarding
+    kb_desc = AuthorizedToolDescriptor(
+        tool_name="kb.search", description="KB", parameters_schema={}, category="kb_search"
+    )
+    onto_desc = AuthorizedToolDescriptor(
+        tool_name="ontology.lookup",
+        description="O",
+        parameters_schema={},
+        category="ontology_lookup",
+    )
+    kb_calls: list[tuple[str, str, int, Any]] = []
+    onto_calls: list[tuple[str, str, str | None]] = []
+
+    async def _rag_fn(ws: str, q: str, lim: int, uid: Any) -> list[dict[str, Any]]:
+        kb_calls.append((ws, q, lim, uid))
+        return [{"id": "h1"}]
+
+    async def _onto_fn(ws: str, q: str, lvl: str | None) -> list[dict[str, Any]]:
+        onto_calls.append((ws, q, lvl))
+        return [{"c": "C1"}]
+
+    tag_kb, p_kb, _ = await execute_with_timeout(
+        descriptor=kb_desc, request=surg_req, deps=ToolDispatchDependencies()
+    )
+    assert tag_kb == "EXECUTED" and p_kb == {"tool": "kb.search", "query": "q", "hits": []}
+    kb_req = AssistantToolExecutionRequest(
+        turn_id="t",
+        iteration=0,
+        tool_call_id="c",
+        tool_name="kb.search",
+        workspace_id="ws-1",
+        user_id="u-1",
+        arguments={"query": "  hello  ", "limit": 99},
+    )
+    _, p_kb2, _ = await execute_with_timeout(
+        descriptor=kb_desc, request=kb_req, deps=ToolDispatchDependencies(rag_search_fn=_rag_fn)
+    )
+    assert kb_calls[-1] == ("ws-1", "hello", 10, None) and p_kb2 == {
+        "tool": "kb.search",
+        "query": "hello",
+        "hits": [{"id": "h1"}],
+    }
+    tag_on, p_on, _ = await execute_with_timeout(
+        descriptor=onto_desc, request=surg_req, deps=ToolDispatchDependencies()
+    )
+    assert tag_on == "EXECUTED" and p_on == {
+        "tool": "ontology.lookup",
+        "query": "q",
+        "concepts": [],
+    }
+    onto_req = AssistantToolExecutionRequest(
+        turn_id="t",
+        iteration=0,
+        tool_call_id="c",
+        tool_name="ontology.lookup",
+        workspace_id="ws-1",
+        user_id="u-1",
+        arguments={"query": " ax ", "level": " L2 "},
+    )
+    _, p_on2, _ = await execute_with_timeout(
+        descriptor=onto_desc,
+        request=onto_req,
+        deps=ToolDispatchDependencies(ontology_lookup_fn=_onto_fn),
+    )
+    assert onto_calls[-1] == ("ws-1", "ax", "L2") and p_on2 == {
+        "tool": "ontology.lookup",
+        "query": "ax",
+        "concepts": [{"c": "C1"}],
+    }
+    mcp_desc = AuthorizedToolDescriptor(
+        tool_name="mcp.t",
+        description="M",
+        parameters_schema={},
+        category="mcp_tool",
+        mcp_agent_slug="ag",
+    )
+    _, p_mcp_def, _ = await execute_with_timeout(
+        descriptor=mcp_desc, request=min_req, deps=ToolDispatchDependencies()
+    )
+    assert p_mcp_def == {
+        "status": "EXECUTED",
+        "tool": "mcp.t",
+        "mcp_agent_slug": "ag",
+        "arguments": {},
+    }
+
+    # execute_with_timeout TimeoutError, Exception, PermissionError exact payloads
+    import json
+
+    async def _slow(_d: Any, _r: Any) -> dict[str, Any]:
+        await asyncio.sleep(0.2)
+        return {}
+
+    async def _boom(_d: Any, _r: Any) -> dict[str, Any]:
+        raise RuntimeError("boom-err")
+
+    async def _raise_perm(_d: Any, _r: Any) -> dict[str, Any]:
+        raise PermissionError("blocked")
+
+    zero_to_desc = AuthorizedToolDescriptor(
+        tool_name="mcp.t", description="M", parameters_schema={}, category="mcp_tool", timeout_s=0.0
+    )
+    tag_to, p_to, is_to = await execute_with_timeout(
+        descriptor=zero_to_desc,
+        request=surg_req,
+        deps=ToolDispatchDependencies(mcp_tool_runner_fn=_slow, default_timeout_s=0.02),
+    )
+    assert tag_to == "TIMED_OUT" and is_to is True and isinstance(p_to, dict)
+    assert p_to["status"] == "TIMED_OUT" and p_to["error_code"] == "ERR_TOOL_EXECUTION_TIMEOUT"
+    assert p_to["tool_name"] == "mcp.t" and p_to["timeout_s"] == 0.02
+    assert "exceeded 0.02s" in p_to["detail"]
+
+    tag_ex, p_ex, is_ex = await execute_with_timeout(
+        descriptor=mcp_desc,
+        request=surg_req,
+        deps=ToolDispatchDependencies(mcp_tool_runner_fn=_boom),
+    )
+    assert tag_ex == "ERROR" and is_ex is False and isinstance(p_ex, dict)
+    assert p_ex == {
+        "status": "ERROR",
+        "error_code": "ERR_TOOL_EXECUTION_FAILED",
+        "tool_name": "mcp.t",
+        "error_type": "RuntimeError",
+        "detail": json.dumps({"error": "boom-err"}, ensure_ascii=False),
+    }
+
+    tag_p_mcp, p_mcp, is_pm = await execute_with_timeout(
+        descriptor=mcp_desc,
+        request=surg_req,
+        deps=ToolDispatchDependencies(mcp_tool_runner_fn=_raise_perm),
+    )
+    assert (
+        tag_p_mcp == "DENIED"
+        and is_pm is False
+        and p_mcp
+        == {
+            "status": "DENIED",
+            "error_code": "ERR_TOOL_ACCESS_DENIED",
+            "tool_name": "mcp.t",
+            "error_type": "PermissionError",
+            "detail": "blocked",
+        }
+    )
+    cg_desc = AuthorizedToolDescriptor(
+        tool_name="codegraph_locate_symbol",
+        description="C",
+        parameters_schema={},
+        category="codegraph_read",
+    )
+    tag_p_cg, p_cg, is_pc = await execute_with_timeout(
+        descriptor=cg_desc,
+        request=surg_req,
+        deps=ToolDispatchDependencies(codegraph_tool_runner_fn=_raise_perm),
+    )
+    assert (
+        tag_p_cg == "DENIED"
+        and is_pc is False
+        and p_cg
+        == {
+            "status": "DENIED",
+            "error_code": "ERR_CODEGRAPH_ACCESS_DENIED",
+            "tool_name": "codegraph_locate_symbol",
+            "error_type": "PermissionError",
+            "detail": "blocked",
+        }
+    )
+
+    # Router unknown tool + EXECUTED/DEDUPLICATED SSE & audit/idempotency assertions
+    sink = _StubAuditSink()
+    idem = RedisToolIdempotencyStore()
+    router = GovernedAssistantToolRouter(
+        audit_ledger_sink=sink,
+        idempotency_store=idem,
+        codegraph_tool_runner_fn=lambda _d, _r: asyncio.sleep(
+            0, result={"ok": True, "symbols": []}
+        ),
+    )
+    r_unknown = await router.execute_tool_call(
+        AssistantToolExecutionRequest(
+            turn_id="t",
+            iteration=0,
+            tool_call_id="c-unk",
+            tool_name="unknown_tool",
+            workspace_id="w",
+            user_id="u",
+            arguments={},
+        ),
+        catalog=(),
+    )
+    assert r_unknown.verdict == "DENIED"
+    assert r_unknown.audit_event_type == "ASSISTANT_TOOL_DENIED"
+    assert r_unknown.deduplicated is False and r_unknown.cost_usd == 0.0
+    assert r_unknown.audit_ledger_id == "aud-1"
+    assert r_unknown.sse_events[0].event == "tool_call"
+    assert r_unknown.sse_events[1].event == "tool_result"
+    assert r_unknown.sse_events[1].data["verdict"] == "DENIED"
+    assert r_unknown.sse_events[1].data["reason_code"] == "ERR_TOOL_NOT_IN_AUTHORIZED_CATALOG"
+    assert r_unknown.sse_events[1].data["audit_event_id"] == "aud-1"
+    assert "ERR_TOOL_NOT_IN_AUTHORIZED_CATALOG" in r_unknown.delimited_output
+
+    cat_ok = router.build_authorized_catalog(
+        AssistantToolCatalogContext(
+            workspace_id="ws-r",
+            user_id="u-r",
+            user_role="CONTRIBUTOR",
+            ready_codegraph_repo_aliases=("repo-a",),
+        )
+    )
+    exec_req = AssistantToolExecutionRequest(
+        turn_id="t-r",
+        iteration=1,
+        tool_call_id="c-r1",
+        tool_name="codegraph_locate_symbol",
+        workspace_id="ws-r",
+        user_id="u-r",
+        user_role="CONTRIBUTOR",
+        arguments={"repo_alias": "repo-a", "query": "foo"},
+    )
+    res_ex = await router.execute_tool_call(exec_req, catalog=cat_ok)
+    assert res_ex.verdict == "EXECUTED" and res_ex.deduplicated is False
+    assert res_ex.audit_ledger_id == "aud-2" and res_ex.outbox_event_id is None
+    assert res_ex.sse_events[1].data["verdict"] == "EXECUTED"
+    assert res_ex.sse_events[1].data["audit_event_id"] == "aud-2"
+
+    res_dup = await router.execute_tool_call(exec_req, catalog=cat_ok)
+    assert res_dup.verdict == "DEDUPLICATED" and res_dup.deduplicated is True
+    assert res_dup.audit_ledger_id == "aud-2"
+    assert res_dup.delimited_output == res_ex.delimited_output
+    assert res_dup.raw_scrubbed_summary == res_ex.raw_scrubbed_summary
+    assert res_dup.sse_events[1].data["deduplicated"] is True
+    assert res_dup.sse_events[1].data["verdict"] == "DEDUPLICATED"

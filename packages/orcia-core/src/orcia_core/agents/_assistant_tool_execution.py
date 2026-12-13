@@ -29,6 +29,9 @@ SkillRunnerCallback = Callable[
 McpToolRunnerCallback = Callable[
     [AuthorizedToolDescriptor, AssistantToolExecutionRequest], Awaitable[dict[str, Any] | str]
 ]
+CodegraphToolRunnerCallback = Callable[
+    [AuthorizedToolDescriptor, AssistantToolExecutionRequest], Awaitable[dict[str, Any] | str]
+]
 
 
 @dataclass(frozen=True, slots=True)
@@ -41,7 +44,18 @@ class ToolDispatchDependencies:
     ontology_lookup_fn: OntologyLookupCallback | None = None
     skill_runner_fn: SkillRunnerCallback | None = None
     mcp_tool_runner_fn: McpToolRunnerCallback | None = None
+    codegraph_tool_runner_fn: CodegraphToolRunnerCallback | None = None
     default_timeout_s: float = 10.0
+
+
+def is_unavailable_codegraph_payload(output: dict[str, Any] | str) -> bool:
+    """Return True when a codegraph payload indicates unavailability or failure."""
+    if not isinstance(output, dict):
+        return False
+    return (
+        output.get("ok") is False
+        or str(output.get("status") or "").strip().lower() == "unavailable"
+    )
 
 
 def _coerce_int(value: Any, default: int, *, minimum: int = 1, maximum: int = 100000) -> int:
@@ -174,6 +188,16 @@ async def _dispatch_by_category(
             else []
         )
         return {"tool": "ontology.lookup", "query": query, "concepts": concepts}
+    if descriptor.category == "codegraph_read":
+        if deps.codegraph_tool_runner_fn is not None:
+            return await deps.codegraph_tool_runner_fn(descriptor, request)
+        return {
+            "ok": False,
+            "status": "unavailable",
+            "error_code": "ERR_CODEGRAPH_UNAVAILABLE",
+            "tool": descriptor.tool_name,
+            "detail": "Codegraph tool runner is not configured.",
+        }
     if descriptor.category == "skill":
         return await _execute_skill_tool(descriptor, request, deps)
     if deps.mcp_tool_runner_fn is not None:
@@ -205,6 +229,8 @@ async def execute_with_timeout(
         )
         if isinstance(output, dict) and output.get("status") == "SANDBOX_FAILED":
             return "ERROR", output, False
+        if descriptor.category == "codegraph_read" and is_unavailable_codegraph_payload(output):
+            return "ERROR", output, False
         return "EXECUTED", output, False
     except TimeoutError:
         err_payload = {
@@ -215,6 +241,25 @@ async def execute_with_timeout(
             "detail": f"Tool '{descriptor.tool_name}' exceeded {timeout_s:.2f}s execution cap.",
         }
         return "TIMED_OUT", err_payload, True
+    except PermissionError as exc:
+        logger.warning(
+            "assistant_tool_execution_permission_denied",
+            tool_name=descriptor.tool_name,
+            workspace_id=request.workspace_id,
+            error_type=type(exc).__name__,
+        )
+        err_payload = {
+            "status": "DENIED",
+            "error_code": (
+                "ERR_CODEGRAPH_ACCESS_DENIED"
+                if descriptor.category == "codegraph_read"
+                else "ERR_TOOL_ACCESS_DENIED"
+            ),
+            "tool_name": descriptor.tool_name,
+            "error_type": type(exc).__name__,
+            "detail": str(exc),
+        }
+        return "DENIED", err_payload, False
     except Exception as exc:
         logger.warning(
             "assistant_tool_execution_exception",
@@ -233,10 +278,12 @@ async def execute_with_timeout(
 
 
 __all__ = [
+    "CodegraphToolRunnerCallback",
     "McpToolRunnerCallback",
     "OntologyLookupCallback",
     "RagSearchCallback",
     "SkillRunnerCallback",
     "ToolDispatchDependencies",
     "execute_with_timeout",
+    "is_unavailable_codegraph_payload",
 ]

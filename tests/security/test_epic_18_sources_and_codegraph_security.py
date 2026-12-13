@@ -29,9 +29,19 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from tests.unit.fakes.test_app_helpers import use_cassette_llm
 
+from orcia_api.dependencies._assistant_tools_codegraph import (
+    build_codegraph_tool_runner,
+    resolve_ready_codegraph_repo_aliases,
+)
+from orcia_api.routers._assistant_llm_tools_and_budget import (
+    build_workspace_tools_and_catalog_async,
+)
 from orcia_api.routers.datasource_webhooks import _verify_hmac
 from orcia_connectors.codegraph.models import validate_read_span_params
-from orcia_connectors.codegraph.providers import GitNexusMcpHttpProvider
+from orcia_connectors.codegraph.providers import (
+    GitNexusMcpHttpProvider,
+    PgAstFallbackCodegraphProvider,
+)
 from orcia_connectors.git_transport import GitTransportError, sync_git_repository_shallow
 from orcia_core.bootstrap._internal.sql_datasource_freshness import DatasourceWebhookContext
 from orcia_core.permissions import (
@@ -45,6 +55,11 @@ from orcia_core.permissions.errors import (
     ObserverModeReadOnlyError,
     UnsafeConnectorEndpointUrlError,
     ValidationDomainError,
+)
+from orcia_core.permissions.workspace_sources_governance import WorkspaceDatasourceRecord
+from orcia_core.ports.assistant_tool_executor_port import (
+    AssistantToolExecutionRequest,
+    AuthorizedToolDescriptor,
 )
 from orcia_worker.codegraph_indexer import (
     purge_confined_graph_dir,
@@ -237,6 +252,10 @@ def test_codegraph_workspace_lead_required_rfc9457_contract() -> None:
         ("main\x00.py", "traversal or absolute path detected"),
         ("..", "traversal or absolute path detected"),
         ("./../../", "traversal or absolute path detected"),
+        ("%2e%2e/etc/passwd", "traversal or absolute path detected"),
+        ("src/%2E%2E/secret.py", "traversal or absolute path detected"),
+        ("%252e%252e/secret.py", "traversal or absolute path detected"),
+        ("%25252e%25252e/secret.py", "traversal or absolute path detected"),
     ],
 )
 def test_codegraph_read_span_anti_path_traversal(malicious_path: str, err_pattern: str) -> None:
@@ -398,3 +417,224 @@ async def test_git_transport_unlinks_ssh_key_and_scrubs_secrets_on_crash(
         )
     assert seen and not Path(seen[0]).exists()
     assert all(s not in str(exc.value) for s in (pat, b64, "PRIVATE KEY"))
+
+
+@pytest.mark.asyncio
+async def test_pg_ast_read_span_rejects_traversal_and_bounds_before_db() -> None:
+    prov = PgAstFallbackCodegraphProvider(engine=None, workspace_id=VALID_WS_UUID)
+    for bad_path in ("../secret.py", "%2e%2e/secret.py", "a\x00b.py", "/etc/passwd"):
+        with pytest.raises(ValueError, match="traversal or absolute path"):
+            await prov.read_span(repo_alias="core", file_path=bad_path, start_line=1, end_line=10)
+    for bad_start, bad_end in ((0, 10), (-1, 5), (20, 10), (1, 251)):
+        with pytest.raises(ValueError):
+            await prov.read_span(
+                repo_alias="core", file_path="src/app.py", start_line=bad_start, end_line=bad_end
+            )
+
+
+@pytest.mark.asyncio
+async def test_codegraph_assistant_runner_rejects_cross_ws_non_ready_and_speed1(
+    seeded_test_app: FastAPI,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    from orcia_api.dependencies import _assistant_tools_codegraph as cg_deps
+
+    ws_a = seeded_test_app.state.auth_service.evaluator.get_workspace("ws-1")
+    ws_id = ws_a.id if ws_a is not None else VALID_WS_UUID
+    datasources = [
+        WorkspaceDatasourceRecord(
+            id=VALID_DS_UUID,
+            workspace_id=ws_id,
+            alias="ready-repo",
+            scheme="git",
+            uri="https://github.com/org/ready.git",
+            source_nature="SOURCE_CODE",
+            codegraph_enabled=True,
+            codegraph_status="READY",
+        ),
+        WorkspaceDatasourceRecord(
+            id="018f0000-0000-7000-8000-000000000003",
+            workspace_id=ws_id,
+            alias="indexing-repo",
+            scheme="git",
+            uri="https://github.com/org/indexing.git",
+            source_nature="SOURCE_CODE",
+            codegraph_enabled=True,
+            codegraph_status="INDEXING",
+        ),
+        WorkspaceDatasourceRecord(
+            id="018f0000-0000-7000-8000-000000000004",
+            workspace_id=ws_id,
+            alias="doc-kb",
+            scheme="confluence",
+            uri="https://wiki.local/kb",
+            source_nature="DOCUMENT_KB",
+            codegraph_enabled=True,
+            codegraph_status="READY",
+        ),
+        WorkspaceDatasourceRecord(
+            id="018f0000-0000-7000-8000-000000000005",
+            workspace_id=ws_id,
+            alias="error-repo",
+            scheme="git",
+            uri="https://github.com/org/err.git",
+            source_nature="SOURCE_CODE",
+            codegraph_enabled=True,
+            codegraph_status="ERROR",
+        ),
+        WorkspaceDatasourceRecord(
+            id="018f0000-0000-7000-8000-000000000006",
+            workspace_id=ws_id,
+            alias="disabled-repo",
+            scheme="git",
+            uri="https://github.com/org/disabled.git",
+            source_nature="SOURCE_CODE",
+            codegraph_enabled=False,
+            codegraph_status="READY",
+        ),
+        WorkspaceDatasourceRecord(
+            id="018f0000-0000-7000-8000-000000000007",
+            workspace_id=ws_id,
+            alias="paused-repo",
+            scheme="git",
+            uri="https://github.com/org/paused.git",
+            source_nature="SOURCE_CODE",
+            codegraph_enabled=True,
+            codegraph_status="PAUSED_REFERENT_RENEWAL_REQUIRED",
+        ),
+        WorkspaceDatasourceRecord(
+            id="018f0000-0000-7000-8000-000000000008",
+            workspace_id=ws_id,
+            alias="confidential-repo",
+            scheme="git",
+            uri="https://github.com/org/CONFIDENTIAL_RESTRICTED/secret.git",
+            source_nature="SOURCE_CODE",
+            codegraph_enabled=True,
+            codegraph_status="READY",
+        ),
+    ]
+
+    async def _fake_list_ds(
+        _engine: object, *, workspace_id: str
+    ) -> list[WorkspaceDatasourceRecord]:
+        return [d for d in datasources if d.workspace_id == workspace_id]
+
+    seeded_test_app.state.db_engine = None
+    req_obj = SimpleNamespace(app=seeded_test_app)
+    assert await resolve_ready_codegraph_repo_aliases(req_obj, workspace_id=ws_id) == ()  # type: ignore[arg-type]
+
+    seeded_test_app.state.db_engine = object()
+
+    async def _raise_db(_engine: object, *, workspace_id: str) -> list[WorkspaceDatasourceRecord]:
+        raise RuntimeError("PG connection lost")
+
+    monkeypatch.setattr(cg_deps, "list_workspace_datasources_from_postgres18", _raise_db)
+    assert await resolve_ready_codegraph_repo_aliases(req_obj, workspace_id=ws_id) == ()  # type: ignore[arg-type]
+
+    monkeypatch.setattr(cg_deps, "list_workspace_datasources_from_postgres18", _fake_list_ds)
+
+    ready_aliases = await resolve_ready_codegraph_repo_aliases(req_obj, workspace_id=ws_id)  # type: ignore[arg-type]
+    assert ready_aliases == ("ready-repo", "confidential-repo")
+
+    default_user = seeded_test_app.state.auth_service.resolve_user()
+    s1_schema, s1_cat = await build_workspace_tools_and_catalog_async(
+        req_obj,  # type: ignore[arg-type]
+        speed_mode="SPEED_1_FAST",
+        user=default_user,
+        workspace_id=ws_id,
+    )
+    assert s1_schema == [] and s1_cat == ()
+
+    runner = build_codegraph_tool_runner(req_obj)  # type: ignore[arg-type]
+    desc = AuthorizedToolDescriptor(
+        tool_name="codegraph_locate_symbol",
+        description="Locate",
+        parameters_schema={},
+        category="codegraph_read",
+        read_only=True,
+    )
+    for bad_alias in (
+        "foreign-ws-repo",
+        "indexing-repo",
+        "doc-kb",
+        "error-repo",
+        "disabled-repo",
+        "paused-repo",
+        "confidential-repo",
+    ):
+        with pytest.raises(PermissionError):
+            await runner(
+                desc,
+                AssistantToolExecutionRequest(
+                    turn_id="t-sec",
+                    iteration=0,
+                    tool_call_id="c-sec",
+                    tool_name="codegraph_locate_symbol",
+                    workspace_id=ws_id,
+                    user_id=default_user.id,
+                    arguments={
+                        "repo_alias": bad_alias,
+                        "query": "foo",
+                        "workspace_id": "other-ws",
+                        "target_uri": "orcia://blackboard/bypass",
+                    },
+                ),
+            )
+
+    span_desc = AuthorizedToolDescriptor(
+        tool_name="codegraph_read_span",
+        description="Read span",
+        parameters_schema={},
+        category="codegraph_read",
+        read_only=True,
+    )
+    with pytest.raises(PermissionError, match="READ_SOURCE denied"):
+        await runner(
+            span_desc,
+            AssistantToolExecutionRequest(
+                turn_id="t-obs",
+                iteration=0,
+                tool_call_id="c-obs",
+                tool_name="codegraph_read_span",
+                workspace_id=ws_id,
+                user_id="u-obs",
+                user_role="OBSERVER",
+                arguments={
+                    "repo_alias": "ready-repo",
+                    "file_path": "src/a.py",
+                    "start_line": 1,
+                    "end_line": 5,
+                },
+            ),
+        )
+
+
+@pytest.mark.asyncio
+async def test_canary_scrubbed_from_orcia_codegraph_internal_token_error(
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    import logging
+
+    import httpx
+
+    monkeypatch.setenv("ORCIA_CODEGRAPH_INTERNAL_TOKEN", CANARY_SECRET)
+
+    def _raise_err(request: httpx.Request) -> httpx.Response:
+        raise httpx.ConnectError(f"Dial failed with {CANARY_SECRET}", request=request)
+
+    async with httpx.AsyncClient(transport=httpx.MockTransport(_raise_err)) as client:
+        provider = GitNexusMcpHttpProvider(
+            endpoint="http://127.0.0.1:59999/mcp", http_client=client
+        )
+        with caplog.at_level(logging.WARNING):
+            res = await provider.read_span(
+                repo_alias="core", file_path="src/app.py", start_line=1, end_line=5
+            )
+    assert res.status == "unavailable" and res.content == ""
+    assert CANARY_SECRET not in (res.error or "")
+    for record in caplog.records:
+        assert CANARY_SECRET not in record.getMessage()
+        assert CANARY_SECRET not in str(record.__dict__)
