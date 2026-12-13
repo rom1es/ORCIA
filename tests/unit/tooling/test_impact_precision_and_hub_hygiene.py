@@ -12,6 +12,7 @@ from scripts.agent_check_lib.guardrails_config import (
 )
 from scripts.agent_check_lib.impact import (
     HUB_WIRING_SMOKE_TESTS,
+    LIFESPAN_PG18_SMOKE_TESTS,
     _extract_imported_modules,
     _module_name_for_path,
     select_impacted_targets,
@@ -174,3 +175,58 @@ def test_custom_barrel_hub_override_remains_authoritative(tmp_path: Path) -> Non
         always_run_audits=(),
     )
     assert "tests/unit/test_consumer.py" not in plan.python_tests
+
+
+def test_repo_lifespan_edits_select_curated_pg18_smoke_not_main_fanout() -> None:
+    """REQ-09/INV-1: lifespan edits hit curated PG18 smoke + direct importers, not full fanout."""
+    roots = load_pyproject_pythonpath(REPO_ROOT)
+    search_roots = [*roots, REPO_ROOT]
+    reverse_graph: dict[str, set[str]] = defaultdict(set)
+    module_to_rel = _collect_real_pg18_module_map(roots)
+
+    pg18_mods = set(module_to_rel)
+    scoped_files = (
+        list((REPO_ROOT / "apps/api/src/orcia_api/dependencies").glob("*.py"))
+        + [REPO_ROOT / path for path in LIFESPAN_PG18_SMOKE_TESTS]
+        + [
+            REPO_ROOT / "apps/api/src/orcia_api/main.py",
+            REPO_ROOT / "tests/unit/tooling/test_shared_test_infra.py",
+            REPO_ROOT / "tests/unit/test_story_26_3_turn_reliability_and_async_loop.py",
+            REPO_ROOT / "tests/unit/test_story_26_7_unified_turn_engine_and_mcp.py",
+        ]
+    )
+    for py_file in scoped_files:
+        if not py_file.is_file() or "__pycache__" in py_file.parts:
+            continue
+        mod = _module_name_for_path(py_file, search_roots)
+        if not mod:
+            continue
+        module_to_rel[mod] = py_file.resolve().relative_to(REPO_ROOT).as_posix()
+        for imp in _extract_imported_modules(py_file):
+            reverse_graph[imp].add(mod)
+            if "." in imp:
+                reverse_graph[imp.rsplit(".", 1)[0]].add(mod)
+    reverse_graph["orcia_api.main"].update(pg18_mods)
+
+    graph = (reverse_graph, module_to_rel)
+    infra_plan = select_impacted_targets(
+        REPO_ROOT,
+        touched_files=["apps/api/src/orcia_api/dependencies/_lifespan_infra.py"],
+        precomputed_graph=graph,
+    )
+    for unit_test in (
+        "tests/unit/tooling/test_shared_test_infra.py",
+        "tests/unit/test_story_26_3_turn_reliability_and_async_loop.py",
+        "tests/unit/test_story_26_7_unified_turn_engine_and_mcp.py",
+    ):
+        assert unit_test in infra_plan.python_tests
+    assert set(LIFESPAN_PG18_SMOKE_TESTS).issubset(infra_plan.integration_tests)
+    assert len(infra_plan.integration_tests) < 20
+
+    services_plan = select_impacted_targets(
+        REPO_ROOT,
+        touched_files=["apps/api/src/orcia_api/dependencies/_lifespan_services.py"],
+        precomputed_graph=graph,
+    )
+    assert set(LIFESPAN_PG18_SMOKE_TESTS).issubset(services_plan.integration_tests)
+    assert len(services_plan.integration_tests) < 20

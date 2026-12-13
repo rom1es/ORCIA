@@ -38,6 +38,13 @@ HUB_WIRING_SMOKE_TESTS: tuple[str, ...] = (
     "tests/unit/test_openapi_security.py",
 )
 
+LIFESPAN_PG18_SMOKE_TESTS: tuple[str, ...] = (
+    "tests/integration/db/test_shared_topology_pg18.py",
+    "tests/integration/api/test_epic_7_composition_root_postgres18.py",
+    "tests/integration/test_composition_root_zero_ram_silo_postgres18.py",
+    "tests/integration/test_http_vertical_day0_and_agents_postgres18.py",
+)
+
 ROUTER_PREFIX_RE = re.compile(r'APIRouter\([^)]*prefix\s*=\s*["\']([^"\']+)["\']')
 APIROUTER_INSTANTIATION_RE = re.compile(r"\bAPIRouter\s*\(")
 ROUTE_DECORATOR_RE = re.compile(
@@ -280,7 +287,7 @@ def select_impacted_targets(
     router_literals: dict[str, set[str]] = {}
     vitest_by_pkg: dict[str, list[str]] = defaultdict(list)
     migration_touched = [f for f in touched_files if f.startswith("infra/migrations/")]
-    lifespan_touched = any("lifespan" in f for f in touched_files)
+    lifespan_touched = [f for f in touched_files if "lifespan" in f]
 
     for rel in touched_files:
         abs_path = repo_root / rel
@@ -312,6 +319,11 @@ def select_impacted_targets(
             ):
                 reasons[rel].append(f"migration_impact:{mig_rel}")
 
+    for lifespan_rel in lifespan_touched:
+        for smoke_rel in LIFESPAN_PG18_SMOKE_TESTS:
+            if (repo_root / smoke_rel).is_file():
+                reasons[smoke_rel].append(f"lifespan_pg18_smoke:{lifespan_rel}")
+
     seed_set = set(seed_modules)
     visited: set[str] = set(seed_modules)
     queue: deque[str] = deque(seed_modules)
@@ -326,14 +338,7 @@ def select_impacted_targets(
                 lits = _collect_router_paths(repo_root / rel)
                 if lits:
                     router_literals[rel] = lits
-            allow_main_hub = lifespan_touched and importer in {
-                "orcia_api.main",
-                "orcia_api",
-                "orcia_api.dependencies.core_and_lifespan",
-                "orcia_api.dependencies._lifespan_infra",
-                "orcia_api.dependencies._lifespan_services",
-            }
-            if importer in effective_comp_hubs and importer not in seed_set and not allow_main_hub:
+            if importer in effective_comp_hubs and importer not in seed_set:
                 continue
             if rel and importer not in seed_set:
                 is_pub_router = public_router_cache.get(rel)

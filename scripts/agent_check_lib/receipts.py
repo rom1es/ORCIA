@@ -233,10 +233,14 @@ def has_full_receipt_candidates(repo_root: Path) -> bool:
     return receipts_dir.is_dir() and any(receipts_dir.glob("full-*.json"))
 
 
-def _non_empty_sha256(path: Path) -> str | None:
+def non_empty_sha256(path: Path) -> str | None:
+    """Return SHA-256 hex digest when `path` is a non-empty file, else `None`."""
     if not path.is_file() or path.stat().st_size <= 0:
         return None
     return hash_file_bytes(path)
+
+
+_non_empty_sha256 = non_empty_sha256
 
 
 def write_full_receipt(
@@ -259,7 +263,7 @@ def write_full_receipt(
         "summary": summary,
         "base_rev": (base_rev or "").strip(),
         "skip_docs_site": bool(skip_docs_site),
-        "coverage_xml_sha256": _non_empty_sha256(cov_path),
+        "coverage_xml_sha256": non_empty_sha256(cov_path),
     }
     target.write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return target
@@ -299,7 +303,7 @@ def has_matching_full_receipt(
     if recorded_cov is not None:
         if not isinstance(recorded_cov, str) or not recorded_cov:
             return False
-        if _non_empty_sha256(cov_path) != recorded_cov:
+        if non_empty_sha256(cov_path) != recorded_cov:
             return False
     elif require_coverage_xml:
         return False

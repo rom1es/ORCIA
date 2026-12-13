@@ -40,6 +40,11 @@ from scripts.agent_check_lib.runner_exec import (
     run_vitest_related,
     run_vitest_suite,
 )
+from scripts.agent_check_lib.stage_full_helpers import (
+    build_pg18_pytest_args,
+    can_skip_stage_full_coverage_bundle,
+    write_granular_receipt,
+)
 from scripts.agent_check_lib.static_gates import (
     autofix_touched_python,
     build_static_gates,
@@ -153,34 +158,28 @@ def run_stage_full(
     base_rev: str | None = None,
     skip_docs_site: bool = False,
 ) -> int:
-    """Run Stage 3 (`full`): unit(-n 4)+PG18+ESC under coverage, `diff-cover`, Vitest, docs."""
+    """Run Stage 3 (`full`): coupled unit+ESC+PG18 under coverage, `diff-cover`, Vitest, docs."""
     root = env_info.repo_root
     sub_env = env_info.subprocess_env()
     digest = compute_code_digest(root, env_info)
     patch_path = root / ".agent_check" / "diff_cover.patch"
     has_py_changes = build_diff_cover_patch(root, out_path=patch_path, base_rev=base_rev)
     coverage_xml_path = root / ".agent_check" / "coverage.xml"
-    coverage_xml_exists = coverage_xml_path.is_file()
-    can_skip_unit = (
-        not no_skip
-        and not base_rev
-        and has_matching_receipt(root, "full-unit", digest)
-        and (
-            not has_py_changes
-            or (has_matching_receipt(root, "full-diff-cover", digest) and coverage_xml_exists)
-        )
-    )
     impacted_pg18 = resolve_impacted_pg18_tests(root, base_rev=base_rev)
-    can_skip_pg18 = (
-        not no_skip
-        and not base_rev
-        and (not impacted_pg18 or has_matching_receipt(root, "full-pg18", digest))
+    can_skip_bundle = can_skip_stage_full_coverage_bundle(
+        root,
+        digest,
+        no_skip=no_skip,
+        base_rev=base_rev,
+        has_py_changes=has_py_changes,
+        impacted_pg18=impacted_pg18,
+        coverage_xml_path=coverage_xml_path,
     )
 
     cleanup_coverage_artifacts(root)
     try:
         cov_env = prepare_coverage_env(root, sub_env)
-        if can_skip_unit:
+        if can_skip_bundle:
             print(format_skip_line("full-unit", digest))
         else:
             coverage_xml_path.unlink(missing_ok=True)
@@ -202,7 +201,7 @@ def run_stage_full(
                 coverage_xml_path.unlink(missing_ok=True)
                 return rc
 
-        esc_env = cov_env if not can_skip_unit else None
+        esc_env = cov_env if not can_skip_bundle else None
         rc2, msg2 = run_pytest_suite(
             env_info, stage="full", check_key="pytest:evals-security-contract",
             targets=["tests/evals", "tests/security", "tests/contract", "tests/conformance"],
@@ -210,7 +209,7 @@ def run_stage_full(
                 "-n", "4", "--dist", "loadfile",
                 "-m", "not contract_fuzz and not perf and not eval_live",
             ],
-            coverage_parallel=not can_skip_unit, env_override=esc_env,
+            coverage_parallel=not can_skip_bundle, env_override=esc_env,
         )  # fmt: skip
         print(msg2)
         if rc2 != 0:
@@ -218,35 +217,23 @@ def run_stage_full(
             return rc2
 
         if impacted_pg18:
-            if can_skip_unit and can_skip_pg18:
+            if can_skip_bundle:
                 print(format_skip_line("full-pg18", digest))
             else:
-                pg18_extra = (
-                    [
-                        "-n",
-                        "4",
-                        "--dist",
-                        "loadfile",
-                        "-m",
-                        "not contract_fuzz and not perf and not eval_live",
-                    ]
-                    if len(impacted_pg18) > 1
-                    else ["-m", "not contract_fuzz and not perf and not eval_live"]
-                )
+                pg18_extra = build_pg18_pytest_args(len(impacted_pg18), env=sub_env)
                 rc_pg, msg_pg = run_pytest_suite(
                     env_info, stage="full-pg18", check_key="pytest:tests/integration",
                     targets=impacted_pg18, extra_args=pg18_extra,
-                    coverage_parallel=not can_skip_unit,
-                    env_override=cov_env if not can_skip_unit else None,
+                    coverage_parallel=True,
+                    env_override=cov_env,
                     timeout_s=600.0 if len(impacted_pg18) >= 30 else 300.0,
                 )  # fmt: skip
                 print(msg_pg)
                 if rc_pg != 0:
                     coverage_xml_path.unlink(missing_ok=True)
                     return rc_pg
-                write_receipt(root, "full-pg18", digest, summary=f"{len(impacted_pg18)} pg18")
 
-        if not can_skip_unit:
+        if not can_skip_bundle:
             rc_dc, msg_dc = run_combined_diff_cover(
                 env_info, run_cmd_fn=_run_cmd, cov_env=cov_env, base_rev=base_rev
             )
@@ -256,9 +243,25 @@ def run_stage_full(
                 coverage_xml_path.unlink(missing_ok=True)
                 return rc_dc
             write_receipt(root, "full-unit", digest, summary="tests/unit")
+            if impacted_pg18:
+                write_granular_receipt(
+                    root,
+                    "full-pg18",
+                    digest,
+                    base_rev=base_rev,
+                    summary=f"{len(impacted_pg18)} pg18",
+                    coverage_xml_path=coverage_xml_path,
+                )
             if has_py_changes:
                 diff_min = load_guardrails_config(root).diff_cover_min
-                write_receipt(root, "full-diff-cover", digest, summary=f"diff-cover>={diff_min}")
+                write_granular_receipt(
+                    root,
+                    "full-diff-cover",
+                    digest,
+                    base_rev=base_rev,
+                    summary=f"diff-cover>={diff_min}",
+                    coverage_xml_path=coverage_xml_path,
+                )
     finally:
         cleanup_coverage_artifacts(root)
 

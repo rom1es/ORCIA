@@ -18,6 +18,7 @@ from scripts.agent_check_lib.gate_runner import build_gate_plan
 from scripts.agent_check_lib.impact import (
     DEFAULT_ALWAYS_RUN_AUDITS,
     HUB_WIRING_SMOKE_TESTS,
+    LIFESPAN_PG18_SMOKE_TESTS,
     select_impacted_targets,
 )
 from scripts.agent_check_lib.receipts import compute_worktree_digest, write_receipt
@@ -267,6 +268,16 @@ def test_p2_6_stages_coverage_xml_guard_pg18_receipt_and_skip_docs_site(tmp_path
         return 0, f"PASS [{stage}]"
 
     # Without .agent_check/coverage.xml, warm receipt must NOT skip unit/diff-cover/pg18
+    dc_calls = 0
+
+    def _write_cov_xml(*_args: object, **_kwargs: object) -> tuple[int, str]:
+        nonlocal dc_calls
+        dc_calls += 1
+        cov_xml = repo / ".agent_check" / "coverage.xml"
+        cov_xml.parent.mkdir(parents=True, exist_ok=True)
+        cov_xml.write_text("<coverage/>\n", encoding="utf-8")
+        return 0, "PASS [full-diff-cover]"
+
     with (
         patch("scripts.agent_check_lib.stages.build_diff_cover_patch", return_value=True),
         patch(
@@ -274,37 +285,27 @@ def test_p2_6_stages_coverage_xml_guard_pg18_receipt_and_skip_docs_site(tmp_path
             return_value=["tests/integration/api/test_pg.py"],
         ),
         patch("scripts.agent_check_lib.stages.run_pytest_suite", side_effect=fake_pytest),
-        patch(
-            "scripts.agent_check_lib.stages.run_combined_diff_cover",
-            return_value=(0, "PASS [full-diff-cover]"),
-        ),
+        patch("scripts.agent_check_lib.stages.run_combined_diff_cover", side_effect=_write_cov_xml),
         patch(
             "scripts.agent_check_lib.stages._run_cmd", return_value=CommandResult(0, "", "")
         ) as run_mock,
     ):
         assert run_stage_full(env_info, no_skip=False, skip_docs_site=True) == 0
-        assert "full-unit" in called_stages
-        assert "full-pg18" in called_stages
-        assert run_mock.call_count == 0
+        assert "full-unit" in called_stages and "full-pg18" in called_stages
+        assert dc_calls == 1 and run_mock.call_count == 0
 
-    # Once coverage.xml + full-pg18 receipt exist, both full-unit and full-pg18 skip cleanly
-    (repo / ".agent_check").mkdir(parents=True, exist_ok=True)
-    (repo / ".agent_check" / "coverage.xml").write_text("<coverage/>\n", encoding="utf-8")
-    called_stages.clear()
-    with (
-        patch("scripts.agent_check_lib.stages.build_diff_cover_patch", return_value=True),
-        patch(
-            "scripts.agent_check_lib.stages.resolve_impacted_pg18_tests",
-            return_value=["tests/integration/api/test_pg.py"],
-        ),
-        patch("scripts.agent_check_lib.stages.run_pytest_suite", side_effect=fake_pytest),
-        patch(
-            "scripts.agent_check_lib.stages._run_cmd", return_value=CommandResult(0, "", "")
-        ) as run_mock,
-    ):
+        # Once coverage.xml + matching granular receipts exist, coupled bundle skips cleanly.
+        called_stages.clear()
         assert run_stage_full(env_info, no_skip=False, skip_docs_site=True) == 0
         assert called_stages == ["full"]
-        assert run_mock.call_count == 0
+        assert dc_calls == 1 and run_mock.call_count == 0
+
+        # Tampered coverage.xml fails closed and re-runs full-unit + full-pg18.
+        (repo / ".agent_check" / "coverage.xml").write_text("<coverage tampered='1'/>\n")
+        called_stages.clear()
+        assert run_stage_full(env_info, no_skip=False, skip_docs_site=True) == 0
+        assert "full-unit" in called_stages and "full-pg18" in called_stages
+        assert dc_calls == 2
 
     # Verify --skip-docs-site omits site-check and implementation-docs in gate --profile pre-merge
     plan_default = build_gate_plan(env_info, profile="pre-merge", touched_files=[])
@@ -342,7 +343,7 @@ def test_p2_6_coverage_gate_untracked_diff_with_noprefix_and_impact_paths_exist(
     assert build_diff_cover_patch(repo, out_path=patch_out) is True
     assert "+++ b/scripts/new_mod.py" in patch_out.read_text(encoding="utf-8")
 
-    for rel in (*HUB_WIRING_SMOKE_TESTS, *DEFAULT_ALWAYS_RUN_AUDITS):
+    for rel in (*HUB_WIRING_SMOKE_TESTS, *LIFESPAN_PG18_SMOKE_TESTS, *DEFAULT_ALWAYS_RUN_AUDITS):
         assert (REPO_ROOT / rel).is_file(), f"Missing impact test path: {rel}"
 
 
