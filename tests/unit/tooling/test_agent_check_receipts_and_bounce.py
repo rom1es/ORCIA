@@ -9,18 +9,22 @@ import subprocess
 from pathlib import Path
 
 import pytest
+from scripts.agent_check_lib.budgets import run_stage_budget
 from scripts.agent_check_lib.changes import detect_changed_files
 from scripts.agent_check_lib.env import resolve_toolchain_env
 from scripts.agent_check_lib.receipts import (
+    SKIPPABLE_STAGES,
     BounceDecision,
     compute_code_digest,
     compute_docs_digest,
     compute_worktree_digest,
     evaluate_bounce_rule,
     has_matching_receipt,
+    receipt_path_for,
     record_failure_state,
     write_receipt,
 )
+from scripts.agent_check_lib.runner_exec import CommandResult
 
 
 def _init_temp_git_repo(tmp_path: Path) -> Path:
@@ -286,3 +290,99 @@ def test_code_digest_ignores_implementation_artifacts_while_docs_digest_tracks_t
         "VALUE = 42\n", encoding="utf-8"
     )
     assert compute_code_digest(repo, env_info, node_version="v22.0.0") != c0
+
+
+def test_budget_stage_receipt_caching_invalidation_and_no_skip(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    import scripts.agent_check_lib.budgets as budgets_mod
+
+    assert "budget" in SKIPPABLE_STAGES
+    repo = _init_temp_git_repo(tmp_path)
+    (repo / "scripts" / "test_budgets.json").write_text(
+        json.dumps(
+            {
+                "raw_suite_budgets_s": {"tests/unit": 120.0, "evals_security_contract": 45.0},
+                "max_unit_test_duration_s": 1.0,
+                "slow_unit_test_allowlist": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    art_dir = repo / "docs" / "implementation-artifacts" / "bmad" / "epic-2"
+    art_dir.mkdir(parents=True)
+    plan_file = art_dir / "story-2-plan.md"
+    plan_file.write_text("# Plan v1\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "budget config"], cwd=repo, check=True)
+
+    env_info = resolve_toolchain_env(repo)
+    calls: list[list[str]] = []
+    fail_next = False
+
+    def _fake_run_cmd(
+        cmd: list[str], cwd: Path, env: dict[str, str], *, timeout_s: float = 300.0
+    ) -> CommandResult:
+        _ = cwd, env, timeout_s
+        calls.append(cmd)
+        if fail_next:
+            return CommandResult(returncode=1, stdout="", stderr="failed\n")
+        for arg in cmd:
+            if arg.startswith("--junitxml="):
+                Path(arg.split("=", 1)[1]).write_text(
+                    '<testsuite><testcase classname="tests.unit.a" name="test_ok" time="0.05"/>'
+                    "</testsuite>",
+                    encoding="utf-8",
+                )
+        return CommandResult(returncode=0, stdout="ok\n", stderr="")
+
+    monkeypatch.setattr(budgets_mod, "run_cmd", _fake_run_cmd)
+    d0 = compute_code_digest(repo, env_info)
+
+    # First run executes both raw suites and writes the code-digest receipt.
+    assert run_stage_budget(env_info) == 0
+    assert len(calls) == 2
+    assert receipt_path_for(repo, "budget", d0).is_file()
+    capsys.readouterr()
+
+    # Unchanged retry and doc-only edits skip without invoking pytest.
+    plan_file.write_text("# Plan v2\n", encoding="utf-8")
+    (art_dir / "tlr.md").write_text("# TLR\n", encoding="utf-8")
+    assert run_stage_budget(env_info) == 0
+    assert len(calls) == 2
+    assert f"SKIP [budget]: receipt {d0[:12]}" in capsys.readouterr().out
+
+    # `--no-skip` and `--max-unit-test-s` overrides bypass receipt reuse.
+    assert run_stage_budget(env_info, no_skip=True) == 0
+    assert run_stage_budget(env_info, max_unit_test_s=2.5) == 0
+    assert len(calls) == 6
+    capsys.readouterr()
+
+    # Editing test_budgets.json invalidates the receipt and skips again on next retry.
+    (repo / "scripts" / "test_budgets.json").write_text(
+        json.dumps(
+            {
+                "raw_suite_budgets_s": {"tests/unit": 90.0, "evals_security_contract": 45.0},
+                "max_unit_test_duration_s": 1.0,
+                "slow_unit_test_allowlist": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    d1 = compute_code_digest(repo, env_info)
+    assert d1 != d0
+    assert run_stage_budget(env_info) == 0
+    assert len(calls) == 8
+    assert receipt_path_for(repo, "budget", d1).is_file()
+    capsys.readouterr()
+
+    # Source edit invalidates receipt, and a failing run never persists a new receipt.
+    (repo / "packages" / "a" / "src" / "pkg_a" / "mod.py").write_text(
+        "VALUE = 99\n", encoding="utf-8"
+    )
+    d2 = compute_code_digest(repo, env_info)
+    assert d2 != d1
+    fail_next = True
+    assert run_stage_budget(env_info) == 1
+    assert len(calls) == 9
+    assert not receipt_path_for(repo, "budget", d2).is_file()

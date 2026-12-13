@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 341,
+    "techLeadReportsCount": 342,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -585,6 +585,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-13-story-docs-implementation-artifacts-bmad-backlog-story-12-assistant-vi-fix-assistant-viewport-locked-layout-and-auto-scroll-behavior-tech-lead-report.md",
       "domain": "General (feature)",
       "summary": "Restore the 100dvh flex/height chain across SpaceLayoutGuardView and ModuleWorkspaceView, preserve the mobile maxHeight fallback in InboxFeaturePanel, and harden useAssistantPinnedScroll triggers, pr…"
+    },
+    {
+      "date": "2026-12-13",
+      "phaseOrStory": "2",
+      "reportFile": "2026-12-13-story-2-budget-receipts-and-digest-verified-pre-merge-verdict-reuse-tech-lead-report.md",
+      "domain": "Tooling (feature)",
+      "summary": "Add code_digest-keyed budget receipts honoring --no-skip and let Step 6 (pre-merge --reuse-fast-verdict) execute only coverage-gate and diff-cover when Step 3 (pre-merge-fast) passed on…"
     },
     {
       "date": "2026-12-13",

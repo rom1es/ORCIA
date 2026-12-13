@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import subprocess
 from collections.abc import Callable
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
@@ -23,6 +24,34 @@ PRE_MERGE_OPTIONAL_SCRIPTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("openapi-check", "scripts/export_openapi.py", ("--check",)),
     ("vitest-openapi-mocks", "scripts/generate_vitest_openapi_mocks.py", ("--check",)),
 )
+
+
+@dataclass(frozen=True, slots=True)
+class GateCheckSpec:
+    """Single deterministic check to execute inside the gate runner."""
+
+    name: str
+    command: list[str]
+    required_path: Path | None = None
+    timeout_s: int = 120
+
+
+@dataclass(frozen=True, slots=True)
+class GateCheckResult:
+    """Recorded execution outcome for a single deterministic gate check."""
+
+    name: str
+    command: list[str]
+    exit_code: int
+    passed: bool
+    duration_s: float
+    timed_out: bool = False
+    missing: bool = False
+    excerpt: str = ""
+
+    def to_dict(self) -> dict[str, Any]:
+        """Serialize check result into a JSON-compatible dictionary."""
+        return asdict(self)
 
 
 def _norm_rel(path_str: str) -> str:

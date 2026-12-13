@@ -23,7 +23,7 @@ from scripts.agent_check_lib.env import ToolchainEnv
 IMPLEMENTATION_ARTIFACTS_PREFIX = "docs/implementation-artifacts/"
 
 SKIPPABLE_STAGES: frozenset[str] = frozenset(
-    {"static", "full", "full-unit", "full-pg18", "full-vitest", "full-diff-cover"}
+    {"static", "budget", "full", "full-unit", "full-pg18", "full-vitest", "full-diff-cover"}
 )
 
 

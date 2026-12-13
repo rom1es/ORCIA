@@ -156,6 +156,7 @@ def test_close_story_runs_steps_1_through_8_in_order(
         "--base-rev",
         "abc1234def5678",  # pragma: allowlist secret
         "--skip-docs-site",
+        "--reuse-fast-verdict",
     ]
     assert cmds[6][1:] == [
         "scripts/agent_token_report.py",
