@@ -170,6 +170,23 @@ describe("Mon Assistant — Full-Height Canvas, 240px History Drawer, Single Rep
 
     const drawer = await screen.findByTestId("assistant-history-drawer");
     expect(drawer.style.width).toBe("240px");
+    // Story 12 (REQ-01..REQ-03): Desktop flex/height chain without overflow-hidden on space-route-shell
+    const spaceShell = screen.getByTestId(`space-route-shell-${WS_ALPHA}`);
+    expect(spaceShell.className).toContain("flex");
+    expect(spaceShell.className).toContain("h-full");
+    expect(spaceShell.className).toContain("min-h-0");
+    expect(spaceShell.className).toContain("flex-1");
+    expect(spaceShell.className).toContain("flex-col");
+    expect(spaceShell.className).not.toContain("overflow-hidden");
+    const moduleView = screen.getByTestId("module-view-inbox");
+    expect(moduleView.className).toContain("flex-1");
+    expect(moduleView.className).toContain("min-h-0");
+    expect(screen.getByTestId("inbox-feature-panel").className).toContain("flex-1");
+    expect(screen.getByTestId("assistant-full-canvas-layout").className).toContain("flex-1");
+    const streamView = screen.getByTestId("assistant-speed-selector-and-stream");
+    expect(streamView.style.height).toBe("100%");
+    expect(streamView.style.flex).toContain("1 1 0%");
+    expect(screen.getByTestId("assistant-sticky-prompt-footer")).toBeTruthy();
     await waitFor(() => {
       expect(drawer.textContent).toContain("Analyse architecture Alpha");
     });
@@ -324,5 +341,51 @@ describe("Mon Assistant — Full-Height Canvas, 240px History Drawer, Single Rep
         "@architecte-solution Vérifie la topologie",
       );
     });
+  });
+
+  it("Story 12 — preserves non-assistant <main> scrolling, applies mobile canvas fallback, and resets pinned scroll on Historique switch (REQ-04, REQ-05, REQ-10)", async () => {
+    seedTwoSpaces("PLATFORM_ADMIN");
+    backendState.assistantThreads = [
+      { thread_id: "thread-alpha-1", workspace_id: WS_ALPHA, folder_id: null, creator_user_id: "u1", last_author_user_id: "u1", title: "Fil #1", thread_summary: "R1", turn_count: 1 },
+      { thread_id: "thread-alpha-2", workspace_id: WS_ALPHA, folder_id: null, creator_user_id: "u1", last_author_user_id: "u1", title: "Fil #2", thread_summary: "R2", turn_count: 1 },
+    ];
+    backendState.assistantThreadMessages = [
+      { message_id: "m1", thread_id: "thread-alpha-1", workspace_id: WS_ALPHA, turn_id: "t1", role: "user", content: "Q1", created_at: "2026-12-01T10:00:00Z" },
+      { message_id: "m2", thread_id: "thread-alpha-2", workspace_id: WS_ALPHA, turn_id: "t2", role: "user", content: "Q2", created_at: "2026-12-01T10:01:00Z" },
+    ];
+
+    // REQ-04: Non-assistant space route keeps <main> overflow-y-auto without height-locking module-view
+    const agentsMount = await mountAppAt(`/spaces/${WS_ALPHA}/agents`);
+    const agentsView = await screen.findByTestId("module-view-catalog");
+    expect(agentsView.className).not.toContain("h-full");
+    expect(screen.getByTestId("four-zone-central-workspace").className).toContain("overflow-y-auto");
+    agentsMount.unmount();
+
+    // REQ-10 (web integration): Thread switch in Historique resets pinned state after manual scroll-up
+    const desktopMount = await mountAppAt(`/spaces/${WS_ALPHA}/assistant`);
+    const drawer = await screen.findByTestId("assistant-history-drawer");
+    await waitFor(() => expect(drawer.textContent).toContain("Fil #2"));
+    const streamEl = screen.getByTestId("assistant-central-scrollable-stream");
+    Object.defineProperty(streamEl, "scrollHeight", { value: 1000, configurable: true });
+    Object.defineProperty(streamEl, "clientHeight", { value: 300, configurable: true });
+    streamEl.scrollTop = 100;
+    fireEvent.scroll(streamEl);
+    expect(streamEl.getAttribute("data-pinned-to-bottom")).toBe("false");
+    fireEvent.click(screen.getByTestId("assistant-resume-conversation-thread-alpha-2"));
+    await waitFor(() => expect(streamEl.getAttribute("data-pinned-to-bottom")).toBe("true"));
+    desktopMount.unmount();
+
+    // REQ-05: Mobile viewport passes fullHeightCanvas={false} -> maxHeight: calc(100dvh - 190px)
+    const originalWidth = window.innerWidth;
+    try {
+      Object.defineProperty(window, "innerWidth", { value: 390, configurable: true });
+      window.dispatchEvent(new Event("resize"));
+      await mountAppAt(`/spaces/${WS_ALPHA}/assistant`);
+      const mobileStream = await screen.findByTestId("assistant-speed-selector-and-stream");
+      expect(mobileStream.style.maxHeight).toBe("calc(100dvh - 190px)");
+    } finally {
+      Object.defineProperty(window, "innerWidth", { value: originalWidth, configurable: true });
+      window.dispatchEvent(new Event("resize"));
+    }
   });
 });

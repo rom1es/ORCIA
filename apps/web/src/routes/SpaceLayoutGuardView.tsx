@@ -210,7 +210,11 @@ export function SpaceLayoutGuardView(): React.ReactElement {
   }
 
   return (
-    <div key={resolvedWsId} data-testid={`space-route-shell-${resolvedWsId}`}>
+    <div
+      key={resolvedWsId}
+      data-testid={`space-route-shell-${resolvedWsId}`}
+      className="flex h-full min-h-0 flex-1 flex-col"
+    >
       <Outlet />
     </div>
   );

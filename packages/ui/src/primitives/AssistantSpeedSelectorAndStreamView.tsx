@@ -52,7 +52,7 @@ export function AssistantSpeedSelectorAndStreamView(props: AssistantSpeedSelecto
     cacheLookupMs = 1.4, nodes1To4DeterministicMs = 18.2, ttftMs = 398.2, stepProgress, streamedText = "", activeUserPrompt,
     isGenerating = false, initialElapsedSeconds = 0, generationStopped = false, errorMessage = null,
     errorKind = null, errorSlot = null, reconnectCtaLabel, onReconnect,
-    disabled = false, disabledReasonBanner = null, capabilityPillSlot = null, fullHeightCanvas = false, resetSignal = 0, labels,
+    disabled = false, disabledReasonBanner = null, capabilityPillSlot = null, fullHeightCanvas = false, resetSignal = 0, activeConversationId = null, labels,
     onOpenFoldersFromPlus, onStopGeneration, onRegenerateLastTurn, onSaveDraftFromResponse, onContinueInProcessFromResponse,
     onInspectCitation, currentTurnFeedback = null, onFeedbackLastTurn, onDeepenLastTurn, onSendTurn,
   } = props;
@@ -64,19 +64,31 @@ export function AssistantSpeedSelectorAndStreamView(props: AssistantSpeedSelecto
     initialSpeed, initialDeepAudit, supportsTools, initialTier, initialEffort, hideLegacySpeedPills, prefillPrompt, onPrefillConsumed, resetSignal, errorMessage, inputRef,
   });
 
+  const isStoppedVisible = Boolean(generationStopped || st.localStoppedFlag) && !isGenerating;
+  const shownUserQuestion = activeUserPrompt || st.lastSubmittedPrompt;
+
   const {
     scrollContainerRef,
+    streamContentRef,
     isPinnedToBottom,
     handleStreamScroll,
     scrollToStreamBottom,
     pinToBottomRef,
-  } = useAssistantPinnedScroll([
-    streamedText,
-    stepProgress.length > 0,
-    isGenerating,
-    activeUserPrompt,
-    previousTurnsSlot,
-  ]);
+  } = useAssistantPinnedScroll(
+    [
+      streamedText,
+      stepProgress.length,
+      isGenerating,
+      activeUserPrompt,
+      shownUserQuestion,
+      previousTurnsSlot,
+      reflexiveTraceSlot,
+      errorMessage,
+      errorSlot,
+      isStoppedVisible,
+    ],
+    [resetSignal, activeConversationId],
+  );
 
   const cacheKey = `assistant:prompt:${workspaceId}:${userId}:${hat}`;
   const visibleModelCount = modelOptions.filter((m) => !m.hiddenDuplicate).length;
@@ -156,9 +168,7 @@ export function AssistantSpeedSelectorAndStreamView(props: AssistantSpeedSelecto
   };
 
   const displayModelBadge = resolveDisplayModelBadge(activeModelOption);
-  const isStoppedVisible = Boolean(generationStopped || st.localStoppedFlag) && !isGenerating;
   const actionAriaLabel = isGenerating ? labels.stopGenerationAriaLabel : labels.sendPromptCta;
-  const shownUserQuestion = activeUserPrompt || st.lastSubmittedPrompt;
   const cleanStreamedText = sanitizeAssistantDisplayReply(streamedText);
   const mergedRagCitations = mergeRagCitationsWithFiles(ragCitations, st.lastSubmittedFiles);
 
@@ -204,39 +214,41 @@ export function AssistantSpeedSelectorAndStreamView(props: AssistantSpeedSelecto
       {showWelcomeHero && !cleanStreamedText && !isGenerating && !reflexiveTraceSlot && (
         <div className="py-6 text-center"><h2 data-testid="assistant-welcome-hero-title" className="text-xl font-semibold tracking-tight text-text-primary">{resolvedWelcomeTitle}</h2></div>
       )}
-      <div ref={scrollContainerRef} onScroll={handleStreamScroll} data-testid="assistant-central-scrollable-stream" data-pinned-to-bottom={isPinnedToBottom ? "true" : "false"} style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto" }} className="space-y-3 pr-1">
-        <AssistantActiveStreamContent
-          previousTurnsSlot={previousTurnsSlot}
-          reflexiveTraceSlot={reflexiveTraceSlot}
-          shownUserQuestion={shownUserQuestion}
-          hideDuplicateCompletedStream={hideDuplicateCompletedStream}
-          isGenerating={isGenerating}
-          displayModelBadge={displayModelBadge}
-          effortTitle={activeEffortOption.title}
-          lastSubmittedFiles={st.lastSubmittedFiles}
-          cleanStreamedText={cleanStreamedText}
-          stepProgress={stepProgress}
-          initialElapsedSeconds={initialElapsedSeconds}
-          errorMessage={errorMessage}
-          errorKind={errorKind}
-          errorSlot={errorSlot}
-          reconnectCtaLabel={reconnectCtaLabel}
-          onReconnect={onReconnect}
-          isStoppedVisible={isStoppedVisible}
-          mergedRagCitations={mergedRagCitations}
-          currentTurnFeedback={currentTurnFeedback}
-          onFeedbackLastTurn={onFeedbackLastTurn}
-          canDeepen={Boolean(supportsTools && st.speed === "SPEED_1_FAST" && onDeepenLastTurn)}
-          lowEvidence={lowEvidence}
-          deepenLabel={labels.deepenCta}
-          deepenLowEvidenceLabel={labels.deepenLowEvidenceCta}
-          labels={{ ...labels.stream, responseFooter: labels.responseFooter }}
-          onDeepen={onDeepenLastTurn}
-          onRegenerate={() => (onRegenerateLastTurn ? onRegenerateLastTurn() : triggerSendTurn(st.lastSubmittedPrompt))}
-          onSaveDraftFromResponse={onSaveDraftFromResponse}
-          onContinueInProcessFromResponse={onContinueInProcessFromResponse}
-          onInspectCitation={onInspectCitation}
-        />
+      <div ref={scrollContainerRef} onScroll={handleStreamScroll} data-testid="assistant-central-scrollable-stream" data-pinned-to-bottom={isPinnedToBottom ? "true" : "false"} style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto" }} className="pr-1">
+        <div ref={streamContentRef} className="space-y-3">
+          <AssistantActiveStreamContent
+            previousTurnsSlot={previousTurnsSlot}
+            reflexiveTraceSlot={reflexiveTraceSlot}
+            shownUserQuestion={shownUserQuestion}
+            hideDuplicateCompletedStream={hideDuplicateCompletedStream}
+            isGenerating={isGenerating}
+            displayModelBadge={displayModelBadge}
+            effortTitle={activeEffortOption.title}
+            lastSubmittedFiles={st.lastSubmittedFiles}
+            cleanStreamedText={cleanStreamedText}
+            stepProgress={stepProgress}
+            initialElapsedSeconds={initialElapsedSeconds}
+            errorMessage={errorMessage}
+            errorKind={errorKind}
+            errorSlot={errorSlot}
+            reconnectCtaLabel={reconnectCtaLabel}
+            onReconnect={onReconnect}
+            isStoppedVisible={isStoppedVisible}
+            mergedRagCitations={mergedRagCitations}
+            currentTurnFeedback={currentTurnFeedback}
+            onFeedbackLastTurn={onFeedbackLastTurn}
+            canDeepen={Boolean(supportsTools && st.speed === "SPEED_1_FAST" && onDeepenLastTurn)}
+            lowEvidence={lowEvidence}
+            deepenLabel={labels.deepenCta}
+            deepenLowEvidenceLabel={labels.deepenLowEvidenceCta}
+            labels={{ ...labels.stream, responseFooter: labels.responseFooter }}
+            onDeepen={onDeepenLastTurn}
+            onRegenerate={() => (onRegenerateLastTurn ? onRegenerateLastTurn() : triggerSendTurn(st.lastSubmittedPrompt))}
+            onSaveDraftFromResponse={onSaveDraftFromResponse}
+            onContinueInProcessFromResponse={onContinueInProcessFromResponse}
+            onInspectCitation={onInspectCitation}
+          />
+        </div>
       </div>
 
       <AssistantStickyPromptFooter

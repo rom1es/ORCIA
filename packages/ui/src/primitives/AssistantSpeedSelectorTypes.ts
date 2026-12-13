@@ -130,6 +130,7 @@ export interface AssistantSpeedSelectorAndStreamViewProps {
   readonly capabilityPillSlot?: React.ReactNode;
   readonly fullHeightCanvas?: boolean;
   readonly resetSignal?: number;
+  readonly activeConversationId?: string | null;
   readonly labels: AssistantSpeedSelectorAndStreamViewLabels;
   readonly onOpenFoldersFromPlus?: () => void;
   readonly onStopGeneration?: () => void;
