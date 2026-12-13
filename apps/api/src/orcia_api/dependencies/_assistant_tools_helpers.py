@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from typing import Any
+from uuid import UUID
 
 from fastapi import Request
 from sqlalchemy.ext.asyncio import async_sessionmaker
@@ -25,6 +26,7 @@ from orcia_api.dependencies.workspace_and_packs import (
     get_remote_test_bench_and_mcp_service,
 )
 from orcia_core.observability.logging import get_logger
+from orcia_core.ontology.context_ranker import build_websearch_or_query
 from orcia_core.permissions.models import UserIdentity
 from orcia_core.ports.assistant_tool_executor_port import (
     AssistantToolExecutionRequest,
@@ -125,16 +127,33 @@ def build_tool_execution_callbacks(request: Request) -> tuple[Any, Any, Any, Any
         sql_rag = _build_sql_rag_repo(request)
         if sql_rag is None or not query.strip():
             return []
-        ws_uuid = await resolve_assistant_workspace_uuid(request, ws_id)
-        emb_port = await get_optional_embedding_port(request)
-        if emb_port is None:
+        rag_websearch_query = build_websearch_or_query(query)
+        if not rag_websearch_query:
             return []
+        ws_uuid = await resolve_assistant_workspace_uuid(request, ws_id)
+        target_ws = ws_uuid if ws_uuid != "GLOBAL" else ws_id
         try:
-            q_emb = tuple(await emb_port.embed_query(query))
+            UUID(target_ws)
+        except ValueError:
+            return []
+        emb_port = await get_optional_embedding_port(request)
+        q_emb: tuple[float, ...] | None = None
+        if emb_port is not None:
+            try:
+                raw_vec = await emb_port.embed_query(query)
+                q_emb = tuple(raw_vec) if raw_vec else None
+            except NoActiveEmbeddingModelError:
+                q_emb = None
+            except RagReindexInProgressError:
+                return []
+        raw_model_id = getattr(getattr(request, "state", None), "active_embedding_model_id", None)
+        active_model_id = str(raw_model_id) if (q_emb is not None and raw_model_id) else None
+        try:
             hits = await sql_rag.search_hybrid_rrf(
-                workspace_id=ws_uuid if ws_uuid != "GLOBAL" else ws_id,
-                query_text=query,
+                workspace_id=target_ws,
+                query_text=rag_websearch_query,
                 query_embedding=q_emb,
+                embedding_model_id=active_model_id,
                 limit=limit,
             )
         except (NoActiveEmbeddingModelError, RagReindexInProgressError):

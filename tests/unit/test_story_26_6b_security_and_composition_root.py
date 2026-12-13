@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from datetime import UTC, datetime, timedelta
-from typing import Any
+from typing import Any, cast
 from uuid import UUID
 
 import pytest
@@ -250,12 +250,19 @@ async def test_p0_p1_rag_search_ontology_mcp_and_catalog_isolation(
     )
 
     class _FakeEmb(EmbeddingPort):
-        async def embed_query(self, text: str) -> tuple[float, ...]:
-            del text
-            return (0.1, 0.2)
+        @property
+        def dimension(self) -> int:
+            return 1024
+
+        async def embed_query(self, query: str) -> list[float]:
+            del query
+            return [0.1, 0.2]
 
         async def embed(self, texts: Any) -> list[list[float]]:
             return [[0.1, 0.2] for _ in texts]
+
+        async def embed_texts(self, texts: Any) -> list[list[float]]:
+            return await self.embed(texts)
 
     class _InMemoryRagStub:
         def __init__(self, _sm: Any) -> None:
@@ -624,19 +631,36 @@ async def test_p1_approval_halt_zero_502_and_surgical_has_read_source() -> None:
             self,
             primitive: SurgicalPrimitiveName,
             *,
-            resource_uri: str,
-            workspace_id: str,
-            actor_id: str,
-            has_read_source: bool = True,
+            resource_uri: str = "",
             query: str = "",
             start_line: int = 1,
             end_line: int = 200,
             max_results: int = 20,
+            workspace_id: str | None = None,
+            actor_id: str | None = None,
+            has_read_source: bool = True,
         ) -> SurgicalObservation:
             del workspace_id, actor_id, query, start_line, end_line, max_results
             captured_read_flags.append(has_read_source)
             return SurgicalObservation(
                 kind=primitive, resource_uri=resource_uri, display_filename="d.md"
+            )
+
+        async def inspect_lines(
+            self,
+            resource_uri: str,
+            *,
+            start_line: int = 1,
+            end_line: int = 200,
+            workspace_id: str | None = None,
+            actor_id: str | None = None,
+            has_read_source: bool = True,
+        ) -> SurgicalObservation:
+            del start_line, end_line, workspace_id, actor_id, has_read_source
+            return SurgicalObservation(
+                kind=SurgicalPrimitiveName.INSPECT_RESOURCE_LINES,
+                resource_uri=resource_uri,
+                display_filename="d.md",
             )
 
     desc_ro = AuthorizedToolDescriptor(
@@ -938,6 +962,11 @@ async def test_reflexive_runtime_and_synthesis_edge_guards() -> None:
         async def publish_event(self, execution_id: str, event: dict[str, Any]) -> None:
             del execution_id, event
 
+        async def subscribe_events(self, execution_id: str) -> Any:
+            del execution_id
+            if False:
+                yield {}
+
     class _SimpleLlm(ReflexiveLlmPort):
         async def decide_next_turn(self, turn_input: ReflexiveTurnInput) -> ReflexiveTurnDecision:
             del turn_input
@@ -952,6 +981,13 @@ async def test_reflexive_runtime_and_synthesis_edge_guards() -> None:
         async def execute_primitive(self, primitive: SurgicalPrimitiveName, **kw: Any) -> Any:
             del kw
             return SurgicalObservation(kind=primitive, resource_uri="u", display_filename="f")
+
+        async def inspect_lines(self, resource_uri: str, **_kw: Any) -> SurgicalObservation:
+            return SurgicalObservation(
+                kind=SurgicalPrimitiveName.INSPECT_RESOURCE_LINES,
+                resource_uri=resource_uri,
+                display_filename="f",
+            )
 
     store = _MemStore()
     rt = NonDeterministicReflexiveRuntime(
@@ -1106,12 +1142,19 @@ async def test_assistant_tools_dependency_fallbacks_and_visibility(
 
     # `_is_rag_active_for_turn` branches
     class _StubEmb(EmbeddingPort):
-        async def embed_query(self, text: str) -> tuple[float, ...]:
-            del text
-            return (0.1,)
+        @property
+        def dimension(self) -> int:
+            return 1024
+
+        async def embed_query(self, query: str) -> list[float]:
+            del query
+            return [0.1]
 
         async def embed(self, texts: Any) -> list[list[float]]:
             return [[0.1] for _ in texts]
+
+        async def embed_texts(self, texts: Any) -> list[list[float]]:
+            return await self.embed(texts)
 
     assert await _is_rag_active_for_turn(req, embedding_port=_StubEmb()) is True
 
@@ -1142,16 +1185,27 @@ async def test_assistant_tools_dependency_fallbacks_and_visibility(
     assert g_ctx.user_permissions == frozenset({"read", "execute"})
     app.state.db_engine = None
 
-    # `_rag_search` without embedding port and with `NoActiveEmbeddingModelError`
+    # `_rag_search` without embedding port executes lexical BM25 fallback (`REQ-12`)
     rag_fn, _, _, _ = build_tool_execution_callbacks(req)
+    lexical_calls: list[dict[str, Any]] = []
+
+    class _LexicalRag:
+        async def search_hybrid_rrf(self, **kw: Any) -> list[Any]:
+            lexical_calls.append(kw)
+            return []
+
     monkeypatch.setattr(
-        "orcia_api.dependencies._assistant_tools_helpers._build_sql_rag_repo", lambda _r: object()
+        "orcia_api.dependencies._assistant_tools_helpers._build_sql_rag_repo",
+        lambda _r: _LexicalRag(),
     )
     monkeypatch.setattr(
         "orcia_api.dependencies._assistant_tools_helpers.get_optional_embedding_port",
         lambda _r: asyncio.sleep(0, result=None),
     )
     assert await rag_fn(ws.id, "query", 5, contrib) == []
+    assert len(lexical_calls) == 1
+    assert lexical_calls[0]["query_embedding"] is None
+    assert lexical_calls[0]["query_text"] == "query"
 
     class _NoEmbRag:
         async def search_hybrid_rrf(self, **_kw: Any) -> list[Any]:
@@ -1232,7 +1286,7 @@ async def test_assistant_tools_dependency_fallbacks_and_visibility(
     app.state.redis_client = object()
     app.state.governed_assistant_tool_router = None
     router = get_governed_assistant_tool_router(req)
-    outbox_cb = router._outbox_enqueue_fn
+    outbox_cb = cast(Any, router)._outbox_enqueue_fn
     assert outbox_cb is not None
     assert (
         await outbox_cb(

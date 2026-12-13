@@ -335,3 +335,174 @@ def test_assistant_agent_service_responds_without_embedding_and_skips_rag_citati
     assert fan_out.output_metadata["vector_hit_count"] == 0
     assert "RAG" not in fan_out.output_metadata["sources_queried"]
     assert not any(u.startswith("confluence://") for u in result.assembled_prompt.cited_uris)
+
+
+@pytest.mark.asyncio
+@pytest.mark.story("3")
+async def test_rag_search_lexical_bm25_parity_and_fail_closed_authorizer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """REQ-12: `_rag_search` runs lexical BM25 fallback, propagates model ID, and fails closed."""
+    from types import SimpleNamespace
+
+    from orcia_api.dependencies import _assistant_guards as guards_mod
+    from orcia_api.dependencies import _assistant_tools_helpers as helpers_mod
+    from orcia_core.ontology.context_ranker import build_websearch_or_query
+    from orcia_core.permissions.broker import PermissionBrokerService
+    from orcia_core.permissions.models import UserIdentity, WorkspaceEntity
+    from orcia_core.rag.models import HybridRagHit
+
+    ws_id = _WS_TEST
+    user = UserIdentity(
+        id="u-rag-1",
+        email="u@orcia.local",
+        display_name="User",
+        auth_mode="LOCAL",
+        human_profile_archetype="ARCHITECT",
+        platform_role="CONTRIBUTOR",
+        roles=("ARCHITECT",),
+        primary_org_unit_id="ou-1",
+    )
+
+    class _EvStub:
+        def get_workspace(self, wid: str) -> WorkspaceEntity | None:
+            return (
+                WorkspaceEntity(id=ws_id, slug="ws-orcia", name="ORCIA", owner_org_unit_id="ou-1")
+                if wid in (ws_id, "ws-orcia")
+                else None
+            )
+
+        def resolve_workspace_access(self, _u: Any, _wid: str) -> SimpleNamespace:
+            return SimpleNamespace(access_mode="MEMBER")
+
+        def get_catalog_acl_by_uri(self, _uri: str) -> None:
+            return None
+
+    req = SimpleNamespace(
+        state=SimpleNamespace(active_embedding_model_id="emb-model-42"),
+        app=SimpleNamespace(
+            state=SimpleNamespace(
+                auth_service=SimpleNamespace(evaluator=_EvStub()),
+                permission_broker_service=PermissionBrokerService(policies=()),
+                db_engine=object(),
+            )
+        ),
+    )
+
+    recorded_calls: list[dict[str, Any]] = []
+    readme_uri = "https://github.com/romles/ORCIA/blob/abc123/README.md"
+
+    class _RecordingRagRepo:
+        def __init__(self, *, raise_exc: Exception | None = None) -> None:
+            self._raise_exc = raise_exc
+
+        async def search_hybrid_rrf(self, **kwargs: Any) -> tuple[HybridRagHit, ...]:
+            recorded_calls.append(kwargs)
+            if self._raise_exc is not None:
+                raise self._raise_exc
+            return (
+                HybridRagHit(
+                    chunk_key="c-readme",
+                    parent_chunk_key="p-readme",
+                    document_key="d-readme",
+                    datasource_alias="orcia-repo",
+                    source_uri=readme_uri,
+                    revision_tag="abc123",
+                    contextual_header="[orcia-repo | README.md]",
+                    injected_content="ORCIA orchestrates governed RAG and knowledge graphs.",
+                    bm25_rank=1,
+                    vector_rank=0,
+                    rrf_score=0.016,
+                    is_stale=False,
+                ),
+            )
+
+    repo = _RecordingRagRepo()
+    monkeypatch.setattr(helpers_mod, "_build_sql_rag_repo", lambda _r: repo)
+
+    async def _auth_stub(_r: Any, _u: Any, *, workspace_id: str) -> Any:
+        assert workspace_id == ws_id
+        return lambda uris: frozenset(u for u in uris if u == readme_uri)
+
+    monkeypatch.setattr(helpers_mod, "prepare_server_source_uri_authorizer", _auth_stub)
+
+    current_emb: list[Any] = [None]
+
+    async def _get_emb(_r: Any) -> Any:
+        return current_emb[0]
+
+    monkeypatch.setattr(helpers_mod, "get_optional_embedding_port", _get_emb)
+    rag_fn, _, _, _ = helpers_mod.build_tool_execution_callbacks(req)  # type: ignore[arg-type]
+
+    hits_zero = await rag_fn(ws_id, "a quoi sert ORCIA", 5, user)
+    assert len(hits_zero) == 1
+    assert hits_zero[0]["source_uri"] == readme_uri
+    assert recorded_calls[-1]["query_text"] == build_websearch_or_query("a quoi sert ORCIA")
+    assert recorded_calls[-1]["query_embedding"] is None
+    assert recorded_calls[-1]["embedding_model_id"] is None
+
+    # NoActiveEmbeddingModelError on embed_query falls back to lexical BM25
+    class _NoModelEmb:
+        async def embed_query(self, _q: str) -> list[float]:
+            raise NoActiveEmbeddingModelError(detail_override="none")
+
+    current_emb[0] = _NoModelEmb()
+    hits_fallback = await rag_fn(ws_id, "a quoi sert ORCIA", 5, user)
+    assert len(hits_fallback) == 1
+    assert recorded_calls[-1]["query_embedding"] is None
+    assert recorded_calls[-1]["embedding_model_id"] is None
+
+    # Active embedding returning empty [] falls back to lexical BM25 (`query_embedding=None`)
+    class _EmptyVecEmb:
+        async def embed_query(self, _q: str) -> list[float]:
+            return []
+
+    current_emb[0] = _EmptyVecEmb()
+    await rag_fn(ws_id, "a quoi sert ORCIA", 5, user)
+    assert recorded_calls[-1]["query_embedding"] is None
+    assert recorded_calls[-1]["embedding_model_id"] is None
+
+    # scope-global or unmapped slug returns [] without casting non-UUID in SQL
+    assert await rag_fn("scope-global", "a quoi sert ORCIA", 5, user) == []
+    assert await rag_fn("ws-unmapped-slug", "a quoi sert ORCIA", 5, user) == []
+
+    # Active embedding propagates embedding_model_id
+    class _OkEmb:
+        async def embed_query(self, _q: str) -> list[float]:
+            return [0.1, 0.2]
+
+    current_emb[0] = _OkEmb()
+    await rag_fn(ws_id, "a quoi sert ORCIA", 5, user)
+    assert recorded_calls[-1]["query_embedding"] == (0.1, 0.2)
+    assert recorded_calls[-1]["embedding_model_id"] == "emb-model-42"
+
+    # RagReindexInProgressError from embed_query or search_hybrid_rrf returns []
+    class _ReindexEmb:
+        async def embed_query(self, _q: str) -> list[float]:
+            raise RagReindexInProgressError(progress_percentage=50, job_id="j1")
+
+    current_emb[0] = _ReindexEmb()
+    assert await rag_fn(ws_id, "a quoi sert ORCIA", 5, user) == []
+
+    current_emb[0] = None
+    repo._raise_exc = RagReindexInProgressError(progress_percentage=50, job_id="j2")
+    assert await rag_fn(ws_id, "a quoi sert ORCIA", 5, user) == []
+
+    # prepare_server_source_uri_authorizer fails closed on DB error & headerless stubs
+    async def _noop_sync(*_a: Any, **_kw: Any) -> None:
+        return None
+
+    async def _boom_ds(_eng: Any, *, workspace_id: str) -> list[Any]:
+        del workspace_id
+        raise RuntimeError("pg-timeout")
+
+    monkeypatch.setattr(guards_mod, "sync_evaluator_topology_from_pg", _noop_sync)
+    monkeypatch.setattr(guards_mod, "list_workspace_datasources_from_postgres18", _boom_ds)
+    authorizer = await guards_mod.prepare_server_source_uri_authorizer(
+        req,  # type: ignore[arg-type]
+        user,
+        workspace_id=ws_id,
+    )
+    assert authorizer((readme_uri, f"orcia://blackboard/{ws_id}/s1")) == frozenset(
+        {f"orcia://blackboard/{ws_id}/s1"}
+    )

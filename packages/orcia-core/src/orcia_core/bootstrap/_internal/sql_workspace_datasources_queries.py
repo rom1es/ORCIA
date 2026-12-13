@@ -5,6 +5,8 @@ Queries and context resolution with zero circular dependencies and zero forbidde
 
 from __future__ import annotations
 
+import contextlib
+import weakref
 from collections.abc import Sequence
 from typing import Any, cast
 from uuid import UUID
@@ -269,6 +271,27 @@ ssh_public_key, ssh_key_fingerprint
 """
 
 _SELECT_DATASOURCES_SQL = f"SELECT {_RETURNING_COLS} FROM workspace_datasources"
+_DS_JOIN_COLS = ", ".join(
+    "COALESCE(NULLIF(BTRIM(ds.uri), ''), ec.base_url, '') AS uri" if c == "uri" else f"ds.{c}"
+    for c in (col.strip() for col in _RETURNING_COLS.split(",") if col.strip())
+)
+_LIST_DATASOURCES_JOIN_SQL = (
+    f"SELECT {_DS_JOIN_COLS} FROM workspace_datasources ds "
+    "LEFT JOIN enterprise_connectors ec ON ec.id = ds.connector_id AND ec.enabled = TRUE "
+    "WHERE ds.workspace_id = :wid ORDER BY ds.created_at ASC, ds.alias ASC"
+)
+_VERIFIED_DS_ENGINES: weakref.WeakSet[AsyncEngine] = weakref.WeakSet()
+
+
+async def _ensure_ds_schema_once(engine: AsyncEngine) -> None:
+    with contextlib.suppress(TypeError):
+        if engine in _VERIFIED_DS_ENGINES:
+            return
+    async with engine.begin() as conn:
+        await ensure_workspace_datasources_schema(conn)
+        await ensure_iam_accounts_schema(conn)
+    with contextlib.suppress(TypeError):
+        _VERIFIED_DS_ENGINES.add(engine)
 
 
 async def build_datasource_record_from_conn(
@@ -297,20 +320,13 @@ async def list_workspace_datasources_from_postgres18(
         wid_uuid = UUID(workspace_id.strip())
     except (ValueError, AttributeError):
         return []
-    async with engine.begin() as conn:
-        await ensure_workspace_datasources_schema(conn)
-        await ensure_iam_accounts_schema(conn)
+    await _ensure_ds_schema_once(engine)
+    async with engine.connect() as conn:
         owner_org_unit, active_token_pairs = await resolve_workspace_context(conn, wid_uuid)
         accounts = await load_accounts_from_conn(conn)
 
         rows = (
-            await conn.execute(
-                sa.text(
-                    f"{_SELECT_DATASOURCES_SQL} "
-                    "WHERE workspace_id = :wid ORDER BY created_at ASC, alias ASC"
-                ),
-                {"wid": wid_uuid},
-            )
+            await conn.execute(sa.text(_LIST_DATASOURCES_JOIN_SQL), {"wid": wid_uuid})
         ).fetchall()
 
         return [

@@ -13,3 +13,9 @@
 - source_plan: `docs/implementation-artifacts/bmad/epic-ad17-test-strategy-evolution/tickets/story-ad17-06-l4a-l4b-split-and-budgeted-live-model-evals-plan.md`
   summary: Forward `LlmEndpointConfig.max_tokens_budget` / `max_output_tokens` through `LlmStreamRequest` and `build_provider_request_body` in `orcia_core` (`llm_provider_parsing.py`).
   evidence: Verified at `packages/orcia-core/src/orcia_core/orchestration/llm_provider_parsing.py:56-91`: `build_provider_request_body` does not forward `ep.max_tokens_budget` for OpenAI-compatible or Gemini dialects (pre-existing gap outside `AD17-06` test-harness scope).
+- source_plan: `docs/implementation-artifacts/bmad/epic-source-code-rag-codegraph/tickets/story-workspace-datasource-uri-authorization-and-rag-parity-plan.md`
+  summary: Support subpath prefix matching in `MatrixPermissionEvaluator.get_catalog_acl_by_uri` (requires splitting `evaluator.py`, currently `398/400 L`).
+  evidence: Verified at `packages/orcia-core/src/orcia_core/permissions/evaluator.py:114-115`: `get_catalog_acl_by_uri` uses exact equality and `evaluator.py` is frozen in Story 3.
+- source_plan: `docs/implementation-artifacts/bmad/epic-source-code-rag-codegraph/tickets/story-workspace-datasource-uri-authorization-and-rag-parity-plan.md`
+  summary: Add `LEFT JOIN enterprise_connectors` `ec.base_url` fallback parity to single-row `get_workspace_datasource_from_postgres18`.
+  evidence: Verified at `packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_workspace_datasources_queries.py:343-368`: single-row getter uses `_SELECT_DATASOURCES_SQL` without connector fallback (unused by assistant auth).

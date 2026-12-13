@@ -144,16 +144,19 @@ async def seed_pg18_ontology_rag_and_blackboard(
         await conn.execute(
             sa.text(
                 """
-                INSERT INTO workspace_datasources (id, workspace_id, alias, scheme, uri, role)
+                INSERT INTO workspace_datasources (
+                    id, workspace_id, alias, scheme, uri, role, sync_identity_mode, referent_user_id
+                )
                 VALUES
                 (CAST(:ds_jira AS uuid), CAST(:ws_a AS uuid), 'jira-pay',
-                 'jira', 'jira://PAY', 'REFERENCE'),
+                 'jira', 'jira://PAY', 'REFERENCE', 'SERVICE_ACCOUNT', NULL),
                 (CAST(:ds_conf AS uuid), CAST(:ws_a AS uuid), 'conf-pay',
-                 'confluence', 'confluence://SPEC-PAY', 'ACTIVE'),
+                 'confluence', 'confluence://SPEC-PAY', 'ACTIVE', 'SERVICE_ACCOUNT', NULL),
                 (CAST(:ds_sec AS uuid), CAST(:ws_a AS uuid), 'conf-sec',
-                 'confluence', 'confluence://SECRET', 'ACTIVE'),
+                 'confluence', 'confluence://SECRET', 'ACTIVE',
+                 'TEAM_REFERENT_USER', 'revoked-referent'),
                 (CAST(:ds_b AS uuid), CAST(:ws_b AS uuid), 'jira-other',
-                 'jira', 'jira://OTHER', 'REFERENCE');
+                 'jira', 'jira://OTHER', 'REFERENCE', 'SERVICE_ACCOUNT', NULL);
                 """
             ),
             {
