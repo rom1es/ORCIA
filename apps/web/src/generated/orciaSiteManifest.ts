@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 344,
+    "techLeadReportsCount": 345,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -565,6 +565,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-13",
+      "phaseOrStory": "story-real-git-repository-doc-and-ast-indexing-with-rrf-hygiene",
+      "reportFile": "2026-12-13-story-real-git-repository-doc-and-ast-indexing-with-rrf-hygiene-tech-lead-report.md",
+      "domain": "Worker / RAG Git Indexing & RRF Hygiene (feature)",
+      "summary": "Fix engine=None in codegraph_indexer_actor, extract repository Markdown (DOC_PARENT_CHILD) and AST (CODE_AST_GRAPH) with incremental pruning, exclude PARENT from re-indexing, pre-filter RRF…"
+    },
     {
       "date": "2026-12-13",
       "phaseOrStory": "story-real-git-clone-indexing-ephemeral-ssh-transport-and-sync-status",

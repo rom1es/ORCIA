@@ -233,7 +233,7 @@ async def test_reindex_execution_lock_and_vector_update_postgres18(
             trace_id="00000000000000000000000000000001",
         )
         assert job.status == "PENDING"
-        assert job.total_chunks == 2  # AST chunks excluded!
+        assert job.total_chunks == 1  # AST and PARENT chunks excluded!
 
         # 6. Verify operational guard raises 503 while job is active
         with pytest.raises(RagReindexInProgressError) as exc_info:
@@ -252,41 +252,44 @@ async def test_reindex_execution_lock_and_vector_update_postgres18(
     )
     assert completed_job.status == "COMPLETED"
     assert completed_job.progress_percentage == 100
-    assert completed_job.processed_chunks == 2
+    assert completed_job.processed_chunks == 1
 
     # 8. Inspect database state post-reindexing
     async with engine.begin() as conn:
-        # All document chunks have model_a_id and non-NULL vectors
+        # All eligible CHILD document chunks have model_a_id and non-NULL vectors
         doc_chunks_res = await conn.execute(
             sa.text(
                 """
                 SELECT id, embedding_model_id, embedding IS NOT NULL
                 FROM kb_chunks
-                WHERE chunk_role != 'AST_SYMBOL'
+                WHERE chunk_role NOT IN ('AST_SYMBOL', 'PARENT')
                 ORDER BY id;
                 """
             )
         )
         doc_chunks = doc_chunks_res.fetchall()
-        assert len(doc_chunks) == 2
+        assert len(doc_chunks) == 1
         for chk in doc_chunks:
             assert str(chk[1]) == model_a_id
             assert chk[2] is True
 
-        # AST chunk remains untouched with NULL vector (D11)
+        # AST and PARENT chunks remain untouched with NULL vector (D11 / REQ-08)
         ast_res = await conn.execute(
             sa.text(
                 """
-                SELECT embedding_model_id, embedding
+                SELECT chunk_role, embedding_model_id, embedding
                 FROM kb_chunks
-                WHERE chunk_role = 'AST_SYMBOL';
+                WHERE chunk_role IN ('AST_SYMBOL', 'PARENT')
+                ORDER BY chunk_role;
                 """
             )
         )
-        ast_row = ast_res.fetchone()
-        assert ast_row is not None
-        assert ast_row[0] is None
-        assert ast_row[1] is None
+        untouched_rows = ast_res.fetchall()
+        assert len(untouched_rows) == 2
+        for row_role, row_model_id, row_emb in untouched_rows:
+            assert row_role in ("AST_SYMBOL", "PARENT")
+            assert row_model_id is None
+            assert row_emb is None
 
         # Document datasource unblocked to SYNCED
         ds_res = await conn.execute(
@@ -298,7 +301,7 @@ async def test_reindex_execution_lock_and_vector_update_postgres18(
             ),
             {"ds_id": UUID(ds_doc_id)},
         )
-        assert ds_res.fetchone()[0] == "SYNCED"
+        assert ds_res.scalar_one() == "SYNCED"
 
         # Outbox events persisted
         ev_res = await conn.execute(
@@ -414,7 +417,7 @@ async def test_reindex_empty_corpus_immediately_completed_postgres18(
             sa.text("SELECT freshness_status FROM workspace_datasources WHERE id = :ds_id;"),
             {"ds_id": UUID(ds_id)},
         )
-        assert ds_res.fetchone()[0] == "SYNCED"
+        assert ds_res.scalar_one() == "SYNCED"
 
         # Outbox events generated
         ev_res = await conn.execute(
@@ -532,7 +535,7 @@ async def test_sql_repository_search_hybrid_rrf_model_isolation_postgres18(
 ) -> None:
     """Verify search_hybrid_rrf filters candidate chunks on active embedding_model_id."""
     engine = create_async_engine(database_url)
-    repo = SqlHybridRagRepository(lambda: engine.connect())
+    repo = SqlHybridRagRepository(lambda: engine.connect())  # type: ignore[arg-type]
 
     ws_id = new_uuid7_str()
     ou_id = new_uuid7_str()

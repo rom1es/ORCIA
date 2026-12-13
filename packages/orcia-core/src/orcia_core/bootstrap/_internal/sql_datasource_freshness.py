@@ -221,6 +221,7 @@ async def update_datasource_freshness_state(
     codegraph_status: str | None = None,
     codegraph_head_sha: str | None = None,
     codegraph_last_indexed_at: datetime | None = None,
+    clear_codegraph_head_sha: bool = False,
 ) -> None:
     """Update freshness and codegraph governance attributes in PostgreSQL 18."""
     if engine is None:
@@ -240,6 +241,9 @@ async def update_datasource_freshness_state(
         if val is not None:
             clauses.append(f"{col} = :{col}")
             params[col] = val
+
+    if clear_codegraph_head_sha and codegraph_head_sha is None:
+        clauses.append("codegraph_head_sha = NULL")
 
     if not clauses:
         return

@@ -373,6 +373,9 @@ async def test_story_3_codegraph_indexer_vaulted_pat_ssh_and_auth_status_postgre
     async def _denied(_a: list[str], _e: dict[str, str], _t: float) -> tuple[int, str, str]:
         return 128, "", "Permission denied (publickey)."
 
+    async def _ok_sidecar() -> bool:
+        return True
+
     for ds_t, runner, exp in (
         (ds_pat, _ok, "READY"),
         (ds_ssh, _ok, "READY"),
@@ -386,6 +389,7 @@ async def test_story_3_codegraph_indexer_vaulted_pat_ssh_and_auth_status_postgre
             engine=engine,
             vault_cipher=cipher,
             git_runner=runner,
+            sidecar_probe=_ok_sidecar,
         )
         assert res.status == exp and res.head_sha == (head_sha if exp == "READY" else None)
     row_sql = sa.text(

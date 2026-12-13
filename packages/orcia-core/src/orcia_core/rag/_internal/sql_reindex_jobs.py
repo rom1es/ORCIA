@@ -52,7 +52,7 @@ async def count_indexed_corpus_pg18(conn: AsyncConnection) -> tuple[int, int]:
                 SELECT
                     (
                         SELECT COUNT(*)::int FROM kb_chunks
-                        WHERE chunk_role != 'AST_SYMBOL'
+                        WHERE chunk_role NOT IN ('AST_SYMBOL', 'PARENT')
                     ) AS chunks_count,
                     (
                         SELECT COUNT(*)::int FROM kb_documents
@@ -158,7 +158,7 @@ async def create_or_replace_reindex_job_pg18(
             sa.text(
                 """
                 SELECT COUNT(*) FROM kb_chunks
-                WHERE chunk_role != 'AST_SYMBOL'
+                WHERE chunk_role NOT IN ('AST_SYMBOL', 'PARENT')
                 """
             )
         )

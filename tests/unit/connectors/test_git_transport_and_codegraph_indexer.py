@@ -273,6 +273,10 @@ async def _run_job(
         "get_datasource_webhook_context_from_postgres18",
         lambda *_a, **_kw: _async_val(ctx),
     )
+
+    async def _ok_sidecar() -> bool:
+        return True
+
     res = await idx_mod.execute_codegraph_index_job_async(
         workspace_id=ws_id,
         datasource_id=ds_id,
@@ -280,6 +284,7 @@ async def _run_job(
         storage_root=tmp_path,
         engine=object(),  # type: ignore[arg-type]
         git_runner=git_runner,
+        sidecar_probe=_ok_sidecar,
     )
     return res, updates
 

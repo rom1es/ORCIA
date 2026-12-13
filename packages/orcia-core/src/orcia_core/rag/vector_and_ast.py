@@ -6,12 +6,36 @@ Zero framework imports (`fastapi`, `sqlalchemy`, `dramatiq`, `redis`, `litellm`)
 from __future__ import annotations
 
 import ast
+import hashlib
 
 from orcia_core.rag._rag_locales import get_rag_locale_bundle
 from orcia_core.rag.models import CodeGraphEdgeEntity, KbChunkEntity
 from orcia_kernel.ids import new_uuid7_str
 
 EMBEDDING_DIM: int = 1024
+
+
+def datasource_key_tag(datasource_id: str) -> str:
+    """Return deterministic 8-hex tag disambiguating keys per datasource_id."""
+    return hashlib.sha256((datasource_id or "").encode("utf-8")).hexdigest()[:8]
+
+
+def normalize_git_repo_uri_for_source_uri(repo_uri: str) -> str:
+    """Normalize a Git repository URI for `kb_documents.source_uri` (strip `/` and `.git`)."""
+    cleaned = (repo_uri or "").strip().rstrip("/")
+    if cleaned.endswith(".git"):
+        cleaned = cleaned[:-4].rstrip("/")
+    return cleaned
+
+
+def bounded_rag_key(
+    readable: str, unique_seed: str, *, max_len: int = 128, tail_tag: str = ""
+) -> str:
+    """Build a deterministic collision-free RAG key capped at `max_len` characters."""
+    digest = hashlib.sha256(unique_seed.encode("utf-8")).hexdigest()[:12]
+    suffix = f"-{tail_tag}-{digest}" if tail_tag else f"-{digest}"
+    prefix_budget = max(1, max_len - len(suffix))
+    return f"{readable[:prefix_budget]}{suffix}"
 
 
 def cosine_similarity(a: tuple[float, ...], b: tuple[float, ...]) -> float:
@@ -45,6 +69,7 @@ def chunk_ast_symbol(
     file_path: str,
     lines: list[str],
     concept_map: dict[str, str],
+    datasource_id: str = "",
 ) -> tuple[KbChunkEntity, list[CodeGraphEdgeEntity]]:
     """Extract a syntactic AST symbol chunk and its Code Property Graph edges."""
     start = max(0, node.lineno - 1)
@@ -57,9 +82,14 @@ def chunk_ast_symbol(
         title=qualname,
         ontology_concepts=(concept,) if concept else (),
     )
+    ds_tag = datasource_key_tag(datasource_id)
+    chunk_key = bounded_rag_key(
+        f"{doc_key}-ast-{qualname}",
+        f"git-ast-chunk|{workspace_id}|{datasource_id}|{file_path}|{qualname}",
+    )
     chunk = KbChunkEntity(
         id=new_uuid7_str(),
-        chunk_key=f"{doc_key}-ast-{qualname}",
+        chunk_key=chunk_key,
         document_id=doc_id,
         workspace_id=workspace_id,
         datasource_alias=datasource_alias,
@@ -72,11 +102,15 @@ def chunk_ast_symbol(
         embedding_model_id=None,
         embedding_generated_at=None,
     )
-    prefix = f"edge-{datasource_alias}-{file_path}"
+    edge_prefix = f"edge-{datasource_alias}-{file_path}-"
     edges: list[CodeGraphEdgeEntity] = [
         CodeGraphEdgeEntity(
             id=new_uuid7_str(),
-            edge_key=f"{prefix}-def-{qualname}",
+            edge_key=bounded_rag_key(
+                f"{edge_prefix}def-{qualname}",
+                f"git-edge|{workspace_id}|{datasource_id}|{file_path}|def|{qualname}",
+                tail_tag=ds_tag,
+            ),
             workspace_id=workspace_id,
             source_repo_uri=repo_uri,
             source_symbol=file_path,
@@ -89,7 +123,11 @@ def chunk_ast_symbol(
         edges.append(
             CodeGraphEdgeEntity(
                 id=new_uuid7_str(),
-                edge_key=f"{prefix}-concept-{qualname}-{concept}",
+                edge_key=bounded_rag_key(
+                    f"{edge_prefix}concept-{qualname}-{concept}",
+                    f"git-edge|{workspace_id}|{datasource_id}|{file_path}|concept|{qualname}|{concept}",
+                    tail_tag=ds_tag,
+                ),
                 workspace_id=workspace_id,
                 source_repo_uri=repo_uri,
                 source_symbol=qualname,
@@ -101,10 +139,16 @@ def chunk_ast_symbol(
     for sub in ast.walk(node):
         if isinstance(sub, ast.Call) and isinstance(sub.func, ast.Name):
             called = sub.func.id
+            col = getattr(sub, "col_offset", 0)
+            detail = f"{qualname}-{called}-{sub.lineno}-{col}"
             edges.append(
                 CodeGraphEdgeEntity(
                     id=new_uuid7_str(),
-                    edge_key=f"{prefix}-call-{qualname}-{called}-{sub.lineno}",
+                    edge_key=bounded_rag_key(
+                        f"{edge_prefix}call-{detail}",
+                        f"git-edge|{workspace_id}|{datasource_id}|{file_path}|call|{detail}",
+                        tail_tag=ds_tag,
+                    ),
                     workspace_id=workspace_id,
                     source_repo_uri=repo_uri,
                     source_symbol=qualname,

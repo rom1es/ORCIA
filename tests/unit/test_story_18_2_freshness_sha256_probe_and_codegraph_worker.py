@@ -307,18 +307,32 @@ async def test_execute_codegraph_index_job_disabled_branch(
     async def _get_ctx(*_a: Any, **_kw: Any) -> Any:
         return disabled_ctx
 
+    async def _valid_tok(*_a: Any, **_kw: Any) -> tuple[str, str]:
+        return ("valid-secret-token", "SERVICE_ACCOUNT")  # pragma: allowlist secret
+
+    async def _ok_git(argv: list[str], _env: dict[str, str], _t: float) -> tuple[int, str, str]:
+        return (0, "", "") if "clone" in argv else (0, f"{'a' * 40}\n", "")
+
     monkeypatch.setattr(idx_mod, "get_datasource_webhook_context_from_postgres18", _get_ctx)
+    monkeypatch.setattr(idx_mod, "resolve_codegraph_indexer_token", _valid_tok)
     monkeypatch.setattr(idx_mod, "update_datasource_freshness_state", _noop_update_freshness)
 
     with tempfile.TemporaryDirectory() as tmp_root:
+        confined = Path(tmp_root) / "ws-dis" / "ds-dis"
+        confined.mkdir(parents=True)
+        (confined / "stale.txt").write_text("stale", encoding="utf-8")
         res = await execute_codegraph_index_job_async(
             workspace_id="ws-dis",
             datasource_id="ds-dis",
             trace_id="0123456789abcdef0123456789abcdef",  # pragma: allowlist secret
             storage_root=tmp_root,
             engine=object(),  # type: ignore[arg-type]
+            git_runner=_ok_git,
         )
         assert res.status == "DISABLED"
+        assert res.freshness_status == "SYNCED"
+        assert res.purged is True
+        assert not confined.exists()
 
 
 @pytest.mark.asyncio

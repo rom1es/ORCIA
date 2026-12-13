@@ -28,7 +28,7 @@ async def fetch_unindexed_chunks_batch_pg18(
         """
         SELECT id, chunk_key, contextual_header, content_text
         FROM kb_chunks
-        WHERE chunk_role != 'AST_SYMBOL'
+        WHERE chunk_role NOT IN ('AST_SYMBOL', 'PARENT')
           AND (embedding_model_id IS NULL OR embedding_model_id != :target_model_id)
         ORDER BY id
         LIMIT :batch_size
