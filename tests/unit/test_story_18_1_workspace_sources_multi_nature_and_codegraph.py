@@ -20,6 +20,7 @@ from orcia_core.permissions import (
     WorkspaceDatasourceRecord,
     evaluate_codegraph_governance_health,
     infer_source_nature_from_scheme,
+    resolve_unified_source_health,
 )
 from orcia_core.permissions.crypto import PassthroughVaultCipher
 from orcia_core.permissions.errors import ResourceNotFoundError
@@ -257,3 +258,134 @@ def test_evaluate_codegraph_governance_health_indexing_and_enterprise() -> None:
     )
     assert st3 == "READY"
     assert r3 is None
+
+
+@pytest.mark.parametrize(
+    (
+        "auth_mode",
+        "current_status",
+        "sync_status",
+        "sync_reason",
+        "freshness",
+        "expected_status",
+        "expected_reason",
+    ),
+    [
+        (
+            "SERVICE_ACCOUNT",
+            "READY",
+            "PAUSED_REFERENT_RENEWAL_REQUIRED",
+            "REFERENT_TOKEN_MISSING",
+            "SYNCED",
+            "PAUSED_REFERENT_RENEWAL_REQUIRED",
+            "REFERENT_TOKEN_MISSING",
+        ),
+        (
+            "SERVICE_ACCOUNT",
+            "INDEXING",
+            "PAUSED_REFERENT_RENEWAL_REQUIRED",
+            None,
+            "SYNCED",
+            "PAUSED_REFERENT_RENEWAL_REQUIRED",
+            "REFERENT_TOKEN_MISSING",
+        ),
+        (
+            "WORKSPACE_LEAD_TOKEN",
+            "READY",
+            "PAUSED_REFERENT_RENEWAL_REQUIRED",
+            "REFERENT_LEFT_TEAM",
+            "SYNCED",
+            "PAUSED_REFERENT_RENEWAL_REQUIRED",
+            "REFERENT_LEFT_TEAM",
+        ),
+        ("SERVICE_ACCOUNT", "ERROR", "ACTIVE", None, "SYNCED", "ERROR", None),
+        ("SERVICE_ACCOUNT", "READY", "ACTIVE", None, "SYNC_ERROR", "ERROR", None),
+        ("WORKSPACE_LEAD_TOKEN", "ERROR", "ACTIVE", None, "SYNCED", "ERROR", None),
+    ],
+)
+def test_evaluate_codegraph_governance_health_paused_and_error_propagation(
+    auth_mode: str,
+    current_status: str,
+    sync_status: str,
+    sync_reason: str | None,
+    freshness: str,
+    expected_status: str,
+    expected_reason: str | None,
+) -> None:
+    st, reason = evaluate_codegraph_governance_health(
+        codegraph_enabled=True,
+        codegraph_auth_mode=auth_mode,  # type: ignore[arg-type]
+        codegraph_owner_user_id="lead-user-1",
+        connector_id="conn-git-1",
+        active_token_pairs={("lead-user-1", "conn-git-1")},
+        current_status=current_status,  # type: ignore[arg-type]
+        sync_status=sync_status,  # type: ignore[arg-type]
+        sync_status_reason=sync_reason,  # type: ignore[arg-type]
+        freshness_status=freshness,  # type: ignore[arg-type]
+    )
+    assert st == expected_status
+    assert reason == expected_reason
+
+
+@pytest.mark.parametrize(
+    (
+        "sync_status",
+        "sync_reason",
+        "freshness",
+        "cg_enabled",
+        "cg_status",
+        "cg_reason",
+        "expected_health",
+        "expected_reason",
+    ),
+    [
+        (
+            "PAUSED_REFERENT_RENEWAL_REQUIRED",
+            "REFERENT_TOKEN_MISSING",
+            "SYNCED",
+            True,
+            "READY",
+            None,
+            "PAUSED",
+            "REFERENT_TOKEN_MISSING",
+        ),
+        (
+            "ACTIVE",
+            None,
+            "SYNCED",
+            True,
+            "PAUSED_REFERENT_RENEWAL_REQUIRED",
+            "REFERENT_LEFT_TEAM",
+            "PAUSED",
+            "REFERENT_LEFT_TEAM",
+        ),
+        ("ACTIVE", None, "SYNC_ERROR", True, "READY", None, "ERROR", None),
+        ("ACTIVE", None, "SYNCED", True, "ERROR", "CLONE_FAILED", "ERROR", "CLONE_FAILED"),
+        ("ACTIVE", None, "STALE", True, "INDEXING", None, "INDEXING", None),
+        ("ACTIVE", None, "STALE", False, "DISABLED", None, "STALE", None),
+        ("ACTIVE", None, "PENDING_INITIAL_SYNC", False, "DISABLED", None, "PENDING", None),
+        ("ACTIVE", None, "AWAITING_EMBEDDING_MODEL", False, "DISABLED", None, "PENDING", None),
+        ("ACTIVE", None, "SYNCED", True, "READY", None, "HEALTHY", None),
+        ("ACTIVE", None, "SYNCED", False, "DISABLED", None, "HEALTHY", None),
+    ],
+)
+def test_resolve_unified_source_health_matrix(
+    sync_status: str,
+    sync_reason: str | None,
+    freshness: str,
+    cg_enabled: bool,
+    cg_status: str,
+    cg_reason: str | None,
+    expected_health: str,
+    expected_reason: str | None,
+) -> None:
+    health, reason = resolve_unified_source_health(
+        sync_status=sync_status,  # type: ignore[arg-type]
+        sync_status_reason=sync_reason,  # type: ignore[arg-type]
+        freshness_status=freshness,  # type: ignore[arg-type]
+        codegraph_enabled=cg_enabled,
+        codegraph_status=cg_status,  # type: ignore[arg-type]
+        codegraph_status_reason=cg_reason,
+    )
+    assert health == expected_health
+    assert reason == expected_reason

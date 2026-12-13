@@ -156,7 +156,9 @@ export const CATEGORY_A_CONTROLLER_FR_LABELS: CategoryAControllersDictionary = {
     reconciled:
       "Fraîcheur réconciliée ({evaluated} évaluées, {stale} désynchronisées).",
     coldStartBanner:
-      "Attribution nominative : vos droits Jira / GitLab s'appliquent.",
+      "Attribution nominative : vos droits connecteurs d'entreprise s'appliquent.",
+    coldStartBannerWithProviders:
+      "Attribution nominative : vos droits {providers} s'appliquent.",
     myAccountCta: "Mon Compte › Mes Connexions",
     sourcesTitle: "Sources de « {name} »",
     newReferentPlaceholder: "Nouveau référent (e-mail)...",

@@ -5,6 +5,7 @@ import type {
   WorkspaceDatasourceItemResponse,
 } from "@orcia/api-client";
 import { useI18n } from "../../../i18n";
+import { resolveUnifiedSourceHealth } from "./sourceHealthHelpers";
 import { WorkspaceSourcesMasterRow } from "./WorkspaceSourcesMasterRow";
 
 export type SourcesNatureFilter =
@@ -67,14 +68,15 @@ export function WorkspaceSourcesMasterTable({
   };
 
   const getFreshnessBadge = (ds: WorkspaceDatasourceItemResponse) => {
-    const s = ds.freshness_status || "PENDING_INITIAL_SYNC";
-    const tone = s === "SYNCED" ? "emerald" : s === "STALE" ? "amber" : s === "SYNC_ERROR" ? "crimson" : "cobalt";
-    const lbl = s === "SYNCED" ? copy.freshnessStatuses.synced : s === "STALE" ? copy.freshnessStatuses.stale : s === "SYNC_ERROR" ? copy.freshnessStatuses.syncError : copy.freshnessStatuses.pendingInitial;
+    const unified = resolveUnifiedSourceHealth(ds, copy);
     const shortHash = ds.fingerprint_hash ? ` • ${ds.fingerprint_hash.slice(0, 8)}` : "";
 
     return (
-      <div style={{ display: "flex", flexDirection: "column", gap: "2px" }}>
-        <StatusBadge label={`${lbl}${shortHash}`} tone={tone} monospace />
+      <div
+        data-testid={`source-unified-health-badge-${ds.id}`}
+        style={{ display: "flex", flexDirection: "column", gap: "2px" }}
+      >
+        <StatusBadge label={`${unified.label}${shortHash}`} tone={unified.tone} monospace />
         {ds.last_sync_at_iso ? (
           <span style={{ fontSize: "11px", color: "var(--color-muted-foreground)" }}>
             {new Date(ds.last_sync_at_iso).toLocaleString()}

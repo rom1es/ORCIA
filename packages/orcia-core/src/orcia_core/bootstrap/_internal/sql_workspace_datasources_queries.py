@@ -207,6 +207,7 @@ def row_to_datasource_record(
     cg_mode = cast(CodegraphAuthMode, str(r[19] or "SERVICE_ACCOUNT"))
     cg_owner = str(r[20]) if r[20] else None
     raw_cg_status = cast(CodegraphStatus, str(r[21] or "DISABLED"))
+    freshness_status = cast(SourceFreshnessStatus, str(r[17] or "PENDING_INITIAL_SYNC"))
 
     cg_status, cg_reason = evaluate_codegraph_governance_health(
         codegraph_enabled=cg_enabled,
@@ -217,6 +218,9 @@ def row_to_datasource_record(
         iam_accounts=typed_accounts,
         active_token_pairs=active_token_pairs,
         current_status=raw_cg_status,
+        sync_status=status,
+        sync_status_reason=reason,
+        freshness_status=freshness_status,
     )
 
     return WorkspaceDatasourceRecord(
@@ -239,7 +243,7 @@ def row_to_datasource_record(
         last_sync_at_iso=r[14].isoformat() if r[14] else None,
         last_probe_at_iso=r[15].isoformat() if r[15] else None,
         fingerprint_hash=str(r[16]) if r[16] else None,
-        freshness_status=cast(SourceFreshnessStatus, str(r[17] or "PENDING_INITIAL_SYNC")),
+        freshness_status=freshness_status,
         codegraph_enabled=cg_enabled,
         codegraph_auth_mode=cg_mode,
         codegraph_owner_user_id=cg_owner,

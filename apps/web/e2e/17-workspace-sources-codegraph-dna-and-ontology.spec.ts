@@ -59,9 +59,11 @@ test.describe("Sources d'espace multi-nature, graphe de code, glossaire, ontolog
     ).toBeDisabled();
 
     await page.getByTestId("modal-source-nature-select").selectOption("SOURCE_CODE");
+    await expect(page.getByTestId("modal-source-scheme-input")).toBeHidden();
+    await expect(page.getByTestId("modal-git-access-mode-group")).toBeVisible();
     await page.getByTestId("modal-source-alias-input").fill("core-repo");
-    await page.getByTestId("modal-source-scheme-input").fill("git");
     await page.getByTestId("modal-source-uri-input").fill("https://git.internal.orcia/core/app.git");
+    await expect(page.getByTestId("modal-git-detected-provider-pill")).toBeVisible();
     await page.getByTestId("modal-source-target-scope-input").fill("main");
     await page.getByTestId("modal-source-target-ref-input").fill("refs/heads/main");
     await page.getByTestId("modal-source-sync-mode-select").selectOption("WEBHOOK_PUSH");
@@ -85,6 +87,8 @@ test.describe("Sources d'espace multi-nature, graphe de code, glossaire, ontolog
     expect(dsRow.codegraph_enabled).toBe(true);
 
     await expect(page.getByTestId(`workspace-detail-source-row-${dsId}`)).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId(`source-nature-label-${dsId}`)).not.toHaveText("SOURCE_CODE");
+    await expect(page.getByTestId(`source-unified-health-badge-${dsId}`)).toBeVisible();
     await page.getByTestId(`sync-datasource-btn-${dsId}`).click();
     await page.getByTestId("workspace-sources-reconcile-btn").click();
 

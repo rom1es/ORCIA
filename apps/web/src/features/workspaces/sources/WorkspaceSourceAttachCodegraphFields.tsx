@@ -36,6 +36,7 @@ export interface WorkspaceSourceAttachCodegraphFieldsProps {
   readonly cgAuthMode: "SERVICE_ACCOUNT" | "WORKSPACE_LEAD_TOKEN";
   readonly cgOwnerUserId: string;
   readonly isWorkspaceLead: boolean;
+  readonly hideAuthFields?: boolean;
   readonly copy: {
     readonly gitnexusSectionTitle: string;
     readonly gitnexusEnableLabel: string;
@@ -53,6 +54,7 @@ export function WorkspaceSourceAttachCodegraphFields({
   cgAuthMode,
   cgOwnerUserId,
   isWorkspaceLead,
+  hideAuthFields = false,
   copy,
   onCgEnabledChange,
   onCgAuthModeChange,
@@ -81,7 +83,7 @@ export function WorkspaceSourceAttachCodegraphFields({
           onCheckedChange={onCgEnabledChange}
         />
       </div>
-      {cgEnabled ? (
+      {cgEnabled && !hideAuthFields ? (
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
           <div>
             <label style={{ fontSize: "11px" }}>{copy.gitnexusAuthModeLabel}</label>

@@ -31,6 +31,8 @@ export interface Epic18SourcesLabels {
     stale: string;
     syncError: string;
     pendingInitial: string;
+    paused: string;
+    indexing: string;
   };
   codegraph: {
     title: string;
@@ -39,6 +41,7 @@ export interface Epic18SourcesLabels {
     indexingBadge: string;
     disabledBadge: string;
     pausedBadge: string;
+    errorBadge: string;
     serviceAccountLabel: string;
     leadTokenLabel: string;
     leadRequiredTooltip: string;
@@ -99,6 +102,37 @@ export interface Epic18SourcesLabels {
     cancelBtn: string;
     updateBtn: string;
     attachBtn: string;
+    gitOnboarding: {
+      providerGithub: string;
+      providerGitlab: string;
+      providerGenericGit: string;
+      detectedProviderLabel: string;
+      accessModeLabel: string;
+      accessModePublic: string;
+      accessModeSsh: string;
+      accessModeConnector: string;
+      accessPublicHint: string;
+      accessSshHint: string;
+      connectorSelectPlaceholder: string;
+      noGitConnectorsHint: string;
+      generateSshKeyBtn: string;
+      rotateSshKeyBtn: string;
+      generatingSshKeyBtn: string;
+      copySshKeyBtn: string;
+      copiedSshKeyBtn: string;
+      probeBtn: string;
+      probingBtn: string;
+      probeReachableTemplate: string;
+      probeUnreachableTemplate: string;
+      probeHeadTemplate: string;
+      uriGuardInvalidSyntax: string;
+      uriGuardFlagInjection: string;
+      uriGuardForbiddenScheme: string;
+      uriGuardUnsafeHost: string;
+      gitUrlPlaceholder: string;
+      gitTargetScopePlaceholder: string;
+      gitTargetRefPlaceholder: string;
+    };
   };
   settingsDeportBanner: {
     title: string;

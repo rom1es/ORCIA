@@ -73,6 +73,7 @@ export interface CategoryAControllersDictionary {
     readonly referentRenewed: string;
     readonly reconciled: string;
     readonly coldStartBanner: string;
+    readonly coldStartBannerWithProviders: string;
     readonly myAccountCta: string;
     readonly sourcesTitle: string;
     readonly newReferentPlaceholder: string;

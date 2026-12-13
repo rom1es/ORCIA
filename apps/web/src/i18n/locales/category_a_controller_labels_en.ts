@@ -155,7 +155,9 @@ export const CATEGORY_A_CONTROLLER_EN_LABELS: CategoryAControllersDictionary = {
     reconciled:
       "Freshness reconciled ({evaluated} evaluated, {stale} stale).",
     coldStartBanner:
-      "Nominative attribution: Jira / GitLab rights apply.",
+      "Personal attribution: your connected tool permissions apply.",
+    coldStartBannerWithProviders:
+      "Personal attribution: your {providers} permissions apply.",
     myAccountCta: "My Account › Connections",
     sourcesTitle: 'Sources for "{name}"',
     newReferentPlaceholder: "New referent email...",

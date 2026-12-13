@@ -9,6 +9,9 @@ export interface WorkspaceSourceAttachSyncFieldsProps {
   readonly syncIdentityMode: "SERVICE_ACCOUNT" | "TEAM_REFERENT_USER";
   readonly referentUserId: string;
   readonly serviceAccountId: string;
+  readonly hideIdentityFields?: boolean;
+  readonly targetScopePlaceholder?: string;
+  readonly targetRefPlaceholder?: string;
   readonly copy: {
     readonly targetScopeLabel: string;
     readonly targetRefLabel: string;
@@ -34,6 +37,9 @@ export function WorkspaceSourceAttachSyncFields({
   syncIdentityMode,
   referentUserId,
   serviceAccountId,
+  hideIdentityFields = false,
+  targetScopePlaceholder,
+  targetRefPlaceholder,
   copy,
   onTargetScopeChange,
   onTargetRefChange,
@@ -52,6 +58,7 @@ export function WorkspaceSourceAttachSyncFields({
           <FormInput
             testId="modal-source-target-scope-input"
             type="text"
+            placeholder={targetScopePlaceholder}
             value={targetScope}
             onChange={(e) => onTargetScopeChange(e.target.value)}
           />
@@ -61,6 +68,7 @@ export function WorkspaceSourceAttachSyncFields({
           <FormInput
             testId="modal-source-target-ref-input"
             type="text"
+            placeholder={targetRefPlaceholder}
             value={targetRef}
             onChange={(e) => onTargetRefChange(e.target.value)}
           />
@@ -81,51 +89,53 @@ export function WorkspaceSourceAttachSyncFields({
         </div>
       </div>
 
-      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
-        <div>
-          <label style={{ fontSize: "11px", fontWeight: 600 }}>{copy.ragIdentityLabel}</label>
-          <select
-            data-testid="modal-source-rag-identity-select"
-            value={syncIdentityMode}
-            onChange={(e) =>
-              onSyncIdentityModeChange(
-                e.target.value as "SERVICE_ACCOUNT" | "TEAM_REFERENT_USER",
-              )
-            }
-            style={modalInputStyle}
-          >
-            <option value="SERVICE_ACCOUNT">{copy.ragServiceAccount}</option>
-            <option value="TEAM_REFERENT_USER">{copy.ragReferentUser}</option>
-          </select>
+      {!hideIdentityFields ? (
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px" }}>
+          <div>
+            <label style={{ fontSize: "11px", fontWeight: 600 }}>{copy.ragIdentityLabel}</label>
+            <select
+              data-testid="modal-source-rag-identity-select"
+              value={syncIdentityMode}
+              onChange={(e) =>
+                onSyncIdentityModeChange(
+                  e.target.value as "SERVICE_ACCOUNT" | "TEAM_REFERENT_USER",
+                )
+              }
+              style={modalInputStyle}
+            >
+              <option value="SERVICE_ACCOUNT">{copy.ragServiceAccount}</option>
+              <option value="TEAM_REFERENT_USER">{copy.ragReferentUser}</option>
+            </select>
+          </div>
+          <div>
+            {syncIdentityMode === "TEAM_REFERENT_USER" ? (
+              <>
+                <label style={{ fontSize: "11px", fontWeight: 600 }}>
+                  {copy.referentUserIdLabel}
+                </label>
+                <FormInput
+                  testId="modal-source-referent-user-input"
+                  type="text"
+                  value={referentUserId}
+                  onChange={(e) => onReferentUserIdChange(e.target.value)}
+                />
+              </>
+            ) : (
+              <>
+                <label style={{ fontSize: "11px", fontWeight: 600 }}>
+                  {copy.serviceAccountIdLabel}
+                </label>
+                <FormInput
+                  testId="modal-source-service-account-input"
+                  type="text"
+                  value={serviceAccountId}
+                  onChange={(e) => onServiceAccountIdChange(e.target.value)}
+                />
+              </>
+            )}
+          </div>
         </div>
-        <div>
-          {syncIdentityMode === "TEAM_REFERENT_USER" ? (
-            <>
-              <label style={{ fontSize: "11px", fontWeight: 600 }}>
-                {copy.referentUserIdLabel}
-              </label>
-              <FormInput
-                testId="modal-source-referent-user-input"
-                type="text"
-                value={referentUserId}
-                onChange={(e) => onReferentUserIdChange(e.target.value)}
-              />
-            </>
-          ) : (
-            <>
-              <label style={{ fontSize: "11px", fontWeight: 600 }}>
-                {copy.serviceAccountIdLabel}
-              </label>
-              <FormInput
-                testId="modal-source-service-account-input"
-                type="text"
-                value={serviceAccountId}
-                onChange={(e) => onServiceAccountIdChange(e.target.value)}
-              />
-            </>
-          )}
-        </div>
-      </div>
+      ) : null}
     </>
   );
 }

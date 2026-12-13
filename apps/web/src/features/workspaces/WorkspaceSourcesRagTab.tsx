@@ -20,6 +20,7 @@ import { WorkspaceSourceAttachModal } from "./sources/WorkspaceSourceAttachModal
 import { mapFallbackWorkspaceDatasources } from "./sources/WorkspaceSourcesFallbackHelper";
 import { WorkspaceSourcesColdStartBanner } from "./sources/WorkspaceSourcesColdStartBanner";
 import { WorkspaceSourcesRenewReferentForm } from "./sources/WorkspaceSourcesRenewReferentForm";
+import { formatProviderDelegationBanner } from "./sources/sourceHealthHelpers";
 import type { WorkspaceFeedbackInput } from "./workspaceFeedbackTypes";
 
 export interface WorkspaceSourcesRagTabProps {
@@ -142,14 +143,24 @@ export function WorkspaceSourcesRagTab({
     void loadData();
   }, [wsId, activeWorkspace.name, loadData]);
 
+  const toUpdatePayload = (
+    payload: CreateWorkspaceDatasourceRequest | UpdateWorkspaceDatasourceRequest,
+  ): UpdateWorkspaceDatasourceRequest => {
+    const { scheme: _omitScheme, ...rest } = payload as CreateWorkspaceDatasourceRequest;
+    void _omitScheme;
+    return rest;
+  };
+
   const handleAttachOrUpdate = async (
     payload: CreateWorkspaceDatasourceRequest | UpdateWorkspaceDatasourceRequest,
     isEdit: boolean,
+    explicitDatasourceId?: string,
   ) => {
     if (!wsId) return;
+    const targetId = explicitDatasourceId ?? editingDatasource?.id;
     try {
-      if (isEdit && editingDatasource) {
-        await client.updateWorkspaceDatasource(wsId, editingDatasource.id, payload as UpdateWorkspaceDatasourceRequest);
+      if (isEdit && targetId) {
+        await client.updateWorkspaceDatasource(wsId, targetId, toUpdatePayload(payload));
         showFeedback(sourcesCopy.updated);
       } else {
         await client.createWorkspaceDatasource(wsId, payload as CreateWorkspaceDatasourceRequest);
@@ -162,6 +173,18 @@ export function WorkspaceSourcesRagTab({
       showApiError(err);
       throw err;
     }
+  };
+
+  const handleEnsureDatasourceForGitAction = async (
+    payload: CreateWorkspaceDatasourceRequest | UpdateWorkspaceDatasourceRequest,
+    existingDatasourceId: string | null,
+  ): Promise<WorkspaceDatasourceItemResponse | null> => {
+    if (!wsId) return null;
+    const saved = existingDatasourceId
+      ? await client.updateWorkspaceDatasource(wsId, existingDatasourceId, toUpdatePayload(payload))
+      : await client.createWorkspaceDatasource(wsId, payload as CreateWorkspaceDatasourceRequest);
+    await loadData();
+    return saved;
   };
 
   const handleTriggerSync = async (datasourceId: string) => {
@@ -232,10 +255,19 @@ export function WorkspaceSourcesRagTab({
     }
   };
 
+  const delegationBannerText = useMemo(
+    () =>
+      formatProviderDelegationBanner(connectors, datasources, {
+        genericFallback: sourcesCopy.coldStartBanner,
+        withProvidersTemplate: sourcesCopy.coldStartBannerWithProviders,
+      }),
+    [connectors, datasources, sourcesCopy.coldStartBanner, sourcesCopy.coldStartBannerWithProviders],
+  );
+
   return (
     <div data-testid="workspace-detail-sources-content" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
       <WorkspaceSourcesColdStartBanner
-        bannerText={sourcesCopy.coldStartBanner}
+        bannerText={delegationBannerText}
         ctaLabel={sourcesCopy.myAccountCta}
         onOpenMyAccount={() => openUserSettingsModalAtTab("PASSTHROUGH_SOURCES")}
       />
@@ -292,6 +324,18 @@ export function WorkspaceSourcesRagTab({
         onNavigateToAiModels={() => navigateToRoute("/admin?tab=models")}
         onClose={() => { setIsAttachModalOpen(false); setEditingDatasource(null); }}
         onSubmit={handleAttachOrUpdate}
+        onEnsureDatasourceForGitAction={handleEnsureDatasourceForGitAction}
+        onGenerateSshKey={async (dsId) => {
+          const res = await client.generateWorkspaceDatasourceSshKey(wsId, dsId);
+          void loadData();
+          return res;
+        }}
+        onProbeGit={(dsId, repositoryUri, targetRef) =>
+          client.probeWorkspaceDatasourceGit(wsId, dsId, {
+            repository_uri: repositoryUri,
+            target_ref: targetRef ?? null,
+          })
+        }
       />
     </div>
   );

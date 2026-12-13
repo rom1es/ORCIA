@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-12",
+  "lastSyncedDate": "2026-12-13",
   "stats": {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 142,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 337,
+    "techLeadReportsCount": 338,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -565,6 +565,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-13",
+      "phaseOrStory": "story-guided-git-repository-onboarding-and-unified-sources-table-ux",
+      "reportFile": "2026-12-13-story-guided-git-repository-onboarding-and-unified-sources-table-ux-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Replace the raw 12-field source attach form with a guided Git onboarding flow (URL auto-detection, single access selector) and unify the Workspace Sources table labels, provider copy, and health badg…"
+    },
     {
       "date": "2026-12-12",
       "phaseOrStory": "story-native-github-connector-ed25519-deploy-keys-and-live-probe",

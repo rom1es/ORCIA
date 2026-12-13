@@ -31,6 +31,7 @@ DatasourceSyncStatus = Literal["ACTIVE", "PAUSED_REFERENT_RENEWAL_REQUIRED"]
 DatasourceSyncReason = Literal[
     "REFERENT_LEFT_TEAM", "REFERENT_ACCOUNT_DISABLED", "REFERENT_TOKEN_MISSING"
 ]
+UnifiedSourceHealth = Literal["HEALTHY", "INDEXING", "PENDING", "STALE", "PAUSED", "ERROR"]
 
 VALID_SOURCE_NATURES: tuple[SourceNature, ...] = (
     "DOCUMENT_KB",
@@ -133,8 +134,11 @@ def evaluate_codegraph_governance_health(
     iam_accounts: Iterable[IamAccountRecord] = (),
     active_token_pairs: set[tuple[str, str]] | None = None,
     current_status: CodegraphStatus = "DISABLED",
+    sync_status: DatasourceSyncStatus = "ACTIVE",
+    sync_status_reason: DatasourceSyncReason | None = None,
+    freshness_status: SourceFreshnessStatus | None = None,
 ) -> tuple[CodegraphStatus, str | None]:
-    """Compute deterministic GitNexus governance status (`Story 18.1`)."""
+    """Compute deterministic GitNexus governance status (`Story 18.1` + `INV-4`)."""
     if not codegraph_enabled:
         return ("DISABLED", None)
 
@@ -188,14 +192,40 @@ def evaluate_codegraph_governance_health(
             if not has_token:
                 return ("PAUSED_REFERENT_RENEWAL_REQUIRED", "REFERENT_TOKEN_MISSING")
 
-        if current_status in ("INDEXING", "READY"):
-            return (current_status, None)
-        return ("READY", None)
+    if sync_status == "PAUSED_REFERENT_RENEWAL_REQUIRED":
+        return ("PAUSED_REFERENT_RENEWAL_REQUIRED", sync_status_reason or "REFERENT_TOKEN_MISSING")
 
-    # SERVICE_ACCOUNT mode
+    if current_status == "ERROR" or freshness_status == "SYNC_ERROR":
+        return ("ERROR", None)
+
     if current_status in ("INDEXING", "READY"):
         return (current_status, None)
     return ("READY", None)
+
+
+def resolve_unified_source_health(
+    *,
+    sync_status: DatasourceSyncStatus = "ACTIVE",
+    sync_status_reason: DatasourceSyncReason | None = None,
+    freshness_status: SourceFreshnessStatus = "PENDING_INITIAL_SYNC",
+    codegraph_enabled: bool = False,
+    codegraph_status: CodegraphStatus = "DISABLED",
+    codegraph_status_reason: str | None = None,
+) -> tuple[UnifiedSourceHealth, str | None]:
+    """Compute single non-contradictory health status for a workspace source (`INV-4`)."""
+    if sync_status == "PAUSED_REFERENT_RENEWAL_REQUIRED":
+        return ("PAUSED", sync_status_reason)
+    if codegraph_enabled and codegraph_status == "PAUSED_REFERENT_RENEWAL_REQUIRED":
+        return ("PAUSED", codegraph_status_reason)
+    if freshness_status == "SYNC_ERROR" or (codegraph_enabled and codegraph_status == "ERROR"):
+        return ("ERROR", codegraph_status_reason)
+    if codegraph_enabled and codegraph_status == "INDEXING":
+        return ("INDEXING", None)
+    if freshness_status == "STALE":
+        return ("STALE", None)
+    if freshness_status in ("PENDING_INITIAL_SYNC", "AWAITING_EMBEDDING_MODEL"):
+        return ("PENDING", None)
+    return ("HEALTHY", None)
 
 
 def evaluate_datasource_sync_health(

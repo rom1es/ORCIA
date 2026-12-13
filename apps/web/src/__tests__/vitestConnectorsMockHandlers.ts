@@ -64,6 +64,8 @@ export interface MockWorkspaceDatasourceItem {
   codegraph_status?: "DISABLED" | "INDEXING" | "READY" | "PAUSED_REFERENT_RENEWAL_REQUIRED" | "ERROR";
   freshness_status?: "SYNCED" | "STALE" | "SYNC_ERROR" | "PENDING_INITIAL_SYNC";
   last_sync_at_iso?: string | null;
+  ssh_public_key?: string | null;
+  ssh_key_fingerprint?: string | null;
   created_at_iso: string;
 }
 
@@ -432,6 +434,76 @@ export function handleVitestConnectorsRoute(params: HandleConnectorsRouteParams)
     });
   }
 
+  // 4a-bis. /api/v1/workspaces/{workspace_id}/datasources/{datasource_id}/ssh-key and /probe
+  const wsDsSshMatch = /^\/api\/v1\/workspaces\/([^/]+)\/datasources\/([^/]+)\/ssh-key$/.exec(path);
+  if (wsDsSshMatch && method === "POST") {
+    if (isObserver) {
+      return problemResponse(403, "Mode observateur lecture seule", "Mutation interdite", "ERR_OBSERVER_MODE_READ_ONLY");
+    }
+    const wsId = decodeURIComponent(wsDsSshMatch[1] ?? "");
+    const dsId = decodeURIComponent(wsDsSshMatch[2] ?? "");
+    const existing = datasources.find((d) => d.id === dsId && d.workspace_id === wsId);
+    if (!existing) {
+      return problemResponse(404, "Datasource introuvable", "Introuvable", "ERR_RESOURCE_NOT_FOUND");
+    }
+    const now = new Date().toISOString();
+    existing.ssh_public_key = `ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMockVitestDsDeployKey0000000000000000 orcia-ds-${dsId}`;
+    existing.ssh_key_fingerprint = `SHA256:MockDsFp${dsId}`;
+    return jsonResponse({
+      target_id: dsId,
+      ssh_public_key: existing.ssh_public_key,
+      ssh_key_fingerprint: existing.ssh_key_fingerprint,
+      updated_at_iso: now,
+      trace_id: "0195f000-0000-7000-8000-000000000999",
+    });
+  }
+
+  const wsDsProbeMatch = /^\/api\/v1\/workspaces\/([^/]+)\/datasources\/([^/]+)\/probe$/.exec(path);
+  if (wsDsProbeMatch && method === "POST") {
+    if (isObserver) {
+      return problemResponse(403, "Mode observateur lecture seule", "Mutation interdite", "ERR_OBSERVER_MODE_READ_ONLY");
+    }
+    const wsId = decodeURIComponent(wsDsProbeMatch[1] ?? "");
+    const dsId = decodeURIComponent(wsDsProbeMatch[2] ?? "");
+    const existing = datasources.find((d) => d.id === dsId && d.workspace_id === wsId);
+    if (!existing) {
+      return problemResponse(404, "Datasource introuvable", "Introuvable", "ERR_RESOURCE_NOT_FOUND");
+    }
+    const rawTarget = String(body.repository_uri ?? "").trim() || existing.uri;
+    if (
+      rawTarget.startsWith("-") ||
+      rawTarget.includes("169.254.169.254") ||
+      rawTarget.startsWith("file://") ||
+      rawTarget.startsWith("ext::")
+    ) {
+      return problemResponse(422, "URL non sécurisée", "URI Git bloquée par la politique anti-SSRF", "ERR_UNSAFE_CONNECTOR_ENDPOINT_URL");
+    }
+    const scpMatch = /^([A-Za-z0-9._-]+)@([A-Za-z0-9.-]+):(.+)$/.exec(rawTarget);
+    const normalizedUri = scpMatch
+      ? `ssh://${scpMatch[1] ?? ""}@${scpMatch[2] ?? ""}/${(scpMatch[3] ?? "").replace(/^\/+/, "")}`
+      : rawTarget.replace(/\/+$/, "");
+    if (rawTarget.includes("unauthorized") || rawTarget.includes("401")) {
+      return jsonResponse({
+        reachable: false,
+        status_code: "AUTH_FAILED",
+        head_sha: null,
+        latency_ms: 28,
+        remediation: "Check PAT or register the Ed25519 deploy key on the repository.",
+        normalized_uri: normalizedUri,
+        trace_id: "0195f000-0000-7000-8000-000000000999",
+      });
+    }
+    return jsonResponse({
+      reachable: true,
+      status_code: "OK",
+      head_sha: "fedcba9876543210fedcba9876543210fedcba98", // pragma: allowlist secret
+      latency_ms: 19,
+      remediation: null,
+      normalized_uri: normalizedUri,
+      trace_id: "0195f000-0000-7000-8000-000000000999",
+    });
+  }
+
   // 4b. /api/v1/workspaces/{workspace_id}/datasources
   const wsDsMatch = /^\/api\/v1\/workspaces\/([^/]+)\/datasources(?:\/([^/]+))?$/.exec(path);
   if (wsDsMatch) {
@@ -451,8 +523,17 @@ export function handleVitestConnectorsRoute(params: HandleConnectorsRouteParams)
               sync_status_reason = "REFERENT_TOKEN_MISSING";
             }
           }
+          let codegraph_status = d.codegraph_status;
+          if (d.codegraph_enabled) {
+            if (sync_status === "PAUSED_REFERENT_RENEWAL_REQUIRED") {
+              codegraph_status = "PAUSED_REFERENT_RENEWAL_REQUIRED";
+            } else if (d.freshness_status === "SYNC_ERROR" && codegraph_status !== "ERROR") {
+              codegraph_status = "ERROR";
+            }
+          }
           return {
             ...d,
+            codegraph_status,
             sync_status,
             sync_status_reason,
           };

@@ -312,6 +312,27 @@ async def test_connectors_passthrough_and_rag_referent_postgres18(
         assert ds_ref["sync_status"] == "ACTIVE"
         assert ds_ref["referent_user_id"] == "karim.admin@orcia.io"
 
+        # 5b-bis. SOURCE_CODE with codegraph_enabled + TEAM_REFERENT_USER -> ACTIVE & READY
+        ds_code_ref_res = await client.post(
+            f"/api/v1/workspaces/{ws_id}/datasources",
+            headers=headers_admin,
+            json={
+                "alias": "git-code-team-ref",
+                "scheme": "git",
+                "uri": "https://github.com/orcia/code-team-ref.git",
+                "source_nature": "SOURCE_CODE",
+                "connector_id": connector_id,
+                "sync_identity_mode": "TEAM_REFERENT_USER",
+                "referent_user_id": "karim.admin@orcia.io",
+                "codegraph_enabled": True,
+                "codegraph_auth_mode": "SERVICE_ACCOUNT",
+            },
+        )
+        assert ds_code_ref_res.status_code == 201, ds_code_ref_res.text
+        ds_code_ref = ds_code_ref_res.json()
+        assert ds_code_ref["sync_status"] == "ACTIVE"
+        assert ds_code_ref["codegraph_status"] == "READY"
+
         # 5c. Revoke passthrough token -> Referent Datasource drops to PAUSED
         del_tok_res = await client.delete(
             f"/api/v1/users/me/passthrough-tokens/{connector_id}", headers=headers_admin
@@ -334,6 +355,12 @@ async def test_connectors_passthrough_and_rag_referent_postgres18(
         assert paused_item["sync_status"] == "PAUSED_REFERENT_RENEWAL_REQUIRED"
         assert paused_item["sync_status_reason"] == "REFERENT_TOKEN_MISSING"
 
+        # INV-4: SOURCE_CODE referent datasource also projects PAUSED codegraph_status (never READY)
+        paused_code_item = ds_items[ds_code_ref["id"]]
+        assert paused_code_item["sync_status"] == "PAUSED_REFERENT_RENEWAL_REQUIRED"
+        assert paused_code_item["codegraph_status"] == "PAUSED_REFERENT_RENEWAL_REQUIRED"
+        assert paused_code_item["codegraph_status_reason"] == "REFERENT_TOKEN_MISSING"
+
         # 5d. Renew Referent inline via PATCH (or reinstate token)
         # Re-upsert token
         await client.put(
@@ -349,6 +376,8 @@ async def test_connectors_passthrough_and_rag_referent_postgres18(
         assert list_ds_recheck.status_code == 200
         recheck_items = {d["id"]: d for d in list_ds_recheck.json()["items"]}
         assert recheck_items[ds_ref["id"]]["sync_status"] == "ACTIVE"
+        assert recheck_items[ds_code_ref["id"]]["sync_status"] == "ACTIVE"
+        assert recheck_items[ds_code_ref["id"]]["codegraph_status"] == "READY"
 
     await engine.dispose()
 
