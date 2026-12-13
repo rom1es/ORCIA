@@ -136,3 +136,16 @@ references = ["spine — docs/architecture/ARCHITECTURE-SPINE.md", "capabilities
 notes = ["Create §1-§2 TLR before any code edit per R-CORE-11; extract _llm_gemini_helpers.py so llm_gemini_dialect.py stays <= 400 L; resolves deferred-work.md item on max_output_tokens forwarding."]
 refine = false
 plan_checkpoint = true
+
+[[entry]]
+id = 12
+type = "story"
+title = "Fix Assistant viewport-locked layout and auto-scroll behavior"
+description = "Restore the 100dvh flex/height chain across SpaceLayoutGuardView and ModuleWorkspaceView, preserve the mobile maxHeight fallback in InboxFeaturePanel, and harden useAssistantPinnedScroll triggers, programmatic scroll guarding, rAF pin checks, and thread/reset pin resets."
+verify = "Targeted Vitest suites (apps/web/src/__tests__/assistant-space-canvas-and-ux-fixes.test.tsx and packages/ui/src/__tests__/assistant-workspace-core.test.tsx), frontend typecheck/lint, and agent_check static/impact pass."
+covers = ["CAP-075", "CAP-160"]
+risk = "medium"
+references = ["spine — docs/architecture/ARCHITECTURE-SPINE.md", "capabilities — docs/product/capabilities-index.md (CAP-075, CAP-160)", "story — docs/implementation-artifacts/bmad/backlog/story-12-assistant-viewport-layout-and-autoscroll.md"]
+notes = ["Frontend-only bugfix in apps/web and packages/ui; implementation deferred to a fresh conversation after approval."]
+refine = false
+plan_checkpoint = true
