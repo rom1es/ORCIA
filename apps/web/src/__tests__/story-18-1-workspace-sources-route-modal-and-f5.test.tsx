@@ -179,6 +179,7 @@ describe("Story 18.1 — Déport des Sources dans /workspaces/$wsId/sources, Mod
 
     await waitFor(() => {
       expect(screen.getByTestId("open-attach-source-modal-btn")).toBeDefined();
+      expect(screen.getByTestId("space-nav-badge-sources").textContent).toBe("1");
     });
 
     // 1. Open attach modal
@@ -214,9 +215,10 @@ describe("Story 18.1 — Déport des Sources dans /workspaces/$wsId/sources, Mod
     // 4. Submit form
     fireEvent.click(screen.getByTestId("modal-source-save-btn"));
 
-    // 5. Verify datasource appears in table with GitNexus active badge
+    // 5. Verify datasource appears in table and sidebar badge increments live from 1 -> 2
     await waitFor(() => {
       expect(screen.getAllByText("Repo GitLab Microservices").length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByTestId("space-nav-badge-sources").textContent).toBe("2");
     });
 
     // 6. Gate de Survie au F5 : unmount the React component tree and re-render fresh
@@ -226,10 +228,17 @@ describe("Story 18.1 — Déport des Sources dans /workspaces/$wsId/sources, Mod
     await renderAppAtRoute(`/spaces/${testWsId}/sources`);
     dismissFirstBootAdminIfOpen();
 
-    // Verify that state survived page reload
+    // Verify that state and sidebar badge count survived page reload
     await waitFor(() => {
       expect(screen.getByTestId("workspace-sources-table")).toBeDefined();
       expect(screen.getAllByText("Repo GitLab Microservices").length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByTestId("space-nav-badge-sources").textContent).toBe("2");
+    });
+
+    // 7. Delete one datasource and verify sidebar badge decrements live from 2 -> 1
+    fireEvent.click(screen.getByTestId("delete-datasource-btn-ds-existing-1"));
+    await waitFor(() => {
+      expect(screen.getByTestId("space-nav-badge-sources").textContent).toBe("1");
     });
   });
 

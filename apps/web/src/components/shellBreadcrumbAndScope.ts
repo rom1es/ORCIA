@@ -71,6 +71,7 @@ export function deriveShellScopeAndBreadcrumbs(params: {
   >;
   readonly activeScopeId: string;
   readonly spacePacksCountByWs: Readonly<Record<string, number | undefined>>;
+  readonly spaceSourcesCountByWs?: Readonly<Record<string, number | undefined>>;
   readonly selectedModuleOverride: UiModuleKey | null;
   readonly selectedMenuKeyOverride: EightFixedMenuKey | null;
   readonly dictionary: TranslationDictionary;
@@ -85,6 +86,7 @@ export function deriveShellScopeAndBreadcrumbs(params: {
     setup,
     activeScopeId,
     spacePacksCountByWs,
+    spaceSourcesCountByWs,
     selectedModuleOverride,
     selectedMenuKeyOverride,
     dictionary,
@@ -134,9 +136,13 @@ export function deriveShellScopeAndBreadcrumbs(params: {
     const pendingReviewsCount = runs.filter(
       (r) => r.workspaceId === ws.workspaceId && r.status === "AWAITING_HUMAN_GATE",
     ).length;
-    const connectedSourcesCount = datasources.filter(
-      (d) => d.workspaceName === ws.name,
-    ).length;
+    const liveSourcesCount = spaceSourcesCountByWs?.[ws.workspaceId];
+    const connectedSourcesCount =
+      liveSourcesCount !== undefined
+        ? liveSourcesCount
+        : ws.datasourcesCount !== undefined
+          ? ws.datasourcesCount
+          : datasources.filter((d) => d.workspaceName === ws.name).length;
     return {
       workspaceId: ws.workspaceId,
       slug: ws.slug,

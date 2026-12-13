@@ -97,6 +97,12 @@ export function getActiveVitestSmtpConnectorName(): string | null {
   return found ? found.name : null;
 }
 
+export function getVitestWorkspaceDatasourcesCount(workspaceId: string): number {
+  const target = workspaceId.trim();
+  if (!target) return 0;
+  return datasources.filter((d) => d.workspace_id === target).length;
+}
+
 interface HandleConnectorsRouteParams {
   method: string;
   path: string;

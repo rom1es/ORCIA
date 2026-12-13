@@ -56,7 +56,7 @@ function SpaceRouteAlertSlot({
 export function SpaceSourcesRouteView({ workspaceId }: { readonly workspaceId: string }) {
   const { dictionary, isFr } = useI18n();
   const copy = dictionary.spaceSecondaryViews;
-  const { navigateToRoute, openHelpSection } = useShellNavigation();
+  const { navigateToRoute, openHelpSection, setActiveSpaceSourcesCount } = useShellNavigation();
   const activeWorkspace = useResolvedSpace(workspaceId);
   const [feedback, setFeedback] = useState<WorkspaceAlertFeedback | null>(null);
   const wsPacks = useWorkspacePacksController({ workspaceId, activeWorkspace });
@@ -119,6 +119,9 @@ export function SpaceSourcesRouteView({ workspaceId }: { readonly workspaceId: s
             isFr={isFr}
             activeWorkspace={activeWorkspace}
             openHelpSection={openHelpSection}
+            onSourcesChanged={(items) =>
+              setActiveSpaceSourcesCount?.(activeWorkspace.workspaceId, items.length)
+            }
             onFeedback={(next: WorkspaceFeedbackInput) =>
               setFeedback(normalizeWorkspaceFeedback(next))
             }

@@ -107,7 +107,9 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
   });
   const derived = deriveShellScopeAndBreadcrumbs({
     pathname, locale, auth, setup,
-    activeScopeId: state.activeScopeId, spacePacksCountByWs: state.spacePacksCountByWs,
+    activeScopeId: state.activeScopeId,
+    spacePacksCountByWs: state.spacePacksCountByWs,
+    spaceSourcesCountByWs: state.spaceSourcesCountByWs,
     selectedModuleOverride: state.selectedModuleOverride, selectedMenuKeyOverride: state.selectedMenuKeyOverride,
     dictionary, autonomousRuns, inboxNotifications, lastClaimEvent,
   });
@@ -150,6 +152,8 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
         },
         activeSpacePacksCount: derived.activeSpace?.activePacksCount,
         setActiveSpacePacksCount: state.setActiveSpacePacksCount,
+        activeSpaceSourcesCount: derived.activeSpace?.connectedSourcesCount,
+        setActiveSpaceSourcesCount: state.setActiveSpaceSourcesCount,
         openNewSpaceModal: () => state.setNewSpaceModalOpen(true),
         helpColumnOpen: state.helpColumnOpen, activeHelpSectionId: state.activeHelpSectionId,
         disabledMenuKeys: derived.disabledMenuKeys, navigateToRoute: dispatchNavigation,

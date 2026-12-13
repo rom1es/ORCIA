@@ -34,7 +34,11 @@ from orcia_api.schemas.auth_and_org import (
     WorkspacesListResponse,
 )
 from orcia_api.schemas.org_and_workspaces import WorkspacePatchRequest, WorkspacePatchResponse
-from orcia_core.bootstrap import create_workspace_on_postgres18, resolve_exact_workspace_slug
+from orcia_core.bootstrap import (
+    count_workspace_datasources_by_workspace_ids_from_postgres18,
+    create_workspace_on_postgres18,
+    resolve_exact_workspace_slug,
+)
 from orcia_core.kernel.errors import TransientInfraError
 from orcia_core.observability.logging import get_current_trace_id
 from orcia_core.permissions.errors import ResourceNotFoundError
@@ -78,8 +82,22 @@ async def list_workspaces(
             item for item in accessible if item.workspace.owner_org_unit_id in allowed_org_units
         ]
     finops_total = svc.evaluator.compute_finops_rollup_usd(user, org_unit_id=org_unit_id)
+    pg_counts: dict[str, int] | None = None
+    if engine is not None and accessible:
+        pg_counts = await count_workspace_datasources_by_workspace_ids_from_postgres18(
+            engine,
+            workspace_ids=[item.workspace.id for item in accessible],
+        )
     return WorkspacesListResponse(
-        workspaces=[serialize_workspace_summary(item) for item in accessible],
+        workspaces=[
+            serialize_workspace_summary(
+                item,
+                datasources_count=(
+                    pg_counts.get(item.workspace.id.lower(), 0) if pg_counts is not None else None
+                ),
+            )
+            for item in accessible
+        ],
         consolidated_finops_usd=finops_total,
         trace_id=trace_id,
     )

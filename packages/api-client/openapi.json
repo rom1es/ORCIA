@@ -35863,6 +35863,12 @@
             "title": "Datasources",
             "type": "array"
           },
+          "datasources_count": {
+            "default": 0,
+            "minimum": 0.0,
+            "title": "Datasources Count",
+            "type": "integer"
+          },
           "effective_role": {
             "enum": [
               "PLATFORM_ADMIN",

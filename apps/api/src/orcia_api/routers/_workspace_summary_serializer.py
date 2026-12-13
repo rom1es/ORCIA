@@ -8,7 +8,11 @@ from orcia_api.schemas.auth_and_org import WorkspaceDatasourceItem, WorkspaceSum
 from orcia_core.permissions import WorkspaceAccessSummary
 
 
-def serialize_workspace_summary(item: WorkspaceAccessSummary) -> WorkspaceSummaryItem:
+def serialize_workspace_summary(
+    item: WorkspaceAccessSummary,
+    *,
+    datasources_count: int | None = None,
+) -> WorkspaceSummaryItem:
     """Convert domain `WorkspaceAccessSummary` into Pydantic `WorkspaceSummaryItem`."""
     ws = item.workspace
     is_personal = bool(ws.personal_owner_user_id is not None)
@@ -48,6 +52,7 @@ def serialize_workspace_summary(item: WorkspaceAccessSummary) -> WorkspaceSummar
             )
             for ds in ws.datasources
         ],
+        datasources_count=len(ws.datasources) if datasources_count is None else datasources_count,
     )
 
 

@@ -58,6 +58,7 @@ export interface ControlCenterWorkspaceGovItem {
   readonly suggestedWorkflows: readonly string[];
   readonly accessMode: "CONTRIBUTOR_ACTION_REQUIRED" | "READ_ONLY_OBSERVER";
   readonly finopsCostUsd: number | null;
+  readonly datasourcesCount?: number;
   readonly payloadMasked?: boolean;
 }
 

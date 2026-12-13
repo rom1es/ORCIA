@@ -127,6 +127,7 @@ class WorkspaceSummaryItem(BaseModel):
     access_origin: Literal["DIRECT_TEAM", "ROLLUP_PARENT", "PARTNER_INVITE", "GLOBAL_ADMIN"]
     finops_cost_usd: float | None = None
     datasources: list[WorkspaceDatasourceItem]
+    datasources_count: int = Field(default=0, ge=0)
 
 
 class WorkspaceCreateRequest(BaseModel):

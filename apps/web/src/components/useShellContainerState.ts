@@ -61,6 +61,7 @@ export function useShellContainerState(
       clearLastVisitedWorkspaceId();
       clearTransientSpaceState();
       clearSavedActiveScopeId();
+      setSpaceSourcesCountByWs({});
     }
   }, [options?.isAuthenticated, options?.currentUserEmail]);
 
@@ -71,6 +72,9 @@ export function useShellContainerState(
   const [searchModalOpen, setSearchModalOpen] = useState<boolean>(false);
   const [newSpaceModalOpen, setNewSpaceModalOpen] = useState<boolean>(false);
   const [spacePacksCountByWs, setSpacePacksCountByWs] = useState<
+    Readonly<Record<string, number | undefined>>
+  >({});
+  const [spaceSourcesCountByWs, setSpaceSourcesCountByWs] = useState<
     Readonly<Record<string, number | undefined>>
   >({});
   const [helpColumnOpen, setHelpColumnOpen] = useState<boolean>(() =>
@@ -100,6 +104,11 @@ export function useShellContainerState(
       prev[workspaceId] === count ? prev : { ...prev, [workspaceId]: count },
     );
   };
+  const setActiveSpaceSourcesCount = (workspaceId: string, count: number | undefined): void => {
+    setSpaceSourcesCountByWs((prev) =>
+      prev[workspaceId] === count ? prev : { ...prev, [workspaceId]: count },
+    );
+  };
 
   return {
     viewportWidth,
@@ -114,6 +123,8 @@ export function useShellContainerState(
     setNewSpaceModalOpen,
     spacePacksCountByWs,
     setActiveSpacePacksCount,
+    spaceSourcesCountByWs,
+    setActiveSpaceSourcesCount,
     helpColumnOpen,
     setHelpColumnOpen,
     activeHelpSectionId,

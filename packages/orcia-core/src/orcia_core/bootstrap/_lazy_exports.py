@@ -110,6 +110,7 @@ SUBMODULE_EXPORTS: dict[str, tuple[str, ...]] = {
     "orcia_core.bootstrap._internal.sql_user_preferences": ("SqlUserPreferencesAndMcpService",),
     "orcia_core.bootstrap._internal.sql_wizard_sessions": ("SqlWizardSessionRepository",),
     "orcia_core.bootstrap._internal.sql_workspace_datasources": (
+        "count_workspace_datasources_by_workspace_ids_from_postgres18",
         "create_workspace_datasource_on_postgres18",
         "delete_workspace_datasource_on_postgres18",
         "get_workspace_datasource_from_postgres18",

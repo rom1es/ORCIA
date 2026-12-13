@@ -137,6 +137,13 @@ async def test_workspace_sources_multi_nature_and_codegraph_postgres18(
         assert check is not None, f"Workspace {ws_id} not found immediately after insert!"
 
     async with app_client_factory() as client:
+        # 1b. Before attaching any datasource, GET /api/v1/workspaces reports datasources_count == 0
+        for persona in ("nadia", "karim"):
+            r_ws_before = await client.get("/api/v1/workspaces", params={"persona_key": persona})
+            assert r_ws_before.status_code == 200, r_ws_before.text
+            ws_item_before = next(w for w in r_ws_before.json()["workspaces"] if w["id"] == ws_id)
+            assert ws_item_before["datasources_count"] == 0
+
         # 2. Contributor attaches a SOURCE_CODE datasource (codegraph_enabled=False)
         create_payload = {
             "alias": "Microservices Core Repo",
@@ -163,6 +170,17 @@ async def test_workspace_sources_multi_nature_and_codegraph_postgres18(
         assert created["target_ref"] == "main"
         assert created["codegraph_enabled"] is False
         assert created["codegraph_status"] == "DISABLED"
+
+        # 2b. GET /api/v1/workspaces reports datasources_count == 1 for both non-admin & lead
+        for persona in ("nadia", "karim"):
+            r_ws_after_attach = await client.get(
+                "/api/v1/workspaces", params={"persona_key": persona}
+            )
+            assert r_ws_after_attach.status_code == 200, r_ws_after_attach.text
+            ws_item_after = next(
+                w for w in r_ws_after_attach.json()["workspaces"] if w["id"] == ws_id
+            )
+            assert ws_item_after["datasources_count"] == 1
 
         # 3. Contributor tries to enable codegraph -> 403 ERR_CODEGRAPH_WORKSPACE_LEAD_REQUIRED
         resp_forbidden = await client.patch(
@@ -254,5 +272,12 @@ async def test_workspace_sources_multi_nature_and_codegraph_postgres18(
                 )
             ).first()
             assert deleted_row is None
+
+        # 10. GET /api/v1/workspaces returns datasources_count == 0 after deletion
+        for persona in ("nadia", "karim"):
+            r_ws_after_del = await client.get("/api/v1/workspaces", params={"persona_key": persona})
+            assert r_ws_after_del.status_code == 200, r_ws_after_del.text
+            ws_item_del = next(w for w in r_ws_after_del.json()["workspaces"] if w["id"] == ws_id)
+            assert ws_item_del["datasources_count"] == 0
 
     await engine.dispose()

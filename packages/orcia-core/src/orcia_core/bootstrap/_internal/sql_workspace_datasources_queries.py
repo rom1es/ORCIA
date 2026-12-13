@@ -350,3 +350,32 @@ async def get_workspace_datasource_from_postgres18(
             raise ResourceNotFoundError(instance=instance)
 
         return await build_datasource_record_from_conn(conn, row, wid_uuid)
+
+
+async def count_workspace_datasources_by_workspace_ids_from_postgres18(
+    engine: AsyncEngine,
+    *,
+    workspace_ids: Sequence[str],
+) -> dict[str, int]:
+    """Return PG18 `workspace_datasources` row counts keyed by lowercase workspace UUID."""
+    valid_uuids: list[UUID] = []
+    for raw_id in workspace_ids:
+        try:
+            valid_uuids.append(UUID(str(raw_id).strip()))
+        except (ValueError, AttributeError):
+            continue
+    if not valid_uuids:
+        return {}
+    async with engine.connect() as conn:
+        rows = (
+            await conn.execute(
+                sa.text(
+                    "SELECT workspace_id::text, COUNT(*)::int "
+                    "FROM workspace_datasources "
+                    "WHERE workspace_id = ANY(:ws_ids) "
+                    "GROUP BY workspace_id"
+                ),
+                {"ws_ids": valid_uuids},
+            )
+        ).fetchall()
+    return {str(row[0]).lower(): int(row[1] or 0) for row in rows}

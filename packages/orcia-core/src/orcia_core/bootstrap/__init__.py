@@ -224,6 +224,9 @@ if TYPE_CHECKING:
         SqlWizardSessionRepository as SqlWizardSessionRepository,
     )
     from orcia_core.bootstrap._internal.sql_workspace_datasources import (
+        count_workspace_datasources_by_workspace_ids_from_postgres18 as count_workspace_datasources_by_workspace_ids_from_postgres18,  # noqa: E501
+    )
+    from orcia_core.bootstrap._internal.sql_workspace_datasources import (
         create_workspace_datasource_on_postgres18 as create_workspace_datasource_on_postgres18,
     )
     from orcia_core.bootstrap._internal.sql_workspace_datasources import (

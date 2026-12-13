@@ -8,6 +8,8 @@ export interface ShellNavigationContextValue {
   readonly setActiveScopeId?: (scopeId: string) => void;
   readonly activeSpacePacksCount?: number;
   readonly setActiveSpacePacksCount?: (workspaceId: string, count: number | undefined) => void;
+  readonly activeSpaceSourcesCount?: number;
+  readonly setActiveSpaceSourcesCount?: (workspaceId: string, count: number | undefined) => void;
   readonly openNewSpaceModal?: () => void;
   readonly helpColumnOpen: boolean;
   readonly activeHelpSectionId: string | null;
@@ -23,6 +25,8 @@ export const ShellNavigationContext = createContext<ShellNavigationContextValue>
   setActiveScopeId: () => undefined,
   activeSpacePacksCount: undefined,
   setActiveSpacePacksCount: () => undefined,
+  activeSpaceSourcesCount: undefined,
+  setActiveSpaceSourcesCount: () => undefined,
   openNewSpaceModal: () => undefined,
   helpColumnOpen: true,
   activeHelpSectionId: null,

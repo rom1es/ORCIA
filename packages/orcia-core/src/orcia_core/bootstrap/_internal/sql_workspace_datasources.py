@@ -12,6 +12,7 @@ from orcia_core.bootstrap._internal.sql_workspace_datasources_mutations import (
     update_workspace_datasource_on_postgres18,
 )
 from orcia_core.bootstrap._internal.sql_workspace_datasources_queries import (
+    count_workspace_datasources_by_workspace_ids_from_postgres18,
     ensure_workspace_datasources_schema,
     get_workspace_datasource_from_postgres18,
     list_workspace_datasources_from_postgres18,
@@ -23,6 +24,7 @@ _resolve_workspace_context = resolve_workspace_context
 
 __all__ = [
     "_resolve_workspace_context",
+    "count_workspace_datasources_by_workspace_ids_from_postgres18",
     "create_workspace_datasource_on_postgres18",
     "delete_workspace_datasource_on_postgres18",
     "ensure_workspace_datasources_schema",

@@ -1,4 +1,5 @@
 import { useAuthSessionStore } from "../../stores/authSessionStore";
+import { getVitestWorkspaceDatasourcesCount } from "../vitestConnectorsMockHandlers";
 import { handleAgentsAndSkillsMockRoute } from "./agentsAndSkillsMockHandlers";
 import { handleDnaMechanismsMockRoute } from "./dnaMechanismsMockHandlers";
 import { backendState, jsonResponse, problemResponse } from "./mockBackendState";
@@ -26,7 +27,13 @@ export function handleWorkspacesAndCatalogRoute(params: {
 
   if (path === "/api/v1/workspaces" && method === "GET") {
     return jsonResponse({
-      workspaces: backendState.workspaces,
+      workspaces: backendState.workspaces.map((ws) => ({
+        ...ws,
+        datasources_count:
+          typeof ws.datasources_count === "number"
+            ? ws.datasources_count
+            : getVitestWorkspaceDatasourcesCount(String(ws.id ?? "")),
+      })),
       consolidated_finops_usd: 0,
       trace_id: "0195f000000070008000000000000999",
     });

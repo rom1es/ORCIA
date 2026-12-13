@@ -189,6 +189,9 @@ export function mapRemoteApiWorkspaces(params: {
       suggestedWorkflows: snapMatch?.suggestedWorkflows ?? [],
       accessMode: wsDto.access_mode,
       finopsCostUsd: wsDto.finops_cost_usd ?? 0,
+      ...(typeof wsDto.datasources_count === "number"
+        ? { datasourcesCount: wsDto.datasources_count }
+        : {}),
     };
   });
 }
@@ -226,7 +229,15 @@ export function mergeWorkspacesPreferLocal(
   localWorkspaces: readonly ControlCenterWorkspaceGovItem[],
 ): readonly ControlCenterWorkspaceGovItem[] {
   const localById = new Map(localWorkspaces.map((ws) => [ws.workspaceId, ws] as const));
-  const merged = hydratedWorkspaces.map((ws) => localById.get(ws.workspaceId) ?? ws);
+  const merged = hydratedWorkspaces.map((ws) => {
+    const localWs = localById.get(ws.workspaceId);
+    if (!localWs) return ws;
+    const mergedDatasourcesCount = ws.datasourcesCount ?? localWs.datasourcesCount;
+    if (mergedDatasourcesCount !== localWs.datasourcesCount) {
+      return { ...localWs, datasourcesCount: mergedDatasourcesCount };
+    }
+    return localWs;
+  });
   const hydratedIds = new Set(hydratedWorkspaces.map((ws) => ws.workspaceId));
   for (const ws of localWorkspaces) {
     if (!hydratedIds.has(ws.workspaceId)) {
