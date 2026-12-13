@@ -3,7 +3,7 @@ title: 'Workspace Datasource URI Authorization and RAG Parity'
 type: feature
 ticket: '3'
 created: '2026-12-13'
-status: built
+status: done
 plan_conv_id: '173ab54a-3bb7-4a65-ab26-3932ad5a0eee'
 baseline_revision: 'f98027de7e566e7a9057f64b44e7bf726487efab' # pragma: allowlist secret
 route: full
