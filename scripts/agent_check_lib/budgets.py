@@ -21,7 +21,13 @@ from scripts.agent_check_lib.output import (
     FailureDigest,
     format_failure_digest,
     format_pass_line,
+    format_skip_line,
     write_stage_log,
+)
+from scripts.agent_check_lib.receipts import (
+    compute_code_digest,
+    has_matching_receipt,
+    write_receipt,
 )
 from scripts.agent_check_lib.runner_exec import PYTEST_BASE_FLAGS, run_cmd
 
@@ -253,9 +259,19 @@ def run_stage_budget(
     env_info: ToolchainEnv,
     *,
     max_unit_test_s: float | None = None,
+    no_skip: bool = False,
 ) -> int:
     """Execute raw `--no-cov` wall-time and per-unit-test budget checks."""
     config = load_budget_config(env_info.repo_root, max_unit_test_s_override=max_unit_test_s)
+    cacheable = max_unit_test_s is None and (env_info.repo_root / ".git").exists()
+    digest = compute_code_digest(env_info.repo_root, env_info) if cacheable else None
+    if (
+        digest is not None
+        and not no_skip
+        and has_matching_receipt(env_info.repo_root, "budget", digest)
+    ):
+        print(format_skip_line("budget", digest))
+        return 0
     t0 = time.monotonic()
     rc_u, msg_u = _run_raw_budget_suite(
         env_info,
@@ -295,12 +311,11 @@ def run_stage_budget(
     if rc_e != 0:
         return rc_e
 
-    print(
-        format_pass_line(
-            "budget",
-            f"raw unit<={config.unit_budget_s:.0f}s, esc<={config.esc_budget_s:.0f}s, "
-            f"unit_test<={config.max_unit_test_s:.1f}s",
-            time.monotonic() - t0,
-        )
+    summary = (
+        f"raw unit<={config.unit_budget_s:.0f}s, esc<={config.esc_budget_s:.0f}s, "
+        f"unit_test<={config.max_unit_test_s:.1f}s"
     )
+    if digest is not None:
+        write_receipt(env_info.repo_root, "budget", digest, summary=summary)
+    print(format_pass_line("budget", summary, time.monotonic() - t0))
     return 0

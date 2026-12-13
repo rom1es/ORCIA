@@ -38,11 +38,19 @@ HUB_WIRING_SMOKE_TESTS: tuple[str, ...] = (
     "tests/unit/test_openapi_security.py",
 )
 
+LIFESPAN_PG18_SMOKE_TESTS: tuple[str, ...] = (
+    "tests/integration/db/test_shared_topology_pg18.py",
+    "tests/integration/api/test_epic_7_composition_root_postgres18.py",
+    "tests/integration/test_composition_root_zero_ram_silo_postgres18.py",
+    "tests/integration/test_http_vertical_day0_and_agents_postgres18.py",
+)
+
 ROUTER_PREFIX_RE = re.compile(r'APIRouter\([^)]*prefix\s*=\s*["\']([^"\']+)["\']')
 APIROUTER_INSTANTIATION_RE = re.compile(r"\bAPIRouter\s*\(")
 ROUTE_DECORATOR_RE = re.compile(
     r'@[A-Za-z_][A-Za-z0-9_]*\.(?:get|post|put|patch|delete|options|head)\(\s*["\']([^"\']+)["\']'
 )
+GENERIC_ROUTER_PREFIXES: frozenset[str] = frozenset({"/", "/api", "/api/v1", "/api/v2"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,21 +136,88 @@ def _build_reverse_import_graph(
     return reverse_graph, module_to_rel
 
 
+def _extract_static_path_chunks(path: str) -> list[str]:
+    """Split a route path into contiguous static `/` segments without `{param}` chunks."""
+    chunks: list[str] = []
+    cur: list[str] = []
+    for part in path.strip().split("/"):
+        if not part:
+            continue
+        if "{" in part or "}" in part:
+            if cur:
+                chunks.append("/" + "/".join(cur))
+                cur = []
+        else:
+            cur.append(part)
+    if cur:
+        chunks.append("/" + "/".join(cur))
+    return chunks
+
+
 def _collect_router_paths(router_file: Path) -> set[str]:
     try:
         text = router_file.read_text(encoding="utf-8")
     except OSError:
         return set()
+    prefixes = [m.group(1).strip().rstrip("/") or "/" for m in ROUTER_PREFIX_RE.finditer(text)]
+    dec_paths = [m.group(1).strip() for m in ROUTE_DECORATOR_RE.finditer(text)]
     literals: set[str] = set()
-    for match in ROUTER_PREFIX_RE.finditer(text):
-        val = match.group(1).strip()
-        if val and val != "/":
-            literals.add(val)
-    for match in ROUTE_DECORATOR_RE.finditer(text):
-        val = match.group(1).strip()
-        prefix = val.split("{", 1)[0].rstrip("/")
-        if len(prefix) > 4:
-            literals.add(prefix)
+
+    non_generic_prefixes = [p for p in prefixes if p not in GENERIC_ROUTER_PREFIXES]
+    all_decs_param_subresource = bool(dec_paths) and all(
+        (d if d.startswith("/") else f"/{d}").startswith("/{")
+        and "}" in d
+        and any(len(c) > 4 for c in _extract_static_path_chunks(d.split("}", 1)[1])[:1])
+        for d in dec_paths
+    )
+
+    for p in non_generic_prefixes:
+        if all_decs_param_subresource:
+            continue
+        if "{" in p:
+            if "}" in p:
+                for chunk in _extract_static_path_chunks(p.split("}", 1)[1]):
+                    if len(chunk) > 4:
+                        literals.add(chunk)
+        else:
+            literals.add(p)
+
+    for raw_dec in dec_paths:
+        has_param = "{" in raw_dec
+        static_before = raw_dec.split("{", 1)[0].rstrip("/")
+        if static_before and not static_before.startswith("/"):
+            static_before = "/" + static_before
+
+        if static_before and not static_before.startswith("/api/"):
+            for p in prefixes:
+                if "{" not in p:
+                    combined = (p.rstrip("/") + static_before) if p != "/" else static_before
+                    if combined not in GENERIC_ROUTER_PREFIXES and len(combined) > 4:
+                        literals.add(combined)
+                elif "}" in p:
+                    trailing_chunks = _extract_static_path_chunks(p.rsplit("}", 1)[1])
+                    if trailing_chunks:
+                        combined = trailing_chunks[-1] + static_before
+                        if len(combined) > 4:
+                            literals.add(combined)
+
+        if (
+            static_before
+            and len(static_before) > 4
+            and static_before not in GENERIC_ROUTER_PREFIXES
+            and (not non_generic_prefixes or static_before.startswith("/api/"))
+        ):
+            literals.add(static_before)
+
+        if has_param and "}" in raw_dec:
+            sub_chunks = _extract_static_path_chunks(raw_dec.split("}", 1)[1])
+            if (
+                sub_chunks
+                and (not static_before or all_decs_param_subresource)
+                and len(sub_chunks[0]) > 4
+            ):
+                literals.add(sub_chunks[0])
+
     return literals
 
 
@@ -212,7 +287,7 @@ def select_impacted_targets(
     router_literals: dict[str, set[str]] = {}
     vitest_by_pkg: dict[str, list[str]] = defaultdict(list)
     migration_touched = [f for f in touched_files if f.startswith("infra/migrations/")]
-    lifespan_touched = any("lifespan" in f for f in touched_files)
+    lifespan_touched = [f for f in touched_files if "lifespan" in f]
 
     for rel in touched_files:
         abs_path = repo_root / rel
@@ -244,6 +319,11 @@ def select_impacted_targets(
             ):
                 reasons[rel].append(f"migration_impact:{mig_rel}")
 
+    for lifespan_rel in lifespan_touched:
+        for smoke_rel in LIFESPAN_PG18_SMOKE_TESTS:
+            if (repo_root / smoke_rel).is_file():
+                reasons[smoke_rel].append(f"lifespan_pg18_smoke:{lifespan_rel}")
+
     seed_set = set(seed_modules)
     visited: set[str] = set(seed_modules)
     queue: deque[str] = deque(seed_modules)
@@ -258,14 +338,7 @@ def select_impacted_targets(
                 lits = _collect_router_paths(repo_root / rel)
                 if lits:
                     router_literals[rel] = lits
-            allow_main_hub = lifespan_touched and importer in {
-                "orcia_api.main",
-                "orcia_api",
-                "orcia_api.dependencies.core_and_lifespan",
-                "orcia_api.dependencies._lifespan_infra",
-                "orcia_api.dependencies._lifespan_services",
-            }
-            if importer in effective_comp_hubs and importer not in seed_set and not allow_main_hub:
+            if importer in effective_comp_hubs and importer not in seed_set:
                 continue
             if rel and importer not in seed_set:
                 is_pub_router = public_router_cache.get(rel)

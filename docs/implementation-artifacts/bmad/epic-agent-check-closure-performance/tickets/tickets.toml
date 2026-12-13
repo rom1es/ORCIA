@@ -1,0 +1,73 @@
+# Agent Check & Close-Story Performance Hardening — Story Breakdown
+
+[[entry]]
+id = 1
+type = "story"
+title = "Impact Router Prefix Precision and Composition Hub Hygiene"
+description = "Exclude generic root prefixes (`/`, `/api`, `/api/v1`, `/api/v2`) from standalone `router_literals`, extract static sub-resource segments after `{param}` placeholders, and add verified DI composition hubs (`orcia_api.dependencies._core_providers`, `orcia_core.gates`) while preserving 100% of core and Tier-1 PG18 recall."
+verify = "Unit tests in `test_agent_check_output_and_impact.py` and `test_stage3_coverage_and_impact_recall.py` confirm reduced `/api/v1` and `{param}` fan-out while all 12 existing core/Tier-1 recall cases pass."
+covers = ["REQ-01", "REQ-02", "REQ-03"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-5"]
+context = [
+  "scripts/agent_check_lib/impact.py",
+  "scripts/agent_check_lib/guardrails_config.py",
+  "tests/unit/tooling/test_agent_check_output_and_impact.py",
+  "tests/unit/tooling/test_stage3_coverage_and_impact_recall.py",
+]
+after = []
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Budget Receipts and Digest-Verified Pre-Merge Verdict Reuse"
+description = "Add `code_digest`-keyed `budget` receipts honoring `--no-skip` and let Step 6 (`pre-merge --reuse-fast-verdict`) execute only `coverage-gate` and `diff-cover` when Step 3 (`pre-merge-fast`) passed on the identical `worktree_digest`, `base_rev`, and `skip_docs_site`, emitting a complete 15-check `gate_verdict.json`."
+verify = "Unit tests in `test_agent_check_receipts_and_bounce.py`, `test_deterministic_gate_runner.py`, and `test_close_story.py` confirm `budget` receipt caching, fail-closed full 15-check fallback on digest/base_rev mismatch, and complete 15-check TLR verdict parity."
+covers = ["REQ-04", "REQ-05", "REQ-06"]
+okrs = ["OKR-2"]
+invariants = ["INV-3", "INV-5"]
+context = [
+  "scripts/agent_check_lib/budgets.py",
+  "scripts/agent_check_lib/receipts.py",
+  "scripts/agent_check_lib/gate_runner.py",
+  "scripts/agent_check_lib/close_story.py",
+  "scripts/agent_check.py",
+  "scripts/tlr_generator_lib/renderer.py",
+  "tests/unit/tooling/test_agent_check_receipts_and_bounce.py",
+  "tests/unit/tooling/test_deterministic_gate_runner.py",
+  "tests/unit/tooling/test_close_story.py",
+]
+after = []
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Base-Rev Granular Stage 3 Receipts and Bounded PG18 Workers"
+description = "Bind granular `full-pg18` and `full-diff-cover` receipts on `(code_digest, base_rev)` plus on-disk `coverage_xml_sha256` verification for coupled coverage-bundle skipping, add adaptive PG18 xdist workers (`ORCIA_PG18_WORKERS`, clamped `1 <= n <= 8`), and replace blanket 92-file `lifespan_touched` fan-out with a curated PG18 lifespan smoke subset."
+verify = "Unit tests in `test_agent_check_stages.py`, `test_agent_check_stages_and_edge_cases.py`, and `test_guardrails_ssot_and_p2_hardening.py` confirm fail-closed `(code_digest, base_rev, coverage_xml_sha256)` receipt reuse, `ORCIA_PG18_WORKERS` clamping (`<= 8`), and curated lifespan PG18 recall."
+covers = ["REQ-07", "REQ-08", "REQ-09"]
+okrs = ["OKR-3"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5"]
+context = [
+  "scripts/agent_check_lib/stages.py",
+  "scripts/agent_check_lib/receipts.py",
+  "scripts/agent_check_lib/impact.py",
+  "tests/integration/_shared_topology_fixture.py",
+  "tests/unit/tooling/test_agent_check_stages.py",
+  "tests/unit/tooling/test_agent_check_stages_and_edge_cases.py",
+  "tests/unit/tooling/test_guardrails_ssot_and_p2_hardening.py",
+]
+after = [1, 2]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+done_checkpoint = true

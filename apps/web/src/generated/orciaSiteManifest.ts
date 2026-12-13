@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 340,
+    "techLeadReportsCount": 343,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -585,6 +585,27 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-13-story-docs-implementation-artifacts-bmad-backlog-story-12-assistant-vi-fix-assistant-viewport-locked-layout-and-auto-scroll-behavior-tech-lead-report.md",
       "domain": "General (feature)",
       "summary": "Restore the 100dvh flex/height chain across SpaceLayoutGuardView and ModuleWorkspaceView, preserve the mobile maxHeight fallback in InboxFeaturePanel, and harden useAssistantPinnedScroll triggers, pr…"
+    },
+    {
+      "date": "2026-12-13",
+      "phaseOrStory": "3",
+      "reportFile": "2026-12-13-story-3-base-rev-granular-stage-3-receipts-and-bounded-pg18-workers-tech-lead-report.md",
+      "domain": "Tooling (feature)",
+      "summary": "Bind granular full-pg18 and full-diff-cover receipts on (code_digest, base_rev) plus on-disk coverage_xml_sha256 verification for coupled coverage-bundle skipping, add adaptive PG18 xdist wor…"
+    },
+    {
+      "date": "2026-12-13",
+      "phaseOrStory": "2",
+      "reportFile": "2026-12-13-story-2-budget-receipts-and-digest-verified-pre-merge-verdict-reuse-tech-lead-report.md",
+      "domain": "Tooling (feature)",
+      "summary": "Add code_digest-keyed budget receipts honoring --no-skip and let Step 6 (pre-merge --reuse-fast-verdict) execute only coverage-gate and diff-cover when Step 3 (pre-merge-fast) passed on…"
+    },
+    {
+      "date": "2026-12-13",
+      "phaseOrStory": "1",
+      "reportFile": "2026-12-13-story-1-impact-router-prefix-precision-and-composition-hub-hygiene-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Exclude generic root prefixes (/, /api, /api/v1, /api/v2) from standalone router_literals, extract static sub-resource segments after {param} placeholders, and add verified DI composition…"
     },
     {
       "date": "2026-12-12",

@@ -2,10 +2,7 @@
 
 from __future__ import annotations
 
-import json
-import os
 import subprocess
-import tempfile
 import time
 from collections.abc import Callable
 from dataclasses import asdict, dataclass
@@ -21,7 +18,15 @@ from scripts.agent_check_lib.coverage_gate import (
 )
 from scripts.agent_check_lib.env import ToolchainEnv
 from scripts.agent_check_lib.fixer_guard import evaluate_gate_fixer_guard
+from scripts.agent_check_lib.gate_fast_verdict import (
+    COVERAGE_GATE_NAMES,
+    clear_fast_verdict,
+    load_reusable_fast_checks,
+    write_fast_verdict,
+    write_json_atomic,
+)
 from scripts.agent_check_lib.guardrails_config import load_guardrails_config
+from scripts.agent_check_lib.receipts import compute_worktree_digest
 from scripts.agent_check_lib.runner_exec import CommandResult
 
 SPINE_SCRIPT_REL = _gate_contracts.SPINE_SCRIPT_REL
@@ -43,32 +48,8 @@ _PRE_MERGE_OPTIONAL_SCRIPTS = _gate_contracts.PRE_MERGE_OPTIONAL_SCRIPTS
 GateRunnerFn = Callable[[list[str], Path, dict[str, str], int], CommandResult]
 
 
-@dataclass(frozen=True, slots=True)
-class GateCheckSpec:
-    """Single deterministic check to execute inside the gate runner."""
-
-    name: str
-    command: list[str]
-    required_path: Path | None = None
-    timeout_s: int = 120
-
-
-@dataclass(frozen=True, slots=True)
-class GateCheckResult:
-    """Recorded execution outcome for a single deterministic gate check."""
-
-    name: str
-    command: list[str]
-    exit_code: int
-    passed: bool
-    duration_s: float
-    timed_out: bool = False
-    missing: bool = False
-    excerpt: str = ""
-
-    def to_dict(self) -> dict[str, Any]:
-        """Serialize check result into a JSON-compatible dictionary."""
-        return asdict(self)
+GateCheckSpec = _gate_contracts.GateCheckSpec
+GateCheckResult = _gate_contracts.GateCheckResult
 
 
 @dataclass(frozen=True, slots=True)
@@ -84,6 +65,10 @@ class GateVerdict:
     verdict_path: str
     failure_reason: str | None = None
     fixer_guard: dict[str, Any] | None = None
+    worktree_digest: str | None = None
+    base_rev: str | None = None
+    skip_docs_site: bool | None = None
+    reused_fast_verdict: bool = False
 
     def to_dict(self) -> dict[str, Any]:
         """Serialize full gate verdict into a JSON-compatible dictionary."""
@@ -92,19 +77,7 @@ class GateVerdict:
 
 def write_verdict_json(verdict: GateVerdict, verdict_path: Path) -> Path:
     """Atomically persist `verdict` as JSON using a sibling temp file + `os.replace`."""
-    verdict_path.parent.mkdir(parents=True, exist_ok=True)
-    fd, tmp_name = tempfile.mkstemp(dir=verdict_path.parent, prefix=".verdict_", suffix=".tmp")
-    try:
-        with os.fdopen(fd, "w", encoding="utf-8") as handle:
-            json.dump(verdict.to_dict(), handle, indent=2)
-            handle.write("\n")
-            handle.flush()
-            os.fsync(handle.fileno())
-        os.replace(tmp_name, verdict_path)
-    except Exception:
-        Path(tmp_name).unlink(missing_ok=True)
-        raise
-    return verdict_path
+    return write_json_atomic(verdict.to_dict(), verdict_path)
 
 
 def _resolve_pre_merge_coverage_inputs(
@@ -292,6 +265,8 @@ def run_deterministic_gates(
     skip_coverage: bool = False,
     auto_format: bool = False,
     story_id: str | None = None,
+    reuse_fast_verdict: bool = False,
+    no_skip: bool = False,
 ) -> GateVerdict:
     """Execute deterministic gate checks independently of worker claims and write verdict JSON."""
     root = env_info.repo_root
@@ -302,6 +277,9 @@ def run_deterministic_gates(
         files = _resolve_branch_touched_files(root, base_rev=base_rev)
     else:
         files = detect_changed_files(root)
+    sub_env, active_runner = env_info.subprocess_env(), runner or _run_subprocess_with_timeout
+    if auto_format:
+        run_auto_format(env_info.ruff_bin, root, sub_env, files, active_runner, timeout_s)
     specs, has_py_changes, effective_cov_xml = _build_gate_plan_impl(
         env_info,
         profile=profile,
@@ -313,10 +291,34 @@ def run_deterministic_gates(
         skip_docs_site=skip_docs_site,
         skip_coverage=skip_coverage,
     )
-    sub_env, active_runner = env_info.subprocess_env(), runner or _run_subprocess_with_timeout
-    if auto_format:
-        run_auto_format(env_info.ruff_bin, root, sub_env, files, active_runner, timeout_s)
-    results = [_execute_spec(spec, root, sub_env, active_runner) for spec in specs]
+    norm_base_rev = (base_rev or "").strip()
+    is_pre = profile == "pre-merge"
+    current_digest = (
+        compute_worktree_digest(root, env_info)
+        if is_pre
+        and (skip_coverage or (reuse_fast_verdict and not no_skip))
+        and (root / ".git").exists()
+        else None
+    )
+    reused_fast = False
+    if is_pre and not skip_coverage and reuse_fast_verdict and not no_skip and current_digest:
+        non_cov_specs = [s for s in specs if s.name not in COVERAGE_GATE_NAMES]
+        cov_specs = [s for s in specs if s.name in COVERAGE_GATE_NAMES]
+        reused = load_reusable_fast_checks(
+            root,
+            worktree_digest=current_digest,
+            base_rev=norm_base_rev,
+            skip_docs_site=skip_docs_site,
+            expected_specs=non_cov_specs,
+        )
+        if reused is not None:
+            cov_results = [_execute_spec(spec, root, sub_env, active_runner) for spec in cov_specs]
+            results = [*reused, *cov_results]
+            reused_fast = True
+        else:
+            results = [_execute_spec(spec, root, sub_env, active_runner) for spec in specs]
+    else:
+        results = [_execute_spec(spec, root, sub_env, active_runner) for spec in specs]
 
     failure_reason: str | None = None
     if profile == "pre-merge" and not skip_coverage and has_py_changes:
@@ -334,6 +336,17 @@ def run_deterministic_gates(
         )
         failure_reason = failure_reason or fg_reason
     passed = all(r.passed for r in results) and failure_reason is None
+    if is_pre and skip_coverage:
+        if passed and current_digest is not None:
+            write_fast_verdict(
+                root,
+                worktree_digest=current_digest,
+                base_rev=norm_base_rev,
+                skip_docs_site=skip_docs_site,
+                checks=tuple(results),
+            )
+        else:
+            clear_fast_verdict(root)
     claim = extract_worker_claim_passed(worker_finish)
     verdict = GateVerdict(
         1,
@@ -345,6 +358,10 @@ def run_deterministic_gates(
         str(target_verdict),
         failure_reason,
         fg,
+        current_digest,
+        norm_base_rev if is_pre else None,
+        bool(skip_docs_site) if is_pre else None,
+        reused_fast,
     )
     write_verdict_json(verdict, target_verdict)
     return verdict

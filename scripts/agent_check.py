@@ -108,6 +108,11 @@ def _build_parser() -> argparse.ArgumentParser:
         help="Skip `coverage-gate` and `diff-cover` in `gate --profile pre-merge`.",
     )
     parser.add_argument(
+        "--reuse-fast-verdict",
+        action="store_true",
+        help="Reuse digest-verified `pre-merge-fast` check results in `gate --profile pre-merge`.",
+    )
+    parser.add_argument(
         "--auto-format",
         action="store_true",
         help="Run `ruff check --fix` and `ruff format` before `gate` checks.",
@@ -253,8 +258,11 @@ def main(argv: list[str] | None = None) -> int:
 
     env_info = resolve_toolchain_env(_REPO_ROOT)
     if args.stage == "budget":
+        budget_kwargs: dict[str, Any] = {"max_unit_test_s": args.max_unit_test_s}
+        if args.no_skip:
+            budget_kwargs["no_skip"] = True
         try:
-            return run_stage_budget(env_info, max_unit_test_s=args.max_unit_test_s)
+            return run_stage_budget(env_info, **budget_kwargs)
         except ValueError as exc:
             print(f"FAIL [agent_check]: {exc}", file=sys.stderr)
             return 1
@@ -292,16 +300,23 @@ def main(argv: list[str] | None = None) -> int:
             gate_kwargs["skip_coverage"] = True
         if args.auto_format:
             gate_kwargs["auto_format"] = True
+        if args.reuse_fast_verdict and not args.no_skip:
+            gate_kwargs["reuse_fast_verdict"] = True
+        if args.no_skip:
+            gate_kwargs["no_skip"] = True
         try:
             verdict = run_deterministic_gates(env_info, **gate_kwargs)
         except ValueError as exc:
             print(f"FAIL [agent_check]: {exc}", file=sys.stderr)
             return 1
         status = "PASS" if verdict.passed else "FAIL"
+        reused_note = (
+            " (reused fast verdict)" if getattr(verdict, "reused_fast_verdict", False) else ""
+        )
         print(
             f"{status} [gate:{verdict.profile}]: "
             f"{sum(1 for c in verdict.checks if c.passed)}/{len(verdict.checks)} checks -> "
-            f"{verdict.verdict_path}"
+            f"{verdict.verdict_path}{reused_note}"
         )
         return 0 if verdict.passed else 1
     bounce_kwargs: dict[str, Any] = {
@@ -321,8 +336,11 @@ def main(argv: list[str] | None = None) -> int:
         print(f"FAIL [agent_check]: {exc}", file=sys.stderr)
         return 1
     if rc == 0 and args.budget:
+        budget_kwargs = {"max_unit_test_s": args.max_unit_test_s}
+        if args.no_skip:
+            budget_kwargs["no_skip"] = True
         try:
-            return run_stage_budget(env_info, max_unit_test_s=args.max_unit_test_s)
+            return run_stage_budget(env_info, **budget_kwargs)
         except ValueError as exc:
             print(f"FAIL [agent_check]: {exc}", file=sys.stderr)
             return 1

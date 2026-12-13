@@ -156,6 +156,7 @@ def build_close_story_steps(
     mutmut_results: Path | None = None,
     date: str | None = None,
     frontmatter: dict[str, Any] | None = None,
+    no_skip: bool = False,
 ) -> list[tuple[str, list[str]]]:
     """Construct the ordered 11-step fail-fast closure sequence."""
     py = str(env_info.python_bin)
@@ -220,16 +221,19 @@ def build_close_story_steps(
         py, "scripts/agent_check.py", "gate", "--profile", "pre-merge",
         "--base-rev", base_rev, "--skip-docs-site",
     ]  # fmt: skip
+    no_skip_flag = ["--no-skip"] if no_skip else []
+    full_cmd = [
+        py, "scripts/agent_check.py", "full", "--base-rev", base_rev,
+        "--skip-docs-site", *no_skip_flag,
+    ]  # fmt: skip
+    step6_cmd = pre_merge_cmd if no_skip else [*pre_merge_cmd, "--reuse-fast-verdict"]
     return [
         ("ruff-check", [ruff, "check", "."]),
         ("ruff-format", [ruff, "format", "--check", "."]),
         ("pre-merge-fast", [*pre_merge_cmd, "--skip-coverage"]),
-        ("budget", [py, "scripts/agent_check.py", "budget"]),
-        (
-            "full",
-            [py, "scripts/agent_check.py", "full", "--base-rev", base_rev, "--skip-docs-site"],
-        ),
-        ("pre-merge", pre_merge_cmd),
+        ("budget", [py, "scripts/agent_check.py", "budget", *no_skip_flag]),
+        ("full", full_cmd),
+        ("pre-merge", step6_cmd),
         ("token-report", token_cmd),
         ("generate-tlr", tlr_cmd),
         ("site:sync", [pnpm, "site:sync"]),
@@ -288,6 +292,7 @@ def run_close_story(
         mutmut_results=mutmut_results,
         date=date,
         frontmatter=fm,
+        no_skip=no_skip,
     )
     sub_env = active_env.subprocess_env()
     skip_full, full_digest = _can_skip_full_step(
@@ -359,7 +364,7 @@ def _build_parser() -> argparse.ArgumentParser:
         "--no-skip",
         action="store_true",
         default=False,
-        help="Disable receipt reuse and force re-running Stage 3 (`full`).",
+        help="Disable receipt and fast-verdict reuse (`budget`, `full`, and `pre-merge`).",
     )
     parser.add_argument("--root", type=Path, default=_REPO_ROOT, help="Repository root path.")
     return parser
