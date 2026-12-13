@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 345,
+    "techLeadReportsCount": 346,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -565,6 +565,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-13",
+      "phaseOrStory": "story-workspace-datasource-uri-authorization-and-rag-parity",
+      "reportFile": "2026-12-13-story-workspace-datasource-uri-authorization-and-rag-parity-tech-lead-report.md",
+      "domain": "Security & RAG (feature)",
+      "summary": "Authorize canonicalized attached workspace_datasources URI prefixes in filter_allowed_source_uris_with_evaluator while preserving ACL, confidential, and observer precedence, and add lexical fallb…"
+    },
     {
       "date": "2026-12-13",
       "phaseOrStory": "story-real-git-repository-doc-and-ast-indexing-with-rrf-hygiene",
