@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 343,
+    "techLeadReportsCount": 344,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -578,6 +578,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-13-story-guided-git-repository-onboarding-and-unified-sources-table-ux-tech-lead-report.md",
       "domain": "General (feature)",
       "summary": "Replace the raw 12-field source attach form with a guided Git onboarding flow (URL auto-detection, single access selector) and unify the Workspace Sources table labels, provider copy, and health badg…"
+    },
+    {
+      "date": "2026-12-13",
+      "phaseOrStory": "story-dramatiq-plumbing-truthful-sync-state-and-concurrency-guard",
+      "reportFile": "2026-12-13-story-dramatiq-plumbing-truthful-sync-state-and-concurrency-guard-tech-lead-report.md",
+      "domain": "Source Code RAG & Codegraph (feature)",
+      "summary": "Initialize Dramatiq RedisBroker in apps/api, expose unified orcia_worker.indexing_worker across Compose and Kubernetes, remove fake synchronous READY flips and 1-line stubs, and enqueue post-co…"
     },
     {
       "date": "2026-12-13",
