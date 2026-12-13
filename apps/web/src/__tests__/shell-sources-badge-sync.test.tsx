@@ -19,7 +19,7 @@ import {
   seedVitestConnectorsInitialData,
 } from "./vitestConnectorsMockHandlers";
 
-const WS_BGPN_ID = "0195f000-0000-7000-8000-000000000401";
+const WS_ACME_ID = "0195f000-0000-7000-8000-000000000401";
 const WS_OTHER_ID = "0195f000-0000-7000-8000-000000000402";
 const OU_TEAM_ID = "0195f000-0000-7000-8000-000000000101";
 
@@ -71,8 +71,8 @@ describe("Sidebar space-nav-badge-sources sync with PG18 workspace datasources",
       orgUnits: [
         {
           id: OU_TEAM_ID,
-          name: "Équipe BGPN",
-          slug: "bgpn-team",
+          name: "Équipe ACME",
+          slug: "acme-team",
           level: "TEAM" as const,
           parentId: "scope-global",
           billingEnabled: true,
@@ -80,9 +80,9 @@ describe("Sidebar space-nav-badge-sources sync with PG18 workspace datasources",
       ],
       workspaces: [
         {
-          workspaceId: WS_BGPN_ID,
-          slug: "bgpn",
-          name: "BGPN",
+          workspaceId: WS_ACME_ID,
+          slug: "acme",
+          name: "ACME",
           ownerOrgUnitId: OU_TEAM_ID,
           visibilityMode: "STANDARD" as const,
           lifecyclePhase: "BUILD" as const,
@@ -118,7 +118,7 @@ describe("Sidebar space-nav-badge-sources sync with PG18 workspace datasources",
     };
 
     const common = {
-      pathname: `/spaces/${WS_BGPN_ID}/assistant`,
+      pathname: `/spaces/${WS_ACME_ID}/assistant`,
       locale: "fr" as const,
       auth: {
         isAuthenticated: true,
@@ -129,7 +129,7 @@ describe("Sidebar space-nav-badge-sources sync with PG18 workspace datasources",
         mustChangePassword: false,
       },
       setup: baseSetup,
-      activeScopeId: WS_BGPN_ID,
+      activeScopeId: WS_ACME_ID,
       spacePacksCountByWs: {},
       selectedModuleOverride: null,
       selectedMenuKeyOverride: null,
@@ -152,7 +152,7 @@ describe("Sidebar space-nav-badge-sources sync with PG18 workspace datasources",
     // 2. Live count 0 overrides stale hydrated ws.datasourcesCount=2 (e.g. after deleting last source)
     const liveZeroDerived = deriveShellScopeAndBreadcrumbs({
       ...common,
-      spaceSourcesCountByWs: { [WS_BGPN_ID]: 0 },
+      spaceSourcesCountByWs: { [WS_ACME_ID]: 0 },
     });
     expect(liveZeroDerived.activeSpace?.connectedSourcesCount).toBe(0);
   });
@@ -160,9 +160,9 @@ describe("Sidebar space-nav-badge-sources sync with PG18 workspace datasources",
   it("prefers fresh server datasourcesCount over stale local cached 0 in mergeWorkspacesPreferLocal", () => {
     const hydrated = [
       {
-        workspaceId: WS_BGPN_ID,
-        slug: "bgpn",
-        name: "BGPN",
+        workspaceId: WS_ACME_ID,
+        slug: "acme",
+        name: "ACME",
         ownerOrgUnitId: OU_TEAM_ID,
         visibilityMode: "STANDARD" as const,
         lifecyclePhase: "BUILD" as const,
@@ -188,7 +188,7 @@ describe("Sidebar space-nav-badge-sources sync with PG18 workspace datasources",
       { ...hydrated[1]!, datasourcesCount: 2 },
     ];
     const merged = mergeWorkspacesPreferLocal(hydrated, local);
-    expect(merged.find((w) => w.workspaceId === WS_BGPN_ID)?.datasourcesCount).toBe(3);
+    expect(merged.find((w) => w.workspaceId === WS_ACME_ID)?.datasourcesCount).toBe(3);
     expect(merged.find((w) => w.workspaceId === WS_OTHER_ID)?.datasourcesCount).toBe(2);
   });
 
@@ -201,8 +201,8 @@ describe("Sidebar space-nav-badge-sources sync with PG18 workspace datasources",
     backendState.orgUnits = [
       {
         id: OU_TEAM_ID,
-        slug: "bgpn-team",
-        name: "Équipe BGPN",
+        slug: "acme-team",
+        name: "Équipe ACME",
         kind: "TEAM",
         parent_id: null,
         billing_enabled: true,
@@ -212,9 +212,9 @@ describe("Sidebar space-nav-badge-sources sync with PG18 workspace datasources",
     ];
     backendState.workspaces = [
       {
-        id: WS_BGPN_ID,
-        slug: "bgpn",
-        name: "BGPN",
+        id: WS_ACME_ID,
+        slug: "acme",
+        name: "ACME",
         owner_org_unit_id: OU_TEAM_ID,
         visibility_mode: "STANDARD",
         lifecycle_phase: "BUILD",
@@ -243,11 +243,11 @@ describe("Sidebar space-nav-badge-sources sync with PG18 workspace datasources",
     seedVitestConnectorsInitialData({
       datasources: [
         {
-          id: "ds-bgpn-git-1",
-          workspace_id: WS_BGPN_ID,
-          alias: "BGPN Core Repo",
+          id: "ds-acme-git-1",
+          workspace_id: WS_ACME_ID,
+          alias: "ACME Core Repo",
           scheme: "git",
-          uri: "https://gitlab.corp.internal/bgpn/core.git",
+          uri: "https://gitlab.corp.internal/acme/core.git",
           connector_id: null,
           sync_identity_mode: "SERVICE_ACCOUNT",
           service_account_id: null,
@@ -258,11 +258,11 @@ describe("Sidebar space-nav-badge-sources sync with PG18 workspace datasources",
           created_at_iso: new Date().toISOString(),
         },
         {
-          id: "ds-bgpn-doc-2",
-          workspace_id: WS_BGPN_ID,
-          alias: "BGPN Specs",
+          id: "ds-acme-doc-2",
+          workspace_id: WS_ACME_ID,
+          alias: "ACME Specs",
           scheme: "confluence",
-          uri: "https://confluence.corp.internal/bgpn",
+          uri: "https://confluence.corp.internal/acme",
           connector_id: null,
           sync_identity_mode: "SERVICE_ACCOUNT",
           service_account_id: null,
@@ -282,7 +282,7 @@ describe("Sidebar space-nav-badge-sources sync with PG18 workspace datasources",
       activeHat: "CONTRIBUTOR",
     });
 
-    await renderAppAtRoute(`/spaces/${WS_BGPN_ID}/assistant`);
+    await renderAppAtRoute(`/spaces/${WS_ACME_ID}/assistant`);
 
     await waitFor(() => {
       expect(screen.getByTestId("space-nav-badge-sources").textContent).toBe("2");
