@@ -8,7 +8,7 @@
 
 ---
 
-## 1. Requirements & Tech Lead Impact Analysis (Analyse du Besoin)
+## 1. Needs Analysis & Tech Lead Impact Study
 
 ### 1.1 Context & Problem Statement
 - **Pre-stream `READ_ONLY_OBSERVER` & Workspace Scope IDOR (`H-06`, `H-07`):**
@@ -45,7 +45,7 @@
 
 ---
 
-## 2. Implementation Plan (Plan d'Implémentation)
+## 2. Implementation Plan
 
 ### 2.1 Database Schema & Alembic Migrations
 - No Alembic schema migration is required for Story `26.1` (schema changes begin in Lot 3 / `26.0` ERD).
@@ -97,7 +97,7 @@
 
 ---
 
-## 3. Modifications Summary & Verification Results (Bilan des Modifications)
+## 3. Summary of Changes & Verification Results
 
 ### 3.1 Created & Modified Files
 

@@ -1,82 +1,82 @@
-# Project Brief : ORCIA (Orchestration of Processes, Context, and Intelligent Agents)
+# Project Brief: ORCIA (Orchestration of Processes, Context, and Intelligent Agents)
 
-> **Méthode** : BMAD (Breakthrough Method of Agile AI-Driven Development) — **Phase 1 : Analyst**
-> **Statut** : Draft v1.0 (En attente de validation pour passage en Phase 2 : PM / PRD)
-> **Date** : 24 Octobre 2026
-
----
-
-## 1. Résumé Exécutif & Vision
-
-**ORCIA** est une plateforme logicielle complète (**Interface Web "Conversational-First" avec Canvas dynamique** + Moteur d'Orchestration) permettant de concevoir, gouverner et exécuter des **processus d'entreprise complexes ou des processus personnels**.
-
-L'accès par défaut à la plateforme se fait via une **interface conversationnelle intelligente** où l'**Agent IA d'accueil (Assistant / Orchestrateur)** s'adapte dynamiquement au profil de son interlocuteur humain (Rôle, Département/BU, Habilitations) : synthèse exécutive et KPIs pour un Directeur, détails techniques/code/logs pour un Développeur, focus conformité/risques pour un Auditeur. Depuis cette conversation (enrichie d'un volet latéral *Canvas / Split-View*), l'utilisateur peut lancer et piloter ses processus, passer ses Gates, co-éditer des livrables, explorer le catalogue ou demander des habilitations.
-
-Chaque processus est modélisé comme une séquence ou un graphe d'étapes combinant :
-1. **Des Agents IA spécialisés** (exécuteurs ou orchestrateurs), propulsés de manière agnostique par des modèles Cloud ou Locaux (Ollama/vLLM).
-2. **Des Skills & Outils (MCP, Scripts, APIs)** et des **Gabarits d'Artefacts** résolus à la volée depuis la DB d'ORCIA, Git ou Nexus.
-3. **Des Bases de Connaissances (Contextes / RAG)** multi-sources aidant à la fois à l'orchestration du flux et à l'exécution métier de chaque étape.
-4. **Des Profils Humains (Human-in-the-Loop)** pouvant réaliser des étapes entières, co-éditer les livrables intermédiaires, intervenir sur escalade, ou valider le passage entre les étapes.
-5. **Un Système de Gates Multi-niveaux** entre chaque étape, combinant des validations **Humaines**, **Agentiques** (agent critique/vérificateur) et **Déterministes** (scripts, tests, conformité aux gabarits).
-
-Pensée dès l'origine pour les **structures d'entreprise complexes** tout en restant fluide pour un usage individuel, ORCIA place **l'expérience conversationnelle adaptative, la gouvernance, les habilitations (RBAC/ABAC), la fédération de ressources (DB, Git, Nexus)** et **le contrôle FinOps/Observabilité** au cœur de son architecture.
+> **Method**: BMAD (Breakthrough Method of Agile AI-Driven Development) — **Phase 1: Analyst**
+> **Status**: Draft v1.0 (Awaiting validation for transition to Phase 2: PM / PRD)
+> **Date**: October 24, 2026
 
 ---
 
-## 2. Problématique & Opportunité
+## 1. Executive Summary & Vision
 
-Aujourd'hui, les organisations et les individus font face à trois limites majeures avec l'IA générative et l'automatisation :
-- **Le fossé entre le "Chat IA" libre et l'automatisation rigide (BPM/RPA classique)** : Les workflows traditionnels (Camunda, Temporal, Zapier/n8n) imposent des interfaces complexes et gèrent mal le raisonnement probabiliste, la co-création humaine et l'injection dynamique de connaissances, tandis que les chats IA classiques ne sont pas connectés à un moteur de processus gouverné avec des gates formelles.
-- **L'absence de gouvernance et d'habilitations à l'échelle de l'entreprise** : Dans une organisation complexe, les équipes créent des prompts, des skills, des agents ou des bases documentaires en silo sans pouvoir les exposer proprement (avec contrôle d'accès, fédération Git/Nexus et masquage des sources sensibles) au reste de l'entreprise, à un département ou à un groupe restreint.
-- **Le manque de traçabilité, de reproductibilité et de maîtrise des coûts** : Lorsqu'un processus échoue ou dérive à l'étape 6 sur 10, il est souvent impossible de rejouer uniquement l'étape 6 (Replay), d'épingler la version exacte du workflow pour les processus longs, ou d'imputer finement la consommation de tokens par équipe ou projet.
+**ORCIA** is a complete software platform (**"Conversational-First" Web Interface with Dynamic Canvas** + Orchestration Engine) for designing, governing, and executing **complex enterprise processes or personal workflows**.
+
+Default access to the platform is through an **intelligent conversational interface** where the **welcoming AI Agent (Assistant / Orchestrator)** dynamically adapts to the profile of its human counterpart (Role, Department/BU, Permissions): executive summaries and KPIs for a Director, technical details/code/logs for a Developer, compliance/risk focus for an Auditor. From this conversation (augmented by a *Canvas / Split-View* side pane), the user can launch and steer processes, pass Gates, co-edit deliverables, browse the catalog, or request permissions.
+
+Each process is modeled as a sequence or graph of steps combining:
+1. **Specialized AI Agents** (executors or orchestrators), agnostically powered by Cloud or Local models (Ollama/vLLM).
+2. **Skills & Tools (MCP, Scripts, APIs)** and **Artifact Templates** resolved on the fly from ORCIA's DB, Git, or Nexus.
+3. **Multi-Source Knowledge Bases (Contexts / RAG)** supporting both flow orchestration and the business execution of each step.
+4. **Human Profiles (Human-in-the-Loop)** able to execute full steps, co-edit intermediate deliverables, intervene upon escalation, or validate transitions between steps.
+5. **A Multi-Level Gate System** between every step, combining **Human**, **Agentic** (critic/verifier agent), and **Deterministic** (scripts, tests, template compliance) validations.
+
+Designed from the ground up for **complex enterprise structures** while remaining fluid for individual use, ORCIA places **adaptive conversational experience, governance, authorizations (RBAC/ABAC), resource federation (DB, Git, Nexus)**, and **FinOps/Observability control** at the core of its architecture.
 
 ---
 
-## 3. Les 10 Piliers Fonctionnels d'ORCIA
+## 2. Problem Statement & Opportunity
+
+Today, organizations and individuals face three major limitations with generative AI and automation:
+- **The gap between freeform "AI Chat" and rigid automation (classic BPM/RPA)**: Traditional workflows (Camunda, Temporal, Zapier/n8n) enforce complex interfaces and handle probabilistic reasoning, human co-creation, and dynamic knowledge injection poorly, whereas classic AI chats are not connected to a governed process engine with formal gates.
+- **Lack of enterprise-scale governance and permissions**: In a complex organization, teams create prompts, skills, agents, or document bases in silos without being able to expose them cleanly (with access control, Git/Nexus federation, and masking of sensitive sources) to the rest of the enterprise, a department, or a restricted group.
+- **Lack of traceability, reproducibility, and cost control**: When a process fails or drifts at step 6 of 10, it is often impossible to replay only step 6 (Replay), pin the exact workflow version for long-running processes, or finely attribute token consumption by team or project.
+
+---
+
+## 3. The 10 Functional Pillars of ORCIA
 
 ```mermaid
 flowchart TB
-    subgraph UX["0. Expérience Conversationnelle Adaptative & Ergonomie Cognitive"]
-        Chat["Agent IA Assistant Adaptatif (Rôle, BU, Habilitations)\n+ Arbitrage Humain sur Options Équivalentes"]
-        Canvas["Canvas / Split-View Dynamique\n(Briefing Décisions/Hypothèses, Revue par Découpage)"]
+    subgraph UX["0. Adaptive Conversational Experience & Cognitive Ergonomics"]
+        Chat["Adaptive Assistant AI Agent (Role, BU, Permissions)\n+ Human Arbitration on Equivalent Options"]
+        Canvas["Dynamic Canvas / Split-View\n(Decisions/Assumptions Briefing, Chunked Review)"]
         Chat <--> Canvas
     end
 
-    subgraph Onto["1. Ontologie Dynamique Multi-Niveaux (Socle Sémantique)"]
-        Levels["4 Niveaux : Entreprise -> Domaine/BU -> Équipe/Projet -> Éphémère/Run"]
-        Evo["Enrichissement Continu (Conversation & Analyse des Sources) + Promotion Gouvernée"]
+    subgraph Onto["1. Multi-Level Dynamic Ontology (Semantic Foundation)"]
+        Levels["4 Levels: Enterprise -> Domain/BU -> Team/Project -> Ephemeral/Run"]
+        Evo["Continuous Enrichment (Conversation & Source Analysis) + Governed Promotion"]
         Levels <--> Evo
     end
 
-    subgraph Org["2. Organisation, Catalogue Fédéré & Habilitations (RBAC/ABAC)"]
-        Cat["Catalogue Fédéré (Métadonnées & URI) : Workflows, Agents, Skills, Gabarits, Contextes, Ontologies"]
-        Sources["Sources de Vérité (Résolution à la volée + Cache Versionné)\ndb:// (ORCIA DB) | git:// (Dépôts Code) | nexus:// (Bundles Versionnés)"]
-        Perm["Visibilité : Privé / Équipe / Groupe Transverse / Entreprise"]
+    subgraph Org["2. Organization, Federated Catalog & Permissions (RBAC/ABAC)"]
+        Cat["Federated Catalog (Metadata & URI): Workflows, Agents, Skills, Templates, Contexts, Ontologies"]
+        Sources["Sources of Truth (On-the-Fly Resolution + Versioned Cache)\ndb:// (ORCIA DB) | git:// (Code Repos) | nexus:// (Versioned Bundles)"]
+        Perm["Visibility: Private / Team / Cross-Functional Group / Enterprise"]
         Sources --> Cat
     end
 
-    subgraph Def["3. Conception & Cycle de Vie"]
+    subgraph Def["3. Design & Lifecycle"]
         Code["1. Workflow-as-Code (YAML/JSON/GitOps)"]
-        Visual["2. Éditeur Visuel (No-Code/Low-Code)"]
-        Gen["3. Génération assistée par IA"]
+        Visual["2. Visual Editor (No-Code/Low-Code)"]
+        Gen["3. AI-Assisted Generation"]
     end
 
-    subgraph Engine["4. Moteur d'Orchestration & Mémoire (Blackboard)"]
-        Step1["Étape N (Agent IA / Humain / Script)\n+ Gabarit d'Artefact Cible"]
-        Gates{"Gates Multi-Critères\n1. Déterministe (Script / Schéma Gabarit / Ontologie)\n2. Agentique (Critique IA vs Gabarit & Ontologie)\n3. Humaine Assistée (Revue par Découpage)"}
-        Step2["Étape N+1"]
+    subgraph Engine["4. Orchestration Engine & Memory (Blackboard)"]
+        Step1["Step N (AI Agent / Human / Script)\n+ Target Artifact Template"]
+        Gates{"Multi-Criteria Gates\n1. Deterministic (Script / Template Schema / Ontology)\n2. Agentic (AI Critique vs Template & Ontology)\n3. Assisted Human (Chunked Review)"}
+        Step2["Step N+1"]
         Step1 --> Gates --> Step2
     end
 
-    subgraph Ecosystem["5. Écosystème d'Exécution"]
-        KB["Bases de Connaissances\n(Fichiers locaux, Vecteurs/Graphes, Connecteurs)"]
-        Skills["Skills & Outils\n(MCP, Markdown+Scripts, OpenAPI, Sandbox)"]
-        LLM["Multi-LLM Agnostique\n(OpenAI, Anthropic, Gemini, Ollama/vLLM)"]
+    subgraph Ecosystem["5. Execution Ecosystem"]
+        KB["Knowledge Bases\n(Local Files, Vectors/Graphs, Connectors)"]
+        Skills["Skills & Tools\n(MCP, Markdown+Scripts, OpenAPI, Sandbox)"]
+        LLM["Agnostic Multi-LLM\n(OpenAI, Anthropic, Gemini, Ollama/vLLM)"]
     end
 
-    subgraph Obs["6. Observabilité & FinOps"]
-        Trace["Tracing Complet & Replay"]
-        Cost["Budgets, Quotas & Coûts par Équipe/Run"]
+    subgraph Obs["6. Observability & FinOps"]
+        Trace["Full Tracing & Replay"]
+        Cost["Budgets, Quotas & Costs per Team/Run"]
     end
 
     UX <--> Onto
@@ -89,147 +89,147 @@ flowchart TB
     Engine --> Obs
 ```
 
-### Pilier 0 : Interface Conversationnelle par Défaut, Agent IA Adaptatif & Ergonomie Cognitive ("Chat-First + Canvas")
-- **Point d'entrée universel par la conversation** : Lorsqu'un utilisateur se connecte à ORCIA, l'écran d'accueil par défaut est une interface conversationnelle intelligente doublée d'un volet latéral dynamique (**Split-View / Canvas**), tout en conservant un accès direct aux vues dédiées (Catalogue, Administration, Monitoring).
-- **Adaptation automatique à l'interlocuteur humain (Persona-Aware AI)** : L'Agent IA qui dialogue avec l'utilisateur connaît son profil organisationnel (Rôle, Département/BU, Groupes transverses, Habilitations) et adapte automatiquement sa posture, son vocabulaire (via l'Ontologie Multi-Niveaux) et le niveau d'information restitué :
-  - *Profil Direction / Manager* : Vision synthétique, avancement macro des processus, KPIs, alertes FinOps et décisions Go/No-Go métier.
-  - *Profil Technique / Développeur / Architecte* : Détails techniques, inspection des diffs de code, logs d'exécution en sandbox, schémas YAML/JSON, traces MCP.
-  - *Profil Sécurité / Conformité / Qualité* : Focus sur les rapports d'audit des Gates Agentiques/Déterministes, le respect des gabarits et la traçabilité des habilitations.
-- **Ergonomie Cognitive & Accompagnement sur les Artefacts Volumineux** :
-  - Lorsqu'un artefact produit par une étape est volumineux ou complexe, le système ne submerge jamais l'humain avec un bloc brut. Il sélectionne dynamiquement une **stratégie d'accompagnement cognitive adaptée** :
-    1. **Synthèse Structurée (Briefing de Revue)** : Présentation immédiate du **Résumé exécutif**, des **Éléments clés**, des **Décisions prises par l'agent**, et des **Hypothèses retenues (Assumptions)** qui méritent l'attention de l'humain.
-    2. **Validation par Découpage (Chunked / Step-by-Step Review)** : Découpage logique de l'artefact en sections ou lots digestes (ex: par module, par chapitre du gabarit, ou par niveau de criticité) permettant à l'humain de valider, commenter ou régénérer section par section dans le *Canvas*.
-- **Principe d'Arbitrage Humain Systématique sur Options Équivalentes (No Silent Arbitrary Choice)** :
-  - Durant l'exécution d'une étape ou l'orchestration, **si un Agent IA fait face à plusieurs options ou architectures équivalentes** (compromis métier, choix de design, interprétations possibles d'une règle) sans qu'une Base de Connaissances ou l'Ontologie ne tranche formellement, **il a l'interdiction de choisir arbitrairement en silence**. Il suspend son action ou sollicite immédiatement l'humain dans la conversation en lui présentant clairement les options, leurs avantages/inconvénients et sa recommandation éventuelle pour obtenir un arbitrage explicite.
-- **Pilotage intégral depuis la conversation** :
-  1. **Lancement et suivi des processus** en langage naturel (*"Lance le workflow de release pour le service Paiement"*, *"Où en sont les processus de mon équipe ?"*).
-  2. **Passage des Gates, Revue Guidée & Co-édition** : L'utilisateur peut demander *"Quelles gates attendent ma validation ?"*, parcourir la synthèse des décisions/hypothèses, valider par découpage dans le volet *Canvas*, et approuver/rejeter directement depuis le fil de discussion.
-  3. **Interrogation du Catalogue, des KB et du Permission Broker** : Recherche de workflows/agents disponibles et accompagnement interactif pour obtenir une habilitation manquante.
+### Pillar 0: Default Conversational Interface, Adaptive AI Agent & Cognitive Ergonomics ("Chat-First + Canvas")
+- **Universal conversational entry point**: When a user logs into ORCIA, the default home screen is an intelligent conversational interface paired with a dynamic side pane (**Split-View / Canvas**), while retaining direct access to dedicated views (Catalog, Administration, Monitoring).
+- **Automatic adaptation to the human counterpart (Persona-Aware AI)**: The AI Agent conversing with the user knows their organizational profile (Role, Department/BU, Cross-functional groups, Permissions) and automatically adapts its stance, vocabulary (via the Multi-Level Ontology), and level of detail returned:
+  - *Executive / Manager Profile*: Synthetic overview, macro process progress, KPIs, FinOps alerts, and business Go/No-Go decisions.
+  - *Technical / Developer / Architect Profile*: Technical details, code diff inspection, sandbox execution logs, YAML/JSON schemas, MCP traces.
+  - *Security / Compliance / Quality Profile*: Focus on Agentic/Deterministic Gate audit reports, template compliance, and permission traceability.
+- **Cognitive Ergonomics & Support on Large Artifacts**:
+  - When an artifact produced by a step is large or complex, the system never overwhelms the human with a raw wall of text. It dynamically selects an **appropriate cognitive support strategy**:
+    1. **Structured Summary (Review Briefing)**: Immediate presentation of the **Executive Summary**, **Key Elements**, **Agent Decisions Made**, and **Assumptions Held** that warrant human attention.
+    2. **Chunked / Step-by-Step Validation**: Logical splitting of the artifact into digestible sections or batches (e.g., by module, by template chapter, or by criticality level) allowing the human to validate, comment, or regenerate section by section in the *Canvas*.
+- **Systematic Human Arbitration Principle on Equivalent Options (No Silent Arbitrary Choice)**:
+  - During step execution or orchestration, **if an AI Agent faces multiple equivalent options or architectures** (business trade-offs, design choices, possible interpretations of a rule) without a Knowledge Base or the Ontology formally deciding, **it is forbidden from choosing arbitrarily in silence**. It suspends its action or immediately prompts the human in the conversation, clearly presenting the options, their pros/cons, and any recommendation to obtain an explicit arbitration.
+- **Full Steering from the Conversation**:
+  1. **Launching and tracking processes** in natural language (*"Launch the release workflow for the Payment service"*, *"Where are my team's processes at?"*).
+  2. **Passing Gates, Guided Review & Co-editing**: The user can ask *"Which gates are awaiting my validation?"*, browse the decisions/assumptions briefing, validate via chunking in the *Canvas* pane, and approve/reject directly from the conversation thread.
+  3. **Querying the Catalog, KBs, and Permission Broker**: Searching for available workflows/agents and interactive guidance to obtain a missing permission.
 
-### Pilier 1 : Ontologie Dynamique Multi-Niveaux (Socle Sémantique Vivant)
-- **Structuration en 4 niveaux avec héritage et alignement** :
-  1. **Niveau 1 — Socle Entreprise (Corporate)** : Concepts universels, glossaire global, politiques et axiomes transverses de l'organisation.
-  2. **Niveau 2 — Domaine / Business Unit (BU)** : Concepts spécialisés par métier (ex: *Finance*, *Ingénierie IT*, *Juridique*, *SecOps*) héritant du socle Entreprise.
-  3. **Niveau 3 — Équipe / Projet / Workspace** : Concepts locaux, conventions d'équipe et mappings spécifiques.
-  4. **Niveau 4 — Éphémère / Exécution (Run-level)** : Concepts, entités et relations découverts à la volée lors d'une conversation avec l'humain ou de l'analyse des sources documentaires durant l'exécution d'un workflow.
-- **Évolution continue et Promotion Gouvernée** :
-  - Au fil de la conversation avec l'humain ou de l'ingestion des sources (KB), les agents détectent en temps réel les nouveaux concepts, synonymes, règles ou ambiguïtés sémantiques.
-  - Ces découvertes sont immédiatement exploitées au **Niveau 4 (Run)** et le système propose leur **promotion gouvernée** (via une carte interactive dans le chat ou une Gate dédiée) vers l'ontologie d'**Équipe (Niveau 3)**, de **BU (Niveau 2)** ou d'**Entreprise (Niveau 1)**.
-- **Les 3 Rôles Actifs Combinés de l'Ontologie dans ORCIA** :
-  1. **Ancrage du Blackboard et des Gabarits (Contrat de données sémantique)** : Les variables du dossier d'exécution (Blackboard) et les sections/schémas des Gabarits d'artefacts sont typés par les concepts de l'ontologie, garantissant que tous les agents d'un workflow partagent exactement les mêmes définitions et attributs obligatoires.
-  2. **Traduction Adaptative par Profil Humain (Pont linguistique)** : L'Agent Assistant s'appuie sur les correspondances entre niveaux d'ontologie pour traduire automatiquement les concepts techniques (ex: *Microservice Tier-1 / Latence P99* pour le Développeur) en concepts métiers/exécutifs (ex: *Actif Stratégique / Impact SLA* pour le Directeur).
-  3. **Guidage du RAG et Contrôle par les Gates (Garde-fou sémantique)** : La recherche dans les Bases de Connaissances utilise les relations de l'ontologie pour étendre le contexte pertinent, tandis que les **Gates Déterministes et Agentiques** vérifient formellement que les artefacts produits respectent le vocabulaire autorisé et les axiomes de l'ontologie active.
+### Pillar 1: Multi-Level Dynamic Ontology (Living Semantic Foundation)
+- **4-level structure with inheritance and alignment**:
+  1. **Level 1 — Enterprise Core (Corporate)**: Universal concepts, global glossary, organization-wide policies and axioms.
+  2. **Level 2 — Domain / Business Unit (BU)**: Domain-specialized concepts (e.g., *Finance*, *IT Engineering*, *Legal*, *SecOps*) inheriting from the Enterprise core.
+  3. **Level 3 — Team / Project / Workspace**: Local concepts, team conventions, and specific mappings.
+  4. **Level 4 — Ephemeral / Execution (Run-level)**: Concepts, entities, and relations discovered on the fly during a conversation with the human or analysis of documentary sources during a workflow execution.
+- **Continuous Evolution and Governed Promotion**:
+  - Throughout the conversation with the human or source ingestion (KB), agents detect new concepts, synonyms, rules, or semantic ambiguities in real time.
+  - These discoveries are immediately leveraged at **Level 4 (Run)** and the system proposes their **governed promotion** (via an interactive card in the chat or a dedicated Gate) to the **Team (Level 3)**, **BU (Level 2)**, or **Enterprise (Level 1)** ontology.
+- **The 3 Combined Active Roles of the Ontology in ORCIA**:
+  1. **Blackboard & Template Anchoring (Semantic Data Contract)**: Execution dossier (Blackboard) variables and Artifact Template sections/schemas are typed by ontology concepts, ensuring all agents in a workflow share the exact same definitions and mandatory attributes.
+  2. **Profile-Adaptive Translation (Linguistic Bridge)**: The Assistant Agent relies on mappings across ontology levels to automatically translate technical concepts (e.g., *Tier-1 Microservice / P99 Latency* for the Developer) into business/executive concepts (e.g., *Strategic Asset / SLA Impact* for the Director).
+  3. **RAG Guidance & Gate Control (Semantic Safeguard)**: Knowledge Base search uses ontology relations to expand relevant context, while **Deterministic and Agentic Gates** formally verify that produced artifacts comply with authorized vocabulary and active ontology axioms.
 
-### Pilier 2 : Modélisation des Processus & Gabarits d'Artefacts (Artifact Templates)
-- **3 modes de création des processus supportés** :
-  1. **Déclaratif / Workflow-as-Code (Priorité MVP)** : Définition structurée en YAML/JSON avec schémas stricts.
-  2. **Éditeur Visuel (Phase 2)** : Interface graphique en graphe (No-Code/Low-Code) synchronisée bidirectionnellement avec la représentation déclarative.
-  3. **Génération Assistée par IA (Phase 3)** : Création et modification de workflows par prompt en langage naturel à partir des agents et skills disponibles dans le catalogue.
-- **Gabarits d'Artefacts à Produire (Artifact Templates)** :
-  - Chaque étape peut imposer un ou plusieurs **Gabarits de sortie** : documents structurés (Markdown avec sections obligatoires et variables Jinja/Handlebars/Mustache) ou schémas de données stricts (JSON Schema / YAML Schema) ancrés sur l'**Ontologie**.
-  - Ces gabarits guident l'Agent IA (ou l'humain) lors de la génération, **structurent le découpage pour la validation humaine**, et servent de **contrat formel vérifié automatiquement par les Gates**.
+### Pillar 2: Process Modeling & Artifact Templates
+- **3 supported process authoring modes**:
+  1. **Declarative / Workflow-as-Code (MVP Priority)**: Structured definition in YAML/JSON with strict schemas.
+  2. **Visual Editor (Phase 2)**: Graph-based UI (No-Code/Low-Code) bidirectionally synchronized with the declarative representation.
+  3. **AI-Assisted Generation (Phase 3)**: Creation and modification of workflows via natural-language prompts using agents and skills available in the catalog.
+- **Artifact Templates to Produce**:
+  - Each step can enforce one or more **output Templates**: structured documents (Markdown with mandatory sections and Jinja/Handlebars/Mustache variables) or strict data schemas (JSON Schema / YAML Schema) anchored to the **Ontology**.
+  - These templates guide the AI Agent (or human) during generation, **structure the chunking for human validation**, and serve as a **formal contract automatically verified by Gates**.
 
-### Pilier 3 : Orchestration & Rôle des Agents IA
-- **3 modes d'orchestration** :
-  1. **Hybride (Priorité MVP)** : Chaque étape mobilise un agent spécialisé (ou un humain/script) tandis qu'un orchestrateur supervise le flux, le passage de contexte et l'évaluation des gates.
-  2. **Déterministe par étape** : Graphe fixe où l'IA n'intervient que comme exécutant isolé d'une tâche bornée.
-  3. **Dynamique / Autonome** : Un agent "Chef d'orchestre" planifie et adapte dynamiquement les sous-étapes et agents à activer en fonction de l'objectif et des bases de connaissances.
-- **Abstraction Multi-Modèles** : Routage agnostique vers les fournisseurs Cloud (OpenAI, Anthropic, Google Gemini) et les moteurs souverains/locaux (Ollama, vLLM, endpoints compatibles OpenAI).
+### Pillar 3: Orchestration & Role of AI Agents
+- **3 orchestration modes**:
+  1. **Hybrid (MVP Priority)**: Each step mobilizes a specialized agent (or a human/script) while an orchestrator supervises the flow, context passing, and gate evaluation.
+  2. **Step-by-Step Deterministic**: Fixed graph where AI acts solely as an isolated executor for a bounded task.
+  3. **Dynamic / Autonomous**: An "Orchestrator-in-Chief" agent dynamically plans and adapts sub-steps and agents to activate based on the objective and knowledge bases.
+- **Multi-Model Abstraction**: Agnostic routing to Cloud providers (OpenAI, Anthropic, Google Gemini) and sovereign/local engines (Ollama, vLLM, OpenAI-compatible endpoints).
 
-### Pilier 4 : Système de Gates (Jalons) & Human-in-the-Loop Assisté
-- **Gates multiples et composables entre les étapes** : Une transition entre l'étape $N$ et l'étape $N+1$ peut exiger le passage d'une ou plusieurs gates combinées :
-  - **Gate Déterministe** : Exécution d'un script développé, **validation automatique de la conformité structurelle de l'artefact produit vis-à-vis de son Gabarit (JSON/YAML Schema, sections Markdown obligatoires) et des règles formelles de l'Ontologie**, passage de tests unitaires/linters, règles métier.
-  - **Gate Agentique** : Un agent "Juge / Critique / Auditeur" indépendant évalue le livrable de l'étape selon une grille de critères, une KB de référence, **l'Ontologie active et les exigences sémantiques du Gabarit d'artefact**, tout en préparant la synthèse critique (points d'attention, décisions et hypothèses détectées) pour faciliter la Gate Humaine suivante.
-  - **Gate Humaine Assistée** : Validation par un ou plusieurs profils humains habilités, enrichie par un **mode de revue guidée** (Résumé, Éléments clés, Décisions prises, Hypothèses prises, et **Validation par découpage** pour les livrables volumineux).
-- **4 modes d'intervention humaine** :
-  1. **Go / No-Go aux Gates (Global ou par Découpage)** avec commentaires et possibilité de renvoyer tout ou partie du livrable à une étape précédente.
-  2. **Co-création et édition directe** des artefacts/livrables produits par les agents IA avant validation.
-  3. **Exécution complète d'une étape par un humain** (formulaires structurés, saisie métier, upload de pièces).
-  4. **Arbitrage d'options équivalentes & Intervention sur escalade / exception** : L'agent revient systématiquement vers l'humain lorsque plusieurs options équivalentes se présentent (choix d'architecture, de règle métier, d'ambiguïté ontologique ou d'orientation), lorsque son score de confiance est insuffisant, ou lorsqu'il détecte un blocage d'habilitation.
+### Pillar 4: Gate System (Milestones) & Assisted Human-in-the-Loop
+- **Multiple composable gates between steps**: A transition between step $N$ and step $N+1$ may require passing one or more combined gates:
+  - **Deterministic Gate**: Execution of a developed script, **automatic validation of structural compliance of the produced artifact against its Template (JSON/YAML Schema, mandatory Markdown sections) and formal Ontology rules**, unit tests/linters, business rules.
+  - **Agentic Gate**: An independent "Judge / Critic / Auditor" agent evaluates the step deliverable against a rubric, a reference KB, **the active Ontology, and the semantic requirements of the Artifact Template**, while preparing the critical synthesis (attention points, decisions, and detected assumptions) to facilitate the subsequent Human Gate.
+  - **Assisted Human Gate**: Validation by one or more authorized human profiles, enriched with a **guided review mode** (Summary, Key Elements, Decisions Made, Assumptions Held, and **Chunked Validation** for large deliverables).
+- **4 modes of human intervention**:
+  1. **Go / No-Go at Gates (Global or Chunked)** with comments and ability to send all or part of the deliverable back to an earlier step.
+  2. **Co-creation and direct editing** of artifacts/deliverables produced by AI agents before validation.
+  3. **Full execution of a step by a human** (structured forms, business input, file upload).
+  4. **Arbitration of equivalent options & Intervention on escalation / exception**: The agent systematically comes back to the human whenever multiple equivalent options arise (architecture choice, business rule, ontological ambiguity, or direction), when its confidence score is insufficient, or when it detects an authorization block.
 
-### Pilier 5 : Organisation Complexe, Catalogue Fédéré (DB / Git / Nexus) & Habilitations
-- **Structure organisationnelle tri-dimensionnelle** :
-  1. **Hiérarchique** : Organisation $\rightarrow$ Département / Business Unit $\rightarrow$ Équipe $\rightarrow$ Individu.
-  2. **Transverse (Rôles & Groupes métiers)** : Ex. *Architectes*, *SecOps*, *Juristes*, *Release Managers*.
-  3. **Workspaces (Espaces projets)** : Espaces isolés regroupant des membres invités et des ressources dédiées.
-- **Architecture de Catalogue en Fédération Pure (URI Resolution + Cache Local Versionné)** :
-  - Les définitions des **Agents**, des **Skills**, des **Workflows**, des **Gabarits d'artefacts** et des **Ontologies** peuvent résider soit dans la base de données d'ORCIA, soit dans des **dépôts partagés d'entreprise (Git dans le code source ou Sonatype Nexus / Artifactory)**.
-  - **Résolution à la volée par URI** : Le catalogue d'ORCIA ne duplique pas inutilement les contenus externes ; il stocke les métadonnées, les règles d'habilitation et l'URI versionnée de la ressource :
-    - `db://org/team/agent-architect@1.2.0` (Stocké nativement dans la DB d'ORCIA).
-    - `git://git.entreprise.internal/repo/project.git///.orcia/agents/reviewer.yaml?ref=v1.4.0` (Colocalisé dans le dépôt Git du code source).
-    - `nexus://nexus.entreprise.internal/repository/orcia-bundles/security-skill-bundle@2.1.0.tar.gz` (Packages/Bundles versionnés `.tar.gz`/`.zip`/OCI/NPM/PyPI publiés dans Nexus contenant Agents, Skills + scripts, Workflows, Ontologies ou Gabarits).
-  - **Cache local immuable & Content-Addressable (SHA-256)** : Au moment de l'exécution, le moteur d'ORCIA résout et télécharge le bundle ou fichier depuis Git/Nexus/DB, vérifie son empreinte cryptographique et le conserve dans un cache local versionné pour garantir la performance et le *Version Pinning*.
-- **Droits granulaires & Cycle de publication du Catalogue** :
-  - **Droits** : *Découverte (Catalogue)* vs *Exécution (Usage)* vs *Lecture/Inspection (voir le prompt/code/sources)* vs *Édition* vs *Administration*.
-  - **Cycle de vie de publication** : `Brouillon Privé` $\rightarrow$ `Partagé (Équipe/Workspace)` $\rightarrow$ `Soumis à validation` $\rightarrow$ `Publié (Catalogue Global ou Groupe restreint)`.
-  - **Fork & Surcharge (Inheritance)** : Une équipe peut cloner ou surcharger un workflow/agent/gabarit/ontologie standard de l'entreprise en y injectant son propre contexte ou ses propres gates additionnelles.
-- **Habilitations à l'exécution & "Permission Broker" IA** :
-  - **Modèle Hybride (Priorité MVP)** : Exécution par défaut avec les droits de l'utilisateur déclencheur (*Passthrough*), avec possibilité de déléguer un *Service Principal* (compte de service propre à l'agent) sur certaines ressources encapsulées (y compris l'authentification vers les dépôts Git ou Nexus privés de l'équipe).
-  - **Assistant d'Habilitation Intelligent (Fonctionnalité différenciante)** : Si un agent IA ou un utilisateur tente d'exécuter une étape ou d'accéder à un Skill/Contexte/Dépôt sans disposer de l'habilitation requise, l'agent ne se contente pas d'échouer : **il consulte une base/application de référence des procédures d'accès de l'entreprise et guide précisément l'humain sur la marche à suivre** (qui contacter, quel formulaire/workflow d'accès déclencher, quel rôle demander).
-- **Gouvernance des Gates** :
-  - **MVP** : Attribution aux rôles/groupes + délégation temporaire.
-  - **Roadmap (TODO)** : Quorum / approbations multiples (ex: $2/3$ architectes), Séparation des tâches (*Separation of Duties* : l'exécuteur ne peut pas valider sa propre gate), confidentialité intra-processus (masquage de certaines étapes/données selon l'intervenant), et fédération SSO/OIDC/SAML/LDAP + Audit Log immuable.
+### Pillar 5: Complex Organization, Federated Catalog (DB / Git / Nexus) & Permissions
+- **Three-dimensional organizational structure**:
+  1. **Hierarchical**: Organization $\rightarrow$ Department / Business Unit $\rightarrow$ Team $\rightarrow$ Individual.
+  2. **Cross-Functional (Roles & Business Groups)**: E.g. *Architects*, *SecOps*, *Legal*, *Release Managers*.
+  3. **Workspaces (Project Spaces)**: Isolated spaces grouping invited members and dedicated resources.
+- **Pure Federated Catalog Architecture (URI Resolution + Versioned Local Cache)**:
+  - Definitions of **Agents**, **Skills**, **Workflows**, **Artifact Templates**, and **Ontologies** can reside either in ORCIA's database or in **shared enterprise repositories (Git alongside source code or Sonatype Nexus / Artifactory)**.
+  - **On-the-fly URI Resolution**: ORCIA's catalog does not unnecessarily duplicate external content; it stores metadata, permission rules, and the versioned URI of the resource:
+    - `db://org/team/agent-architect@1.2.0` (Stored natively in ORCIA's DB).
+    - `git://git.entreprise.internal/repo/project.git///.orcia/agents/reviewer.yaml?ref=v1.4.0` (Colocated in the source code Git repository).
+    - `nexus://nexus.entreprise.internal/repository/orcia-bundles/security-skill-bundle@2.1.0.tar.gz` (Versioned `.tar.gz`/`.zip`/OCI/NPM/PyPI packages/bundles published in Nexus containing Agents, Skills + scripts, Workflows, Ontologies, or Templates).
+  - **Immutable Local Cache & Content-Addressable (SHA-256)**: At execution time, the ORCIA engine resolves and downloads the bundle or file from Git/Nexus/DB, verifies its cryptographic fingerprint, and stores it in a versioned local cache to guarantee performance and *Version Pinning*.
+- **Granular Rights & Catalog Publication Lifecycle**:
+  - **Rights**: *Discovery (Catalog)* vs *Execution (Usage)* vs *Read/Inspection (view prompt/code/sources)* vs *Edit* vs *Administration*.
+  - **Publication lifecycle**: `Private Draft` $\rightarrow$ `Shared (Team/Workspace)` $\rightarrow$ `Submitted for validation` $\rightarrow$ `Published (Global Catalog or Restricted Group)`.
+  - **Fork & Override (Inheritance)**: A team can clone or override a standard enterprise workflow/agent/template/ontology by injecting its own context or additional gates.
+- **Runtime Permissions & AI "Permission Broker"**:
+  - **Hybrid Model (MVP Priority)**: Default execution with the triggering user's rights (*Passthrough*), with the ability to delegate a *Service Principal* (agent-specific service account) on certain encapsulated resources (including authentication to the team's private Git or Nexus repositories).
+  - **Intelligent Permission Assistant (Differentiating Feature)**: If an AI agent or user attempts to execute a step or access a Skill/Context/Repository without holding the required permission, the agent does not merely fail: **it consults a reference knowledge base/application of enterprise access procedures and precisely guides the human on the steps to follow** (who to contact, which access form/workflow to trigger, which role to request).
+- **Gate Governance**:
+  - **MVP**: Assignment to roles/groups + temporary delegation.
+  - **Roadmap (TODO)**: Quorum / multiple approvals (e.g., $2/3$ architects), *Separation of Duties* (the executor cannot validate their own gate), intra-process confidentiality (masking certain steps/data by participant), and SSO/OIDC/SAML/LDAP federation + immutable Audit Log.
 
-### Pilier 6 : Bases de Connaissances (Contextes)
-- Utilisables à deux niveaux : **aide à l'orchestration** (choisir la bonne route, vérifier les règles de gouvernance, guider sur les habilitations) et **aide à l'exécution** (fournir le contexte métier à l'agent d'une étape), enrichies par l'**Ontologie Multi-Niveaux**.
-- **3 typologies supportées** :
-  1. **Documents & Fichiers locaux (Priorité MVP)** : Markdown, PDF, dépôts de fichiers locaux, indexation RAG locale guidée par l'ontologie.
-  2. **Bases vectorielles & Graphes de connaissances (Phase 2)** : pgvector, Qdrant, Neo4j/GraphRAG.
-  3. **Connecteurs d'entreprise externes (Phase 3)** : GitHub/GitLab, Notion, Confluence, Google Drive, SharePoint, APIs métiers.
+### Pillar 6: Knowledge Bases (Contexts)
+- Usable at two levels: **orchestration assistance** (choosing the right route, checking governance rules, guiding on permissions) and **execution assistance** (providing business context to a step's agent), enriched by the **Multi-Level Ontology**.
+- **3 supported typologies**:
+  1. **Local Documents & Files (MVP Priority)**: Markdown, PDF, local file repositories, local RAG indexing guided by the ontology.
+  2. **Vector Databases & Knowledge Graphs (Phase 2)**: pgvector, Qdrant, Neo4j/GraphRAG.
+  3. **External Enterprise Connectors (Phase 3)**: GitHub/GitLab, Notion, Confluence, Google Drive, SharePoint, business APIs.
 
-### Pilier 7 : Skills, Outils & Exécution Technique
-- **4 formats de Skills (résolus via `db://`, `git://` ou `nexus://`)** :
-  1. **Skills "Prompt + Ressources" (Markdown + Scripts)** : Dossiers ou bundles de compétences structurés (à la manière des skills Antigravity/Claude) réutilisables par plusieurs agents.
-  2. **Protocole MCP (Model Context Protocol)** : Connexion standardisée aux serveurs MCP d'outils et de contexte.
-  3. **Sandbox d'exécution de scripts** : Exécution isolée (Python, Bash, Node/TS) indispensable à la fois pour les Skills techniques et pour les **Gates déterministes**.
-  4. **Connecteurs HTTP / OpenAPI / Webhooks** : Appels déclaratifs vers le SI de l'entreprise.
+### Pillar 7: Skills, Tools & Technical Execution
+- **4 Skill formats (resolved via `db://`, `git://`, or `nexus://`)**:
+  1. **"Prompt + Resources" Skills (Markdown + Scripts)**: Structured skill folders or bundles (similar to Antigravity/Claude skills) reusable across multiple agents.
+  2. **MCP Protocol (Model Context Protocol)**: Standardized connection to tool and context MCP servers.
+  3. **Script Execution Sandbox**: Isolated execution (Python, Bash, Node/TS) essential for both technical Skills and **deterministic Gates**.
+  4. **HTTP / OpenAPI / Webhook Connectors**: Declarative calls to the enterprise IT landscape.
 
-### Pilier 8 : Gestion du Contexte & Mémoire Inter-Étapes
-- **Blackboard / Dossier d'Exécution Typé par l'Ontologie** : Chaque instance de processus possède un espace d'état structuré où chaque étape lit ses entrées et dépose ses artefacts/livrables versionnés (conformes aux **Gabarits d'artefacts** et aux concepts de l'**Ontologie**).
-- **Passage de contexte sélectif (Context Pruning & Privacy)** : Chaque étape ne reçoit que le sous-ensemble d'artefacts et de mémoire pertinent (optimisation des tokens, réduction des hallucinations et respect de la confidentialité).
-- **Mémoire Épisodique & Boucle d'Apprentissage Ontologique** : Les décisions prises aux gates humaines, les arbitrages d'options équivalentes, les nouveaux concepts découverts et les corrections apportées en co-édition peuvent être promus vers l'ontologie et les bases de connaissances pour améliorer les exécutions suivantes.
+### Pillar 8: Context Management & Inter-Step Memory
+- **Ontology-Typed Blackboard / Execution Dossier**: Each process instance has a structured state space where each step reads its inputs and deposits its versioned artifacts/deliverables (compliant with **Artifact Templates** and **Ontology** concepts).
+- **Selective Context Passing (Context Pruning & Privacy)**: Each step receives only the relevant subset of artifacts and memory (token optimization, hallucination reduction, and confidentiality compliance).
+- **Episodic Memory & Ontological Learning Loop**: Decisions made at human gates, arbitrations of equivalent options, newly discovered concepts, and co-editing corrections can be promoted to the ontology and knowledge bases to improve subsequent executions.
 
-### Pilier 9 : Versioning, Cycle de Vie, Observabilité & FinOps
-- **Épinglage de version immuable (Version Pinning)** : Toute instance de processus démarrée sur la version `v1.2` d'un workflow (et ses URI `git://...@commit` ou `nexus://...@1.0.0`, y compris la version de l'ontologie) conserve exactement ces versions jusqu'à sa terminaison via le cache local immuable, même si le processus dure plusieurs jours/semaines.
-- **Approche GitOps & Registry-Native** : Résolution native depuis Git et les registres d'artefacts Nexus.
-- **Time-Travel, Simulation & Replay** : Capacité à rejouer une exécution à partir de l'étape $N$ (en modifiant un artefact, un prompt, un gabarit ou un modèle) sans ré-exécuter les étapes $1$ à $N-1$.
-- **Observabilité & FinOps** :
-  - **Tracing granulaire** : Inspection complète de chaque étape (URI exacte de l'agent/skill/gabarit/ontologie résolu, prompt assemblé, documents de KB injectés, appels MCP/Skills, latence, sortie brute, rapport de gate).
-  - **Comptabilité FinOps** : Suivi des tokens et coûts en temps réel par Exécution, par Workflow, par Équipe/Département et par Utilisateur.
-  - **Garde-fous (Guardrails)** : Quotas et budgets max par exécution ou par équipe, détection de boucles infinies entre agents/gates, et routage intelligent vers des modèles légers pour les étapes simples.
-
----
-
-## 4. Cas d'Usage Pilote (Validation MVP) : Ingénierie Logicielle / IT
-
-Pour valider de bout en bout l'architecture d'ORCIA dès le MVP, le premier workflow de référence sera un **Processus d'Ingénierie Logicielle (ex: "De la demande de fonctionnalité / ticket jusqu'à la Pull Request validée et prête au déploiement")** :
-- **Ressources fédérées & Ontologie mobilisées** :
-  - *Ontologie Multi-Niveaux* : Socle Entreprise + Ontologie BU IT + Ontologie Équipe (avec enrichissement en temps réel lors de l'analyse du besoin).
-  - *Agents & Gabarits* résolus depuis le dépôt Git du projet (`git://...`) et la DB d'ORCIA (`db://...`).
-  - *Skills de vérification sécurité/qualité* résolus sous forme de bundle versionné depuis Nexus (`nexus://...`).
-  - *Contextes (KB)* : Architecture et conventions de code de l'équipe (Markdown local), politiques de sécurité de l'entreprise, et référentiel des habilitations IT.
-- **Étapes & Gates** :
-  1. **Étape 1 (Agent Analyste/Architecte + KB Conventions + Ontologie + Gabarit Spec Technique)** : Analyse du besoin, arbitrage avec l'humain si plusieurs options d'architecture équivalentes se présentent, enrichissement de l'ontologie Run, et génération de la spécification technique selon le Gabarit officiel.
-     - *Gate 1.1 (Déterministe & Agentique)* : Validation automatique de la structure du Gabarit (sections Markdown + schéma YAML), du respect de l'Ontologie, puis Agent Critique vérifiant la conformité aux standards d'architecture et générant le Briefing de Revue (Résumé, Éléments clés, Décisions, Hypothèses).
-     - *Gate 1.2 (Humaine Assistée - Rôle Tech Lead)* : Revue guidée par découpage de la spec dans le *Canvas*, co-édition éventuelle et validation Go/No-Go depuis le Chat.
-  2. **Étape 2 (Agent Développeur + Skills MCP/Scripts)** : Implémentation du code et des tests.
-     - *Gate 2.1 (Déterministe)* : Exécution automatique du compilateur, du linter et de la suite de tests unitaires en sandbox.
-     - *Gate 2.2 (Agentique)* : Revue de code automatisée (qualité & sécurité).
-  3. **Étape 3 (Préparation Déploiement / Release)** : Vérification des droits de déploiement sur l'environnement cible (avec déclenchement du *Permission Broker* dans le chat si l'utilisateur ou l'agent n'a pas l'habilitation requise) et approbation finale par le *Release Manager* (Gate Humaine avec synthèse traduite selon son profil via l'Ontologie).
+### Pillar 9: Versioning, Lifecycle, Observability & FinOps
+- **Immutable Version Pinning**: Any process instance started on version `v1.2` of a workflow (and its `git://...@commit` or `nexus://...@1.0.0` URIs, including the ontology version) retains those exact versions until completion via the immutable local cache, even if the process spans several days/weeks.
+- **GitOps & Registry-Native Approach**: Native resolution from Git and Nexus artifact registries.
+- **Time-Travel, Simulation & Replay**: Ability to replay an execution from step $N$ onward (modifying an artifact, prompt, template, or model) without re-executing steps $1$ through $N-1$.
+- **Observability & FinOps**:
+  - **Granular tracing**: Full inspection of every step (exact resolved URI of agent/skill/template/ontology, assembled prompt, injected KB documents, MCP/Skill calls, latency, raw output, gate report).
+  - **FinOps accounting**: Real-time tracking of tokens and costs per Execution, Workflow, Team/Department, and User.
+  - **Guardrails**: Quotas and max budgets per execution or team, detection of infinite loops between agents/gates, and smart routing to lightweight models for simple steps.
 
 ---
 
-## 5. Stratégie de Lotissement (MVP vs Roadmap)
+## 4. Pilot Use Case (MVP Validation): Software Engineering / IT
 
-| Domaine | Lot 1 : MVP (Fondations & Pilote IT) | Lot 2 : Scale Entreprise & Visuel | Lot 3 : Écosystème Avancé & Autonomie |
+To validate ORCIA's architecture end-to-end as early as the MVP, the first reference workflow will be a **Software Engineering Process (e.g., "From feature request / ticket to validated, deployment-ready Pull Request")**:
+- **Mobilized federated resources & Ontology**:
+  - *Multi-Level Ontology*: Enterprise Core + IT BU Ontology + Team Ontology (with real-time enrichment during requirements analysis).
+  - *Agents & Templates* resolved from the project's Git repository (`git://...`) and ORCIA's DB (`db://...`).
+  - *Security/quality verification skills* resolved as a versioned bundle from Nexus (`nexus://...`).
+  - *Contexts (KB)*: Team architecture and coding conventions (local Markdown), enterprise security policies, and IT permissions directory.
+- **Steps & Gates**:
+  1. **Step 1 (Analyst/Architect Agent + Conventions KB + Ontology + Technical Spec Template)**: Requirements analysis, arbitration with the human if multiple equivalent architecture options arise, Run ontology enrichment, and generation of the technical specification per the official Template.
+     - *Gate 1.1 (Deterministic & Agentic)*: Automatic validation of Template structure (Markdown sections + YAML schema), Ontology compliance, then Critic Agent verifying compliance with architecture standards and generating the Review Briefing (Summary, Key Elements, Decisions, Assumptions).
+     - *Gate 1.2 (Assisted Human - Tech Lead Role)*: Chunked guided review of the spec in the *Canvas*, optional co-editing, and Go/No-Go validation from Chat.
+  2. **Step 2 (Developer Agent + MCP Skills/Scripts)**: Implementation of code and tests.
+     - *Gate 2.1 (Deterministic)*: Automatic execution of the compiler, linter, and unit test suite in sandbox.
+     - *Gate 2.2 (Agentic)*: Automated code review (quality & security).
+  3. **Step 3 (Deployment / Release Preparation)**: Verification of deployment rights on the target environment (triggering the *Permission Broker* in chat if the user or agent lacks the required permission) and final approval by the *Release Manager* (Human Gate with summary translated to their profile via the Ontology).
+
+---
+
+## 5. Phasing Strategy (MVP vs Roadmap)
+
+| Domain | Batch 1: MVP (Foundations & IT Pilot) | Batch 2: Enterprise Scale & Visual | Batch 3: Advanced Ecosystem & Autonomy |
 | :--- | :--- | :--- | :--- |
-| **Expérience & Ergonomie Cognitive** | **Interface "Chat-First + Canvas/Split-View" par défaut**, **Agent IA Assistant adaptatif**, **Briefing (Résumé/Décisions/Hypothèses), Validation par découpage & Arbitrage d'options équivalentes** | Éditeur Visuel de Graphe (No-Code/Low-Code) bidirectionnel YAML, Widgets Generative UI avancés | Génération et modification de workflows assistées par IA directement dans le chat |
-| **Ontologie Multi-Niveaux** | **Ontologie déclarative à 4 niveaux (`Entreprise -> BU -> Équipe -> Run`)**, **Extraction temps réel + Promotion gouvernée**, **3 usages (Ancrage Blackboard/Gabarits, Traduction profil, Contrôle Gates/RAG)** | Éditeur visuel de graphe ontologique (OWL/RDF/Property Graph), détection avancée de conflits sémantiques inter-BU | Alignement ontologique autonome inter-entreprises et raisonnement neuro-symbolique complet |
-| **Fédération & Gabarits** | **Résolution à la volée `db://`, `git://`, `nexus://` + Cache local versionné**, **Gabarits Markdown/JSON Schema + validation par Gates** | Publication en un clic depuis l'UI ORCIA vers Git (PR) ou Nexus (Bundle), Scaffolds multi-fichiers | Signature cryptographique des bundles (Cosign/SLSA) et gouvernance inter-registres |
-| **Orchestration** | Mode **Hybride** (Agents par étape + Orchestrateur supervisé) | Mode **Déterministe pur** optimisé haute performance | Mode **Dynamique / Autonome** (Planification par agent chef d'orchestre) |
-| **Gates** | Multi-gates : **Humaine Assistée (Découpage)**, **Agentique**, **Déterministe (Script, Conformité Gabarit & Ontologie)** | Quorum (approbations multiples), Séparation des tâches (SoD) | Gates prédictives et auto-adaptatives selon le niveau de risque |
-| **Habilitations** | Org/Équipe/Groupes/Workspaces, RBAC Catalogue, Passthrough + Service Principal, **Guide IA d'obtention d'habilitation** | Confidentialité intra-processus (masquage d'étapes), SSO (OIDC/SAML), Audit Log immuable | Gouvernance fédérée inter-organisations et politiques ABAC dynamiques |
-| **Bases de Connaissances** | **Fichiers locaux (Markdown, PDF)** & Indexation RAG locale enrichie par l'Ontologie + KB procédures d'accès | Bases vectorielles dédiées (pgvector/Qdrant) & Graphes (Neo4j/GraphRAG) | Connecteurs externes temps réel (Confluence, Notion, GitHub, Drive...) |
-| **Skills & Outils** | **Skills Markdown+Scripts (DB/Git/Nexus)**, Exécution Sandbox, premiers outils **MCP** | Connecteurs HTTP/OpenAPI déclaratifs, Catalogue MCP d'entreprise | Marketplace interne de Skills versionnés avec tests de sécurité auto |
-| **Contexte & Versioning** | **Blackboard typé par l'Ontologie**, filtrage par étape, **Version Pinning**, **Replay d'étape** | Synchronisation webhooks Git/Nexus, Dry-Run comparatif entre 2 versions | Mémoire épisodique auto-apprenante à partir des retours des gates humaines |
-| **Observabilité & FinOps** | Tracing par étape, calcul des tokens/coûts par Run/Équipe, plafond par exécution | Tableaux de bord FinOps par BU/Département, quotas mensuels, alertes | Routage FinOps automatique multi-modèles (optimisation coût/qualité) |
+| **Experience & Cognitive Ergonomics** | **Default "Chat-First + Canvas/Split-View" interface**, **Adaptive Assistant AI Agent**, **Briefing (Summary/Decisions/Assumptions), Chunked validation & Arbitration of equivalent options** | Bidirectional YAML Visual Graph Editor (No-Code/Low-Code), advanced Generative UI widgets | AI-assisted workflow creation and modification directly in chat |
+| **Multi-Level Ontology** | **Declarative 4-level ontology (`Enterprise -> BU -> Team -> Run`)**, **Real-time extraction + Governed promotion**, **3 uses (Blackboard/Template anchoring, Profile translation, Gate/RAG control)** | Visual ontology graph editor (OWL/RDF/Property Graph), advanced cross-BU semantic conflict detection | Autonomous cross-enterprise ontological alignment and full neuro-symbolic reasoning |
+| **Federation & Templates** | **On-the-fly resolution `db://`, `git://`, `nexus://` + Versioned local cache**, **Markdown/JSON Schema templates + Gate validation** | One-click publishing from ORCIA UI to Git (PR) or Nexus (Bundle), multi-file scaffolds | Cryptographic signing of bundles (Cosign/SLSA) and cross-registry governance |
+| **Orchestration** | **Hybrid** mode (Per-step agents + supervised Orchestrator) | High-performance optimized **Pure Deterministic** mode | **Dynamic / Autonomous** mode (Planning by orchestrator-in-chief agent) |
+| **Gates** | Multi-gates: **Assisted Human (Chunked)**, **Agentic**, **Deterministic (Script, Template & Ontology compliance)** | Quorum (multiple approvals), Separation of Duties (SoD) | Predictive and self-adapting gates based on risk level |
+| **Permissions** | Org/Team/Groups/Workspaces, Catalog RBAC, Passthrough + Service Principal, **AI Permission Acquisition Guide** | Intra-process confidentiality (step masking), SSO (OIDC/SAML), immutable Audit Log | Cross-organization federated governance and dynamic ABAC policies |
+| **Knowledge Bases** | **Local files (Markdown, PDF)** & Ontology-enriched local RAG indexing + Access procedures KB | Dedicated vector databases (pgvector/Qdrant) & Graphs (Neo4j/GraphRAG) | Real-time external connectors (Confluence, Notion, GitHub, Drive...) |
+| **Skills & Tools** | **Markdown+Scripts Skills (DB/Git/Nexus)**, Sandbox execution, initial **MCP** tools | Declarative HTTP/OpenAPI connectors, Enterprise MCP Catalog | Internal marketplace of versioned Skills with automated security testing |
+| **Context & Versioning** | **Ontology-typed Blackboard**, per-step filtering, **Version Pinning**, **Step replay** | Git/Nexus webhook sync, comparative Dry-Run between 2 versions | Self-learning episodic memory from human gate feedback |
+| **Observability & FinOps** | Per-step tracing, token/cost calculation per Run/Team, per-execution ceiling | FinOps dashboards per BU/Department, monthly quotas, alerts | Automatic multi-model FinOps routing (cost/quality optimization) |

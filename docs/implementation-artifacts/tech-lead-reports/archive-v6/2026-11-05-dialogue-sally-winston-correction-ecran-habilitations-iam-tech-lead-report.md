@@ -1,164 +1,164 @@
-# 2026-11-05 — Dialogue Sally (UX/UI) & Winston (Architecte) : Refonte & Épuration de l'Écran d'Habilitations IAM (`/settings` — Organisation & Habilitations)
+# 2026-11-05 — Dialogue Sally (UX/UI) & Winston (Architect): Redesign & Cleanup of the IAM Permissions Screen (`/settings` — Organization & Permissions)
 
-> **Convention de nommage du fichier (Obligatoire — créé AVANT toute modification de code)** :
-> - Demande d'ajustement, correctif ou évolution hors Story : `docs/implementation-artifacts/tech-lead-reports/2026-11-05-dialogue-sally-winston-correction-ecran-habilitations-iam-tech-lead-report.md`
+> **File Naming Convention (Mandatory — created BEFORE any code modification)**:
+> - Adjustment request, fix, or out-of-Story evolution: `docs/implementation-artifacts/tech-lead-reports/2026-11-05-dialogue-sally-winston-correction-ecran-habilitations-iam-tech-lead-report.md`
 
-- **Date** : 2026-11-05
-- **Story / Clé Sprint** : `2026-11-05-dialogue-sally-winston-correction-ecran-habilitations-iam` (`Post-Epic 12` / `Ajustement UX/UI & Architecture IAM`)
-- **Auteur / Contexte** : Binôme **Sally (`bmad-agent-ux-designer`)** & **Winston (`bmad-agent-architect`)** — Résolution des 6 anomalies UX/UI et d'architecture relevées par l'utilisateur sur la section `2. Attribuer et Gérer les Règles d'Habilitation` de l'écran `/settings` (`Organisation & Habilitations`), respect strict des 11 règles fondamentales UX/UI et des 3 règles de Microcopy Centrée Utilisateur & Aide Contextuelle Ciblée (`ⓘ`), et découpage modulaire `< 400 lignes`.
-- **Commits associés** : `d11d89a`
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte, Problématique & Dialogue Structuré entre Sally (UX/UI) et Winston (Architecte)
-
-Sur l'écran **`Configuration de la Plateforme & Organisation` (`/settings`, onglet `Organisation & Habilitations`)**, l'utilisateur a soulevé 6 anomalies majeures à partir d'une capture d'écran réelle de la section **`2. Attribuer et Gérer les Règles d'Habilitation`**.
-
-Voici le dialogue d'analyse et de décision entre **🎨 Sally (UX Designer & UI Specialist)** et **🏛️ Winston (System Architect & Technical Design Leader)** répondant point par point aux observations de l'utilisateur :
+- **Date**: 2026-11-05
+- **Story / Sprint Key**: `2026-11-05-dialogue-sally-winston-correction-ecran-habilitations-iam` (`Post-Epic 12` / `IAM UX/UI & Architecture Adjustment`)
+- **Author / Context**: **Sally (`bmad-agent-ux-designer`)** & **Winston (`bmad-agent-architect`)** — Resolution of the 6 UX/UI and architectural anomalies reported by the user on the `2. Attribuer et Gérer les Règles d'Habilitation` section of the `/settings` screen (`Organization & Permissions`), strict compliance with the 11 fundamental UX/UI rules and the 3 User-Centric Microcopy & Targeted Contextual Help (`ⓘ`) rules, and modular splitting `< 400 lines`. <!-- markdown-english-ignore -->
+- **Associated Commits**: `d11d89a`
 
 ---
 
-#### Point 1 — Grisage de la section « 2. Attribuer et Gérer les Règles d'Habilitation » tant qu'aucune organisation (BU ou Espace) n'est connue en base de données
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-- **🎨 Sally (UX/UI)** :
-  > « Sur la capture d'écran, la section 1 indique *"Aucune unité d'organisation (BU ou Espace) configurée"*, mais la section 2 juste en dessous laisse tous ses champs actifs ! Du coup, l'utilisateur tente de créer une règle d'accès alors que la structure de l'entreprise est encore vierge. Selon nos **Règles UX #2 (Simplicité / Loi de Hick)** et **#4 (Feedback immédiat)**, tant qu'aucune Direction (BU) ni aucun Espace de travail n'existe (`orgUnits.length === 0 && workspaces.length === 0`), tous les contrôles de la section 2 doivent être **grisés (`disabled`)** avec une indication visuelle claire (`data-testid="rbac-grants-disabled-no-org-hint"`) : *"Créez d'abord au moins une Direction (BU) ou un Espace dans la section 1 ci-dessus avant de pouvoir attribuer des règles d'habilitation."* Dès que la première unité est créée en base, la section 2 se déverrouille instantanément. »
-- **🏛️ Winston (Architecte)** :
-  > « Du point de vue du modèle de domaine IAM (`AD-21`), un `RolePermissionGrant` rattaché à un arbre d'organisation vide n'a aucun sens opérationnel au Jour 0. Je valide le verrouillage réactif piloté par `const hasNoKnownOrganization = orgUnits.length === 0 && workspaces.length === 0;` synchronisé avec PostgreSQL 18 via `usePlatformSetup()`. Nous appliquons `disabled={hasNoKnownOrganization}` sur `rbac-subject-type-select`, `rbac-subject-input`, le sélecteur de périmètre cible, `rbac-effect-select`, toutes les cases à cocher `rbac-verb-checkbox-*` et le bouton `create-rbac-grant-btn`. »
+### 1.1 Context, Problem Statement & Structured Dialogue between Sally (UX/UI) and Winston (Architect)
 
----
+On the **`Platform & Organization Configuration` (`/settings`, `Organization & Permissions` tab)** screen, the user raised 6 major anomalies from a real screenshot of the **`2. Attribuer et Gérer les Règles d'Habilitation`** section. <!-- markdown-english-ignore -->
 
-#### Point 2 — Pourquoi y avait-il un champ texte libre à côté de « Sur quoi ? » et suppression de cette redondance
-
-- **🏛️ Winston (Architecte)** :
-  > « Expliquons franchement pourquoi ce champ texte (`rbac-scope-input`) existait à côté de la liste déroulante (`rbac-scope-preset-select`) : lors du prototypage initial de la Story 8.1/8.3, quand aucune unité d'organisation n'était encore créée, la liste déroulante était masquée et un `<input type="text">` servait de rustine pour taper manuellement un identifiant de périmètre (`GLOBAL` ou un slug). Ensuite, quand des BU/Espaces ont été ajoutés, la liste déroulante est apparue **à côté** de l'input texte au lieu de le remplacer ! Résultat : l'utilisateur voit une liste déroulante déjà positionnée sur `GLOBAL` et un champ texte libre à droite où il a légitimement tapé `?????` en se demandant ce qu'on attendait de lui. »
-- **🎨 Sally (UX/UI)** :
-  > « C'est l'exemple typique d'une dette d'interface qui viole la **Loi de Hick (1 champ = 1 intention)**. Puisque la section 2 n'est désormais active que lorsqu'au moins une organisation (BU ou Espace) existe en base, l'utilisateur ne doit **jamais** avoir à taper un slug technique au clavier ! Nous remplaçons le couple bancal `(select + input texte)` par **un unique sélecteur déroulant clair** sous **`Sur quoi ? (Périmètre cible)`** proposant :
-  > - `Plateforme entière` (valeur `GLOBAL`)
-  > - chaque Direction (BU) connue en base (`Direction (BU) : <Nom>`)
-  > - chaque Espace connu en base (`Espace : <Nom>`) »
+Below is the analysis and decision dialogue between **🎨 Sally (UX Designer & UI Specialist)** and **🏛️ Winston (System Architect & Technical Design Leader)** addressing each of the user's observations point by point:
 
 ---
 
-#### Point 3 — Concurrence directe entre « Action principale » (`rbac-verb-select`) et « Habilitations à attribuer : » (`rbac-verbs-checkbox-group`)
+#### Point 1 — Disabling the "2. Attribuer et Gérer les Règles d'Habilitation" section while no organization (BU or Space) exists in the database <!-- markdown-english-ignore -->
 
-- **🎨 Sally (UX/UI)** :
-  > « Regardons la capture : sur la première ligne du formulaire, il y a une liste déroulante **"Action principale : Exécuter / Utiliser"**, et juste en dessous une barre de cases à cocher **"Habilitations à attribuer : [x] Tous [x] Créer [x] Lire..."**. Les deux contrôles modifient la même liste de verbes et se contredisent visuellement : si je choisis "Exécuter" en haut mais que je coche "Tous" en bas, quelle est mon action principale ? Aucune ! C'est un vestige d'avant l'ajout de la sélection multiple par cases à cocher.
-  > **Décision UX** : Nous **supprimons purement et simplement** la liste déroulante *"Action principale"* (`rbac-verb-select`). Il ne reste qu'un seul endroit unique, visuel et immédiat pour choisir les droits accordés : le groupe de cases à cocher **"Habilitations à attribuer :"** (`Tous`, `Créer`, `Lire / Voir les secrets`, `Modifier`, `Supprimer`, `Exécuter / Utiliser`, `Déléguer des droits`). »
-- **🏛️ Winston (Architecte)** :
-  > « En supprimant `grantVerb` et `rbac-verb-select`, l'état du formulaire dépend exclusivement de `grantSelectedVerbs: readonly UiPermissionVerb[]` (initialisé par défaut à `["execute"]`). Si aucune case n'est cochée, le bouton d'ajout est désactivé. C'est plus simple, sans état dupliqué ni effet de bord. »
-
----
-
-#### Point 4 — Éradication des termes anglais entre parenthèses dans l'interface française
-
-- **🎨 Sally (UX/UI)** :
-  > « Notre **Règle Impérative #1 de Microcopy** interdit formellement la plomberie et les identifiants techniques anglais dans l'interface française. Or, l'écran affichait les enums du code entre parenthèses partout ! Voici le nettoyage intégral que nous appliquons en français :
-  > 1. **Type de bénéficiaire** : `Rôle (ROLE)` $\rightarrow$ **`Rôle`** ; `Utilisateur (USER)` $\rightarrow$ **`Utilisateur`**.
-  > 2. **Périmètre global** : `GLOBAL (Plateforme)` $\rightarrow$ **`Plateforme entière`**.
-  > 3. **Effet de la règle** :
-  >    - `Autoriser (ALLOW) — ...` $\rightarrow$ **`Autoriser — Accorde les actions cochées sur le périmètre choisi`**
-  >    - `Interdire (DENY) — ...` $\rightarrow$ **`Interdire — Bloque explicitement ces actions (prioritaire sur toute autorisation)`**
-  >    - `Couper l'héritage (INHERITANCE_BLOCK) — ...` $\rightarrow$ **`Isoler ce périmètre — N'applique pas les droits hérités de la Direction parente`**
-  > 4. **Cases à cocher des 6 habilitations** : suppression totale de `(create)`, `(read)`, `(update)`, `(delete)`, `(execute)`, `(grant)` $\rightarrow$ **`Créer`**, **`Lire / Voir les secrets`**, **`Modifier`**, **`Supprimer`**, **`Exécuter / Utiliser`**, **`Déléguer des droits`**.
-  > 5. **Liste des règles créées en bas** :
-  >    - Au lieu de `Rôle (ROLE:Product Manager) → Périmètre cible : ...`, afficher **`Rôle : Product Manager → Périmètre cible : ...`** (avec le nom lisible du périmètre cible, ex. `Plateforme entière` ou le nom de la BU/Espace).
-  >    - Au lieu du badge anglais brut `grant (ALLOW)`, afficher un badge en français : **`Déléguer des droits · Autorisé`** (ou `Interdit` / `Périmètre isolé`).
-  > 6. **Section 1 (Création d'unité)** : remplacer `BU (Business Unit / Direction)` par **`Direction / Pôle (BU)`**. »
+- **🎨 Sally (UX/UI)**:
+  > "In the screenshot, section 1 says *'No organization unit (BU or Space) configured'*, yet section 2 right below leaves all its fields active! As a result, the user tries to create an access rule while the company structure is still blank. According to our **UX Rules #2 (Simplicity / Hick's Law)** and **#4 (Immediate feedback)**, as long as no Direction (BU) or Workspace exists (`orgUnits.length === 0 && workspaces.length === 0`), all controls in section 2 must be **disabled (`disabled`)** with a clear visual hint (`data-testid="rbac-grants-disabled-no-org-hint"`): *'First create at least one Direction (BU) or Space in section 1 above before assigning permission rules.'* As soon as the first unit is created in the database, section 2 unlocks immediately."
+- **🏛️ Winston (Architect)**:
+  > "From the IAM domain model (`AD-21`) perspective, a `RolePermissionGrant` attached to an empty organization tree makes no operational sense on Day 0. I approve reactive locking driven by `const hasNoKnownOrganization = orgUnits.length === 0 && workspaces.length === 0;` synchronized with PostgreSQL 18 via `usePlatformSetup()`. We apply `disabled={hasNoKnownOrganization}` on `rbac-subject-type-select`, `rbac-subject-input`, the target scope selector, `rbac-effect-select`, all `rbac-verb-checkbox-*` checkboxes, and the `create-rbac-grant-btn` button."
 
 ---
 
-#### Point 5 — Explication claire de « Périmètre cible » + Icône d'aide contextuelle `ⓘ` dédiée (`iam-target-scope`)
+#### Point 2 — Why was there a free text field next to "Sur quoi ?" (On what?) and removing this redundancy <!-- markdown-english-ignore -->
 
-- **🎨 Sally (UX/UI)** :
-  > « L'utilisateur demande *"Que signifie Périmètre cible ?"*. Conformément à notre **Règle Impérative #3 (Zéro pavé explicatif dans l'espace de travail — Renvoi systématique par icône `ⓘ` vers la colonne d'aide contextuelle droite)** :
-  > 1. Nous intitulons le champ **`Sur quoi ? (Périmètre cible)`** et plaçons juste à côté du libellé un bouton **`ⓘ` (`<ContextualInfoTriggerButton sectionId="iam-target-scope" ... />`)**.
-  > 2. Au clic sur ce `ⓘ`, la colonne d'aide contextuelle à droite s'ouvre automatiquement et surligne la section **`help-section-iam-target-scope`** rédigée en français clair et sans jargon :
-  >    *"Qu'est-ce que le Périmètre cible (« Sur quoi ? ») ? Le périmètre cible désigne l'endroit précis de votre organisation où s'applique la règle d'habilitation : soit toute la plateforme, soit une Direction (BU) entière et ses équipes, soit un seul Espace de travail (équipe/projet). Par exemple, donner un droit à « Product Manager » sur le périmètre cible « Espace : PortalCore » signifie que ce droit ne s'exercera que dans l'espace PortalCore, sans donner accès aux autres espaces de l'entreprise."* »
-
----
-
-#### Point 6 — Contrôle de volumétrie (`< 400 lignes`) et découpage modulaire de `apps/web/src/routes/settings.tsx`
-
-- **🏛️ Winston (Architecte)** :
-  > « `apps/web/src/routes/settings.tsx` a atteint `1 450 lignes` en cumulant les 6 onglets de configuration dans un seul composant monolithique. Conformément à la politique Tech Lead (`GEMINI.md` — découpage systématique au-delà de `300–400 lignes`), nous extrayons :
-  > - [`apps/web/src/routes/SettingsIamOrganizationSection.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/routes/SettingsIamOrganizationSection.tsx) (`< 360 lignes`) pour l'onglet 1 (`Organisation & Habilitations`),
-  > - [`apps/web/src/routes/SettingsOtherTabsSection.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/routes/SettingsOtherTabsSection.tsx) (`< 380 lignes`) ou sous-composants par onglet afin que `settings.tsx` redescende sous la barre des `350 lignes`. »
+- **🏛️ Winston (Architect)**:
+  > "Let's be honest about why that text input (`rbac-scope-input`) existed next to the dropdown (`rbac-scope-preset-select`): during initial prototyping of Story 8.1/8.3, when no organization unit had been created yet, the dropdown was hidden and an `<input type="text">` acted as a temporary workaround to manually type a scope identifier (`GLOBAL` or a slug). Later, when BUs/Spaces were added, the dropdown appeared **next to** the text input instead of replacing it! As a result, the user sees a dropdown already set to `GLOBAL` and a free text box to the right where they rightly typed `?????` wondering what was expected of them."
+- **🎨 Sally (UX/UI)**:
+  > "That is a textbook example of UI debt violating **Hick's Law (1 field = 1 intent)**. Since section 2 is now active only when at least one organization (BU or Space) exists in the database, the user must **never** have to type a technical slug on the keyboard! We replace the awkward `(select + text input)` pair with **a single clear dropdown selector** under **`Sur quoi ? (Périmètre cible)`** offering: <!-- markdown-english-ignore -->
+  > - `Plateforme entière` (value `GLOBAL`) <!-- markdown-english-ignore -->
+  > - each Direction (BU) known in the database (`Direction (BU) : <Name>`) <!-- markdown-english-ignore -->
+  > - each Space known in the database (`Espace : <Name>`)" <!-- markdown-english-ignore -->
 
 ---
 
-### 1.2 Exploration, Analyse d'Impact GitNexus, Factorisation & Dette Technique
-- **Analyse d'Impact GitNexus (`gitnexus_context`, `gitnexus_impact` sur `repo: "/home/romain/Documents/Projects/ORCIA"`)** :
-  - `SettingsHubView` (`Function:apps/web/src/routes/settings.tsx:SettingsHubView`) :
-    - `risk: LOW`, `impactedCount: 3` (`d=1`: `apps/web/src/routes/settings.tsx`, `apps/web/src/router.tsx` ; `d=2`: `apps/web/src/main.tsx`).
-  - `buildContextualHelpArticle` (`Function:apps/web/src/components/contextualHelpCatalog.ts:buildContextualHelpArticle`) :
-    - Appelé par `ShellContainer.tsx` pour alimenter la colonne d'aide contextuelle droite (`Zone 4`) et le centre d'aide (`/help`).
-- **Opportunités de Factorisation & Résorption de Dette Technique** :
-  - Extraction de `SettingsIamOrganizationSection.tsx` depuis `settings.tsx`, isolant toute la logique d'organisation (`BU` / `Espace`) et d'habilitations (`RBAC`) dans un composant dédié, lisible et maintenable (`< 360 lignes`).
+#### Point 3 — Direct conflict between "Primary action" (`rbac-verb-select`) and "Permissions to assign:" (`rbac-verbs-checkbox-group`)
+
+- **🎨 Sally (UX/UI)**:
+  > "Looking at the screenshot: on the first row of the form, there is a dropdown **'Primary action: Execute / Use'**, and right below it a row of checkboxes **'Permissions to assign: [x] All [x] Create [x] Read...'**. Both controls modify the same list of verbs and visually contradict each other: if I pick 'Execute' at the top but check 'All' at the bottom, what is my primary action? None! It's a leftover from before multi-select checkboxes were added.
+  > **UX Decision**: We **completely remove** the *'Primary action'* dropdown (`rbac-verb-select`). Only a single, visual, immediate place remains to pick granted permissions: the **'Permissions to assign:'** checkbox group (`All`, `Create`, `Read / View secrets`, `Edit`, `Delete`, `Execute / Use`, `Delegate permissions`)."
+- **🏛️ Winston (Architect)**:
+  > "By removing `grantVerb` and `rbac-verb-select`, the form state depends exclusively on `grantSelectedVerbs: readonly UiPermissionVerb[]` (defaulting to `["execute"]`). If no checkbox is checked, the add button is disabled. It's simpler, with no duplicated state or side effects."
 
 ---
 
-## 2. Plan d'Implémentation
+#### Point 4 — Eradicating English terms in parentheses across the French UI
 
-### 2.1 Schéma de Données & Migrations Alembic (`infra/migrations/versions/...`, si applicable)
-- Aucune migration Alembic requise : la persistance PostgreSQL 18 de `orgUnits`, `workspaces` et `rbacGrants` (`GET/PUT /api/v1/bootstrap/platform-setup-state` + tables `org_units`, `workspaces`, `role_permission_grants`) est déjà en place et inchangée.
-
-### 2.2 Noyau Métier Hexagonal, Orchestration & Workers (`packages/orcia-core/`, `apps/worker/`, `infra/sandbox/`)
-- Aucun changement requis dans `packages/orcia-core` ou `apps/worker`.
-
-### 2.3 Couche Backend API, Sécurité & Contrats (`apps/api/`, `packages/api-client/`)
-- Aucun changement de contrat OpenAPI requis (`0-diff` préservé).
-
-### 2.4 Interface Utilisateur & Expérience (`apps/web/`)
-1. **Création de [`apps/web/src/routes/SettingsIamOrganizationSection.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/routes/SettingsIamOrganizationSection.tsx)** :
-   - **Section 1 (`Structure de l'Organisation`)** :
-     - Libellé français `Direction / Pôle (BU)` (au lieu de `BU (Business Unit / Direction)`).
-   - **Section 2 (`2. Attribuer et Gérer les Règles d'Habilitation`)** :
-     - Calcul de `const hasNoKnownOrganization = orgUnits.length === 0 && workspaces.length === 0;`.
-     - Affichage d'un bandeau d'information `data-testid="rbac-grants-disabled-no-org-hint"` lorsque `hasNoKnownOrganization === true`, et application de `disabled={hasNoKnownOrganization}` (ainsi qu'une opacité visuelle `0.55`) sur tous les champs et boutons du formulaire.
-     - Suppression de l'input texte redondant à côté de `Sur quoi ? (Périmètre cible)` : conservation d'un **unique `<select>`** (`data-testid="rbac-scope-select"`, avec alias compatible test `data-scope-selector="true"`) listant `Plateforme entière` (`GLOBAL`), les `orgUnits` (`Direction (BU) : ...` / `Espace : ...`) et les `workspaces` connus en base.
-     - Ajout du bouton `ⓘ` `<ContextualInfoTriggerButton sectionId="iam-target-scope" ... />` immédiatement à côté du libellé `Sur quoi ? (Périmètre cible)`.
-     - Suppression du sélecteur concurrent `Action principale` (`rbac-verb-select`) : sélection des droits exclusivement via le groupe de cases à cocher `Habilitations à attribuer :` (`rbac-verbs-checkbox-group`).
-     - Purge de tous les termes anglais entre parenthèses en français (`Rôle`, `Utilisateur`, `Plateforme entière`, `Créer`, `Lire / Voir les secrets`, `Modifier`, `Supprimer`, `Exécuter / Utiliser`, `Déléguer des droits`, `Autoriser — ...`, `Interdire — ...`, `Isoler ce périmètre — ...`, et badges de règles en français `Exécuter / Utiliser · Autorisé`).
-2. **Mise à jour de [`apps/web/src/components/contextualHelpCatalog.ts`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/components/contextualHelpCatalog.ts)** :
-   - Ajout de la section `iam-target-scope` (*« Qu'est-ce que le Périmètre cible (« Sur quoi ? ») ? »*) dans `CONFIGURATION_SECTIONS_FR` et `CONFIGURATION_SECTIONS_EN`, et nettoyage des résidus d'identifiants techniques (`ROLE:Chef1`, `INHERITANCE_BLOCK`, `ALLOW`, `DENY`, `create, read...`) dans les textes français de l'aide contextuelle.
-3. **Mise à jour de [`apps/web/src/__tests__/i18n-and-shell.test.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/__tests__/i18n-and-shell.test.tsx)** :
-   - Vérification du grisage initial de la section 2 tant qu'aucune BU ni aucun Espace n'existe, puis de son déverrouillage dès la création d'une BU/Espace ;
-   - Vérification de l'absence du champ texte redondant et du sélecteur concurrent « Action principale » ;
-   - Vérification de l'absence totale des termes anglais entre parenthèses (`(ROLE)`, `(USER)`, `(ALLOW)`, `(DENY)`, `(INHERITANCE_BLOCK)`, `(create)`, `(read)`, `(update)`, `(delete)`, `(execute)`, `(grant)`) en français ;
-   - Vérification de l'ouverture de l'aide contextuelle droite et de l'activation de `help-section-iam-target-scope` au clic sur `contextual-info-trigger-iam-target-scope`.
+- **🎨 Sally (UX/UI)**:
+  > "Our **Mandatory Microcopy Rule #1** strictly forbids plumbing and English technical identifiers in the French interface. Yet the screen displayed code enums in parentheses everywhere! Here is the full cleanup we apply in French:
+  > 1. **Beneficiary type**: `Rôle (ROLE)` $\rightarrow$ **`Rôle`**; `Utilisateur (USER)` $\rightarrow$ **`Utilisateur`**. <!-- markdown-english-ignore -->
+  > 2. **Global scope**: `GLOBAL (Plateforme)` $\rightarrow$ **`Plateforme entière`**. <!-- markdown-english-ignore -->
+  > 3. **Rule effect**:
+  >    - `Autoriser (ALLOW) — ...` $\rightarrow$ **`Autoriser — Accorde les actions cochées sur le périmètre choisi`** <!-- markdown-english-ignore -->
+  >    - `Interdire (DENY) — ...` $\rightarrow$ **`Interdire — Bloque explicitement ces actions (prioritaire sur toute autorisation)`** <!-- markdown-english-ignore -->
+  >    - `Couper l'héritage (INHERITANCE_BLOCK) — ...` $\rightarrow$ **`Isoler ce périmètre — N'applique pas les droits hérités de la Direction parente`** <!-- markdown-english-ignore -->
+  > 4. **Checkboxes for the 6 permissions**: total removal of `(create)`, `(read)`, `(update)`, `(delete)`, `(execute)`, `(grant)` $\rightarrow$ **`Créer`**, **`Lire / Voir les secrets`**, **`Modifier`**, **`Supprimer`**, **`Exécuter / Utiliser`**, **`Déléguer des droits`**. <!-- markdown-english-ignore -->
+  > 5. **List of created rules at the bottom**:
+  >    - Instead of `Rôle (ROLE:Product Manager) → Périmètre cible : ...`, display **`Rôle : Product Manager → Périmètre cible : ...`** (with the readable name of the target scope, e.g., `Plateforme entière` or the BU/Space name). <!-- markdown-english-ignore -->
+  >    - Instead of the raw English badge `grant (ALLOW)`, display a French badge: **`Déléguer des droits · Autorisé`** (or `Interdit` / `Périmètre isolé`). <!-- markdown-english-ignore -->
+  > 6. **Section 1 (Unit creation)**: replace `BU (Business Unit / Direction)` with **`Direction / Pôle (BU)`**." <!-- markdown-english-ignore -->
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+#### Point 5 — Clear explanation of "Target scope" + Dedicated `ⓘ` contextual help icon (`iam-target-scope`)
 
-### 3.1 Fichiers Développés & Modifiés
-| Fichier | Nature (Création / Modification / Refactoring) | Description synthétique |
+- **🎨 Sally (UX/UI)**:
+  > "The user asks *'What does Target scope mean?'*. In accordance with our **Mandatory Rule #3 (Zero inline explanatory walls of text — Systematic redirect via `ⓘ` icon to the right contextual help column)**:
+  > 1. We label the field **`Sur quoi ? (Périmètre cible)`** and place right next to the label an **`ⓘ` button (`<ContextualInfoTriggerButton sectionId="iam-target-scope" ... />`)**. <!-- markdown-english-ignore -->
+  > 2. Clicking this `ⓘ` automatically opens the right contextual help column and highlights the **`help-section-iam-target-scope`** section written in plain, jargon-free language:
+  >    *"What is Target scope ('On what?')? The target scope designates the exact place in your organization where the permission rule applies: either the entire platform, an entire Direction (BU) and its teams, or a single Workspace (team/project). For example, granting a permission to 'Product Manager' on target scope 'Space: PortalCore' means this permission will only apply within PortalCore, without granting access to other spaces in the company."* "
+
+---
+
+#### Point 6 — File size control (`< 400 lines`) and modular splitting of `apps/web/src/routes/settings.tsx`
+
+- **🏛️ Winston (Architect)**:
+  > "`apps/web/src/routes/settings.tsx` reached `1,450 lines` by combining all 6 configuration tabs into a single monolithic component. In accordance with Tech Lead policy (`GEMINI.md` — mandatory splitting beyond `300–400 lines`), we extract:
+  > - [`apps/web/src/routes/SettingsIamOrganizationSection.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/routes/SettingsIamOrganizationSection.tsx) (`< 360 lines`) for tab 1 (`Organization & Permissions`),
+  > - [`apps/web/src/routes/SettingsOtherTabsSection.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/routes/SettingsOtherTabsSection.tsx) (`< 380 lines`) or per-tab subcomponents so that `settings.tsx` drops back below the `350-line` bar."
+
+---
+
+### 1.2 Exploration, GitNexus Impact Analysis, Refactoring & Technical Debt
+- **GitNexus Impact Analysis (`gitnexus_context`, `gitnexus_impact` on `repo: "/home/romain/Documents/Projects/ORCIA"`)**:
+  - `SettingsHubView` (`Function:apps/web/src/routes/settings.tsx:SettingsHubView`):
+    - `risk: LOW`, `impactedCount: 3` (`d=1`: `apps/web/src/routes/settings.tsx`, `apps/web/src/router.tsx`; `d=2`: `apps/web/src/main.tsx`).
+  - `buildContextualHelpArticle` (`Function:apps/web/src/components/contextualHelpCatalog.ts:buildContextualHelpArticle`):
+    - Called by `ShellContainer.tsx` to feed the right contextual help column (`Zone 4`) and help center (`/help`).
+- **Refactoring Opportunities & Technical Debt Reduction**:
+  - Extracted `SettingsIamOrganizationSection.tsx` from `settings.tsx`, isolating all organization (`BU` / `Space`) and permissions (`RBAC`) logic into a dedicated, readable, maintainable component (`< 360 lines`).
+
+---
+
+## 2. Implementation Plan
+
+### 2.1 Data Schema & Alembic Migrations (`infra/migrations/versions/...`, if applicable)
+- No Alembic migration required: PostgreSQL 18 persistence for `orgUnits`, `workspaces`, and `rbacGrants` (`GET/PUT /api/v1/bootstrap/platform-setup-state` + `org_units`, `workspaces`, `role_permission_grants` tables) is already in place and unchanged.
+
+### 2.2 Hexagonal Core Domain, Orchestration & Workers (`packages/orcia-core/`, `apps/worker/`, `infra/sandbox/`)
+- No changes required in `packages/orcia-core` or `apps/worker`.
+
+### 2.3 Backend API Layer, Security & Contracts (`apps/api/`, `packages/api-client/`)
+- No OpenAPI contract changes required (`0-diff` preserved).
+
+### 2.4 User Interface & Experience (`apps/web/`)
+1. **Creation of [`apps/web/src/routes/SettingsIamOrganizationSection.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/routes/SettingsIamOrganizationSection.tsx)**:
+   - **Section 1 (`Organization Structure`)**:
+     - French label `Direction / Pôle (BU)` (instead of `BU (Business Unit / Direction)`). <!-- markdown-english-ignore -->
+   - **Section 2 (`2. Attribuer et Gérer les Règles d'Habilitation`)**: <!-- markdown-english-ignore -->
+     - Compute `const hasNoKnownOrganization = orgUnits.length === 0 && workspaces.length === 0;`.
+     - Display an info banner `data-testid="rbac-grants-disabled-no-org-hint"` when `hasNoKnownOrganization === true`, and apply `disabled={hasNoKnownOrganization}` (along with `0.55` visual opacity) on all form fields and buttons.
+     - Remove the redundant text input next to `Sur quoi ? (Périmètre cible)`: retain a **single `<select>`** (`data-testid="rbac-scope-select"`, with test-compatible alias `data-scope-selector="true"`) listing `Plateforme entière` (`GLOBAL`), `orgUnits` (`Direction (BU) : ...` / `Espace : ...`), and `workspaces` known in the database. <!-- markdown-english-ignore -->
+     - Add the `ⓘ` button `<ContextualInfoTriggerButton sectionId="iam-target-scope" ... />` immediately next to the `Sur quoi ? (Périmètre cible)` label. <!-- markdown-english-ignore -->
+     - Remove the competing `Primary action` selector (`rbac-verb-select`): permission selection exclusively via the `Habilitations à attribuer :` checkbox group (`rbac-verbs-checkbox-group`). <!-- markdown-english-ignore -->
+     - Purge all parenthetical English terms in French (`Rôle`, `Utilisateur`, `Plateforme entière`, `Créer`, `Lire / Voir les secrets`, `Modifier`, `Supprimer`, `Exécuter / Utiliser`, `Déléguer des droits`, `Autoriser — ...`, `Interdire — ...`, `Isoler ce périmètre — ...`, and French rule badges `Exécuter / Utiliser · Autorisé`). <!-- markdown-english-ignore -->
+2. **Update of [`apps/web/src/components/contextualHelpCatalog.ts`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/components/contextualHelpCatalog.ts)**:
+   - Added the `iam-target-scope` section (*"What is Target scope ('On what?')?"*) in `CONFIGURATION_SECTIONS_FR` and `CONFIGURATION_SECTIONS_EN`, and cleaned up leftover technical identifiers (`ROLE:Chef1`, `INHERITANCE_BLOCK`, `ALLOW`, `DENY`, `create, read...`) in the French contextual help texts.
+3. **Update of [`apps/web/src/__tests__/i18n-and-shell.test.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/__tests__/i18n-and-shell.test.tsx)**:
+   - Verify initial disabling of section 2 while no BU or Space exists, then unlocking as soon as a BU/Space is created;
+   - Verify absence of the redundant text field and the competing "Primary action" selector;
+   - Verify total absence of parenthetical English terms (`(ROLE)`, `(USER)`, `(ALLOW)`, `(DENY)`, `(INHERITANCE_BLOCK)`, `(create)`, `(read)`, `(update)`, `(delete)`, `(execute)`, `(grant)`) in French;
+   - Verify opening of the right contextual help and activation of `help-section-iam-target-scope` when clicking `contextual-info-trigger-iam-target-scope`.
+
+---
+
+## 3. Summary of Changes & Results (Post-Implementation)
+
+### 3.1 Developed & Modified Files
+| File | Type (Created / Modified / Refactored) | Summary Description |
 | :--- | :--- | :--- |
-| [`apps/web/src/routes/settings.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/routes/settings.tsx) | Refactoring (`1 450 -> 188 lignes`) | Orchestrateur léger des 6 onglets de configuration déléguant l'onglet 1 à `SettingsIamOrganizationSection` et les onglets 2 à 6 à `SettingsSecondaryTabsSection`. |
-| [`apps/web/src/routes/SettingsOrganizationUnitsBlock.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/routes/SettingsOrganizationUnitsBlock.tsx) | Création (`285 lignes`) | Section `1. Structure de l'Organisation (Directions / BU & Espaces)` extraite avec libellés français épurés (`Direction / Pôle (BU)`, `Plateforme entière`) et protection anti-suppression d'éléments rattachés. |
-| [`apps/web/src/routes/SettingsIamOrganizationSection.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/routes/SettingsIamOrganizationSection.tsx) | Création (`365 lignes`) | Section `2. Attribuer et Gérer les Règles d'Habilitation` : grisage complet (`disabled={hasNoKnownOrganization}`) + message d'aide tant qu'aucune BU/Espace n'existe en base, suppression de l'input texte redondant (`rbac-scope-input`) au profit d'un unique sélecteur `Sur quoi ? (Périmètre cible)` accompagné de l'icône `ⓘ` (`sectionId="iam-target-scope"`), suppression du sélecteur concurrent `Action principale` (`rbac-verb-select`), et purge intégrale des termes anglais entre parenthèses en français. |
-| [`apps/web/src/routes/SettingsSecondaryTabsSection.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/routes/SettingsSecondaryTabsSection.tsx) | Création (`396 lignes`) | Extraction modulaire des onglets `Modèles IA`, `Connecteurs`, `Packs Métiers`, `Atelier de Processus` et `Journal d'Audit` pour respecter la règle `< 400 lignes`. |
-| [`apps/web/src/components/contextualHelpCatalog.ts`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/components/contextualHelpCatalog.ts) | Modification (`319 lignes`) | Ajout de la section d'aide contextuelle `iam-target-scope` (*« Qu'est-ce que le Périmètre cible (« Sur quoi ? ») ? »*) en FR et EN, et nettoyage des identifiants techniques anglais dans les textes français. |
-| [`apps/web/src/__tests__/i18n-and-shell.test.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/__tests__/i18n-and-shell.test.tsx) | Modification | Vérification automatisée des 5 corrections UX/UI (grisage initial de la section 2 puis déverrouillage après création d'une BU, absence de `rbac-scope-input` et `rbac-verb-select`, zéro terme anglais entre parenthèses en FR, et ouverture de `help-section-iam-target-scope` au clic sur `contextual-info-trigger-iam-target-scope`). |
+| [`apps/web/src/routes/settings.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/routes/settings.tsx) | Refactored (`1,450 -> 188 lines`) | Lightweight orchestrator for the 6 configuration tabs delegating tab 1 to `SettingsIamOrganizationSection` and tabs 2 to 6 to `SettingsSecondaryTabsSection`. |
+| [`apps/web/src/routes/SettingsOrganizationUnitsBlock.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/routes/SettingsOrganizationUnitsBlock.tsx) | Created (`285 lines`) | Extracted `1. Organization Structure (Directions / BU & Spaces)` section with cleaned-up French labels (`Direction / Pôle (BU)`, `Plateforme entière`) and deletion protection for attached items. <!-- markdown-english-ignore --> |
+| [`apps/web/src/routes/SettingsIamOrganizationSection.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/routes/SettingsIamOrganizationSection.tsx) | Created (`365 lines`) | `2. Attribuer et Gérer les Règles d'Habilitation` section: complete disabling (`disabled={hasNoKnownOrganization}`) + help hint while no BU/Space exists in the database, removal of redundant text input (`rbac-scope-input`) in favor of a single `Sur quoi ? (Périmètre cible)` selector accompanied by the `ⓘ` icon (`sectionId="iam-target-scope"`), removal of competing `Primary action` selector (`rbac-verb-select`), and full purge of parenthetical English terms in French. <!-- markdown-english-ignore --> |
+| [`apps/web/src/routes/SettingsSecondaryTabsSection.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/routes/SettingsSecondaryTabsSection.tsx) | Created (`396 lines`) | Modular extraction of the `AI Models`, `Connectors`, `Business Packs`, `Process Studio`, and `Audit Log` tabs to comply with the `< 400 lines` rule. |
+| [`apps/web/src/components/contextualHelpCatalog.ts`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/components/contextualHelpCatalog.ts) | Modified (`319 lines`) | Added the `iam-target-scope` contextual help section (*"What is Target scope ('On what?')?"*) in FR and EN, and cleaned up English technical identifiers in French texts. |
+| [`apps/web/src/__tests__/i18n-and-shell.test.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/__tests__/i18n-and-shell.test.tsx) | Modified | Automated verification of the 5 UX/UI fixes (initial disabling of section 2 then unlocking after creating a BU, absence of `rbac-scope-input` and `rbac-verb-select`, zero parenthetical English terms in FR, and opening of `help-section-iam-target-scope` on clicking `contextual-info-trigger-iam-target-scope`). |
 
-### 3.2 Résultats Chiffrés, Métriques & Qualité
-- **Volumétrie des fichiers (`< 400 lignes`)** :
-  - `apps/web/src/routes/settings.tsx` : `188 lignes` (contre `1 450 lignes` avant intervention)
-  - `apps/web/src/routes/SettingsOrganizationUnitsBlock.tsx` : `285 lignes`
-  - `apps/web/src/routes/SettingsIamOrganizationSection.tsx` : `365 lignes`
-  - `apps/web/src/routes/SettingsSecondaryTabsSection.tsx` : `396 lignes`
-  - `apps/web/src/components/contextualHelpCatalog.ts` : `319 lignes`
-- **Qualité statique & Architecture** :
-  - `pnpm turbo run lint typecheck test` : `9/9 tasks successful` (`18/18` tests Vitest dans `@orcia/web`, `0 error` TypeScript, `0` violation de frontière inter-features).
-  - `ruff check .` & `ruff format --check .` : `All checks passed! (514 files already formatted)`.
-  - `lint_spine.py` : `{"ok": true, "spine": "ARCHITECTURE-SPINE.md", "total_findings": 0}`.
+### 3.2 Quantitative Results, Metrics & Quality
+- **File size compliance (`< 400 lines`)**:
+  - `apps/web/src/routes/settings.tsx`: `188 lines` (down from `1,450 lines` before intervention)
+  - `apps/web/src/routes/SettingsOrganizationUnitsBlock.tsx`: `285 lines`
+  - `apps/web/src/routes/SettingsIamOrganizationSection.tsx`: `365 lines`
+  - `apps/web/src/routes/SettingsSecondaryTabsSection.tsx`: `396 lines`
+  - `apps/web/src/components/contextualHelpCatalog.ts`: `319 lines`
+- **Static quality & Architecture**:
+  - `pnpm turbo run lint typecheck test`: `9/9 tasks successful` (`18/18` Vitest tests in `@orcia/web`, `0 error` TypeScript, `0` cross-feature boundary violations).
+  - `ruff check .` & `ruff format --check .`: `All checks passed! (514 files already formatted)`.
+  - `lint_spine.py`: `{"ok": true, "spine": "ARCHITECTURE-SPINE.md", "total_findings": 0}`.
 
-### 3.3 Validation & Procédure de Test (5 Couches `AD-17` + 4 Garde-Fous de Câblage Vertical)
-- **Couche 1 & 5 — Tests Unitaires, Intégration UI & Survie au `F5` (`Vitest`)** :
-  - Validation du grisage initial (`disabled`) de tous les champs et boutons de la section `2. Attribuer et Gérer les Règles d'Habilitation` tant que `orgUnits.length === 0 && workspaces.length === 0`, et déverrouillage dynamique dès la création d'une BU ou d'un Espace.
-  - Validation de la suppression de l'input texte redondant (`rbac-scope-input`) et du sélecteur concurrent (`rbac-verb-select`).
-  - Validation de l'absence totale des termes anglais entre parenthèses (`(ROLE)`, `(USER)`, `(ALLOW)`, `(DENY)`, `(INHERITANCE_BLOCK)`, `(create)`, `(read)`, `(update)`, `(delete)`, `(execute)`, `(grant)`) en français.
-  - Validation du clic sur l'icône `ⓘ` (`contextual-info-trigger-iam-target-scope`) qui ouvre la colonne d'aide contextuelle droite (`four-zone-contextual-help-column`) et active la section `help-section-iam-target-scope` (`data-active="true"`).
-  - Validation de la survie au rechargement complet `F5` (`unmount()` $\rightarrow$ `render()`).
+### 3.3 Validation & Testing Procedure (5 `AD-17` Layers + 4 Vertical Wiring Guardrails)
+- **Layers 1 & 5 — Unit Tests, UI Integration & `F5` Survival (`Vitest`)**:
+  - Validated initial disabling (`disabled`) of all fields and buttons in section `2. Attribuer et Gérer les Règles d'Habilitation` while `orgUnits.length === 0 && workspaces.length === 0`, and dynamic unlocking as soon as a BU or Space is created. <!-- markdown-english-ignore -->
+  - Validated removal of the redundant text input (`rbac-scope-input`) and competing selector (`rbac-verb-select`).
+  - Validated total absence of parenthetical English terms (`(ROLE)`, `(USER)`, `(ALLOW)`, `(DENY)`, `(INHERITANCE_BLOCK)`, `(create)`, `(read)`, `(update)`, `(delete)`, `(execute)`, `(grant)`) in French.
+  - Validated clicking the `ⓘ` icon (`contextual-info-trigger-iam-target-scope`), which opens the right contextual help column (`four-zone-contextual-help-column`) and activates the `help-section-iam-target-scope` section (`data-active="true"`).
+  - Validated full `F5` reload survival (`unmount()` $\rightarrow$ `render()`).

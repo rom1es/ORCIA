@@ -1,6 +1,6 @@
 ---
-name: Rédaction Aide Bilingue FR/EN
-description: "Structure chaque fiche d'aide contextuelle en 3 sections obligatoires : Objectif, Étapes clés et Bonnes pratiques."
+name: Bilingual Contextual Help Authoring (FR/EN)
+description: "Structures each contextual help article into 3 required sections: Objective, Key Steps, and Best Practices."
 x-orcia:
   command_handle: /redaction-aide-bilingue
   input_parameters:
@@ -11,6 +11,6 @@ x-orcia:
   human_authored_required: false
   status: active
 ---
-# Skill : Rédaction d'Aide Contextuelle Bilingue (FR/EN)
+# Skill: Bilingual Contextual Help Authoring (FR/EN)
 
-Structure chaque fiche en 3 sections obligatoires : Objectif, Étapes clés et Bonnes pratiques.
+Structures each article into 3 required sections: Objective, Key Steps, and Best Practices.

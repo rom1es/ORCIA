@@ -1,30 +1,30 @@
-# 2026-11-08 — TEST-07 à TEST-10 : intégration HTTP→PG18, evals, sécurité, traçabilité test ↔ capacité
+# 2026-11-08 — TEST-07 to TEST-10: HTTP→PG18 Integration, Evals, Security, Test ↔ Capability Traceability
 
-- **Date** : 2026-11-08
-- **Story / Clé Sprint** : `2026-11-08-test-07-a-10-pyramide-tests` (`Ajustement Transverse` — tests, `Epic 13`, tickets `TEST-07`, `TEST-08`, `TEST-09`, `TEST-10`)
-- **Capacité(s)** : `none (hygiène/NFR)` — classification `hygiène` ; référence des tests dans `capabilities.yaml` (champ `tests:`)
-- **Branche dédiée** : `test/e2e-coverage-plan`
+- **Date**: 2026-11-08
+- **Story / Sprint Key**: `2026-11-08-test-07-a-10-pyramide-tests` (`Cross-Cutting Adjustment` — tests, `Epic 13`, tickets `TEST-07`, `TEST-08`, `TEST-09`, `TEST-10`)
+- **Capability(ies)**: `none (hygiene/NFR)` — classification `hygiene`; references tests in `capabilities.yaml` (`tests:` field)
+- **Dedicated Branch**: `test/e2e-coverage-plan`
 
 ---
 
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-- Audit pyramide `AD-17` : 2 fichiers d'intégration sur 17 passaient par HTTP (TEST-07) ; aucun dossier `tests/evals` (TEST-08) ; couche Sécurité/Red-Team absente (TEST-09) ; aucune traçabilité test ↔ capacité (TEST-10).
-- Impact GitNexus : nul (tests + `infra/scripts/capabilities_registry.py`). Aucun code applicatif modifié.
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
+- `AD-17` pyramid audit: 2 out of 17 integration files went through HTTP (TEST-07); no `tests/evals` directory (TEST-08); Security/Red-Team layer missing (TEST-09); no test ↔ capability traceability (TEST-10).
+- GitNexus impact: none (tests + `infra/scripts/capabilities_registry.py`). No application code modified.
 
-## 2. Plan d'Implémentation
-- TEST-07 : `tests/integration/test_http_vertical_day0_and_agents_postgres18.py` (`AsyncClient` + `ASGITransport` → `SELECT` PG18).
-- TEST-08 : `tests/evals/golden/citations.jsonl` + `test_citations_golden_dataset.py` (0 $, seuils bloquants).
-- TEST-09 : `tests/security/test_api_security_baseline.py` (SSRF, identité inconnue, RFC 9457, sonde BUG-E2E-04).
-- TEST-10 : champ `tests:` / `verification: runtime` validé par `capabilities_registry.py` (TDD, +3 tests) ; `site:check` affiche la couverture.
+## 2. Implementation Plan
+- TEST-07: `tests/integration/test_http_vertical_day0_and_agents_postgres18.py` (`AsyncClient` + `ASGITransport` → `SELECT` PG18).
+- TEST-08: `tests/evals/golden/citations.jsonl` + `test_citations_golden_dataset.py` ($0, blocking thresholds).
+- TEST-09: `tests/security/test_api_security_baseline.py` (SSRF, unknown identity, RFC 9457, BUG-E2E-04 probe).
+- TEST-10: `tests:` / `verification: runtime` field validated by `capabilities_registry.py` (TDD, +3 tests); `site:check` displays coverage.
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 3. Summary of Changes & Results (Post-Implementation)
 
-| Ticket | Résultat | Statut |
+| Ticket | Result | Status |
 | :--- | :--- | :--- |
-| TEST-07 | ✅ 5 tests verticaux `AsyncClient(ASGITransport)` → `SELECT` PG18 verts : premier admin (POST → `SELECT users`, Argon2id, 409 au 2ᵉ appel) ; création d'agent ; `PUT/GET /api/v1/bootstrap/platform-setup-state` (`platform_settings`, `org_units`, `workspaces`, `llm_model_endpoints`) ; compétences & LLM progressif ; `pack-builder`, aide à chaud, préférences, gouvernance Mode A et dossiers Assistant (`catalog_items` + `domain_events_outbox`) | `review` — reste la refonte HTTP des fichiers historiques `test_story_9_*`, `10_*`, `11_*` |
-| TEST-08 | ✅ 16 tests evals à `0 $` (`citations.jsonl` + `assistant_and_ontology.jsonl` : `0` citation fantôme conservée, refus constitutionnel `FR-4` sur ancre humaine, adaptation aux profils humains, orthogonalité `AD-10`, détection `ERR_ONTOLOGY_CONFLICT` sur axiome `L1`) | `done` |
-| TEST-09 | ✅ 21 tests dans `tests/security/test_api_security_baseline.py` : SSRF (8 bloquées / 3 autorisées), persona inconnue → 404 problem+json, 422 + `trace_id`, rejet `403 ERR_OBSERVER_MODE_READ_ONLY` de l'observatrice `claire` sur les routes de mutation, anti-escalade RBAC (`403 ERR_GRANT_ESCALATION_FORBIDDEN`), masquage `CONFIDENTIAL_RESTRICTED`, non-fuite du secret canari (`DEC-SEC-01`) et sonde `BUG-E2E-04` | `done` |
-| TEST-10 & CAP-ACT-5 | ✅ champ `tests:` obligatoire sur toute capacité `live` (`54/54` capacités `live` couvertes, `0` sans test), statistiques `capabilitiesCount` / `liveCapabilitiesCount` / `verifiedCapabilitiesCount` exposées dans `OrciaShowcaseManifestStats` (`@orcia/ui`) et `pnpm site:check` OK | TEST-10 `done` ; CAP-ACT-5 `in-progress` — seules 3/57 capacités en `verification: runtime` |
+| TEST-07 | ✅ 5 vertical `AsyncClient(ASGITransport)` → `SELECT` PG18 tests passing: first admin (POST → `SELECT users`, Argon2id, 409 on 2nd call); agent creation; `PUT/GET /api/v1/bootstrap/platform-setup-state` (`platform_settings`, `org_units`, `workspaces`, `llm_model_endpoints`); skills & progressive LLM; `pack-builder`, hot help, preferences, Mode A governance, and Assistant folders (`catalog_items` + `domain_events_outbox`) | `review` — HTTP rework remains for legacy files `test_story_9_*`, `10_*`, `11_*` |
+| TEST-08 | ✅ 16 eval tests at `$0` (`citations.jsonl` + `assistant_and_ontology.jsonl`: `0` phantom citations retained, constitutional refusal `FR-4` on human anchor, adaptation to human profiles, `AD-10` orthogonality, `ERR_ONTOLOGY_CONFLICT` detection on `L1` axiom) | `done` |
+| TEST-09 | ✅ 21 tests in `tests/security/test_api_security_baseline.py`: SSRF (8 blocked / 3 allowed), unknown persona → 404 problem+json, 422 + `trace_id`, `403 ERR_OBSERVER_MODE_READ_ONLY` rejection of observer `claire` on mutation routes, RBAC anti-escalation (`403 ERR_GRANT_ESCALATION_FORBIDDEN`), `CONFIDENTIAL_RESTRICTED` masking, non-leakage of canary secret (`DEC-SEC-01`), and `BUG-E2E-04` probe | `done` |
+| TEST-10 & CAP-ACT-5 | ✅ `tests:` field mandatory on every `live` capability (`54/54` `live` capabilities covered, `0` without test), `capabilitiesCount` / `liveCapabilitiesCount` / `verifiedCapabilitiesCount` statistics exposed in `OrciaShowcaseManifestStats` (`@orcia/ui`) and `pnpm site:check` OK | TEST-10 `done`; CAP-ACT-5 `in-progress` — only 3/57 capabilities in `verification: runtime` |
 
-- Constat : `is_safe_llm_endpoint_url` bloque en dur `*.example.com` (règle non documentée) et n'interdit pas les plages privées RFC 1918 — conforme à la règle 4 d'`AGENTS.md` (métadonnées seulement), à qualifier.
-- Vérifications : `pytest tests/security tests/evals` 22 passés ; `pytest` intégration HTTP→PG18 vert ; `ruff` + `mypy --strict` verts sur le registre ; `pnpm site:check` OK.
+- Finding: `is_safe_llm_endpoint_url` hard-blocks `*.example.com` (undocumented rule) and does not forbid RFC 1918 private ranges — compliant with `AGENTS.md` rule 4 (metadata only), to be qualified.
+- Checks: `pytest tests/security tests/evals` 22 passed; `pytest` HTTP→PG18 integration green; `ruff` + `mypy --strict` green on the registry; `pnpm site:check` OK.

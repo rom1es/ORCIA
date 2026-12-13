@@ -1,104 +1,104 @@
-# Story 21.4 — Harnais Playwright de Vérité PostgreSQL 18 (`query_db.py` + `dbAssertions.ts`), Fixture Capture PNG Systématique (`e2eCaptureFixture.ts`) & Mise à Niveau des 16 Specs Existantes
+# Story 21.4 — PostgreSQL 18 Truth Playwright Harness (`query_db.py` + `dbAssertions.ts`), Systematic PNG Capture Fixture (`e2eCaptureFixture.ts`) & Upgrade of the 16 Existing Specs
 
-- **Date** : 2026-11-18
-- **Story / Clé Sprint** : `21-4-harnais-playwright-verite-pg18-capture-png-finale-et-maj-16-specs-existantes` (`Epic 21`)
-- **Capacité(s)** : `none (outillage tests E2E AD-17)` — classification : `hygiène` (`GEMINI.md` §5)
-- **Auteur / Contexte** : Tech Lead (`Amelia` / `Winston`) — Story 21.4 (`AD-17`, `GEMINI.md` §3, règle de non-maquillage Epic 21). Fournir un harnais Playwright interrogeant PostgreSQL 18 (`orcia_e2e`) en lecture seule stricte sans ajouter de package npm (`infra/scripts/e2e/query_db.py` + `apps/web/e2e/support/dbAssertions.ts`), une fixture capturant systématiquement le screenshot PNG final de chaque test (`apps/web/e2e/support/e2eCaptureFixture.ts`), puis mettre à niveau les 16 specs existantes (`00..13` + `shell.spec.ts` — hors périmètre `21.4-impl`, pris en charge par `21.4-test`).
-- **Commits associés** : Branche `feat/epic-21-user-journeys-e2e-db-audit` (`21.4-impl` + `21.4-test`).
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte & Problématique
-- **Problématique** :
-  1. Les specs Playwright E2E (`apps/web/e2e/*.spec.ts`) vérifient l'UI et les réponses HTTP, mais ne contrôlent pas directement la persistance effective en base PostgreSQL 18 (`orcia_e2e`), laissant un risque de faux positif en cas d'état uniquement en mémoire Python (`AD-17`, `GEMINI.md` §3).
-  2. Les exécutions Playwright ne produisent ni capture PNG finale systématique (en succès comme en échec / timeout), ni manifeste structuré (`manifest.jsonl`) exploitable par l'audit croisé Sally × Winston (`Story 21.8`) et le verrou CI `Story 21.3`.
-- **Comportement attendu vs actuel** :
-  - `infra/scripts/e2e/query_db.py` (`< 180` lignes, 0 nouvelle dépendance) doit lire `.orcia-run/e2e-stack-state.json` via `e2e_stack_config.read_state()`, refuser strictement toute base ne passant pas `is_isolated_e2e_database_url()`, valider la requête en lecture seule stricte (`validate_readonly_sql`), exécuter en `SET TRANSACTION READ ONLY` via `sqlalchemy.ext.asyncio` + `asyncpg` avec paramètres liés `--params`, et sérialiser `{ "rows": [...], "row_count": N }` sur `stdout`.
-  - `apps/web/e2e/support/dbAssertions.ts` (`< 160` lignes, 0 package npm ajouté) doit appeler `.venv/bin/python infra/scripts/e2e/query_db.py` via `execFileSync` (motif identique à `day0.ts`) et exporter `queryDbRows`, `expectDbRowExists` et `expectDbRowCount`.
-  - `apps/web/e2e/support/e2eCaptureFixture.ts` (`< 180` lignes) doit étendre `test` de `@playwright/test` avec une fixture automatique `{ auto: true }` capturant `<projectName>--<test-slug>--<status>.png` dans `docs/implementation-artifacts/e2e-campaign-epic-21/screenshots/<spec-slug>/`, naviguant vers `/cockpit` (repli `/`) si la page est restée sur `about:blank`, supprimant les captures d'un statut antérieur du même test, et enregistrant les métadonnées (`@uj`, `@cap`, `status`, `url`, `duration_ms`, `error`, etc.) dans `docs/implementation-artifacts/e2e-campaign-epic-21/manifest.jsonl`.
-- **Contraintes `.gitignore` & outillage** :
-  - Vérification `git check-ignore -v docs/implementation-artifacts/e2e-campaign-epic-21/` : le répertoire cible n'est pas ignoré par `.gitignore`.
-
-### 1.2 Exploration, Analyse d'Impact GitNexus, Factorisation & Dette Technique
-- **Analyse d'Impact GitNexus (`gitnexus_query`, `gitnexus_context`, `repo: "/home/romain/Documents/Projects/ORCIA"`)** :
-  - Exploration ciblée des briques E2E existantes :
-    - `infra/scripts/e2e/e2e_stack_config.py` (`read_state`, `is_isolated_e2e_database_url`, `STATE_FILE`) consommé par `infra/scripts/e2e/e2e_stack.py`, `infra/scripts/e2e/reset_day0.py` et couvert par `tests/unit/test_e2e_stack_config.py`.
-    - `apps/web/e2e/support/day0.ts` (`resetDay0`) appelant `.venv/bin/python infra/scripts/e2e/reset_day0.py` via `execFileSync`.
-    - `infra/scripts/uj_e2e_coverage.py` (`parse_e2e_spec_headers`) qui extrait `@uj` (`UJ-[1-9]\d?`) et `@cap` (`CAP-\d+`) sur les 40 premières lignes de chaque `apps/web/e2e/*.spec.ts`.
-  - Aucune régression ni modification requise sur `e2e_stack.py`, `e2e_stack_config.py`, `reset_day0.py` ou `day0.ts` (réutilisation directe par composition).
-- **Opportunités de Factorisation & Contrôle de Volumétrie** :
-  - Réutilisation directe de `read_state` et `is_isolated_e2e_database_url` depuis `e2e_stack_config.py` sans dupliquer la logique d'isolation (`orcia_e2e`, ports non-dev).
-  - Alignement exact du parseur d'en-tête `@uj`/`@cap` dans `e2eCaptureFixture.ts` sur l'expression régulière de `infra/scripts/uj_e2e_coverage.py` (`@tag\s+([^|\n*]+)` sur les 40 premières lignes).
-  - Chaque nouveau fichier reste strictement compact (`query_db.py` `< 180` lignes, `dbAssertions.ts` `< 160` lignes, `e2eCaptureFixture.ts` `< 180` lignes).
+- **Date**: 2026-11-18
+- **Story / Sprint Key**: `21-4-harnais-playwright-verite-pg18-capture-png-finale-et-maj-16-specs-existantes` (`Epic 21`)
+- **Capability(ies)**: `none (E2E test tooling AD-17)` — classification: `hygiene` (`GEMINI.md` §5)
+- **Author / Context**: Tech Lead (`Amelia` / `Winston`) — Story 21.4 (`AD-17`, `GEMINI.md` §3, Epic 21 non-cosmetic rule). Provide a Playwright harness querying PostgreSQL 18 (`orcia_e2e`) in strict read-only mode without adding any npm package (`infra/scripts/e2e/query_db.py` + `apps/web/e2e/support/dbAssertions.ts`), a fixture systematically capturing the final PNG screenshot of every test (`apps/web/e2e/support/e2eCaptureFixture.ts`), then upgrade the 16 existing specs (`00..13` + `shell.spec.ts` — outside `21.4-impl` scope, handled by `21.4-test`).
+- **Associated Commits**: Branch `feat/epic-21-user-journeys-e2e-db-audit` (`21.4-impl` + `21.4-test`).
 
 ---
 
-## 2. Plan d'Implémentation
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 2.1 Schéma de Données & Migrations Alembic (`infra/migrations/versions/...`)
-- Non applicable : aucune table ni migration Alembic modifiée pour cet outillage de test.
+### 1.1 Context & Problem Statement
+- **Problem Statement**:
+  1. Playwright E2E specs (`apps/web/e2e/*.spec.ts`) verify UI and HTTP responses, but do not directly check actual persistence in PostgreSQL 18 (`orcia_e2e`), leaving a false-positive risk in case state is only held in Python memory (`AD-17`, `GEMINI.md` §3).
+  2. Playwright runs neither produce a systematic final PNG capture (on pass as well as failure/timeout), nor a structured manifest (`manifest.jsonl`) usable by the Sally × Winston cross-audit (`Story 21.8`) and the `Story 21.3` CI gate.
+- **Expected vs Current Behavior**:
+  - `infra/scripts/e2e/query_db.py` (`< 180` lines, 0 new dependencies) must read `.orcia-run/e2e-stack-state.json` via `e2e_stack_config.read_state()`, strictly reject any database failing `is_isolated_e2e_database_url()`, validate the query as strict read-only (`validate_readonly_sql`), execute inside `SET TRANSACTION READ ONLY` via `sqlalchemy.ext.asyncio` + `asyncpg` with bound parameters `--params`, and serialize `{ "rows": [...], "row_count": N }` to `stdout`.
+  - `apps/web/e2e/support/dbAssertions.ts` (`< 160` lines, 0 npm packages added) must invoke `.venv/bin/python infra/scripts/e2e/query_db.py` via `execFileSync` (matching the `day0.ts` pattern) and export `queryDbRows`, `expectDbRowExists`, and `expectDbRowCount`.
+  - `apps/web/e2e/support/e2eCaptureFixture.ts` (`< 180` lines) must extend `test` from `@playwright/test` with an automatic fixture `{ auto: true }` capturing `<projectName>--<test-slug>--<status>.png` in `docs/implementation-artifacts/e2e-campaign-epic-21/screenshots/<spec-slug>/`, navigating to `/cockpit` (fallback `/`) if the page remained on `about:blank`, deleting prior-status captures for the same test, and recording metadata (`@uj`, `@cap`, `status`, `url`, `duration_ms`, `error`, etc.) in `docs/implementation-artifacts/e2e-campaign-epic-21/manifest.jsonl`.
+- **`.gitignore` & Tooling Constraints**:
+  - Verified `git check-ignore -v docs/implementation-artifacts/e2e-campaign-epic-21/`: target directory is not ignored by `.gitignore`.
 
-### 2.2 Outillage Python E2E Lecture Seule (`infra/scripts/e2e/query_db.py`, `< 180` lignes)
-- Insertion de `Path(__file__).resolve().parent` dans `sys.path` (motif identique à `reset_day0.py`) et import de `read_state` et `is_isolated_e2e_database_url` depuis `e2e_stack_config`.
-- Fonction pure `validate_readonly_sql(sql: str) -> str` :
-  - Parcours lexical tenant compte des littéraux simples (`'...'` et `E'...'`), identifiants doubles (`"..."`), chaînes dollar-quoted (`$tag$...$tag$`), commentaires ligne (`--`) et commentaires blocs imbriqués (`/* ... */`).
-  - Rejet de toute requête vide ou réduite à des commentaires/espaces.
-  - Suppression des commentaires/espaces en tête et vérification que le premier mot-clé est strictement `SELECT` ou `WITH` (insensible à la casse).
-  - Interdiction des requêtes multiples (`;` suivi de tout autre jeton hors commentaires/espaces, ou plusieurs `;`), avec tolérance d'un unique `;` final optionnel supprimé avant exécution.
-  - Interdiction de tout mot-clé DDL/DML (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `TRUNCATE`, `CREATE`, `GRANT`, `REVOKE`, `COPY`, `VACUUM`, `CALL`, `DO`, `LOCK`) hors littéraux texte et identifiants entre guillemets doubles.
-- Fonction asynchrone `execute_readonly_query(database_url: str, sql: str, params: dict[str, Any]) -> list[dict[str, Any]]` :
-  - Garde immédiat via `is_isolated_e2e_database_url(database_url)`.
-  - Exécution via `create_async_engine` (`sqlalchemy.ext.asyncio` + `asyncpg`) dans une transaction `SET TRANSACTION READ ONLY` avec paramètres nommés `text(cleaned_sql)` + `params`.
-  - Sérialisation JSON sûre (`UUID`, `datetime`/`date`/`time`, `Decimal`) retournant `{"rows": [...], "row_count": N}` sur `stdout`.
-
-### 2.3 Helpers TypeScript E2E & Fixture Capture PNG (`apps/web/e2e/support/`)
-- `apps/web/e2e/support/dbAssertions.ts` (`< 160` lignes, 0 dépendance npm) :
-  - Appel synchrone de `.venv/bin/python infra/scripts/e2e/query_db.py --sql ... --params ...` via `execFileSync` (motif `day0.ts`).
-  - Export de `queryDbRows<T extends Record<string, unknown>>(sql, params?)`, `expectDbRowExists(sql, params?, contextMessage?)` et `expectDbRowCount(sql, params, minCount, contextMessage?)` avec messages d'assertion `@playwright/test` explicites en cas de `0` ligne persistée en PG18.
-- `apps/web/e2e/support/e2eCaptureFixture.ts` (`< 180` lignes) :
-  - Extension de `test` de `@playwright/test` via fixture automatique `{ auto: true }` exécutée en teardown de chaque test (quel que soit `testInfo.status`).
-  - Création de `docs/implementation-artifacts/e2e-campaign-epic-21/screenshots/<spec-slug>/`, suppression d'éventuelles captures antérieures `<projectName>--<test-slug>--*.png` pour le même test, repli `page.goto('/cockpit')` / `'/'` si la page est restée sur `about:blank`, `page.screenshot({ path, fullPage: true, timeout: 8000 })` en `try/catch` sans masquer l'erreur métier du test, attachement `testInfo.attach`, lecture des tags `@uj`/`@cap` dans les 40 premières lignes de `testInfo.file`, et ajout d'une ligne JSONL dans `docs/implementation-artifacts/e2e-campaign-epic-21/manifest.jsonl`.
-  - Ré-export de `{ test, expect }`.
-
-### 2.4 Mise à Niveau des 16 Specs Existantes (`apps/web/e2e/*.spec.ts` — périmètre `21.4-test`)
-- Prise en charge dédiée par le sous-agent `21.4-test` : ajout des en-têtes `/** @uj ... | @cap ... */`, bascule sur `e2eCaptureFixture`, vérifications `F5` et assertions `SELECT` PostgreSQL 18 via `dbAssertions.ts`.
-
-### 2.5 Analyse d'Impact sur la Pyramide des Tests (`AD-17`)
-- **Couche 1a (Unitaires Python `tests/unit/`)** : `tests/unit/test_e2e_query_db_readonly.py` (pris en charge par `21.4-test`) couvrant `validate_readonly_sql`, refus hors `orcia_e2e`, paramètres liés et sérialisation.
-- **Qualité Statique (`21.4-impl`)** : `.venv/bin/ruff check infra/scripts/e2e/query_db.py`, `MYPYPATH=infra/scripts/e2e .venv/bin/mypy --strict infra/scripts/e2e/query_db.py`, `pnpm --filter @orcia/web typecheck` et vérification `.gitignore`.
-- **Couche 5 (E2E Playwright `apps/web/e2e/`)** : mise à niveau et validation des 16 specs par `21.4-test`.
+### 1.2 Exploration, GitNexus Impact Analysis, Refactoring & Technical Debt
+- **GitNexus Impact Analysis (`gitnexus_query`, `gitnexus_context`, `repo: "/home/romain/Documents/Projects/ORCIA"`)**:
+  - Targeted exploration of existing E2E building blocks:
+    - `infra/scripts/e2e/e2e_stack_config.py` (`read_state`, `is_isolated_e2e_database_url`, `STATE_FILE`) consumed by `infra/scripts/e2e/e2e_stack.py`, `infra/scripts/e2e/reset_day0.py`, and covered by `tests/unit/test_e2e_stack_config.py`.
+    - `apps/web/e2e/support/day0.ts` (`resetDay0`) calling `.venv/bin/python infra/scripts/e2e/reset_day0.py` via `execFileSync`.
+    - `infra/scripts/uj_e2e_coverage.py` (`parse_e2e_spec_headers`) which extracts `@uj` (`UJ-[1-9]\d?`) and `@cap` (`CAP-\d+`) from the first 40 lines of each `apps/web/e2e/*.spec.ts`.
+  - No regression or change needed on `e2e_stack.py`, `e2e_stack_config.py`, `reset_day0.py`, or `day0.ts` (direct reuse by composition).
+- **Refactoring Opportunities & Line-Count Control**:
+  - Direct reuse of `read_state` and `is_isolated_e2e_database_url` from `e2e_stack_config.py` without duplicating isolation logic (`orcia_e2e`, non-dev ports).
+  - Exact alignment of the `@uj`/`@cap` header parser in `e2eCaptureFixture.ts` on the regex in `infra/scripts/uj_e2e_coverage.py` (`@tag\s+([^|\n*]+)` on the first 40 lines).
+  - Each new file stays strictly compact (`query_db.py` `< 180` lines, `dbAssertions.ts` `< 160` lines, `e2eCaptureFixture.ts` `< 180` lines).
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 2. Implementation Plan
 
-### 3.1 Fichiers Développés & Modifiés
-| Fichier | Nature (Création / Modification) | Description synthétique |
+### 2.1 Data Schema & Alembic Migrations (`infra/migrations/versions/...`)
+- Not applicable: no tables or Alembic migrations modified for this test tooling.
+
+### 2.2 Read-Only Python E2E Tooling (`infra/scripts/e2e/query_db.py`, `< 180` lines)
+- Insert `Path(__file__).resolve().parent` into `sys.path` (same pattern as `reset_day0.py`) and import `read_state` and `is_isolated_e2e_database_url` from `e2e_stack_config`.
+- Pure function `validate_readonly_sql(sql: str) -> str`:
+  - Lexical scan accounting for single-quoted literals (`'...'` and `E'...'`), double-quoted identifiers (`"..."`), dollar-quoted strings (`$tag$...$tag$`), line comments (`--`), and nested block comments (`/* ... */`).
+  - Reject any empty query or query reduced to comments/whitespace.
+  - Strip leading comments/whitespace and check that the first keyword is strictly `SELECT` or `WITH` (case-insensitive).
+  - Forbid multiple statements (`;` followed by any non-comment/non-whitespace token, or multiple `;`), allowing a single optional trailing `;` stripped before execution.
+  - Forbid any DDL/DML keyword (`INSERT`, `UPDATE`, `DELETE`, `DROP`, `ALTER`, `TRUNCATE`, `CREATE`, `GRANT`, `REVOKE`, `COPY`, `VACUUM`, `CALL`, `DO`, `LOCK`) outside string literals and double-quoted identifiers.
+- Async function `execute_readonly_query(database_url: str, sql: str, params: dict[str, Any]) -> list[dict[str, Any]]`:
+  - Immediate guard via `is_isolated_e2e_database_url(database_url)`.
+  - Execution via `create_async_engine` (`sqlalchemy.ext.asyncio` + `asyncpg`) inside a `SET TRANSACTION READ ONLY` transaction with named parameters `text(cleaned_sql)` + `params`.
+  - Safe JSON serialization (`UUID`, `datetime`/`date`/`time`, `Decimal`) returning `{"rows": [...], "row_count": N}` to `stdout`.
+
+### 2.3 TypeScript E2E Helpers & PNG Capture Fixture (`apps/web/e2e/support/`)
+- `apps/web/e2e/support/dbAssertions.ts` (`< 160` lines, 0 npm dependencies):
+  - Synchronous call to `.venv/bin/python infra/scripts/e2e/query_db.py --sql ... --params ...` via `execFileSync` (`day0.ts` pattern).
+  - Export `queryDbRows<T extends Record<string, unknown>>(sql, params?)`, `expectDbRowExists(sql, params?, contextMessage?)`, and `expectDbRowCount(sql, params, minCount, contextMessage?)` with explicit `@playwright/test` assertion messages when `0` rows are persisted in PG18.
+- `apps/web/e2e/support/e2eCaptureFixture.ts` (`< 180` lines):
+  - Extend `test` from `@playwright/test` via automatic fixture `{ auto: true }` executed during teardown of each test (regardless of `testInfo.status`).
+  - Create `docs/implementation-artifacts/e2e-campaign-epic-21/screenshots/<spec-slug>/`, delete any prior `<projectName>--<test-slug>--*.png` captures for the same test, fallback `page.goto('/cockpit')` / `'/'` if page stayed on `about:blank`, `page.screenshot({ path, fullPage: true, timeout: 8000 })` in `try/catch` without masking the business test error, attach via `testInfo.attach`, read `@uj`/`@cap` tags in the first 40 lines of `testInfo.file`, and append a JSONL line to `docs/implementation-artifacts/e2e-campaign-epic-21/manifest.jsonl`.
+  - Re-export `{ test, expect }`.
+
+### 2.4 Upgrade of the 16 Existing Specs (`apps/web/e2e/*.spec.ts` — `21.4-test` Scope)
+- Dedicated handling by subagent `21.4-test`: add `/** @uj ... | @cap ... */` headers, switch to `e2eCaptureFixture`, add `F5` checks, and add PostgreSQL 18 `SELECT` assertions via `dbAssertions.ts`.
+
+### 2.5 Test Pyramid Impact Analysis (`AD-17`)
+- **Layer 1a (Python Unit Tests `tests/unit/`)**: `tests/unit/test_e2e_query_db_readonly.py` (handled by `21.4-test`) covering `validate_readonly_sql`, non-`orcia_e2e` rejection, bound parameters, and serialization.
+- **Static Quality (`21.4-impl`)**: `.venv/bin/ruff check infra/scripts/e2e/query_db.py`, `MYPYPATH=infra/scripts/e2e .venv/bin/mypy --strict infra/scripts/e2e/query_db.py`, `pnpm --filter @orcia/web typecheck`, and `.gitignore` verification.
+- **Layer 5 (Playwright E2E `apps/web/e2e/`)**: upgrade and validation of the 16 specs by `21.4-test`.
+
+---
+
+## 3. Summary of Changes & Results (Post-Implementation)
+
+### 3.1 Developed & Modified Files
+| File | Nature (Created / Modified) | Concise Description |
 | :--- | :--- | :--- |
-| `infra/scripts/e2e/query_db.py` | Création (`21.4-impl`) | Exécuteur SQL lecture seule stricte (`validate_readonly_sql`, `SET TRANSACTION READ ONLY`, garde `is_isolated_e2e_database_url`, sérialisation JSON `UUID`/`datetime`/`Decimal`, `177` lignes `< 180`). |
-| `apps/web/e2e/support/dbAssertions.ts` | Création (`21.4-impl`) | Pont Playwright → `.venv/bin/python infra/scripts/e2e/query_db.py` exportant `queryDbRows`, `expectDbRowExists`, `expectDbRowCount` (`98` lignes `< 160`, `0` package npm ajouté). |
-| `apps/web/e2e/support/e2eCaptureFixture.ts` | Création (`21.4-impl`) | Fixture automatique `{ auto: true }` capturant le screenshot final PNG (`screenshots/<spec-slug>/<project>--<test>--<status>.png`) + métadonnées `@uj`/`@cap` dans `manifest.jsonl` (`135` lignes `< 180`). |
-| `tests/unit/test_e2e_query_db_readonly.py` | Création (`21.4-test`) | Suite unitaire (`208` lignes `< 220`, `41` cas) : `validate_readonly_sql` (`SELECT`/`WITH`/commentaires/littéraux vs `INSERT`..`LOCK`/multi-requêtes), garde `orcia_e2e` (`5432`/`5433`/remote), sérialisation JSON, `SET TRANSACTION READ ONLY` & CLI. |
-| `apps/web/e2e/00-stack-smoke.spec.ts` .. `13-epic-7-autonomous-governance-and-supervision.spec.ts` + `shell.spec.ts` (`16` fichiers) | Modification (`21.4-test`) | Bascule de `test`/`expect` sur `./support/e2eCaptureFixture`, ajout des en-têtes `/** @uj ... \| @cap ... */`, vérifications `F5` (`page.reload()`) et assertions `expectDbRowExists` / `expectDbRowCount` / `queryDbRows` sur les tables PG18 réelles (`users`, `org_units`, `workspaces`, `assistant_folders`, `human_anchor_signatures`, `task_notifications`, `gate_evaluations`, `chunk_approvals`, `catalog_items`, `workflow_definitions_v2`, `reflexive_execution_sessions`, `finops_scope_budgets`, `autonomy_contracts`, `workflow_triggers`, `workflow_runs`, `autonomous_post_hoc_audits`, `audit_ledger`), et retrait du `test.fixme` dans `02-assistant-streaming-and-folders.spec.ts`. |
-| `apps/web/src/generated/orciaSiteManifest.ts` & `docs/site-catalog/index.html` | Régénération (`21.4-test`) | Synchronisation `pnpm site:sync && pnpm site:check` (`167` rapports, `28` routes, `133` primitives UI, `65` capacités, `20/20` UJ, `26/62` E2E fonctionnels). |
-| `docs/implementation-artifacts/tech-lead-reports/README.md` & `docs/implementation-artifacts/sprint-status.yaml` | Clôture (`21.4-test`) | Indexation du rapport `21-4` et passage de la story `21-4` à `done`. |
+| `infra/scripts/e2e/query_db.py` | Created (`21.4-impl`) | Strict read-only SQL executor (`validate_readonly_sql`, `SET TRANSACTION READ ONLY`, `is_isolated_e2e_database_url` guard, JSON serialization for `UUID`/`datetime`/`Decimal`, `177` lines `< 180`). |
+| `apps/web/e2e/support/dbAssertions.ts` | Created (`21.4-impl`) | Playwright → `.venv/bin/python infra/scripts/e2e/query_db.py` bridge exporting `queryDbRows`, `expectDbRowExists`, `expectDbRowCount` (`98` lines `< 160`, `0` npm packages added). |
+| `apps/web/e2e/support/e2eCaptureFixture.ts` | Created (`21.4-impl`) | Automatic fixture `{ auto: true }` capturing the final PNG screenshot (`screenshots/<spec-slug>/<project>--<test>--<status>.png`) + `@uj`/`@cap` metadata in `manifest.jsonl` (`135` lines `< 180`). |
+| `tests/unit/test_e2e_query_db_readonly.py` | Created (`21.4-test`) | Unit suite (`208` lines `< 220`, `41` cases): `validate_readonly_sql` (`SELECT`/`WITH`/comments/literals vs `INSERT`..`LOCK`/multi-statements), `orcia_e2e` guard (`5432`/`5433`/remote), JSON serialization, `SET TRANSACTION READ ONLY` & CLI. |
+| `apps/web/e2e/00-stack-smoke.spec.ts` .. `13-epic-7-autonomous-governance-and-supervision.spec.ts` + `shell.spec.ts` (`16` files) | Modified (`21.4-test`) | Switched `test`/`expect` to `./support/e2eCaptureFixture`, added `/** @uj ... \| @cap ... */` headers, `F5` checks (`page.reload()`), and `expectDbRowExists` / `expectDbRowCount` / `queryDbRows` assertions against real PG18 tables (`users`, `org_units`, `workspaces`, `assistant_folders`, `human_anchor_signatures`, `task_notifications`, `gate_evaluations`, `chunk_approvals`, `catalog_items`, `workflow_definitions_v2`, `reflexive_execution_sessions`, `finops_scope_budgets`, `autonomy_contracts`, `workflow_triggers`, `workflow_runs`, `autonomous_post_hoc_audits`, `audit_ledger`), and removed `test.fixme` in `02-assistant-streaming-and-folders.spec.ts`. |
+| `apps/web/src/generated/orciaSiteManifest.ts` & `docs/site-catalog/index.html` | Regenerated (`21.4-test`) | `pnpm site:sync && pnpm site:check` synchronization (`167` reports, `28` routes, `133` UI primitives, `65` capabilities, `20/20` UJs, `26/62` functional E2E). |
+| `docs/implementation-artifacts/tech-lead-reports/README.md` & `docs/implementation-artifacts/sprint-status.yaml` | Closure (`21.4-test`) | Indexed report `21-4` and moved story `21-4` to `done`. |
 
-### 3.2 Résultats Chiffrés, Métriques & Qualité
-- **Volumétrie des briques (`< 180` / `< 220` lignes)** : `query_db.py` (`177` L), `dbAssertions.ts` (`98` L), `e2eCaptureFixture.ts` (`135` L), `test_e2e_query_db_readonly.py` (`208` L).
-- **Tests Unitaires Python (`pytest`)** : `.venv/bin/pytest tests/unit/test_e2e_query_db_readonly.py tests/unit/test_e2e_stack_config.py tests/unit/test_uj_e2e_coverage_gate.py tests/unit/test_capabilities_registry.py -q` → `73 passed` (`41` dans `test_e2e_query_db_readonly.py`).
-- **Qualité statique & Typage** :
-  - `.venv/bin/ruff check infra/scripts tests/unit/test_e2e_query_db_readonly.py` : `All checks passed!`
-  - `.venv/bin/ruff format --check infra/scripts/e2e/query_db.py tests/unit/test_e2e_query_db_readonly.py` : `2 files already formatted`
-  - `MYPYPATH=infra/scripts/e2e .venv/bin/mypy --strict infra/scripts/e2e/query_db.py` : `Success: no issues found in 1 source file`
-  - `tsc --noEmit` sur `apps/web/e2e/*.spec.ts` et `apps/web/e2e/support/*.ts` : `0` erreur.
-  - `pnpm turbo run lint typecheck test` : `9 successful, 9 total` (`@orcia/web`: `38 passed`, `153 tests`).
-  - `pnpm site:sync && pnpm site:check` : `[capabilities] 65/65 capacités live référencent au moins un test (0 sans test) · E2E fonctionnels: 26/62 · UJ: 20/20.` / `[site:check OK]`.
-  - `gitnexus:detect_changes` (`repo: "/home/romain/Documents/Projects/ORCIA"`, `scope: "all"`) : `changed_count: 2`, `affected_count: 0`, `changed_files: 17`, `risk_level: "low"`.
+### 3.2 Quantitative Results, Metrics & Quality
+- **Component sizes (`< 180` / `< 220` lines)**: `query_db.py` (`177` L), `dbAssertions.ts` (`98` L), `e2eCaptureFixture.ts` (`135` L), `test_e2e_query_db_readonly.py` (`208` L).
+- **Python Unit Tests (`pytest`)**: `.venv/bin/pytest tests/unit/test_e2e_query_db_readonly.py tests/unit/test_e2e_stack_config.py tests/unit/test_uj_e2e_coverage_gate.py tests/unit/test_capabilities_registry.py -q` → `73 passed` (`41` in `test_e2e_query_db_readonly.py`).
+- **Static Quality & Typing**:
+  - `.venv/bin/ruff check infra/scripts tests/unit/test_e2e_query_db_readonly.py`: `All checks passed!`
+  - `.venv/bin/ruff format --check infra/scripts/e2e/query_db.py tests/unit/test_e2e_query_db_readonly.py`: `2 files already formatted`
+  - `MYPYPATH=infra/scripts/e2e .venv/bin/mypy --strict infra/scripts/e2e/query_db.py`: `Success: no issues found in 1 source file`
+  - `tsc --noEmit` on `apps/web/e2e/*.spec.ts` and `apps/web/e2e/support/*.ts`: `0` errors.
+  - `pnpm turbo run lint typecheck test`: `9 successful, 9 total` (`@orcia/web`: `38 passed`, `153 tests`).
+  - `pnpm site:sync && pnpm site:check`: `[capabilities] 65/65 capacités live référencent au moins un test (0 sans test) · E2E fonctionnels: 26/62 · UJ: 20/20.` / `[site:check OK]`.
+  - `gitnexus:detect_changes` (`repo: "/home/romain/Documents/Projects/ORCIA"`, `scope: "all"`): `changed_count: 2`, `affected_count: 0`, `changed_files: 17`, `risk_level: "low"`.
 
-### 3.3 Validation & Procédure de Test sur Toute la Pyramide (`AD-17` + Gouvernance Registre)
-- **Couche 1a — Tests Unitaires Python (`pytest`)** : Validation complète de `validate_readonly_sql`, du garde-fou `orcia_e2e`, de la sérialisation JSON, de `SET TRANSACTION READ ONLY` et de la résolution d'état CLI (`73 passed`).
-- **Couche 1b — Frontend TS (`Vitest` & `tsc --noEmit`)** : Validation complète de `pnpm turbo run lint typecheck test` (`9/9` tâches) et vérification TypeScript stricte de l'ensemble des `16` specs E2E et de leurs `7` modules support.
-- **Couche Transverse — Gouvernance Registre (`pnpm site:check`)** : Toutes les `16` specs sont taguées `/** @uj ... | @cap ... */` et reconnues par `uj_e2e_coverage.py`.
-- **Couche 5 (Exécution Playwright complète contre conteneurs PG18/Redis éphémères)** : Les `16` specs sont prêtes et équipées des assertions SQL et captures PNG pour la campagne d'exécution complète (`Story 21.8`).
+### 3.3 Validation & Test Procedure Across the Pyramid (`AD-17` + Registry Governance)
+- **Layer 1a — Python Unit Tests (`pytest`)**: Full validation of `validate_readonly_sql`, the `orcia_e2e` safeguard, JSON serialization, `SET TRANSACTION READ ONLY`, and CLI state resolution (`73 passed`).
+- **Layer 1b — Frontend TS (`Vitest` & `tsc --noEmit`)**: Full validation of `pnpm turbo run lint typecheck test` (`9/9` tasks) and strict TypeScript checking of all `16` E2E specs and their `7` support modules.
+- **Cross-Cutting Layer — Registry Governance (`pnpm site:check`)**: All `16` specs are tagged `/** @uj ... | @cap ... */` and recognized by `uj_e2e_coverage.py`.
+- **Layer 5 (Full Playwright Run against Ephemeral PG18/Redis Containers)**: All `16` specs are ready and equipped with SQL assertions and PNG captures for the full execution campaign (`Story 21.8`).

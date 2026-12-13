@@ -8,7 +8,7 @@
 
 ---
 
-## 1. Need Analysis & Tech Lead Impact Study (Analyse du Besoin & Étude d'Impact Tech Lead)
+## 1. Needs Analysis & Tech Lead Impact Study
 
 ### 1.1 Context & Problem Statement
 - Stories `26.0` through `26.9` remediated the Assistant harness onto a single `AssistantTurnEngine` (`N1`–`N5` + `CitationGuard`), Redis Streams (`202` + `?after=`), PG18 persistence (`assistant_thread_messages`, `assistant_turn_feedback`, `assistant_folders`, `workspace_customization_overrides`), governed tool loops (`GovernedAssistantToolRouter`), DBOS `CONTINUE_IN_PROCESS`, and full UI/`@orcia/api-client` convergence.
@@ -29,7 +29,7 @@
 
 ---
 
-## 2. Implementation Plan (Plan d'Implémentation)
+## 2. Implementation Plan
 
 ### 2.1 Data Schema & Alembic Migrations
 - None required; Story `26.10` verifies existing Epic 26 migrations (`20261122_264a`, `20261122_264b`, `20261122_265`, `20261122_267`).
@@ -60,7 +60,7 @@
 
 ---
 
-## 3. Change Summary & Verification Results (Bilan des Modifications & Résultats)
+## 3. Summary of Changes & Verification Results
 
 ### 3.1 Summary of Created and Modified Files
 

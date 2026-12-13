@@ -1,45 +1,45 @@
-# Rapport Tech Lead — Story 11.2 : Chaîne Causale ADN (`DIRECTIVE ➔ NORME ➔ MÉCANISME`), Compilateur `Text-to-Starlark` Palier 1b (`< 2 ms`), Cycle de Vie du Glossaire (`✨ À valider <= 15 FIFO`) & Promotion *In-Flow* (`Verrou V4`)
+# Tech Lead Report — Story 11.2: DNA Causal Chain (`DIRECTIVE ➔ NORM ➔ MECHANISM`), Tier 1b `Text-to-Starlark` Compiler (`< 2 ms`), Glossary Lifecycle (`✨ À valider <= 15 FIFO`) & *In-Flow* Promotion (`Lock V4`)
 
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead
+## 1. Needs Analysis & Tech Lead Impact Assessment
 
-### 1.1 Contexte & Problématique
-La **Story 11.2** concrétise les emprunts architecturaux ciblés à Poesis (`sie-operator` et `gsm-ontology`) sans introduire de dette JVM ni Neo4j, ainsi que le **Verrou V4** sur le cycle de vie du Glossaire :
-1. **Chaîne Causale ADN (`🛡️ DIRECTIVE ➔ 📏 NORME ➔ ⚙️ MÉCANISME`, `AD-7`)** : Enrichir `ontology_concepts`, `ontology_axioms` et `ontology_relations` avec `dna_stereotype` (`CONCEPT | DIRECTIVE | NORM | MECHANISM`), `mechanism_payload_jsonb` et les prédicats `OPERATIONALIZES_DIRECTIVE` / `IMPLEMENTS_NORM`, affichant sur 1 ligne dans le `CognitiveReviewBriefing` le fil d'Ariane causal complet.
-2. **Compilateur Design-Time `Text-to-Starlark` & `StarlarkMechanismSandbox` Palier 1b (`AD-9`)** : Permettre de compiler une Norme exprimée en français en un mécanisme de Gate déterministe `Starlark` auto-testé (`PASS` sur `passing_test_payload`, `FAIL` sur `failing_test_payload` en `< 5 ms` au Design-Time avec validation JSON Schema préalable et 1 boucle de *Self-Correction*), puis exécuté en **`< 2 ms` et `0 token` LLM** au Run-Time (avec regex en temps linéaire $O(n)$ anti-ReDoS et `orcia_sys.emit_effect` confiné aux Actions Staged).
-3. **Extraction en 2 Passes & Promotion *In-Flow* (`Verrou V4`, `AD-8`, `AD-11`)** :
-   - **Passe 1 déterministe (`0 $` LLM)** : seule autorisée sur un simple `git push`, dédupliquant contre `ontology_concepts` et filtrant les empreintes rejetées (`REJECTED_CANDIDATE`) ;
-   - **Passe 2 de consolidation LLM bornée (`Top-15`)** : déclenchée uniquement sur MR/PR, synchronisation manuelle ou passage de Gate, plafonnant la file `✨ À valider (N)` à **maximum `15` candidats actifs par Espace** (FIFO + purge TTL 30j) et exposant les **`Top-3` termes L4 ($\ge 0.85$)** sous forme de cases pré-cochées dans le Briefing 4 blocs (`Verrou V4`), avec simulation d'impact *What-If* et invalidation immédiate du cache Redis du prompt de `Mon Assistant`.
+### 1.1 Context & Problem Statement
+**Story 11.2** materializes the targeted architectural borrowings from Poesis (`sie-operator` and `gsm-ontology`) without introducing JVM or Neo4j debt, along with **Lock V4** on the Glossary lifecycle:
+1. **DNA Causal Chain (`🛡️ DIRECTIVE ➔ 📏 NORM ➔ ⚙️ MECHANISM`, `AD-7`)**: Enrich `ontology_concepts`, `ontology_axioms`, and `ontology_relations` with `dna_stereotype` (`CONCEPT | DIRECTIVE | NORM | MECHANISM`), `mechanism_payload_jsonb`, and the `OPERATIONALIZES_DIRECTIVE` / `IMPLEMENTS_NORM` predicates, displaying the full causal breadcrumb on 1 line in `CognitiveReviewBriefing`.
+2. **Design-Time `Text-to-Starlark` Compiler & Tier 1b `StarlarkMechanismSandbox` (`AD-9`)**: Allow compiling a Norm expressed in French into a self-tested deterministic `Starlark` Gate mechanism (`PASS` on `passing_test_payload`, `FAIL` on `failing_test_payload` in `< 5 ms` at Design-Time with prior JSON Schema validation and 1 *Self-Correction* loop), then executing in **`< 2 ms` and `0` LLM tokens** at Run-Time (with anti-ReDoS linear-time $O(n)$ regex and `orcia_sys.emit_effect` confined to Staged Actions).
+3. **2-Pass Extraction & *In-Flow* Promotion (`Lock V4`, `AD-8`, `AD-11`)**:
+   - **Deterministic Pass 1 (`$0` LLM)**: the only pass allowed on a plain `git push`, deduplicating against `ontology_concepts` and filtering rejected fingerprints (`REJECTED_CANDIDATE`);
+   - **Bounded LLM Consolidation Pass 2 (`Top-15`)**: triggered only on MR/PR, manual sync, or Gate passage, capping the `✨ À valider (N)` queue at a **maximum of `15` active candidates per Workspace** (FIFO + 30d TTL purge) and surfacing the **`Top-3` L4 terms ($\ge 0.85$)** as pre-checked boxes in the 4-block Briefing (`Lock V4`), with *What-If* impact simulation and immediate invalidation of the `Mon Assistant` prompt Redis cache.
 
-### 1.2 Analyse d'Impact GitNexus
-- `gitnexus_impact({target: "OntologyGovernanceService", direction: "upstream", repo: "ORCIA"})` : `risk: LOW`, `impactedCount: 6`.
-- Respect strict d'`AD-19` : `StarlarkMechanismSandbox` est isolé dans `packages/orcia-core/src/orcia_core/gates/_internal/starlark_sandbox.py`, et le service d'extraction/DNA/compilation est exposé sans violation `lint-imports`.
-
----
-
-## 2. Plan d'Implémentation
-
-### 2.1 Migrations Alembic (`0027_story_11_2_dna_chain_and_glossary_lifecycle.py`)
-- Ajout des colonnes `dna_stereotype VARCHAR(32) NOT NULL DEFAULT 'CONCEPT'` et `mechanism_payload_jsonb JSONB NOT NULL DEFAULT '{}'::jsonb` sur `ontology_concepts` et `ontology_axioms` (`Expand -> Backfill -> Contract`), ainsi que de la table `ontology_rejected_candidates` pour mémoriser les empreintes `REJECTED_CANDIDATE`.
-
-### 2.2 Noyau Hexagonal (`packages/orcia-core`)
-- `packages/orcia-core/src/orcia_core/gates/_internal/starlark_sandbox.py` : `StarlarkMechanismSandbox` déterministe (`max_steps = 100_000`, regex temps linéaire $O(n)$ anti-ReDoS, `orcia_sys.emit_effect` confiné aux Actions Staged, exécution `< 2 ms`).
-- `packages/orcia-core/src/orcia_core/orchestration/dna_starlark_and_glossary_lifecycle.py` : `DnaStarlarkAndGlossaryLifecycleService` réunissant la chaîne causale ADN (`DIRECTIVE ➔ NORME ➔ MÉCANISME`), `TextToStarlarkCompilerService` (avec validation JSON Schema des payloads de test, auto-test `< 5 ms` et 1 retry de *Self-Correction*), et l'extracteur 2 passes + file FIFO `<= 15` + promotion *In-Flow* `Top-3` (`Verrou V4`).
-
-### 2.3 Backend FastAPI & SDK OpenAPI (`apps/api`)
-- Schémas dans `apps/api/src/orcia_api/schemas/epic11_governance.py` et endpoints dans `apps/api/src/orcia_api/routers/epic11_workspace_governance.py` (`/dna-mechanisms/compile`, `/dna-mechanisms/evaluate`, `/glossary/extract`, `/glossary/promote-in-flow`).
-
-### 2.4 Interface SPA Direction C (`packages/ui`)
-- Primitive `@orcia/ui` `DnaStarlarkCompilerAndGlossaryLifecycleView.tsx` affichant le fil d'Ariane causal `🛡️ DIRECTIVE ➔ 📏 NORME ➔ ⚙️ MÉCANISME`, le badge `✓ Vérifié sur cas de test (PASS/FAIL en < 5 ms)`, la file `✨ À valider (N <= 15)` et les `Top-3` cases pré-cochées du Briefing 4 blocs (`Verrou V4`).
+### 1.2 GitNexus Impact Analysis
+- `gitnexus_impact({target: "OntologyGovernanceService", direction: "upstream", repo: "ORCIA"})`: `risk: LOW`, `impactedCount: 6`.
+- Strict adherence to `AD-19`: `StarlarkMechanismSandbox` is isolated in `packages/orcia-core/src/orcia_core/gates/_internal/starlark_sandbox.py`, and the extraction/DNA/compilation service is exposed with zero `lint-imports` violations.
 
 ---
 
-## 3. Bilan des Modifications & Résultats
+## 2. Implementation Plan
 
-| Fichier | Action | Rôle |
+### 2.1 Alembic Migrations (`0027_story_11_2_dna_chain_and_glossary_lifecycle.py`)
+- Addition of columns `dna_stereotype VARCHAR(32) NOT NULL DEFAULT 'CONCEPT'` and `mechanism_payload_jsonb JSONB NOT NULL DEFAULT '{}'::jsonb` on `ontology_concepts` and `ontology_axioms` (`Expand -> Backfill -> Contract`), as well as the `ontology_rejected_candidates` table to persist `REJECTED_CANDIDATE` fingerprints.
+
+### 2.2 Hexagonal Core (`packages/orcia-core`)
+- `packages/orcia-core/src/orcia_core/gates/_internal/starlark_sandbox.py`: deterministic `StarlarkMechanismSandbox` (`max_steps = 100_000`, anti-ReDoS linear-time $O(n)$ regex, `orcia_sys.emit_effect` confined to Staged Actions, `< 2 ms` execution).
+- `packages/orcia-core/src/orcia_core/orchestration/dna_starlark_and_glossary_lifecycle.py`: `DnaStarlarkAndGlossaryLifecycleService` unifying the DNA causal chain (`DIRECTIVE ➔ NORM ➔ MECHANISM`), `TextToStarlarkCompilerService` (with JSON Schema validation of test payloads, `< 5 ms` self-test, and 1 *Self-Correction* retry), and the 2-pass extractor + `<= 15` FIFO queue + `Top-3` *In-Flow* promotion (`Lock V4`).
+
+### 2.3 FastAPI Backend & OpenAPI SDK (`apps/api`)
+- Schemas in `apps/api/src/orcia_api/schemas/epic11_governance.py` and endpoints in `apps/api/src/orcia_api/routers/epic11_workspace_governance.py` (`/dna-mechanisms/compile`, `/dna-mechanisms/evaluate`, `/glossary/extract`, `/glossary/promote-in-flow`).
+
+### 2.4 Direction C SPA Interface (`packages/ui`)
+- `@orcia/ui` primitive `DnaStarlarkCompilerAndGlossaryLifecycleView.tsx` displaying the `🛡️ DIRECTIVE ➔ 📏 NORM ➔ ⚙️ MECHANISM` causal breadcrumb, the `✓ Vérifié sur cas de test (PASS/FAIL en < 5 ms)` badge, the `✨ À valider (N <= 15)` queue, and the `Top-3` pre-checked boxes of the 4-block Briefing (`Lock V4`).
+
+---
+
+## 3. Summary of Changes & Results
+
+| File | Action | Role |
 |---|---|---|
-| `infra/migrations/versions/0027_story_11_2_dna_chain_and_glossary_lifecycle.py` | Créé | Migration PG18 `dna_stereotype`, `mechanism_payload_jsonb` & `ontology_rejected_candidates` |
-| `packages/orcia-core/src/orcia_core/gates/_internal/starlark_sandbox.py` | Créé | `StarlarkMechanismSandbox` Palier 1b (`< 2 ms`, anti-ReDoS $O(n)$, Staged effects) |
-| `packages/orcia-core/src/orcia_core/orchestration/dna_starlark_and_glossary_lifecycle.py` | Créé | Chaîne ADN, Compilateur `Text-to-Starlark` & Cycle de vie Glossaire 2 passes (`Verrou V4`) |
-| `packages/ui/src/primitives/DnaStarlarkCompilerAndGlossaryLifecycleView.tsx` | Créé | Primitive Direction C `@orcia/ui` pour Story 11.2 |
-| `tests/unit/test_epic_11_story_11_2_dna_starlark_and_glossary.py` | Créé | Tests unitaires & contrat API FastAPI |
-| `tests/integration/test_story_11_2_dna_and_glossary_postgres18_redis.py` | Créé | Tests d'intégration réels PG18 + Redis 7.4 `testcontainers` |
+| `infra/migrations/versions/0027_story_11_2_dna_chain_and_glossary_lifecycle.py` | Created | PG18 migration `dna_stereotype`, `mechanism_payload_jsonb` & `ontology_rejected_candidates` |
+| `packages/orcia-core/src/orcia_core/gates/_internal/starlark_sandbox.py` | Created | Tier 1b `StarlarkMechanismSandbox` (`< 2 ms`, anti-ReDoS $O(n)$, Staged effects) |
+| `packages/orcia-core/src/orcia_core/orchestration/dna_starlark_and_glossary_lifecycle.py` | Created | DNA chain, `Text-to-Starlark` Compiler & 2-pass Glossary Lifecycle (`Lock V4`) |
+| `packages/ui/src/primitives/DnaStarlarkCompilerAndGlossaryLifecycleView.tsx` | Created | `@orcia/ui` Direction C primitive for Story 11.2 |
+| `tests/unit/test_epic_11_story_11_2_dna_starlark_and_glossary.py` | Created | Unit & FastAPI API contract tests |
+| `tests/integration/test_story_11_2_dna_and_glossary_postgres18_redis.py` | Created | Real PG18 + Redis 7.4 `testcontainers` integration tests |

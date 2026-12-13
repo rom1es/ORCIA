@@ -1,5 +1,5 @@
 ---
-title: 'Story 2.4: Graphe Tripartite Multi-Sources (Confluence 1..N <-> Jira 1..N <-> Git 1..N) & Alertes [STALE_WARNING] (data-freshness)'
+title: 'Story 2.4: Multi-Source Tripartite Graph (Confluence 1..N <-> Jira 1..N <-> Git 1..N) & [STALE_WARNING] Alerts (data-freshness)'
 type: 'feature'
 created: '2026-10-25'
 status: 'done'
@@ -15,25 +15,25 @@ context:
 
 ## Intent
 
-**Problem:** Dans un projet *Brownfield*, une spécification Confluence peut diverger du code Git suite à une évolution livrée via un ticket Jira ultérieur à l'état `Done` sans que la page Confluence n'ait été mise à jour. Sans graphe tripartite reliant `Confluence <-> Jira <-> Git`, un agent d'audit qualifierait à tort l'écart comme un bug du code au lieu d'une documentation obsolète (`[DOC_OBSOLETE_SUSPECTED]`).
+**Problem:** In a *Brownfield* project, a Confluence specification can diverge from Git code following an evolution delivered via a subsequent Jira ticket in the `Done` state without the Confluence page having been updated. Without a tripartite graph linking `Confluence <-> Jira <-> Git`, an audit agent would wrongly classify the gap as a code bug instead of obsolete documentation (`[DOC_OBSOLETE_SUSPECTED]`).
 
-**Approach:** Créer la révision Alembic `0009_story_2_4_tripartite_graph_and_stale_alerts.py` (`tripartite_trace_edges`, `kb_stale_alerts`), implémenter dans `packages/orcia-core/rag/tripartite_and_freshness.py` l'extracteur regex de clés Jira (`extract_jira_issue_keys`), le graphe tripartite à 6 types de relations (`DOCUMENTS`, `SPECIFIES`, `FIXES`, `BLOCKS`, `IMPLEMENTS_ISSUE`, `AFFECTS_CONCEPT`), la brique `data-freshness` (`evaluate_data_freshness` émettant `[STALE_WARNING]`) et l'audit croisé `audit_doc_vs_code_divergence` (`[DOC_OBSOLETE_SUSPECTED]` vs `[BUG_CODE_SUSPECTED]` vs `[ALIGNED]`), livrer le script de maintenance `05_backfill_ontology_and_rag_graph.py` (`--dry-run` / `--apply`), et exposer le graphe tripartite et les alertes de fraîcheur dans `OntologyAndKbExplorerPanel` (`@orcia/ui`).
+**Approach:** Create Alembic revision `0009_story_2_4_tripartite_graph_and_stale_alerts.py` (`tripartite_trace_edges`, `kb_stale_alerts`), implement in `packages/orcia-core/rag/tripartite_and_freshness.py` the Jira key regex extractor (`extract_jira_issue_keys`), the tripartite graph with 6 relation types (`DOCUMENTS`, `SPECIFIES`, `FIXES`, `BLOCKS`, `IMPLEMENTS_ISSUE`, `AFFECTS_CONCEPT`), the `data-freshness` module (`evaluate_data_freshness` emitting `[STALE_WARNING]`), and the cross-audit `audit_doc_vs_code_divergence` (`[DOC_OBSOLETE_SUSPECTED]` vs `[BUG_CODE_SUSPECTED]` vs `[ALIGNED]`), deliver the maintenance script `05_backfill_ontology_and_rag_graph.py` (`--dry-run` / `--apply`), and expose the tripartite graph and freshness alerts in `OntologyAndKbExplorerPanel` (`@orcia/ui`).
 
 ## Boundaries & Constraints
 
 **Always:**
-- Émettre les 6 types de relations tripartites (`DOCUMENTS`, `SPECIFIES`, `FIXES`, `BLOCKS`, `IMPLEMENTS_ISSUE`, `AFFECTS_CONCEPT`) et lever `ResourceNotFoundError` si `mark_document_stale` est appelé sur un `doc_key` inconnu.
-- Tester `05_backfill_ontology_and_rag_graph.py` en mode `--dry-run` (0 ligne persistée) et `--apply` sur PostgreSQL 18 (`testcontainers`).
+- Emit the 6 tripartite relation types (`DOCUMENTS`, `SPECIFIES`, `FIXES`, `BLOCKS`, `IMPLEMENTS_ISSUE`, `AFFECTS_CONCEPT`) and raise `ResourceNotFoundError` if `mark_document_stale` is called on an unknown `doc_key`.
+- Test `05_backfill_ontology_and_rag_graph.py` in `--dry-run` (0 rows persisted) and `--apply` modes on PostgreSQL 18 (`testcontainers`).
 
 **Never:**
-- Ne jamais qualifier comme `[BUG_CODE_SUSPECTED]` une divergence Doc vs Code justifiée par un ticket Jira ultérieur à l'état `Done` lié au commit Git (`[DOC_OBSOLETE_SUSPECTED]`).
+- Never classify as `[BUG_CODE_SUSPECTED]` a Doc vs Code divergence justified by a subsequent Jira ticket in the `Done` state linked to the Git commit (`[DOC_OBSOLETE_SUSPECTED]`).
 
 </frozen-after-approval>
 
 ## Code Map
 
-- `infra/migrations/versions/0009_story_2_4_tripartite_graph_and_stale_alerts.py` — Tables `tripartite_trace_edges` et `kb_stale_alerts`.
-- `packages/orcia-core/src/orcia_core/rag/tripartite_and_freshness.py` — `TripartiteGraphAndFreshnessService` et `extract_jira_issue_keys`.
-- `infra/scripts/maintenance/05_backfill_ontology_and_rag_graph.py` — Backfill idempotent `--dry-run` / `--apply` pour l'Epic 2.
-- `packages/ui/src/shell/OntologyAndKbExplorerPanel.tsx` — Sections `tripartite-graph-section` et `stale-alerts-section` avec action de rejeu `stale-alert-replay-btn-*`.
-- `tests/unit/test_hybrid_rag_and_tripartite.py` & `tests/integration/test_real_containers.py` — Tests unitaires, FastAPI et PostgreSQL 18.
+- `infra/migrations/versions/0009_story_2_4_tripartite_graph_and_stale_alerts.py` — `tripartite_trace_edges` and `kb_stale_alerts` tables.
+- `packages/orcia-core/src/orcia_core/rag/tripartite_and_freshness.py` — `TripartiteGraphAndFreshnessService` and `extract_jira_issue_keys`.
+- `infra/scripts/maintenance/05_backfill_ontology_and_rag_graph.py` — Idempotent backfill `--dry-run` / `--apply` for Epic 2.
+- `packages/ui/src/shell/OntologyAndKbExplorerPanel.tsx` — `tripartite-graph-section` and `stale-alerts-section` sections with replay action `stale-alert-replay-btn-*`.
+- `tests/unit/test_hybrid_rag_and_tripartite.py` & `tests/integration/test_real_containers.py` — Unit, FastAPI, and PostgreSQL 18 tests.

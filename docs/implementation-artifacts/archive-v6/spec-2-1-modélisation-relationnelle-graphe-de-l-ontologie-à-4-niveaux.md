@@ -1,5 +1,5 @@
 ---
-title: 'Story 2.1: Modélisation Relationnelle-Graphe de l''Ontologie à 4 Niveaux & Triple Exécution Active'
+title: 'Story 2.1: Relational-Graph Modeling of the 4-Level Ontology & Active Triple Execution'
 type: 'feature'
 created: '2026-10-25'
 status: 'done'
@@ -15,28 +15,28 @@ context:
 
 ## Intent
 
-**Problem:** Les équipes métier, architecture et engineering utilisent des vocabulaires différents pour désigner les mêmes actifs critiques, ce qui provoque des ambiguïtés dans les livrables du Blackboard et les requêtes RAG.
+**Problem:** Business, architecture, and engineering teams use different vocabularies to refer to the same critical assets, causing ambiguities in Blackboard deliverables and RAG queries.
 
-**Approach:** Créer la révision Alembic `0006_story_2_1_ontology_4_levels.py` (`ontology_concepts`, `ontology_relations`, `ontology_axioms` à clés `UUIDv7`), implémenter dans `packages/orcia-core/ontology/{models.py,resolver.py}` le résolveur hiérarchique CTE à 4 niveaux (`1_ENTERPRISE -> 2_DOMAIN -> 3_TEAM [Équipe Parente -> Sous-Équipe] -> 3_WORKSPACE -> 4_RUN_EPHEMERAL`) en `< 15 ms` (`NFR-PERF-3`), bloquer toute contradiction d'un axiome `immutable: true` avec `HTTP 422 ERR_ONTOLOGY_CONFLICT`, et activer la triple exécution (validation Blackboard, `ProfileSemanticTranslator` pour les 6 profils humains, et expansion sémantique RAG).
+**Approach:** Create Alembic revision `0006_story_2_1_ontology_4_levels.py` (`ontology_concepts`, `ontology_relations`, `ontology_axioms` with `UUIDv7` keys), implement in `packages/orcia-core/ontology/{models.py,resolver.py}` the 4-level hierarchical CTE resolver (`1_ENTERPRISE -> 2_DOMAIN -> 3_TEAM [Parent Team -> Sub-Team] -> 3_WORKSPACE -> 4_RUN_EPHEMERAL`) in `< 15 ms` (`NFR-PERF-3`), block any contradiction of an `immutable: true` axiom with `HTTP 422 ERR_ONTOLOGY_CONFLICT`, and enable triple execution (Blackboard validation, `ProfileSemanticTranslator` for the 6 human profiles, and RAG semantic expansion).
 
 ## Boundaries & Constraints
 
 **Always:**
-- Maintenir `0` import `fastapi`, `sqlalchemy`, `dramatiq`, `redis` ou `litellm` dans `packages/orcia-core/ontology/`.
-- Résoudre la hiérarchie à 4 niveaux en `< 15 ms` (`NFR-PERF-3`) et vérifier les axiomes `immutable: true` le long de `canonical_term` et de `parent_concept_id` (y compris entre Sous-Équipe `3_TEAM` et Équipe Parente `3_TEAM`).
-- Exposer la vue 4 colonnes dans `@orcia/ui` (`OntologyAndKbExplorerPanel.tsx`) avec sélecteur de traduction par Profil Humain et état vide par défaut.
+- Maintain `0` `fastapi`, `sqlalchemy`, `dramatiq`, `redis`, or `litellm` imports in `packages/orcia-core/ontology/`.
+- Resolve the 4-level hierarchy in `< 15 ms` (`NFR-PERF-3`) and verify `immutable: true` axioms along `canonical_term` and `parent_concept_id` (including between Sub-Team `3_TEAM` and Parent Team `3_TEAM`).
+- Expose the 4-column view in `@orcia/ui` (`OntologyAndKbExplorerPanel.tsx`) with Human Profile translation selector and default empty state.
 
 **Never:**
-- Ne jamais inclure dans l'ontologie effective un concept `4_RUN_EPHEMERAL` dont la branche `snapshot_branch_status` est `SUPERSEDED`.
-- Ne jamais autoriser un `READ_ONLY_OBSERVER` (`OBSERVER` / `BU_DIRECTOR`) à muter un concept d'ontologie (`HTTP 403 ERR_OBSERVER_MODE_READ_ONLY`).
+- Never include in the effective ontology a `4_RUN_EPHEMERAL` concept whose `snapshot_branch_status` branch is `SUPERSEDED`.
+- Never allow a `READ_ONLY_OBSERVER` (`OBSERVER` / `BU_DIRECTOR`) to mutate an ontology concept (`HTTP 403 ERR_OBSERVER_MODE_READ_ONLY`).
 
 </frozen-after-approval>
 
 ## Code Map
 
-- `infra/migrations/versions/0006_story_2_1_ontology_4_levels.py` — Tables `ontology_concepts`, `ontology_relations` et `ontology_axioms`.
-- `packages/orcia-core/src/orcia_core/ontology/models.py` — Entités `OntologyConceptEntity`, `OntologyRelationEntity`, `OntologyAxiomEntity`, `ResolvedOntologySnapshot`.
-- `packages/orcia-core/src/orcia_core/ontology/resolver.py` — `build_ontology_resolution_cte_sql()`, `OntologyHierarchyResolver` et `ProfileSemanticTranslator`.
+- `infra/migrations/versions/0006_story_2_1_ontology_4_levels.py` — `ontology_concepts`, `ontology_relations`, and `ontology_axioms` tables.
+- `packages/orcia-core/src/orcia_core/ontology/models.py` — `OntologyConceptEntity`, `OntologyRelationEntity`, `OntologyAxiomEntity`, `ResolvedOntologySnapshot` entities.
+- `packages/orcia-core/src/orcia_core/ontology/resolver.py` — `build_ontology_resolution_cte_sql()`, `OntologyHierarchyResolver`, and `ProfileSemanticTranslator`.
 - `apps/api/src/orcia_api/routers/ontology_and_rag.py` — Endpoints `/api/v1/ontology-rag/state`, `/ontology/resolve`, `/ontology/concepts`.
-- `packages/ui/src/shell/OntologyAndKbExplorerPanel.tsx` — Composant Design System `@orcia/ui` 4 colonnes + sélecteur de Profil Humain.
-- `tests/unit/test_ontology_and_what_if.py` — Tests unitaires, propriétés `hypothesis` et contrat FastAPI.
+- `packages/ui/src/shell/OntologyAndKbExplorerPanel.tsx` — `@orcia/ui` 4-column Design System component + Human Profile selector.
+- `tests/unit/test_ontology_and_what_if.py` — Unit tests, `hypothesis` properties, and FastAPI contract tests.

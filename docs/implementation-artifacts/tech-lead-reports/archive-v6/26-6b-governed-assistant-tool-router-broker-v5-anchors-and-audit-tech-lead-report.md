@@ -8,7 +8,7 @@
 
 ---
 
-## 1. Need Analysis & Tech Lead Impact Study (Analyse du Besoin)
+## 1. Needs Analysis & Tech Lead Impact Study
 
 ### 1.1 Context & Problem Statement
 - **Current behavior**:
@@ -41,7 +41,7 @@
 
 ---
 
-## 2. Implementation Plan (Plan d'Implémentation)
+## 2. Implementation Plan
 
 ### 2.1 Data Schema & Alembic Migrations
 - **Not applicable**: Story `26.6b` introduces zero schema migrations (`HEAD` remains `20261122_266a`) and reuses existing PG18 tables (`catalog_items`, `permission_broker_policies`, `permission_broker_tickets`, `audit_ledger`, `domain_events_outbox`, `mcp_exposed_agents`, `reflexive_execution_sessions`) plus Redis 7.4 keys (`idem:{turn_id}:{iteration}:{tool_call_id}`).
@@ -83,7 +83,7 @@
 
 ---
 
-## 3. Summary of Modifications & Results (Bilan des Modifications)
+## 3. Summary of Changes & Results
 
 ### 3.1 Files Created & Modified
 All `56` created and modified non-generated source files under `packages/` and `apps/api/` comply strictly with the `<= 300` lines limit (maximum `300` lines in `apps/api/src/orcia_api/routers/_assistant_turn_producer.py`; `0` schema migrations, single linear Alembic head `20261122_266a (head)`):

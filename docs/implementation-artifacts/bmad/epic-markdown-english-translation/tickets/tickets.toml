@@ -1,0 +1,204 @@
+# Full Repository Markdown Translation to English (Excluding i18n) — Ordered Story Breakdown
+
+[[entry]]
+id = 1
+type = "story"
+title = "Translation Audit Guard and Root Docs"
+description = "Create deterministic `scripts/check_markdown_english.py` audit script (excluding `**/help/fr/**`) and translate `README.md`, `docs/operations/openshift-clusterlogforwarder-contract.md`, and the French heading in `docs/architecture/ARCHITECTURE-SPINE.md`."
+verify = "`scripts/check_markdown_english.py` passes on `README.md`, `docs/operations/`, and `docs/architecture/ARCHITECTURE-SPINE.md`, and `scripts/lint_spine.py` exits `0`."
+covers = ["REQ-01", "REQ-02"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5"]
+context = [
+  "README.md",
+  "docs/operations/openshift-clusterlogforwarder-contract.md",
+  "docs/architecture/ARCHITECTURE-SPINE.md",
+  "scripts/lint_spine.py",
+  "scripts/agent_check.py",
+]
+after = []
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Architecture Docs and ADR Corpus"
+description = "Translate `docs/architecture/architecture.md`, `docs/architecture/faq-architecture-modele-metier.md`, and all 25 ADR files (`00-spine-context.md` and `AD-01` through `AD-24`) in-place while preserving filenames, `AD-NN` IDs, and links."
+verify = "`scripts/check_markdown_english.py --path docs/architecture` reports `0` French prose hits, `scripts/lint_spine.py` exits `0`, and `pytest tests/unit/test_help_orcia_docs_workflow_count.py` passes."
+covers = ["REQ-03", "REQ-04"]
+okrs = ["OKR-1"]
+invariants = ["INV-2", "INV-3", "INV-4", "INV-5"]
+context = [
+  "docs/architecture/architecture.md",
+  "docs/architecture/faq-architecture-modele-metier.md",
+  "docs/architecture/adr/00-spine-context.md",
+  "docs/architecture/adr/AD-01-monorepo-hybride-typescript-python-spa-pure.md",
+  "tests/unit/test_help_orcia_docs_workflow_count.py",
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Planning Artifacts PRD and UX Designs"
+description = "Translate `docs/planning-artifacts/prds/prd-ORCIA-2026-10-24/prd.md` and `docs/planning-artifacts/ux-designs/ux-ORCIA-2026-10-24/{EXPERIENCE.md,DESIGN.md}` into English while preserving intentional bilingual UI label examples."
+verify = "`scripts/check_markdown_english.py --path docs/planning-artifacts` reports `0` unallowlisted French hits and preserves markdown structure and Mermaid blocks."
+covers = ["REQ-05"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-4", "INV-5"]
+context = [
+  "docs/planning-artifacts/prds/prd-ORCIA-2026-10-24/prd.md",
+  "docs/planning-artifacts/ux-designs/ux-ORCIA-2026-10-24/EXPERIENCE.md",
+  "docs/planning-artifacts/ux-designs/ux-ORCIA-2026-10-24/DESIGN.md",
+]
+after = [1]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Capabilities Registry Index and Site Sync"
+description = "Translate all 66 French capability titles in `docs/product/capabilities.yaml` to English, regenerate `docs/product/capabilities-index.md` via `scripts/generate_capabilities_index.py`, and run `pnpm site:sync` + `pnpm site:check`."
+verify = "`scripts/check_markdown_english.py --path docs/product` reports `0` French hits, `pnpm site:check` exits `0`, and `CAP-xxx` / `UJ-xx` mappings remain intact."
+covers = ["REQ-06"]
+okrs = ["OKR-2"]
+invariants = ["INV-2", "INV-3", "INV-4", "INV-5"]
+context = [
+  "docs/product/capabilities.yaml",
+  "docs/product/capabilities-index.md",
+  "scripts/generate_capabilities_index.py",
+  "infra/scripts/sync_site_catalog.py",
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "Declarative Packs Agents Skills and Gates"
+description = "Translate all 13 non-i18n markdown files across `packs/sdlc/{agents,skills,gates}/` and `packs/orcia-docs/{agents,skills}/` in-place while preserving filenames, slugs, frontmatter contract keys, `packs/sdlc/help/fr/`, and test compatibility."
+verify = "`scripts/check_markdown_english.py --path packs` reports `0` French hits (with `packs/sdlc/help/fr/` untouched) and `pytest tests/unit/packs/test_declarative_packs_loading.py` passes."
+covers = ["REQ-07", "REQ-08"]
+okrs = ["OKR-2"]
+invariants = ["INV-1", "INV-2", "INV-4", "INV-5"]
+context = [
+  "packs/sdlc/agents/orchestrateur-produit.md",
+  "packs/sdlc/agents/agent-us.md",
+  "packs/sdlc/skills/redaction-prd-wsjf.md",
+  "packs/orcia-docs/agents/redacteur-documentation-orcia.md",
+  "tests/unit/packs/test_declarative_packs_loading.py",
+]
+after = [1]
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "Legacy Epic Specs 09 11 and 16"
+description = "Translate all 13 markdown specification files across `specs/epic-09-process-studio/`, `specs/epic-11-reflexive-agent-harness/`, and `specs/epic-16-reflexive-agent-harness/` in-place."
+verify = "`scripts/check_markdown_english.py --path specs` reports `0` French hits while preserving code blocks, schemas, and ASCII wireframes."
+covers = ["REQ-09"]
+okrs = ["OKR-2"]
+invariants = ["INV-2", "INV-4", "INV-5"]
+context = [
+  "specs/epic-09-process-studio/00-epic-brief-and-stories.md",
+  "specs/epic-11-reflexive-agent-harness/00-prd-and-stories-invest.md",
+  "specs/epic-16-reflexive-agent-harness/00-prd-and-stories-invest.md",
+]
+after = [1]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 7
+type = "story"
+title = "Archive v6 Root Epics Research and E2E"
+description = "Translate all 93 cold-archive markdown files (~12,800 lines) under `docs/implementation-artifacts/archive-v6/` (root, `epics/`, `research/`, `reviews/`, and `e2e-campaign-epic-21..24/`) in bounded Q-08 waves (`<= 25` files/wave)."
+verify = "`scripts/check_markdown_english.py --path docs/implementation-artifacts/archive-v6` reports `0` French hits with filenames and relative links intact."
+covers = ["REQ-10"]
+okrs = ["OKR-3"]
+invariants = ["INV-2", "INV-4", "INV-5"]
+context = [
+  "docs/implementation-artifacts/archive-v6/sprint-change-proposal-2026-10-27.md",
+  "docs/implementation-artifacts/archive-v6/epics/00-requirements-inventory.md",
+]
+after = [1]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 8
+type = "story"
+title = "Archive v6 TLRs Epics 01 Through 35"
+description = "Translate all 112 story-numbered archived Tech Lead Reports (`1-*` through `35-*`) under `docs/implementation-artifacts/tech-lead-reports/archive-v6/` in bounded Q-08 waves (`<= 25` files/wave)."
+verify = "`scripts/check_markdown_english.py` reports `0` French hits across all 112 story-numbered files in `docs/implementation-artifacts/tech-lead-reports/archive-v6/`."
+covers = ["REQ-11"]
+okrs = ["OKR-3"]
+invariants = ["INV-2", "INV-4", "INV-5"]
+context = [
+  "docs/implementation-artifacts/tech-lead-reports/archive-v6/1-1-amorçage-du-monorepo-hybride-coquille-ui-direction-c-7-modul-tech-lead-report.md",
+  "docs/implementation-artifacts/tech-lead-reports/archive-v6/README.md",
+]
+after = [1]
+hitl = false
+risk = "low"
+refine = true
+
+[[entry]]
+id = 9
+type = "story"
+title = "Archive v6 TLRs Dated and Index Sync"
+description = "Translate all 86 dated (`2026-11-*`, `2026-12-*`) archived TLRs and `docs/implementation-artifacts/tech-lead-reports/archive-v6/README.md` (preserving `reportFile` names and `parse_tech_lead_reports` table structure), then run `pnpm site:sync` and `pnpm site:check`."
+verify = "`scripts/check_markdown_english.py --path docs/implementation-artifacts/tech-lead-reports/archive-v6` reports `0` French hits and `pnpm site:check` exits `0`."
+covers = ["REQ-12", "REQ-13"]
+okrs = ["OKR-3"]
+invariants = ["INV-2", "INV-3", "INV-4", "INV-5"]
+context = [
+  "docs/implementation-artifacts/tech-lead-reports/archive-v6/2026-11-04-audit-et-cablage-vertical-epics-1-a-7-tech-lead-report.md",
+  "docs/implementation-artifacts/tech-lead-reports/archive-v6/README.md",
+  "infra/scripts/sync_site_catalog.py",
+]
+after = [8]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 10
+type = "story"
+title = "Active BMAD TLR Cleanup and Final Zero-French Gate"
+description = "Clean up residual French prose in active BMAD tickets and active TLRs (preserving intentional FR UI test quotes and never touching `tech-lead-reports/README.md`), then run the repo-wide zero-French strict gate, i18n zero-diff check, `pnpm site:check`, `lint_spine.py`, and `agent_check.py static`."
+verify = "`scripts/check_markdown_english.py --strict` exits `0`, `git diff` confirms `0` edits in `help/fr/` and active TLR `README.md`, and `pnpm site:check`, `lint_spine.py`, and `agent_check.py static` pass."
+covers = ["REQ-14", "REQ-15"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5"]
+context = [
+  "docs/implementation-artifacts/bmad/backlog/story-ai-models-edit-tier-effort-primary-model-and-labels.md",
+  "docs/implementation-artifacts/tech-lead-reports/README.md",
+  "scripts/lint_spine.py",
+  "scripts/agent_check.py",
+]
+after = [2, 3, 4, 5, 6, 7, 9]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+done_checkpoint = true

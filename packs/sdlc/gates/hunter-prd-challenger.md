@@ -1,3 +1,3 @@
-# Hunter : Challenger Produit & Cohérence PRD
+# Hunter: Product Challenger & PRD Consistency
 
-Challenge la complétude métier du PRD, la mesurabilité des KPI et la cohérence avec le socle Portal Core.
+Challenges the business completeness of the PRD, KPI measurability, and alignment with the Portal Core baseline.

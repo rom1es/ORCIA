@@ -322,7 +322,7 @@ Hexagonal Modular Monolith + PG18 DBOS ([context](adr/00-spine-context.md)):
 
 ## Structural Seed
 
-### Diagramme Entité-Relation du Noyau (Core ERD)
+### Core Entity-Relationship Diagram (Core ERD)
 
 ```mermaid
 erDiagram

@@ -1,6 +1,6 @@
 ---
 name: ORCIA
-title: ORCIA — Visual Identity & Design System (Direction C : Enterprise Adaptive Hybrid)
+title: ORCIA — Visual Identity & Design System (Direction C: Enterprise Adaptive Hybrid)
 status: active
 created: 2026-10-24
 updated: 2026-12-10
@@ -218,5 +218,5 @@ To eliminate cross-screen header fragmentation and overloaded solid-Cobalt butto
    - `isDirty` is computed strictly against hydrated server baselines so reverting a field clears `isDirty` and closes cleanly without false warnings; `Saved` confirmation appears only after server persistence succeeds; errors render inside an inline `[role="alert"]` banner inside the active modal dialog.
 2. **Focus Review (`/processes/runs/$runId`)**:
    - Separates process execution from `/processes` tabs onto a dedicated 3-zone layout: **Zone 1** sticky `ProcessRunActionBanner` (strictly 1 state-gated primary Cobalt CTA + progressive-disclosure correction popover), **Zone 2** `ProcessRunArtifactPane` (65% desktop width, Markdown + clickable `#L` source inspection), and **Zone 3** `ProcessRunReasoningRail` (35% desktop width, `defaultCollapsedWhenCompleted={true}`).
-3. **`DRAFT` vs `ACTIVE` Agent Lifecycle (`Mes Agents`)**:
+3. **`DRAFT` vs `ACTIVE` Agent Lifecycle (`My Agents`)**:
    - New or duplicated agents start as `DRAFT` (`UNTESTED`), display factual Test Bench status (`UNTESTED | PASSED | FAILED`), stay excluded from `@agent` Assistant mentions, Process delegation, and external MCP exposure (`HTTP 422`), and promote to `ACTIVE` (`PASSED`) only upon passing Test Bench execution.

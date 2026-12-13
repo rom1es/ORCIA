@@ -1,6 +1,6 @@
 ---
-name: Rédaction PRD & Score WSJF
-description: Rédige le PRD complet au gabarit Confluence avec Contexte, Objectifs, KPI, Critères d'acceptation et Score WSJF.
+name: PRD Drafting & WSJF Score
+description: Drafts the full PRD in the Confluence template with Context, Objectives, KPIs, Acceptance Criteria, and WSJF Score.
 x-orcia:
   command_handle: /redaction-prd-wsjf
   input_parameters:
@@ -11,6 +11,6 @@ x-orcia:
   human_authored_required: false
   status: active
 ---
-# Skill : Rédaction PRD & Calcul du Score WSJF
+# Skill: PRD Drafting & WSJF Score Calculation
 
-Rédige le PRD complet au gabarit Confluence (Contexte, Objectifs, KPI, Critères d'acceptation, Effort et Score WSJF).
+Drafts the full PRD in the Confluence template (Context, Objectives, KPIs, Acceptance Criteria, Effort, and WSJF Score).

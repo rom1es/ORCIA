@@ -1,112 +1,112 @@
-# Story 18.4 — Infrastructure `docker-compose.yml` (`gitnexus-mcp` Isolé `:ro`), Registre des Capacités (`CAP-180`) & Validation `AD-17`
+# Story 18.4 — `docker-compose.yml` Infrastructure (Isolated `:ro` `gitnexus-mcp`), Capabilities Registry (`CAP-180`) & `AD-17` Validation
 
-- **Date** : `2026-11-14`
-- **Story / Clé Sprint** : `18-4-infrastructure-docker-compose-gitnexus-mcp-volume-dedie-et-registre-capacites` (`Epic 18`)
-- **Capacité(s)** : `CAP-054`, `CAP-080`, `CAP-180` — classification : `feature` / `hygiène`
-- **Auteur / Contexte** : Durcissement et intégration dans `infra/docker/docker-compose.yml` du sidecar MCP `gitnexus-mcp` (`ghcr.io/abhigyanpatwari/gitnexus:latest`, `mcp --http --port 8095`) avec séparation stricte des privilèges (`worker-indexing` écrit sur le volume `gitnexus_graphs`, `gitnexus-mcp` le monte en lecture seule `:ro` sur un réseau interne isolé `codegraph-internal` dépourvu de jetons Git et sans port exposé sur l'hôte, `Arbitrages 5A` & `6A`), enregistrement complet de `CAP-180` et des surfaces routes/API dans `docs/product/capabilities.yaml`, mise à jour de `docs/implementation-artifacts/tech-lead-reports/README.md`, synchronisation `/showcase` (`pnpm site:sync && pnpm site:check`) et validation bout-en-bout de la pyramide `AD-17` (Couches 1 à 5 + Sécurité).
-- **Commits associés** : `feat(epic-18): Story 18.4 - sidecar docker gitnexus-mcp lecture seule, registre CAP-180 et validation complete AD-17`
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte & Problématique
-- **Isolation & Déploiement Souverain (`Arbitrage 5A` & `6A`)** :
-  1. `infra/docker/docker-compose.yml` (`142` l.) orchestre 8 conteneurs (`postgres`, `redis`, `seaweedfs`, `api`, `worker-orchestration`, `worker-indexing`, `trigger-dispatcher`, `sandbox-runner`) mais ne possède pas encore de volume dédié ni de sidecar `gitnexus-mcp`.
-  2. Pour garantir l'absence de surface d'attaque sur les secrets Git (`NFR-SEC`), `gitnexus-mcp` ne doit détenir aucun secret (`GITLAB_TOKEN` / `GITHUB_TOKEN`), ne doit avoir ni accès Internet sortant ni port publié sur l'hôte, et ne doit monter `/data/graphs` qu'en lecture seule (`:ro`).
-  3. **Gouvernance `pnpm site:check`** (`infra/scripts/capabilities_registry.py:L84-L102`) : toute route ajoutée dans `apps/web/src/router.tsx` (`/workspaces/$wsId`, `/workspaces/$wsId/sources`) et tout nouveau routeur FastAPI (`datasource_webhooks.py`, `codegraph_mcp.py`) doit être explicitement rattaché à une capacité `status: live` dotée de tests dans `docs/product/capabilities.yaml`.
-
-### 1.2 Exploration, Analyse d'Impact GitNexus, Factorisation & Dette Technique
-- **Analyse d'Impact (`infra/docker/docker-compose.yml`, `capabilities_registry.py`)** :
-  - Image réelle vérifiée : `ghcr.io/abhigyanpatwari/gitnexus:latest` exécutant `mcp --http --port 8095` avec `GITNEXUS_STORAGE_ROOT=/data/graphs` et `GITNEXUS_CONTENT_RETENTION=symbol`.
-  - Le ticket `DEVOPS-HELM-01` déjà tracé dans `sprint-status.yaml` couvre l'industrialisation Kubernetes Helm des 9 services (zéro manifeste Helm orphelin d'un seul service en `Epic 18`).
-- **Résorption de Volumétrie (`<= 350` lignes)** :
-  - `apps/web/src/features/workspaces/sources/WorkspaceSourceAttachModal.tsx` (`421` l.) : extraction de `WorkspaceSourceAttachCodegraphFields.tsx` (`<= 200` l.) pour ramener la modale sous `300` lignes.
-  - `packages/orcia-connectors/src/orcia_connectors/codegraph/providers.py` (`394` l.) : extraction de `sourcegraph_provider.py` (`<= 220` l.) pour maintenir tous les fichiers connecteurs sous `300` lignes.
+- **Date**: `2026-11-14`
+- **Story / Sprint Key**: `18-4-infrastructure-docker-compose-gitnexus-mcp-volume-dedie-et-registre-capacites` (`Epic 18`)
+- **Capability(ies)**: `CAP-054`, `CAP-080`, `CAP-180` — classification: `feature` / `hygiene`
+- **Author / Context**: Hardening and integration into `infra/docker/docker-compose.yml` of the `gitnexus-mcp` MCP sidecar (`ghcr.io/abhigyanpatwari/gitnexus:latest`, `mcp --http --port 8095`) with strict privilege separation (`worker-indexing` writes to the `gitnexus_graphs` volume, `gitnexus-mcp` mounts it read-only `:ro` on an isolated internal network `codegraph-internal` with no Git tokens and no host-exposed port, `Arbitrages 5A` & `6A`), full registration of `CAP-180` and route/API surfaces in `docs/product/capabilities.yaml`, update of `docs/implementation-artifacts/tech-lead-reports/README.md`, `/showcase` sync (`pnpm site:sync && pnpm site:check`), and end-to-end validation of the `AD-17` pyramid (Layers 1 to 5 + Security).
+- **Associated Commits**: `feat(epic-18): Story 18.4 - sidecar docker gitnexus-mcp lecture seule, registre CAP-180 et validation complete AD-17`
 
 ---
 
-## 2. Plan d'Implémentation
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 2.1 Schéma de Données & Infrastructure (`infra/docker/docker-compose.yml`, `.env.example`)
-- Ajout du volume nommé `gitnexus_graphs:` et du réseau interne `codegraph-internal:` (`internal: true`).
-- Service `worker-indexing` : montage RW `gitnexus_graphs:/data/graphs`, variables `GITNEXUS_STORAGE_ROOT=/data/graphs`, `GITNEXUS_CONTENT_RETENTION=symbol`.
-- Service `gitnexus-mcp` :
+### 1.1 Context & Problem Statement
+- **Isolation & Sovereign Deployment (`Arbitrage 5A` & `6A`)**:
+  1. `infra/docker/docker-compose.yml` (`142` lines) orchestrates 8 containers (`postgres`, `redis`, `seaweedfs`, `api`, `worker-orchestration`, `worker-indexing`, `trigger-dispatcher`, `sandbox-runner`) but does not yet have a dedicated volume or `gitnexus-mcp` sidecar.
+  2. To guarantee zero attack surface on Git secrets (`NFR-SEC`), `gitnexus-mcp` must hold no secrets (`GITLAB_TOKEN` / `GITHUB_TOKEN`), must have neither outbound Internet access nor host-published ports, and must mount `/data/graphs` read-only (`:ro`).
+  3. **`pnpm site:check` Governance** (`infra/scripts/capabilities_registry.py:L84-L102`): every route added in `apps/web/src/router.tsx` (`/workspaces/$wsId`, `/workspaces/$wsId/sources`) and every new FastAPI router (`datasource_webhooks.py`, `codegraph_mcp.py`) must be explicitly attached to a `status: live` capability backed by tests in `docs/product/capabilities.yaml`.
+
+### 1.2 Exploration, GitNexus Impact Analysis, Refactoring & Technical Debt
+- **Impact Analysis (`infra/docker/docker-compose.yml`, `capabilities_registry.py`)**:
+  - Verified real image: `ghcr.io/abhigyanpatwari/gitnexus:latest` executing `mcp --http --port 8095` with `GITNEXUS_STORAGE_ROOT=/data/graphs` and `GITNEXUS_CONTENT_RETENTION=symbol`.
+  - The `DEVOPS-HELM-01` ticket already tracked in `sprint-status.yaml` covers Kubernetes Helm industrialization for all 9 services (zero single-service orphan Helm manifest in `Epic 18`).
+- **Line-Count Debt Resolution (`<= 350` lines)**:
+  - `apps/web/src/features/workspaces/sources/WorkspaceSourceAttachModal.tsx` (`421` lines): extract `WorkspaceSourceAttachCodegraphFields.tsx` (`<= 200` lines) to bring the modal under `300` lines.
+  - `packages/orcia-connectors/src/orcia_connectors/codegraph/providers.py` (`394` lines): extract `sourcegraph_provider.py` (`<= 220` lines) to keep all connector files under `300` lines.
+
+---
+
+## 2. Implementation Plan
+
+### 2.1 Data Schema & Infrastructure (`infra/docker/docker-compose.yml`, `.env.example`)
+- Added named volume `gitnexus_graphs:` and internal network `codegraph-internal:` (`internal: true`).
+- `worker-indexing` service: RW mount `gitnexus_graphs:/data/graphs`, variables `GITNEXUS_STORAGE_ROOT=/data/graphs`, `GITNEXUS_CONTENT_RETENTION=symbol`.
+- `gitnexus-mcp` service:
   - `image: ghcr.io/abhigyanpatwari/gitnexus:latest`
   - `command: ["mcp", "--http", "--port", "8095"]`
   - `volumes: ["gitnexus_graphs:/data/graphs:ro"]`
-  - `networks: [codegraph-internal]` (réseau interne uniquement, zéro `ports:`)
-  - Zéro variable de token Git ; partage uniquement `ORCIA_CODEGRAPH_INTERNAL_TOKEN`
-  - Durcissement : `read_only: true`, `tmpfs: ["/tmp:size=64m"]`, `security_opt: ["no-new-privileges:true"]`, `healthcheck`.
-- Services `api` & `worker-orchestration` : raccordés à `codegraph-internal` (en plus du réseau applicatif), variables `CODEGRAPH_MCP_ENDPOINT=http://gitnexus-mcp:8095/mcp`, `CODEGRAPH_PROVIDER=${CODEGRAPH_PROVIDER:-gitnexus}`, `ORCIA_CODEGRAPH_INTERNAL_TOKEN`.
-- Documentation dans `.env.example` (aucun secret en dur).
+  - `networks: [codegraph-internal]` (internal network only, zero `ports:`)
+  - Zero Git token variables; shares only `ORCIA_CODEGRAPH_INTERNAL_TOKEN`
+  - Hardening: `read_only: true`, `tmpfs: ["/tmp:size=64m"]`, `security_opt: ["no-new-privileges:true"]`, `healthcheck`.
+- `api` & `worker-orchestration` services: connected to `codegraph-internal` (in addition to the application network), variables `CODEGRAPH_MCP_ENDPOINT=http://gitnexus-mcp:8095/mcp`, `CODEGRAPH_PROVIDER=${CODEGRAPH_PROVIDER:-gitnexus}`, `ORCIA_CODEGRAPH_INTERNAL_TOKEN`.
+- Documented in `.env.example` (zero hardcoded secrets).
 
-### 2.2 Noyau & Tests d'Infrastructure (`tests/unit/infra/`, `tests/security/`)
-- `tests/unit/infra/test_story_18_4_docker_compose_gitnexus_isolation.py` : parse YAML réel de `infra/docker/docker-compose.yml` et vérifie l'isolation réseau `internal: true`, le montage `:ro` sur `gitnexus-mcp` vs RW sur `worker-indexing`, l'absence de `ports:` exposés et l'absence de jetons Git dans `gitnexus-mcp`.
-- `tests/security/test_epic_18_sources_and_codegraph_security.py` : tests Red-Team consolidés sur l'Epic 18 (SSRF `422` connecteurs & worker, HMAC webhook `401` constant-time, rejet `403 ERR_OBSERVER_MODE_READ_ONLY`, rejet `403 ERR_CODEGRAPH_WORKSPACE_LEAD_REQUIRED`, confinement `workspace_id` et anti-path-traversal sur `codegraph_read_span` + purge disque, zéro secret canari dans réponses HTTP et logs).
+### 2.2 Core & Infrastructure Tests (`tests/unit/infra/`, `tests/security/`)
+- `tests/unit/infra/test_story_18_4_docker_compose_gitnexus_isolation.py`: parses actual YAML of `infra/docker/docker-compose.yml` and verifies `internal: true` network isolation, `:ro` mount on `gitnexus-mcp` vs RW on `worker-indexing`, absence of exposed `ports:`, and absence of Git tokens in `gitnexus-mcp`.
+- `tests/security/test_epic_18_sources_and_codegraph_security.py`: consolidated Red-Team tests for Epic 18 (SSRF `422` connectors & worker, constant-time HMAC webhook `401`, `403 ERR_OBSERVER_MODE_READ_ONLY` rejection, `403 ERR_CODEGRAPH_WORKSPACE_LEAD_REQUIRED` rejection, `workspace_id` confinement and anti-path-traversal on `codegraph_read_span` + disk purge, zero canary secrets in HTTP responses and logs).
 
-### 2.3 Registre des Capacités, Documentation & Synchronisation `/showcase`
-- `docs/product/capabilities.yaml` :
-  - Mise à jour de `CAP-054` et `CAP-080`.
-  - Création de **`CAP-180`** (`status: live`, `verification: runtime`, `fr: [FR-17, FR-23, FR-24, FR-34, FR-35]`, `origin: epic`, `origin_ref: epic-18 (18-1..18-4)`), déclarant `/workspaces/$wsId`, `/workspaces/$wsId/sources`, `workspace_datasources.py`, `datasource_webhooks.py`, `codegraph_mcp.py`, les migrations `20261114_1801` / `20261114_1802` et tous les fichiers de test associés.
-- `docs/implementation-artifacts/tech-lead-reports/README.md` : indexation des 4 rapports (`Story 18.1` à `Story 18.4`).
-- `pnpm site:sync` puis `pnpm site:check`.
+### 2.3 Capabilities Registry, Documentation & `/showcase` Sync
+- `docs/product/capabilities.yaml`:
+  - Updated `CAP-054` and `CAP-080`.
+  - Created **`CAP-180`** (`status: live`, `verification: runtime`, `fr: [FR-17, FR-23, FR-24, FR-34, FR-35]`, `origin: epic`, `origin_ref: epic-18 (18-1..18-4)`), declaring `/workspaces/$wsId`, `/workspaces/$wsId/sources`, `workspace_datasources.py`, `datasource_webhooks.py`, `codegraph_mcp.py`, migrations `20261114_1801` / `20261114_1802`, and all associated test files.
+- `docs/implementation-artifacts/tech-lead-reports/README.md`: indexed the 4 reports (`Story 18.1` through `Story 18.4`).
+- `pnpm site:sync` then `pnpm site:check`.
 
-### 2.4 Validation Complète `AD-17`
-- Exécution globale de l'ensemble des portails CI Python & TypeScript : `ruff`, `mypy --strict`, `lint-imports`, `lint_spine.py`, `export_openapi.py --check`, `pytest --cov=packages/orcia-core --cov=packages/orcia-connectors --cov-fail-under=90`, intégration PostgreSQL 18 (`18.1` + `18.2`), `pnpm turbo run lint typecheck test`, `pnpm site:sync && pnpm site:check`, et `npx gitnexus analyze`.
+### 2.4 Full `AD-17` Validation
+- Global execution of all Python & TypeScript CI gates: `ruff`, `mypy --strict`, `lint-imports`, `lint_spine.py`, `export_openapi.py --check`, `pytest --cov=packages/orcia-core --cov=packages/orcia-connectors --cov-fail-under=90`, PostgreSQL 18 integration (`18.1` + `18.2`), `pnpm turbo run lint typecheck test`, `pnpm site:sync && pnpm site:check`, and `npx gitnexus analyze`.
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 3. Summary of Changes & Results (Post-Implementation)
 
-### 3.1 Tableau Synthétique des Fichiers Développés & Modifiés
+### 3.1 Summary Table of Developed & Modified Files
 
-| Fichier | Nature | Lignes | Rôle & Responsabilité |
+| File | Kind | Lines | Role & Responsibility |
 | :--- | :--- | :--- | :--- |
-| `infra/docker/docker-compose.yml` | Infra | `188` | Déploiement souverain sidecar `gitnexus-mcp` (`ghcr.io/abhigyanpatwari/gitnexus:latest`), volume nommé `gitnexus_graphs:`, réseau isolé `codegraph-internal` (`internal: true`), durcissement conteneur (`:ro`, `read_only: true`, `no-new-privileges:true`). |
-| `.env.example` | Config | `94` | Documentation variables Code Graph (`CODEGRAPH_PROVIDER`, `CODEGRAPH_MCP_ENDPOINT`, `GITNEXUS_STORAGE_ROOT`, `GITNEXUS_CONTENT_RETENTION`, `ORCIA_CODEGRAPH_INTERNAL_TOKEN`). |
-| `apps/web/src/features/workspaces/sources/WorkspaceSourceAttachCodegraphFields.tsx` | UI | `115` | Composant extrait dédié à la section GitNexus (`OrciaSwitch`, auth mode, owner user) et utilitaires formulaire (`FormInput`, `modalInputStyle`). |
-| `apps/web/src/features/workspaces/sources/WorkspaceSourceAttachSyncFields.tsx` | UI | `128` | Composant extrait dédié à la synchronisation RAG et référent identité (target scope, target ref, sync mode, identity). |
-| `apps/web/src/features/workspaces/sources/WorkspaceSourceAttachModal.tsx` | UI | `279` | Modale maîtresse délestée sous 300 lignes (`279` l.), branchée sur les sous-composants sans rupture de contrat ni régression DOM. |
-| `packages/orcia-connectors/src/orcia_connectors/codegraph/sourcegraph_provider.py` | Connecteur | `128` | Provider alternatif Sourcegraph SCIP extrait sous 130 lignes. |
-| `packages/orcia-connectors/src/orcia_connectors/codegraph/providers.py` | Connecteur | `299` | Provider GitNexus et factory réduits sous 300 lignes (`299` l.) avec ré-export public strict. |
-| `tests/unit/infra/test_story_18_4_docker_compose_gitnexus_isolation.py` | Test Infra | `117` | Validation YAML réelle isolation volume, réseau interne `internal: true`, `:ro`, absence de ports et absence de tokens Git. |
-| `tests/security/test_epic_18_sources_and_codegraph_security.py` | Test Red-Team | `262` | Suite Red-Team consolidée Epic 18 (anti-SSRF 8 vecteurs, HMAC-SHA256 constant-time, 403 READ_ONLY_OBSERVER, 403 Workspace Lead, anti-path traversal 6 vecteurs et purge confinée, zéro fuite canary). |
-| `docs/product/capabilities.yaml` | Gouvernance | `598` | Enregistrement formel de `CAP-180` (`status: live`, `verification: runtime`), traçabilité 5 FRs, routes SPA et API. |
-| `docs/implementation-artifacts/tech-lead-reports/README.md` | Index | `154` | Référencement de Story 18.4 dans l'historique pérenne des rapports Tech Lead. |
-| `docs/implementation-artifacts/sprint-status.yaml` | Sprint | `1124` | Passage de `18-4-...` et `epic-18` à `done`. |
+| `infra/docker/docker-compose.yml` | Infra | `188` | Sovereign deployment of `gitnexus-mcp` sidecar (`ghcr.io/abhigyanpatwari/gitnexus:latest`), named volume `gitnexus_graphs:`, isolated network `codegraph-internal` (`internal: true`), container hardening (`:ro`, `read_only: true`, `no-new-privileges:true`). |
+| `.env.example` | Config | `94` | Code Graph variable documentation (`CODEGRAPH_PROVIDER`, `CODEGRAPH_MCP_ENDPOINT`, `GITNEXUS_STORAGE_ROOT`, `GITNEXUS_CONTENT_RETENTION`, `ORCIA_CODEGRAPH_INTERNAL_TOKEN`). |
+| `apps/web/src/features/workspaces/sources/WorkspaceSourceAttachCodegraphFields.tsx` | UI | `115` | Extracted component dedicated to the GitNexus section (`OrciaSwitch`, auth mode, owner user) and form utilities (`FormInput`, `modalInputStyle`). |
+| `apps/web/src/features/workspaces/sources/WorkspaceSourceAttachSyncFields.tsx` | UI | `128` | Extracted component dedicated to RAG sync and identity referent (`target scope`, `target ref`, `sync mode`, `identity`). |
+| `apps/web/src/features/workspaces/sources/WorkspaceSourceAttachModal.tsx` | UI | `279` | Master modal trimmed under 300 lines (`279` lines), wired to sub-components without contract breakage or DOM regression. |
+| `packages/orcia-connectors/src/orcia_connectors/codegraph/sourcegraph_provider.py` | Connector | `128` | Alternative Sourcegraph SCIP provider extracted under 130 lines. |
+| `packages/orcia-connectors/src/orcia_connectors/codegraph/providers.py` | Connector | `299` | GitNexus provider and factory reduced under 300 lines (`299` lines) with strict public re-exports. |
+| `tests/unit/infra/test_story_18_4_docker_compose_gitnexus_isolation.py` | Infra Test | `117` | Real YAML validation of volume isolation, `internal: true` network, `:ro`, absence of ports, and absence of Git tokens. |
+| `tests/security/test_epic_18_sources_and_codegraph_security.py` | Red-Team Test | `262` | Consolidated Epic 18 Red-Team suite (8-vector anti-SSRF, constant-time HMAC-SHA256, 403 `READ_ONLY_OBSERVER`, 403 Workspace Lead, 6-vector anti-path traversal and confined purge, zero canary leak). |
+| `docs/product/capabilities.yaml` | Governance | `598` | Formal registration of `CAP-180` (`status: live`, `verification: runtime`), traceability for 5 FRs, SPA routes, and API. |
+| `docs/implementation-artifacts/tech-lead-reports/README.md` | Index | `154` | Indexed Story 18.4 in the permanent Tech Lead report history. |
+| `docs/implementation-artifacts/sprint-status.yaml` | Sprint | `1124` | Transitioned `18-4-...` and `epic-18` to `done`. |
 
-### 3.2 Résultats Chiffrés & Métriques CI
+### 3.2 Quantitative Results & CI Metrics
 
-- **Ruff (Linter & Formatter)** :
-  - `ruff check .` : `All checks passed!`
-  - `ruff format --check .` : `736 files already formatted`
-- **Mypy (`--strict`)** :
-  - `mypy --strict packages/orcia-core packages/orcia-connectors apps/api apps/worker` : `Success: no issues found in 315 source files`
-- **Architecture & Modulith (`lint-imports`, `lint_spine.py`)** :
-  - `lint-imports` : `Contracts: 5 kept, 0 broken` (AD-19, AD-20, AD-22)
-  - `lint_spine.py` : `total_findings: 0`
-- **Contrats OpenAPI (`0-diff`)** :
-  - `python scripts/export_openapi.py --check` : code `0` (zéro divergence)
-- **Tests Unitaires, Sécurité & Couverture** :
-  - Suite unitaire & Red-Team Epic 18 : `110 passed, 0 failed` en `43.20s`
-  - Couverture connecteurs codegraph : `models.py` `98%`, `providers.py` `98%`, `sourcegraph_provider.py` `96%`, `codegraph_mcp.py` `96%`
-- **Tests d'Intégration PostgreSQL 18 (Testcontainers)** :
-  - `test_story_18_1_workspace_sources_postgres18.py` : `PASSED`
-  - `test_story_18_2_webhooks_outbox_and_freshness_postgres18.py` : `PASSED`
-- **Tests Frontend & Design System (`turbo run lint typecheck test`)** :
-  - `@orcia/api-client`, `@orcia/ui`, `@orcia/web` : `Tasks: 9 successful, 9 total` (15 test files Vitest, 74 tests passed)
-- **Registre des Capacités & Showcase (`site:sync && site:check`)** :
-  - `57/57` capacités live avec tests (0 orpheline)
+- **Ruff (Linter & Formatter)**:
+  - `ruff check .`: `All checks passed!`
+  - `ruff format --check .`: `736 files already formatted`
+- **Mypy (`--strict`)**:
+  - `mypy --strict packages/orcia-core packages/orcia-connectors apps/api apps/worker`: `Success: no issues found in 315 source files`
+- **Architecture & Modulith (`lint-imports`, `lint_spine.py`)**:
+  - `lint-imports`: `Contracts: 5 kept, 0 broken` (`AD-19`, `AD-20`, `AD-22`)
+  - `lint_spine.py`: `total_findings: 0`
+- **OpenAPI Contracts (`0-diff`)**:
+  - `python scripts/export_openapi.py --check`: exit code `0` (zero divergence)
+- **Unit, Security & Coverage Tests**:
+  - Epic 18 unit & Red-Team suite: `110 passed, 0 failed` in `43.20s`
+  - Codegraph connector coverage: `models.py` `98%`, `providers.py` `98%`, `sourcegraph_provider.py` `96%`, `codegraph_mcp.py` `96%`
+- **PostgreSQL 18 Integration Tests (Testcontainers)**:
+  - `test_story_18_1_workspace_sources_postgres18.py`: `PASSED`
+  - `test_story_18_2_webhooks_outbox_and_freshness_postgres18.py`: `PASSED`
+- **Frontend & Design System Tests (`turbo run lint typecheck test`)**:
+  - `@orcia/api-client`, `@orcia/ui`, `@orcia/web`: `Tasks: 9 successful, 9 total` (15 Vitest test files, 74 tests passed)
+- **Capabilities Registry & Showcase (`site:sync && site:check`)**:
+  - `57/57` live capabilities with tests (0 orphans)
   - `site:check OK` (118 reports, 26 routes, 99 UI primitives)
-- **Volumétrie Fichiers (`<= 350` lignes)** :
-  - `WorkspaceSourceAttachModal.tsx` : `279` lignes (objectif `< 300` atteint)
-  - `WorkspaceSourceAttachCodegraphFields.tsx` : `115` lignes
-  - `WorkspaceSourceAttachSyncFields.tsx` : `128` lignes
-  - `providers.py` : `299` lignes (objectif `< 350` atteint)
-  - `sourcegraph_provider.py` : `128` lignes
-  - `docker-compose.yml` : `188` lignes
+- **File Line Counts (`<= 350` lines)**:
+  - `WorkspaceSourceAttachModal.tsx`: `279` lines (`< 300` target met)
+  - `WorkspaceSourceAttachCodegraphFields.tsx`: `115` lines
+  - `WorkspaceSourceAttachSyncFields.tsx`: `128` lines
+  - `providers.py`: `299` lines (`< 350` target met)
+  - `sourcegraph_provider.py`: `128` lines
+  - `docker-compose.yml`: `188` lines
 
-### 3.3 Clôture Formelle de l'Epic 18
+### 3.3 Formal Closure of Epic 18
 
-L'Epic 18 est intégralement livrée, vérifiée et conforme à l'ensemble des exigences architecturales (`AD-17`, `AD-19`, `AD-20`, `Arbitrages 1A` à `6A`). Le sidecar GitNexus fonctionne en lecture seule stricte sur volume dédié sans fuite de secrets, le moteur de fraîcheur assure la réconciliation différentielle, et le contrat `codegraph-mcp` à 5 outils est directement opérationnel dans les workflows de revue d'architecture.
+Epic 18 is completely delivered, verified, and compliant with all architectural requirements (`AD-17`, `AD-19`, `AD-20`, `Arbitrages 1A` through `6A`). The GitNexus sidecar operates strictly read-only on a dedicated volume without secret leakage, the freshness engine ensures differential reconciliation, and the 5-tool `codegraph-mcp` contract is directly operational inside architecture review workflows.

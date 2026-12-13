@@ -1,75 +1,75 @@
-## Epic 12: Intégration Bout-en-Bout du Portail SPA (`apps/web`) — Bascule sur le Shell 4 Zones Direction C (8 Entrées Fixes), Cockpit Épuré, `Mon Assistant` (Epic 10), `Mes Espaces` 5 Onglets & Atelier `orcia-pack-builder` (Epic 11)
+## Epic 12: End-to-End Integration of the SPA Portal (`apps/web`) — Switchover to Direction C 4-Zone Shell (8 Fixed Entries), Streamlined Cockpit, `Mon Assistant` (Epic 10), 5-Tab `Mes Espaces` & `orcia-pack-builder` Studio (Epic 11)
 
-Réaliser la bascule visuelle et fonctionnelle complète de l'application SPA `apps/web` vers la refonte des **Epics 9, 10 et 11** conçue par **Sally (`bmad-agent-ux-designer`)** et **Winston (`bmad-agent-architect`)** : remplacer l'ancien `<AppShell />` à 3 zones (et son dock droit permanent + barre mobile du bas) par le **Shell 4 Zones Direction C (`FourZoneDirectionCShell`)** avec ses **8 entrées fixes** (`1. Cockpit`, `2. Mon Assistant`, `3. Mes Espaces`, `4. Mes Agents`, `5. Mes Processus`, `6. Centre de Contrôle`, `7. Paramètres`, `8. Aide`), unifier les jetons sémantiques CSS et classes utilitaires dans `@orcia/ui/styles/tokens.css`, épurer le Cockpit (`StreamlinedCockpitView` + `ProgressiveDay0AccostageBanner` sans les anciens blocs redondants), et monter dans `apps/web` l'intégralité des écrans **`Mon Assistant` (Epic 10)** et **`Mes Espaces` 5 sous-onglets / Chaîne ADN Starlark / Banc de Test MCP `🔌` / Atelier `orcia-pack-builder` (Epic 11)**.
+Execute the complete visual and functional switchover of the `apps/web` SPA to the **Epics 9, 10, and 11** redesign crafted by **Sally (`bmad-agent-ux-designer`)** and **Winston (`bmad-agent-architect`)**: replace the old 3-zone `<AppShell />` (and its permanent right dock + mobile bottom bar) with the **Direction C 4-Zone Shell (`FourZoneDirectionCShell`)** featuring its **8 fixed entries** (`1. Cockpit`, `2. Mon Assistant`, `3. Mes Espaces`, `4. Mes Agents`, `5. Mes Processus`, `6. Centre de Contrôle`, `7. Paramètres`, `8. Aide`), unify CSS semantic tokens and utility classes in `@orcia/ui/styles/tokens.css`, streamline the Cockpit (`StreamlinedCockpitView` + `ProgressiveDay0AccostageBanner` without old redundant blocks), and mount inside `apps/web` the full **`Mon Assistant` (Epic 10)** and **5-sub-tab `Mes Espaces` / DNA Starlark Chain / MCP Test Bench `🔌` / `orcia-pack-builder` Studio (Epic 11)** screens.
 
-### Story 12.1: Bascule de `apps/web` sur le Shell 4 Zones Direction C (`FourZoneDirectionCShell`), Navigation 8 Entrées Fixes, Unification CSS (`tokens.css`) & Cockpit Épuré (Epic 9)
+### Story 12.1: Switchover of `apps/web` to Direction C 4-Zone Shell (`FourZoneDirectionCShell`), 8-Entry Fixed Navigation, CSS Unification (`tokens.css`) & Streamlined Cockpit (Epic 9)
 
-As a Utilisateur d'ORCIA (Contributeur, Chef d'Équipe, Architecte ou Administrateur),
-I want que le portail `apps/web` démarre directement dans le nouveau **Shell 4 Zones Direction C** (`FourZoneDirectionCShell`) avec la barre supérieure `52px` (sélecteur d'Espace, recherche globale `⌘K` `TopHeaderSearchCommand`, bouton `❓` et menu Avatar `UserAccountDropdownAndSettingsModal`), le rail gauche à **8 entrées fixes**, la colonne d'aide contextuelle `❓` (`340px` `ContextualHelpColumnAndCenter`) et le **Cockpit épuré** (`StreamlinedCockpitView` + `ProgressiveDay0AccostageBanner`), sans l'ancien dock droit ni les anciens blocs redondants ni aucun bouton HTML non stylé,
-So that l'expérience visuelle réelle au lancement de l'interface corresponde à 100 % à la refonte Direction C et aux 11 règles fondamentales UX/UI (`DESIGN.md`, `EXPERIENCE.md`, `UX-DR1`, `AD-19`).
-
-**Acceptance Criteria:**
-
-**Given** le fichier `packages/ui/src/styles/tokens.css`, le conteneur `apps/web/src/components/ShellContainer.tsx`, le routeur `apps/web/src/router.tsx` et la vue `apps/web/src/features/cockpit/index.tsx`
-**When** l'utilisateur démarre et ouvre `apps/web` sur `/cockpit` ou navigue entre les entrées du rail latéral gauche
-**Then** :
-1. `packages/ui/src/styles/tokens.css` définit tous les alias de jetons sémantiques Direction C (`--color-surface-elevated`, `--color-surface-base`, `--color-surface-muted`, `--color-border-subtle`, `--color-text-primary`, `--color-text-secondary`, `--color-accent-primary`, `--color-status-success`, `--color-status-warning`, `--color-status-danger`) et les classes utilitaires de mise en page utilisées par les primitives des Epics 9, 10 et 11 (sans aucune couleur hexadécimale hors de `tokens.css`) ;
-2. `ShellContainer.tsx` monte **`FourZoneDirectionCShell`** en lieu et place de l'ancien `AppShell` (supprimant le dock latéral droit figé *« Agent Assistant & Permission Broker »* et l'ancienne barre basse `Inbox | Arbitrage/Chat | Briefing`), intègre dans le Header `52px` la recherche `⌘K` (`TopHeaderSearchCommand`) et le menu Compte/Paramètres (`UserAccountDropdownAndSettingsModal`), et peuple la colonne `❓` (`340px`) avec `ContextualHelpColumnAndCenter` ;
-3. Le rail gauche expose les **8 entrées fixes** (`Cockpit` `/cockpit`, `Mon Assistant` `/assistant`, `Mes Espaces` `/workspaces`, `Mes Agents` `/agents`, `Mes Processus` `/processes`, `Centre de Contrôle` `/control-center`, `Paramètres` `/settings`, `Aide` `/help`) et le Cockpit (`CockpitFeaturePanel`) affiche uniquement la bannière d'accostage progressif **`ProgressiveDay0AccostageBanner`** et le flux **`StreamlinedCockpitView`** (sans l'ancien `ScopedPromptBox` ni l'ancienne `PlatformOnboardingChecklistCard` dupliquée)
-**And** `pnpm turbo run lint typecheck test` passe à `0` erreur.
-
-### Story 12.2: Montage de l'Écran Dédié `Mon Assistant` (`/assistant`) Tout-en-Un dans `apps/web` (Epic 10 : Dossiers Collaboratifs, Sélecteur 3 Vitesses, Citations `[S1]`/`[G1]`/`[O1]` & Gouvernance 4 Niveaux)
-
-As a Utilisateur Métier, Product Manager ou Tech Lead (`Hélène UJ-1`, `Yanis UJ-3`, `Marc UJ-5`),
-I want accéder depuis l'entrée **`2. 💬 Mon Assistant`** du rail gauche (ou depuis le raccourci du Cockpit) à l'écran complet `Mon Assistant` réunissant mes dossiers thématiques et fils collaboratifs, le sélecteur 3 vitesses (`⚡ Rapide`, `🧠 Réflexion`, `🔬 Recherche Approfondie`), les pastilles de citations déterministes `[S1]` / `[G1]` / `[O1]`, la carte d'artefact `📄 Ouvrir dans l'Atelier` et la modale `⚙️ Gouvernance & Instructions (4 niveaux)` (Mode A Formulaires & Mode B Studio),
-So that je puisse utiliser concrètement dans le navigateur toutes les capacités conversationnelles et collaboratives livrées dans l'Epic 10 (`Principes B, H, K`, `AD-6`, `AD-15`, `AD-19`).
+As an ORCIA User (Contributor, Team Lead, Architect, or Administrator),
+I want the `apps/web` portal to boot directly into the new **Direction C 4-Zone Shell** (`FourZoneDirectionCShell`) with the `52px` top bar (Space selector, `⌘K` global search `TopHeaderSearchCommand`, `❓` button, and Avatar menu `UserAccountDropdownAndSettingsModal`), the 8-fixed-entry left rail, the `❓` contextual help column (`340px` `ContextualHelpColumnAndCenter`), and the **streamlined Cockpit** (`StreamlinedCockpitView` + `ProgressiveDay0AccostageBanner`), without the old right dock, old redundant blocks, or any unstyled HTML button,
+So that the real visual experience at UI launch matches 100% of the Direction C redesign and the 11 fundamental UX/UI rules (`DESIGN.md`, `EXPERIENCE.md`, `UX-DR1`, `AD-19`).
 
 **Acceptance Criteria:**
 
-**Given** la route `/assistant` et le module feature `apps/web/src/features/inbox/index.tsx` (ou vue dédiée `Mon Assistant`)
-**When** l'utilisateur clique sur **`💬 Mon Assistant`** dans le rail gauche ou sur la carte d'accès rapide du Cockpit
-**Then** :
-1. L'écran monte et orchestre de façon interactive les 4 briques `@orcia/ui` de l'Epic 10 :
-   - **`AssistantFoldersAndCollaborativeThreadView`** (barre latérale des dossiers thématiques, visibilité `🔒 Privé` / `👁️ Lecture seule` / `✍️ Co-contribution`, recherche plein texte dans l'historique) ;
-   - **`AssistantSpeedSelectorAndStreamView`** (sélecteur 3 vitesses `⚡ Rapide`, `🧠 Réflexion`, `🔬 Recherche Approfondie`, indicateur TTFT `< 1,2 s` et progression temps réel) ;
-   - **`AssistantCitationPillsAndArtifactCard`** (pastilles interactives `[S1]` Sources, `[G1]` Glossaire & Normes, `[O1]` Outils MCP, tiroir de preuve et carte d'artefact long) ;
-   - **`AssistantGovernanceModalAndStudio`** (ouverture de la modale `⚙️ Personnaliser & Gouverner` avec bascule Mode A Formulaires 4 niveaux $\leftrightarrow$ Mode B Studio DAG) ;
-2. Toutes les étiquettes proviennent des dictionnaires `fr.ts` / `en.ts` (`100 %` parité bilingue)
-**And** `pnpm turbo run lint typecheck test` passe à `0` erreur.
+**Given** `packages/ui/src/styles/tokens.css`, `apps/web/src/components/ShellContainer.tsx`, `apps/web/src/router.tsx`, and `apps/web/src/features/cockpit/index.tsx`
+**When** the user starts and opens `apps/web` on `/cockpit` or navigates across the left rail entries
+**Then**:
+1. `packages/ui/src/styles/tokens.css` defines all Direction C semantic token aliases (`--color-surface-elevated`, `--color-surface-base`, `--color-surface-muted`, `--color-border-subtle`, `--color-text-primary`, `--color-text-secondary`, `--color-accent-primary`, `--color-status-success`, `--color-status-warning`, `--color-status-danger`) and layout utility classes used by the primitives of Epics 9, 10, and 11 (with zero hex colors outside `tokens.css`);
+2. `ShellContainer.tsx` mounts **`FourZoneDirectionCShell`** in place of the old `AppShell` (removing the fixed right dock *"Assistant Agent & Permission Broker"* and the old `Inbox | Arbitration/Chat | Briefing` bottom bar), integrates in the `52px` Header the `⌘K` search (`TopHeaderSearchCommand`) and Account/Settings menu (`UserAccountDropdownAndSettingsModal`), and populates the `❓` column (`340px`) with `ContextualHelpColumnAndCenter`;
+3. The left rail exposes the **8 fixed entries** (`Cockpit` `/cockpit`, `Mon Assistant` `/assistant`, `Mes Espaces` `/workspaces`, `Mes Agents` `/agents`, `Mes Processus` `/processes`, `Centre de Contrôle` `/control-center`, `Paramètres` `/settings`, `Aide` `/help`) and the Cockpit (`CockpitFeaturePanel`) renders only the progressive onboarding banner **`ProgressiveDay0AccostageBanner`** and the **`StreamlinedCockpitView`** stream (removing the old `ScopedPromptBox` and duplicate `PlatformOnboardingChecklistCard`)
+**And** `pnpm turbo run lint typecheck test` passes with `0` errors.
 
-### Story 12.3: Montage dans `apps/web` de `Mes Espaces` à 5 Sous-Onglets (`/workspaces`), Chaîne ADN & Glossaire Starlark, Banc de Test MCP/A2A `🔌` (`/agents`, `/settings`) & Atelier `orcia-pack-builder` (`/processes`, `/help`) (Epic 11)
+### Story 12.2: Mounting the Dedicated All-in-One `Mon Assistant` (`/assistant`) Screen in `apps/web` (Epic 10: Collaborative Folders, 3-Speed Selector, `[S1]`/`[G1]`/`[O1]` Citations & 4-Level Governance)
 
-As a Responsable d'Espace, Steward Métier, Concepteur de Pack ou Administrateur (`Marc UJ-5`, `Hélène UJ-1`, `Antoine UJ-2`, `Karim UJ-9`),
-I want retrouver et manipuler directement dans les écrans **`3. 📦 Mes Espaces`**, **`4. 🤖 Mes Agents`**, **`5. 🔗 Mes Processus`**, **`7. ⚙️ Paramètres`** et **`8. ❓ Aide`** de `apps/web` les 5 sous-onglets de l'Espace (`Vue d'ensemble`, `Documents & Sources`, `Livrables & Artefacts`, `Glossaire & Règles métier`, `Membres & Équipe`), le compilateur `Text-to-Starlark` & la file `✨ À valider` du Glossaire, le Banc de Test à Chaud en 4 étapes (`🔌`) + exposition MCP gouvernée, ainsi que l'Atelier Système `orcia-pack-builder` (Processus 1 à 5 et validateur `validate_help_article`),
-So that toutes les fonctionnalités de gouvernance métier, de sécurité MCP et d'extensibilité par Packs de l'Epic 11 soient pleinement opérationnelles dans l'interface web (`Principes D.4, I, J, L, M`, `AD-7`, `AD-9`, `AD-19`, `AD-20`).
+As a Business User, Product Manager, or Tech Lead (`Hélène UJ-1`, `Yanis UJ-3`, `Marc UJ-5`),
+I want to access from the **`2. 💬 Mon Assistant`** entry in the left rail (or from the Cockpit shortcut) the full `Mon Assistant` screen combining my thematic folders and collaborative threads, the 3-speed selector (`⚡ Fast`, `🧠 Reasoning`, `🔬 Deep Research`), deterministic citation pills `[S1]` / `[G1]` / `[O1]`, the `📄 Open in Studio` artifact card, and the `⚙️ Governance & Instructions (4 levels)` modal (Mode A Forms & Mode B Studio),
+So that I can concretely use in the browser all conversational and collaborative capabilities delivered in Epic 10 (`Principles B, H, K`, `AD-6`, `AD-15`, `AD-19`).
 
 **Acceptance Criteria:**
 
-**Given** les routes `/workspaces`, `/agents`, `/processes`, `/control-center`, `/settings` et `/help` dans `apps/web`
-**When** l'utilisateur navigue vers ces écrans depuis le rail gauche à 8 entrées
-**Then** :
-1. **`📦 Mes Espaces` (`/workspaces`)** monte **`WorkspaceFiveTabsAndExternalRebaseView`** (navigation interactive entre les 5 sous-onglets, qualification des sources `📚 RÉFÉRENCE` / `🛠️ ACTIF`, dérogations d'exception `Verrou V1`, et statut `🔒 HUMAN_AMENDED_EXTERNAL` `Verrou V2`) ainsi que **`DnaStarlarkCompilerAndGlossaryLifecycleView`** dans l'onglet `Glossaire & Règles métier` (fil d'Ariane causal `🛡️ DIRECTIVE ➔ 📏 NORME ➔ ⚙️ MÉCANISME`, compilation Starlark `< 2 ms` et promotion *In-Flow* `Verrou V4`) ;
-2. **`🤖 Mes Agents` (`/agents`) & `⚙️ Paramètres` (`/settings`)** montent **`RemoteServiceTestBenchAndMcpExposureView`** permettant d'exécuter visuellement les 4 étapes du Banc de Test à Chaud (`🔌`) et d'activer l'exposition MCP gouvernée (`/api/v1/mcp`) ;
-3. **`🔗 Mes Processus` (`/processes`) & `❓ Aide` (`/help`)** montent **`PackBuilderProcessesStudioView`** (Processus 1 à 4 de `orcia-pack-builder` avec Ancrage Humain Violet obligatoire, simulation *What-If* et certification Starlark) ainsi que **`HelpArticleGeneratorAndValidatorView`** (Processus 5 `generate-and-attach-help` & Gate `validate_help_article` `< 5 s`) et le Centre d'Aide complet ;
-4. L'isolation d'architecture (`check-feature-boundaries.mjs`, `ui-isolation.test.ts`, parité i18n `fr`/`en`) et l'ensemble des tests Vitest de `packages/ui` et `apps/web` passent à `100 %`.
+**Given** the `/assistant` route and the `apps/web/src/features/inbox/index.tsx` feature module (or dedicated `Mon Assistant` view)
+**When** the user clicks **`💬 Mon Assistant`** in the left rail or on the Cockpit quick-access card
+**Then**:
+1. The screen interactively mounts and orchestrates the 4 `@orcia/ui` blocks from Epic 10:
+   - **`AssistantFoldersAndCollaborativeThreadView`** (thematic folders sidebar, `🔒 Private` / `👁️ Read-Only` / `✍️ Co-Contribution` visibility, full-text history search);
+   - **`AssistantSpeedSelectorAndStreamView`** (3-speed selector `⚡ Fast`, `🧠 Reasoning`, `🔬 Deep Research`, `TTFT < 1.2 s` indicator, and real-time progress);
+   - **`AssistantCitationPillsAndArtifactCard`** (interactive `[S1]` Sources, `[G1]` Glossary & Norms, `[O1]` MCP Tools pills, evidence drawer, and long artifact card);
+   - **`AssistantGovernanceModalAndStudio`** (opening the `⚙️ Customize & Govern` modal with Mode A 4-Level Forms $\leftrightarrow$ Mode B DAG Studio toggle);
+2. All labels come from `fr.ts` / `en.ts` dictionaries (`100 %` bilingual parity)
+**And** `pnpm turbo run lint typecheck test` passes with `0` errors.
 
-### Story 12.4: Épuration UX « Zéro Donnée Fictive », Modale de Création du Compte Administrateur au 1er Démarrage, Grisage des Fonctionnalités Non Configurées, Nettoyage de la Sidebar & Purge des Libellés NFR
+### Story 12.3: Mounting in `apps/web` of 5-Sub-Tab `Mes Espaces` (`/workspaces`), DNA Chain & Starlark Glossary, MCP/A2A Test Bench `🔌` (`/agents`, `/settings`) & `orcia-pack-builder` Studio (`/processes`, `/help`) (Epic 11)
 
-As a Administrateur de la Plateforme ou Utilisateur d'ORCIA (`Karim UJ-9`, `Hélène UJ-1`, `Yanis UJ-3`),
-I want que l'application démarre au 1er lancement sur la modale de création du compte Administrateur de la plateforme, parte d'une interface 100 % vierge sans aucune donnée fictive (`0` dossier `PAY-142`, `0` source `PSD2`, `0` règle Starlark pré-remplie, `0` profil fictif `Administrateur / Tech Lead`), grise (`disabled`) toutes les entrées de navigation et fonctionnalités non encore accessibles faute de configuration suffisante, retire le bouton de langue redondant de la `TopHeaderBar`, supprime le sélecteur `Pack Métier actif` et les raccourcis parasites du bas de la Sidebar gauche, remplace « Casquette métier » par le sélecteur « Rôle » avec des libellés humains, et purge tous les textes liés aux NFR et à la plomberie technique (`< 500ms`, `0 ms`, `< 2 ms`, `340px`, `Couche 5`, `AD-*`, `UX-DR*`),
-So that l'interface respecte intégralement les 11 règles fondamentales UX/UI (`EXPERIENCE.md`, `DESIGN.md` — Centrer sur l'utilisateur, Loi de Hick / Minimalisme, et credo « partir d'une interface vide »).
+As a Space Lead, Business Steward, Pack Designer, or Administrator (`Marc UJ-5`, `Hélène UJ-1`, `Antoine UJ-2`, `Karim UJ-9`),
+I want to find and operate directly in the **`3. 📦 Mes Espaces`**, **`4. 🤖 Mes Agents`**, **`5. 🔗 Mes Processus`**, **`7. ⚙️ Paramètres`**, and **`8. ❓ Aide`** screens of `apps/web` the 5 Space sub-tabs (`Overview`, `Documents & Sources`, `Deliverables & Artifacts`, `Glossary & Business Rules`, `Members & Team`), the `Text-to-Starlark` compiler & Glossary `✨ To Validate` queue, the 4-step Hot Test Bench (`🔌`) + governed MCP exposure, as well as the `orcia-pack-builder` System Studio (Processes 1 to 5 and `validate_help_article` validator),
+So that all business governance, MCP security, and Pack extensibility features of Epic 11 are fully operational in the web UI (`Principles D.4, I, J, L, M`, `AD-7`, `AD-9`, `AD-19`, `AD-20`).
 
 **Acceptance Criteria:**
 
-**Given** le premier démarrage de la plateforme (`0` compte administrateur initialisé) dans `apps/web`
-**When** l'application s'affiche dans le navigateur
-**Then** :
-1. **Modale de 1er démarrage (`first-boot-admin-setup-modal`)** : l'écran affiche en premier plan la modale dédiée de création du compte **Administrateur de la plateforme** (Nom complet, Adresse e-mail, Mot de passe, jeton d'amorçage si requis) sans aucune identité fictive pré-remplie ; une fois validée, l'identité active affiche le nom saisi et le rôle **`Administrateur de la plateforme`** (et jamais `Administrateur / Tech Lead`) ;
-2. **Credo « Partir d'une interface vide » (`0` donnée fictive)** : tous les écrans (`Cockpit`, `Mon Assistant`, `Mes Espaces`, `Mes Agents`, `Mes Processus`, `FinOps`, `Configuration`, `Aide`) démarrent avec `0` dossier fictif (`PAY-142` / `ADR-019` supprimés), `0` message ou extrait pré-rempli, `0` source ou dérogation fictive, `0` mécanisme Starlark ou candidat glossaire fictif, et `0` service MCP fictif ;
-3. **Grisage (`disabled`) des fonctionnalités non accessibles faute de configuration** : dans la Sidebar à 8 entrées (`FourZoneDirectionCShell`) et dans les vues centrales, toute fonctionnalité dont les prérequis de configuration ne sont pas remplis (ex. `Mon Assistant` et `Mes Agents` tant qu'aucun modèle IA n'est configuré ; `Mes Processus` et `FinOps` tant qu'aucun Espace ou modèle IA n'est configuré) est visuellement grisée (`disabled`, `aria-disabled="true"`) avec une infobulle explicite indiquant la configuration requise ;
-4. **Nettoyage de la `TopHeaderBar`, du bas de la Sidebar et du Menu Utilisateur** :
-   - Le bouton de langue redondant (`shell-locale-toggle`) est retiré de la `TopHeaderBar` (le sélecteur de langue résidant dans le menu de l'utilisateur à droite) ;
-   - Le sélecteur `Pack Métier actif` et les raccourcis redondants (`sidebarModuleShortcuts`) sont retirés du bas de la Sidebar gauche ;
-   - Dans le menu de l'utilisateur à droite (`UserAccountDropdownAndSettingsModal`), le sélecteur est conservé et renommé **« Rôle »** (`Role` en anglais) avec des libellés métiers lisibles (*Administrateur de la plateforme*, *Product Manager / Métier*, *Architecte*, *Tech Lead / Développeur*, *Sécurité & Conformité*) ;
-5. **Purge complète des textes NFR et du jargon interne** : toutes les mentions de latences NFR (`< 500ms`, `0 ms`, `< 30 ms`, `< 50 ms`, `< 2 ms`, `< 5 s`, `< 100 ms`, `< 1,2 s`, `< 10 ms`, `< 15 s`), de dimensions en pixels (`340px`, `420px`, `280px`, `720px × max 600px`) et de références internes (`Couche 5`, `Mode A — 3 onglets`, `AD-*`, `UX-DR*`, `LOCK TABLE users`, `POST /api/v1/auth/logout → /login`) sont retirées des dictionnaires `fr.ts`, `en.ts` et `epic5..11_labels.ts`
-**And** la parité bilingue `fr`/`en` à `100 %`, l'isolation `@orcia/ui` et `pnpm turbo run lint typecheck test` passent à `0` erreur.
+**Given** the `/workspaces`, `/agents`, `/processes`, `/control-center`, `/settings`, and `/help` routes in `apps/web`
+**When** the user navigates to these screens from the 8-entry left rail
+**Then**:
+1. **`📦 Mes Espaces` (`/workspaces`)** mounts **`WorkspaceFiveTabsAndExternalRebaseView`** (interactive navigation across the 5 sub-tabs, `📚 REFERENCE` / `🛠️ ACTIVE` source qualification, `Lock V1` exception waivers, and `🔒 HUMAN_AMENDED_EXTERNAL` `Lock V2` status) as well as **`DnaStarlarkCompilerAndGlossaryLifecycleView`** in the `Glossary & Business Rules` tab (`🛡️ DIRECTIVE ➔ 📏 NORME ➔ ⚙️ MÉCANISME` causal breadcrumb, `< 2 ms` Starlark compilation, and *In-Flow* promotion `Lock V4`);
+2. **`🤖 Mes Agents` (`/agents`) & `⚙️ Paramètres` (`/settings`)** mount **`RemoteServiceTestBenchAndMcpExposureView`** allowing visual execution of the 4 steps of the Hot Test Bench (`🔌`) and enabling governed MCP exposure (`/api/v1/mcp`);
+3. **`🔗 Mes Processus` (`/processes`) & `❓ Aide` (`/help`)** mount **`PackBuilderProcessesStudioView`** (`orcia-pack-builder` Processes 1 to 4 with mandatory Violet Human Anchor, *What-If* simulation, and Starlark certification) as well as **`HelpArticleGeneratorAndValidatorView`** (Process 5 `generate-and-attach-help` & `< 5 s` `validate_help_article` Gate) and the full Help Center;
+4. Architectural isolation (`check-feature-boundaries.mjs`, `ui-isolation.test.ts`, `fr`/`en` i18n parity) and all `packages/ui` and `apps/web` Vitest suites pass at `100 %`.
+
+### Story 12.4: "Zero Fake Data" UX Cleanup, First-Boot Platform Admin Creation Modal, Disabling Unconfigured Features, Sidebar Cleanup & NFR Label Purge
+
+As a Platform Administrator or ORCIA User (`Karim UJ-9`, `Hélène UJ-1`, `Yanis UJ-3`),
+I want the application to start on 1st boot with the Platform Administrator account creation modal, begin from a 100% blank UI with zero fake data (`0` `PAY-142` folder, `0` `PSD2` source, `0` pre-filled Starlark rule, `0` fake `Administrator / Tech Lead` profile), disable (`disabled`) all navigation entries and features not yet accessible due to insufficient configuration, remove the redundant language toggle from `TopHeaderBar`, remove the `Active Business Pack` selector and redundant shortcuts from the bottom of the left Sidebar, replace "Business Hat" with the "Role" selector using human-friendly labels, and purge all NFR and technical plumbing texts (`< 500ms`, `0 ms`, `< 2 ms`, `340px`, `Layer 5`, `AD-*`, `UX-DR*`),
+So that the UI fully upholds the 11 fundamental UX/UI rules (`EXPERIENCE.md`, `DESIGN.md` — User-centered, Hick's Law / Minimalism, and the "start from an empty interface" credo).
+
+**Acceptance Criteria:**
+
+**Given** first boot of the platform (`0` initialized administrator accounts) in `apps/web`
+**When** the application renders in the browser
+**Then**:
+1. **First-boot modal (`first-boot-admin-setup-modal`)**: the screen prominently displays the dedicated **Platform Administrator** account creation modal (Full name, Email address, Password, bootstrap token if required) with zero pre-filled fake identity; once submitted, the active identity shows the entered name and the **`Platform Administrator`** role (and never `Administrator / Tech Lead`);
+2. **"Start from an empty interface" credo (`0` fake data)**: all screens (`Cockpit`, `Mon Assistant`, `Mes Espaces`, `Mes Agents`, `Mes Processus`, `FinOps`, `Configuration`, `Aide`) start with `0` fake folders (`PAY-142` / `ADR-019` removed), `0` pre-filled messages or excerpts, `0` fake sources or waivers, `0` fake Starlark mechanisms or glossary candidates, and `0` fake MCP services;
+3. **Disabling (`disabled`) features unavailable due to missing configuration**: in the 8-entry Sidebar (`FourZoneDirectionCShell`) and central views, every feature whose configuration prerequisites are unmet (e.g., `Mon Assistant` and `Mes Agents` while no AI model is configured; `Mes Processus` and `FinOps` while no Space or AI model is configured) is visually disabled (`disabled`, `aria-disabled="true"`) with an explicit tooltip stating the required setup;
+4. **Cleanup of `TopHeaderBar`, Sidebar footer, and User Menu**:
+   - The redundant language toggle (`shell-locale-toggle`) is removed from `TopHeaderBar` (the language selector lives in the user menu on the right);
+   - The `Active Business Pack` selector and redundant shortcuts (`sidebarModuleShortcuts`) are removed from the bottom of the left Sidebar;
+   - In the user menu on the right (`UserAccountDropdownAndSettingsModal`), the selector is kept and renamed **"Role"** (`Rôle` in French) with readable business labels (*Platform Administrator*, *Product Manager / Business*, *Architect*, *Tech Lead / Developer*, *Security & Compliance*);
+5. **Complete purge of NFR texts and internal jargon**: all mentions of NFR latencies (`< 500ms`, `0 ms`, `< 30 ms`, `< 50 ms`, `< 2 ms`, `< 5 s`, `< 100 ms`, `< 1.2 s`, `< 10 ms`, `< 15 s`), pixel dimensions (`340px`, `420px`, `280px`, `720px × max 600px`), and internal references (`Couche 5`, `Mode A — 3 onglets`, `AD-*`, `UX-DR*`, `LOCK TABLE users`, `POST /api/v1/auth/logout → /login`) are removed from the `fr.ts`, `en.ts`, and `epic5..11_labels.ts` dictionaries
+**And** `100 %` `fr`/`en` bilingual parity, `@orcia/ui` isolation, and `pnpm turbo run lint typecheck test` pass with `0` errors.

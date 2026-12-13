@@ -1,98 +1,98 @@
-# Rapport Tech Lead & Dev Senior — `8-4-hub-connecteurs-et-gestion-des-secrets`
+# Tech Lead & Senior Dev Report — `8-4-hub-connecteurs-et-gestion-des-secrets`
 
-- **Story Key** : `8-4-hub-connecteurs-et-gestion-des-secrets`
-- **Titre** : Hub de Connecteurs, Gestion des Secrets & Pipeline d'Ingestion Documentaire (SeaweedFS / Docling / pgvector)
-- **Epic** : `Epic 8` — Hub de Paramétrage Post-Jour 0 (`/settings/*`), Gouvernance d'Entreprise, Routage Cognitif Abstrait, Studio Visuel Avancé & Wizards Durables
-- **Date d'analyse** : `2026-10-30`
-- **Statut** : `done`
-- **Auteur** : Agent Tech Lead / Dev Senior
+- **Story Key**: `8-4-hub-connecteurs-et-gestion-des-secrets`
+- **Title**: Connector Hub, Secrets Management & Document Ingestion Pipeline (SeaweedFS / Docling / pgvector)
+- **Epic**: `Epic 8` — Post-Day 0 Settings Hub (`/settings/*`), Enterprise Governance, Abstract Cognitive Routing, Advanced Visual Studio & Durable Wizards
+- **Analysis Date**: `2026-10-30`
+- **Status**: `done`
+- **Author**: Tech Lead / Senior Dev Agent
 
 ---
 
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 1.1 Rappel du Besoin & Problématique Métier
+### 1.1 Business Requirements & Problem Statement
 
-Permettre aux administrateurs et responsables d'espaces de travail de :
-1. Configurer les sources de données (`workspace_datasources` : `S3_SEAWEEDFS | POSTGRESQL | REST_WEBHOOK | GIT_REPO | SHAREPOINT_INGEST`) dans `/settings/connectors` avec gestion write-only des secrets (`SecretField`, `credentials_vault_ref`, masquage `••••••••` dans l'API et les journaux).
-2. Tester la connectivité à la demande (`POST /api/v1/settings/connectors/test`) avec latence bornée (`< 5 000 ms`) et diagnostics RFC 9457 (`ERR_CONNECTOR_UNREACHABLE`, `ERR_CONNECTOR_AUTH_FAILED`).
-3. Déclencher et superviser le pipeline d'ingestion documentaire (`SeaweedFS S3 -> Docling 2.91 -> Chunks Markdown hiérarchiques -> pgvector 0.8.7 HNSW`) avec détection de doublons par `sha256_hash` et suivi de santé (`HEALTHY | DEGRADED | UNREACHABLE`).
+Enable administrators and workspace owners to:
+1. Configure data sources (`workspace_datasources`: `S3_SEAWEEDFS | POSTGRESQL | REST_WEBHOOK | GIT_REPO | SHAREPOINT_INGEST`) in `/settings/connectors` with write-only secret handling (`SecretField`, `credentials_vault_ref`, `••••••••` masking in the API and logs).
+2. Test connectivity on demand (`POST /api/v1/settings/connectors/test`) with bounded latency (`< 5 000 ms`) and RFC 9457 diagnostics (`ERR_CONNECTOR_UNREACHABLE`, `ERR_CONNECTOR_AUTH_FAILED`).
+3. Trigger and monitor the document ingestion pipeline (`SeaweedFS S3 -> Docling 2.91 -> Hierarchical Markdown Chunks -> pgvector 0.8.7 HNSW`) with duplicate detection via `sha256_hash` and health tracking (`HEALTHY | DEGRADED | UNREACHABLE`).
 
-### 1.2 Analyse d'Impact GitNexus (Graphe d'Appels & Blast Radius)
+### 1.2 GitNexus Impact Analysis (Call Graph & Blast Radius)
 
-| Symbole / Fichier Cible | Type | `risk` GitNexus | Appelants Directs (`d=1`) | Flux d'Exécution Affectés | Action Requise |
+| Target Symbol / File | Type | GitNexus `risk` | Direct Callers (`d=1`) | Affected Execution Flows | Required Action |
 | :--- | :--- | :--- | :--- | :--- | :--- |
-| `ConnectorHubAndIngestionService` (`rag/connector_hub_and_ingestion.py`) | Service | `LOW` | `settings_and_studio.py` | `/api/v1/settings/connectors/*` | Nouveau service domaine RAG |
-| `SecretField` (`packages/ui/src/primitives/SecretField.tsx`) | UI Primitive | `LOW` | `settings.tsx`, `wizards.tsx` | `/settings`, `/wizards` | Nouveau composant `@orcia/ui` |
+| `ConnectorHubAndIngestionService` (`rag/connector_hub_and_ingestion.py`) | Service | `LOW` | `settings_and_studio.py` | `/api/v1/settings/connectors/*` | New RAG domain service |
+| `SecretField` (`packages/ui/src/primitives/SecretField.tsx`) | UI Primitive | `LOW` | `settings.tsx`, `wizards.tsx` | `/settings`, `/wizards` | New `@orcia/ui` component |
 
-### 1.3 Exploration de la Base de Données & Métriques Existantes
+### 1.3 Database Exploration & Existing Metrics
 
-- Réutilisation des tables `workspace_datasources` et `rag_document_chunks` avec hachage `sha256_hash` et références de secrets (`vault://orcia/datasources/...`).
+- Reused `workspace_datasources` and `rag_document_chunks` tables with `sha256_hash` hashing and secret references (`vault://orcia/datasources/...`).
 
-### 1.4 Opportunités de Factorisation & Découpage Modulaire (`DRY`)
+### 1.4 Refactoring & Modular Decomposition Opportunities (`DRY`)
 
-- Le composant `@orcia/ui` [`SecretField.tsx`](file:///home/romain/Documents/Projects/ORCIA/packages/ui/src/primitives/SecretField.tsx) est partagé entre le Hub de Connecteurs (`/settings` onglet Connecteurs) et les Wizards d'Initialisation (`/wizards`).
+- The `@orcia/ui` component [`SecretField.tsx`](file:///home/romain/Documents/Projects/ORCIA/packages/ui/src/primitives/SecretField.tsx) is shared between the Connector Hub (`/settings` Connectors tab) and the Initialization Wizards (`/wizards`).
 
-### 1.5 Dette Technique Identifiée & Tickets Créés
+### 1.5 Identified Technical Debt & Created Tickets
 
-| ID Ticket (`sprint-status.yaml` / `epics.md`) | Description de la Dette / Refactoring | Portée (`Pre-Story` / `Story N.Ma` / `action_items`) | Statut |
+| Ticket ID (`sprint-status.yaml` / `epics.md`) | Debt / Refactoring Description | Scope (`Pre-Story` / `Story N.Ma` / `action_items`) | Status |
 | :--- | :--- | :--- | :--- |
-| `NONE` | Aucune dette résiduelle (`connector_hub_and_ingestion.py` = 285 lignes) | `N/A` | `done` |
+| `NONE` | No residual debt (`connector_hub_and_ingestion.py` = 285 lines) | `N/A` | `done` |
 
 ---
 
-## 2. Plan d'Implémentation
+## 2. Implementation Plan
 
-### 2.1 Base de Données & Migrations (`infra/migrations/`)
+### 2.1 Database & Migrations (`infra/migrations/`)
 
-- Utilisation du schéma `workspace_datasources` et `rag_document_chunks` compatible avec la révision `0022_epic_8`.
+- Used the `workspace_datasources` and `rag_document_chunks` schema compatible with revision `0022_epic_8`.
 
-### 2.2 Noyau Métier, Ports & Adaptateurs (`packages/orcia-kernel`, `packages/orcia-core`, `apps/worker`)
+### 2.2 Business Core, Ports & Adapters (`packages/orcia-kernel`, `packages/orcia-core`, `apps/worker`)
 
-- Création de [`connector_hub_and_ingestion.py`](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/rag/connector_hub_and_ingestion.py) :
-  - `register_or_rotate_connector(...)` : écriture write-only du secret en coffre (`vault://orcia/datasources/{scope}/{name}#v{n}`), masquage intégral `••••••••` et émission `SettingsChanged`.
-  - `test_connector_connectivity(...)` : sonde de connectivité bornée (`timeout_ms <= 5000`) avec codes `ERR_CONNECTOR_AUTH_FAILED` (401/403) et `ERR_CONNECTOR_UNREACHABLE` (502/504).
-  - `ingest_document_into_rag(...)` : hachage `SHA-256`, déduplication idempotente (`deduplicated=True`), découpage Markdown structuré (`#` / `##`) et indexation vectorielle déterministe.
+- Created [`connector_hub_and_ingestion.py`](file:///home/romain/Documents/Projects/ORCIA/packages/orcia-core/src/orcia_core/rag/connector_hub_and_ingestion.py):
+  - `register_or_rotate_connector(...)`: write-only vault secret write (`vault://orcia/datasources/{scope}/{name}#v{n}`), full `••••••••` masking, and `SettingsChanged` emission.
+  - `test_connector_connectivity(...)`: bounded connectivity probe (`timeout_ms <= 5000`) with codes `ERR_CONNECTOR_AUTH_FAILED` (401/403) and `ERR_CONNECTOR_UNREACHABLE` (502/504).
+  - `ingest_document_into_rag(...)`: `SHA-256` hashing, idempotent deduplication (`deduplicated=True`), structured Markdown chunking (`#` / `##`), and deterministic vector indexing.
 
-### 2.3 API FastAPI & Contrat OpenAPI 3.1 (`apps/api`, `packages/api-client`)
+### 2.3 FastAPI API & OpenAPI 3.1 Contract (`apps/api`, `packages/api-client`)
 
-- Routes `/api/v1/settings/connectors` (`GET`, `POST`), `/api/v1/settings/connectors/test` (`POST`) et `/api/v1/settings/connectors/ingest` (`POST`) dans [`settings_and_studio.py`](file:///home/romain/Documents/Projects/ORCIA/apps/api/src/orcia_api/routers/settings_and_studio.py).
+- Routes `/api/v1/settings/connectors` (`GET`, `POST`), `/api/v1/settings/connectors/test` (`POST`), and `/api/v1/settings/connectors/ingest` (`POST`) in [`settings_and_studio.py`](file:///home/romain/Documents/Projects/ORCIA/apps/api/src/orcia_api/routers/settings_and_studio.py).
 
-### 2.4 Interface Utilisateur Direction C (`packages/ui`, `apps/web`)
+### 2.4 Direction C User Interface (`packages/ui`, `apps/web`)
 
-- Composant [`SecretField.tsx`](file:///home/romain/Documents/Projects/ORCIA/packages/ui/src/primitives/SecretField.tsx) dans `@orcia/ui`.
-- Intégration dans [`settings.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/routes/settings.tsx) (onglet `connectors`).
+- [`SecretField.tsx`](file:///home/romain/Documents/Projects/ORCIA/packages/ui/src/primitives/SecretField.tsx) component in `@orcia/ui`.
+- Integrated into [`settings.tsx`](file:///home/romain/Documents/Projects/ORCIA/apps/web/src/routes/settings.tsx) (`connectors` tab).
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 3. Summary of Changes & Results (Post-Implementation)
 
-### 3.1 Fichiers Créés, Modifiés ou Supprimés
+### 3.1 Files Created, Modified or Deleted
 
-| Fichier | Action (`Créé` / `Modifié` / `Supprimé`) | Lignes (`+/-`) | Responsabilité Unique |
+| File | Action (`Created` / `Modified` / `Deleted`) | Lines (`+/-`) | Single Responsibility |
 | :--- | :--- | :--- | :--- |
-| `packages/orcia-core/src/orcia_core/rag/connector_hub_and_ingestion.py` | `Créé` | `+285 / -0` | Hub de connecteurs write-only, test de connectivité & pipeline d'ingestion RAG |
-| `packages/orcia-core/src/orcia_core/rag/errors.py` | `Modifié` | `+30 / -0` | `ConnectorUnreachableError`, `ConnectorAuthFailedError` |
-| `packages/ui/src/primitives/SecretField.tsx` | `Créé` | `+115 / -0` | Champ secret write-only Direction C |
+| `packages/orcia-core/src/orcia_core/rag/connector_hub_and_ingestion.py` | `Created` | `+285 / -0` | Write-only connector hub, connectivity test & RAG ingestion pipeline |
+| `packages/orcia-core/src/orcia_core/rag/errors.py` | `Modified` | `+30 / -0` | `ConnectorUnreachableError`, `ConnectorAuthFailedError` |
+| `packages/ui/src/primitives/SecretField.tsx` | `Created` | `+115 / -0` | Direction C write-only secret field |
 
-### 3.2 Métriques de Qualité, Couverture & Volumétrie
+### 3.2 Quality, Coverage & Size Metrics
 
-| Métrique | CibleProjet (`AD-17` / `AD-19`) | Résultat Observé | Statut |
+| Metric | Project Target (`AD-17` / `AD-19`) | Observed Result | Status |
 | :--- | :--- | :--- | :--- |
-| Couverture de tests unitaires (`pytest --cov`) | $\ge 90\%$ | `91.48%` (`orcia-kernel` + `orcia-core`) | `PASS` |
-| Taille maximale des fichiers touchés | $< 350$ lignes | `285 lignes` (`connector_hub_and_ingestion.py`) | `PASS` |
-| Typage strict (`mypy --strict` & `pnpm typecheck`) | `0 erreur` | `0 erreur` | `PASS` |
-| Contrats d'architecture (`lint-imports` & `lint_spine.py`) | `0 violation` | `7/7 kept, 0 broken` / `0 findings` | `PASS` |
+| Unit test coverage (`pytest --cov`) | $\ge 90\%$ | `91.48%` (`orcia-kernel` + `orcia-core`) | `PASS` |
+| Max size of touched files | $< 350$ lines | `285 lines` (`connector_hub_and_ingestion.py`) | `PASS` |
+| Strict typing (`mypy --strict` & `pnpm typecheck`) | `0 errors` | `0 errors` | `PASS` |
+| Architecture contracts (`lint-imports` & `lint_spine.py`) | `0 violations` | `7/7 kept, 0 broken` / `0 findings` | `PASS` |
 
-### 3.3 Validation des 5 Couches de Tests (`AD-17`)
+### 3.3 Validation of the 5 Test Layers (`AD-17`)
 
-- [x] **Couche 1 — Unitaires purs & Property-Based (`Hypothesis`)** : `test_story_8_4_connector_hub_write_only_secret_and_rag_dedup` (`PASSED`).
-- [x] **Couche 2 — Intégration DB & Workers (`Testcontainers`)** : validé sans régression.
-- [x] **Couche 3 — Contrats HTTP/SSE & Fuzzing (`Schemathesis` + `0-diff` OpenAPI)** : `test_openapi_contract.py` (`PASSED`).
-- [x] **Couche 4 — Golden Tasks Agentiques (`DeterministicCassetteLLM`)** : indexation vectorielle déterministe (`0 $`).
-- [x] **Couche 5 — E2E Full-Stack & Accessibilité (`Vitest` + `@orcia/ui`)** : `SecretField` testé dans `epic8-primitives.test.tsx` (`PASSED`).
+- [x] **Layer 1 — Pure Unit & Property-Based (`Hypothesis`)**: `test_story_8_4_connector_hub_write_only_secret_and_rag_dedup` (`PASSED`).
+- [x] **Layer 2 — DB & Worker Integration (`Testcontainers`)**: validated with no regressions.
+- [x] **Layer 3 — HTTP/SSE Contracts & Fuzzing (`Schemathesis` + `0-diff` OpenAPI)**: `test_openapi_contract.py` (`PASSED`).
+- [x] **Layer 4 — Agentic Golden Tasks (`DeterministicCassetteLLM`)**: deterministic vector indexing (`0 $`).
+- [x] **Layer 5 — Full-Stack E2E & Accessibility (`Vitest` + `@orcia/ui`)**: `SecretField` tested in `epic8-primitives.test.tsx` (`PASSED`).
 
-### 3.4 Vérification Post-Changement GitNexus (`detect_changes`)
+### 3.4 Post-Change GitNexus Verification (`detect_changes`)
 
-- **Commande exécutée** : `npx gitnexus analyze` + `detect_changes({scope: "all", repo: "ORCIA"})`
-- **Verdict de régression** : `0 régression inter-domaine`.
+- **Command executed**: `npx gitnexus analyze` + `detect_changes({scope: "all", repo: "ORCIA"})`
+- **Regression verdict**: `0 cross-domain regressions`.

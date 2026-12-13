@@ -8,7 +8,7 @@
 
 ---
 
-## 1. Requirements & Tech Lead Impact Analysis (Analyse du Besoin)
+## 1. Needs Analysis & Tech Lead Impact Study
 
 ### 1.1 Context & Problem Statement
 - **Thread Turn Locks (`H-09`):** `AssistantFoldersAndSharingService` currently stores collaborative thread turn locks (`lock:thread:<thread_id>`) in an in-memory dictionary (`_turn_locks: dict[str, _ActiveTurnLockEntry]`), failing cross-worker mutual exclusion and leaking lock state across restarts.
@@ -31,7 +31,7 @@
 
 ---
 
-## 2. Implementation Plan (Plan d'Implémentation)
+## 2. Implementation Plan
 
 ### 2.1 Data Schema & Alembic Migrations (`infra/migrations/versions/`)
 - **`infra/migrations/versions/20261122_264a_story_26_4a_ai_models_schema_and_assistant_outbox.py` (`down_revision = "20261120_2403"`):**
@@ -87,7 +87,7 @@
 
 ---
 
-## 3. Modifications Summary & Verification Results (Bilan des Modifications)
+## 3. Summary of Changes & Verification Results
 
 ### 3.1 Delivered Files, Symbols & Line Counts
 - **Deleted:**

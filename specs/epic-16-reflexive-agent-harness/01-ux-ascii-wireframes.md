@@ -5,66 +5,66 @@ version: "2.1.0"
 target_app: "packages/ui (@orcia/ui — Radix UI, OrciaIcon, tokens.css) & apps/web (React 19, TanStack Router)"
 ---
 
-# Spécifications UX/UI & Maquettes ASCII (v2.1) — Trace Réflexive Unifiée & Choix Métier « Objectif vs Jalons »
+# UX/UI Specifications & ASCII Mockups (v2.1) — Unified Reflexive Trace & Business Choice "Goal vs Milestones"
 
-Conformément aux décisions verrouillées avec **Sally (`🎨`)** et **Winston (`🏗️`)** :
-1. **Zéro terme technique** dans l'UI, les badges et l'aide contextuelle (`0` mention de `DBOS`, `asyncio`, `SQL`, `Redis`, `SSE`, `Claim-Check`, `déterministe`, `non-déterministe`).
-2. **Aucun bandeau moteur parasite** dans `Mon Assistant` ; conservation exclusive des **2 modes** `Standard` et `Approfondi`.
-3. **Composants visuels purs dans `packages/ui`** (`<AgentExecutionTrace />` et `<SourceLineInspectorDrawer />`), icônes centralisées `<OrciaIcon />`, fermeture `Échap` RGAA, et substitution propre dans le Shell 4 Zones sans écraser la colonne centrale.
-4. **Séparation explicite** entre **`■`** (*Arrêter immédiatement*) dans la barre de saisie et **`[Synthétiser maintenant]`** dans le pied de la trace active.
+In accordance with the decisions locked with **Sally (`🎨`)** and **Winston (`🏗️`)**:
+1. **Zero technical terms** in the UI, badges, and contextual help (`0` mentions of `DBOS`, `asyncio`, `SQL`, `Redis`, `SSE`, `Claim-Check`, `deterministic`, `non-deterministic`).
+2. **No distracting engine banner** in `My Assistant`; strict retention of the **2 modes** `Standard` and `Deep`.
+3. **Pure visual components in `packages/ui`** (`<AgentExecutionTrace />` and `<SourceLineInspectorDrawer />`), centralized `<OrciaIcon />` icons, RGAA `Escape` closing, and clean substitution inside the 4-Zone Shell without crushing the center column.
+4. **Explicit separation** between **`■`** (*Stop immediately*) in the input bar and **`[Synthesize now]`** in the footer of the active trace.
 
 ---
 
-## ÉCRAN 1 : « Mon Assistant » (`/assistant`) — Trace Unifiée Repliable & Tiroir d'Inspection de Lignes
+## SCREEN 1: "My Assistant" (`/assistant`) — Unified Collapsible Trace & Line Inspector Drawer
 
 ```text
 +----------------------------------------------------------------------------------------------------------------------+
-| [ORCIA]  Espace : [ 📦 Espace · Portal Core v ]                                                     [🔎 ⌘K] [❓] [👤] |
+| [ORCIA]  Space : [ 📦 Space · Portal Core v ]                                                       [🔎 ⌘K] [❓] [👤] |
 +----------------------------------------------------------------------------------------------------------------------+
-| [≡] |  CONVERSATION ACTIVE                                                        | 📄 EXTRAIT DE SOURCE             |
+| [≡] |  ACTIVE CONVERSATION                                                        | 📄 SOURCE EXCERPT                |
 |     |-----------------------------------------------------------------------------|----------------------------------|
 |  🏠 |  +-----------------------------------------------------------------------+  | capabilities.yaml          [✕]   |
-| >💬 |  | Prépare l'analyse d'impact et vérifie le registre des capacités       |  | Référentiel : crl-back           |
-|  📦 |  +-----------------------------------------------------------------------+  | Lignes inspectées : #L200-561    |
+| >💬 |  | Prepare the impact analysis and verify the capabilities registry      |  | Repository : crl-back            |
+|  📦 |  +-----------------------------------------------------------------------+  | Inspected lines : #L200-561      |
 |  🤖 |                                                                             |----------------------------------|
-|  ☍  |  Vérification des sources et du registre des capacités ⌄                    |  199 |     max_attempts: 3       |
-|  🛡️ |    Réflexion pendant 13 s ›                                                 | >200 | capabilities:             |
-|  ⚙️ |    Vérification : état du dépôt et branche active ›                         | >201 |   revocation_check:       |
-|  ❓ |    Analysé · [M↓] TECH-LEAD-REPORT-TEMPLATE.md #L1-101                      | >202 |     mode: strict_crl      |
-|     |    Analysé · [Y]  capabilities.yaml #L1-200                                 | >203 |     timeout_ms: 1500      |
-|     |    Analysé · [Y]  capabilities.yaml #L200-561  ◄── [Cliqué : ouvert]        |  ... | ...                       |
-|     |    Réflexion pendant 7 s ›                                                  | >560 |     append_only: true     |
-|     |    ◌ Analyse en cours…                        [Synthétiser maintenant]      | >561 |     hash_algo: sha256     |
+|  ☍  |  Checking sources and capabilities registry ⌄                               |  199 |     max_attempts: 3       |
+|  🛡️ |    Thinking for 13s ›                                                       | >200 | capabilities:             |
+|  ⚙️ |    Checking : repository status and active branch ›                         | >201 |   revocation_check:       |
+|  ❓ |    Analyzed · [M↓] TECH-LEAD-REPORT-TEMPLATE.md #L1-101                     | >202 |     mode: strict_crl      |
+|     |    Analyzed · [Y]  capabilities.yaml #L1-200                                | >203 |     timeout_ms: 1500      |
+|     |    Analyzed · [Y]  capabilities.yaml #L200-561  ◄── [Clicked : open]        |  ... | ...                       |
+|     |    Thinking for 7s ›                                                        | >560 |     append_only: true     |
+|     |    ◌ Analysis in progress…                         [Synthesize now]         | >561 |     hash_algo: sha256     |
 |     |-----------------------------------------------------------------------------|----------------------------------|
-|     | [Approfondi ▾] [ @Agent ] [ /Compétence ]                                   | [Copier l'extrait #L200-561]     |
-|     | [ Posez une question ou demandez une action…                          ] [■] | [Ouvrir la source d'origine]     |
+|     | [Deep ▾] [ @Agent ] [ /Skill ]                                              | [Copy excerpt #L200-561]         |
+|     | [ Ask a question or request an action…                                ] [■] | [Open original source]           |
 +----------------------------------------------------------------------------------------------------------------------+
 ```
 
 ---
 
-## ÉCRAN 2 : Atelier `Mes Processus` (`/processes/studio/$workflowId`) — Architecture 5 Blocs Conservée
+## SCREEN 2: `My Processes` Workshop (`/processes/studio/$workflowId`) — 5-Block Architecture Preserved
 
-Les Blocs 1, 3, 4 et 5 restent invariants ; le sélecteur de pilotage adapte le **Bloc 2** sans perte de saisie en brouillon :
+Blocks 1, 3, 4, and 5 remain invariant; the steering selector adapts **Block 2** without losing draft input:
 
 ```text
 +----------------------------------------------------------------------------------------------------------------------+
-| [ORCIA]  Atelier de Processus · Audit et mise à jour documentaire                         Statut : [En préparation]  |
+| [ORCIA]  Process Workshop · Documentation audit and update                                    Status : [In draft]    |
 +----------------------------------------------------------------------------------------------------------------------+
-|  COMMENT SOUHAITEZ-VOUS PILOTER CE PROCESSUS ?                                                                       |
+|  HOW WOULD YOU LIKE TO STEER THIS PROCESS ?                                                                          |
 |  +========================================================+ +------------------------------------------------------+ |
-|  | (●) Processus piloté par l'objectif (adaptatif)        | | ( ) Processus piloté par les jalons (étapes garant.) | |
-|  | Vous fixez le résultat attendu et les agents           | | Vous fixez l'ordre précis des étapes, les validations| |
-|  | mobilisables ; l'enchaînement des recherches s'adapte  | | humaines attendues et les boucles de reprise sur     | |
-|  | aux éléments découverts.                               | | toute la durée du dossier.                           | |
+|  | (●) Goal-driven process (adaptive)                     | | ( ) Milestone-driven process (guaranteed steps)      | |
+|  | You define the expected outcome and the mobilizable    | | You define the exact order of steps, expected human  | |
+|  | agents; search chaining adapts to discovered           | | validations, and rework loops across the entire    | |
+|  | elements.                                                | | case lifecycle.                                      | |
 |  +========================================================+ +------------------------------------------------------+ |
 |                                                                                                                      |
-|  BLOC 1 · ENTRÉES & CONTRAT DE SORTIE (Sections attendues)                                                           |
-|  BLOC 2 · OBJECTIF CONFIÉ & ÉQUIPE D'AGENTS MOBILISABLES :                                                           |
-|    • Objectif métier * : [ Inspecter les évolutions récentes, détecter les écarts avec la documentation et...     ]  |
-|    • Agents mobilisables : [@CRL-Étude-Architecture ×] [@Rédacteur-Documentation-Orcia ×] [+ Ajouter un agent]       |
-|  BLOC 3 · OUTILS & COMPÉTENCES AUTORISÉS                                                                             |
-|  BLOC 4 · CONTRÔLES QUALITÉ AUTOMATIQUES & CONTRADICTOIRES                                                           |
-|  BLOC 5 · VALIDATION HUMAINE & CONFIRMATION AVANT ÉCRITURE EXTERNE                                                   |
+|  BLOCK 1 · INPUTS & OUTPUT CONTRACT (Expected sections)                                                              |
+|  BLOCK 2 · ASSIGNED GOAL & MOBILIZABLE AGENT TEAM :                                                                  |
+|    • Business goal * : [ Inspect recent changes, detect gaps against documentation, and...                       ]   |
+|    • Mobilizable agents : [@CRL-Architecture-Study ×] [@Orcia-Documentation-Writer ×] [+ Add an agent]               |
+|  BLOCK 3 · AUTHORIZED TOOLS & SKILLS                                                                                 |
+|  BLOCK 4 · AUTOMATED & ADVERSARIAL QUALITY CHECKS                                                                    |
+|  BLOCK 5 · HUMAN VALIDATION & CONFIRMATION BEFORE EXTERNAL WRITE                                                     |
 +----------------------------------------------------------------------------------------------------------------------+
 ```

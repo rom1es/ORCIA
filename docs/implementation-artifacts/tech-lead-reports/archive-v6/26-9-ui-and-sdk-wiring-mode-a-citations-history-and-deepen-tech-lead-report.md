@@ -7,7 +7,7 @@
 
 ---
 
-## 1. Need Analysis & Tech Lead Impact Study (Analyse du Besoin)
+## 1. Needs Analysis & Tech Lead Impact Study
 
 ### 1.1 Context & Problem Statement
 - **Observed gaps (`H-14` UI, `H-18` UI, `H-26`, `R2`, `R3`, `R4`)**:
@@ -33,7 +33,7 @@
 
 ---
 
-## 2. Implementation Plan (Plan d'Implémentation)
+## 2. Implementation Plan
 
 ### 2.1 Data Schema & Alembic Migrations
 - Reuse existing Story `26.4b` / `26.5` / `26.7` PG18 tables (`assistant_threads`, `assistant_thread_messages`, `workspace_customization_overrides`, `user_preferences`, `assistant_turn_feedback`, `reflexive_execution_sessions`). No Alembic migration required.
@@ -69,7 +69,7 @@
 
 ---
 
-## 3. Change Summary & Verification Results (Bilan des Modifications)
+## 3. Summary of Changes & Verification Results
 
 ### 3.1 Modified & Created Files (`<= 293` L/file across all non-generated, non-barrel production modules)
 - **Backend & Persistence (`packages/orcia-core`, `apps/api`, `packages/api-client`)**:

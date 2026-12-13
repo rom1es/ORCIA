@@ -1,5 +1,5 @@
 ---
-title: 'Story 1.1: Amorçage du Monorepo Hybride, Coquille UI Direction C (7 Modules) & Socle de Tests à 5 Couches'
+title: 'Story 1.1: Hybrid Monorepo Bootstrap, Direction C UI Shell (7 Modules) & 5-Layer Test Foundation'
 type: 'feature'
 created: '2026-10-25'
 status: 'done'
@@ -15,72 +15,72 @@ context:
 
 ## Intent
 
-**Problem:** Le dépôt ORCIA ne contient actuellement que les artefacts de planification ; l'équipe ne dispose pas encore du monorepo hybride exécutable TypeScript/Python, de l'infrastructure conteneurisée, de la génération automatique du client OpenAPI 3.1, de la coquille visuelle Direction C à 7 modules, ni du harnais de tests à 5 couches.
+**Problem:** The ORCIA repository currently contains only planning artifacts; the team does not yet have the executable TypeScript/Python hybrid monorepo, containerized infrastructure, automatic OpenAPI 3.1 client generation, 7-module Direction C visual shell, or 5-layer test harness.
 
-**Approach:** Initialiser le monorepo hybride (`pnpm` + `Turborepo` côté TypeScript et `.venv` côté Python) comprenant `packages/orcia-core` (noyau hexagonal des 8 domaines, `UUIDv7`, `structlog`, `DeterministicCassetteLLM`), `apps/api` (FastAPI `0.143` avec enveloppe d'erreur RFC 9457 localisée et propagation `trace_id`), `apps/worker` (Dramatiq `2.2`), `packages/api-client` (SDK généré en `0-diff` depuis OpenAPI 3.1), `packages/ui` (`@orcia/ui` — librairie Design System dédiée regroupant les Design Tokens CSS Direction C et tous les composants UX/UI purs : `AppShell`, `GlobalSidebar`, `ScopeSwitcher`, `AssistantDock`, primitives), `apps/web` (Next.js App Router assemblant les 7 routes, le dictionnaire `i18n` `fr`/`en` et `@orcia/ui`), `infra/docker/docker-compose.yml` (PostgreSQL 18 + `pgvector`, Redis 7.4, MinIO), la révision Alembic `0001` et la suite de tests à 5 couches ($\ge 90\%$ de couverture).
+**Approach:** Initialize the hybrid monorepo (`pnpm` + `Turborepo` on the TypeScript side and `.venv` on the Python side) comprising `packages/orcia-core` (hexagonal core of the 8 domains, `UUIDv7`, `structlog`, `DeterministicCassetteLLM`), `apps/api` (FastAPI `0.143` with localized RFC 9457 error envelope and `trace_id` propagation), `apps/worker` (Dramatiq `2.2`), `packages/api-client` (SDK generated with `0-diff` from OpenAPI 3.1), `packages/ui` (`@orcia/ui` — dedicated Design System library grouping Direction C CSS Design Tokens and all pure UX/UI components: `AppShell`, `GlobalSidebar`, `ScopeSwitcher`, `AssistantDock`, primitives), `apps/web` (Next.js App Router assembling the 7 routes, the `fr`/`en` `i18n` dictionary, and `@orcia/ui`), `infra/docker/docker-compose.yml` (PostgreSQL 18 + `pgvector`, Redis 7.4, MinIO), Alembic revision `0001`, and the 5-layer test suite ($\ge 90\%$ coverage).
 
 ## Boundaries & Constraints
 
 **Always:**
-- Exécuter toutes les commandes Python via `.venv/bin/` (`python`, `pytest`, `ruff`, `mypy`, `alembic`).
-- Préserver la pureté hexagonale de `packages/orcia-core/src/orcia_core/domain` et `ports` (aucun import `fastapi`, `sqlalchemy`, `dramatiq`, `redis`, `litellm`).
-- Localiser **tous** les composants UX/UI et tokens CSS Direction C dans la librairie Design System dédiée `packages/ui` (`@orcia/ui`), strictement découplée de `next/*` et de `@orcia/api-client` (composants contrôlés recevant leurs libellés `i18n` et callbacks par props typées).
-- Retourner une enveloppe **RFC 9457 Problem Details** (`application/problem+json`) incluant un `error_code` machine invariant, le `trace_id` W3C OpenTelemetry et des messages `title`/`detail` localisés (`fr` par défaut, `en` supporté via `Accept-Language`).
-- Utiliser exclusivement les tokens CSS sémantiques Direction C définis dans `packages/ui/src/styles/tokens.css` (zéro couleur hexadécimale en dur dans les composants `.tsx` ; réserver `#6D28D9` `human-led-violet` à `HumanLedAnchorCard`) et le dictionnaire `i18n` typé (`apps/web/src/i18n/locales/{fr,en}.ts`, français par défaut, zéro chaîne littérale UI en dur dans le JSX).
-- Maintenir chaque fichier source sous `300–400` lignes et garantir une couverture unitaire $\ge 90\%$.
+- Run all Python commands via `.venv/bin/` (`python`, `pytest`, `ruff`, `mypy`, `alembic`).
+- Preserve the hexagonal purity of `packages/orcia-core/src/orcia_core/domain` and `ports` (no `fastapi`, `sqlalchemy`, `dramatiq`, `redis`, or `litellm` imports).
+- Place **all** UX/UI components and Direction C CSS tokens in the dedicated Design System library `packages/ui` (`@orcia/ui`), strictly decoupled from `next/*` and `@orcia/api-client` (controlled components receiving their `i18n` labels and callbacks via typed props).
+- Return an **RFC 9457 Problem Details** envelope (`application/problem+json`) including an invariant machine `error_code`, W3C OpenTelemetry `trace_id`, and localized `title`/`detail` messages (`fr` by default, `en` supported via `Accept-Language`).
+- Use exclusively the Direction C semantic CSS tokens defined in `packages/ui/src/styles/tokens.css` (zero hardcoded hex colors in `.tsx` components; reserve `#6D28D9` `human-led-violet` for `HumanLedAnchorCard`) and the typed `i18n` dictionary (`apps/web/src/i18n/locales/{fr,en}.ts`, French by default, zero hardcoded UI string literals in JSX).
+- Keep each source file under `300–400` lines and guarantee unit test coverage $\ge 90\%$.
 
 **Never:**
-- Ne jamais éditer manuellement `packages/api-client/src/generated/`.
-- Ne jamais importer `next/*`, `zustand` ou `@orcia/api-client` à l'intérieur de `packages/ui`.
-- Ne jamais utiliser SQLite ou des mocks Redis pour les tests d'intégration de base de données (utiliser `testcontainers-python`).
-- Ne jamais ajouter de dépendance tierce absente de `ARCHITECTURE-SPINE.md` (`lint_spine.py` doit retourner `0 findings`).
+- Never manually edit `packages/api-client/src/generated/`.
+- Never import `next/*`, `zustand`, or `@orcia/api-client` inside `packages/ui`.
+- Never use SQLite or Redis mocks for database integration tests (use `testcontainers-python`).
+- Never add a third-party dependency absent from `ARCHITECTURE-SPINE.md` (`lint_spine.py` must return `0 findings`).
 
 ## I/O & Edge-Case Matrix
 
 | Scenario | Input / State | Expected Output / Behavior | Error Handling |
 |----------|--------------|---------------------------|----------------|
-| Santé API & Propagation `trace_id` | `GET /api/v1/health` avec ou sans en-tête `traceparent` / `X-Trace-Id` | `HTTP 200` avec `status: "ok"`, `version`, et en-tête `X-Trace-Id` valide (32 hex) | N/A |
-| Enveloppe d'erreur RFC 9457 & Localisation `i18n` | Requête sur route inexistante ou exception `OrciaDomainError` avec `Accept-Language: fr` ou `en` | `HTTP 403/404/422` `application/problem+json` contenant `type`, `title`/`detail` localisés (`Content-Language: fr\|en`), `status`, `error_code` invariant et `trace_id` | Corrélation `structlog` automatique avec `trace_id` ; repli sur `fr` si locale inconnue |
-| Design System `@orcia/ui`, `i18n` & Raccourcis | Rendu `AppShell` (`@orcia/ui`) dans `apps/web` Desktop (`1440x900`), bascule locale `fr`/`en` et pression des touches `[`, `]` et `Ctrl+W`/`⌘W` | Affichage des 3 colonnes (`Sidebar 235px`, `Canvas 1fr`, `Dock 360px`), des 7 modules via le dictionnaire `i18n` (`fr` par défaut), repli Sidebar à `68px` via `[`, repli Dock via `]` et ouverture du Sélecteur de Périmètre `⌘W` | Ignorer `[` et `]` lorsque le focus est dans un champ `input`/`textarea` |
-| Contrat OpenAPI `0-diff` | Exécution de `scripts/export_openapi.py` puis vérification de dérive | `packages/api-client/openapi.json` et `src/generated/schema.ts` synchronisés (`0 diff`) | Échec du test de contrat si le schéma diverge |
+| API Health & `trace_id` Propagation | `GET /api/v1/health` with or without `traceparent` / `X-Trace-Id` header | `HTTP 200` with `status: "ok"`, `version`, and valid `X-Trace-Id` header (32 hex) | N/A |
+| RFC 9457 Error Envelope & `i18n` Localization | Request on non-existent route or `OrciaDomainError` exception with `Accept-Language: fr` or `en` | `HTTP 403/404/422` `application/problem+json` containing `type`, localized `title`/`detail` (`Content-Language: fr\|en`), `status`, invariant `error_code`, and `trace_id` | Automatic `structlog` correlation with `trace_id`; fallback to `fr` if locale is unknown |
+| `@orcia/ui` Design System, `i18n` & Shortcuts | Render `AppShell` (`@orcia/ui`) in `apps/web` Desktop (`1440x900`), toggle `fr`/`en` locale, and press keys `[`, `]`, and `Ctrl+W`/`⌘W` | Displays the 3 columns (`Sidebar 235px`, `Canvas 1fr`, `Dock 360px`), the 7 modules via the `i18n` dictionary (`fr` by default), Sidebar collapse to `68px` via `[`, Dock collapse via `]`, and Scope Switcher opening via `⌘W` | Ignore `[` and `]` when focus is inside an `input`/`textarea` field |
+| `0-diff` OpenAPI Contract | Run `scripts/export_openapi.py` then check for drift | `packages/api-client/openapi.json` and `src/generated/schema.ts` synchronized (`0 diff`) | Contract test fails if schema diverges |
 
 </frozen-after-approval>
 
 ## Code Map
 
-- `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json` -- Configuration racine du monorepo TypeScript (`pnpm` + `Turborepo`).
-- `pyproject.toml` -- Configuration racine Python (`.venv`, `ruff`, `mypy --strict`, `pytest`, `coverage >= 90%`).
-- `infra/docker/docker-compose.yml` -- Conteneurs PostgreSQL 18 + `pgvector 0.8.7`, Redis `7.4.2` et MinIO.
-- `infra/migrations/alembic.ini`, `infra/migrations/env.py`, `infra/migrations/versions/0001_story_1_1_foundation_extensions.py` -- Socle Alembic Asyncio, extension `vector` et trigger PostgreSQL *Append-Only* `orcia_prevent_append_only_mutation()`.
-- `infra/scripts/maintenance/00_verify_db_invariants.py` -- Script de maintenance de référence avec mode `--dry-run` obligatoire.
-- `packages/orcia-core/src/orcia_core/` -- Noyau hexagonal (8 domaines bornés, `domain/identifiers.py` `UUIDv7`, `domain/exceptions.py` avec catalogue `i18n` `fr`/`en`, `schemas/problem_details.py`, `schemas/shell.py`, `ports/llm_port.py`, `testing/cassette_llm.py`, `observability/logging.py`, `bootstrap/seeder.py`).
-- `apps/api/src/orcia_api/` -- Application FastAPI (`main.py`, middleware `trace_id`, handler RFC 9457 localisé `Accept-Language`, routes `/api/v1/health` et `/api/v1/navigation/shell`, export OpenAPI 3.1).
-- `apps/worker/src/orcia_worker/broker.py` -- Worker Dramatiq Redis et acteur idempotent `system_ping_actor`.
-- `packages/api-client/` -- Client TypeScript généré depuis OpenAPI 3.1 (`openapi.json`, `src/generated/schema.ts`, `src/index.ts`).
-- `packages/ui/` (`@orcia/ui`) -- Librairie Design System dédiée (`src/styles/tokens.css`, `src/primitives/StatusBadge.tsx`, `src/primitives/HumanLedAnchorCard.tsx`, `src/shell/AppShell.tsx`, `src/shell/GlobalSidebar.tsx`, `src/shell/ScopeSwitcher.tsx`, `src/shell/AssistantDock.tsx`, `src/index.ts`, tests unitaires Vitest d'isolation et de composants).
-- `apps/web/` -- Application Next.js 16 assemblant `@orcia/ui`, le dictionnaire `i18n` (`src/i18n/{types.ts,index.tsx,locales/fr.ts,locales/en.ts}`) et les 7 routes modules (`src/app/`), avec tests Vitest & E2E Playwright.
-- `docs/implementation-artifacts/tech-lead-reports/1-1-amorçage-du-monorepo-hybride-coquille-ui-direction-c-7-modul-tech-lead-report.md` -- Rapport pérenne Tech Lead (Sections 1 & 2 rédigées, Section 3 à finaliser après tests).
+- `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json` -- Root configuration for the TypeScript monorepo (`pnpm` + `Turborepo`).
+- `pyproject.toml` -- Root Python configuration (`.venv`, `ruff`, `mypy --strict`, `pytest`, `coverage >= 90%`).
+- `infra/docker/docker-compose.yml` -- PostgreSQL 18 + `pgvector 0.8.7`, Redis `7.4.2`, and MinIO containers.
+- `infra/migrations/alembic.ini`, `infra/migrations/env.py`, `infra/migrations/versions/0001_story_1_1_foundation_extensions.py` -- Asyncio Alembic foundation, `vector` extension, and PostgreSQL *Append-Only* trigger `orcia_prevent_append_only_mutation()`.
+- `infra/scripts/maintenance/00_verify_db_invariants.py` -- Reference maintenance script with mandatory `--dry-run` mode.
+- `packages/orcia-core/src/orcia_core/` -- Hexagonal core (8 bounded domains, `domain/identifiers.py` `UUIDv7`, `domain/exceptions.py` with `fr`/`en` `i18n` catalog, `schemas/problem_details.py`, `schemas/shell.py`, `ports/llm_port.py`, `testing/cassette_llm.py`, `observability/logging.py`, `bootstrap/seeder.py`).
+- `apps/api/src/orcia_api/` -- FastAPI application (`main.py`, `trace_id` middleware, `Accept-Language`-localized RFC 9457 handler, `/api/v1/health` and `/api/v1/navigation/shell` routes, OpenAPI 3.1 export).
+- `apps/worker/src/orcia_worker/broker.py` -- Redis Dramatiq worker and idempotent `system_ping_actor`.
+- `packages/api-client/` -- TypeScript client generated from OpenAPI 3.1 (`openapi.json`, `src/generated/schema.ts`, `src/index.ts`).
+- `packages/ui/` (`@orcia/ui`) -- Dedicated Design System library (`src/styles/tokens.css`, `src/primitives/StatusBadge.tsx`, `src/primitives/HumanLedAnchorCard.tsx`, `src/shell/AppShell.tsx`, `src/shell/GlobalSidebar.tsx`, `src/shell/ScopeSwitcher.tsx`, `src/shell/AssistantDock.tsx`, `src/index.ts`, Vitest isolation and component unit tests).
+- `apps/web/` -- Next.js 16 application assembling `@orcia/ui`, the `i18n` dictionary (`src/i18n/{types.ts,index.tsx,locales/fr.ts,locales/en.ts}`), and the 7 module routes (`src/app/`), with Vitest & Playwright E2E tests.
+- `docs/implementation-artifacts/tech-lead-reports/1-1-amorçage-du-monorepo-hybride-coquille-ui-direction-c-7-modul-tech-lead-report.md` -- Persistent Tech Lead report (Sections 1 & 2 drafted, Section 3 to be finalized after tests).
 
 ## Tasks & Acceptance
 
 **Execution:**
-- [x] `pyproject.toml`, `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json` -- Créer les manifestes racines du monorepo hybride et installer les dépendances dans `.venv` et `pnpm` -- Établir l'outillage d'exécution et de vérification (`AR-1`).
-- [x] `infra/docker/docker-compose.yml`, `infra/migrations/`, `infra/scripts/maintenance/00_verify_db_invariants.py` -- Configurer PostgreSQL 18 + `pgvector`, Redis 7.4, MinIO, la migration Alembic `0001` (extension `vector` + trigger *Append-Only*) et le script de maintenance `--dry-run` -- Fournir l'infrastructure persistante et le socle de migrations (`AR-2`).
-- [x] `packages/orcia-core/src/orcia_core/` -- Implémenter le squelette hexagonal des 8 domaines, `UUIDv7`, les exceptions métier avec catalogue `i18n` (`fr`/`en`), les contrats Pydantic v2 (`ProblemDetails`, `ShellNavigationResponse`), `structlog` + `trace_id`, `DeterministicCassetteLLM` et `seeder.py` -- Garantir la pureté du domaine et l'observabilité (`AD-1`, `AD-17`, `NFR-OBS-1`).
-- [x] `apps/api/src/orcia_api/`, `apps/worker/src/orcia_worker/`, `packages/api-client/` -- Implémenter FastAPI (`/api/v1/health`, `/api/v1/navigation/shell`, middleware `trace_id`, handler RFC 9457 localisé `Accept-Language`), le worker Dramatiq et le générateur `0-diff` du SDK `packages/api-client` -- Assurer le contrat typé bout-en-bout (`AD-1`, `NFR-OBS-1`).
-- [x] `packages/ui/` (`@orcia/ui`) & `apps/web/` -- Implémenter la librairie Design System isolée `packages/ui` (`tokens.css` Direction C, `AppShell`, `GlobalSidebar`, `ScopeSwitcher` `⌘W`, `AssistantDock`, `StatusBadge`, `HumanLedAnchorCard`, raccourcis `[` et `]`) puis l'intégrer dans `apps/web` avec le dictionnaire `i18n` typé (`fr`/`en`, défaut `fr`) et les 7 routes -- Livrer le Design System Direction C découplé et l'application web (`UX-DR1`, `UX-DR2`).
-- [x] `tests/`, `packages/ui/src/__tests__/` & `apps/web/src/__tests__/` -- Implémenter et exécuter les 5 couches de tests (`pytest` + `hypothesis` $\ge 90\%$, `testcontainers` PG18/Redis/MinIO, contrat OpenAPI `0-diff` + `Schemathesis`, `DeterministicCassetteLLM`, `Vitest` sur `@orcia/ui` + `apps/web` incluant l'audit d'isolation et la parité `i18n` `fr`/`en` & `@playwright/test`), rafraîchir GitNexus et compléter la Section 3 du rapport Tech Lead -- Valider le socle à 100% (`AD-17`, `NFR-TEST-1`).
+- [x] `pyproject.toml`, `package.json`, `pnpm-workspace.yaml`, `turbo.json`, `tsconfig.base.json` -- Create the root manifests of the hybrid monorepo and install dependencies in `.venv` and `pnpm` -- Establish execution and verification tooling (`AR-1`).
+- [x] `infra/docker/docker-compose.yml`, `infra/migrations/`, `infra/scripts/maintenance/00_verify_db_invariants.py` -- Configure PostgreSQL 18 + `pgvector`, Redis 7.4, MinIO, Alembic migration `0001` (`vector` extension + *Append-Only* trigger), and `--dry-run` maintenance script -- Provide persistent infrastructure and migration foundation (`AR-2`).
+- [x] `packages/orcia-core/src/orcia_core/` -- Implement the hexagonal skeleton of the 8 domains, `UUIDv7`, business exceptions with `fr`/`en` `i18n` catalog, Pydantic v2 contracts (`ProblemDetails`, `ShellNavigationResponse`), `structlog` + `trace_id`, `DeterministicCassetteLLM`, and `seeder.py` -- Guarantee domain purity and observability (`AD-1`, `AD-17`, `NFR-OBS-1`).
+- [x] `apps/api/src/orcia_api/`, `apps/worker/src/orcia_worker/`, `packages/api-client/` -- Implement FastAPI (`/api/v1/health`, `/api/v1/navigation/shell`, `trace_id` middleware, `Accept-Language`-localized RFC 9457 handler), the Dramatiq worker, and the `0-diff` SDK generator for `packages/api-client` -- Ensure end-to-end typed contract (`AD-1`, `NFR-OBS-1`).
+- [x] `packages/ui/` (`@orcia/ui`) & `apps/web/` -- Implement the isolated Design System library `packages/ui` (Direction C `tokens.css`, `AppShell`, `GlobalSidebar`, `ScopeSwitcher` `⌘W`, `AssistantDock`, `StatusBadge`, `HumanLedAnchorCard`, `[` and `]` shortcuts) then integrate it into `apps/web` with the typed `i18n` dictionary (`fr`/`en`, default `fr`) and the 7 routes -- Deliver the decoupled Direction C Design System and web application (`UX-DR1`, `UX-DR2`).
+- [x] `tests/`, `packages/ui/src/__tests__/` & `apps/web/src/__tests__/` -- Implement and run the 5 test layers (`pytest` + `hypothesis` $\ge 90\%$, `testcontainers` PG18/Redis/MinIO, `0-diff` OpenAPI contract + `Schemathesis`, `DeterministicCassetteLLM`, `Vitest` on `@orcia/ui` + `apps/web` including isolation audit and `fr`/`en` `i18n` parity & `@playwright/test`), refresh GitNexus, and complete Section 3 of the Tech Lead report -- Validate the foundation 100% (`AD-17`, `NFR-TEST-1`).
 
 **Acceptance Criteria:**
-- Given le monorepo initialisé, when on exécute `.venv/bin/ruff check .`, `.venv/bin/mypy --strict` et `.venv/bin/pytest --cov=packages/orcia-core --cov-fail-under=90`, then toutes les vérifications passent avec `0` erreur et une couverture $\ge 90\%$.
-- Given les schémas Pydantic v2 de `apps/api`, when le script de génération OpenAPI est exécuté, then `packages/api-client` est généré avec `0 diff` et toute erreur API retourne une enveloppe RFC 9457 munie d'un `error_code` invariant, d'un `trace_id` W3C OpenTelemetry et de messages localisés (`fr` par défaut ou `en` via `Accept-Language`).
-- Given la librairie Design System `packages/ui` (`@orcia/ui`) et l'application `apps/web`, when la coquille Direction C est rendue sur Desktop (`1440x900`) et Mobile (`390x844`), then `packages/ui` ne contient aucun import `next/*` ou `@orcia/api-client` ni couleur hexadécimale hors `tokens.css`, et le dictionnaire `i18n` typé (`fr`/`en` avec français par défaut), le Sélecteur de Périmètre `⌘W`, les 7 modules du Menu Global et le repli des panneaux latéraux (`[`, `]`) fonctionnent conformément à `UX-DR1` et `UX-DR2`.
+- Given the initialized monorepo, when running `.venv/bin/ruff check .`, `.venv/bin/mypy --strict`, and `.venv/bin/pytest --cov=packages/orcia-core --cov-fail-under=90`, then all checks pass with `0` errors and coverage $\ge 90\%$.
+- Given the Pydantic v2 schemas of `apps/api`, when the OpenAPI generation script is executed, then `packages/api-client` is generated with `0 diff` and every API error returns an RFC 9457 envelope equipped with an invariant `error_code`, a W3C OpenTelemetry `trace_id`, and localized messages (`fr` by default or `en` via `Accept-Language`).
+- Given the Design System library `packages/ui` (`@orcia/ui`) and the `apps/web` application, when the Direction C shell is rendered on Desktop (`1440x900`) and Mobile (`390x844`), then `packages/ui` contains no `next/*` or `@orcia/api-client` imports and no hex colors outside `tokens.css`, and the typed `i18n` dictionary (`fr`/`en` with French default), Scope Switcher `⌘W`, 7 Global Menu modules, and side panel collapsing (`[`, `]`) function in compliance with `UX-DR1` and `UX-DR2`.
 
 ## Implementation Notes
 
-- Couverture unitaire `packages/orcia-core` : `99.22%` (`14/14` tests `pytest` passés incluant `hypothesis`, `testcontainers` PG18 + `pgvector` / Redis 7.4 / MinIO, `Schemathesis` et `DeterministicCassetteLLM`).
-- Vérifications TypeScript (`pnpm turbo run lint typecheck test`) : `9/9` tâches Turborepo réussies (`10/10` tests `Vitest` sur `@orcia/api-client`, `@orcia/ui`, `@orcia/web`).
-- Tests E2E Playwright (`pnpm --filter @orcia/web test:e2e`) : `2/2` projets réussis (`desktop-cockpit` `1440x900` et `mobile-companion` `390x844`).
+- Unit coverage `packages/orcia-core`: `99.22%` (`14/14` `pytest` tests passed including `hypothesis`, `testcontainers` PG18 + `pgvector` / Redis 7.4 / MinIO, `Schemathesis`, and `DeterministicCassetteLLM`).
+- TypeScript checks (`pnpm turbo run lint typecheck test`): `9/9` Turborepo tasks succeeded (`10/10` `Vitest` tests on `@orcia/api-client`, `@orcia/ui`, `@orcia/web`).
+- Playwright E2E tests (`pnpm --filter @orcia/web test:e2e`): `2/2` projects succeeded (`desktop-cockpit` `1440x900` and `mobile-companion` `390x844`).
 
 ## Spec Change Log
 

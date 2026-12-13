@@ -67,8 +67,8 @@ review_loop_iteration: 0
 - `apps/web/e2e/05-mobile-companion-and-rgaa.spec.ts` *(query-match)*
 
 #### 3. Candidate Capabilities (`docs/product/capabilities-index.md`)
-| `CAP-030` | Sandbox hors processus bimodale (wasmtime T1 / conteneur T2) et gates… | feature | live | runtime | UJ-6 | 1 |
-| `CAP-083` | Atelier orcia-pack-builder (processus 1-5, generate-and-attach, valid… | feature | live | runtime | UJ-10, UJ-19 | 1 |
+| `CAP-030` | Bimodal out-of-process sandbox (wasmtime T1 / container T2) and deter… | feature | live | runtime | UJ-6 | 1 |
+| `CAP-083` | orcia-pack-builder workshop (processes 1-5, generate-and-attach, vali… | feature | live | runtime | UJ-10, UJ-19 | 1 |
 
 #### 4. Reusable Fixtures & Fakes (`tests/README.md`)
 | `tests/unit/fakes/in_memory_stores.py` | In-memory test fakes for unit tests (`tests/unit/fakes/`, AD-19, Story 3.2a). | `DeterministicClockFake`, `InMemoryObjectStorageFake`, `InMemoryOutboxRelay`, `InMemorySandboxFake` |

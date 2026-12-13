@@ -1,101 +1,101 @@
-# Rapport d'Implémentation Tech Lead — Story 4.1 : Sandbox Déterministe Isolée Hors Processus Palier 1 (`wasmtime-py < 5 s`, sans réseau), Détection de Pattern Drift & Workflows Système `init-existing-project` / `init-skill`
+# Tech Lead Implementation Report — Story 4.1: Out-of-Process Isolated Deterministic Sandbox Tier 1 (`wasmtime-py < 5 s`, Networkless), Pattern Drift Detection & System Workflows `init-existing-project` / `init-skill`
 
-- **Clé de Story** : `4-1-sandbox-déterministe-isolée-hors-processus-palier-1-wasmtime`
-- **Epic** : `Epic 4` — Pipeline Tri-Modal des Gates, Validation Cognitive par Découpage & Écosystème d'Exécution (Actions Jira, Sandbox & MCP IDE)
-- **Date** : `2026-10-30`
-- **Auteur** : Tech Lead / Dev Senior (`Amelia`, `Winston` & `Sophie`)
-- **Statut** : `done`
-- **Références Architecture & UX** : `FR-17`, `FR-28`, `AD-9`, `AD-12`, `AD-16`, `AD-19`, `M8`, `Q3: 3A`, `Q5`, `NFR-SEC-1`
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Avant Implémentation)
-
-### 1.1 Contexte & Problématique Métier / Technique
-Lorsqu'un Agent Exécuteur ou un Skill produit un artefact (code, manifeste YAML, spécification d'architecture, requête SQL) ou lorsqu'un contributeur soumet un nouveau *Skill* au Catalogue Fédéré, deux risques majeurs menacent la plateforme :
-1. **Risque de sécurité et de stabilité (`NFR-SEC-1`, `AD-9`)** : Exécuter un script de validation ou un Skill dans le processus du worker d'orchestration expose le worker à des fuites de mémoire, des boucles infinies bloquantes, une exfiltration réseau ou une écriture sur le système de fichiers hôte.
-2. **Risque de dérive architecturale (*Pattern Drift*, `FR-17`)** : Un agent peut introduire une bibliothèque tierce ou un motif d'architecture non autorisé par le contrat `ARCHITECTURE-SPINE.md` du Workspace (ex. `sqlite3` en test d'intégration, `minio`, `nextjs`, `celery`).
-
-La `Story 4.1` répond à ces deux enjeux :
-- Implémentation du runner hors processus **`infra/sandbox/tier1_runner.py`** et de l'adaptateur **`SubprocessTier1SandboxAdapter`** derrière `orcia_kernel.ports.SandboxPort` (`TIER_1_WASM`, timeout matériel `< 5 000 ms`, plafond RAM `256 MB`, zéro accès réseau, système de fichiers en lecture seule hors `/tmp` éphémère de `64 MB`, sans dépendance Rust dans le MVP conformément à l'arbitrage `Q5`).
-- Implémentation du service **`DeterministicGateService`** dans `packages/orcia-core/src/orcia_core/gates/` qui vérifie (1) le schéma JSON/YAML du gabarit d'artefact, (2) les axiomes formels de l'Ontologie, et (3) l'absence de *Pattern Drift* vis-à-vis de `ARCHITECTURE-SPINE.md`, puis publie `GateEvaluated` dans `domain_events_outbox`.
-- Intégration dans le registre `orcia.step_executors` (`SkillStepExecutor`) avec classification des erreurs dans la taxonomie `orcia_kernel.errors` (`UpstreamTimeoutError` en cas de dépassement des `5 000 ms`, `PolicyDeniedError` en cas de tentative d'évasion réseau/FS/mémoire).
-- Implémentation des workflows système **`orcia://system/bootstrap/init-existing-project`** (scan *Brownfield* générant et signant un `ARCHITECTURE-SPINE.md` `[ADOPTED]`) et **`orcia://system/bootstrap/init-skill`** (certification obligatoire du Skill dans la Sandbox Palier 1 avant publication au Catalogue).
-
-### 1.2 Analyse d'Impact GitNexus (Pré-Codage)
-- **`gitnexus_context({name: "SandboxPort", repo: "ORCIA"})` & `gitnexus_impact({target: "SandboxPort", direction: "upstream", repo: "ORCIA"})`** :
-  - Risque `LOW` (`1` import direct dans `orcia_kernel/__init__.py`). Le contrat `SandboxPort.execute(request: SandboxExecutionRequest) -> SandboxExecutionResult` est déjà figé dans `orcia_kernel.ports`.
-- **`gitnexus_context({name: "SkillStepExecutor", repo: "ORCIA"})` & `gitnexus_impact({target: "SkillStepExecutor", direction: "upstream", repo: "ORCIA"})`** :
-  - Risque `LOW` (`4` appelants directs dans `orchestration/`, `9` dépendants au total). L'extension de `SkillStepExecutor` pour déléguer les Skills certifiés / Gates déterministes à `SandboxPort` préserve à 100 % la signature `execute_step(context: StepExecutorContext) -> StepExecutorResult`.
-- **Contrôle de volumétrie & Découpage modulaire (`< 300–400` lignes)** :
-  - `packages/orcia-core/src/orcia_core/bootstrap/engine.py` (`328` lignes) : la logique de `init-existing-project` et `init-skill` a été extraite dans `packages/orcia-core/src/orcia_core/bootstrap/project_and_skill_bootstrap.py` (`355` lignes) appelé par `SystemBootstrapWorkflowService`.
-  - Le domaine `packages/orcia-core/src/orcia_core/gates/` est structuré en sous-modules courts (`models.py` `206` lignes, `errors.py` `65` lignes, `sandbox.py` `159` lignes, `deterministic.py` `226` lignes) respectant strictement la hiérarchie acyclique `AD-19 Contract 2` (`gates` n'importe ni `orchestration`, ni `bootstrap`, ni `ontology`).
-
-### 1.3 Exploration & Chiffres Clés
-- **Contraintes d'isolation Palier 1 (`AD-9`, `NFR-SEC-1`)** :
-  - Timeout matériel : `5 000 ms` (`exit_code = 124` $\rightarrow$ `UpstreamTimeoutError`).
-  - Plafond RAM : `256 MB` (`exit_code = 137` $\rightarrow$ `PolicyDeniedError`).
-  - Accès réseau : `0` (`socket` neutralisé dans le sous-processus $\rightarrow$ `exit_code = 126` $\rightarrow$ `PolicyDeniedError`).
-  - Écriture disque : `0` hors répertoire éphémère `/tmp` borné à `64 MB` (`exit_code = 126` $\rightarrow$ `PolicyDeniedError`).
-
-### 1.4 Opportunités de Factorisation (`DRY`) & Dette Technique
-- Réutilisation de `GateEvaluated.create(...)` (`orcia_kernel.events`) pour la publication Outbox.
-- Réutilisation de la taxonomie d'erreurs `UpstreamTimeoutError`, `PolicyDeniedError`, `FunctionalConnectorError` (`orcia_kernel.errors`) introduite en `Story 3.2f` afin que `ConnectorInvoker` ne relance que les timeouts transitoires et jamais une violation de politique de sécurité.
+- **Story Key**: `4-1-sandbox-déterministe-isolée-hors-processus-palier-1-wasmtime`
+- **Epic**: `Epic 4` — Tri-Modal Gate Pipeline, Chunk-Based Cognitive Validation & Execution Ecosystem (Jira Actions, Sandbox & IDE MCP)
+- **Date**: `2026-10-30`
+- **Author**: Tech Lead / Senior Dev (`Amelia`, `Winston` & `Sophie`)
+- **Status**: `done`
+- **Architecture & UX References**: `FR-17`, `FR-28`, `AD-9`, `AD-12`, `AD-16`, `AD-19`, `M8`, `Q3: 3A`, `Q5`, `NFR-SEC-1`
 
 ---
 
-## 2. Plan d'Implémentation
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 2.1 Schéma de Données & Migrations Alembic (`infra/migrations/versions/`)
-- Création de `infra/migrations/versions/0017_story_4_1_gate_evaluations.py` (`revision = "0017_story_4_1"`, `down_revision = "0016_story_3_5"`) créant la table `gate_evaluations` et ses index sur `(run_id, step_execution_id)` et `(workspace_id, gate_type)`.
+### 1.1 Business & Technical Context and Problem Statement
+When an Executor Agent or a Skill produces an artifact (code, YAML manifest, architecture specification, SQL query) or when a contributor submits a new *Skill* to the Federated Catalog, two major risks threaten the platform:
+1. **Security and stability risk (`NFR-SEC-1`, `AD-9`)**: Running a validation script or a Skill inside the orchestration worker process exposes the worker to memory leaks, blocking infinite loops, network exfiltration, or writes to the host filesystem.
+2. **Architectural drift risk (*Pattern Drift*, `FR-17`)**: An agent may introduce a third-party library or an architectural pattern not authorized by the Workspace's `ARCHITECTURE-SPINE.md` contract (e.g., `sqlite3` in integration tests, `minio`, `nextjs`, `celery`).
 
-### 2.2 Noyau Hexagonal, Sandbox Hors Processus & Workflows Système (`infra/sandbox/`, `packages/orcia-core/`)
-- Création de `infra/sandbox/tier1_runner.py` : exécutable Python isolé hors processus verrouillant `socket`, les écritures hors `/tmp` (`64 MB`), le plafond mémoire (`256 MB`) et exécutant les vérifications déterministes (JSON/YAML Schema, axiomes d'ontologie, détection de *Pattern Drift* contre `ARCHITECTURE-SPINE.md`, exécution WASM `wasmtime` ou skill pur).
-- Création de `packages/orcia-core/src/orcia_core/gates/models.py`, `sandbox.py`, `deterministic.py` et enrichissement de `gates/errors.py` et `gates/__init__.py`.
-- Création de `packages/orcia-core/src/orcia_core/bootstrap/project_and_skill_bootstrap.py` et branchement de `execute_init_existing_project` et `execute_init_skill` sur `SystemBootstrapWorkflowService`.
-- Branchement de `DeterministicGateService` et `SandboxPort` dans `SkillStepExecutor` (`packages/orcia-core/src/orcia_core/orchestration/step_executors.py`).
+`Story 4.1` addresses both challenges:
+- Implementation of the out-of-process runner **`infra/sandbox/tier1_runner.py`** and the **`SubprocessTier1SandboxAdapter`** adapter behind `orcia_kernel.ports.SandboxPort` (`TIER_1_WASM`, hardware timeout `< 5,000 ms`, `256 MB` RAM cap, zero network access, read-only filesystem outside an ephemeral `64 MB` `/tmp`, with no Rust dependency in the MVP per decision `Q5`).
+- Implementation of **`DeterministicGateService`** in `packages/orcia-core/src/orcia_core/gates/`, which validates (1) the artifact template JSON/YAML schema, (2) formal Ontology axioms, and (3) absence of *Pattern Drift* against `ARCHITECTURE-SPINE.md`, then publishes `GateEvaluated` to `domain_events_outbox`.
+- Integration into the `orcia.step_executors` registry (`SkillStepExecutor`) with error classification in the `orcia_kernel.errors` taxonomy (`UpstreamTimeoutError` on exceeding `5,000 ms`, `PolicyDeniedError` on network/FS/memory escape attempts).
+- Implementation of the system workflows **`orcia://system/bootstrap/init-existing-project`** (*Brownfield* scan generating and signing an `[ADOPTED]` `ARCHITECTURE-SPINE.md`) and **`orcia://system/bootstrap/init-skill`** (mandatory Skill certification inside the Tier 1 Sandbox prior to Catalog publication).
 
-### 2.3 Couche Backend FastAPI & Contrats OpenAPI (`apps/api/`, `packages/api-client/`)
-- Création de `apps/api/src/orcia_api/schemas/gates.py` et `apps/api/src/orcia_api/routers/gates.py` :
+### 1.2 GitNexus Impact Analysis (Pre-Coding)
+- **`gitnexus_context({name: "SandboxPort", repo: "ORCIA"})` & `gitnexus_impact({target: "SandboxPort", direction: "upstream", repo: "ORCIA"})`**:
+  - Risk `LOW` (`1` direct import in `orcia_kernel/__init__.py`). The `SandboxPort.execute(request: SandboxExecutionRequest) -> SandboxExecutionResult` contract is already frozen in `orcia_kernel.ports`.
+- **`gitnexus_context({name: "SkillStepExecutor", repo: "ORCIA"})` & `gitnexus_impact({target: "SkillStepExecutor", direction: "upstream", repo: "ORCIA"})`**:
+  - Risk `LOW` (`4` direct callers in `orchestration/`, `9` total dependents). Extending `SkillStepExecutor` to delegate certified Skills / Deterministic Gates to `SandboxPort` preserves 100% of the `execute_step(context: StepExecutorContext) -> StepExecutorResult` signature.
+- **Volume Control & Modular Split (`< 300–400` lines)**:
+  - `packages/orcia-core/src/orcia_core/bootstrap/engine.py` (`328` lines): the `init-existing-project` and `init-skill` logic was extracted into `packages/orcia-core/src/orcia_core/bootstrap/project_and_skill_bootstrap.py` (`355` lines), invoked by `SystemBootstrapWorkflowService`.
+  - The `packages/orcia-core/src/orcia_core/gates/` domain is structured into short submodules (`models.py` `206` lines, `errors.py` `65` lines, `sandbox.py` `159` lines, `deterministic.py` `226` lines) strictly respecting the acyclic hierarchy `AD-19 Contract 2` (`gates` imports neither `orchestration`, nor `bootstrap`, nor `ontology`).
+
+### 1.3 Exploration & Key Figures
+- **Tier 1 Isolation Constraints (`AD-9`, `NFR-SEC-1`)**:
+  - Hardware timeout: `5,000 ms` (`exit_code = 124` $\rightarrow$ `UpstreamTimeoutError`).
+  - RAM cap: `256 MB` (`exit_code = 137` $\rightarrow$ `PolicyDeniedError`).
+  - Network access: `0` (`socket` neutralized in the subprocess $\rightarrow$ `exit_code = 126` $\rightarrow$ `PolicyDeniedError`).
+  - Disk writes: `0` outside the ephemeral `/tmp` directory capped at `64 MB` (`exit_code = 126` $\rightarrow$ `PolicyDeniedError`).
+
+### 1.4 Factorization Opportunities (`DRY`) & Technical Debt
+- Reuse of `GateEvaluated.create(...)` (`orcia_kernel.events`) for Outbox publication.
+- Reuse of the `UpstreamTimeoutError`, `PolicyDeniedError`, `FunctionalConnectorError` error taxonomy (`orcia_kernel.errors`) introduced in `Story 3.2f` so that `ConnectorInvoker` only retries transient timeouts and never retries a security policy violation.
+
+---
+
+## 2. Implementation Plan
+
+### 2.1 Data Schema & Alembic Migrations (`infra/migrations/versions/`)
+- Creation of `infra/migrations/versions/0017_story_4_1_gate_evaluations.py` (`revision = "0017_story_4_1"`, `down_revision = "0016_story_3_5"`) creating the `gate_evaluations` table and its indexes on `(run_id, step_execution_id)` and `(workspace_id, gate_type)`.
+
+### 2.2 Hexagonal Core, Out-of-Process Sandbox & System Workflows (`infra/sandbox/`, `packages/orcia-core/`)
+- Creation of `infra/sandbox/tier1_runner.py`: out-of-process isolated Python executable locking down `socket`, writes outside `/tmp` (`64 MB`), memory cap (`256 MB`), and executing deterministic checks (JSON/YAML Schema, ontology axioms, *Pattern Drift* detection against `ARCHITECTURE-SPINE.md`, `wasmtime` WASM or pure skill execution).
+- Creation of `packages/orcia-core/src/orcia_core/gates/models.py`, `sandbox.py`, `deterministic.py` and enrichment of `gates/errors.py` and `gates/__init__.py`.
+- Creation of `packages/orcia-core/src/orcia_core/bootstrap/project_and_skill_bootstrap.py` and wiring of `execute_init_existing_project` and `execute_init_skill` on `SystemBootstrapWorkflowService`.
+- Wiring of `DeterministicGateService` and `SandboxPort` into `SkillStepExecutor` (`packages/orcia-core/src/orcia_core/orchestration/step_executors.py`).
+
+### 2.3 FastAPI Backend Layer & OpenAPI Contracts (`apps/api/`, `packages/api-client/`)
+- Creation of `apps/api/src/orcia_api/schemas/gates.py` and `apps/api/src/orcia_api/routers/gates.py`:
   - `POST /api/v1/gates/deterministic/evaluate`
   - `GET /api/v1/gates/evaluations`
   - `POST /api/v1/bootstrap/init-existing-project`
   - `POST /api/v1/bootstrap/init-skill`
-- Régénération du SDK OpenAPI 3.1 (`0-diff`, shard `packages/api-client/src/generated/gates.ts`).
+- Regeneration of the OpenAPI 3.1 SDK (`0-diff`, shard `packages/api-client/src/generated/gates.ts`).
 
-### 2.4 Design System (`@orcia/ui`), `i18n` (`fr`/`en`) & Interface SPA (`apps/web/`)
-- Régénération du client SDK typé `packages/api-client` exposant les routes de `gates` et validation des tests Vitest des 3 packages TypeScript (`@orcia/ui`, `@orcia/api-client`, `@orcia/web`).
+### 2.4 Design System (`@orcia/ui`), `i18n` (`fr`/`en`) & SPA Interface (`apps/web/`)
+- Regeneration of the typed `packages/api-client` SDK exposing the `gates` routes and validation of Vitest tests across the 3 TypeScript packages (`@orcia/ui`, `@orcia/api-client`, `@orcia/web`).
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 3. Summary of Changes & Results (Post-Implementation)
 
-### 3.1 Tableau Synthétique des Fichiers Créés / Modifiés
+### 3.1 Summary Table of Created / Modified Files
 
-| Fichier | Action | Rôle & Responsabilité | Lignes |
+| File | Action | Role & Responsibility | Lines |
 | :--- | :--- | :--- | :---: |
-| `infra/migrations/versions/0017_story_4_1_gate_evaluations.py` | Créé | Révision Alembic `0017_story_4_1` (`gate_evaluations` + index). | `89` |
-| `infra/sandbox/tier1_runner.py` | Créé | Runner Sandbox Palier 1 hors processus (`python -I`, zéro réseau `126`, FS lecture seule hors `/tmp` `64 MB`, mémoire `256 MB` `137`, validateur schéma + axiomes + *Pattern Drift*). | `257` |
-| `packages/orcia-core/src/orcia_core/gates/models.py` | Créé | Entités immuables `DeterministicGateInput`, `GateEvaluationEntity`, `PatternDriftFinding`, `WorkspaceSpineBaseline`. | `206` |
-| `packages/orcia-core/src/orcia_core/gates/errors.py` | Modifié | Erreurs `DeterministicGateFailedError`, `PatternDriftDetectedError` + catalogue localisé `fr`/`en`. | `65` |
-| `packages/orcia-core/src/orcia_core/gates/sandbox.py` | Créé | `SubprocessTier1SandboxAdapter` (`SandboxPort`, timeout `5 000 ms` `124`) & `classify_sandbox_failure`. | `159` |
-| `packages/orcia-core/src/orcia_core/gates/deterministic.py` | Créé | `DeterministicGateService` (validation schéma, axiomes, *Pattern Drift* + publication Outbox `GateEvaluated`). | `226` |
-| `packages/orcia-core/src/orcia_core/bootstrap/project_and_skill_bootstrap.py` | Créé | Workflows gouvernés `init-existing-project` (`[ADOPTED] ARCHITECTURE-SPINE.md`) et `init-skill` (certification Sandbox Palier 1). | `355` |
-| `packages/orcia-core/src/orcia_core/bootstrap/engine.py` | Modifié | Délégation `execute_init_existing_project` et `execute_init_skill`. | `328` |
-| `packages/orcia-core/src/orcia_core/orchestration/step_executors.py` | Modifié | Délégation des étapes `SKILL` (`TIER_1_WASM` / `orcia://gates/deterministic/*`) à `DeterministicGateService`. | `488` |
-| `apps/api/src/orcia_api/schemas/gates.py` | Créé | Schémas HTTP/OpenAPI 3.1 pour l'évaluation des Gates et les workflows `init-existing-project` / `init-skill`. | `189` |
-| `apps/api/src/orcia_api/routers/gates.py` | Créé | Routeur FastAPI (`/api/v1/gates/*`, `/api/v1/bootstrap/init-existing-project`, `/api/v1/bootstrap/init-skill`). | `253` |
-| `tests/unit/test_story_4_1_sandbox_tier1_and_pattern_drift.py` | Créé | Suite de tests couvrant la migration `0017` sur PostgreSQL 18 réel, la Sandbox Palier 1, la détection de *Pattern Drift*, la taxonomie d'erreurs et les routes API. | `391` |
+| `infra/migrations/versions/0017_story_4_1_gate_evaluations.py` | Created | Alembic revision `0017_story_4_1` (`gate_evaluations` + indexes). | `89` |
+| `infra/sandbox/tier1_runner.py` | Created | Out-of-process Tier 1 Sandbox runner (`python -I`, zero network `126`, read-only FS outside `/tmp` `64 MB`, `256 MB` memory `137`, schema + axioms + *Pattern Drift* validator). | `257` |
+| `packages/orcia-core/src/orcia_core/gates/models.py` | Created | Immutable entities `DeterministicGateInput`, `GateEvaluationEntity`, `PatternDriftFinding`, `WorkspaceSpineBaseline`. | `206` |
+| `packages/orcia-core/src/orcia_core/gates/errors.py` | Modified | `DeterministicGateFailedError`, `PatternDriftDetectedError` errors + localized `fr`/`en` catalog. | `65` |
+| `packages/orcia-core/src/orcia_core/gates/sandbox.py` | Created | `SubprocessTier1SandboxAdapter` (`SandboxPort`, `5,000 ms` timeout `124`) & `classify_sandbox_failure`. | `159` |
+| `packages/orcia-core/src/orcia_core/gates/deterministic.py` | Created | `DeterministicGateService` (schema validation, axioms, *Pattern Drift* + Outbox `GateEvaluated` publication). | `226` |
+| `packages/orcia-core/src/orcia_core/bootstrap/project_and_skill_bootstrap.py` | Created | Governed workflows `init-existing-project` (`[ADOPTED] ARCHITECTURE-SPINE.md`) and `init-skill` (Tier 1 Sandbox certification). | `355` |
+| `packages/orcia-core/src/orcia_core/bootstrap/engine.py` | Modified | Delegation for `execute_init_existing_project` and `execute_init_skill`. | `328` |
+| `packages/orcia-core/src/orcia_core/orchestration/step_executors.py` | Modified | Delegation of `SKILL` steps (`TIER_1_WASM` / `orcia://gates/deterministic/*`) to `DeterministicGateService`. | `488` |
+| `apps/api/src/orcia_api/schemas/gates.py` | Created | HTTP/OpenAPI 3.1 schemas for Gate evaluation and `init-existing-project` / `init-skill` workflows. | `189` |
+| `apps/api/src/orcia_api/routers/gates.py` | Created | FastAPI router (`/api/v1/gates/*`, `/api/v1/bootstrap/init-existing-project`, `/api/v1/bootstrap/init-skill`). | `253` |
+| `tests/unit/test_story_4_1_sandbox_tier1_and_pattern_drift.py` | Created | Test suite covering migration `0017` on real PostgreSQL 18, Tier 1 Sandbox, *Pattern Drift* detection, error taxonomy, and API routes. | `391` |
 
-### 3.2 Métriques Chiffrées & Couverture de Tests
-- **Couverture unitaire globale (`packages/orcia-kernel` + `packages/orcia-core`)** : **`91.97 %`** ($\ge 90\%$ requis).
-- **Couverture `gates/models.py` & `gates/errors.py`** : **`100 %`** (`gates/sandbox.py` : **`97 %`**).
-- **Contrats `import-linter` (`AD-19` & `AD-20`)** : **`4 kept, 0 broken`** (`193` fichiers, `934` dépendances).
-- **Validation `lint_spine.py`** : **`0 findings`**.
+### 3.2 Quantitative Metrics & Test Coverage
+- **Global unit test coverage (`packages/orcia-kernel` + `packages/orcia-core`)**: **`91.97%`** ($\ge 90\%$ required).
+- **Coverage for `gates/models.py` & `gates/errors.py`**: **`100%`** (`gates/sandbox.py`: **`97%`**).
+- **`import-linter` contracts (`AD-19` & `AD-20`)**: **`4 kept, 0 broken`** (`193` files, `934` dependencies).
+- **`lint_spine.py` validation**: **`0 findings`**.
 
-### 3.3 Validation des 5 Couches de Tests (`AD-17`)
-1. **Couche 1 (Unitaires & Isolation Sandbox Palier 1)** : `4 passed` dans `test_story_4_1_sandbox_tier1_and_pattern_drift.py` (neutralisation `socket` $\rightarrow$ `126`, écriture hors `/tmp` $\rightarrow$ `126`, dépassement quota `64 MB` $\rightarrow$ `126`, plafond RAM `256 MB` $\rightarrow$ `137`, timeout `5 000 ms` $\rightarrow$ `124` $\rightarrow$ `UpstreamTimeoutError`).
-2. **Couche 2 (Intégration PostgreSQL 18 Réel via `testcontainers`)** : `test_story_4_1_migration_0017_real_postgres_container` valide `upgrade("0017_story_4_1")` $\rightarrow$ `downgrade("0016_story_3_5")` $\rightarrow$ `upgrade("0017_story_4_1")` sur `pgvector/pgvector:pg18`.
-3. **Couche 3 (Contrats OpenAPI 3.1 `0-diff` & TypeScript)** : `scripts/export_openapi.py` + `pnpm turbo run lint typecheck test` (`9/9` tâches Turborepo vertes).
-4. **Couche 4 (Workflows Système & Exécuteur `SKILL`)** : Certification `init-skill` et adoption `ARCHITECTURE-SPINE.md` via `init-existing-project` vérifiées bout-en-bout.
-5. **Couche 5 (Qualité Statique & Frontières Modulaires)** : `ruff check` (`0` erreur), `mypy --strict` (`0` erreur sur `142` fichiers), `lint-imports` (`4/4` contrats KEPT).
+### 3.3 Validation of the 5 Test Layers (`AD-17`)
+1. **Layer 1 (Unit & Tier 1 Sandbox Isolation)**: `4 passed` in `test_story_4_1_sandbox_tier1_and_pattern_drift.py` (`socket` neutralization $\rightarrow$ `126`, write outside `/tmp` $\rightarrow$ `126`, `64 MB` quota exceeded $\rightarrow$ `126`, `256 MB` RAM cap $\rightarrow$ `137`, `5,000 ms` timeout $\rightarrow$ `124` $\rightarrow$ `UpstreamTimeoutError`).
+2. **Layer 2 (Real PostgreSQL 18 Integration via `testcontainers`)**: `test_story_4_1_migration_0017_real_postgres_container` validates `upgrade("0017_story_4_1")` $\rightarrow$ `downgrade("0016_story_3_5")` $\rightarrow$ `upgrade("0017_story_4_1")` on `pgvector/pgvector:pg18`.
+3. **Layer 3 (OpenAPI 3.1 Contracts `0-diff` & TypeScript)**: `scripts/export_openapi.py` + `pnpm turbo run lint typecheck test` (`9/9` Turborepo tasks green).
+4. **Layer 4 (System Workflows & `SKILL` Executor)**: `init-skill` certification and `ARCHITECTURE-SPINE.md` adoption via `init-existing-project` verified end-to-end.
+5. **Layer 5 (Static Quality & Modular Boundaries)**: `ruff check` (`0` errors), `mypy --strict` (`0` errors across `142` files), `lint-imports` (`4/4` contracts KEPT).

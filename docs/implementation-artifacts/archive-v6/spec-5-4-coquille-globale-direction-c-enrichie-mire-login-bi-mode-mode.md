@@ -1,16 +1,16 @@
-# Spécification Technique — Story 5.4 (`5-4-coquille-globale-direction-c-enrichie-mire-login-bi-mode-mode`)
+# Technical Specification — Story 5.4 (`5-4-coquille-globale-direction-c-enrichie-mire-login-bi-mode-mode`)
 
-## 1. Périmètre & Exigences Couvertes
-- **User Story** : `5-4-coquille-globale-direction-c-enrichie-mire-login-bi-mode-mode`
-- **Exigences fonctionnelles & architecturales** : `FR-1`, `AD-15`, `AD-19`, `AD-21`, `UX-DR1`, `UX-DR2`.
-- **Composants livrés** :
-  1. **Mire d'Authentification Bi-Mode (`/login`, `packages/ui/src/primitives/BiModeLoginView.tsx` & `apps/web/src/routes/login.tsx`)** :
-     - Action primaire : bouton **SSO d'Entreprise (OIDC PKCE)**.
-     - Action secondaire repliée par défaut (*« Connexion locale / Administrateur de secours »*) : formulaire email + mot de passe Argon2id + code TOTP 2FA avec affichage structuré des erreurs **RFC 9457 Problem Details** (`trace_id`, `error_code`, message localisé FR/EN).
-     - Guard `beforeLoad` TanStack Router redirigeant vers `/login` lorsque l'utilisateur n'est pas authentifié.
-  2. **Sidebar Repliable en Mode Rail & Header Santé (`packages/ui/src/primitives/CollapsibleAppRail.tsx` & `TopHeaderBar.tsx`)** :
-     - `<CollapsibleAppRail />` : bascule fluide entre mode étendu (`240px`) et **Mode Rail (`72px`)** via bouton ou raccourci `[`, affichage en pied du badge du **Pack Métier actif** (`orcia-pack-sdlc`) et des pastilles temps réel (actions requises, santé Outbox).
-     - `<TopHeaderBar />` : sélecteur Workspace/Pack couplé au Sprint/PI actif + pastilles de santé `DBOS/PG18` et `Outbox DLQ`.
-  3. **Tableau de Bord d'Accueil Anti-Empty-State (`/`, `packages/ui/src/primitives/SprintContextWidget.tsx` & `ScopedPromptBox.tsx`)** :
-     - `<SprintContextWidget />` : synthèse du Sprint/Lot actif avec CTA 1-clic *« Auditer les risques du sprint / lot avec l'IA »*.
-     - `<ScopedPromptBox />` : sélection explicite du périmètre de sources RAG autorisées (filtrées par le *Permission Broker*) et du Tier cognitif (`Tier 1 Fast`, `Tier 2 Standard`, `Tier 3 Deep Reasoning`) avant envoi à l'Agent Assistant.
+## 1. Scope & Covered Requirements
+- **User Story**: `5-4-coquille-globale-direction-c-enrichie-mire-login-bi-mode-mode`
+- **Functional & Architectural Requirements**: `FR-1`, `AD-15`, `AD-19`, `AD-21`, `UX-DR1`, `UX-DR2`.
+- **Delivered Components**:
+  1. **Bi-Mode Authentication Screen (`/login`, `packages/ui/src/primitives/BiModeLoginView.tsx` & `apps/web/src/routes/login.tsx`)**:
+     - Primary action: **Enterprise SSO (OIDC PKCE)** button.
+     - Secondary action collapsed by default (*"Local sign-in / Break-glass administrator"*): email + Argon2id password + 2FA TOTP code form with structured display of **RFC 9457 Problem Details** errors (`trace_id`, `error_code`, localized FR/EN message).
+     - TanStack Router `beforeLoad` guard redirecting to `/login` when the user is unauthenticated.
+  2. **Collapsible Rail Sidebar & Health Header (`packages/ui/src/primitives/CollapsibleAppRail.tsx` & `TopHeaderBar.tsx`)**:
+     - `<CollapsibleAppRail />`: smooth toggle between expanded mode (`240px`) and **Rail Mode (`72px`)** via button or `[` shortcut, displaying at the bottom the **active Business Pack** badge (`orcia-pack-sdlc`) and real-time status pills (required actions, Outbox health).
+     - `<TopHeaderBar />`: Workspace/Pack switcher coupled with active Sprint/PI + `DBOS/PG18` and `Outbox DLQ` health pills.
+  3. **Anti-Empty-State Home Dashboard (`/`, `packages/ui/src/primitives/SprintContextWidget.tsx` & `ScopedPromptBox.tsx`)**:
+     - `<SprintContextWidget />`: summary of the active Sprint/Batch with 1-click CTA *"Audit sprint / batch risks with AI"*.
+     - `<ScopedPromptBox />`: explicit selection of the authorized RAG source scope (filtered by the *Permission Broker*) and cognitive Tier (`Tier 1 Fast`, `Tier 2 Standard`, `Tier 3 Deep Reasoning`) before sending to the Assistant Agent.

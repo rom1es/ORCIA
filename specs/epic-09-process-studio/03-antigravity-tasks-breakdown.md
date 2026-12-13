@@ -5,94 +5,94 @@ version: "3.0.0"
 execution_engine: "Antigravity / bmad-build"
 ---
 
-# Plan d'Exécution Unifié des Tâches pour Antigravity (v3)
+# Unified Task Execution Plan for Antigravity (v3)
 
-Ce plan fusionne la **simplification des packages (Epic 10)** et le **Process Studio v2 (Epic 9)** en **8 tâches atomiques ordonnées (`TASK-01` à `TASK-08`)** pour éviter tout travail jetable.
-
----
-
-## TASK-01 : Création de `packages/orcia-connectors` & Fusion `orcia-kernel` dans `orcia-core`
-* **Cible :** `packages/orcia-connectors/`, `packages/orcia-core/`
-* **Actions :**
-  1. Créer le package `packages/orcia-connectors` (`pyproject.toml`, `src/orcia_connectors/protocol.py`) définissant `OrciaConnectorProtocol` avec les 4 méthodes obligatoires : `healthcheck()`, `read()`, `preview_write()`, `execute_write()`.
-  2. Déplacer dans `packages/orcia-connectors/src/orcia_connectors/adapters/` tous les connecteurs techniques : `atlassian_jira.py`, `atlassian_confluence.py`, `git_provider.py`, `sql_readonly.py` et `mcp_client_bridge.py`.
-  3. Intégrer le contenu de `packages/orcia-kernel` dans `packages/orcia-core/src/orcia_core/kernel/` et mettre à jour les imports pour n'avoir plus que 2 packages Python dans `packages/` : `orcia-core` et `orcia-connectors`.
-* **Tests obligatoires :**
-  * `tests/unit/connectors/test_connector_protocol_and_write_preview.py` : Vérifie qu'aucun appel `execute_write()` ne passe sans un `SignedApprovalToken` valide du *Permission Broker*.
+This plan merges **package simplification (Epic 10)** and **Process Studio v2 (Epic 9)** into **8 ordered atomic tasks (`TASK-01` to `TASK-08`)** to prevent any throwaway work.
 
 ---
 
-## TASK-02 : Chargeur `DeclarativePackLoader`, Stockage S3 Claim-Check & Schémas VSM/Workflow v2 dans `orcia-core`
-* **Cible :** `packages/orcia-core/src/orcia_core/packs/`, `packages/orcia-core/src/orcia_core/workflows/`, `infra/migrations/`
-* **Actions :**
-  1. Créer `packages/orcia-core/src/orcia_core/workflows/schemas_v2.py` contenant `ClaimCheckPointer`, `ValueStreamMapSpec` et `WorkflowDefinitionV2` (100 % agnostiques du domaine SDLC).
-  2. Créer `packages/orcia-core/src/orcia_core/storage/claim_check.py` pour persister tout livrable ou diff $> 4\text{ Ko}$ dans **SeaweedFS (S3)** avec empreinte `SHA-256`.
-  3. Créer `packages/orcia-core/src/orcia_core/packs/loader.py` (`DeclarativePackLoader` et `PackExporter`) capable de charger à chaud les dossiers `packs/<domaine>/` et d'exporter un espace de travail en archive `.zip` de Pack.
-  4. Créer la migration Alembic `20261108_0910_declarative_packs_and_workflows_v2.py`.
-* **Tests obligatoires :**
-  * `tests/unit/core/test_core_domain_isolation.py` : Vérifie par analyse AST/regex qu'aucun fichier de `packages/orcia-core` ne contient les mots `jira`, `confluence`, `git_branch`, `wsjf`, `rovo`, `copilot`, `safe`.
+## TASK-01: Create `packages/orcia-connectors` & Merge `orcia-kernel` into `orcia-core`
+* **Target:** `packages/orcia-connectors/`, `packages/orcia-core/`
+* **Actions:**
+  1. Create package `packages/orcia-connectors` (`pyproject.toml`, `src/orcia_connectors/protocol.py`) defining `OrciaConnectorProtocol` with the 4 mandatory methods: `healthcheck()`, `read()`, `preview_write()`, `execute_write()`.
+  2. Move all technical connectors into `packages/orcia-connectors/src/orcia_connectors/adapters/`: `atlassian_jira.py`, `atlassian_confluence.py`, `git_provider.py`, `sql_readonly.py`, and `mcp_client_bridge.py`.
+  3. Integrate the contents of `packages/orcia-kernel` into `packages/orcia-core/src/orcia_core/kernel/` and update imports so only 2 Python packages remain under `packages/`: `orcia-core` and `orcia-connectors`.
+* **Mandatory tests:**
+  * `tests/unit/connectors/test_connector_protocol_and_write_preview.py`: Verifies that no `execute_write()` call passes without a valid `SignedApprovalToken` from the *Permission Broker*.
 
 ---
 
-## TASK-03 : Création des Packs Déclaratifs `packs/sdlc/` et `packs/orcia-docs/` & Suppression des anciens packages
-* **Cible :** `packs/sdlc/`, `packs/orcia-docs/`, suppression de `packages/orcia-pack-sdlc/` et `packages/orcia-pack-builder/`
-* **Actions :**
-  1. Créer le dossier déclaratif `packs/sdlc/` contenant :
-     * `pack.yaml` (déclarant `required_connectors: ["mcp:atlassian-jira", "mcp:atlassian-confluence", "mcp:git-provider"]`).
-     * `glossary.yaml` (termes métiers et entités ontologiques).
+## TASK-02: `DeclarativePackLoader`, S3 Claim-Check Storage & VSM/Workflow v2 Schemas in `orcia-core`
+* **Target:** `packages/orcia-core/src/orcia_core/packs/`, `packages/orcia-core/src/orcia_core/workflows/`, `infra/migrations/`
+* **Actions:**
+  1. Create `packages/orcia-core/src/orcia_core/workflows/schemas_v2.py` containing `ClaimCheckPointer`, `ValueStreamMapSpec`, and `WorkflowDefinitionV2` (100% agnostic of the SDLC domain).
+  2. Create `packages/orcia-core/src/orcia_core/storage/claim_check.py` to persist any deliverable or diff $> 4\text{ KB}$ in **SeaweedFS (S3)** with `SHA-256` digest.
+  3. Create `packages/orcia-core/src/orcia_core/packs/loader.py` (`DeclarativePackLoader` and `PackExporter`) capable of hot-loading `packs/<domain>/` directories and exporting a workspace as a Pack `.zip` archive.
+  4. Create Alembic migration `20261108_0910_declarative_packs_and_workflows_v2.py`.
+* **Mandatory tests:**
+  * `tests/unit/core/test_core_domain_isolation.py`: Verifies via AST/regex analysis that no file in `packages/orcia-core` contains the words `jira`, `confluence`, `git_branch`, `wsjf`, `rovo`, `copilot`, or `safe`.
+
+---
+
+## TASK-03: Create Declarative Packs `packs/sdlc/` and `packs/orcia-docs/` & Remove Legacy Packages
+* **Target:** `packs/sdlc/`, `packs/orcia-docs/`, removal of `packages/orcia-pack-sdlc/` and `packages/orcia-pack-builder/`
+* **Actions:**
+  1. Create the declarative directory `packs/sdlc/` containing:
+     * `pack.yaml` (declaring `required_connectors: ["mcp:atlassian-jira", "mcp:atlassian-confluence", "mcp:git-provider"]`).
+     * `glossary.yaml` (business terms and ontological entities).
      * `agents/` (`orchestrateur-produit.md`, `crl-etude-archi.md`, `agent-us.md`, `crl-socle-generateur.md`).
      * `skills/` (`qualification-besoin.md`, `redaction-prd-wsjf.md`, `decoupe-us-invest.md`, `diagrammes-mermaid.md`).
      * `gates/` (`det-prd-fields.yaml`, `det-de-14-points.yaml`, `det-invest-dor.yaml`, `hunter-prd-challenger.md`, `hunter-archi-contradicteur.md`, `hunter-us-controller.md`).
-     * `workflows/` :
-       * `vsm-portal-core-idea-to-prod.yaml` (la Chaîne de Valeur complète de 11 étapes, 4 phases, 5 points de passage humains, 8 boucles de retour et opportunités `P1`, `P2`, `P3` extraite de `Workflow agentique 2.html`).
-       * `wf-01-qualification-prd.yaml` (3 sous-étapes déterministes DBOS).
-       * `wf-03-etude-architecture.yaml` (4 sous-étapes déterministes DBOS).
-       * `wf-06-decoupe-us.yaml` (5 sous-étapes déterministes DBOS).
-       * `wf-08-dev-external-gate.yaml` (en mode `EXTERNAL_DELEGATED_GATE`).
-  2. Créer le dossier déclaratif `packs/orcia-docs/` (remplaçant `orcia-pack-builder` pour la génération documentaire avec `@Redacteur-Documentation-Orcia`).
-  3. Supprimer définitivement `packages/orcia-pack-sdlc/`, `packages/orcia-pack-builder/` et `packages/orcia-kernel/` et mettre à jour le `pyproject.toml` racine.
-* **Tests obligatoires :**
-  * `tests/unit/packs/test_declarative_packs_loading.py` : Vérifie que `DeclarativePackLoader` charge sans erreur `packs/sdlc/` et `packs/orcia-docs/` et valide 100 % des schémas Pydantic.
+     * `workflows/`:
+       * `vsm-portal-core-idea-to-prod.yaml` (the complete Value Stream of 11 steps, 4 phases, 5 human passage points, 8 return loops, and opportunities `P1`, `P2`, `P3` extracted from `Workflow agentique 2.html`).
+       * `wf-01-qualification-prd.yaml` (3 deterministic DBOS sub-steps).
+       * `wf-03-etude-architecture.yaml` (4 deterministic DBOS sub-steps).
+       * `wf-06-decoupe-us.yaml` (5 deterministic DBOS sub-steps).
+       * `wf-08-dev-external-gate.yaml` (in `EXTERNAL_DELEGATED_GATE` mode).
+  2. Create the declarative directory `packs/orcia-docs/` (replacing `orcia-pack-builder` for documentation generation with `@Redacteur-Documentation-Orcia`).
+  3. Permanently delete `packages/orcia-pack-sdlc/`, `packages/orcia-pack-builder/`, and `packages/orcia-kernel/`, and update the root `pyproject.toml`.
+* **Mandatory tests:**
+  * `tests/unit/packs/test_declarative_packs_loading.py`: Verifies that `DeclarativePackLoader` loads `packs/sdlc/` and `packs/orcia-docs/` without error and validates 100% of Pydantic schemas.
 
 ---
 
-## TASK-04 : Les 4 Runners Déterministes Génériques de Gates & Pipeline Fail-Fast / Auto-Heal (3x)
-* **Cible :** `packages/orcia-core/src/orcia_core/workflows/gates/`
-* **Actions :**
-  1. Implémenter dans `orcia-core` les 4 runners génériques (`markdown_contract_runner`, `json_schema_runner`, `cli_sandbox_runner`, `catalog_invariant_runner`).
-  2. Implémenter `GatePipelineExecutor` respectant l'inviolabilité préalable (ADR-06) : exécution des contrôles déterministes en premier, boucle d'auto-remédiation bornée (`max_self_heal_retries = 3`), puis exécution des contrôles probabilistes (*Hunters*) uniquement si les contrôles déterministes sont à 100 % `NOMINAL`.
-* **Tests obligatoires :** `tests/unit/core/test_generic_gate_runners_and_auto_heal.py`.
+## TASK-04: The 4 Generic Deterministic Gate Runners & Fail-Fast / Auto-Heal (3x) Pipeline
+* **Target:** `packages/orcia-core/src/orcia_core/workflows/gates/`
+* **Actions:**
+  1. Implement the 4 generic runners in `orcia-core` (`markdown_contract_runner`, `json_schema_runner`, `cli_sandbox_runner`, `catalog_invariant_runner`).
+  2. Implement `GatePipelineExecutor` enforcing prior inviolability (ADR-06): execute deterministic checks first, bounded auto-remediation loop (`max_self_heal_retries = 3`), then execute probabilistic checks (*Hunters*) only if deterministic checks are 100% `NOMINAL`.
+* **Mandatory tests:** `tests/unit/core/test_generic_gate_runners_and_auto_heal.py`.
 
 ---
 
-## TASK-05 : Worker DBOS (`run_bounded_workflow_v2`), Mode Sas Externe & Routes FastAPI
-* **Cible :** `apps/worker/src/orcia_worker/workflows/`, `apps/api/src/orcia_api/routers/`
-* **Actions :**
-  1. Implémenter le workflow durable `run_bounded_workflow_v2` utilisant des clés d'idempotence indexées par itération `f"{run_id}:{sub_step.id}:iter-{iteration}"`.
-  2. Gérer les deux modes d'exécution : `NATIVE_ORCIA` et `EXTERNAL_DELEGATED_GATE` (exposition du paquet de contexte MCP + attente de l'événement externe pour déclencher le sas de Gates).
-  3. Exposer les routes REST/SSE dans `apps/api/src/orcia_api/routers/workflows.py` et `packs.py` (incluant le healthcheck des `required_connectors` et l'export d'espace en Pack `.zip`).
-* **Tests obligatoires :** `tests/integration/api/test_dbos_return_loops_and_claim_check.py`.
+## TASK-05: DBOS Worker (`run_bounded_workflow_v2`), External Airlock Mode & FastAPI Routes
+* **Target:** `apps/worker/src/orcia_worker/workflows/`, `apps/api/src/orcia_api/routers/`
+* **Actions:**
+  1. Implement the durable workflow `run_bounded_workflow_v2` using iteration-indexed idempotency keys `f"{run_id}:{sub_step.id}:iter-{iteration}"`.
+  2. Handle both execution modes: `NATIVE_ORCIA` and `EXTERNAL_DELEGATED_GATE` (expose the MCP context bundle + await the external event to trigger the Gates airlock).
+  3. Expose REST/SSE routes in `apps/api/src/orcia_api/routers/workflows.py` and `packs.py` (including `required_connectors` healthcheck and workspace export as Pack `.zip`).
+* **Mandatory tests:** `tests/integration/api/test_dbos_return_loops_and_claim_check.py`.
 
 ---
 
-## TASK-06 : Frontend — Écran `/settings/packs` Simplifié & Hub « Mes Processus » (`ProcessesHubPage`)
-* **Cible :** `apps/web/src/features/settings/packs/`, `apps/web/src/features/processes/`
-* **Actions :**
-  1. Créer `PacksRegistryPage.tsx` (`/settings/packs`) affichant les Packs déclaratifs chargés depuis `packs/`, leurs compteurs d'objets, le statut temps réel de leurs connecteurs requis (`orcia-connectors`) et le bouton `📦 Exporter un espace en Pack`.
-  2. Créer `ProcessesHubPage.tsx` (`/processes`) mettant en avant la **Chaîne de Valeur active (Macro-VSM)** en haut et la grille des **Workflows Exécutables Unitaires** en bas.
+## TASK-06: Frontend — Simplified `/settings/packs` Screen & "My Processes" Hub (`ProcessesHubPage`)
+* **Target:** `apps/web/src/features/settings/packs/`, `apps/web/src/features/processes/`
+* **Actions:**
+  1. Create `PacksRegistryPage.tsx` (`/settings/packs`) displaying declarative Packs loaded from `packs/`, their object counts, real-time status of their required connectors (`orcia-connectors`), and the `📦 Export workspace as Pack` button.
+  2. Create `ProcessesHubPage.tsx` (`/processes`) highlighting the **active Value Stream (Macro-VSM)** at the top and the grid of **Unit Executable Workflows** below.
 
 ---
 
-## TASK-07 : Frontend — Carte Interactive de Chaîne de Valeur (`ValueStreamMapView`)
-* **Cible :** `apps/web/src/features/processes/vsm/`
-* **Actions :**
-  1. Créer `ValueStreamMapView.tsx` restituant fidèlement l'expérience du POC HTML : commutateur `Aujourd'hui | Avec les agents | Comparer`, frise des phases `01..04`, cartes d'étapes, losanges de passage humain, tracé SVG dynamique des boucles de retour en pointillés orange sans collision (`ReturnLoopsSvgOverlay.tsx`), fiche modale à 6 onglets (`StepDetailSheet.tsx`), tiroir des opportunités `P1..P3` et mode `Présenter` au clavier.
+## TASK-07: Frontend — Interactive Value Stream Map (`ValueStreamMapView`)
+* **Target:** `apps/web/src/features/processes/vsm/`
+* **Actions:**
+  1. Create `ValueStreamMapView.tsx` faithfully reproducing the HTML POC experience: `Today | With agents | Compare` toggle, `01..04` phase strip, step cards, human passage diamonds, dynamic collision-free orange dashed SVG return loops (`ReturnLoopsSvgOverlay.tsx`), 6-tab modal sheet (`StepDetailSheet.tsx`), `P1..P3` opportunities drawer, and keyboard-navigable `Present` mode.
 
 ---
 
-## TASK-08 : Frontend — Studio de Workflow 5 Blocs (Control-M), Co-pilote & Portail HITL 4 Actions
-* **Cible :** `apps/web/src/features/processes/studio/`, `apps/web/src/features/processes/execution/`
-* **Actions :**
-  1. Créer `StudioCopilotSidebar.tsx` (chat de conception à gauche + suggestions cliquables `[+]` de `Toolboxes MCP` depuis `orcia-connectors`, et de `Skills` / `Gates` depuis le dossier `packs/<domaine>/`).
-  2. Créer `WorkflowFiveBlocksCanvas.tsx` (les 5 blocs connectés façon Control-M : `1. Triggers & Contrat`, `2. Séquence de Sous-Étapes Déterministes DBOS` avec losanges de jalon et bascule `Natif ORCIA / Sas Externe`, `3. Toolbox MCP`, `4. Skills & Socle`, `5. Pipeline de Gates`).
-  3. Créer `InteractiveRunDrawer.tsx` pour l'exécution interactive, la validation des `WritePreviewCard` et l'arbitrage **Anchor Card** sur Diff S3 avec les 4 actions souveraines (`Accepter`, `Amender le Diff`, `Refuser & Choisir la boucle de retour`, `Suspendre SLA`).
+## TASK-08: Frontend — 5-Block Workflow Studio (Control-M), Copilot & 4-Action HITL Portal
+* **Target:** `apps/web/src/features/processes/studio/`, `apps/web/src/features/processes/execution/`
+* **Actions:**
+  1. Create `StudioCopilotSidebar.tsx` (left design chat + clickable `[+]` suggestions for `Toolboxes MCP` from `orcia-connectors`, and `Skills` / `Gates` from `packs/<domain>/`).
+  2. Create `WorkflowFiveBlocksCanvas.tsx` (the 5 connected Control-M-style blocks: `1. Triggers & Contract`, `2. Deterministic DBOS Sub-Step Sequence` with milestone diamonds and `Native ORCIA / External Airlock` toggle, `3. Toolbox MCP`, `4. Skills & Base`, `5. Gates Pipeline`).
+  3. Create `InteractiveRunDrawer.tsx` for interactive execution, `WritePreviewCard` validation, and **Anchor Card** arbitration on S3 Diff with the 4 sovereign actions (`Accept`, `Amend Diff`, `Reject & Pick Return Loop`, `Suspend SLA`).

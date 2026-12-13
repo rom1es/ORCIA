@@ -1,112 +1,112 @@
-# 2026-11-15 — Correction du Blocage « Chargement de la session... » sur le Port 3100 & Routage Login / Day-0
+# 2026-11-15 — Fix for "Chargement de la session..." Hang on Port 3100 & Login / Day-0 Routing <!-- markdown-english-ignore -->
 
-- **Date** : 2026-11-15
-- **Story / Clé Sprint** : `2026-11-15-correction-blocage-chargement-session-port-3100` (`Ajustement Transverse` — `main` post-`ec88587`)
-- **Capacité(s)** : `CAP-001` (existant dans `docs/product/capabilities.yaml`, complété par `CAP-058` / `CAP-004`) — classification : `hygiène | ux`
-- **Auteur / Contexte** : Résolution du blocage en page blanche « Chargement de la session... » observé au démarrage navigateur sur `http://localhost:3100` (session normale ou Incognito) suite à l'introduction de `isHydrating: true` sans déclencheur applicatif, accompagnée de la suppression de l'enveloppement `FourZoneDirectionCShell` sur `/login`, de la suppression du `baseUrl` cross-origin codé en dur dans `login.tsx` et de la garde single-flight anti-React StrictMode sur `POST /api/v1/auth/refresh` (`FR-21`, `FR-28`, `FR-32`).
-- **Commits associés** : `en cours`
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte & Problématique
-- **Symptôme observé** : L'ouverture d'`http://localhost:3100` en navigateur réel reste bloquée indéfiniment sur un écran blanc affichant `Chargement de la session...`.
-- **Causes racines identifiées** :
-  1. **Absence totale d'appel à `hydrateSession()`** : dans `apps/web/src/stores/authSessionStore.ts`, `getInitialSessionState()` initialise `isHydrating: true` dès que `isVitest` est faux (navigateur réel). Or aucune composante (`ShellContainer.tsx`, `useShellContainerState.ts`, `__root.tsx`, `main.tsx`) n'appelle `hydrateSession()`. `ShellContainer.tsx` rend donc en permanence `<div data-testid="auth-hydrating-loader">Chargement de la session...</div>`.
-  2. **Risque de double appel concurrent sous React 19 `<StrictMode>`** : sans déduplication single-flight dans `hydrateSession()`, un montage double en développement déclencherait deux requêtes simultanées vers `POST /api/v1/auth/refresh`, provoquant la rotation + révocation du jeton de rafraîchissement (`HTTP 401 ERR_AUTH_TOKEN_REVOKED`). De plus, sans timeout de sécurité, un backend indisponible bloquerait l'écran indéfiniment.
-  3. **Divergence `baseUrl` cross-origin vs proxy Vite** : `apps/web/src/routes/login.tsx` utilise `baseUrl = "http://localhost:8000"` alors que `authSessionStore.ts` et `platformSetupStore.tsx` passent par `baseUrl = ""` (proxy Vite `/api` vers `127.0.0.1:8000`), créant un risque de désalignement du cookie `HttpOnly` `orcia_refresh_token` (`SameSite=Lax`).
-  4. **Enveloppement et fallback incohérents dans `ShellContainer.tsx` / `__root.tsx`** :
-     - Lorsque `!isAuthenticated && !isAdminModalOpen && pathname !== "/login"`, `ShellContainer.tsx` affichait une carte intermédiaire dont le bouton se contentait de faire `history.pushState` vers `/login` en ignorant les identifiants.
-     - Sur `/login`, `ShellContainer.tsx` laissait rendre l'ensemble du `FourZoneDirectionCShell` (rail de navigation, 8 menus et barre d'en-tête) autour de l'écran de connexion.
-     - Pendant l'amorçage asynchrone (`platformSetupStore`), la vérification initiale `getAccostageStatus()` doit être attendue avant de conclure entre l'écran de connexion et la modale d'admin Jour 0, puis la validation du First-Admin Jour 0 doit authentifier directement la session sans double connexion.
-
-### 1.2 Exploration, Analyse d'Impact GitNexus, Factorisation & Dette Technique
-- **Analyse d'Impact GitNexus (`gitnexus_query`, `gitnexus_context`, `gitnexus_impact`)** :
-  - `hydrateSession` (`apps/web/src/stores/authSessionStore.ts:L188-L226`) : **0 appelant (`impactedCount: 0`)** dans tout le dépôt — confirmant l'absence complète de déclenchement au montage.
-  - `useAuthSessionStore` (`apps/web/src/stores/authSessionStore.ts`) : **`impactedCount: 15`, `risk: CRITICAL`** (`direct: 6`, `3` processus impactés dont `InnerShellContainer`, `SettingsHubView`, `SettingsIamOrganizationSection`, `5` modules : `Components`, `Workspaces`, `Primitives`, `Iam`, `Routes`).
-  - `ShellContainer` (`apps/web/src/components/ShellContainer.tsx:L336-L348`) : appelé directement par `RootLayoutComponent` dans `apps/web/src/routes/__root.tsx`, délègue à `PlatformSetupProvider` et `InnerShellContainer`.
-- **Opportunités de factorisation & Contrôle de volumétrie** :
-  - Extraire un helper partagé `resolveWebApiBaseUrl()` dans `apps/web/src/stores/authSessionStore.ts` (réutilisé par `login.tsx` et `authSessionStore.ts`) pour unifier `import.meta.env?.VITE_ORCIA_API_BASE_URL ?? ""` via le proxy Vite `/api`.
-  - Conserver strictement `< 360` lignes sur `ShellContainer.tsx` (actuellement `348` lignes) et tous les fichiers modifiés, en s'appuyant si besoin sur `ShellContainerModals.tsx` / `useShellContainerState.ts`.
-  - Aucun nouveau ticket de dette requis ; l'action reste ciblée et hygiénique sur la pile Frontend d'amorçage.
+- **Date**: 2026-11-15
+- **Story / Sprint Key**: `2026-11-15-correction-blocage-chargement-session-port-3100` (`Cross-Cutting Adjustment` — `main` post-`ec88587`)
+- **Capability(ies)**: `CAP-001` (existing in `docs/product/capabilities.yaml`, complemented by `CAP-058` / `CAP-004`) — classification: `hygiene | ux`
+- **Author / Context**: Resolution of the blank-page hang displaying `"Chargement de la session..."` observed on browser startup at `http://localhost:3100` (normal or Incognito session) following the introduction of `isHydrating: true` without an application trigger, paired with removing the `FourZoneDirectionCShell` wrapper on `/login`, removing the hardcoded cross-origin `baseUrl` in `login.tsx`, and adding a single-flight React StrictMode guard on `POST /api/v1/auth/refresh` (`FR-21`, `FR-28`, `FR-32`). <!-- markdown-english-ignore -->
+- **Associated Commits**: `in progress`
 
 ---
 
-## 2. Plan d'Implémentation
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 2.1 Schéma de Données & Migrations Alembic (`infra/migrations/versions/...`)
-- Aucune évolution de schéma requise (les migrations `20261114_1802` et `20261114_1706` restent inchangées).
+### 1.1 Context & Problem Statement
+- **Observed symptom**: Opening `http://localhost:3100` in a real browser hangs indefinitely on a white screen displaying `"Chargement de la session..."`. <!-- markdown-english-ignore -->
+- **Identified root causes**:
+  1. **Complete absence of calls to `hydrateSession()`**: in `apps/web/src/stores/authSessionStore.ts`, `getInitialSessionState()` initializes `isHydrating: true` whenever `isVitest` is false (real browser). Yet no component (`ShellContainer.tsx`, `useShellContainerState.ts`, `__root.tsx`, `main.tsx`) calls `hydrateSession()`. `ShellContainer.tsx` therefore permanently renders `<div data-testid="auth-hydrating-loader">Chargement de la session...</div>`.
+  2. **Risk of concurrent double call under React 19 `<StrictMode>`**: without single-flight deduplication in `hydrateSession()`, a double mount in development would trigger two simultaneous requests to `POST /api/v1/auth/refresh`, causing token rotation + revocation (`HTTP 401 ERR_AUTH_TOKEN_REVOKED`). Additionally, without a safety timeout, an unavailable backend would block the screen indefinitely.
+  3. **Cross-origin `baseUrl` vs Vite proxy divergence**: `apps/web/src/routes/login.tsx` uses `baseUrl = "http://localhost:8000"` while `authSessionStore.ts` and `platformSetupStore.tsx` go through `baseUrl = ""` (Vite `/api` proxy to `127.0.0.1:8000`), creating a misalignment risk for the `HttpOnly` `orcia_refresh_token` cookie (`SameSite=Lax`).
+  4. **Inconsistent wrapping and fallback in `ShellContainer.tsx` / `__root.tsx`**:
+     - When `!isAuthenticated && !isAdminModalOpen && pathname !== "/login"`, `ShellContainer.tsx` rendered an intermediate card whose button merely performed `history.pushState` to `/login` while ignoring credentials.
+     - On `/login`, `ShellContainer.tsx` rendered the entire `FourZoneDirectionCShell` (navigation rail, 8 menus, and header bar) around the login screen.
+     - During asynchronous bootstrapping (`platformSetupStore`), the initial `getAccostageStatus()` check must complete before deciding between the login screen and the Day-0 admin modal, and Day-0 First-Admin submission must directly authenticate the session without requiring a second login.
 
-### 2.2 Noyau Métier Hexagonal, Orchestration & Workers (`packages/orcia-core/`, `apps/worker/`)
-- Aucune modification backend/core nécessaire : `POST /api/v1/auth/refresh`, `POST /api/v1/auth/login/local`, `GET /api/v1/auth/me` et `POST /api/v1/bootstrap/first-admin` émettent déjà les jetons JWT et le cookie `orcia_refresh_token`.
-
-### 2.3 Couche Backend API, Sécurité & Contrats (`apps/api/`, `packages/api-client/`)
-- Aucune modification d'API ou de schéma OpenAPI ; conservation du client `@orcia/api-client` avec `credentials: "include"` sur `baseUrl: ""` (same-origin via proxy Vite `/api`).
-
-### 2.4 Interface Utilisateur & Expérience (`apps/web/`)
-- **`apps/web/src/stores/authSessionStore.ts`** :
-  - Export de `resolveWebApiBaseUrl()` renvoyant `""` par défaut (`import.meta.env?.VITE_ORCIA_API_BASE_URL ?? ""`).
-  - Ajout d'un verrou single-flight `activeHydrationPromise` dans `hydrateSession(options?: { force?: boolean })` pour absorber les doubles montages `React.StrictMode` et éviter toute course critique sur la rotation de jeton.
-  - Ajout d'un timeout de sécurité de `5000 ms` garantissant le passage systématique de `isHydrating` à `false` dans `finally` / `catch`.
-- **`apps/web/src/components/platformSetupStore.tsx`** :
-  - Exposition d'un indicateur `isInitialLoading` (actif durant l'interrogation initiale asynchrone de `getAccostageStatus()` hors Vitest synchrone) afin d'éviter d'afficher brièvement `/login` à la place de la modale First-Admin Jour 0.
-  - Authentification immédiate de `useAuthSessionStore` à l'issue d'un `POST /api/v1/bootstrap/first-admin` réussi si l'API renvoie un `access_token` (ou via `hydrateSession({ force: true })`).
-- **`apps/web/src/routes/login.tsx`** :
-  - Remplacement du fallback `"http://localhost:8000"` par `resolveWebApiBaseUrl()`.
-  - Export réutilisable du composant de connexion autonome pour montage direct sans coquille 4-zones.
-- **`apps/web/src/components/ShellContainer.tsx`** (maintien `< 360` lignes) :
-  - Appel automatique de `hydrateSession()` au montage lorsque `isHydrating` est vrai (`useEffect`).
-  - Maintien du rendu autonome pour `/showcase`.
-  - Attente propre sur `auth-hydrating-loader` tant que `isHydrating` ou l'état initial d'accostage non-authentifié est en cours.
-  - Priorité au parcours First-Admin Jour 0 lorsque `!adminConfigured` (`isAdminModalOpen`).
-  - Pour tout utilisateur non authentifié (hors Jour 0), rendu direct et autonome de `<LoginRouteComponent />` sans `FourZoneDirectionCShell` (suppression de l'écran intermédiaire muet) et synchronisation d'URL vers `/login` ; si authentifié sur `/login`, redirection propre vers `/`.
-
-### 2.5 Analyse d'Impact sur la Pyramide des Tests (`AD-17` + 5 Garde-Fous)
-- **Couche 1b (`Vitest` `@orcia/web` sans court-circuit `isJsdom`)** :
-  - Extension de `apps/web/src/__tests__/auth-logout-incognito-and-temp-password.test.tsx` avec simulation explicite d'un démarrage navigateur réel (`isHydrating: true`, `UNAUTHENTICATED_SESSION_STATE`) :
-    1. Démarrage Incognito (`refresh` ➔ `401`, `adminConfigured: true`) : présence initiale du loader, appel automatique de `/api/v1/auth/refresh`, disparition du loader, absence totale du shell 4 zones / `Romain`, soumission réelle du formulaire de connexion vers `/api/v1/auth/login/local` (same-origin) ouvrant le Cockpit.
-    2. Rechargement authentifié sous `<React.StrictMode>` (`refresh` ➔ `200`) : un seul appel `POST /api/v1/auth/refresh` (single-flight vérifié), sortie du loader et restauration de session.
-    3. Déconnexion (`🚪 Se déconnecter`) : retour immédiat à l'écran de connexion autonome sans barre latérale ni en-tête 4 zones.
-  - Non-régression complète sur les 26 tests de `i18n-and-shell.test.tsx` et l'ensemble de `@orcia/ui`, `@orcia/api-client`, `@orcia/web` + audit anti-patterns Python (`test_codebase_architectural_anti_patterns_audit.py`).
+### 1.2 Exploration, GitNexus Impact Analysis, Factoring & Technical Debt
+- **GitNexus Impact Analysis (`gitnexus_query`, `gitnexus_context`, `gitnexus_impact`)**:
+  - `hydrateSession` (`apps/web/src/stores/authSessionStore.ts:L188-L226`): **0 callers (`impactedCount: 0`)** across the entire repository — confirming the complete lack of a mount trigger.
+  - `useAuthSessionStore` (`apps/web/src/stores/authSessionStore.ts`): **`impactedCount: 15`, `risk: CRITICAL`** (`direct: 6`, `3` impacted processes including `InnerShellContainer`, `SettingsHubView`, `SettingsIamOrganizationSection`, `5` modules: `Components`, `Workspaces`, `Primitives`, `Iam`, `Routes`).
+  - `ShellContainer` (`apps/web/src/components/ShellContainer.tsx:L336-L348`): called directly by `RootLayoutComponent` in `apps/web/src/routes/__root.tsx`, delegates to `PlatformSetupProvider` and `InnerShellContainer`.
+- **Factoring Opportunities & File Size Control**:
+  - Extract a shared `resolveWebApiBaseUrl()` helper in `apps/web/src/stores/authSessionStore.ts` (reused by `login.tsx` and `authSessionStore.ts`) to unify `import.meta.env?.VITE_ORCIA_API_BASE_URL ?? ""` through the Vite `/api` proxy.
+  - Strictly stay `< 360` lines on `ShellContainer.tsx` (currently `348` lines) and all modified files, relying on `ShellContainerModals.tsx` / `useShellContainerState.ts` if needed.
+  - No new debt ticket required; the action remains targeted and hygienic on the frontend bootstrap stack.
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 2. Implementation Plan
 
-### 3.1 Fichiers Développés & Modifiés
-| Fichier | Nature | Description synthétique | Lignes |
+### 2.1 Data Schema & Alembic Migrations (`infra/migrations/versions/...`)
+- No schema evolution required (migrations `20261114_1802` and `20261114_1706` remain unchanged).
+
+### 2.2 Hexagonal Core Domain, Orchestration & Workers (`packages/orcia-core/`, `apps/worker/`)
+- No backend/core changes needed: `POST /api/v1/auth/refresh`, `POST /api/v1/auth/login/local`, `GET /api/v1/auth/me`, and `POST /api/v1/bootstrap/first-admin` already issue JWT tokens and the `orcia_refresh_token` cookie.
+
+### 2.3 Backend API Layer, Security & Contracts (`apps/api/`, `packages/api-client/`)
+- No API or OpenAPI schema changes; keep `@orcia/api-client` with `credentials: "include"` on `baseUrl: ""` (same-origin via Vite `/api` proxy).
+
+### 2.4 User Interface & Experience (`apps/web/`)
+- **`apps/web/src/stores/authSessionStore.ts`**:
+  - Export `resolveWebApiBaseUrl()` returning `""` by default (`import.meta.env?.VITE_ORCIA_API_BASE_URL ?? ""`).
+  - Add a single-flight lock `activeHydrationPromise` in `hydrateSession(options?: { force?: boolean })` to absorb `React.StrictMode` double mounts and prevent race conditions on token rotation.
+  - Add a `5000 ms` safety timeout guaranteeing `isHydrating` systematically transitions to `false` in `finally` / `catch`.
+- **`apps/web/src/components/platformSetupStore.tsx`**:
+  - Expose an `isInitialLoading` flag (active during the initial asynchronous `getAccostageStatus()` query outside synchronous Vitest) to avoid briefly flashing `/login` instead of the Day-0 First-Admin modal.
+  - Immediately authenticate `useAuthSessionStore` upon a successful `POST /api/v1/bootstrap/first-admin` if the API returns an `access_token` (or via `hydrateSession({ force: true })`).
+- **`apps/web/src/routes/login.tsx`**:
+  - Replace the `"http://localhost:8000"` fallback with `resolveWebApiBaseUrl()`.
+  - Export a reusable standalone login component for direct mounting without the 4-zone shell.
+- **`apps/web/src/components/ShellContainer.tsx`** (kept `< 360` lines):
+  - Automatically call `hydrateSession()` on mount when `isHydrating` is true (`useEffect`).
+  - Keep standalone rendering for `/showcase`.
+  - Wait cleanly on `auth-hydrating-loader` while `isHydrating` or the initial unauthenticated accostage state is in flight.
+  - Prioritize the Day-0 First-Admin flow when `!adminConfigured` (`isAdminModalOpen`).
+  - For any unauthenticated user (outside Day 0), render `<LoginRouteComponent />` directly and standalone without `FourZoneDirectionCShell` (removing the silent intermediate screen) and sync URL to `/login`; if authenticated on `/login`, redirect cleanly to `/`.
+
+### 2.5 Test Pyramid Impact Analysis (`AD-17` + 5 Guardrails)
+- **Layer 1b (`Vitest` `@orcia/web` without `isJsdom` bypass)**:
+  - Extend `apps/web/src/__tests__/auth-logout-incognito-and-temp-password.test.tsx` with explicit simulation of a real browser boot (`isHydrating: true`, `UNAUTHENTICATED_SESSION_STATE`):
+    1. Incognito boot (`refresh` ➔ `401`, `adminConfigured: true`): initial presence of loader, automatic call to `/api/v1/auth/refresh`, disappearance of loader, total absence of 4-zone shell / `Romain`, real login form submission to `/api/v1/auth/login/local` (same-origin) opening the Cockpit.
+    2. Authenticated reload under `<React.StrictMode>` (`refresh` ➔ `200`): single call to `POST /api/v1/auth/refresh` (single-flight verified), exit from loader, and session restoration.
+    3. Logout (`Log out`): immediate return to the standalone login screen without sidebar or 4-zone header.
+  - Full regression check on all 26 tests in `i18n-and-shell.test.tsx` and the rest of `@orcia/ui`, `@orcia/api-client`, `@orcia/web` + Python anti-patterns audit (`test_codebase_architectural_anti_patterns_audit.py`).
+
+---
+
+## 3. Summary of Changes & Results (Post-Implementation)
+
+### 3.1 Created & Modified Files
+| File | Type | Summary Description | Lines |
 | :--- | :--- | :--- | :---: |
-| `apps/web/src/stores/authSessionStore.ts` | Modification | Export de `resolveWebApiBaseUrl()`, verrou single-flight `activeHydrationPromise` anti-React `StrictMode`, timeout 5s et garantie `isHydrating = false` dans `finally`. | 285 |
-| `apps/web/src/components/LoginScreenView.tsx` | Création | Vue de connexion autonome réutilisable décorrélée du routage racine (`onAuthenticated`, requêtes same-origin `/api` via Vite proxy). | 133 |
-| `apps/web/src/routes/login.tsx` | Modification | Ré-export propre de `LoginRouteComponent` / `LoginScreenView` sans dépendance circulaire. | 17 |
-| `apps/web/src/components/ShellAuthFallbackView.tsx` | Création | Composants dédiés `ShellHydratingLoaderView` (`auth-hydrating-loader`) et rendu d'écran de connexion autonome. | 26 |
-| `apps/web/src/components/ShellContainer.tsx` | Modification | Déclenchement automatique de `hydrateSession()` au montage si `isHydrating`, bypass `/showcase`, priorité Jour 0, rendu autonome sans coquille 4-zones pour non-authentifiés & `/login`, redirection `/` après authentification. | 343 |
-| `apps/web/src/components/platformSetupStore.tsx` | Modification | Exposition de `isInitialLoading` (timeout 5s) coordonnée avec `ShellContainer`, et authentification automatique du First-Admin Jour 0 après `POST /api/v1/bootstrap/first-admin`. | 1282 (legacy) |
-| `apps/web/src/__tests__/vitest.setup.ts` | Modification | Helper `setVitestMockRefreshFails` permettant de simuler une absence de session ou un 401 sur `/api/v1/auth/refresh`. | 1530 |
-| `apps/web/src/__tests__/auth-logout-incognito-and-temp-password.test.tsx` | Modification | 3 tests de régression simulant le démarrage navigateur réel (`isHydrating: true`), `React.StrictMode` single-flight et déconnexion vers écran login autonome. | 237 |
-| `docs/product/capabilities.yaml` | Modification | Rattachement du rapport à `CAP-001` (`origin_ref`). | — |
-| `docs/implementation-artifacts/tech-lead-reports/README.md` | Modification | Indexation du présent rapport Tech Lead. | — |
+| `apps/web/src/stores/authSessionStore.ts` | Modified | Export of `resolveWebApiBaseUrl()`, single-flight `activeHydrationPromise` lock against React `StrictMode`, 5s timeout, and `isHydrating = false` guarantee in `finally`. | 285 |
+| `apps/web/src/components/LoginScreenView.tsx` | Created | Reusable standalone login view decoupled from root routing (`onAuthenticated`, same-origin `/api` requests via Vite proxy). | 133 |
+| `apps/web/src/routes/login.tsx` | Modified | Clean re-export of `LoginRouteComponent` / `LoginScreenView` with no circular dependency. | 17 |
+| `apps/web/src/components/ShellAuthFallbackView.tsx` | Created | Dedicated `ShellHydratingLoaderView` (`auth-hydrating-loader`) components and standalone login screen rendering. | 26 |
+| `apps/web/src/components/ShellContainer.tsx` | Modified | Automatic trigger of `hydrateSession()` on mount if `isHydrating`, `/showcase` bypass, Day-0 priority, standalone rendering without 4-zone shell for unauthenticated & `/login`, redirect `/` after authentication. | 343 |
+| `apps/web/src/components/platformSetupStore.tsx` | Modified | Exposure of `isInitialLoading` (5s timeout) coordinated with `ShellContainer`, and automatic authentication of Day-0 First-Admin after `POST /api/v1/bootstrap/first-admin`. | 1282 (legacy) |
+| `apps/web/src/__tests__/vitest.setup.ts` | Modified | `setVitestMockRefreshFails` helper allowing simulation of a missing session or 401 on `/api/v1/auth/refresh`. | 1530 |
+| `apps/web/src/__tests__/auth-logout-incognito-and-temp-password.test.tsx` | Modified | 3 regression tests simulating real browser startup (`isHydrating: true`), `React.StrictMode` single-flight, and logout to standalone login screen. | 237 |
+| `docs/product/capabilities.yaml` | Modified | Linked report to `CAP-001` (`origin_ref`). | — |
+| `docs/implementation-artifacts/tech-lead-reports/README.md` | Modified | Indexed this Tech Lead report. | — |
 
-### 3.2 Résultats Chiffrés, Métriques & Qualité
-- **Tests Vitest `@orcia/web`** : `16 passed (16 files)` | **`84 passed (84 tests)`**, dont :
-  - `auth-logout-incognito-and-temp-password.test.tsx` : **6/6 passed** (démarrage navigateur réel depuis `isHydrating: true`, `StrictMode` single-flight unique, login same-origin, déconnexion sans coquille 4-zones)
-  - `i18n-and-shell.test.tsx` : **26/26 passed**
-  - `orcia-showcase-site.test.tsx` : **2/2 passed**
-  - `zero-dead-buttons-and-silent-catches-audit.test.tsx` : **7/7 passed**
-- **Monorepo Turborepo (`pnpm turbo run lint typecheck test`)** : **9/9 tasks successful**.
-- **Qualité & Contrôles Architecture Python** :
-  - `.venv/bin/pytest tests/unit/test_codebase_architectural_anti_patterns_audit.py -q` : **4/4 passed**.
-  - `.venv/bin/ruff check . && .venv/bin/ruff format --check .` : **All checks passed** (`766` fichiers formatés).
-  - `.venv/bin/lint-imports` : **5/5 contrats tenus, 0 brisé**.
-  - `pnpm site:sync && pnpm site:check` : Manifest synchronisé et validé.
-- **Volumétrie** : tous les fichiers applicatifs créés ou refactorisés (`authSessionStore.ts` 285 l., `LoginScreenView.tsx` 133 l., `login.tsx` 17 l., `ShellAuthFallbackView.tsx` 26 l., `ShellContainer.tsx` 343 l.) respectent strictement `< 360` lignes (le découpage progressif du store legacy `platformSetupStore.tsx` reste un sujet d'hygiène ultérieur).
+### 3.2 Metrics, Test Results & Quality
+- **Vitest `@orcia/web` Tests**: `16 passed (16 files)` | **`84 passed (84 tests)`**, including:
+  - `auth-logout-incognito-and-temp-password.test.tsx`: **6/6 passed** (real browser boot from `isHydrating: true`, single `StrictMode` single-flight call, same-origin login, logout without 4-zone shell)
+  - `i18n-and-shell.test.tsx`: **26/26 passed**
+  - `orcia-showcase-site.test.tsx`: **2/2 passed**
+  - `zero-dead-buttons-and-silent-catches-audit.test.tsx`: **7/7 passed**
+- **Turborepo Monorepo (`pnpm turbo run lint typecheck test`)**: **9/9 tasks successful**.
+- **Python Quality & Architecture Checks**:
+  - `.venv/bin/pytest tests/unit/test_codebase_architectural_anti_patterns_audit.py -q`: **4/4 passed**.
+  - `.venv/bin/ruff check . && .venv/bin/ruff format --check .`: **All checks passed** (`766` formatted files).
+  - `.venv/bin/lint-imports`: **5/5 contracts kept, 0 broken**.
+  - `pnpm site:sync && pnpm site:check`: Manifest synchronized and validated.
+- **File Sizes**: all created or refactored application files (`authSessionStore.ts` 285 l., `LoginScreenView.tsx` 133 l., `login.tsx` 17 l., `ShellAuthFallbackView.tsx` 26 l., `ShellContainer.tsx` 343 l.) strictly respect `< 360` lines (progressive splitting of legacy store `platformSetupStore.tsx` remains a future hygiene item).
 
-### 3.3 Validation & Procédure de Test sur Toute la Pyramide (`AD-17` + 5 Garde-Fous)
-- **Couche 1b — Vitest sans court-circuit `isJsdom` (`auth-logout-incognito-and-temp-password.test.tsx`)** :
-  - Simulation d'un chargement navigateur non-Vitest (`isHydrating: true`, `UNAUTHENTICATED_SESSION_STATE`) : vérification du rendu initial du loader `Chargement de la session...`, de l'appel automatique à `POST /api/v1/auth/refresh`, de la disparition du loader après échec `401`, de l'absence du rail 4 zones / identité codée en dur, puis de la connexion via `/api/v1/auth/login/local` déverrouillant le Cockpit.
-  - Simulation d'un rechargement sous `<React.StrictMode>` avec cookie valide (`200`) : vérification qu'un seul appel `POST /api/v1/auth/refresh` est émis (`activeHydrationPromise`) et que la session utilisateur est restaurée.
-  - Simulation d'un clic sur `🚪 Se déconnecter` : appel `POST /api/v1/auth/logout` et retour immédiat à l'écran autonome de connexion.
-- **Audit anti-patterns & catalogue** :
-  - Zéro `http://localhost:8000` codé en dur côté front (`resolveWebApiBaseUrl()` pointe vers `""` + proxy Vite `/api`).
-  - Synchronisation `pnpm site:sync && pnpm site:check` validée après mise à jour des rapports et capacités.
+### 3.3 Validation & Test Procedure Across the Full Pyramid (`AD-17` + 5 Guardrails)
+- **Layer 1b — Vitest without `isJsdom` bypass (`auth-logout-incognito-and-temp-password.test.tsx`)**:
+  - Simulation of a non-Vitest browser load (`isHydrating: true`, `UNAUTHENTICATED_SESSION_STATE`): verification of initial rendering of the `"Chargement de la session..."` loader, automatic call to `POST /api/v1/auth/refresh`, loader disappearance after `401` failure, absence of 4-zone rail / hardcoded identity, then login via `/api/v1/auth/login/local` unlocking the Cockpit. <!-- markdown-english-ignore -->
+  - Simulation of a reload under `<React.StrictMode>` with valid cookie (`200`): verification that a single `POST /api/v1/auth/refresh` call is issued (`activeHydrationPromise`) and that the user session is restored.
+  - Simulation of clicking `Log out`: `POST /api/v1/auth/logout` call and immediate return to the standalone login screen.
+- **Anti-patterns & catalog audit**:
+  - Zero hardcoded `http://localhost:8000` on the frontend (`resolveWebApiBaseUrl()` points to `""` + Vite `/api` proxy).
+  - `pnpm site:sync && pnpm site:check` synchronization validated after updating reports and capabilities.

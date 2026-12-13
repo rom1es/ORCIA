@@ -1,60 +1,60 @@
-# 2026-11-08 — CAP-ACT-1..4 : contrôle CI du registre, PRD v2, réconciliation Epic 6, Epic 13
+# 2026-11-08 — CAP-ACT-1..4: Registry CI Check, PRD v2, Epic 6 Reconciliation, Epic 13
 
-- **Date** : 2026-11-08
-- **Story / Clé Sprint** : `2026-11-08-cap-act-1-a-4-gouvernance-registre-capacites` (`Ajustement Transverse`)
-- **Capacité(s)** : `none (hygiène/doc)` — outillage de gouvernance ; classification `doc`
-- **Auteur / Contexte** : suite du rapport `2026-11-08-registre-capacites-fonctionnelles`. Consigne ajoutée à `AGENTS.md` §5 (GEMINI.md). Exécution de CAP-ACT-1 (contrôle de couverture route/routeur), CAP-ACT-2 (PRD v2, FR-31..36), CAP-ACT-3 (Epic 6 vs journal d'activité), CAP-ACT-4 (Epic 13 + champ `capability`).
-- **Commits associés** : à renseigner.
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte & Problématique
-- Sans contrôle automatique, le registre redeviendra obsolète. Il faut échouer en CI si une route SPA ou un routeur FastAPI n'a pas de capacité.
-- `infra/scripts/sync_site_catalog.py` fait déjà **836 lignes** → interdit d'y ajouter la logique : nouveau module `infra/scripts/capabilities_registry.py`, simple appel depuis `main()`.
-- Le PRD (30 FR) ne couvre pas les Epics 8–12 ; `epics.md` a une `FR Coverage Map` à étendre.
-- Epic 6 : vérifier dans le code ce qui existe réellement (`audit_ledger`, `/activity`, `/finops`) avant de rebaser les stories.
-
-### 1.2 Exploration, Impact GitNexus, Factorisation & Dette
-- **GitNexus** : scripts `infra/` hors graphe applicatif ; aucun symbole `orcia_core`/`orcia_api`/`apps/web` modifié → impact applicatif nul.
-- **Factorisation** : réutilisation de `parse_active_routes` (via import du module de synchronisation) ; le nouveau module ne duplique pas le parsing de routes.
-- **Volumétrie** : nouveau module < 200 lignes ; tests dans `tests/unit/test_capabilities_registry.py`.
-- **Dette** : le manifeste `/showcase` n'expose pas encore les capacités (le type `OrciaShowcaseManifestData` vit dans `@orcia/ui`) → ticket `CAP-ACT-5`.
+- **Date**: 2026-11-08
+- **Story / Sprint Key**: `2026-11-08-cap-act-1-a-4-gouvernance-registre-capacites` (`Cross-Cutting Adjustment`)
+- **Capabilities**: `none (hygiene/doc)` — governance tooling; classification `doc`
+- **Author / Context**: follow-up to report `2026-11-08-registre-capacites-fonctionnelles`. Instruction added to `AGENTS.md` §5 (`GEMINI.md`). Execution of CAP-ACT-1 (route/router coverage check), CAP-ACT-2 (PRD v2, FR-31..36), CAP-ACT-3 (Epic 6 vs activity log), CAP-ACT-4 (Epic 13 + `capability` field).
+- **Associated Commits**: to be filled in.
 
 ---
 
-## 2. Plan d'Implémentation
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 2.1 Alembic — non applicable.
-### 2.2 Noyau hexagonal & workers — non applicable.
-### 2.3 Outillage / contrats
-- `infra/scripts/capabilities_registry.py` : `load_registry`, `validate_registry` (ids uniques, champs obligatoires, statuts, FR proposés déclarés), `discover_surfaces` (routes SPA, fichiers routeurs contenant `APIRouter(`), `check_coverage` (surface référencée par une capacité ou listée dans `coverage_exemptions` avec raison).
-- Appel dans `sync_site_catalog.py --check` (échec = exit 1) ; TDD : tests rouges d'abord.
-- `docs/product/capabilities.yaml` : ajout du bloc `coverage_exemptions`.
-- Documentation : PRD v2 (§4.10 FR-31..36 + glossaire), `epics.md` (FR Coverage Map, Epic 13, Epic 6 rebasé), `sprint-status.yaml` (epic-13, statuts `CAP-ACT-*`), gabarit de rapport (`Capacité(s)`).
-### 2.4 Interface SPA — non applicable.
+### 1.1 Context & Problem Statement
+- Without automated verification, the registry will drift into staleness again. CI must fail if a SPA route or FastAPI router has no registered capability.
+- `infra/scripts/sync_site_catalog.py` is already **836 lines** long → forbidden to add logic there: new module `infra/scripts/capabilities_registry.py`, single call from `main()`.
+- The PRD (30 FRs) does not cover Epics 8–12; `epics.md` has an `FR Coverage Map` that needs extending.
+- Epic 6: verify in the codebase what actually exists (`audit_ledger`, `/activity`, `/finops`) before rebasing stories.
+
+### 1.2 Exploration, GitNexus Impact, Refactoring & Debt
+- **GitNexus**: `infra/` scripts are outside the application graph; no `orcia_core`/`orcia_api`/`apps/web` symbols modified → zero application impact.
+- **Refactoring**: reuse of `parse_active_routes` (via import from the sync module); the new module does not duplicate route parsing.
+- **File size**: new module < 200 lines; tests in `tests/unit/test_capabilities_registry.py`.
+- **Debt**: the `/showcase` manifest does not yet expose capabilities (the `OrciaShowcaseManifestData` type lives in `@orcia/ui`) → ticket `CAP-ACT-5`.
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 2. Implementation Plan
 
-### 3.1 Fichiers
-| Fichier | Nature | Description |
+### 2.1 Alembic — not applicable.
+### 2.2 Hexagonal core & workers — not applicable.
+### 2.3 Tooling / contracts
+- `infra/scripts/capabilities_registry.py`: `load_registry`, `validate_registry` (unique IDs, required fields, statuses, declared proposed FRs), `discover_surfaces` (SPA routes, router files containing `APIRouter(`), `check_coverage` (surface referenced by a capability or listed in `coverage_exemptions` with reason).
+- Called in `sync_site_catalog.py --check` (failure = exit 1); TDD: failing tests first.
+- `docs/product/capabilities.yaml`: addition of `coverage_exemptions` block.
+- Documentation: PRD v2 (§4.10 FR-31..36 + glossary), `epics.md` (FR Coverage Map, Epic 13, rebased Epic 6), `sprint-status.yaml` (epic-13, `CAP-ACT-*` statuses), report template (`Capacité(s)`).
+### 2.4 SPA Interface — not applicable.
+
+---
+
+## 3. Summary of Changes & Results (Post-Implementation)
+
+### 3.1 Files
+| File | Nature | Description |
 | :--- | :--- | :--- |
-| `AGENTS.md` (= `GEMINI.md`) | Modification | §5 « Registre des Capacités » (consulter avant, mettre à jour après, `pnpm site:check`), PRD v2.0 / 36 FR, entrée « Where things are » |
-| `CLAUDE.md` | Modification | Pointeur vers le registre |
-| `infra/scripts/capabilities_registry.py` | Création | Validation schéma + couverture routes SPA / routeurs FastAPI + FR ≤ max du PRD |
-| `infra/scripts/sync_site_catalog.py` | Modification | `--check` appelle `run_registry_check()` (+5 lignes, pas de croissance du fichier de 836 l.) |
-| `tests/unit/test_capabilities_registry.py` | Création | 6 tests (TDD rouge → vert), dont registre réel valide et couvrant |
-| `docs/product/capabilities.yaml` | Modification | `coverage_exemptions`, FR-31..36 fusionnés dans `fr`, surfaces complétées, notes Epic 6 |
-| `docs/planning-artifacts/prds/.../prd.md` | Modification | v2.0 : §4.10 FR-31..FR-36 |
-| `docs/planning-artifacts/epics.md` | Modification | FR Coverage Map FR-31..36, note de réconciliation Epic 6, Epic 13 (Stories 13.1, gabarit 13.x) |
-| `docs/implementation-artifacts/sprint-status.yaml` | Modification | `epic-13`, 13.1 en `review`, CAP-ACT-2/3/4 `done`, CAP-ACT-1 `in-progress`, CAP-ACT-5 |
-| `docs/implementation-artifacts/TECH-LEAD-REPORT-TEMPLATE.md` | Modification | Champ `Capacité(s)` |
-| `apps/web/src/generated/orciaSiteManifest.ts`, `docs/site-catalog/index.html` | Régénération | `pnpm site:sync` (manifeste périmé : 66 → 81 primitives UI) |
+| `AGENTS.md` (= `GEMINI.md`) | Modified | §5 `"Registre des Capacités"` (consult before, update after, `pnpm site:check`), PRD v2.0 / 36 FRs, "Where things are" entry |
+| `CLAUDE.md` | Modified | Pointer to the registry |
+| `infra/scripts/capabilities_registry.py` | Created | Schema validation + SPA routes / FastAPI routers coverage + FR ≤ PRD max |
+| `infra/scripts/sync_site_catalog.py` | Modified | `--check` invokes `run_registry_check()` (+5 lines, no growth of the 836-line file) |
+| `tests/unit/test_capabilities_registry.py` | Created | 6 tests (TDD red → green), including valid and covering real registry |
+| `docs/product/capabilities.yaml` | Modified | `coverage_exemptions`, FR-31..36 merged into `fr`, completed surfaces, Epic 6 notes |
+| `docs/planning-artifacts/prds/.../prd.md` | Modified | v2.0: §4.10 FR-31..FR-36 |
+| `docs/planning-artifacts/epics.md` | Modified | FR Coverage Map FR-31..36, Epic 6 reconciliation note, Epic 13 (Stories 13.1, 13.x template) |
+| `docs/implementation-artifacts/sprint-status.yaml` | Modified | `epic-13`, 13.1 in `review`, CAP-ACT-2/3/4 `done`, CAP-ACT-1 `in-progress`, CAP-ACT-5 |
+| `docs/implementation-artifacts/TECH-LEAD-REPORT-TEMPLATE.md` | Modified | `Capacité(s)` field |
+| `apps/web/src/generated/orciaSiteManifest.ts`, `docs/site-catalog/index.html` | Regenerated | `pnpm site:sync` (stale manifest: 66 → 81 UI primitives) |
 
-### 3.2 Résultats
-- **CAP-ACT-3 (constat code)** : aucune migration `audit_ledger` ; `audit_finops/` = `errors.py` ; `/finops` = coquille ; `/activity` lit `auditEvents` du snapshot d'accostage. Epic 6 reste 100 % `backlog` ; Story 6.1 remplace la source de `/activity`.
-- Le contrôle a détecté 9 trous dans le registre initial (routeurs/routes non référencés), corrigés → `pnpm site:check` OK, `pytest` registre + site 9/9, `ruff` et `mypy --strict` verts sur le nouveau module.
-- **Hors périmètre / non fait** : parcours runtime des 57 capacités et exposition au manifeste `/showcase` (→ `CAP-ACT-5`) ; `gitnexus_detect_changes` non exécuté (aucun symbole applicatif touché) ; couverture `--cov-fail-under=90` non applicable (scripts `infra/`).
+### 3.2 Results
+- **CAP-ACT-3 (codebase finding)**: no `audit_ledger` migration; `audit_finops/` = `errors.py`; `/finops` = shell stub; `/activity` reads `auditEvents` from the onboarding snapshot. Epic 6 remains 100 % `backlog`; Story 6.1 replaces the data source of `/activity`.
+- The check detected 9 gaps in the initial registry (unreferenced routers/routes), fixed → `pnpm site:check` OK, `pytest` registry + site 9/9, `ruff` and `mypy --strict` green on the new module.
+- **Out of scope / not done**: runtime walkthrough of the 57 capabilities and exposure to the `/showcase` manifest (→ `CAP-ACT-5`); `gitnexus_detect_changes` not run (no application symbols touched); `--cov-fail-under=90` coverage not applicable (`infra/` scripts).

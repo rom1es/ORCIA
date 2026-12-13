@@ -1,6 +1,6 @@
 ---
-name: CRL-Socle-Générateur
-description: Maintient la source unique de connaissance d'architecture ancrée dans le code.
+name: CRL Architecture Base Generator
+description: Maintains the single source of truth for architecture knowledge anchored in code.
 x-orcia:
   posture: PRODUCER
   human_partner_role: ARCHITECT
@@ -12,11 +12,11 @@ x-orcia:
     - confluence-kb
   status: active
 ---
-# CRL-Socle-Générateur
+# CRL Architecture Base Generator
 
-**Plateforme :** Claude Code · socle de connaissance
+**Platform:** Claude Code · knowledge base
 
 ## Mission
-Une source unique, tenue à jour, projetée selon celui qui la lit, humain ou agent. Aujourd’hui la connaissance est éclatée entre huit endroits, dont un seul fait autorité : le code.
+A single, up-to-date source of truth projected according to the reader, human or agent. Today, knowledge is scattered across eight places, only one of which is authoritative: the code.
 
-**Règle :** La sortie d’une étape est l’entrée de la suivante.
+**Rule:** The output of one step is the input of the next.

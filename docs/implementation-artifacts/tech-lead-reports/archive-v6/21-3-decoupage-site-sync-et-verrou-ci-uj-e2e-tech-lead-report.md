@@ -1,123 +1,123 @@
-# Story 21.3 — Refactoring Modulaire de `sync_site_catalog.py` (`< 350` Lignes) & Verrouillage CI Bloquant `CAP ↔ UJ ↔ Spec E2E` (`pnpm site:check`)
+# Story 21.3 — Modular Refactoring of `sync_site_catalog.py` (`< 350` Lines) & Blocking CI Gate `CAP ↔ UJ ↔ E2E Spec` (`pnpm site:check`)
 
-- **Date** : 2026-11-18
-- **Story / Clé Sprint** : `21-3-refactoring-sync-site-catalog-et-verrou-ci-cap-uj-spec-e2e-site-check` (`Epic 21`)
-- **Capacité(s)** : `none (hygiène/outillage CI)` — classification : `hygiène` (`GEMINI.md` §5)
-- **Auteur / Contexte** : Tech Lead (`Amelia`) & Ingénieur Plateforme (`Karim`) — Story 21.3 (`FR-1`..`FR-36`, `AD-17`, `NFR-TEST-1`, `GEMINI.md` § Policy & §5). Découper `infra/scripts/sync_site_catalog.py` (`883` lignes) sous `< 350` lignes par fichier, implémenter le verrou CI bloquant `CAP ↔ UJ ↔ Spec E2E` dans `infra/scripts/uj_e2e_coverage.py` intégré à `infra/scripts/capabilities_registry.py` (`run_registry_check` / `pnpm site:check`), et assainir `docs/product/capabilities.yaml` (`e2e_backlog_story` + bascule à `verification: docs` des capacités `feature` dépourvues de spec E2E fonctionnelle hors `11-*`).
-- **Commits associés** : Branche `feat/epic-21-user-journeys-e2e-db-audit` (`21.3-impl` + `21.3-test`).
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte & Problématique
-- **Problématique** :
-  1. `infra/scripts/sync_site_catalog.py` atteint `883` lignes (très au-delà du seuil de `300–400` lignes de `GEMINI.md`), mêlant introspection du dépôt, génération du manifeste TypeScript et rendu HTML/CSS/JS du site vitrine autonome (`docs/site-catalog/index.html`).
-  2. `infra/scripts/capabilities_registry.py` (`178` lignes) vérifie le schéma `kind`, `uj`, `db_tables` (Story 21.1), mais ne bloque pas encore en CI (`pnpm site:check`) :
-     - les `UJ-xx` absents du PRD (`docs/planning-artifacts/prds/prd-ORCIA-2026-10-24/prd.md`) ou les `UJ-1`..`UJ-20` sans capacité `kind: feature` ;
-     - les capacités `live` `kind: feature` ne référençant qu'un smoke test `11-*` (`11-screens-smoke-without-server-errors.spec.ts`) ou aucun test E2E fonctionnel (`apps/web/e2e/*.spec.ts`), sans exemption transitoire explicite (`e2e_backlog_story` ou `e2e_remediation_ref`) ;
-     - les déclarations `verification: runtime` sans spec E2E fonctionnelle active, avec exemption backlog/remédiation, ou avec un échec dans `playwright-results.json`.
-  3. Plusieurs capacités `kind: feature` de `docs/product/capabilities.yaml` portent actuellement `verification: runtime` sur la base exclusive de tests unitaires/intégration ou du smoke `11-*`, sans spec E2E fonctionnelle dédiée.
-- **Comportement attendu vs actuel** :
-  - `infra/scripts/sync_site_catalog.py` et ses sous-modules extraits (`_site_repo_parsers.py`, `_site_html_renderer.py`, `_site_html_template.py`) doivent chacun rester `< 350` lignes tout en préservant les ré-exports utilisés par les tests (`parse_active_routes`, `build_manifest_data`, etc.) et la conformité `0-diff` de `orciaSiteManifest.ts` et `docs/site-catalog/index.html`.
-  - `run_registry_check()` doit intégrer `infra/scripts/uj_e2e_coverage.py` (`< 250` lignes) et bloquer tout écart `CAP ↔ UJ ↔ Spec E2E`.
-  - Si des compteurs UJ/E2E (`userJourneysCount`, `coveredUserJourneysCount`, `e2eCoveredCapabilitiesCount`) sont ajoutés à `manifest["stats"]`, `OrciaShowcaseManifestStats` (`packages/ui/src/primitives/OrciaProductShowcaseSiteView.tsx`) doit exposer ces champs optionnels pour maintenir `pnpm typecheck` à `0` erreur.
-
-### 1.2 Exploration, Analyse d'Impact GitNexus, Factorisation & Dette Technique
-- **Analyse d'Impact GitNexus (`gitnexus_query`, `gitnexus_context`, `gitnexus_impact` sur `/home/romain/Documents/Projects/ORCIA`)** :
-  - `gitnexus_context` / `gitnexus_impact` exécutés sur `infra/scripts/capabilities_registry.py` (`impactedCount: 4`, `risk: LOW`, `direct: 2`), `infra/scripts/sync_site_catalog.py` (`impactedCount: 0`, chargement dynamique via `importlib.util`), `ORCIA_SITE_MANIFEST` et `OrciaShowcaseManifestData` (`packages/ui/src/primitives/OrciaProductShowcaseSiteView.tsx`).
-  - Appelants directs (`upstream`) vérifiés dans le dépôt :
-    - `package.json` (`site:sync`, `site:check` $\rightarrow$ `infra/scripts/sync_site_catalog.py`) ;
-    - `infra/scripts/capabilities_registry.py` (chargement dynamique de `sync_site_catalog.py` pour `parse_active_routes`) ;
-    - `tests/unit/test_site_catalog_sync.py` (chargement dynamique de `sync_site_catalog.py` : `main(["--check"])`, `build_manifest_data()`) ;
-    - `tests/unit/test_capabilities_registry.py` (chargement dynamique de `capabilities_registry.py` : `assert stats == {"live": 2, "with_tests": 1, "without_tests": ["CAP-002"]}` à la ligne 117) ;
-    - `apps/web/src/routes/showcase.tsx` & `apps/web/src/__tests__/orcia-showcase-site.test.tsx` (consommation de `ORCIA_SITE_MANIFEST` typé par `OrciaShowcaseManifestData`).
-  - Point d'attention critique identifié : les appels à `importlib.util.spec_from_file_location` dans `capabilities_registry.py`, `test_capabilities_registry.py` et `test_site_catalog_sync.py` n'ajoutent pas automatiquement `infra/scripts/` à `sys.path` ; `sync_site_catalog.py` et `capabilities_registry.py` doivent insérer `Path(__file__).resolve().parent` dans `sys.path` avant d'importer les modules frères. De plus, `capability_test_stats(data)` doit préserver son contrat par défaut à 3 clés (`live`, `with_tests`, `without_tests`) afin de ne pas casser `test_capabilities_registry.py` tout en exposant les statistiques enrichies `@uj`/`@cap` via un paramètre optionnel (`include_uj_e2e=True`).
-- **Exploration & Inventaire de `docs/product/capabilities.yaml` (`65` capacités)** :
-  - `3` fondations (`CAP-006`, `CAP-100`, `CAP-202`) exemptées E2E (`kind: foundation`).
-  - `62` capacités `kind: feature` :
-    - `26` disposent déjà d'au moins une spec E2E fonctionnelle dans `apps/web/e2e/` (hors `11-*`) ;
-    - `36` sont dépourvues de spec E2E fonctionnelle dédiée (dont `CAP-001`, `CAP-002`, `CAP-010` ne citant que `11-screens-smoke-without-server-errors.spec.ts`) et doivent recevoir leur `e2e_backlog_story` cible (`"21-5"`, `"21-6"` ou `"21-7"` selon `epics.md`) ainsi que `verification: docs` lorsqu'elles portaient `verification: runtime`.
-- **Opportunités de Factorisation & Contrôle de Volumétrie** :
-  - Découpage strict sous `< 350` lignes par fichier : `_site_repo_parsers.py` (parsing Spine/routes/UI/packs/migrations/rapports + assainissement hexadécimal), `_site_html_template.py` (CSS/HTML statique & script JS autonome), `_site_html_renderer.py` (assemblage dynamique des cartes et tableaux HTML), `sync_site_catalog.py` (orchestration, ré-exports, génération JSON/TS/HTML et CLI `--check`), `uj_e2e_coverage.py` (`< 250` lignes, validation `CAP ↔ UJ ↔ Spec E2E` et parsing des en-têtes `/** @uj ... | @cap ... */`).
+- **Date**: 2026-11-18
+- **Story / Sprint Key**: `21-3-refactoring-sync-site-catalog-et-verrou-ci-cap-uj-spec-e2e-site-check` (`Epic 21`)
+- **Capability(ies)**: `none (CI hygiene/tooling)` — classification: `hygiene` (`GEMINI.md` §5)
+- **Author / Context**: Tech Lead (`Amelia`) & Platform Engineer (`Karim`) — Story 21.3 (`FR-1`..`FR-36`, `AD-17`, `NFR-TEST-1`, `GEMINI.md` § Policy & §5). Split `infra/scripts/sync_site_catalog.py` (`883` lines) below `< 350` lines per file, implement the blocking CI gate `CAP ↔ UJ ↔ E2E Spec` in `infra/scripts/uj_e2e_coverage.py` integrated into `infra/scripts/capabilities_registry.py` (`run_registry_check` / `pnpm site:check`), and clean up `docs/product/capabilities.yaml` (`e2e_backlog_story` + switch to `verification: docs` for `feature` capabilities lacking a functional E2E spec outside `11-*`).
+- **Associated Commits**: Branch `feat/epic-21-user-journeys-e2e-db-audit` (`21.3-impl` + `21.3-test`).
 
 ---
 
-## 2. Plan d'Implémentation
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 2.1 Schéma de Données & Migrations Alembic (`infra/migrations/versions/...`)
-- Non applicable : aucune table ni colonne PostgreSQL modifiée en Story 21.3.
+### 1.1 Context & Problem Statement
+- **Problem Statement**:
+  1. `infra/scripts/sync_site_catalog.py` reached `883` lines (well beyond the `300–400` line threshold in `GEMINI.md`), mixing repository introspection, TypeScript manifest generation, and HTML/CSS/JS rendering of the standalone showcase site (`docs/site-catalog/index.html`).
+  2. `infra/scripts/capabilities_registry.py` (`178` lines) validates the `kind`, `uj`, `db_tables` schema (Story 21.1), but does not yet block in CI (`pnpm site:check`):
+     - `UJ-xx` missing from the PRD (`docs/planning-artifacts/prds/prd-ORCIA-2026-10-24/prd.md`) or `UJ-1`..`UJ-20` without any `kind: feature` capability;
+     - `live` `kind: feature` capabilities referencing only a `11-*` smoke test (`11-screens-smoke-without-server-errors.spec.ts`) or no functional E2E test (`apps/web/e2e/*.spec.ts`), without an explicit transitional exemption (`e2e_backlog_story` or `e2e_remediation_ref`);
+     - `verification: runtime` declarations without an active functional E2E spec, with a backlog/remediation exemption, or with a failure in `playwright-results.json`.
+  3. Several `kind: feature` capabilities in `docs/product/capabilities.yaml` currently carry `verification: runtime` based exclusively on unit/integration tests or the `11-*` smoke test, without a dedicated functional E2E spec.
+- **Expected vs Current Behavior**:
+  - `infra/scripts/sync_site_catalog.py` and its extracted submodules (`_site_repo_parsers.py`, `_site_html_renderer.py`, `_site_html_template.py`) must each stay `< 350` lines while preserving re-exports used by tests (`parse_active_routes`, `build_manifest_data`, etc.) and `0-diff` compliance of `orciaSiteManifest.ts` and `docs/site-catalog/index.html`.
+  - `run_registry_check()` must integrate `infra/scripts/uj_e2e_coverage.py` (`< 250` lines) and block any `CAP ↔ UJ ↔ E2E Spec` drift.
+  - If UJ/E2E counters (`userJourneysCount`, `coveredUserJourneysCount`, `e2eCoveredCapabilitiesCount`) are added to `manifest["stats"]`, `OrciaShowcaseManifestStats` (`packages/ui/src/primitives/OrciaProductShowcaseSiteView.tsx`) must expose these optional fields to keep `pnpm typecheck` at `0` errors.
 
-### 2.2 Noyau Métier Hexagonal, Outillage CI & Gouvernance (`infra/scripts/`)
-- `infra/scripts/_site_repo_parsers.py` (`< 350` L) :
-  - Extraire `HEX_COLOR_RE`, `sanitize_no_hex_for_ts`, `clean_markdown_inline`, `parse_architecture_spine`, `parse_active_routes`, `parse_ui_primitives`, `parse_business_packs`, `parse_migrations`, `parse_tech_lead_reports`.
-- `infra/scripts/_site_html_template.py` (`< 350` L) & `infra/scripts/_site_html_renderer.py` (`< 350` L) :
-  - Séparer les constantes CSS/HTML/JS statiques (avec étanchéité éditoriale stricte entre Piliers 1, 2 et 3) de l'assemblage dynamique `_format_report_card_html` et `render_standalone_html(manifest)`.
-- `infra/scripts/sync_site_catalog.py` (`< 350` L) :
-  - Ré-exporter les parseurs et renderers extraits pour préserver la compatibilité des imports existants (`parse_active_routes`, `build_manifest_data`, `render_typescript_manifest`, `render_standalone_html`, `main`).
-  - Alimenter `manifest["stats"]` avec `userJourneysCount`, `coveredUserJourneysCount`, `e2eCoveredCapabilitiesCount` via `capability_test_stats(..., include_uj_e2e=True)`.
-- `infra/scripts/uj_e2e_coverage.py` (`< 250` L) :
-  - `extract_prd_user_journeys(prd_path)` : extraction des titres `#### UJ-N.` dans `prd.md`.
-  - `is_functional_e2e_spec(test_path)` : reconnaît `apps/web/e2e/*.spec.ts` en excluant explicitement les specs purement smoke `11-*` (`11-screens-smoke-without-server-errors.spec.ts`, etc.) et `support/`.
-  - `parse_e2e_spec_headers(e2e_dir)` : parse les en-têtes `/** @uj ... | @cap ... */` (mono-ligne ou multi-lignes) des specs `apps/web/e2e/*.spec.ts`.
-  - `load_failed_e2e_specs(results_path)` : lit `playwright-results.json` s'il existe et recense les fichiers `.spec.ts` en échec (`ok: false` ou statut `failed` / `timedOut` / `interrupted` / `unexpected`).
-  - `summarize_uj_e2e_coverage(data, prd_path, e2e_dir)` : calcule les compteurs UJ et couverture E2E pour `capability_test_stats()` et le manifeste.
-  - `check_uj_e2e_coverage(data, prd_path, e2e_dir, playwright_results_path, repo_root)` : implémente les 4 verrous bloquants de la Story 21.3.
-- `infra/scripts/capabilities_registry.py` (`< 300` L) :
-  - Accepter `VERIFICATIONS = {"docs", "runtime", "failed_e2e"}` et valider `e2e_backlog_story` (`{"21-5", "21-6", "21-7"}`) / `e2e_remediation_ref` dans `validate_registry()`.
-  - Intégrer `check_uj_e2e_coverage()` dans `run_registry_check()`.
-  - Alimenter `capability_test_stats()` via `parse_e2e_spec_headers()` et `summarize_uj_e2e_coverage()` lorsque `include_uj_e2e=True` (ou `e2e_dir` fourni), sans rompre le contrat par défaut à 3 clés.
-
-### 2.3 Registre des Capacités (`docs/product/capabilities.yaml`) & Contrats
-- Mettre à jour les `36` capacités `kind: feature` sans spec E2E fonctionnelle (hors `11-*`) dans `docs/product/capabilities.yaml` :
-  - `"21-5"` (`12` capacités) : `CAP-001`, `CAP-003`, `CAP-041`, `CAP-043`, `CAP-051`, `CAP-052`, `CAP-053`, `CAP-054`, `CAP-058`, `CAP-063`, `CAP-069`, `CAP-190`, `CAP-203` (`13` capacités en comptant `CAP-041`/`CAP-043` + Auth/Org/Hub IA/Broker/Profil).
-  - `"21-6"` (`11` capacités) : `CAP-002`, `CAP-010`, `CAP-011`, `CAP-055`, `CAP-056`, `CAP-057`, `CAP-081`, `CAP-082`, `CAP-084`, `CAP-150`, `CAP-180`.
-  - `"21-7"` (`12` capacités) : `CAP-020`, `CAP-021`, `CAP-022`, `CAP-024`, `CAP-030`, `CAP-031`, `CAP-066`, `CAP-068`, `CAP-072`, `CAP-076`, `CAP-092`, `CAP-140`.
-  - Basculer à `verification: docs` celles qui étaient marquées `verification: runtime` sans spec E2E fonctionnelle (tout en conservant intactes leurs entrées `tests:`).
-
-### 2.4 Interface Utilisateur & Expérience (`packages/ui/`, `apps/web/`, `docs/site-catalog/`)
-- `packages/ui/src/primitives/OrciaProductShowcaseSiteView.tsx` : ajouter les propriétés optionnelles `userJourneysCount?: number`, `coveredUserJourneysCount?: number`, `e2eCoveredCapabilitiesCount?: number` à `OrciaShowcaseManifestStats`.
-- Synchroniser `apps/web/src/generated/orciaSiteManifest.ts`, `docs/site-catalog/index.html` et `dist/orcia-site/index.html` via `.venv/bin/python infra/scripts/sync_site_catalog.py`.
-
-### 2.5 Analyse d'Impact sur la Pyramide des Tests (`AD-17` — Prise en charge par `21.3-test`)
-- **Couche 1a (Unitaires Python `tests/unit/`)** : `tests/unit/test_uj_e2e_coverage_gate.py` (à créer par `21.3-test`), `tests/unit/test_capabilities_registry.py`, `tests/unit/test_site_catalog_sync.py`, `tests/unit/test_uj_prd_experience_consistency.py`.
-- **Couche 1b / Typecheck TS** : `pnpm typecheck` (`OrciaShowcaseManifestData`) et `apps/web/src/__tests__/orcia-showcase-site.test.tsx`.
-- **Couche 3 (Qualité Statique & CI)** : `.venv/bin/ruff check infra/scripts`, `.venv/bin/ruff format --check infra/scripts`, `.venv/bin/mypy --strict infra/scripts`, `pnpm site:check`, `wc -l infra/scripts/*.py`.
+### 1.2 Exploration, GitNexus Impact Analysis, Refactoring & Technical Debt
+- **GitNexus Impact Analysis (`gitnexus_query`, `gitnexus_context`, `gitnexus_impact` on `/home/romain/Documents/Projects/ORCIA`)**:
+  - `gitnexus_context` / `gitnexus_impact` executed on `infra/scripts/capabilities_registry.py` (`impactedCount: 4`, `risk: LOW`, `direct: 2`), `infra/scripts/sync_site_catalog.py` (`impactedCount: 0`, dynamic loading via `importlib.util`), `ORCIA_SITE_MANIFEST`, and `OrciaShowcaseManifestData` (`packages/ui/src/primitives/OrciaProductShowcaseSiteView.tsx`).
+  - Direct callers (`upstream`) verified in the repository:
+    - `package.json` (`site:sync`, `site:check` $\rightarrow$ `infra/scripts/sync_site_catalog.py`);
+    - `infra/scripts/capabilities_registry.py` (dynamic loading of `sync_site_catalog.py` for `parse_active_routes`);
+    - `tests/unit/test_site_catalog_sync.py` (dynamic loading of `sync_site_catalog.py`: `main(["--check"])`, `build_manifest_data()`);
+    - `tests/unit/test_capabilities_registry.py` (dynamic loading of `capabilities_registry.py`: `assert stats == {"live": 2, "with_tests": 1, "without_tests": ["CAP-002"]}` on line 117);
+    - `apps/web/src/routes/showcase.tsx` & `apps/web/src/__tests__/orcia-showcase-site.test.tsx` (consuming `ORCIA_SITE_MANIFEST` typed by `OrciaShowcaseManifestData`).
+  - Critical watchpoint identified: calls to `importlib.util.spec_from_file_location` in `capabilities_registry.py`, `test_capabilities_registry.py`, and `test_site_catalog_sync.py` do not automatically add `infra/scripts/` to `sys.path`; `sync_site_catalog.py` and `capabilities_registry.py` must insert `Path(__file__).resolve().parent` into `sys.path` before importing sibling modules. Additionally, `capability_test_stats(data)` must preserve its default 3-key contract (`live`, `with_tests`, `without_tests`) so as not to break `test_capabilities_registry.py`, while exposing enriched `@uj`/`@cap` statistics via an optional parameter (`include_uj_e2e=True`).
+- **Exploration & Inventory of `docs/product/capabilities.yaml` (`65` capabilities)**:
+  - `3` foundations (`CAP-006`, `CAP-100`, `CAP-202`) exempt from E2E (`kind: foundation`).
+  - `62` `kind: feature` capabilities:
+    - `26` already have at least one functional E2E spec in `apps/web/e2e/` (outside `11-*`);
+    - `36` lack a dedicated functional E2E spec (including `CAP-001`, `CAP-002`, `CAP-010`, which only reference `11-screens-smoke-without-server-errors.spec.ts`) and must receive their target `e2e_backlog_story` (`"21-5"`, `"21-6"`, or `"21-7"` per `epics.md`) as well as `verification: docs` when they carried `verification: runtime`.
+- **Refactoring Opportunities & Line-Count Control**:
+  - Strict split below `< 350` lines per file: `_site_repo_parsers.py` (Spine/routes/UI/packs/migrations/reports parsing + hex sanitization), `_site_html_template.py` (static CSS/HTML & standalone JS script), `_site_html_renderer.py` (dynamic assembly of report cards and HTML tables), `sync_site_catalog.py` (orchestration, re-exports, JSON/TS/HTML generation and `--check` CLI), `uj_e2e_coverage.py` (`< 250` lines, `CAP ↔ UJ ↔ E2E Spec` validation and parsing of `/** @uj ... | @cap ... */` headers).
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 2. Implementation Plan
 
-### 3.1 Fichiers Développés & Modifiés
-| Fichier | Nature (Création / Modification / Refactoring) | Description synthétique |
+### 2.1 Data Schema & Alembic Migrations (`infra/migrations/versions/...`)
+- Not applicable: no PostgreSQL tables or columns modified in Story 21.3.
+
+### 2.2 Hexagonal Domain Core, CI Tooling & Governance (`infra/scripts/`)
+- `infra/scripts/_site_repo_parsers.py` (`< 350` L):
+  - Extract `HEX_COLOR_RE`, `sanitize_no_hex_for_ts`, `clean_markdown_inline`, `parse_architecture_spine`, `parse_active_routes`, `parse_ui_primitives`, `parse_business_packs`, `parse_migrations`, `parse_tech_lead_reports`.
+- `infra/scripts/_site_html_template.py` (`< 350` L) & `infra/scripts/_site_html_renderer.py` (`< 350` L):
+  - Separate static CSS/HTML/JS constants (with strict editorial isolation across Pillars 1, 2, and 3) from dynamic assembly `_format_report_card_html` and `render_standalone_html(manifest)`.
+- `infra/scripts/sync_site_catalog.py` (`< 350` L):
+  - Re-export extracted parsers and renderers to preserve compatibility with existing imports (`parse_active_routes`, `build_manifest_data`, `render_typescript_manifest`, `render_standalone_html`, `main`).
+  - Populate `manifest["stats"]` with `userJourneysCount`, `coveredUserJourneysCount`, `e2eCoveredCapabilitiesCount` via `capability_test_stats(..., include_uj_e2e=True)`.
+- `infra/scripts/uj_e2e_coverage.py` (`< 250` L):
+  - `extract_prd_user_journeys(prd_path)`: extract `#### UJ-N.` headings from `prd.md`.
+  - `is_functional_e2e_spec(test_path)`: recognize `apps/web/e2e/*.spec.ts` while explicitly excluding purely smoke specs `11-*` (`11-screens-smoke-without-server-errors.spec.ts`, etc.) and `support/`.
+  - `parse_e2e_spec_headers(e2e_dir)`: parse `/** @uj ... | @cap ... */` headers (single-line or multi-line) from `apps/web/e2e/*.spec.ts` specs.
+  - `load_failed_e2e_specs(results_path)`: read `playwright-results.json` if present and list failing `.spec.ts` files (`ok: false` or `failed` / `timedOut` / `interrupted` / `unexpected` status).
+  - `summarize_uj_e2e_coverage(data, prd_path, e2e_dir)`: compute UJ counters and E2E coverage for `capability_test_stats()` and the manifest.
+  - `check_uj_e2e_coverage(data, prd_path, e2e_dir, playwright_results_path, repo_root)`: implement the 4 blocking gates of Story 21.3.
+- `infra/scripts/capabilities_registry.py` (`< 300` L):
+  - Accept `VERIFICATIONS = {"docs", "runtime", "failed_e2e"}` and validate `e2e_backlog_story` (`{"21-5", "21-6", "21-7"}`) / `e2e_remediation_ref` in `validate_registry()`.
+  - Integrate `check_uj_e2e_coverage()` into `run_registry_check()`.
+  - Populate `capability_test_stats()` via `parse_e2e_spec_headers()` and `summarize_uj_e2e_coverage()` when `include_uj_e2e=True` (or `e2e_dir` is provided), without breaking the default 3-key contract.
+
+### 2.3 Capability Registry (`docs/product/capabilities.yaml`) & Contracts
+- Update the `36` `kind: feature` capabilities without a functional E2E spec (outside `11-*`) in `docs/product/capabilities.yaml`:
+  - `"21-5"` (`12` capabilities): `CAP-001`, `CAP-003`, `CAP-041`, `CAP-043`, `CAP-051`, `CAP-052`, `CAP-053`, `CAP-054`, `CAP-058`, `CAP-063`, `CAP-069`, `CAP-190`, `CAP-203` (`13` capabilities counting `CAP-041`/`CAP-043` + Auth/Org/AI Hub/Broker/Profile).
+  - `"21-6"` (`11` capabilities): `CAP-002`, `CAP-010`, `CAP-011`, `CAP-055`, `CAP-056`, `CAP-057`, `CAP-081`, `CAP-082`, `CAP-084`, `CAP-150`, `CAP-180`.
+  - `"21-7"` (`12` capabilities): `CAP-020`, `CAP-021`, `CAP-022`, `CAP-024`, `CAP-030`, `CAP-031`, `CAP-066`, `CAP-068`, `CAP-072`, `CAP-076`, `CAP-092`, `CAP-140`.
+  - Switch to `verification: docs` those that were marked `verification: runtime` without a functional E2E spec (while keeping their `tests:` entries intact).
+
+### 2.4 User Interface & Experience (`packages/ui/`, `apps/web/`, `docs/site-catalog/`)
+- `packages/ui/src/primitives/OrciaProductShowcaseSiteView.tsx`: add optional properties `userJourneysCount?: number`, `coveredUserJourneysCount?: number`, `e2eCoveredCapabilitiesCount?: number` to `OrciaShowcaseManifestStats`.
+- Synchronize `apps/web/src/generated/orciaSiteManifest.ts`, `docs/site-catalog/index.html`, and `dist/orcia-site/index.html` via `.venv/bin/python infra/scripts/sync_site_catalog.py`.
+
+### 2.5 Test Pyramid Impact Analysis (`AD-17` — Handled by `21.3-test`)
+- **Layer 1a (Python Unit Tests `tests/unit/`)**: `tests/unit/test_uj_e2e_coverage_gate.py` (to be created by `21.3-test`), `tests/unit/test_capabilities_registry.py`, `tests/unit/test_site_catalog_sync.py`, `tests/unit/test_uj_prd_experience_consistency.py`.
+- **Layer 1b / TS Typecheck**: `pnpm typecheck` (`OrciaShowcaseManifestData`) and `apps/web/src/__tests__/orcia-showcase-site.test.tsx`.
+- **Layer 3 (Static Quality & CI)**: `.venv/bin/ruff check infra/scripts`, `.venv/bin/ruff format --check infra/scripts`, `.venv/bin/mypy --strict infra/scripts`, `pnpm site:check`, `wc -l infra/scripts/*.py`.
+
+---
+
+## 3. Summary of Changes & Results (Post-Implementation)
+
+### 3.1 Developed & Modified Files
+| File | Nature (Created / Modified / Refactored) | Concise Description |
 | :--- | :--- | :--- |
-| `infra/scripts/_site_repo_parsers.py` | Création (Extraction) | Parseurs Spine, routes SPA, primitives UI, packs, migrations Alembic, rapports Tech Lead et assainissement hexadécimal (`199` lignes `< 350`). |
-| `infra/scripts/_site_html_styles.py` | Création (Extraction) | Feuille de style CSS autonome du catalogue statique (`177` lignes `< 350`). |
-| `infra/scripts/_site_html_template.py` | Création (Extraction) | Gabarit HTML statique et script JS autonome des 4 piliers (`182` lignes `< 350`). |
-| `infra/scripts/_site_html_renderer.py` | Création (Extraction) | Rendu dynamique HTML des cartes rapports et statistiques du site autonome (`170` lignes `< 350`). |
-| `infra/scripts/sync_site_catalog.py` | Refactoring | Orchestrateur CLI `--check` / sync (`883` → `220` lignes `< 350`), ré-exports compatibilité et compteurs `UJ` / E2E dans `manifest["stats"]`. |
-| `infra/scripts/uj_e2e_coverage.py` | Création | Verrou CI `CAP ↔ UJ ↔ Spec E2E` (`244` lignes `< 350`) : parsing `prd.md`, en-têtes `/** @uj ... \| @cap ... */`, exclusion smoke `11-*`, inspection `playwright-results.json`. |
-| `infra/scripts/capabilities_registry.py` | Modification | Intégration de `check_uj_e2e_coverage` dans `run_registry_check()`, validation `e2e_backlog_story` / `e2e_remediation_ref` / `failed_e2e` et compteurs enrichis `capability_test_stats(..., include_uj_e2e=True)` (`233` lignes `< 350`). |
-| `docs/product/capabilities.yaml` | Modification | Ajout de `e2e_backlog_story` (`21-5` / `21-6` / `21-7`) et passage à `verification: docs` des `36` capacités `feature` sans spec E2E fonctionnelle hors `11-*`. |
-| `packages/ui/src/primitives/OrciaProductShowcaseSiteView.tsx` | Modification | Champs optionnels `userJourneysCount`, `coveredUserJourneysCount`, `e2eCoveredCapabilitiesCount` sur `OrciaShowcaseManifestStats`. |
-| `apps/web/src/generated/orciaSiteManifest.ts` & `docs/site-catalog/index.html` | Régénération | Synchronisation `pnpm site:sync` (`166` rapports, `28` routes, `133` primitives UI, `65` capacités, `20/20` UJ, `26/62` E2E fonctionnels). |
-| `tests/unit/test_uj_e2e_coverage_gate.py` | Création | Suite dédiée (`277` lignes `< 280`) : 4 cas de blocage CI, parsing `@uj`/`@cap`, `run_registry_check()` nominal & bloqué, contrôle taille `< 350` L des 7 scripts. |
-| `tests/unit/test_capabilities_registry.py` & `tests/unit/test_site_catalog_sync.py` | Modification | Validation `e2e_backlog_story` / `e2e_remediation_ref` / `failed_e2e` et vérification des compteurs `userJourneysCount` / `coveredUserJourneysCount` / `e2eCoveredCapabilitiesCount`. |
-| `docs/implementation-artifacts/tech-lead-reports/README.md` & `docs/implementation-artifacts/sprint-status.yaml` | Clôture | Indexation du rapport `21-3` et passage de la story `21-3` à `done`. |
+| `infra/scripts/_site_repo_parsers.py` | Created (Extraction) | Parsers for Spine, SPA routes, UI primitives, packs, Alembic migrations, Tech Lead reports, and hex sanitization (`199` lines `< 350`). |
+| `infra/scripts/_site_html_styles.py` | Created (Extraction) | Standalone CSS stylesheet for the static catalog (`177` lines `< 350`). |
+| `infra/scripts/_site_html_template.py` | Created (Extraction) | Static HTML template and standalone JS script for the 4 pillars (`182` lines `< 350`). |
+| `infra/scripts/_site_html_renderer.py` | Created (Extraction) | Dynamic HTML rendering of report cards and standalone site statistics (`170` lines `< 350`). |
+| `infra/scripts/sync_site_catalog.py` | Refactored | `--check` / sync CLI orchestrator (`883` → `220` lines `< 350`), compatibility re-exports, and `UJ` / E2E counters in `manifest["stats"]`. |
+| `infra/scripts/uj_e2e_coverage.py` | Created | `CAP ↔ UJ ↔ E2E Spec` CI gate (`244` lines `< 350`): `prd.md` parsing, `/** @uj ... \| @cap ... */` headers, `11-*` smoke exclusion, `playwright-results.json` inspection. |
+| `infra/scripts/capabilities_registry.py` | Modified | Integrated `check_uj_e2e_coverage` into `run_registry_check()`, validated `e2e_backlog_story` / `e2e_remediation_ref` / `failed_e2e`, and added enriched counters `capability_test_stats(..., include_uj_e2e=True)` (`233` lines `< 350`). |
+| `docs/product/capabilities.yaml` | Modified | Added `e2e_backlog_story` (`21-5` / `21-6` / `21-7`) and switched the `36` `feature` capabilities without a functional E2E spec outside `11-*` to `verification: docs`. |
+| `packages/ui/src/primitives/OrciaProductShowcaseSiteView.tsx` | Modified | Optional fields `userJourneysCount`, `coveredUserJourneysCount`, `e2eCoveredCapabilitiesCount` on `OrciaShowcaseManifestStats`. |
+| `apps/web/src/generated/orciaSiteManifest.ts` & `docs/site-catalog/index.html` | Regenerated | `pnpm site:sync` synchronization (`166` reports, `28` routes, `133` UI primitives, `65` capabilities, `20/20` UJs, `26/62` functional E2E). |
+| `tests/unit/test_uj_e2e_coverage_gate.py` | Created | Dedicated suite (`277` lines `< 280`): 4 CI blocking cases, `@uj`/`@cap` parsing, nominal & blocked `run_registry_check()`, `< 350` L size check for the 7 scripts. |
+| `tests/unit/test_capabilities_registry.py` & `tests/unit/test_site_catalog_sync.py` | Modified | Validation of `e2e_backlog_story` / `e2e_remediation_ref` / `failed_e2e` and verification of `userJourneysCount` / `coveredUserJourneysCount` / `e2eCoveredCapabilitiesCount` counters. |
+| `docs/implementation-artifacts/tech-lead-reports/README.md` & `docs/implementation-artifacts/sprint-status.yaml` | Closure | Indexed report `21-3` and moved story `21-3` to `done`. |
 
-### 3.2 Résultats Chiffrés, Métriques & Qualité
-- **Volumétrie des scripts (`infra/scripts/*.py`)** : `sync_site_catalog.py` (`220` L), `_site_repo_parsers.py` (`199` L), `_site_html_renderer.py` (`170` L), `_site_html_styles.py` (`177` L), `_site_html_template.py` (`182` L), `uj_e2e_coverage.py` (`244` L), `capabilities_registry.py` (`233` L) — tous `< 350` lignes.
-- **Couverture & suites ciblées** : `tests/unit/test_uj_e2e_coverage_gate.py`, `tests/unit/test_capabilities_registry.py`, `tests/unit/test_uj_prd_experience_consistency.py`, `tests/unit/test_site_catalog_sync.py` → `29 passed`.
-- **Qualité statique & Architecture** :
-  - `.venv/bin/ruff check infra/scripts tests/unit/test_uj_e2e_coverage_gate.py tests/unit/test_capabilities_registry.py tests/unit/test_site_catalog_sync.py` : `All checks passed!`
-  - `.venv/bin/ruff format --check infra/scripts tests/unit/test_uj_e2e_coverage_gate.py` : `23 files already formatted`
-  - `MYPYPATH=infra/scripts .venv/bin/mypy --strict infra/scripts/*.py` : `Success: no issues found in 7 source files`
-  - `pnpm turbo run lint typecheck test` : `9 successful, 9 total` (`@orcia/api-client`: `13 passed`, `@orcia/ui`: `108 passed`, `@orcia/web`: `153 passed`, dont `orcia-showcase-site.test.tsx`)
-  - `pnpm site:sync && pnpm site:check` : `[capabilities] 65/65 capacités live référencent au moins un test (0 sans test) · E2E fonctionnels: 26/62 · UJ: 20/20.` / `[site:check OK] Manifest (166 reports, 28 routes, 133 UI primitives) is in sync.`
-  - `gitnexus:detect_changes` (`repo: "/home/romain/Documents/Projects/ORCIA"`) : `changed_count: 17`, `affected_count: 0`, `changed_files: 10`, `risk_level: "low"`.
+### 3.2 Quantitative Results, Metrics & Quality
+- **Script sizes (`infra/scripts/*.py`)**: `sync_site_catalog.py` (`220` L), `_site_repo_parsers.py` (`199` L), `_site_html_renderer.py` (`170` L), `_site_html_styles.py` (`177` L), `_site_html_template.py` (`182` L), `uj_e2e_coverage.py` (`244` L), `capabilities_registry.py` (`233` L) — all `< 350` lines.
+- **Coverage & targeted suites**: `tests/unit/test_uj_e2e_coverage_gate.py`, `tests/unit/test_capabilities_registry.py`, `tests/unit/test_uj_prd_experience_consistency.py`, `tests/unit/test_site_catalog_sync.py` → `29 passed`.
+- **Static Quality & Architecture**:
+  - `.venv/bin/ruff check infra/scripts tests/unit/test_uj_e2e_coverage_gate.py tests/unit/test_capabilities_registry.py tests/unit/test_site_catalog_sync.py`: `All checks passed!`
+  - `.venv/bin/ruff format --check infra/scripts tests/unit/test_uj_e2e_coverage_gate.py`: `23 files already formatted`
+  - `MYPYPATH=infra/scripts .venv/bin/mypy --strict infra/scripts/*.py`: `Success: no issues found in 7 source files`
+  - `pnpm turbo run lint typecheck test`: `9 successful, 9 total` (`@orcia/api-client`: `13 passed`, `@orcia/ui`: `108 passed`, `@orcia/web`: `153 passed`, including `orcia-showcase-site.test.tsx`)
+  - `pnpm site:sync && pnpm site:check`: `[capabilities] 65/65 capacités live référencent au moins un test (0 sans test) · E2E fonctionnels: 26/62 · UJ: 20/20.` / `[site:check OK] Manifest (166 reports, 28 routes, 133 UI primitives) is in sync.`
+  - `gitnexus:detect_changes` (`repo: "/home/romain/Documents/Projects/ORCIA"`): `changed_count: 17`, `affected_count: 0`, `changed_files: 10`, `risk_level: "low"`.
 
-### 3.3 Validation & Procédure de Test sur Toute la Pyramide (`AD-17` + Gouvernance Registre)
-- **Couche 1a — Tests Unitaires Python (`pytest`)** : Vérification des 4 verrous bloquants (`UJ` absent du PRD, `UJ` sans capacité `feature`, `live` `feature` sous smoke `11-*` sans `e2e_backlog_story`/`e2e_remediation_ref`, `verification: runtime` sans spec fonctionnelle ou en échec dans `playwright-results.json`), parsing `/** @uj ... | @cap ... */`, `run_registry_check() == []` sur le dépôt réel et borne `< 350` lignes.
-- **Couche 1b — Frontend TS (`Vitest`) & Typage (`tsc --noEmit`)** : `pnpm turbo run lint typecheck test` validé (`9/9` tâches, `0` erreur de type sur `OrciaShowcaseManifestData`).
-- **Couche Transverse — Gouvernance Registre (`pnpm site:check`)** : Exécuté et vert après synchronisation finale (`0` écart `CAP ↔ UJ ↔ Spec E2E`).
-- **Couches 2, 3, 4 & 5 (`PG18`, `OpenAPI`, `Evals`, `Playwright`)** : Non impactées directement par cette story d'outillage CI ; le verrou E2E prépare l'exécution des campagnes Stories `21.4` à `21.8`.
+### 3.3 Validation & Test Procedure Across the Pyramid (`AD-17` + Registry Governance)
+- **Layer 1a — Python Unit Tests (`pytest`)**: Verified the 4 blocking gates (`UJ` missing from PRD, `UJ` without `feature` capability, `live` `feature` under `11-*` smoke without `e2e_backlog_story`/`e2e_remediation_ref`, `verification: runtime` without functional spec or failing in `playwright-results.json`), `/** @uj ... | @cap ... */` parsing, `run_registry_check() == []` on the real repository, and `< 350` lines bound.
+- **Layer 1b — Frontend TS (`Vitest`) & Typing (`tsc --noEmit`)**: `pnpm turbo run lint typecheck test` passed (`9/9` tasks, `0` type errors on `OrciaShowcaseManifestData`).
+- **Cross-Cutting Layer — Registry Governance (`pnpm site:check`)**: Executed and green after final sync (`0` `CAP ↔ UJ ↔ E2E Spec` drift).
+- **Layers 2, 3, 4 & 5 (`PG18`, `OpenAPI`, `Evals`, `Playwright`)**: Not directly impacted by this CI tooling story; the E2E gate prepares execution of the Stories `21.4` through `21.8` campaigns.

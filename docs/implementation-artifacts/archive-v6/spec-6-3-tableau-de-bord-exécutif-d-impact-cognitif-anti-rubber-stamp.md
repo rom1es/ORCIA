@@ -1,8 +1,8 @@
 ---
-story_key: "6-3-tableau-de-bord-exécutif-d-impact-cognitif-anti-rubber-stamp"
+story_key: "6-3-tableau-de-bord-exécutif-d-impact-cognitif-anti-rubber-stamp" # <!-- markdown-english-ignore -->
 status: "ready-for-dev"
 epic: "epic-6"
-title: "Story 6.3 : Tableau de Bord Exécutif d'Impact Cognitif, Anti-Rubber-Stamping & Indice de Réversibilité Humaine"
+title: "Story 6.3: Executive Dashboard for Cognitive Impact, Anti-Rubber-Stamping & Human Reversibility Index"
 date: "2026-11-16"
 authors:
   - "Winston (bmad-agent-architect 🏗️)"
@@ -11,88 +11,88 @@ capabilities:
   - "CAP-200"
 ---
 
-# Spécification d'Implémentation — Story 6.3 : Tableau de Bord Exécutif d'Impact Cognitif, Anti-Rubber-Stamping & Indice de Réversibilité Humaine
+# Implementation Specification — Story 6.3: Executive Dashboard for Cognitive Impact, Anti-Rubber-Stamping & Human Reversibility Index
 
-- **Story Key** : `6-3-tableau-de-bord-exécutif-d-impact-cognitif-anti-rubber-stamp`
-- **Epic** : Epic 6 — Gouvernance Exécutive, Provenance Auditable Immuable, FinOps Consolidé & Réversibilité Humaine
-- **Capacité rattachée** : `CAP-200` (Tableau de bord FinOps & gouvernance de maîtrise cognitive)
-- **Références architecturales** : `FR-27`, `AD-17`, `AD-19`, `AD-20`, `SM-C1`, `SM-C2`, `SM-C3`, `UX-DR2`, `UX-DR5`
+- **Story Key**: `6-3-tableau-de-bord-exécutif-d-impact-cognitif-anti-rubber-stamp`
+- **Epic**: Epic 6 — Executive Governance, Immutable Auditable Provenance, Consolidated FinOps & Human Reversibility
+- **Linked Capability**: `CAP-200` (FinOps & cognitive mastery governance dashboard)
+- **Architectural References**: `FR-27`, `AD-17`, `AD-19`, `AD-20`, `SM-C1`, `SM-C2`, `SM-C3`, `UX-DR2`, `UX-DR5`
 
 ---
 
 ## 1. Intent & Boundaries
 
 ### 1.1 Problem & Approach
-L'adoption massive des capacités génératives et de l'orchestration autonome risque de dégrader la posture intellectuelle des experts en les reléguant à de simples approbateurs passifs validant des livrables sans lecture critique approfondie (*Rubber-Stamping*), tout en favorisant une dérive architecturale insidieuse (*Pattern Drift*).
-Cette story implémente :
-1. L'agrégation directe en SQL pur (dans `orcia_core/audit_finops/_internal/sql_cognitive_impact.py`) des 3 contre-métriques d'impact cognitif et de maîtrise humaine (`FR-27`) :
-   - **Ratio de Cadrage Actif d'Expert (*Human-Led Think*, `SM-C2`)** : cible $\ge 40\%$.
-   - **Taux de Validation Expéditive / Rubber-Stamping (`SM-C1`)** : seuil toléré $< 5\%$.
-   - **Indice de Dérive d'Architecture & Réversibilité (`SM-C3`)** : cible absolue $0\%$.
-2. Un moteur de recommandations d'ajustement actionnables détectant les workflows ayant $> 98\%$ d'approbations rapides sans modification/commentaire sur 30 jours, proposant soit d'alléger la Gate en politique par échantillonnage (`sampling` 20%) ou basée sur le risque (`risk_based`), soit de renforcer les ancres humaines en amont.
-3. L'onglet `@orcia/ui` `FinopsHumanMasteryTab.tsx` intégré dans `/finops` avec un vocabulaire **strictement exempt de tout jargon** dans les fichiers de traduction (`fr.ts`, `en.ts`) et dans les libellés JSX (validé par `i18n-and-shell.test.tsx`).
-4. Le respect strict de la frontière `AD-19` : **zéro import de `orcia_core.gates`** dans `orcia_core.audit_finops` (les tables `gate_evaluations`, `human_anchor_signatures` et `human_arbitration_requests` sont lues directement via SQL).
+Massive adoption of generative capabilities and autonomous orchestration risks degrading experts' intellectual posture by relegating them to passive approvers signing off deliverables without deep critical reading (*Rubber-Stamping*), while fostering insidious architectural drift (*Pattern Drift*).
+This story implements:
+1. Direct pure-SQL aggregation (in `orcia_core/audit_finops/_internal/sql_cognitive_impact.py`) of the 3 cognitive impact and human mastery counter-metrics (`FR-27`):
+   - **Active Expert Framing Ratio (*Human-Led Think*, `SM-C2`)**: target $\ge 40\%$.
+   - **Expedited Approval / Rubber-Stamping Rate (`SM-C1`)**: tolerated threshold $< 5\%$.
+   - **Architecture Drift & Reversibility Index (`SM-C3`)**: absolute target $0\%$.
+2. An actionable adjustment recommendation engine detecting workflows with $> 98\%$ fast approvals without modification/comment over 30 days, proposing either relaxing the Gate to a `sampling` (20%) or `risk_based` policy, or strengthening upstream human anchors.
+3. The `@orcia/ui` `FinopsHumanMasteryTab.tsx` tab integrated into `/finops` with **strictly jargon-free** copy in translation files (`fr.ts`, `en.ts`) and JSX labels (validated by `i18n-and-shell.test.tsx`).
+4. Strict compliance with the `AD-19` boundary: **zero imports of `orcia_core.gates`** in `orcia_core.audit_finops` (`gate_evaluations`, `human_anchor_signatures`, and `human_arbitration_requests` tables are queried directly via SQL).
 
 ### 1.2 Boundaries & Constraints
-- **Toujours (`Always`)** :
-  - Respecter l'isolation modulaire `AD-19` : `audit_finops` (Couche 2) ne doit **jamais** importer le module pair `orcia_core.gates` (Couche 2) ; toutes les requêtes croisées s'effectuent par requêtes SQL asynchrones.
-  - Calculer les métriques sur fenêtres temporelles glissantes paramétrables (`7D`, `30D`, `90D`) avec support des filtres hiérarchiques (`GLOBAL`, `BU`, `TEAM`, `WORKSPACE`).
-  - Utiliser une terminologie claire et accessible dans l'interface : « Maîtrise humaine et qualité », « Cadrage actif d'intention », « Validation expéditive », « Temps de relecture trop court », « Écart de conformité architecturale ».
-  - Protéger l'application des recommandations via `enforce_scope_mutation_guard` (`HTTP 403 ERR_OBSERVER_MODE_READ_ONLY`).
-  - Couvrir les calculs et alertes par des évaluations déterministes à `0 $` (`tests/evals/test_story_6_3_cognitive_governance_evals.py`).
-- **Jamais (`Never`)** :
-  - Ne jamais introduire de termes anglais bruts ou de jargon dans les textes visibles utilisateur (interdiction formelle de `Rubber-Stamping`, `Pattern Drift`, `< 15 s` dans `fr.ts`/`en.ts`/JSX selon `i18n-and-shell.test.tsx`).
-  - Ne jamais modifier automatiquement la politique de validation d'un workflow sans le consentement explicite et signé d'un responsable (`Marc UJ-5` ou `Claire UJ-8`).
-  - Ne jamais injecter de logique de dépendance circulaire entre domaines dans le backend FastAPI.
+- **Always (`Always`)**:
+  - Respect `AD-19` modular isolation: `audit_finops` (Layer 2) must **never** import peer module `orcia_core.gates` (Layer 2); all cross-queries are executed via async SQL queries.
+  - Compute metrics over configurable rolling time windows (`7D`, `30D`, `90D`) supporting hierarchical filters (`GLOBAL`, `BU`, `TEAM`, `WORKSPACE`).
+  - Use clear, accessible terminology in the UI: "Human Mastery & Quality", "Active Intention Framing", "Expedited Approval", "Review Time Too Short", "Architectural Compliance Deviation".
+  - Protect applying recommendations via `enforce_scope_mutation_guard` (`HTTP 403 ERR_OBSERVER_MODE_READ_ONLY`).
+  - Cover calculations and alerts with `$0` deterministic evaluations (`tests/evals/test_story_6_3_cognitive_governance_evals.py`).
+- **Never (`Never`)**:
+  - Never introduce raw English jargon or internal terms in user-facing copy (strict prohibition of `Rubber-Stamping`, `Pattern Drift`, `< 15 s` in `fr.ts`/`en.ts`/JSX per `i18n-and-shell.test.tsx`).
+  - Never automatically modify a workflow's validation policy without explicit signed consent from an owner (`Marc UJ-5` or `Claire UJ-8`).
+  - Never inject circular dependency logic between domains in the FastAPI backend.
 
 ### 1.3 I/O & Edge-Case Matrix
 
-| Contexte / Indicateur | Mesure Observée | Résultat Métier | Statut / Alerte UI |
+| Context / Indicator | Observed Measure | Business Outcome | UI Status / Alert |
 | :--- | :--- | :--- | :--- |
-| Cadrage actif d'intention | Ratio $\ge 40\%$ | Équilibre sain entre cadrage amont et revue | Badge vert « Équilibré » |
-| Dérive vers relecture passive | Ratio $< 40\%$ | Trop de temps passé à corriger au lieu de cadrer | Alerte ambre « Déséquilibre intention » |
-| Approbation d'artefact lourd | Relecture $< 15$ s sur $> 1000$ mots | Marqueur `fast_approval_warning` activé | Comptabilisé dans le taux de validation expéditive |
-| Taux de validation expéditive | Taux $\ge 5\%$ sur le périmètre | Risque élevé d'approbations aveugles | Alerte rouge pour le responsable d'équipe |
-| Écart aux standards spine | Écart non couvert par dérogation | Non-conformité d'architecture détectée | Alerte rouge « Écart architectural » |
-| Workflow ultra-stable | $> 98\%$ validation rapide, 0 modif sur 30j | Recommandation : basculer en `sampling` 20% | Carte d'action avec bouton « Appliquer » |
-| Mode observateur | Clic sur « Appliquer la recommandation » | Rejet formel avec enveloppe RFC 9457 | `403 Forbidden` (`ERR_OBSERVER_MODE_READ_ONLY`) |
+| Active intention framing | Ratio $\ge 40\%$ | Healthy balance between upstream framing and review | Green badge "Balanced" |
+| Drift toward passive review | Ratio $< 40\%$ | Too much time spent fixing instead of framing | Amber alert "Intention Imbalance" |
+| Heavy artifact approval | Review $< 15$ s on $> 1000$ words | `fast_approval_warning` flag activated | Counted in expedited approval rate |
+| Expedited approval rate | Rate $\ge 5\%$ across scope | High risk of blind approvals | Red alert for the team lead |
+| Deviation from spine standards | Deviation not covered by waiver | Architectural non-compliance detected | Red alert "Architectural Deviation" |
+| Ultra-stable workflow | $> 98\%$ fast approval, 0 edits over 30d | Recommendation: switch to 20% `sampling` | Action card with "Apply" button |
+| Observer mode | Click on "Apply Recommendation" | Formal rejection with RFC 9457 envelope | `403 Forbidden` (`ERR_OBSERVER_MODE_READ_ONLY`) |
 
 ---
 
 ## 2. Acceptance Criteria (Given / When / Then)
 
-### Critère 1 : Calcul des 3 Contre-Métriques de Maîtrise Humaine (`FR-27`)
-- **Given** les données enregistrées dans `human_anchor_signatures`, `human_arbitration_requests`, `gate_evaluations` et `audit_ledger`,
-- **When** l'utilisateur consulte l'onglet Maîtrise humaine & Qualité de l'écran `/finops`,
-- **Then** le système calcule et affiche sur la fenêtre sélectionnée :
-  1. Le **Ratio de Cadrage Actif d'Intention** ($\frac{\text{Temps ancrages} + \text{arbitrages} + \text{challenges}}{\text{Temps humain total}}$), avec alerte ambre dès lors qu'il descend sous $40\%$ ;
-  2. Le **Taux de Validation Expéditive** (part des approbations avec `fast_approval_warning: true` ou sans consultation du briefing de revue), avec alerte rouge dès lors qu'il atteint ou dépasse $5\%$ ;
-  3. L'**Indice de Dérive et Conformité Architecturale** (écarts constatés vis-à-vis des règles de l'Architecture Spine hors dérogations formelles), avec cible à $0\%$.
+### Criterion 1: Calculation of the 3 Human Mastery Counter-Metrics (`FR-27`)
+- **Given** data recorded in `human_anchor_signatures`, `human_arbitration_requests`, `gate_evaluations`, and `audit_ledger`,
+- **When** the user views the Human Mastery & Quality tab on the `/finops` screen,
+- **Then** the system computes and displays over the selected window:
+  1. The **Active Intention Framing Ratio** ($\frac{\text{Anchor time} + \text{arbitrations} + \text{challenges}}{\text{Total human time}}$), with an amber alert whenever it drops below $40\%$;
+  2. The **Expedited Approval Rate** (share of approvals with `fast_approval_warning: true` or without viewing the review briefing), with a red alert whenever it reaches or exceeds $5\%$;
+  3. The **Architecture Drift & Compliance Index** (deviations observed against Architecture Spine rules excluding formal waivers), with a $0\%$ target.
 
-### Critère 2 : Moteur de Recommandations Actionnables d'Ajustement des Gates
-- **Given** un workflow présentant sur 30 jours un taux de succès aux Gates $> 98\%$, avec un temps médian inférieur au seuil minimal et `0` modification ou commentaire,
-- **When** le moteur d'impact cognitif évalue ce workflow,
-- **Then** il émet une recommandation actionnable proposant :
-  - soit d'alléger la Gate en politique par échantillonnage (`sampling` 20%) ou basée sur le risque (`risk_based`) afin d'éviter la lassitude des relecteurs (*Gate Fatigue*),
-  - soit de renforcer les ancrages humains obligatoires en amont.
+### Criterion 2: Actionable Gate Adjustment Recommendation Engine
+- **Given** a workflow showing $> 98\%$ Gate pass rate over 30 days, with median time below the minimum threshold and `0` edits or comments,
+- **When** the cognitive impact engine evaluates this workflow,
+- **Then** it emits an actionable recommendation proposing:
+  - either relaxing the Gate to a `sampling` (20%) or `risk_based` policy to prevent reviewer fatigue (*Gate Fatigue*),
+  - or strengthening mandatory upstream human anchors.
 
-### Critère 3 : Isolation Hexagonale Stricte `import-linter` (`AD-19`)
-- **Given** le package `packages/orcia-core/src/orcia_core/audit_finops/`,
-- **When** la suite `.venv/bin/lint-imports` est exécutée,
-- **Then** aucune importation directe du module `orcia_core.gates` n'est détectée dans `audit_finops`,
-- **And** le contrat `Contract 2` d'orthogonalité Couche 2 est respecté avec `0` violation.
+### Criterion 3: Strict `import-linter` Hexagonal Isolation (`AD-19`)
+- **Given** the `packages/orcia-core/src/orcia_core/audit_finops/` package,
+- **When** `.venv/bin/lint-imports` is executed,
+- **Then** no direct import of `orcia_core.gates` is detected in `audit_finops`,
+- **And** Layer 2 orthogonality `Contract 2` passes with `0` violations.
 
-### Critère 4 : Interface Utilisateur `@orcia/ui` & Vocabulaire Sans Jargon
-- **Given** le composant `FinopsHumanMasteryTab.tsx` monté dans l'écran `/finops`,
-- **When** l'interface est affichée en français ou en anglais,
-- **Then** tous les libellés utilisent un français et un anglais soignés, exempts de tout jargon interne ou anglicisme brut,
-- **And** le test automatisé `apps/web/src/__tests__/i18n-and-shell.test.tsx` valide l'absence totale de termes proscrits dans le DOM.
+### Criterion 4: `@orcia/ui` User Interface & Jargon-Free Vocabulary
+- **Given** the `FinopsHumanMasteryTab.tsx` component mounted in the `/finops` screen,
+- **When** the interface is rendered in French or English,
+- **Then** all labels use polished French and English, free of internal jargon or raw anglicisms,
+- **And** the automated test `apps/web/src/__tests__/i18n-and-shell.test.tsx` validates total absence of prohibited terms in the DOM.
 
-### Critère 5 : Application Sécurisée des Recommandations & Pyramide des Tests
-- **Given** une recommandation d'ajustement affichée dans l'interface,
-- **When** un utilisateur en rôle contributeur ou responsable clique sur « Appliquer l'ajustement »,
-- **Then** l'endpoint `POST /api/v1/finops/gates/policy-recommendation/{id}/apply` met à jour la politique de la Gate du workflow sous la garde `enforce_scope_mutation_guard`,
-- **And** un auditeur en mode `READ_ONLY_OBSERVER` reçoit un code `HTTP 403 ERR_OBSERVER_MODE_READ_ONLY`.
+### Criterion 5: Secure Recommendation Application & Test Pyramid
+- **Given** an adjustment recommendation displayed in the UI,
+- **When** a contributor or owner clicks "Apply Adjustment",
+- **Then** endpoint `POST /api/v1/finops/gates/policy-recommendation/{id}/apply` updates the workflow's Gate policy under `enforce_scope_mutation_guard`,
+- **And** an auditor in `READ_ONLY_OBSERVER` mode receives `HTTP 403 ERR_OBSERVER_MODE_READ_ONLY`.
 
 ---
 
@@ -103,67 +103,67 @@ ORCIA/
 ├── packages/
 │   ├── orcia-core/src/orcia_core/
 │   │   └── audit_finops/
-│   │       ├── cognitive_impact_service.py              [CRÉATION - Moteur de calcul des 3 métriques et recommandations]
+│   │       ├── cognitive_impact_service.py              [CREATE - 3 metrics & recommendations calculation engine]
 │   │       └── _internal/
-│   │           └── sql_cognitive_impact.py              [CRÉATION - Agrégation SQL asynchrone sans import gates]
+│   │           └── sql_cognitive_impact.py              [CREATE - Async SQL aggregation without importing gates]
 │   └── ui/src/
-│       ├── index.ts                                     [MODIFICATION - Export FinopsHumanMasteryTab]
+│       ├── index.ts                                     [MODIFY - Export FinopsHumanMasteryTab]
 │       └── primitives/finops/
-│           ├── FinopsHumanMasteryTab.tsx                [CRÉATION - Onglet Maîtrise humaine & Qualité]
-│           └── CognitiveMetricCard.tsx                  [CRÉATION - Carte de métrique avec jauge visuelle]
+│           ├── FinopsHumanMasteryTab.tsx                [CREATE - Human Mastery & Quality tab]
+│           └── CognitiveMetricCard.tsx                  [CREATE - Metric card with visual gauge]
 ├── apps/
 │   ├── api/src/orcia_api/
 │   │   ├── schemas/
-│   │   │   └── finops.py                                [MODIFICATION - Schémas RFC 9457 impact cognitif]
+│   │   │   └── finops.py                                [MODIFY - Cognitive impact RFC 9457 schemas]
 │   │   └── routers/
-│   │       └── finops.py                                [MODIFICATION - Endpoints /api/v1/finops/cognitive-impact]
+│   │       └── finops.py                                [MODIFY - /api/v1/finops/cognitive-impact endpoints]
 │   └── web/src/
 │       ├── features/finops/
-│       │   └── index.tsx                                [MODIFICATION - Intégration onglet Maîtrise humaine]
+│       │   └── index.tsx                                [MODIFY - Human Mastery tab integration]
 │       ├── i18n/locales/
-│       │   ├── fr.ts                                    [MODIFICATION - Textes soignés sans jargon]
-│       │   └── en.ts                                    [MODIFICATION - Textes anglais soignés]
+│       │   ├── fr.ts                                    [MODIFY - Polished jargon-free copy]
+│       │   └── en.ts                                    [MODIFY - Polished English copy]
 │       └── e2e/
-│           └── 12-finops-and-audit-provenance.spec.ts   [CRÉATION - Scénario E2E Playwright gouvernance]
+│           └── 12-finops-and-audit-provenance.spec.ts   [CREATE - Governance Playwright E2E scenario]
 └── tests/
     ├── unit/
-    │   └── test_story_6_3_cognitive_impact_service.py   [CRÉATION - Tests unitaires calculs et règles d'alerte]
+    │   └── test_story_6_3_cognitive_impact_service.py   [CREATE - Calculations and alert rules unit tests]
     ├── integration/
-    │   └── test_story_6_3_cognitive_impact_postgres18.py[CRÉATION - Testcontainers PG18 requêtes d'agrégation]
+    │   └── test_story_6_3_cognitive_impact_postgres18.py[CREATE - Testcontainers PG18 aggregation queries]
     └── evals/
-        └── test_story_6_3_cognitive_governance_evals.py [CRÉATION - Évaluations déterministes 0 $]
+        └── test_story_6_3_cognitive_governance_evals.py [CREATE - $0 deterministic evaluations]
 ```
 
 ---
 
 ## 4. Ordered Tasks (Dependencies First)
 
-### Tâche 1 : Requêtes d'Agrégation SQL Pures (Sans Import `gates`)
-- Créer `packages/orcia-core/src/orcia_core/audit_finops/_internal/sql_cognitive_impact.py`.
-- Rédiger les requêtes SQL asynchrones interrogeant `gate_evaluations`, `human_anchor_signatures`, `human_arbitration_requests` et `audit_ledger` pour agréger les durées actives, les avertissements `fast_approval_warning` et les dérives.
-- Valider l'absence totale d'import de `orcia_core.gates`.
+### Task 1: Pure SQL Aggregation Queries (Without Importing `gates`)
+- Create `packages/orcia-core/src/orcia_core/audit_finops/_internal/sql_cognitive_impact.py`.
+- Write async SQL queries reading `gate_evaluations`, `human_anchor_signatures`, `human_arbitration_requests`, and `audit_ledger` to aggregate active durations, `fast_approval_warning` warnings, and drifts.
+- Verify total absence of `orcia_core.gates` imports.
 
-### Tâche 2 : Service Métier & Moteur de Recommandations
-- Créer `packages/orcia-core/src/orcia_core/audit_finops/cognitive_impact_service.py`.
-- Implémenter le calcul des 3 ratios : Ratio de cadrage actif, Taux de validation expéditive, Indice de conformité d'architecture.
-- Implémenter le moteur de détection des situations de lassitude des relecteurs (taux $> 98\%$, revue rapide, 0 modif) et génération de recommandations.
+### Task 2: Business Service & Recommendation Engine
+- Create `packages/orcia-core/src/orcia_core/audit_finops/cognitive_impact_service.py`.
+- Implement calculation of the 3 ratios: Active Framing Ratio, Expedited Approval Rate, Architecture Compliance Index.
+- Implement detection of reviewer fatigue situations (rate $> 98\%$, fast review, 0 edits) and recommendation generation.
 
-### Tâche 3 : Endpoints Backend FastAPI & SDK OpenAPI
-- Enrichir `apps/api/src/orcia_api/schemas/finops.py` avec les schémas d'impact cognitif et de recommandations.
-- Ajouter dans `apps/api/src/orcia_api/routers/finops.py` :
+### Task 3: FastAPI Backend Endpoints & OpenAPI SDK
+- Extend `apps/api/src/orcia_api/schemas/finops.py` with cognitive impact and recommendation schemas.
+- Add to `apps/api/src/orcia_api/routers/finops.py`:
   - `GET /api/v1/finops/cognitive-impact`
-  - `POST /api/v1/finops/gates/policy-recommendation/{recommendation_id}/apply` (protégé par `enforce_scope_mutation_guard`).
-- Régénérer le SDK client OpenAPI via `scripts/export_openapi.py` (`0-diff`).
+  - `POST /api/v1/finops/gates/policy-recommendation/{recommendation_id}/apply` (protected by `enforce_scope_mutation_guard`).
+- Regenerate the OpenAPI client SDK via `scripts/export_openapi.py` (`0-diff`).
 
-### Tâche 4 : Composants `@orcia/ui` & Textes i18n Sans Jargon
-- Développer `packages/ui/src/primitives/finops/FinopsHumanMasteryTab.tsx` et `CognitiveMetricCard.tsx`.
-- Enrichir `apps/web/src/i18n/locales/{fr,en}.ts` avec un vocabulaire accessible (« Maîtrise humaine et qualité », « Cadrage actif d'intention », « Validation expéditive »).
-- Valider le montage dans `apps/web/src/features/finops/index.tsx` sous l'onglet dédié.
-- Vérifier la conformité au test `i18n-and-shell.test.tsx`.
+### Task 4: `@orcia/ui` Components & Jargon-Free i18n Copy
+- Develop `packages/ui/src/primitives/finops/FinopsHumanMasteryTab.tsx` and `CognitiveMetricCard.tsx`.
+- Update `apps/web/src/i18n/locales/{fr,en}.ts` with accessible terminology ("Human Mastery & Quality", "Active Intention Framing", "Expedited Approval").
+- Validate mounting in `apps/web/src/features/finops/index.tsx` under the dedicated tab.
+- Verify compliance with the `i18n-and-shell.test.tsx` test.
 
-### Tâche 5 : Pyramide des Tests `AD-17`, Evals & E2E
-- Couche 1a : Tests unitaires Python des formules de ratios et des seuils d'alerte.
-- Couche 1b : Tests composants Vitest et survie au rafraîchissement `F5`.
-- Couche 2 : Test d'intégration `testcontainers` PostgreSQL 18 vérifiant la restitution exacte des indicateurs calculés sur données réelles.
-- Couche 4 : Évaluation déterministe à 0 $ dans `tests/evals/test_story_6_3_cognitive_governance_evals.py`.
-- Couche 5 : Scénario E2E Playwright `apps/web/e2e/12-finops-and-audit-provenance.spec.ts`.
+### Task 5: `AD-17` Test Pyramid, Evals & E2E
+- Layer 1a: Python unit tests for ratio formulas and alert thresholds.
+- Layer 1b: Vitest component tests and `F5` refresh survival.
+- Layer 2: `testcontainers` PostgreSQL 18 integration test verifying exact rendering of computed indicators on real data.
+- Layer 4: $0 deterministic evaluation in `tests/evals/test_story_6_3_cognitive_governance_evals.py`.
+- Layer 5: Playwright E2E scenario `apps/web/e2e/12-finops-and-audit-provenance.spec.ts`.

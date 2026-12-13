@@ -1,54 +1,54 @@
-# Story 5.4 — Coquille Globale Direction C Enrichie (Mire /login Bi-Mode, Mode Rail Collapsible, Header Santé DBOS/Outbox & Accueil Anti-Empty-State Scopé)
+# Story 5.4 — Enriched Direction C Global Shell (Bi-Mode /login Screen, Collapsible Rail Mode, DBOS/Outbox Health Header & Scoped Anti-Empty-State Home)
 
-- **Date** : 2026-10-30
-- **Story / Clé Sprint** : `5-4-coquille-globale-direction-c-enrichie-mire-login-bi-mode-mode` (`Epic 5`)
-- **Auteur / Contexte** : Implémentation de la mire `/login` bi-mode (SSO OIDC PKCE primaire + accordéon secondaire Argon2id/TOTP + erreurs RFC 9457 + guard `beforeLoad`), de la Sidebar repliable en Mode Rail (`240px <-> 72px`, raccourci `[`, badge `orcia-pack-sdlc`), du `TopHeaderBar` (Workspace/Pack + Sprint actif + santé `DBOS/PG18` et `Outbox`), et de l'accueil Anti-Empty-State (`/`) avec `<SprintContextWidget />` et `<ScopedPromptBox />` (`FR-1`, `AD-15`, `AD-19`, `AD-21`, `UX-DR1`, `UX-DR2`).
-- **Commits associés** : `working-tree`
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte & Problématique
-- L'arrivée quotidienne dans ORCIA doit éviter l'effet « page blanche » (Anti-Empty-State) tout en séparant clairement l'authentification SSO d'Entreprise de l'administration locale de secours, et en rendant immédiatement visibles l'état de santé de l'orchestrateur (`DBOS/PG18`, `Outbox`) et le périmètre documentaire RAG interrogé.
-
-### 1.2 Factorisation & Contrôle de Volumétrie
-- 5 primitives modulaires `< 250` lignes créées dans `@orcia/ui` (`packages/ui/src/primitives/`) :
-  - `BiModeLoginView.tsx` (`233` lignes)
-  - `CollapsibleAppRail.tsx` (`120` lignes)
-  - `TopHeaderBar.tsx` (`97` lignes)
-  - `SprintContextWidget.tsx` (`98` lignes)
-  - `ScopedPromptBox.tsx` (`182` lignes)
+- **Date**: `2026-10-30`
+- **Story / Sprint Key**: `5-4-coquille-globale-direction-c-enrichie-mire-login-bi-mode-mode` (`Epic 5`)
+- **Author / Context**: Implementation of the bi-mode `/login` screen (primary OIDC PKCE SSO + secondary Argon2id/TOTP accordion + RFC 9457 errors + `beforeLoad` guard), the collapsible Sidebar in Rail Mode (`240px <-> 72px`, `[` shortcut, `orcia-pack-sdlc` badge), the `TopHeaderBar` (Workspace/Pack + Active Sprint + `DBOS/PG18` and `Outbox` health), and the Anti-Empty-State home (`/`) with `<SprintContextWidget />` and `<ScopedPromptBox />` (`FR-1`, `AD-15`, `AD-19`, `AD-21`, `UX-DR1`, `UX-DR2`).
+- **Associated Commits**: `working-tree`
 
 ---
 
-## 2. Plan d'Implémentation
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 2.1 Mire `/login` Bi-Mode & Guard TanStack Router (`apps/web/src/routes/login.tsx` & `routes/index.tsx`)
-- Bouton primaire **SSO d'Entreprise (OIDC PKCE)**.
-- Accordéon secondaire replié par défaut (*« Connexion locale / Administrateur de secours »*) avec champs email, mot de passe Argon2id et code TOTP 2FA + bannière d'erreur structurée **RFC 9457** (`errorCode`, `detail`, `traceId`).
-- Guard `beforeLoad` sur `/` redirigeant vers `/login` lorsque `search.auth === "unauthenticated"`.
+### 1.1 Context & Problem Statement
+- Daily landing in ORCIA must avoid the "blank page" effect (Anti-Empty-State) while clearly separating Enterprise SSO authentication from local break-glass administration, and making orchestrator health (`DBOS/PG18`, `Outbox`) and the queried RAG document scope immediately visible.
 
-### 2.2 Mode Rail Collapsible, TopHeaderBar & Accueil Anti-Empty-State
-- `<CollapsibleAppRail />` : bascule `240px <-> 72px` via clic ou touche `[`, badge `orcia-pack-sdlc` en pied et pastilles temps réel.
-- `<TopHeaderBar />` : sélecteur Workspace/Pack + Sprint/PI actif + pastilles de santé `DBOS/PG18` et `Outbox (DLQ=0)`.
-- `<SprintContextWidget />` : synthèse du Sprint actif et CTA 1-clic *« Auditer les risques du sprint / lot avec l'IA »*.
-- `<ScopedPromptBox />` : sélection explicite des sources RAG autorisées (`Permission Broker`) et du Tier cognitif (`TIER_1_FAST`, `TIER_2_STANDARD`, `TIER_3_DEEP`).
+### 1.2 Factorization & Volume Control
+- 5 modular primitives `< 250` lines created in `@orcia/ui` (`packages/ui/src/primitives/`):
+  - `BiModeLoginView.tsx` (`233` lines)
+  - `CollapsibleAppRail.tsx` (`120` lines)
+  - `TopHeaderBar.tsx` (`97` lines)
+  - `SprintContextWidget.tsx` (`98` lines)
+  - `ScopedPromptBox.tsx` (`182` lines)
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 2. Implementation Plan
 
-### 3.1 Fichiers Développés & Modifiés
-| Fichier | Nature | Description synthétique |
+### 2.1 Bi-Mode `/login` Screen & TanStack Router Guard (`apps/web/src/routes/login.tsx` & `routes/index.tsx`)
+- Primary button **Enterprise SSO (OIDC PKCE)**.
+- Secondary accordion collapsed by default (`Connexion locale / Administrateur de secours`) with email, Argon2id password, and 2FA TOTP code fields + structured **RFC 9457** error banner (`errorCode`, `detail`, `traceId`).
+- `beforeLoad` guard on `/` redirecting to `/login` when `search.auth === "unauthenticated"`.
+
+### 2.2 Collapsible Rail Mode, TopHeaderBar & Anti-Empty-State Home
+- `<CollapsibleAppRail />`: toggles `240px <-> 72px` via click or `[` key, `orcia-pack-sdlc` badge in footer, and real-time status pills.
+- `<TopHeaderBar />`: Workspace/Pack selector + active Sprint/PI + `DBOS/PG18` and `Outbox (DLQ=0)` health pills.
+- `<SprintContextWidget />`: active Sprint summary and 1-click CTA `Auditer les risques du sprint / lot avec l'IA`.
+- `<ScopedPromptBox />`: explicit selection of authorized RAG sources (`Permission Broker`) and cognitive Tier (`TIER_1_FAST`, `TIER_2_STANDARD`, `TIER_3_DEEP`).
+
+---
+
+## 3. Summary of Changes & Results (Post-Implementation)
+
+### 3.1 Developed & Modified Files
+| File | Type | Summary Description |
 | :--- | :--- | :--- |
-| `packages/ui/src/primitives/BiModeLoginView.tsx` | Création | Mire `/login` bi-mode (SSO OIDC + accordéon Argon2id/TOTP + RFC 9457) |
-| `packages/ui/src/primitives/CollapsibleAppRail.tsx` | Création | Sidebar repliable `240px <-> 72px` (`[`) + badge `orcia-pack-sdlc` |
-| `packages/ui/src/primitives/TopHeaderBar.tsx` | Création | Barre supérieure Workspace/Pack, Sprint actif & santé DBOS/Outbox |
-| `packages/ui/src/primitives/SprintContextWidget.tsx` | Création | Widget Sprint actif avec audit IA des risques en 1 clic |
-| `packages/ui/src/primitives/ScopedPromptBox.tsx` | Création | Boîte de prompt scopée aux sources RAG autorisées & Tier cognitif |
-| `apps/web/src/routes/login.tsx` | Création | Route TanStack Router `/login` |
-| `apps/web/src/routes/index.tsx` | Modification | Accueil Anti-Empty-State & guard `beforeLoad` |
+| `packages/ui/src/primitives/BiModeLoginView.tsx` | Created | Bi-mode `/login` screen (OIDC SSO + Argon2id/TOTP accordion + RFC 9457) |
+| `packages/ui/src/primitives/CollapsibleAppRail.tsx` | Created | Collapsible sidebar `240px <-> 72px` (`[`) + `orcia-pack-sdlc` badge |
+| `packages/ui/src/primitives/TopHeaderBar.tsx` | Created | Top bar with Workspace/Pack, active Sprint & DBOS/Outbox health |
+| `packages/ui/src/primitives/SprintContextWidget.tsx` | Created | Active Sprint widget with 1-click AI risk audit |
+| `packages/ui/src/primitives/ScopedPromptBox.tsx` | Created | Prompt box scoped to authorized RAG sources & cognitive Tier |
+| `apps/web/src/routes/login.tsx` | Created | `/login` TanStack Router route |
+| `apps/web/src/routes/index.tsx` | Modified | Anti-Empty-State home & `beforeLoad` guard |
 
-### 3.2 Résultats Chiffrés, Métriques & Qualité
-- **Tests Vitest `@orcia/ui` & `@orcia/web`** : `31 passed` (`22` dans `@orcia/ui` + `9` dans `@orcia/web`).
+### 3.2 Quantitative Results, Metrics & Quality
+- **Vitest `@orcia/ui` & `@orcia/web` tests**: `31 passed` (`22` in `@orcia/ui` + `9` in `@orcia/web`).

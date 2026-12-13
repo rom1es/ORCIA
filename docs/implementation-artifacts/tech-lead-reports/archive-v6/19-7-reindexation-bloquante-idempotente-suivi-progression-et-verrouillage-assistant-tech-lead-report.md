@@ -1,67 +1,67 @@
-# Rapport Tech Lead & Implémentation — Story 19.7 : Réindexation Bloquante Idempotente, Suivi de Progression & Verrouillage Assistant/Recherche (D9, D12)
+# Tech Lead & Implementation Report — Story 19.7: Idempotent Blocking Reindexing, Progress Tracking & Assistant/Search Locking (D9, D12)
 
-- **Date** : 2026-11-15
-- **Story / Clé Sprint** : `19-7-reindexation-bloquante-idempotente-suivi-progression-et-verrouillage-assistant` (`Epic 19` — Décisions D9, D12)
-- **Capacité(s)** : `CAP-190` (Hub Modèles IA Fiable, Découverte Dynamique 0 Token, Test Réel & Embeddings Sémantiques), impacte `CAP-070` (Recherche Hybride Documentaire RAG & Fédérée 2 Vitesses), `CAP-071` (Ingestion Documentaire Détaillée Multi-Format), `CAP-060` (Mon Assistant Conversationnel 3 Vitesses), `CAP-181` (Sources d'Espace Multi-Nature & Code Graph GitNexus) — classification : `feature`
-- **Auteur / Contexte** : Amelia (`bmad-dev-worker`) / Implémentation de la Story 19.7 clôturant l'Epic 19 sur la branche `feat/epic-19-hub-modeles-ia-et-embeddings-semantiques`.
-- **Commits associés** : à venir
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte & Problématique
-
-La Story 19.7 constitue l'étape finale d'ancrage et de robustesse de l'Epic 19. Après l'introduction du port hexagonal `EmbeddingPort` (Story 19.5) et la purge des anciens pseudo-vecteurs SHA-256 avec mise en place du blocage sans modèle (Story 19.6), le système requiert un mécanisme strict et fiable de réindexation globale bloquante et idempotente lors de l'enregistrement initial ou de tout changement du modèle d'embedding actif.
-
-Les enjeux critiques définis par les décisions `D9`, `D11` et `D12` (`AD-24`, PRD) sont :
-1. **Intégrité absolue de l'espace vectoriel (Zéro mélange inter-modèles, D9)** :
-   - Deux modèles d'embedding distincts (ex. `text-embedding-3-small` vs `mistral-embed` vs `text-embedding-004`) projettent les concepts sémantiques dans des espaces vectoriels mutuellement incompatibles, même à dimension égale (1024).
-   - Tout calcul de similarité cosinus (`<=>`) entre un vecteur de requête généré par le Modèle B et des chunks indexés par le Modèle A produit un classement incohérent.
-   - Par conséquent, dès qu'un modèle est activé ou modifié, aucun chunk de l'ancien modèle ne doit coexister avec ceux du nouveau dans une recherche sémantique active.
-2. **Réindexation bloquante complète orchestrée par worker (D9)** :
-   - La réindexation doit recalculer les vecteurs 1024 de tous les `kb_chunks` documentaires (`chunk_role IN ('PARENT', 'CHILD', 'UNIFIED_JIRA', 'DDL_SCHEMA')`) par lots idempotents (`batch_size = 50`), avec mise à jour continue de la progression (`progress_percentage`, `processed_chunks`, `total_chunks`).
-   - Le job doit également rejouer et débloquer les sources documentaires en statut `AWAITING_EMBEDDING_MODEL` (Confluence, Jira, DDL, Markdown, PDF) pour les amener à l'état `SYNCED`.
-   - Le graphe de symboles GitNexus / codegraph (`SOURCE_CODE`) est **strictement exclu** de la réindexation et continue d'indexer à $0\ \$$ token avec `embedding = NULL` (`D11`).
-3. **Verrouillage total de la recherche RAG et de Mon Assistant pendant le job (D9, D12)** :
-   - Pendant toute la durée du job (`reindexing_status == 'IN_PROGRESS'`) :
-     - Toute recherche RAG (`POST /api/v1/ontology-rag/rag/search`, Vitesse 2/3, `⌘K`) est immédiatement rejetée avec le statut **`HTTP 503 Service Unavailable`** au format RFC 9457 Problem Details (`ERR_RAG_REINDEX_IN_PROGRESS`) incluant la progression (`progress_percentage`).
-     - **Mon Assistant est totalement bloqué** : l'API rejette tout tour conversationnel avec `HTTP 503 ERR_RAG_REINDEX_IN_PROGRESS` ; l'UI affiche une bannière bloquante avec le pourcentage rafraîchi en temps réel, et la zone de saisie ainsi que le bouton d'envoi sont matériellement désactivés (`disabled = true`). Zéro mode dégradé lexical, zéro repli fantaisiste.
-4. **Idempotence, résilience aux pannes et concurrence (D9)** :
-   - L'état du job est matérialisé dans une table PostgreSQL `rag_reindexing_jobs` (UUIDv7, statut, progression, horodatages, horodatage de démarrage et de fin).
-   - Un verrou unique empêche les exécutions concurrentes. Si un changement de modèle intervient pendant un job en cours, l'ancien job est proprement marqué `CANCELLED` et le nouveau job prend le relais.
-   - En cas d'interruption / crash du worker, la reprise ne retraite que les chunks non encore vectorisés avec le modèle cible (`embedding_model_id != target_model_id` ou `IS NULL`), sans doublon ni corruption.
-   - En cas d'échec irrémédiable du job, le statut bascule à `FAILED` avec message d'erreur clair, le système reste bloqué, et une action admin « Relancer la réindexation » (`POST /api/v1/settings/ai-models/reindex-embeddings`) permet de relancer le calcul.
-5. **Mise en file persistante des ingestions concurrentes (D9)** :
-   - Toute ingestion documentaire ou webhook arrivant pendant le recalcul est placée dans `rag_reindexing_pending_ingestions` et différée jusqu'à la fin du job, évitant toute écriture sur l'ancien modèle.
-6. **Événements Outbox et traçabilité** :
-   - Émission des événements `EmbeddingReindexStarted`, `EmbeddingReindexCompleted`, `EmbeddingReindexFailed` dans `domain_events_outbox`.
+- **Date**: 2026-11-15
+- **Story / Sprint Key**: `19-7-reindexation-bloquante-idempotente-suivi-progression-et-verrouillage-assistant` (`Epic 19` — Decisions D9, D12)
+- **Capability(ies)**: `CAP-190` (Reliable AI Models Hub, 0-Token Dynamic Discovery, Real Connection Test & Semantic Embeddings), impacts `CAP-070` (Document RAG Hybrid Search & 2-Speed Federated Search), `CAP-071` (Detailed Multi-Format Document Ingestion), `CAP-060` (3-Speed Conversational Assistant), `CAP-181` (Multi-Nature Workspace Sources & GitNexus Code Graph) — classification: `feature`
+- **Author / Context**: Amelia (`bmad-dev-worker`) / Implementation of Story 19.7 closing Epic 19 on branch `feat/epic-19-hub-modeles-ia-et-embeddings-semantiques`.
+- **Associated Commits**: pending
 
 ---
 
-### 1.2 Exploration, Analyse d'Impact GitNexus, Factorisation & Dette Technique
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-- **Analyse d'Impact GitNexus (`repo: 'ORCIA'`, `upstream`)** :
-  - Symboles impactés :
-    - `search_hybrid_rag` (`apps/api/src/orcia_api/routers/ontology_and_rag.py`) : ajout du garde-fou réindexation (`assert_rag_operational` / statut job).
-    - `get_embedding_port` / dépendances Assistant (`apps/api/src/orcia_api/dependencies/portal_and_assistant.py`) : levée de `RagReindexInProgressError` si réindexation active.
-    - `AssistantSpeedSelectorAndStreamView` (`packages/ui/src/primitives/AssistantSpeedSelectorAndStreamView.tsx`) : affichage bannière progression réindexation, désactivation saisie.
-    - `AiModelsHubService` / routeurs hub (`apps/api/src/orcia_api/routers/ai_models_hub.py`) : déclenchement automatique de réindexation lors d'un basculement de modèle actif, exposition de `GET /reindex-status` et `POST /reindex-embeddings`.
-    - `packages/orcia-core/src/orcia_core/rag/` : création de `packages/orcia-core/src/orcia_core/rag/reindex.py` (orchestrateur de réindexation, gestionnaire d'état, requêtes SQL de batches).
-    - `apps/worker/src/orcia_worker/` : création de `rag_reindexer.py` (acteur Dramatiq `rag_reindex_actor`).
-- **Opportunités de Factorisation & Contrôle de Volumétrie** :
-  - Centralisation des requêtes SQL de réindexation dans `packages/orcia-core/src/orcia_core/rag/_internal/sql_reindex.py` (< 300 lignes).
-  - Gestion unifiée du statut de réindexation et du verrou de job pour l'API et le Worker.
-  - Définition stricte des erreurs RFC 9457 dans `packages/orcia-core/src/orcia_core/rag/errors.py` (`ERR_RAG_REINDEX_IN_PROGRESS` avec `status = 503`).
-  - Ajout de l'extension optionnelle `progress_percentage: int | None` sur `ProblemDetails` (`apps/api/src/orcia_api/schemas/problem_details.py`).
-  - Résolution et suppression définitive du `TODO(19-7-reindexation-bloquante-idempotente-suivi-progression-et-verrouillage-assistant)` dans `packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_workspace_datasources_mutations.py`.
+### 1.1 Context & Problem Statement
+
+Story 19.7 constitutes the final anchoring and robustness step of Epic 19. Following the introduction of the `EmbeddingPort` hexagonal port (Story 19.5) and the purge of old SHA-256 pseudo-vectors with model-less blocking (Story 19.6), the system requires a strict and reliable mechanism for blocking, idempotent global reindexing upon initial registration or any change of the active embedding model.
+
+The critical challenges defined by decisions `D9`, `D11`, and `D12` (`AD-24`, PRD) are:
+1. **Absolute vector space integrity (Zero cross-model mixing, D9)**:
+   - Two distinct embedding models (e.g., `text-embedding-3-small` vs `mistral-embed` vs `text-embedding-004`) project semantic concepts into mutually incompatible vector spaces, even at equal dimension (1024).
+   - Any cosine similarity calculation (`<=>`) between a query vector generated by Model B and chunks indexed by Model A produces incoherent ranking.
+   - Consequently, as soon as a model is activated or modified, no chunk from the old model may coexist with those from the new one in active semantic search.
+2. **Full worker-orchestrated blocking reindexing (D9)**:
+   - Reindexing must recompute the 1024-dim vectors of all document `kb_chunks` (`chunk_role IN ('PARENT', 'CHILD', 'UNIFIED_JIRA', 'DDL_SCHEMA')`) in idempotent batches (`batch_size = 50`), with continuous progress updates (`progress_percentage`, `processed_chunks`, `total_chunks`).
+   - The job must also replay and unblock document sources in `AWAITING_EMBEDDING_MODEL` status (Confluence, Jira, DDL, Markdown, PDF) to bring them to `SYNCED` state.
+   - The GitNexus / codegraph symbol graph (`SOURCE_CODE`) is **strictly excluded** from reindexing and continues indexing at `$0` tokens with `embedding = NULL` (`D11`).
+3. **Total locking of RAG search and My Assistant during the job (D9, D12)**:
+   - Throughout the entire duration of the job (`reindexing_status == 'IN_PROGRESS'`):
+     - Any RAG search (`POST /api/v1/ontology-rag/rag/search`, Speed 2/3, `⌘K`) is immediately rejected with **`HTTP 503 Service Unavailable`** status in RFC 9457 Problem Details format (`ERR_RAG_REINDEX_IN_PROGRESS`) including progress (`progress_percentage`).
+     - **My Assistant is completely locked**: the API rejects any conversational turn with `HTTP 503 ERR_RAG_REINDEX_IN_PROGRESS`; the UI displays a blocking banner with the percentage refreshed in real time, and both the input area and send button are physically disabled (`disabled = true`). Zero degraded lexical mode, zero contrived fallback.
+4. **Idempotency, crash resilience, and concurrency (D9)**:
+   - Job state is materialized in a PostgreSQL table `rag_reindexing_jobs` (UUIDv7, status, progress, timestamps, start and completion times).
+   - A unique lock prevents concurrent executions. If a model change occurs during an active job, the old job is cleanly marked `CANCELLED` and the new job takes over.
+   - On worker interruption / crash, resumption only reprocesses chunks not yet vectorized with the target model (`embedding_model_id != target_model_id` or `IS NULL`), without duplicates or corruption.
+   - On unrecoverable job failure, the status switches to `FAILED` with a clear error message, the system stays locked, and an admin action "Retry reindexing" (`POST /api/v1/settings/ai-models/reindex-embeddings`) allows restarting the computation.
+5. **Persistent queuing of concurrent ingestions (D9)**:
+   - Any document ingestion or webhook arriving during recomputation is placed in `rag_reindexing_pending_ingestions` and deferred until the job completes, avoiding any write using the old model.
+6. **Outbox events and traceability**:
+   - Emission of `EmbeddingReindexStarted`, `EmbeddingReindexCompleted`, `EmbeddingReindexFailed` events into `domain_events_outbox`.
 
 ---
 
-## 2. Plan d'Implémentation
+### 1.2 Exploration, GitNexus Impact Analysis, Refactoring & Technical Debt
 
-### 2.1 Schéma de Données & Migration Alembic (`infra/migrations/versions/20261115_2307_story_19_7_rag_reindexing_jobs_and_queue.py`)
-- **Table `rag_reindexing_jobs`** :
+- **GitNexus Impact Analysis (`repo: 'ORCIA'`, `upstream`)**:
+  - Impacted symbols:
+    - `search_hybrid_rag` (`apps/api/src/orcia_api/routers/ontology_and_rag.py`): added reindexing guardrail (`assert_rag_operational` / job status).
+    - `get_embedding_port` / Assistant dependencies (`apps/api/src/orcia_api/dependencies/portal_and_assistant.py`): raises `RagReindexInProgressError` if reindexing is active.
+    - `AssistantSpeedSelectorAndStreamView` (`packages/ui/src/primitives/AssistantSpeedSelectorAndStreamView.tsx`): renders reindexing progress banner, disables input.
+    - `AiModelsHubService` / hub routers (`apps/api/src/orcia_api/routers/ai_models_hub.py`): automatic reindexing trigger upon active model switch, exposes `GET /reindex-status` and `POST /reindex-embeddings`.
+    - `packages/orcia-core/src/orcia_core/rag/`: created `packages/orcia-core/src/orcia_core/rag/reindex.py` (reindexing orchestrator, state manager, batch SQL queries).
+    - `apps/worker/src/orcia_worker/`: created `rag_reindexer.py` (Dramatiq actor `rag_reindex_actor`).
+- **Refactoring Opportunities & Line-Count Control**:
+  - Centralized reindexing SQL queries in `packages/orcia-core/src/orcia_core/rag/_internal/sql_reindex.py` (< 300 lines).
+  - Unified management of reindexing status and job lock for API and Worker.
+  - Strict definition of RFC 9457 errors in `packages/orcia-core/src/orcia_core/rag/errors.py` (`ERR_RAG_REINDEX_IN_PROGRESS` with `status = 503`).
+  - Added optional extension `progress_percentage: int | None` on `ProblemDetails` (`apps/api/src/orcia_api/schemas/problem_details.py`).
+  - Resolved and permanently removed `TODO(19-7-reindexation-bloquante-idempotente-suivi-progression-et-verrouillage-assistant)` in `packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_workspace_datasources_mutations.py`.
+
+---
+
+## 2. Implementation Plan
+
+### 2.1 Data Schema & Alembic Migration (`infra/migrations/versions/20261115_2307_story_19_7_rag_reindexing_jobs_and_queue.py`)
+- **`rag_reindexing_jobs` table**:
   - `id` UUID PRIMARY KEY (UUIDv7)
   - `target_model_id` UUID NOT NULL REFERENCES `workspace_llm_tier_mappings(id)` ON DELETE CASCADE
   - `target_model_name` VARCHAR(128) NOT NULL
@@ -76,7 +76,7 @@ Les enjeux critiques définis par les décisions `D9`, `D11` et `D12` (`AD-24`, 
   - `updated_at` TIMESTAMPTZ NOT NULL DEFAULT NOW()
   - `created_by` VARCHAR(128) NOT NULL DEFAULT 'system'
   - `cancelled_by_job_id` UUID NULL
-- **Table `rag_reindexing_pending_ingestions`** :
+- **`rag_reindexing_pending_ingestions` table**:
   - `id` UUID PRIMARY KEY (UUIDv7)
   - `workspace_id` UUID NOT NULL REFERENCES `workspaces(id)` ON DELETE CASCADE
   - `datasource_id` UUID NOT NULL REFERENCES `workspace_datasources(id)` ON DELETE CASCADE
@@ -85,124 +85,124 @@ Les enjeux critiques définis par les décisions `D9`, `D11` et `D12` (`AD-24`, 
   - `status` VARCHAR(32) NOT NULL CHECK (`status IN ('PENDING', 'PROCESSED', 'FAILED')`) DEFAULT 'PENDING'
   - `created_at` TIMESTAMPTZ NOT NULL DEFAULT NOW()
   - `processed_at` TIMESTAMPTZ NULL
-- **Index B-Tree et partiel** :
-  - Index partiel d'unicité pour garantir un seul job actif à la fois (`PENDING`, `IN_PROGRESS`) : `CREATE UNIQUE INDEX idx_rag_reindex_single_active ON rag_reindexing_jobs ((true)) WHERE status IN ('PENDING', 'IN_PROGRESS');`
-  - Index de tri : `CREATE INDEX idx_rag_reindexing_jobs_created_at ON rag_reindexing_jobs (created_at DESC);`
-- **Réversibilité (`upgrade` / `downgrade`)** testée.
+- **B-Tree and partial indexes**:
+  - Partial unique index guaranteeing only one active job at a time (`PENDING`, `IN_PROGRESS`): `CREATE UNIQUE INDEX idx_rag_reindex_single_active ON rag_reindexing_jobs ((true)) WHERE status IN ('PENDING', 'IN_PROGRESS');`
+  - Sort index: `CREATE INDEX idx_rag_reindexing_jobs_created_at ON rag_reindexing_jobs (created_at DESC);`
+- **Reversibility (`upgrade` / `downgrade`)** tested.
 
-### 2.2 Noyau Métier Hexagonal & Workers (`packages/orcia-core/`, `apps/worker/`)
-- **`packages/orcia-core/src/orcia_core/rag/errors.py`** :
-  - Déclaration de `RagReindexInProgressError(OrciaDomainError)` avec `error_code = "ERR_RAG_REINDEX_IN_PROGRESS"`, `http_status = 503`, `type_slug = "rag-reindex-in-progress"`, recevant `progress_percentage: int = 0` et `job_id: str | None = None`.
-  - Enregistrement des libellés localisés fr/en dans `RAG_ERROR_CATALOG`.
-- **`packages/orcia-core/src/orcia_core/rag/reindex.py` & `_internal/sql_reindex.py`** :
-  - Gestionnaire de cycle de vie des jobs : `create_or_replace_reindex_job`, `get_active_reindex_job`, `get_latest_reindex_job`, `record_reindex_batch_progress`, `complete_reindex_job`, `fail_reindex_job`.
-  - Itération par lots idempotents de 50 chunks sur `kb_chunks` où `chunk_role != 'AST_SYMBOL'` et `(embedding_model_id != target_model_id OR embedding_model_id IS NULL)`.
-  - Calcul des embeddings sémantiques réels via `EmbeddingPort.embed(...)` par lot.
-  - Mise à jour atomique en base avec `embedding`, `embedding_model_id = target_model_id`, `embedding_generated_at = NOW()`.
-  - Rejeu et déblocage des datasources `AWAITING_EMBEDDING_MODEL` à l'achèvement du job vers `SYNCED`.
-  - Dépilement des ingestions en attente (`rag_reindexing_pending_ingestions`).
-  - Émission des événements Outbox `EmbeddingReindexStarted`, `EmbeddingReindexCompleted`, `EmbeddingReindexFailed`.
-- **`apps/worker/src/orcia_worker/rag_reindexer.py`** :
-  - Acteur Dramatiq `@dramatiq.actor(actor_name="rag_reindexer", max_retries=2)` exécutant le job de façon non bloquante.
-  - Support de l'exécution synchrone pour les tests (`execute_rag_reindex_job`).
+### 2.2 Hexagonal Domain Core & Workers (`packages/orcia-core/`, `apps/worker/`)
+- **`packages/orcia-core/src/orcia_core/rag/errors.py`**:
+  - Declared `RagReindexInProgressError(OrciaDomainError)` with `error_code = "ERR_RAG_REINDEX_IN_PROGRESS"`, `http_status = 503`, `type_slug = "rag-reindex-in-progress"`, receiving `progress_percentage: int = 0` and `job_id: str | None = None`.
+  - Registered localized fr/en labels in `RAG_ERROR_CATALOG`.
+- **`packages/orcia-core/src/orcia_core/rag/reindex.py` & `_internal/sql_reindex.py`**:
+  - Job lifecycle manager: `create_or_replace_reindex_job`, `get_active_reindex_job`, `get_latest_reindex_job`, `record_reindex_batch_progress`, `complete_reindex_job`, `fail_reindex_job`.
+  - Idempotent 50-chunk batch iteration over `kb_chunks` where `chunk_role != 'AST_SYMBOL'` and `(embedding_model_id != target_model_id OR embedding_model_id IS NULL)`.
+  - Real semantic embedding computation via `EmbeddingPort.embed(...)` per batch.
+  - Atomic database update with `embedding`, `embedding_model_id = target_model_id`, `embedding_generated_at = NOW()`.
+  - Replay and unblocking of `AWAITING_EMBEDDING_MODEL` datasources upon job completion to `SYNCED`.
+  - Draining of pending ingestions (`rag_reindexing_pending_ingestions`).
+  - Emission of Outbox events `EmbeddingReindexStarted`, `EmbeddingReindexCompleted`, `EmbeddingReindexFailed`.
+- **`apps/worker/src/orcia_worker/rag_reindexer.py`**:
+  - Dramatiq actor `@dramatiq.actor(actor_name="rag_reindexer", max_retries=2)` executing the job non-blockingly.
+  - Support for synchronous execution in tests (`execute_rag_reindex_job`).
 
-### 2.3 Couche Backend API, Sécurité & Contrats (`apps/api/`, `packages/api-client/`)
-- **`apps/api/src/orcia_api/schemas/problem_details.py`** :
-  - Ajout du champ `progress_percentage: int | None = Field(default=None)` sur `ProblemDetails`.
-- **`apps/api/src/orcia_api/schemas/ai_models_hub.py`** :
+### 2.3 Backend API Layer, Security & Contracts (`apps/api/`, `packages/api-client/`)
+- **`apps/api/src/orcia_api/schemas/problem_details.py`**:
+  - Added `progress_percentage: int | None = Field(default=None)` field on `ProblemDetails`.
+- **`apps/api/src/orcia_api/schemas/ai_models_hub.py`**:
   - `RagReindexStatusResponse`, `RagReindexTriggerResponse`.
-- **`apps/api/src/orcia_api/routers/ai_models_hub.py`** :
-  - `GET /api/v1/settings/ai-models/reindex-status` : consultation de l'état du job de réindexation.
-  - `POST /api/v1/settings/ai-models/reindex-embeddings` : déclenchement ou relance manuelle par un admin, protégé par vérification RBAC et rejet observer `403`.
-  - Déclenchement automatique de réindexation lors de la création ou mise à jour d'un modèle actif d'usage `embedding`.
-- **`apps/api/src/orcia_api/routers/ontology_and_rag.py` & `dependencies/portal_and_assistant.py`** :
-  - Vérification de l'état de réindexation avant d'exécuter la recherche RAG ou un tour d'Assistant. Si réindexation en cours ou en échec, levée de `RagReindexInProgressError` (`HTTP 503`).
-- **`packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_workspace_datasources_mutations.py`** :
-  - Suppression et résolution du TODO Story 19.7. Si une réindexation est en cours, inscription dans `rag_reindexing_pending_ingestions`.
-- **Régénération SDK TypeScript `@orcia/api-client`** :
-  - Mise à jour du SDK et vérification `0-diff`.
+- **`apps/api/src/orcia_api/routers/ai_models_hub.py`**:
+  - `GET /api/v1/settings/ai-models/reindex-status`: query reindexing job status.
+  - `POST /api/v1/settings/ai-models/reindex-embeddings`: manual trigger or retry by an admin, protected by RBAC check and observer `403` rejection.
+  - Automatic reindexing trigger when creating or updating an active `embedding` usage model.
+- **`apps/api/src/orcia_api/routers/ontology_and_rag.py` & `dependencies/portal_and_assistant.py`**:
+  - Check reindexing status before running RAG search or an Assistant turn. If reindexing is in progress or failed, raise `RagReindexInProgressError` (`HTTP 503`).
+- **`packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_workspace_datasources_mutations.py`**:
+  - Removed and resolved Story 19.7 TODO. If reindexing is in progress, enqueue in `rag_reindexing_pending_ingestions`.
+- **Regeneration of TypeScript `@orcia/api-client` SDK**:
+  - Updated SDK and verified `0-diff`.
 
-### 2.4 Interface Utilisateur SPA Vite + TanStack Router Direction C (`apps/web/`, `packages/ui/`)
-- **`apps/web/src/features/inbox/index.tsx` & `AssistantSpeedSelectorAndStreamView.tsx`** :
-  - Si une réindexation est en cours : affichage d'une bannière dynamique avec le pourcentage de progression, rafraîchie périodiquement, désactivation matérielle des champs d'envoi.
-  - Si la réindexation est en échec : bannière d'alerte avec bouton de redirection vers le Hub / action de relance.
-  - Survie au rechargement F5 vérifiée.
-- **`apps/web/src/features/admin/ai-models/`** :
-  - Panneau ou indicateur d'état de réindexation dans le Hub Modèles IA avec jauge de progression et bouton « Relancer la réindexation » réservé aux administrateurs.
-- **Internationalisation (`i18n`)** :
-  - Nouvelles clés dans `apps/web/src/i18n/locales/fr.ts` et `en.ts`.
+### 2.4 SPA Vite + TanStack Router Direction C User Interface (`apps/web/`, `packages/ui/`)
+- **`apps/web/src/features/inbox/index.tsx` & `AssistantSpeedSelectorAndStreamView.tsx`**:
+  - If reindexing is in progress: displays a dynamic banner with progress percentage, periodically refreshed, and physically disables send inputs.
+  - If reindexing failed: alert banner with redirect button to Hub / retry action.
+  - F5 reload survival verified.
+- **`apps/web/src/features/admin/ai-models/`**:
+  - Reindexing status panel or indicator in the AI Models Hub with progress gauge and admin-only "Retry reindexing" button.
+- **Internationalization (`i18n`)**:
+  - New keys in `apps/web/src/i18n/locales/fr.ts` and `en.ts`.
 
-### 2.5 Pyramide des Tests (`AD-17` — Couches 1 à 5)
-- **Couche 1a (Unitaires Python)** :
-  - Machine d'états du job, transition `PENDING` -> `IN_PROGRESS` -> `COMPLETED` / `FAILED`.
-  - Idempotence des lots de 50 chunks, reprise après crash (chunks déjà traités ignorés).
-  - Annulation / remplacement par un job plus récent.
-  - Blocage RAG et Assistant (503 RFC 9457).
-- **Couche 1b (Vitest UI)** :
-  - Rendu de la bannière de réindexation avec progression %, désactivation saisie, survie F5, bouton relancer.
-- **Couche 2 (Intégration PostgreSQL 18 + Redis `testcontainers`)** :
-  - Job réel avec `FakeDeterministicEmbeddingAdapter` : `SELECT` vérifiant `embedding_model_id` du nouveau modèle sur tous les chunks, aucun chunk de l'ancien modèle, codegraph intact.
-  - Vérification de la réponse 503 pendant le job.
-  - Rejeu d'interruption et reprise sans doublon.
-- **Couche 3 (Contrats OpenAPI & Lint)** :
-  - Régénération SDK TypeScript `@orcia/api-client`.
-  - `lint-imports` et conformité hexagonale `AD-19`.
-- **Vérification Jour 0 (`pnpm db:reset`)** :
-  - Validation du flux complet : Jour 0 bloqué -> configuration modèle -> réindexation automatique -> Assistant débloqué.
+### 2.5 Test Pyramid (`AD-17` — Layers 1 to 5)
+- **Layer 1a (Python Unit Tests)**:
+  - Job state machine, transition `PENDING` -> `IN_PROGRESS` -> `COMPLETED` / `FAILED`.
+  - Idempotency of 50-chunk batches, crash recovery (already-processed chunks skipped).
+  - Cancellation / replacement by a newer job.
+  - RAG and Assistant blocking (503 RFC 9457).
+- **Layer 1b (Vitest UI)**:
+  - Rendering of reindexing banner with % progress, input disabling, F5 survival, retry button.
+- **Layer 2 (PostgreSQL 18 + Redis `testcontainers` Integration)**:
+  - Real job with `FakeDeterministicEmbeddingAdapter`: `SELECT` verifying `embedding_model_id` of the new model on all chunks, zero chunks from old model, codegraph untouched.
+  - Verification of 503 response during the job.
+  - Interruption replay and resumption without duplicates.
+- **Layer 3 (OpenAPI Contracts & Lint)**:
+  - Regeneration of TypeScript `@orcia/api-client` SDK.
+  - `lint-imports` and hexagonal `AD-19` compliance.
+- **Day-0 Verification (`pnpm db:reset`)**:
+  - Validation of full flow: Day 0 blocked -> model configuration -> automatic reindexing -> Assistant unblocked.
 
 ---
 
-## 3. Bilan des Modifications & Résultats
+## 3. Summary of Changes & Results
 
-### 3.1 Tableau des Fichiers Modifiés / Créés
+### 3.1 Modified / Created Files Table
 
-| Fichier | Nature | Description |
+| File | Type | Description |
 |---|---|---|
-| `infra/migrations/versions/20261115_2307_story_19_7_rag_reindexing_jobs_and_queue.py` | Créé | Migration Alembic SQL brut : tables `rag_reindexing_jobs`, `rag_reindexing_pending_ingestions`, index partiel d'unicité `idx_rag_reindex_single_active`, expansion `domain_events_outbox_event_type_check` |
-| `packages/orcia-core/src/orcia_core/kernel/events.py` | Modifié | Nouveaux événements outbox `EmbeddingReindexStarted`, `EmbeddingReindexCompleted`, `EmbeddingReindexFailed` |
-| `packages/orcia-core/src/orcia_core/rag/errors.py` | Modifié | `RagReindexInProgressError` (`HTTP 503`, `ERR_RAG_REINDEX_IN_PROGRESS`), catalogue i18n fr/en |
-| `packages/orcia-core/src/orcia_core/rag/models.py` | Modifié | `RagReindexJobRecord`, `RagReindexPendingIngestionRecord`, type literal `RagReindexJobStatus` |
-| `packages/orcia-core/src/orcia_core/rag/_internal/sql_reindex.py` | Créé | Requêtes SQL Postgres 18 pour création/remplacement de job, batchs idempotents, completion immédiate si corpus vide (0 chunk) |
-| `packages/orcia-core/src/orcia_core/rag/reindex.py` | Créé | Orchestrateur `execute_rag_reindex_job`, garde-fou `check_rag_operational_on_conn`, `InMemoryReindexManager` |
-| `packages/orcia-core/src/orcia_core/rag/__init__.py` | Modifié | Export des nouveaux modèles et erreurs RAG |
-| `packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_workspace_datasources_mutations.py` | Modifié | Résolution et suppression définitive du `TODO(19-7-...)`, mise en file d'attente pendant réindexation |
-| `apps/worker/src/orcia_worker/rag_reindexer.py` | Créé | Acteur Dramatiq `rag_reindexer` pour l'exécution asynchrone non-bloquante du worker |
-| `apps/api/src/orcia_api/schemas/ai_models_hub.py` | Modifié | Schémas `RagReindexStatusResponse`, `RagReindexTriggerResponse`, `RagReindexJobStatusLiteral` |
-| `apps/api/src/orcia_api/schemas/problem_details.py` | Modifié | Extension optionnelle `progress_percentage: int \| None` sur `ProblemDetails` |
-| `apps/api/src/orcia_api/middleware/trace_and_error.py` | Modifié | Propagation du `progress_percentage` dans les réponses Problem Details |
-| `apps/api/src/orcia_api/errors/registry.py` | Modifié | Enregistrement de `RagReindexInProgressError` dans le registre des erreurs domaine |
-| `apps/api/src/orcia_api/routers/_ai_models_reindex_helpers.py` | Créé | Helpers déclenchement manuel/automatique et consultation statut avec dispatch Dramatiq découplé |
-| `apps/api/src/orcia_api/routers/ai_models_hub.py` | Modifié | Routes `GET /reindex-status` et `POST /reindex-embeddings` + déclenchement auto sur activation embedding |
-| `apps/api/src/orcia_api/dependencies/portal_and_assistant.py` | Modifié | Garde-fou `get_embedding_port` levant `RagReindexInProgressError` (HTTP 503) pendant le job |
-| `packages/api-client/src/generated/` | Modifié | Régénération SDK TypeScript 0-diff avec `RagReindexStatusResponse` et `RagReindexTriggerResponse` |
-| `packages/api-client/src/domains/aiModelsHub.ts` | Modifié | Méthodes client typed `getReindexStatus()` et `reindexEmbeddings()` |
-| `apps/web/src/features/inbox/useRagReindexStatus.ts` | Créé | Hook de polling temps réel (2s) de l'état de réindexation |
-| `apps/web/src/features/inbox/AssistantReindexingBanner.tsx` | Créé | Bannière dynamique avec jauge %, statut et bouton Relancer en cas d'échec |
-| `apps/web/src/features/inbox/index.tsx` | Modifié | Intégration de la bannière et verrouillage matériel des inputs/boutons |
-| `apps/web/src/features/admin/ai-models/AiModelReindexPanel.tsx` | Créé | Panneau de suivi et relance admin dans le Hub Modèles IA (100% Tailwind tokens, 0 hex) |
-| `apps/web/src/routes/SettingsAiModelsSection.tsx` | Modifié | Montage de `AiModelReindexPanel` dans la section Modèles IA |
-| `apps/web/src/__tests__/vitest.setup.ts` | Modifié | Mock handlers `/reindex-status` et `/reindex-embeddings`, helper `setVitestMockReindexStatus` |
-| `apps/web/src/__tests__/story-19-7-reindexing-banner-hub-and-f5.test.tsx` | Créé | 4 tests Vitest : bannière %, lock input, F5 reload, échec et relance, Day-0 corpus vide |
-| `tests/unit/test_story_19_7_rag_reindexing_and_blocking.py` | Créé | 6 tests unitaires : machine d'états, Outbox, 503 RAG & Assistant, endpoints status/trigger, corpus vide |
-| `tests/integration/api/test_story_19_7_reindexing_and_blocking_postgres18.py` | Créé | 3 tests d'intégration PG18 : upgrade/downgrade Alembic, job réel avec mise à jour vectorielle, corpus vide Jour 0 |
-| `docs/planning-artifacts/epics.md` | Modifié | Ajout du critère d'acceptation corpus vide / Day-0 reset sur Story 19.7 |
-| `docs/implementation-artifacts/sprint-status.yaml` | Modifié | `19-7-reindexation-bloquante-idempotente-suivi-progression-et-verrouillage-assistant: review` |
-| `docs/product/capabilities.yaml` | Modifié | `CAP-190` mis à jour vers `complete` avec surfaces de migration et d'API complètes |
+| `infra/migrations/versions/20261115_2307_story_19_7_rag_reindexing_jobs_and_queue.py` | Created | Raw SQL Alembic migration: `rag_reindexing_jobs`, `rag_reindexing_pending_ingestions` tables, partial unique index `idx_rag_reindex_single_active`, `domain_events_outbox_event_type_check` expansion |
+| `packages/orcia-core/src/orcia_core/kernel/events.py` | Modified | New outbox events `EmbeddingReindexStarted`, `EmbeddingReindexCompleted`, `EmbeddingReindexFailed` |
+| `packages/orcia-core/src/orcia_core/rag/errors.py` | Modified | `RagReindexInProgressError` (`HTTP 503`, `ERR_RAG_REINDEX_IN_PROGRESS`), fr/en i18n catalog |
+| `packages/orcia-core/src/orcia_core/rag/models.py` | Modified | `RagReindexJobRecord`, `RagReindexPendingIngestionRecord`, literal type `RagReindexJobStatus` |
+| `packages/orcia-core/src/orcia_core/rag/_internal/sql_reindex.py` | Created | Postgres 18 SQL queries for job creation/replacement, idempotent batches, immediate completion on empty corpus (0 chunks) |
+| `packages/orcia-core/src/orcia_core/rag/reindex.py` | Created | `execute_rag_reindex_job` orchestrator, `check_rag_operational_on_conn` guardrail, `InMemoryReindexManager` |
+| `packages/orcia-core/src/orcia_core/rag/__init__.py` | Modified | Export of new RAG models and errors |
+| `packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_workspace_datasources_mutations.py` | Modified | Resolved and permanently removed `TODO(19-7-...)`, queuing during reindexing |
+| `apps/worker/src/orcia_worker/rag_reindexer.py` | Created | Dramatiq actor `rag_reindexer` for non-blocking async worker execution |
+| `apps/api/src/orcia_api/schemas/ai_models_hub.py` | Modified | `RagReindexStatusResponse`, `RagReindexTriggerResponse`, `RagReindexJobStatusLiteral` schemas |
+| `apps/api/src/orcia_api/schemas/problem_details.py` | Modified | Optional extension `progress_percentage: int \| None` on `ProblemDetails` |
+| `apps/api/src/orcia_api/middleware/trace_and_error.py` | Modified | Propagation of `progress_percentage` in Problem Details responses |
+| `apps/api/src/orcia_api/errors/registry.py` | Modified | Registered `RagReindexInProgressError` in domain errors registry |
+| `apps/api/src/orcia_api/routers/_ai_models_reindex_helpers.py` | Created | Manual/automatic trigger and status query helpers with decoupled Dramatiq dispatch |
+| `apps/api/src/orcia_api/routers/ai_models_hub.py` | Modified | `GET /reindex-status` and `POST /reindex-embeddings` routes + auto-trigger on embedding activation |
+| `apps/api/src/orcia_api/dependencies/portal_and_assistant.py` | Modified | `get_embedding_port` guardrail raising `RagReindexInProgressError` (HTTP 503) during job |
+| `packages/api-client/src/generated/` | Modified | 0-diff TypeScript SDK regeneration with `RagReindexStatusResponse` and `RagReindexTriggerResponse` |
+| `packages/api-client/src/domains/aiModelsHub.ts` | Modified | Typed client methods `getReindexStatus()` and `reindexEmbeddings()` |
+| `apps/web/src/features/inbox/useRagReindexStatus.ts` | Created | Real-time polling hook (2s) for reindexing status |
+| `apps/web/src/features/inbox/AssistantReindexingBanner.tsx` | Created | Dynamic banner with % gauge, status, and Retry button on failure |
+| `apps/web/src/features/inbox/index.tsx` | Modified | Banner integration and physical locking of inputs/buttons |
+| `apps/web/src/features/admin/ai-models/AiModelReindexPanel.tsx` | Created | Admin tracking and retry panel in AI Models Hub (100% Tailwind tokens, 0 hex) |
+| `apps/web/src/routes/SettingsAiModelsSection.tsx` | Modified | Mounted `AiModelReindexPanel` in AI Models section |
+| `apps/web/src/__tests__/vitest.setup.ts` | Modified | Mock handlers `/reindex-status` and `/reindex-embeddings`, helper `setVitestMockReindexStatus` |
+| `apps/web/src/__tests__/story-19-7-reindexing-banner-hub-and-f5.test.tsx` | Created | 4 Vitest tests: % banner, input lock, F5 reload, failure & retry, Day-0 empty corpus |
+| `tests/unit/test_story_19_7_rag_reindexing_and_blocking.py` | Created | 6 unit tests: state machine, Outbox, 503 RAG & Assistant, status/trigger endpoints, empty corpus |
+| `tests/integration/api/test_story_19_7_reindexing_and_blocking_postgres18.py` | Created | 3 PG18 integration tests: Alembic upgrade/downgrade, real job with vector update, Day-0 empty corpus |
+| `docs/planning-artifacts/epics.md` | Modified | Added empty corpus / Day-0 reset acceptance criterion on Story 19.7 |
+| `docs/implementation-artifacts/sprint-status.yaml` | Modified | `19-7-reindexation-bloquante-idempotente-suivi-progression-et-verrouillage-assistant: review` |
+| `docs/product/capabilities.yaml` | Modified | `CAP-190` updated to `complete` with full migration and API surfaces |
 
-### 3.2 Résultats des Vérifications et Portes de Gouvernance
+### 3.2 Verification Results and Governance Gates
 
-1. **Tests unitaires et intégration Python (`pytest`)** :
-   - Commande : `.venv/bin/pytest tests/unit/test_story_19_6_rag_blocking_and_embedding_model.py tests/unit/test_story_19_7_rag_reindexing_and_blocking.py tests/integration/api/test_story_19_6_alembic_and_rag_blocking_postgres18.py tests/integration/api/test_story_19_7_reindexing_and_blocking_postgres18.py`
-   - Résultat : **18 passed, 0 failed, 1 warning (33.88s)** sur PostgreSQL 18 testcontainers.
-2. **Qualité et typage Python** :
-   - `.venv/bin/ruff check .` : **All checks passed!**
-   - `.venv/bin/ruff format --check .` : **827 files already formatted.**
-   - `.venv/bin/mypy --strict packages/orcia-core apps/api apps/worker` : **Success: no issues found in 320 source files.**
-   - `.venv/bin/lint-imports` : **Contracts: 5 kept, 0 broken.**
-3. **Tests TypeScript & Web UI (`turborepo`)** :
-   - Commande : `pnpm turbo run lint typecheck test`
-   - Résultat : **9 successful, 9 total (27.88s)** across `@orcia/api-client`, `@orcia/ui`, `@orcia/web` (114 Vitest tests passing).
-4. **Vérification Jour 0 (`pnpm db:reset`)** :
-   - `.venv/bin/python infra/scripts/maintenance/09_reset_db_first_boot.py --apply` : **APPLY (COMMITTED) — 60 tables cleared, remaining_users=0, remaining_org_units=0, remaining_workspaces=0.**
-5. **Critère d'Acceptation Supplémentaire (Corpus Vide / Jour 0)** :
-   - Quand aucun chunk documentaire ni source documentaire n'est présent (total = 0, cas du Jour 0), l'activation d'un modèle d'embedding fait basculer le job directement à `COMPLETED` (100%) sans phase de blocage visible, aucune réponse 503 `ERR_RAG_REINDEX_IN_PROGRESS`, aucune bannière bloquante, et l'Assistant reste immédiatement débloqué. Couvert par test unitaire, test d'intégration PG18 et test Vitest UI.
+1. **Python Unit and Integration Tests (`pytest`)**:
+   - Command: `.venv/bin/pytest tests/unit/test_story_19_6_rag_blocking_and_embedding_model.py tests/unit/test_story_19_7_rag_reindexing_and_blocking.py tests/integration/api/test_story_19_6_alembic_and_rag_blocking_postgres18.py tests/integration/api/test_story_19_7_reindexing_and_blocking_postgres18.py`
+   - Result: **18 passed, 0 failed, 1 warning (33.88s)** on PostgreSQL 18 testcontainers.
+2. **Python Quality and Typing**:
+   - `.venv/bin/ruff check .`: **All checks passed!**
+   - `.venv/bin/ruff format --check .`: **827 files already formatted.**
+   - `.venv/bin/mypy --strict packages/orcia-core apps/api apps/worker`: **Success: no issues found in 320 source files.**
+   - `.venv/bin/lint-imports`: **Contracts: 5 kept, 0 broken.**
+3. **TypeScript & Web UI Tests (`turborepo`)**:
+   - Command: `pnpm turbo run lint typecheck test`
+   - Result: **9 successful, 9 total (27.88s)** across `@orcia/api-client`, `@orcia/ui`, `@orcia/web` (114 Vitest tests passing).
+4. **Day-0 Verification (`pnpm db:reset`)**:
+   - `.venv/bin/python infra/scripts/maintenance/09_reset_db_first_boot.py --apply`: **APPLY (COMMITTED) — 60 tables cleared, remaining_users=0, remaining_org_units=0, remaining_workspaces=0.**
+5. **Additional Acceptance Criterion (Empty Corpus / Day 0)**:
+   - When no document chunks or document sources exist (total = 0, Day-0 case), activating an embedding model transitions the job directly to `COMPLETED` (100%) without a visible blocking phase, with no 503 `ERR_RAG_REINDEX_IN_PROGRESS` response, no blocking banner, and the Assistant remains immediately unblocked. Covered by unit test, PG18 integration test, and Vitest UI test.

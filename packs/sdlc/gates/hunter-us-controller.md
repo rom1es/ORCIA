@@ -1,3 +1,3 @@
-# Hunter : Contrôleur Qualité User Stories (INVEST / DoR)
+# Hunter: User Story Quality Controller (INVEST / DoR)
 
-Vérifie la couverture complète du PRD et du Dossier d'Architecture par les User Stories générées.
+Verifies full coverage of the PRD and the Architecture Study Document by the generated User Stories.

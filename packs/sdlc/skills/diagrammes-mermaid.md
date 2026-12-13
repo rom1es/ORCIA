@@ -1,6 +1,6 @@
 ---
-name: Diagrammes Mermaid
-description: Produit des diagrammes d'architecture C4, flux de séquence et graphes de dépendances valides en syntaxe Mermaid.
+name: Mermaid Diagrams
+description: Produces valid C4 architecture diagrams, sequence flows, and dependency graphs in Mermaid syntax.
 x-orcia:
   command_handle: /diagrammes-mermaid
   input_parameters:
@@ -11,6 +11,6 @@ x-orcia:
   human_authored_required: false
   status: active
 ---
-# Skill : Génération & Validation de Diagrammes Mermaid
+# Skill: Mermaid Diagram Generation & Validation
 
-Produit des diagrammes d'architecture C4, flux de séquence et graphes de dépendances valides en syntaxe Mermaid.
+Produces valid C4 architecture diagrams, sequence flows, and dependency graphs in Mermaid syntax.

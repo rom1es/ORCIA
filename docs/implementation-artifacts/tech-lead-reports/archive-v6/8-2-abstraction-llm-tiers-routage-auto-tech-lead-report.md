@@ -1,61 +1,61 @@
-# Story 8.2 — Abstraction des Tiers Cognitifs LLM (`simple|medium|complex|auto`), Effort & Routage Déterministe (`AD-21`, `PROC-01`)
+# Story 8.2 — LLM Cognitive Tier Abstraction (`simple|medium|complex|auto`), Effort & Deterministic Routing (`AD-21`, `PROC-01`)
 
-- **Date** : 2026-10-30
-- **Story / Clé Sprint** : `8-2-abstraction-llm-tiers-routage-auto` (`Epic 8`)
-- **Auteur / Contexte** : Découplage complet entre les workflows/UI et les modèles LLM physiques via les tiers cognitifs (`simple, medium, complex, auto`) et l'effort (`default, fast, balanced, deep`), escalade déterministe `auto` persistée de manière idempotente dans `inference_attempts` pour le replay DBOS, plafonds budgétaires hiérarchiques, garde d'épinglage `409` et preuve `PROC-01` (`AD-10`, `AD-12`, `AD-21`, `UX-DR17`).
-- **Commits associés** : `Epic 8`
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte & Problématique
-- Coder en dur des identifiants de modèles LLM dans les définitions de workflows couplait les processus métiers aux fournisseurs d'IA.
-- De plus, l'escalade automatique `simple -> medium -> complex` en cas d'échec d'une Gate déterministe devait être strictement idempotente lors d'un replay DBOS afin de ne jamais refacturer ni ré-exécuter une sous-tentative déjà accomplie.
-
-### 1.2 Exploration, Analyse d'Impact GitNexus, Factorisation & Dette Technique
-- **Analyse d'Impact GitNexus (`gitnexus_query`, `gitnexus_context`, `gitnexus_impact`)** :
-  - Réutilisation de `LLMPort` et `assert_model_orthogonality` depuis `orcia_kernel.ports` (`repo: "ORCIA"`).
-- **Exploration & Chiffres Clés (Base de Données / Conteneurs / Benchmark)** :
-  - Tables `workspace_llm_tier_mappings` et `inference_attempts` avec contrainte d'unicité sur `idempotency_key`.
-- **Opportunités de Factorisation & Résorption de Dette Technique Naissante** :
-  - Mutualisation de l'exception `ResourcePinnedByActiveRunsError` (`HTTP 409 ERR_RESOURCE_PINNED_BY_ACTIVE_RUNS`) entre les mappings LLM (`Story 8.2`) et les Packs Métiers (`Story 8.5`).
+- **Date**: 2026-10-30
+- **Story / Sprint Key**: `8-2-abstraction-llm-tiers-routage-auto` (`Epic 8`)
+- **Author / Context**: Complete decoupling between workflows/UI and physical LLM models via cognitive tiers (`simple, medium, complex, auto`) and effort (`default, fast, balanced, deep`), deterministic `auto` escalation idempotently persisted in `inference_attempts` for DBOS replay, hierarchical budget caps, `409` pinning guard, and `PROC-01` proof (`AD-10`, `AD-12`, `AD-21`, `UX-DR17`).
+- **Associated Commits**: `Epic 8`
 
 ---
 
-## 2. Plan d'Implémentation
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 2.1 Schéma de Données & Migrations Alembic (`infra/migrations/versions/...`, si applicable)
-- `infra/migrations/versions/0022_epic_8_settings_rbac_llm_tiers_and_wizards.py` :
-  - Tables `workspace_llm_tier_mappings` et `inference_attempts` (`UUIDv7`, `idempotency_key UNIQUE`).
+### 1.1 Context & Problem Statement
+- Hardcoding LLM model identifiers in workflow definitions coupled business processes to AI providers.
+- Furthermore, automatic escalation `simple -> medium -> complex` upon failure of a deterministic Gate had to be strictly idempotent during a DBOS replay so as never to double-bill or re-execute an already completed sub-attempt.
 
-### 2.2 Noyau Métier Hexagonal, Orchestration & Workers (`packages/orcia-core/`, `apps/worker/`, `infra/sandbox/`)
-- `packages/orcia-core/src/orcia_core/orchestration/cognitive_router.py` :
+### 1.2 Exploration, GitNexus Impact Analysis, Refactoring & Technical Debt
+- **GitNexus Impact Analysis (`gitnexus_query`, `gitnexus_context`, `gitnexus_impact`)**:
+  - Reused `LLMPort` and `assert_model_orthogonality` from `orcia_kernel.ports` (`repo: "ORCIA"`).
+- **Exploration & Key Metrics (Database / Containers / Benchmark)**:
+  - `workspace_llm_tier_mappings` and `inference_attempts` tables with a uniqueness constraint on `idempotency_key`.
+- **Refactoring & Emerging Technical Debt Resolution Opportunities**:
+  - Shared `ResourcePinnedByActiveRunsError` exception (`HTTP 409 ERR_RESOURCE_PINNED_BY_ACTIVE_RUNS`) between LLM mappings (`Story 8.2`) and Business Packs (`Story 8.5`).
+
+---
+
+## 2. Implementation Plan
+
+### 2.1 Data Schema & Alembic Migrations (`infra/migrations/versions/...`, if applicable)
+- `infra/migrations/versions/0022_epic_8_settings_rbac_llm_tiers_and_wizards.py`:
+  - `workspace_llm_tier_mappings` and `inference_attempts` tables (`UUIDv7`, `idempotency_key UNIQUE`).
+
+### 2.2 Hexagonal Business Core, Orchestration & Workers (`packages/orcia-core/`, `apps/worker/`, `infra/sandbox/`)
+- `packages/orcia-core/src/orcia_core/orchestration/cognitive_router.py`:
   - `CognitiveModelRouterService` (`resolve_mapping`, `execute_with_tier_routing`, `delete_or_drain_mapping`, `start_proc01_durable_run`, `replay_and_resume_proc01_run`).
 
-### 2.3 Couche Backend API, Sécurité & Contrats (`apps/api/`, `packages/api-client/`)
-- `apps/api/src/orcia_api/routers/settings_and_studio.py` :
+### 2.3 Backend API Layer, Security & Contracts (`apps/api/`, `packages/api-client/`)
+- `apps/api/src/orcia_api/routers/settings_and_studio.py`:
   - `GET /api/v1/settings/ai-models/mappings`, `POST /api/v1/settings/ai-models/route`, `DELETE /api/v1/settings/ai-models/mappings/{mapping_id}`.
 
-### 2.4 Interface Utilisateur & Expérience (`apps/web/`)
-- `packages/ui/src/primitives/InferenceTierAndEffortSelector.tsx` :
-  - Composants `<InferenceTierBadge />` et `<EffortSelector />` affichant exclusivement les tiers abstraits.
+### 2.4 User Interface & Experience (`apps/web/`)
+- `packages/ui/src/primitives/InferenceTierAndEffortSelector.tsx`:
+  - `<InferenceTierBadge />` and `<EffortSelector />` components displaying exclusively abstract tiers.
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 3. Summary of Changes & Results (Post-Implementation)
 
-### 3.1 Fichiers Développés & Modifiés
-| Fichier | Nature | Description synthétique |
+### 3.1 Files Created & Modified
+| File | Type | Summary Description |
 | :--- | :--- | :--- |
-| `infra/migrations/versions/0022_epic_8_settings_rbac_llm_tiers_and_wizards.py` | Création | Tables `workspace_llm_tier_mappings` & `inference_attempts` |
-| `packages/orcia-core/src/orcia_core/orchestration/cognitive_router.py` | Création | Routeur cognitif abstrait, escalade `auto` idempotente & `PROC-01` |
-| `packages/ui/src/primitives/InferenceTierAndEffortSelector.tsx` | Création | Primitives `<InferenceTierBadge />` & `<EffortSelector />` |
-| `tests/unit/test_epic_8_settings_rbac_llm_studio_and_wizards.py` | Création | Tests d'escalade, d'idempotence DBOS, d'orthogonalité et `PROC-01` |
+| `infra/migrations/versions/0022_epic_8_settings_rbac_llm_tiers_and_wizards.py` | Created | `workspace_llm_tier_mappings` & `inference_attempts` tables |
+| `packages/orcia-core/src/orcia_core/orchestration/cognitive_router.py` | Created | Abstract cognitive router, idempotent `auto` escalation & `PROC-01` |
+| `packages/ui/src/primitives/InferenceTierAndEffortSelector.tsx` | Created | `<InferenceTierBadge />` & `<EffortSelector />` primitives |
+| `tests/unit/test_epic_8_settings_rbac_llm_studio_and_wizards.py` | Created | Escalation, DBOS idempotency, orthogonality, and `PROC-01` tests |
 
-### 3.2 Résultats Chiffrés, Métriques & Qualité
-- **Couverture de tests** : `91.48 %` ($\ge 90\%$ requis).
-- **Qualité statique & Architecture** : `ruff` (`0 warning`), `mypy --strict` (`0 error`), `lint-imports` (`5 kept, 0 broken`), `lint_spine.py` (`0 findings`).
+### 3.2 Quantitative Results, Metrics & Quality
+- **Test coverage**: `91.48%` ($\ge 90\%$ required).
+- **Static Quality & Architecture**: `ruff` (`0 warnings`), `mypy --strict` (`0 errors`), `lint-imports` (`5 kept, 0 broken`), `lint_spine.py` (`0 findings`).
 
-### 3.3 Validation & Procédure de Test (5 Couches `AD-17`)
-- **Couches 1 à 5** : Cycle durable `PROC-01` complet validé avec `DeterministicCassetteLLM`, `0` doublon lors du replay après redémarrage, et tests Vitest passants.
+### 3.3 Validation & Testing Procedure (5 `AD-17` Layers)
+- **Layers 1 to 5**: Full `PROC-01` durable cycle validated with `DeterministicCassetteLLM`, `0` duplicates on replay after restart, and Vitest tests passing.

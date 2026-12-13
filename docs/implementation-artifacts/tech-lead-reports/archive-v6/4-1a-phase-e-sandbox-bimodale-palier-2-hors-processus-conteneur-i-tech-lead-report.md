@@ -1,100 +1,100 @@
-# Rapport d'Implémentation Tech Lead — Story 4.1a : Phase E — Sandbox Bimodale Palier 2 Hors Processus (Conteneur Isolé `gVisor/Rootless`, `< 60 s`, `1024 Mo`, `--network=none`) & Séparation des 5 Rôles de Déploiement (Isolation de `Docling`)
+# Tech Lead Implementation Report — Story 4.1a: Phase E — Out-of-Process Tier 2 Bimodal Sandbox (`gVisor/Rootless` Isolated Container, `< 60 s`, `1024 MB`, `--network=none`) & Separation of the 5 Deployment Roles (`Docling` Isolation)
 
-- **Clé de Story** : `4-1a-phase-e-sandbox-bimodale-palier-2-hors-processus-conteneur-i`
-- **Action Associée** : `ARCH-P5`
-- **Epic** : `Epic 4` — Pipeline Tri-Modal des Gates, Validation Cognitive par Découpage & Écosystème d'Exécution (Actions Jira, Sandbox & MCP IDE)
-- **Date** : `2026-10-30`
-- **Auteur** : Tech Lead / Dev Senior (`Amelia`, `Sophie` & `Karim`)
-- **Statut** : `done`
-- **Références Architecture & UX** : `FR-17`, `FR-29`, `AD-9`, `AD-18`, `AD-19`, `P5`, `M8`, `M9`, `Q3: 3A`, `Q5`
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Avant Implémentation)
-
-### 1.1 Contexte & Problématique Métier / Technique
-La Sandbox Palier 1 (`TIER_1_WASM`, `< 5 000 ms`, `256 MB`, livrée en `Story 4.1`) est idéale pour les validations déterministes pures (schémas JSON/YAML, axiomes d'ontologie, détection statique de *Pattern Drift*). En revanche, l'exécution de suites de tests unitaires (`pytest`, `vitest`), de vérificateurs de types (`mypy`, `tsc`) ou de linters (`ruff`) dans le cadre des Gates Déterministes lourdes et de la boucle fermée d'auto-remédiation TDD (`Red -> Green`, `UJ-12`) nécessite un budget de temps et de mémoire supérieur (`< 60 s`, `1 024 MB`) ainsi qu'un environnement d'exécution POSIX complet isolé sans réseau (`--network=none`) et sans dépendance aux `user namespaces` Linux hôtes sur Kubernetes (`bubblewrap`).
-
-Parallèlement, l'analyse de modularité (`M9`, `AD-19`) a mis en évidence que le chargement de `Docling 2.91.0` (et de ses modèles de vision/layout PDF) dans le même processus que l'API FastAPI ou le worker d'orchestration `DBOS Transact` risque de dégrader la latence temps réel (`SSE < 500 ms`, transition d'étape `< 1 s`).
-
-La `Story 4.1a` (`ARCH-P5`) résout ces deux problématiques :
-1. **Sandbox Bimodale Hors Processus (Palier 1 + Palier 2)** :
-   - Implémentation de `ContainerSandboxRunner` et `infra/sandbox/tier2_runner.py` pour le Palier 2 (`TIER_2_CONTAINER` : `--network=none`, `--read-only`, `--tmpfs /tmp:rw,noexec,nosuid,size=256m`, `--memory=1024m`, `--cpus=2.0`, `--pids-limit=64`, timeout matériel `< 60 000 ms`, montage CAS en lecture seule), permettant d'exécuter `pytest`, `ruff`, `mypy`, `tsc` et `vitest` et de certifier une séquence TDD `Red` (échec reproduisant le bug avant patch) $\rightarrow$ `Green` (`100 %` de passage après patch).
-   - Implémentation de `BimodalSandboxAdapter` routant dynamiquement `TIER_1_WASM` vers `SubprocessTier1SandboxAdapter` (`< 5 s / 256 MB`) et `TIER_2_CONTAINER` vers `ContainerSandboxRunner` (`< 60 s / 1 024 MB`).
-2. **Séparation des 5 Rôles Opérationnels de Déploiement & Isolation de `Docling`** :
-   - Déclaration de l'extra optionnel `orcia-worker[indexing]` dans `apps/worker/pyproject.toml`.
-   - Chargement paresseux dans `apps/worker/src/orcia_worker/__init__.py` et création de `apps/worker/src/orcia_worker/roles.py` définissant les 5 rôles (`api`, `worker-orchestration`, `worker-indexing`, `trigger-dispatcher`, `sandbox-runner`).
-   - Mise à jour de `infra/docker/docker-compose.yml` avec les 5 rôles de déploiement et ajout du **Contrat 5 `import-linter`** interdisant tout import de `docling` ou `orcia_worker.docling_indexer` depuis `orcia_api`, `orcia_core.orchestration` et `orcia_worker.dbos_workflow_runner`.
-
-### 1.2 Analyse d'Impact GitNexus (Pré-Codage)
-- **`gitnexus_context({name: "SubprocessTier1SandboxAdapter", repo: "ORCIA"})` & `gitnexus_impact({target: "SubprocessTier1SandboxAdapter", direction: "upstream", repo: "ORCIA"})`** :
-  - Risque `LOW` (`2` fichiers importateurs dans `orcia_core/gates/`). L'introduction de `ContainerSandboxRunner` et `BimodalSandboxAdapter` dans `packages/orcia-core/src/orcia_core/gates/tier2_sandbox.py` étend `SandboxPort` sans casser aucun appelant existant.
-
-### 1.3 Exploration & Chiffres Clés
-- **Contraintes d'isolation Palier 2 (`AD-9`, `P5`)** :
-  - Arguments conteneur : `--network=none`, `--read-only`, `--tmpfs /tmp:rw,noexec,nosuid,size=256m`, `--memory=1024m`, `--cpus=2.0`, `--pids-limit=64`, `--security-opt=no-new-privileges:true`.
-  - Timeout matériel : `60 000 ms` (`exit_code = 124` $\rightarrow$ `UpstreamTimeoutError`).
-  - Outils supportés (whitelist d'exécutables autorisés en Palier 2) : `pytest`, `ruff`, `mypy`, `tsc`, `vitest`.
-
-### 1.4 Opportunités de Factorisation (`DRY`) & Dette Technique
-- Réutilisation de `classify_sandbox_failure` (`packages/orcia-core/src/orcia_core/gates/sandbox.py`) pour classifier uniformément les timeouts (`124` $\rightarrow$ `UpstreamTimeoutError`) et les violations d'isolation (`126`, `137` $\rightarrow$ `PolicyDeniedError`) sur les Paliers 1 et 2.
+- **Story Key**: `4-1a-phase-e-sandbox-bimodale-palier-2-hors-processus-conteneur-i`
+- **Associated Action**: `ARCH-P5`
+- **Epic**: `Epic 4` — Tri-Modal Gate Pipeline, Chunk-Based Cognitive Validation & Execution Ecosystem (Jira Actions, Sandbox & IDE MCP)
+- **Date**: `2026-10-30`
+- **Author**: Tech Lead / Senior Dev (`Amelia`, `Sophie` & `Karim`)
+- **Status**: `done`
+- **Architecture & UX References**: `FR-17`, `FR-29`, `AD-9`, `AD-18`, `AD-19`, `P5`, `M8`, `M9`, `Q3: 3A`, `Q5`
 
 ---
 
-## 2. Plan d'Implémentation
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 2.1 Packaging Worker, `import-linter` & `docker-compose.yml` (`apps/worker/`, `infra/docker/`, `pyproject.toml`)
-- Mise à jour de `apps/worker/pyproject.toml` avec `[project.optional-dependencies] indexing = ["docling>=2.91.0", "tree-sitter>=0.24.0"]`.
-- Création de `apps/worker/src/orcia_worker/roles.py` formalisant les 5 rôles (`api`, `worker-orchestration`, `worker-indexing`, `trigger-dispatcher`, `sandbox-runner`) et isolation de `docling_indexer` hors du chargement de `worker-orchestration`.
-- Mise à jour de `infra/docker/docker-compose.yml` avec les 5 services applicatifs.
-- Ajout du Contrat 5 dans `pyproject.toml` (`AD-19 Contract 5: API and Orchestration never import docling`).
+### 1.1 Business & Technical Context and Problem Statement
+The Tier 1 Sandbox (`TIER_1_WASM`, `< 5,000 ms`, `256 MB`, delivered in `Story 4.1`) is ideal for pure deterministic validations (JSON/YAML schemas, ontology axioms, static *Pattern Drift* detection). However, running unit test suites (`pytest`, `vitest`), type checkers (`mypy`, `tsc`), or linters (`ruff`) as part of heavy Deterministic Gates and the closed-loop TDD auto-remediation cycle (`Red -> Green`, `UJ-12`) requires a higher time and memory budget (`< 60 s`, `1,024 MB`) as well as a full isolated networkless POSIX execution environment (`--network=none`) without depending on host Linux `user namespaces` on Kubernetes (`bubblewrap`).
 
-### 2.2 Runner Palier 2 Hors Processus & Vérificateur TDD `Red -> Green` (`infra/sandbox/tier2_runner.py`, `packages/orcia-core/src/orcia_core/gates/tier2_sandbox.py`)
-- Création de `infra/sandbox/tier2_runner.py` : runner isolé hors processus pour `TIER_2_CONTAINER` montant le snapshot CAS en lecture seule, copiant l'espace de test dans un `/tmp` éphémère de `256 MB`, bloquant le réseau (`socket` désactivé -> `exit_code 126`), limitant la RAM à `1 024 MB` (`exit_code 137`) et exécutant `pytest`/`ruff`/`mypy`/`tsc`/`vitest` ou un cycle complet TDD `Red -> Green`.
-- Création de `packages/orcia-core/src/orcia_core/gates/tier2_sandbox.py` : `ContainerSandboxRunner`, `BimodalSandboxAdapter`, `TddRemediationCheckInput`, `TddRemediationCheckResult`.
-- Intégration de `BimodalSandboxAdapter` dans `DeterministicGateService` et `SkillStepExecutor`.
+At the same time, modularity analysis (`M9`, `AD-19`) revealed that loading `Docling 2.91.0` (and its PDF vision/layout models) inside the same process as the FastAPI API or the `DBOS Transact` orchestration worker risks degrading real-time latency (`SSE < 500 ms`, step transition `< 1 s`).
 
-### 2.3 Couche Backend FastAPI & Contrats OpenAPI (`apps/api/`, `packages/api-client/`)
-- Ajout de la route `POST /api/v1/gates/sandbox/tier2/tdd-verify` et `GET /api/v1/gates/sandbox/deployment-roles` dans `apps/api/src/orcia_api/routers/gates.py` et `schemas/gates.py`.
-- Régénération du SDK OpenAPI 3.1 (`0-diff`).
+`Story 4.1a` (`ARCH-P5`) resolves both issues:
+1. **Out-of-Process Bimodal Sandbox (Tier 1 + Tier 2)**:
+   - Implementation of `ContainerSandboxRunner` and `infra/sandbox/tier2_runner.py` for Tier 2 (`TIER_2_CONTAINER`: `--network=none`, `--read-only`, `--tmpfs /tmp:rw,noexec,nosuid,size=256m`, `--memory=1024m`, `--cpus=2.0`, `--pids-limit=64`, hardware timeout `< 60,000 ms`, read-only CAS mount), allowing execution of `pytest`, `ruff`, `mypy`, `tsc`, and `vitest` and certification of a TDD sequence `Red` (failure reproducing the bug before the patch) $\rightarrow$ `Green` (`100%` pass after the patch).
+   - Implementation of `BimodalSandboxAdapter` dynamically routing `TIER_1_WASM` to `SubprocessTier1SandboxAdapter` (`< 5 s / 256 MB`) and `TIER_2_CONTAINER` to `ContainerSandboxRunner` (`< 60 s / 1,024 MB`).
+2. **Separation of the 5 Operational Deployment Roles & `Docling` Isolation**:
+   - Declaration of the optional extra `orcia-worker[indexing]` in `apps/worker/pyproject.toml`.
+   - Lazy loading in `apps/worker/src/orcia_worker/__init__.py` and creation of `apps/worker/src/orcia_worker/roles.py` defining the 5 roles (`api`, `worker-orchestration`, `worker-indexing`, `trigger-dispatcher`, `sandbox-runner`).
+   - Update of `infra/docker/docker-compose.yml` with the 5 deployment roles and addition of **`import-linter` Contract 5** forbidding any import of `docling` or `orcia_worker.docling_indexer` from `orcia_api`, `orcia_core.orchestration`, and `orcia_worker.dbos_workflow_runner`.
 
-### 2.4 Tests Unitaires & d'Intégration (`tests/unit/test_story_4_1a_bimodal_sandbox_and_roles.py`)
-- Vérification de l'isolation Palier 2 (`--network=none`, `--read-only`, `--tmpfs`, `--memory=1024m`, `--pids-limit=64`, timeout `< 60 s`), de l'exécution réelle `pytest` `Red -> Green` sur un snapshot CAS en lecture seule, des 5 rôles de déploiement et du Contrat 5 `lint-imports` isolant `Docling`.
+### 1.2 GitNexus Impact Analysis (Pre-Coding)
+- **`gitnexus_context({name: "SubprocessTier1SandboxAdapter", repo: "ORCIA"})` & `gitnexus_impact({target: "SubprocessTier1SandboxAdapter", direction: "upstream", repo: "ORCIA"})`**:
+  - Risk `LOW` (`2` importing files in `orcia_core/gates/`). Introducing `ContainerSandboxRunner` and `BimodalSandboxAdapter` in `packages/orcia-core/src/orcia_core/gates/tier2_sandbox.py` extends `SandboxPort` without breaking any existing callers.
+
+### 1.3 Exploration & Key Figures
+- **Tier 2 Isolation Constraints (`AD-9`, `P5`)**:
+  - Container arguments: `--network=none`, `--read-only`, `--tmpfs /tmp:rw,noexec,nosuid,size=256m`, `--memory=1024m`, `--cpus=2.0`, `--pids-limit=64`, `--security-opt=no-new-privileges:true`.
+  - Hardware timeout: `60,000 ms` (`exit_code = 124` $\rightarrow$ `UpstreamTimeoutError`).
+  - Supported tools (whitelist of executables allowed in Tier 2): `pytest`, `ruff`, `mypy`, `tsc`, `vitest`.
+
+### 1.4 Factorization Opportunities (`DRY`) & Technical Debt
+- Reuse of `classify_sandbox_failure` (`packages/orcia-core/src/orcia_core/gates/sandbox.py`) to uniformly classify timeouts (`124` $\rightarrow$ `UpstreamTimeoutError`) and isolation violations (`126`, `137` $\rightarrow$ `PolicyDeniedError`) across Tiers 1 and 2.
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 2. Implementation Plan
 
-### 3.1 Fichiers Créés ou Modifiés
+### 2.1 Worker Packaging, `import-linter` & `docker-compose.yml` (`apps/worker/`, `infra/docker/`, `pyproject.toml`)
+- Update of `apps/worker/pyproject.toml` with `[project.optional-dependencies] indexing = ["docling>=2.91.0", "tree-sitter>=0.24.0"]`.
+- Creation of `apps/worker/src/orcia_worker/roles.py` formalizing the 5 roles (`api`, `worker-orchestration`, `worker-indexing`, `trigger-dispatcher`, `sandbox-runner`) and isolating `docling_indexer` from `worker-orchestration` loading.
+- Update of `infra/docker/docker-compose.yml` with the 5 application services.
+- Addition of Contract 5 in `pyproject.toml` (`AD-19 Contract 5: API and Orchestration never import docling`).
 
-| Fichier | Action | Lignes | Rôle & Responsabilité |
+### 2.2 Out-of-Process Tier 2 Runner & TDD `Red -> Green` Verifier (`infra/sandbox/tier2_runner.py`, `packages/orcia-core/src/orcia_core/gates/tier2_sandbox.py`)
+- Creation of `infra/sandbox/tier2_runner.py`: out-of-process isolated runner for `TIER_2_CONTAINER` mounting the CAS snapshot read-only, copying the test workspace into an ephemeral `256 MB` `/tmp`, blocking network (`socket` disabled -> `exit_code 126`), capping RAM at `1,024 MB` (`exit_code 137`), and executing `pytest`/`ruff`/`mypy`/`tsc`/`vitest` or a full TDD `Red -> Green` cycle.
+- Creation of `packages/orcia-core/src/orcia_core/gates/tier2_sandbox.py`: `ContainerSandboxRunner`, `BimodalSandboxAdapter`, `TddRemediationCheckInput`, `TddRemediationCheckResult`.
+- Integration of `BimodalSandboxAdapter` into `DeterministicGateService` and `SkillStepExecutor`.
+
+### 2.3 FastAPI Backend Layer & OpenAPI Contracts (`apps/api/`, `packages/api-client/`)
+- Addition of `POST /api/v1/gates/sandbox/tier2/tdd-verify` and `GET /api/v1/gates/sandbox/deployment-roles` routes in `apps/api/src/orcia_api/routers/gates.py` and `schemas/gates.py`.
+- Regeneration of the OpenAPI 3.1 SDK (`0-diff`).
+
+### 2.4 Unit & Integration Tests (`tests/unit/test_story_4_1a_bimodal_sandbox_and_roles.py`)
+- Verification of Tier 2 isolation (`--network=none`, `--read-only`, `--tmpfs`, `--memory=1024m`, `--pids-limit=64`, timeout `< 60 s`), real `pytest` `Red -> Green` execution on a read-only CAS snapshot, the 5 deployment roles, and `lint-imports` Contract 5 isolating `Docling`.
+
+---
+
+## 3. Summary of Changes & Results (Post-Implementation)
+
+### 3.1 Created or Modified Files
+
+| File | Action | Lines | Role & Responsibility |
 | :--- | :--- | :---: | :--- |
-| `infra/sandbox/tier2_runner.py` | Créé | `265` | Runner Palier 2 hors processus (`TIER_2_CONTAINER` : `--network=none` $\rightarrow$ `exit_code 126`, plafond mémoire `1 024 MB` $\rightarrow$ `exit_code 137`, `/tmp` éphémère `256 MB`, outils `pytest`/`ruff`/`mypy`/`tsc`/`vitest`, cycle TDD `Red -> Green` sur snapshot CAS en lecture seule). |
-| `packages/orcia-core/src/orcia_core/gates/tier2_sandbox.py` | Créé | `346` | `ContainerSandboxSpec`, `build_tier2_container_cli_args`, `ContainerSandboxRunner`, `BimodalSandboxAdapter`, `TddRemediationCheckInput`/`Result`, et spécification canonique des 5 rôles opérationnels de déploiement (`CANONICAL_DEPLOYMENT_ROLES`, `verify_role_process_isolation`). |
-| `apps/worker/src/orcia_worker/roles.py` | Créé | `23` | Point d'entrée des rôles opérationnels côté worker (`api`, `worker-orchestration`, `worker-indexing`, `trigger-dispatcher`, `sandbox-runner`). |
-| `apps/worker/src/orcia_worker/__init__.py` | Modifié | `42` | Chargement paresseux (`__getattr__`) de `docling_indexer` afin que les rôles `api`, `worker-orchestration`, `trigger-dispatcher` et `sandbox-runner` ne chargent jamais `Docling` dans `sys.modules`. |
-| `apps/worker/pyproject.toml` | Modifié | `27` | Déclaration de l'extra optionnel `[project.optional-dependencies] indexing = ["docling>=2.91.0", "tree-sitter>=0.24.0"]`. |
-| `pyproject.toml` | Modifié | `149` | Ajout du **Contrat 5 `import-linter`** (`AD-19 Contract 5: API and Orchestration never import docling (Story 4.1a)`). |
-| `infra/docker/docker-compose.yml` | Modifié | `124` | Déclaration des 5 services applicatifs correspondant aux 5 rôles de déploiement (`api`, `worker-orchestration`, `worker-indexing`, `trigger-dispatcher`, `sandbox-runner`). |
-| `packages/orcia-core/src/orcia_core/gates/deterministic.py` | Modifié | `265` | Câblage par défaut sur `BimodalSandboxAdapter` et ajout de `verify_tdd_red_green()`. |
-| `apps/api/src/orcia_api/schemas/gates.py` | Modifié | `223` | Schémas de transport HTTP/OpenAPI `Tier2TddRemediationVerifyRequest`/`Response` et `DeploymentRoleListResponse`. |
-| `apps/api/src/orcia_api/routers/gates.py` | Modifié | `135` | Endpoints `POST /api/v1/gates/sandbox/tier2/tdd-verify` (avec garde `READ_ONLY_OBSERVER`) et `GET /api/v1/gates/sandbox/deployment-roles`. |
-| `tests/unit/test_story_4_1a_bimodal_sandbox_and_roles.py` | Créé | `191` | Suite de tests couvrant la Sandbox Bimodale Palier 1/Palier 2, l'isolation réseau/FS/timeout/mémoire, la boucle fermée TDD `Red -> Green` sur snapshot CAS immuable, les 5 rôles de déploiement et l'isolation de `Docling`. |
+| `infra/sandbox/tier2_runner.py` | Created | `265` | Out-of-process Tier 2 runner (`TIER_2_CONTAINER`: `--network=none` $\rightarrow$ `exit_code 126`, `1,024 MB` memory cap $\rightarrow$ `exit_code 137`, ephemeral `256 MB` `/tmp`, `pytest`/`ruff`/`mypy`/`tsc`/`vitest` tools, TDD `Red -> Green` cycle on read-only CAS snapshot). |
+| `packages/orcia-core/src/orcia_core/gates/tier2_sandbox.py` | Created | `346` | `ContainerSandboxSpec`, `build_tier2_container_cli_args`, `ContainerSandboxRunner`, `BimodalSandboxAdapter`, `TddRemediationCheckInput`/`Result`, and canonical specification of the 5 operational deployment roles (`CANONICAL_DEPLOYMENT_ROLES`, `verify_role_process_isolation`). |
+| `apps/worker/src/orcia_worker/roles.py` | Created | `23` | Entry point for worker-side operational roles (`api`, `worker-orchestration`, `worker-indexing`, `trigger-dispatcher`, `sandbox-runner`). |
+| `apps/worker/src/orcia_worker/__init__.py` | Modified | `42` | Lazy loading (`__getattr__`) of `docling_indexer` so that `api`, `worker-orchestration`, `trigger-dispatcher`, and `sandbox-runner` roles never load `Docling` into `sys.modules`. |
+| `apps/worker/pyproject.toml` | Modified | `27` | Declaration of the optional extra `[project.optional-dependencies] indexing = ["docling>=2.91.0", "tree-sitter>=0.24.0"]`. |
+| `pyproject.toml` | Modified | `149` | Addition of **`import-linter` Contract 5** (`AD-19 Contract 5: API and Orchestration never import docling (Story 4.1a)`). |
+| `infra/docker/docker-compose.yml` | Modified | `124` | Declaration of the 5 application services matching the 5 deployment roles (`api`, `worker-orchestration`, `worker-indexing`, `trigger-dispatcher`, `sandbox-runner`). |
+| `packages/orcia-core/src/orcia_core/gates/deterministic.py` | Modified | `265` | Default wiring to `BimodalSandboxAdapter` and addition of `verify_tdd_red_green()`. |
+| `apps/api/src/orcia_api/schemas/gates.py` | Modified | `223` | HTTP/OpenAPI transport schemas `Tier2TddRemediationVerifyRequest`/`Response` and `DeploymentRoleListResponse`. |
+| `apps/api/src/orcia_api/routers/gates.py` | Modified | `135` | Endpoints `POST /api/v1/gates/sandbox/tier2/tdd-verify` (with `READ_ONLY_OBSERVER` guard) and `GET /api/v1/gates/sandbox/deployment-roles`. |
+| `tests/unit/test_story_4_1a_bimodal_sandbox_and_roles.py` | Created | `191` | Test suite covering the Tier 1/Tier 2 Bimodal Sandbox, network/FS/timeout/memory isolation, closed-loop TDD `Red -> Green` on an immutable CAS snapshot, the 5 deployment roles, and `Docling` isolation. |
 
-### 3.2 Validation des 5 Couches de Tests (`AD-17`) & Qualité
+### 3.2 Validation of the 5 Test Layers (`AD-17`) & Quality
 
-- **Couche 1 — Qualité Statique & Frontières Modulaires (`AD-19`)** :
-  - `.venv/bin/ruff check .` & `.venv/bin/ruff format --check .` : `0` erreur.
-  - `.venv/bin/mypy --strict packages/orcia-kernel packages/orcia-core apps/api apps/worker` : `Success: no issues found in 144 source files`.
-  - `.venv/bin/lint-imports` : `5 contracts kept, 0 broken` (incluant le nouveau **Contrat 5** isolant `Docling`).
-  - `.venv/bin/python .agent/skills/bmad-architecture/scripts/lint_spine.py` : `0 findings`.
-- **Couche 2 — Tests Unitaires & Couverture Globale (`>= 90 %`)** :
-  - `.venv/bin/pytest tests/unit/test_story_4_1a_bimodal_sandbox_and_roles.py` : `3 passed`.
-  - Couverture globale sur `packages/orcia-kernel` + `packages/orcia-core` : **`91.93 %`** (`>= 90 %` requis), dont **`91 %`** sur `gates/tier2_sandbox.py` et **`98 %`** sur `gates/deterministic.py`.
-- **Couche 3 — Intégration Hors Processus & Immuabilité CAS** :
-  - Exécution réelle en sous-processus isolé (`infra/sandbox/tier2_runner.py`) de `pytest` et `ruff` sur un snapshot CAS en lecture seule (`0o555`) avec vérification qu'aucun fichier du CAS n'est altéré après le cycle `Red -> Green`.
-- **Couche 4 — Contrats OpenAPI 3.1 & Turborepo TypeScript (`0-diff`)** :
-  - `.venv/bin/python scripts/export_openapi.py` : SDK `@orcia/api-client` régénéré (`0-diff`).
-  - `pnpm turbo run lint typecheck test` : `9/9` tâches réussies.
-- **Couche 5 — Analyse de Graphe GitNexus Post-Implémentation** :
-  - `gitnexus analyze` + `gitnexus_detect_changes({scope: "all", repo: "ORCIA"})` : graphe à jour et sans régression de frontière.
+- **Layer 1 — Static Quality & Modular Boundaries (`AD-19`)**:
+  - `.venv/bin/ruff check .` & `.venv/bin/ruff format --check .`: `0` errors.
+  - `.venv/bin/mypy --strict packages/orcia-kernel packages/orcia-core apps/api apps/worker`: `Success: no issues found in 144 source files`.
+  - `.venv/bin/lint-imports`: `5 contracts kept, 0 broken` (including the new **Contract 5** isolating `Docling`).
+  - `.venv/bin/python .agent/skills/bmad-architecture/scripts/lint_spine.py`: `0 findings`.
+- **Layer 2 — Unit Tests & Global Coverage (`>= 90%`)**:
+  - `.venv/bin/pytest tests/unit/test_story_4_1a_bimodal_sandbox_and_roles.py`: `3 passed`.
+  - Global coverage across `packages/orcia-kernel` + `packages/orcia-core`: **`91.93%`** (`>= 90%` required), including **`91%`** on `gates/tier2_sandbox.py` and **`98%`** on `gates/deterministic.py`.
+- **Layer 3 — Out-of-Process Integration & CAS Immutability**:
+  - Real isolated subprocess execution (`infra/sandbox/tier2_runner.py`) of `pytest` and `ruff` on a read-only CAS snapshot (`0o555`), verifying that no CAS file is altered after the `Red -> Green` cycle.
+- **Layer 4 — OpenAPI 3.1 Contracts & TypeScript Turborepo (`0-diff`)**:
+  - `.venv/bin/python scripts/export_openapi.py`: `@orcia/api-client` SDK regenerated (`0-diff`).
+  - `pnpm turbo run lint typecheck test`: `9/9` tasks succeeded.
+- **Layer 5 — Post-Implementation GitNexus Graph Analysis**:
+  - `gitnexus analyze` + `gitnexus_detect_changes({scope: "all", repo: "ORCIA"})`: graph up to date with no boundary regression.

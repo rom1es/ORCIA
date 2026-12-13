@@ -8,7 +8,7 @@
 
 ---
 
-## 1. Requirements & Tech Lead Impact Analysis (Analyse du Besoin)
+## 1. Needs Analysis & Tech Lead Impact Study
 
 ### 1.1 Context & Problem Statement
 - **RAM-only turn registry collision & leaks (`H-10`, `H-21`):** `ACTIVE_WORKSPACE_TURNS` in `apps/api/src/orcia_api/routers/_assistant_background_registry.py` is indexed solely by `workspace_id`. Concurrent tabs or different users on the same workspace overwrite each other's active turn, lose `asyncio.Task` references (risking premature GC), never bound or expire event buffers, cannot propagate `/stop` across API workers (`--workers > 1`), skip `_finalize()` FinOps `audit_ledger` accounting on cancellation, and lack cursor-based SSE reattachment (`?after=<cursor>`).
@@ -29,7 +29,7 @@
 
 ---
 
-## 2. Implementation Plan (Plan d'Implémentation)
+## 2. Implementation Plan
 
 ### 2.1 Database Schema & Alembic Migrations
 - None required for Story `26.3` (ephemeral turn registry, streams, liveness, stop coordination, and rate-limiting live in Redis 7.4; FinOps accounting reuses existing idempotent `audit_ledger` table).
@@ -73,7 +73,7 @@
 
 ---
 
-## 3. Modifications Summary & Verification Results (Bilan des Modifications)
+## 3. Summary of Changes & Verification Results
 
 ### 3.1 Delivered Modules & Splits (`<= 300` Lines Cap)
 - **Hexagonal Ports & Domain Errors (`orcia_core`):**

@@ -1,14 +1,14 @@
 # 2026-11-23 — Google Gemini Interactions API Support, Runtime Secondary Fallback Model & Frontend Protocol Resolution
 
 - **Date** : 2026-11-23
-- **Story / Clé Sprint** : `2026-11-23-gemini-interactions-api-et-fallback-secours` (`Cross-Cutting Adjustment`)
-- **Capacité(s)** : `CAP-052`, `CAP-053`, `CAP-074`, `CAP-076`, `CAP-190` — classification : `feature`
-- **Auteur / Contexte** : Support for the Google Gemini Interactions API (`/v1beta/interactions`) for specialized models (`antigravity-*`, `deep-research-*`, or HTTP 400 responses requiring the Interactions API), automatic runtime fallback to `fallback_model_name` before first SSE byte emission or in synchronous completion, priority sorting of Gemini discovery (`gemini-*` chat models first + `createInteraction` support), and consistent `protocol_mode` resolution on the frontend (`apps/web`). Covered requirements: `AD-15`, `AD-17`, `AD-19`, `AD-21`, `AD-24`, `CAP-076`.
-- **Commits associés** : `pending`
+- **Story / Sprint Key**: `2026-11-23-gemini-interactions-api-et-fallback-secours` (`Cross-Cutting Adjustment`)
+- **Capability(ies)**: `CAP-052`, `CAP-053`, `CAP-074`, `CAP-076`, `CAP-190` — classification: `feature`
+- **Author / Context**: Support for the Google Gemini Interactions API (`/v1beta/interactions`) for specialized models (`antigravity-*`, `deep-research-*`, or HTTP 400 responses requiring the Interactions API), automatic runtime fallback to `fallback_model_name` before first SSE byte emission or in synchronous completion, priority sorting of Gemini discovery (`gemini-*` chat models first + `createInteraction` support), and consistent `protocol_mode` resolution on the frontend (`apps/web`). Covered requirements: `AD-15`, `AD-17`, `AD-19`, `AD-21`, `AD-24`, `CAP-076`.
+- **Associated Commits**: `pending`
 
 ---
 
-## 1. Analyse du Besoin — Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
 ### 1.1 Context & Problem Statement
 - **Issue 1 — Google Gemini models restricted to the Interactions API (`/v1beta/interactions`)**: Certain emerging models or Google Gemini agents (e.g., `antigravity-preview-05-2026`, `deep-research-*`) reject `:generateContent` / `:streamGenerateContent` requests with `HTTP 400` (`"This model only supports Interactions API."`), and may expect `"model"` or `"agent"` depending on the target endpoint.
@@ -32,7 +32,7 @@
 
 ---
 
-## 2. Plan d'Implémentation — Implementation Plan
+## 2. Implementation Plan
 
 ### 2.1 Database Schema & Alembic Migrations (`infra/migrations/versions/...`)
 - No Alembic migration required: the `fallback_model_name` column already exists in `ai_model_mappings` and `AiModelMappingRecord` (`sql_ai_model_queries.py`).
@@ -64,7 +64,7 @@
 
 ---
 
-## 3. Bilan des Modifications — Summary of Changes & Results (Post-Implementation)
+## 3. Summary of Changes & Results (Post-Implementation)
 
 ### 3.1 Created & Modified Files
 | File | Action | Line Count | Summary |

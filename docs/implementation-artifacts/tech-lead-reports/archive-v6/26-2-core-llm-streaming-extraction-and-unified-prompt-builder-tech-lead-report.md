@@ -8,7 +8,7 @@
 
 ---
 
-## 1. Requirements & Tech Lead Impact Analysis (Analyse du Besoin)
+## 1. Needs Analysis & Tech Lead Impact Study
 
 ### 1.1 Context & Problem Statement
 - **Architectural boundary violations (`H-25`, `AD-1`, `AD-19`)**:
@@ -44,7 +44,7 @@
 
 ---
 
-## 2. Implementation Plan (Plan d'Implémentation)
+## 2. Implementation Plan
 
 ### 2.1 Data Schema & Alembic Migrations
 - None required for Story `26.2` (no PostgreSQL schema changes; PG18 persistence stories belong to Lot 3 `26.3`–`26.4b`).
@@ -104,7 +104,7 @@
 
 ---
 
-## 3. Modifications Summary & Verification Results (Bilan des Modifications)
+## 3. Summary of Changes & Verification Results
 
 ### 3.1 Files Created & Modified (Strict `<= 300 L` Harness Split Compliance)
 

@@ -8,7 +8,7 @@
 
 ---
 
-## 1. Need Analysis & Tech Lead Impact Study (Analyse du Besoin)
+## 1. Needs Analysis & Tech Lead Impact Study
 
 ### 1.1 Context & Problem Statement
 - **Current Defects (`H-12`, `H-13`, `H-18`, `D4`, `R6`):**
@@ -41,7 +41,7 @@
 
 ---
 
-## 2. Implementation Plan (Plan d'Implémentation)
+## 2. Implementation Plan
 
 ### 2.1 Data Schema & Alembic Migrations (`infra/migrations/versions/`)
 - `infra/migrations/versions/20261122_265_story_26_5_assistant_thread_messages.py` (`down_revision = "20261122_264b"`):
@@ -106,7 +106,7 @@
 
 ---
 
-## 3. Summary of Modifications & Results (Bilan des Modifications)
+## 3. Summary of Changes & Results
 
 ### 3.1 Files Created & Modified
 

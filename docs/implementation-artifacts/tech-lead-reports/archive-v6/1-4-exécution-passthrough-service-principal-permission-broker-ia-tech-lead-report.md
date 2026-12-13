@@ -1,119 +1,119 @@
-# Rapport d'Implémentation Tech Lead — Story 1.4 : Exécution Passthrough / Service Principal & Permission Broker IA connecté à Jira
+# Tech Lead Implementation Report — Story 1.4: Passthrough / Service Principal Execution & Jira-Connected AI Permission Broker
 
-- **Story Key** : `1-4-exécution-passthrough-service-principal-permission-broker-ia`
-- **Epic** : `Epic 1 — Amorçage Gouverné de l'Organisation, Onboarding Autonome d'Équipe (TEAM_LEAD), Catalogue Fédéré & Permission Broker connecté à Jira`
-- **Date** : `2026-10-25`
-- **Auteur** : `Tech Lead / Senior Dev Agent (Antigravity)`
-- **Statut** : `done`
+- **Story Key**: `1-4-exécution-passthrough-service-principal-permission-broker-ia`
+- **Epic**: `Epic 1 — Governed Organization Bootstrap, Autonomous Team Onboarding (TEAM_LEAD), Federated Catalog & Jira-Connected Permission Broker`
+- **Date**: `2026-10-25`
+- **Author**: `Tech Lead / Senior Dev Agent (Antigravity)`
+- **Status**: `done`
 
 ---
 
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Avant Implémentation)
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 1.1. Contexte & Problématique Métier / Technique
-Dans une plateforme d'orchestration d'agents connectée aux sources d'entreprise (`N × git://`, `N × jira://`, `N × confluence://`, `db://`, `nexus://`, MCP), deux risques majeurs menacent la sécurité et la fluidité opérationnelle :
-1. **L'élévation de privilèges par *Confused Deputy*** : si un agent exécute ses appels externes via un compte de service global omnipotent (`service_principal` non gouverné), un utilisateur peut contourner les habilitations natives de Git, Confluence ou Jira.
-2. **L'impasse opérationnelle sur refus d'accès (`HTTP 401/403`)** : lorsqu'une étape de workflow échoue faute de droit sur un dépôt Git privé, une page Confluence restreinte ou une transition de projet Jira, l'utilisateur se retrouve bloqué devant une erreur technique opaque sans savoir quel rôle demander, à quelle équipe approbatrice s'adresser, ni comment débloquer et rejouer son étape (`Replay Step N`).
+### 1.1. Business / Technical Context & Problem Statement
+In an agent orchestration platform connected to enterprise sources (`N × git://`, `N × jira://`, `N × confluence://`, `db://`, `nexus://`, MCP), two major risks threaten security and operational flow:
+1. **Privilege escalation via *Confused Deputy***: if an agent executes external calls through an omnipotent global service account (ungoverned `service_principal`), a user can bypass the native entitlements of Git, Confluence, or Jira.
+2. **Operational dead-end on access denial (`HTTP 401/403`)**: when a workflow step fails due to missing permissions on a private Git repository, a restricted Confluence page, or a Jira project transition, the user is blocked by an opaque technical error without knowing which role to request, which approver team to contact, or how to unblock and replay the step (`Replay Step N`).
 
-La **Story 1.4** (`FR-22`, `AD-6`, `UX-DR11`) résout ces deux problèmes en imposant l'exécution `passthrough` par défaut (identité déléguée chiffrée `AES-256-GCM`, avec garde-fou strict sur `service_principal` réservé aux ressources explicitement approuvées par un administrateur) et en introduisant le **`PermissionBrokerService`** adossé à une Base de Connaissances d'Habilitations (fichiers Markdown à frontmatter YAML `uri_pattern`, `required_role`, `approver_team`, `request_url_template`, `sla_hours`), restituant une enveloppe **RFC 9457** enrichie de `permission_broker_hint` et ouvrant automatiquement le **Dock Agent Assistant & Permission Broker** sur une carte ambre (`#D97706`, `UX-DR11`) munie du lien Jira pré-rempli et du bouton *Mettre en pause / Rejouer l'étape*.
+**Story 1.4** (`FR-22`, `AD-6`, `UX-DR11`) solves both problems by enforcing `passthrough` execution by default (`AES-256-GCM` encrypted delegated identity, with a strict guardrail on `service_principal` reserved for resources explicitly approved by an administrator) and introducing **`PermissionBrokerService`** backed by an Entitlements Knowledge Base (Markdown files with YAML frontmatter `uri_pattern`, `required_role`, `approver_team`, `request_url_template`, `sla_hours`), returning an **RFC 9457** envelope enriched with `permission_broker_hint` and automatically opening the **Agent Assistant & Permission Broker Dock** to an amber card (`#D97706`, `UX-DR11`) equipped with the pre-filled Jira link and the *Pause / Replay Step* button.
 
-### 1.2. Analyse d'Impact GitNexus (Obligatoire)
-- **Requêtes exécutées (`repo: "ORCIA"`)** :
+### 1.2. GitNexus Impact Analysis (Mandatory)
+- **Queries executed (`repo: "ORCIA"`)**:
   - `gitnexus_query({repo: "ORCIA", search_query: "permission broker passthrough service principal assistant dock"})`
-  - `gitnexus_impact({repo: "ORCIA", target: "AssistantDock", direction: "upstream"})` $\rightarrow$ **`risk: LOW`** (`impactedCount: 3` : `AppShell.tsx` d=1, `ShellContainer.tsx` d=2, `RootLayout` d=3).
-  - `gitnexus_impact({repo: "ORCIA", target: "ProblemDetails", direction: "upstream"})` $\rightarrow$ **`risk: LOW`** (`impactedCount: 2` : `schemas/__init__.py` d=1, `OrciaProblemError.constructor` dans `packages/api-client/src/index.ts` d=1).
-  - `gitnexus_impact({repo: "ORCIA", target: "AuthAndOrganizationService", direction: "upstream"})` $\rightarrow$ **`risk: LOW`** (`impactedCount: 2` : `permissions/__init__.py` d=1, `catalog/__init__.py` d=2).
-  - `gitnexus_impact({repo: "ORCIA", target: "PassthroughVaultCipher", direction: "upstream"})` $\rightarrow$ **`risk: LOW`** (`impactedCount: 3` : `permissions/service.py` d=1, `permissions/__init__.py` d=1).
-  - `gitnexus_impact({repo: "ORCIA", target: "MatrixPermissionEvaluator", direction: "upstream"})` $\rightarrow$ **`risk: LOW`** (`impactedCount: 4` : `catalog/service.py` d=1, `permissions/service.py` d=1, `permissions/__init__.py` d=1).
-- **Évaluation du risque et rayon d'impact** : Risque **LOW** sur l'ensemble des symboles existants. Le champ `permission_broker_hint: str | None` existe déjà dans `ProblemDetails` (`schemas/problem_details.py`) et `OrciaDomainError` (`domain/exceptions.py`), ce qui garantit une compatibilité ascendante totale des gestionnaires d'erreurs RFC 9457 existants.
+  - `gitnexus_impact({repo: "ORCIA", target: "AssistantDock", direction: "upstream"})` $\rightarrow$ **`risk: LOW`** (`impactedCount: 3`: `AppShell.tsx` d=1, `ShellContainer.tsx` d=2, `RootLayout` d=3).
+  - `gitnexus_impact({repo: "ORCIA", target: "ProblemDetails", direction: "upstream"})` $\rightarrow$ **`risk: LOW`** (`impactedCount: 2`: `schemas/__init__.py` d=1, `OrciaProblemError.constructor` in `packages/api-client/src/index.ts` d=1).
+  - `gitnexus_impact({repo: "ORCIA", target: "AuthAndOrganizationService", direction: "upstream"})` $\rightarrow$ **`risk: LOW`** (`impactedCount: 2`: `permissions/__init__.py` d=1, `catalog/__init__.py` d=2).
+  - `gitnexus_impact({repo: "ORCIA", target: "PassthroughVaultCipher", direction: "upstream"})` $\rightarrow$ **`risk: LOW`** (`impactedCount: 3`: `permissions/service.py` d=1, `permissions/__init__.py` d=1).
+  - `gitnexus_impact({repo: "ORCIA", target: "MatrixPermissionEvaluator", direction: "upstream"})` $\rightarrow$ **`risk: LOW`** (`impactedCount: 4`: `catalog/service.py` d=1, `permissions/service.py` d=1, `permissions/__init__.py` d=1).
+- **Risk Assessment & Blast Radius**: **LOW** risk across all existing symbols. The `permission_broker_hint: str | None` field already exists in `ProblemDetails` (`schemas/problem_details.py`) and `OrciaDomainError` (`domain/exceptions.py`), ensuring full backward compatibility for existing RFC 9457 error handlers.
 
-### 1.3. Exploration & Chiffres Clés (Base de Données, Codebase, Volumétrie)
-- **Tables existantes (Alembic `0001` à `0003`)** : 12 tables (`org_units`, `workspaces`, `workspace_datasources`, `users`, `transverse_groups`, `user_transverse_group_memberships`, `workspace_memberships`, `workspace_invitations`, `user_passthrough_credentials`, `catalog_acl_entries`, `catalog_items`, `workflow_definitions`, `workspace_customization_overrides`).
-- **Nouvelles tables introduites en Story 1.4 (`0004_story_1_4_permission_broker_and_step_denials.py`)** :
-  - `permission_broker_policies` (clés `UUIDv7`, `uri_pattern`, `connector_scheme`, `required_role`, `approver_team`, `request_url_template`, `sla_hours`, `procedure_markdown`, `service_principal_allowed`, `approved_by_admin_id`).
-  - `permission_broker_tickets` (clés `UUIDv7`, suivi des blocages `WAITING_FOR_PERMISSION`, `PAUSED`, `REPLAYED`, `GRANTED` par étape/source).
-- **Contrôle de volumétrie des fichiers existants** :
-  - `packages/orcia-core/src/orcia_core/permissions/service.py` : `290` lignes $\rightarrow$ conserver intact et créer un module dédié `packages/orcia-core/src/orcia_core/permissions/broker.py` (`< 260` lignes) pour éviter tout dépassement du seuil des `300` lignes.
-  - `packages/orcia-core/src/orcia_core/domain/exceptions.py` : `302` lignes $\rightarrow$ conserver sous le seuil en ajoutant uniquement les 2 entrées compactes `ERR_PERMISSION_BROKER_INTERCEPTED` et `ERR_CONFUSED_DEPUTY_BLOCKED`.
-  - `packages/ui/src/shell/AssistantDock.tsx` : `185` lignes $\rightarrow$ extraire la carte ambre dans un composant dédié `packages/ui/src/shell/PermissionBrokerCard.tsx` (`< 180` lignes).
+### 1.3. Exploration & Key Figures (Database, Codebase, Volume)
+- **Existing Tables (Alembic `0001` to `0003`)**: 12 tables (`org_units`, `workspaces`, `workspace_datasources`, `users`, `transverse_groups`, `user_transverse_group_memberships`, `workspace_memberships`, `workspace_invitations`, `user_passthrough_credentials`, `catalog_acl_entries`, `catalog_items`, `workflow_definitions`, `workspace_customization_overrides`).
+- **New Tables Introduced in Story 1.4 (`0004_story_1_4_permission_broker_and_step_denials.py`)**:
+  - `permission_broker_policies` (`UUIDv7` keys, `uri_pattern`, `connector_scheme`, `required_role`, `approver_team`, `request_url_template`, `sla_hours`, `procedure_markdown`, `service_principal_allowed`, `approved_by_admin_id`).
+  - `permission_broker_tickets` (`UUIDv7` keys, tracking `WAITING_FOR_PERMISSION`, `PAUSED`, `REPLAYED`, `GRANTED` blocks per step/source).
+- **Volume Control of Existing Files**:
+  - `packages/orcia-core/src/orcia_core/permissions/service.py`: `290` lines $\rightarrow$ keep intact and create a dedicated module `packages/orcia-core/src/orcia_core/permissions/broker.py` (`< 260` lines) to avoid exceeding the `300`-line threshold.
+  - `packages/orcia-core/src/orcia_core/domain/exceptions.py`: `302` lines $\rightarrow$ keep under threshold by adding only the 2 compact entries `ERR_PERMISSION_BROKER_INTERCEPTED` and `ERR_CONFUSED_DEPUTY_BLOCKED`.
+  - `packages/ui/src/shell/AssistantDock.tsx`: `185` lines $\rightarrow$ extract the amber card into a dedicated component `packages/ui/src/shell/PermissionBrokerCard.tsx` (`< 180` lines).
 
-### 1.4. Opportunités de Factorisation & Dette Technique Identifiée
-- **Factorisation retenue (`Étape 0 / DRY`)** :
-  - Réutiliser le coffre `PassthroughVaultCipher` (`AES-256-GCM`) et `MatrixPermissionEvaluator` livrés en Story 1.2 au sein de `PermissionBrokerService` afin qu'un seul moteur vérifie à la fois les 5 permissions du Catalogue (`EXECUTE`), la présence du jeton délégué `passthrough` et l'approbation `service_principal`.
-  - Réutiliser le parseur de frontmatter YAML sans dépendance externe pour charger les fiches Markdown de la KB d'Habilitations (`uri_pattern`, `required_role`, `approver_team`, `request_url_template`, `sla_hours`) et préparer dès maintenant les champs de signature d'Ancre Humaine requis par `init-datasource` en Story 1.5.
-- **Tickets de dette technique / refactoring créés** : Aucun ticket de dette différé n'est nécessaire ; le découpage modulaire (`permissions/broker.py`, `PermissionBrokerCard.tsx`) maintient tous les fichiers sous `290` lignes.
-
----
-
-## 2. Plan d'Implémentation
-
-### 2.1. Schéma de Données & Migrations Alembic (`infra/migrations/`)
-- Créer `infra/migrations/versions/0004_story_1_4_permission_broker_and_step_denials.py` (`down_revision = "0003_story_1_3"`) en SQL brut (`op.execute(sa.text(...))`) créant `permission_broker_policies` et `permission_broker_tickets` avec clés primaires `UUIDv7` et contraintes `CHECK` sur les schémas (`git`, `jira`, `confluence`, `db`, `nexus`, `mcp`) et statuts (`WAITING_FOR_PERMISSION`, `PAUSED`, `REPLAYED`, `GRANTED`).
-- Ajouter les semences idempotentes dans `packages/orcia-core/src/orcia_core/bootstrap/permission_broker_seeds.py` et `seeder.py`, ainsi que le script `infra/scripts/maintenance/03_backfill_permission_broker.py` (`--dry-run` par défaut, `--apply` pour commiter).
-
-### 2.2. Noyau Hexagonal, Algorithmes & Workers (`packages/orcia-core/` & `apps/worker/`)
-- Créer `packages/orcia-core/src/orcia_core/permissions/broker.py` :
-  - `PermissionBrokerPolicy` & parseur `parse_permission_kb_markdown(markdown_text)` lisant le frontmatter YAML (`uri_pattern`, `required_role`, `approver_team`, `request_url_template`, `sla_hours`, `service_principal_allowed`, `approved_by_admin_id`) et le corps Markdown de procédure.
-  - `PermissionBrokerTicket` (`WAITING_FOR_PERMISSION`, `PAUSED`, `REPLAYED`, `GRANTED`) et `PermissionBrokerResolution` (incluant `jira_request_url` pré-rempli et `formatted_hint` injecté dans `permission_broker_hint` de l'enveloppe RFC 9457).
-  - `PermissionBrokerService` :
-    1. Vérifie le mode d'identité d'exécution (`execution_identity: passthrough | service_principal`) : bloque immédiatement toute exécution `service_principal` non explicitement approuvée par un administrateur (`ConfusedDeputyBlockedError`, `HTTP 403 ERR_CONFUSED_DEPUTY_BLOCKED`).
-    2. En mode `passthrough` (défaut), vérifie que l'utilisateur détient la permission `EXECUTE` et le rôle/jeton délégué requis sur la cible (`git://`, `confluence://`, `jira://`, `db://`, `nexus://`).
-    3. En cas de refus (`HTTP 401/403` amont ou rôle manquant), intercepte l'erreur, résout le motif `uri_pattern` correspondant dans la KB, génère le lien Jira pré-rempli (`https://jira.enterprise.internal/secure/CreateIssueDetails!init.jspa?...`), crée un ticket `WAITING_FOR_PERMISSION` (`step_state="PERMISSION_DENIED_STEP"`) et lève `PermissionBrokerDeniedError` (`HTTP 403 ERR_PERMISSION_BROKER_INTERCEPTED`) avec `permission_broker_hint`.
-    4. Permet de mettre en pause (`pause_blocked_step`) ou de débloquer et rejouer l'étape (`replay_blocked_step`, `FR-22`).
-
-### 2.3. Couche Backend FastAPI & Contrats OpenAPI (`apps/api/` & `packages/api-client/`)
-- Créer `packages/orcia-core/src/orcia_core/schemas/permission_broker.py` et `apps/api/src/orcia_api/routers/permission_broker.py` :
-  - `GET /api/v1/permissions/broker/state` : état consolidé des politiques KB et des tickets `PERMISSION_DENIED_STEP` / `WAITING_FOR_PERMISSION` pour le Workspace et le persona actifs.
-  - `POST /api/v1/permissions/broker/policies/import-markdown` : import d'une fiche Markdown à frontmatter YAML dans la KB d'Habilitations (protégé contre `READ_ONLY_OBSERVER`).
-  - `POST /api/v1/permissions/broker/check-access` : exécution gouvernée d'un accès connecteur (`passthrough` ou `service_principal`) avec mode `raise_on_denied: bool` permettant à la fois de tester l'enveloppe d'erreur RFC 9457 (`HTTP 403` + `permission_broker_hint`) et d'inspecter le ticket `WAITING_FOR_PERMISSION`.
-  - `POST /api/v1/permissions/broker/tickets/{ticket_id}/action` : action `PAUSE` ou `REPLAY` (*Mettre en pause / Rejouer l'étape*) sur une étape bloquée (`FR-22`).
-- Régénérer `packages/api-client` (`openapi.json` + `src/generated/schema.ts`) avec `0-diff`.
-
-### 2.4. Design System (`packages/ui`) & Interface Next.js Direction C (`apps/web/`)
-- Créer dans `@orcia/ui` (`packages/ui/src/shell/PermissionBrokerCard.tsx`) la carte ambre (`#D97706`, `UX-DR11`) affichant :
-  1. L'URI exacte de la source (`git://`, `confluence://`, `jira://`, `db://`, `nexus://`), le mode d'identité (`passthrough` vs `service_principal`) et le rôle manquant (`required_role`),
-  2. L'équipe approbatrice (`approver_team`), le SLA (`sla_hours`) et la procédure Markdown de la KB,
-  3. Le bouton/lien ouvrant la demande d'accès pré-remplie dans **Atlassian Jira**,
-  4. Les boutons *Mettre en pause* et *Rejouer l'étape (Replay Step N)* (`FR-22`).
-- Mettre à jour `AssistantDock.tsx` et `AppShell.tsx` pour que la réception ou la sélection d'un état `PERMISSION_DENIED_STEP` / `WAITING_FOR_PERMISSION` **ouvre automatiquement le Dock Agent Assistant & Permission Broker à droite** (`dockCollapsed -> false`) et affiche la `PermissionBrokerCard`.
-- Intégrer le simulateur et le tableau de bord du Permission Broker dans **🛡️ 5. Gates & Habilitations** (`ModuleWorkspaceView.tsx`) ainsi que dans le Cockpit/Catalogue, avec dictionnaires `i18n` `fr`/`en` complets.
+### 1.4. Factorization Opportunities & Identified Technical Debt
+- **Selected Factorization (`Step 0 / DRY`)**:
+  - Reuse the `PassthroughVaultCipher` vault (`AES-256-GCM`) and `MatrixPermissionEvaluator` delivered in Story 1.2 within `PermissionBrokerService` so a single engine checks the 5 Catalog permissions (`EXECUTE`), the presence of the `passthrough` delegated token, and `service_principal` approval.
+  - Reuse the zero-external-dependency YAML frontmatter parser to load Entitlements KB Markdown cards (`uri_pattern`, `required_role`, `approver_team`, `request_url_template`, `sla_hours`) and prepare the Human Anchor signature fields required by `init-datasource` in Story 1.5.
+- **Technical Debt / Refactoring Tickets Created**: No deferred debt ticket is needed; the modular split (`permissions/broker.py`, `PermissionBrokerCard.tsx`) keeps all files under `290` lines.
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 2. Implementation Plan
 
-### 3.1. Fichiers Développés et Modifiés
-| Fichier | Action | Rôle & Responsabilité | Lignes |
+### 2.1. Data Schema & Alembic Migrations (`infra/migrations/`)
+- Create `infra/migrations/versions/0004_story_1_4_permission_broker_and_step_denials.py` (`down_revision = "0003_story_1_3"`) in raw SQL (`op.execute(sa.text(...))`) creating `permission_broker_policies` and `permission_broker_tickets` with `UUIDv7` primary keys and `CHECK` constraints on schemes (`git`, `jira`, `confluence`, `db`, `nexus`, `mcp`) and statuses (`WAITING_FOR_PERMISSION`, `PAUSED`, `REPLAYED`, `GRANTED`).
+- Add idempotent seeds in `packages/orcia-core/src/orcia_core/bootstrap/permission_broker_seeds.py` and `seeder.py`, as well as script `infra/scripts/maintenance/03_backfill_permission_broker.py` (`--dry-run` by default, `--apply` to commit).
+
+### 2.2. Hexagonal Core, Algorithms & Workers (`packages/orcia-core/` & `apps/worker/`)
+- Create `packages/orcia-core/src/orcia_core/permissions/broker.py`:
+  - `PermissionBrokerPolicy` & `parse_permission_kb_markdown(markdown_text)` parser reading YAML frontmatter (`uri_pattern`, `required_role`, `approver_team`, `request_url_template`, `sla_hours`, `service_principal_allowed`, `approved_by_admin_id`) and the Markdown procedure body.
+  - `PermissionBrokerTicket` (`WAITING_FOR_PERMISSION`, `PAUSED`, `REPLAYED`, `GRANTED`) and `PermissionBrokerResolution` (including pre-filled `jira_request_url` and `formatted_hint` injected into `permission_broker_hint` of the RFC 9457 envelope).
+  - `PermissionBrokerService`:
+    1. Checks the execution identity mode (`execution_identity: passthrough | service_principal`): immediately blocks any `service_principal` execution not explicitly approved by an administrator (`ConfusedDeputyBlockedError`, `HTTP 403 ERR_CONFUSED_DEPUTY_BLOCKED`).
+    2. In `passthrough` mode (default), verifies that the user holds the `EXECUTE` permission and the required role/delegated token on the target (`git://`, `confluence://`, `jira://`, `db://`, `nexus://`).
+    3. On denial (`HTTP 401/403` upstream or missing role), intercepts the error, resolves the matching `uri_pattern` in the KB, generates the pre-filled Jira link (`https://jira.enterprise.internal/secure/CreateIssueDetails!init.jspa?...`), creates a `WAITING_FOR_PERMISSION` ticket (`step_state="PERMISSION_DENIED_STEP"`), and raises `PermissionBrokerDeniedError` (`HTTP 403 ERR_PERMISSION_BROKER_INTERCEPTED`) with `permission_broker_hint`.
+    4. Supports pausing (`pause_blocked_step`) or unblocking and replaying the step (`replay_blocked_step`, `FR-22`).
+
+### 2.3. FastAPI Backend Layer & OpenAPI Contracts (`apps/api/` & `packages/api-client/`)
+- Create `packages/orcia-core/src/orcia_core/schemas/permission_broker.py` and `apps/api/src/orcia_api/routers/permission_broker.py`:
+  - `GET /api/v1/permissions/broker/state`: consolidated state of KB policies and `PERMISSION_DENIED_STEP` / `WAITING_FOR_PERMISSION` tickets for the active Workspace and persona.
+  - `POST /api/v1/permissions/broker/policies/import-markdown`: import of a Markdown card with YAML frontmatter into the Entitlements KB (protected against `READ_ONLY_OBSERVER`).
+  - `POST /api/v1/permissions/broker/check-access`: governed execution of a connector access (`passthrough` or `service_principal`) with `raise_on_denied: bool` mode enabling both testing the RFC 9457 error envelope (`HTTP 403` + `permission_broker_hint`) and inspecting the `WAITING_FOR_PERMISSION` ticket.
+  - `POST /api/v1/permissions/broker/tickets/{ticket_id}/action`: `PAUSE` or `REPLAY` (*Pause / Replay Step*) action on a blocked step (`FR-22`).
+- Regenerate `packages/api-client` (`openapi.json` + `src/generated/schema.ts`) with `0-diff`.
+
+### 2.4. Design System (`packages/ui`) & Direction C Next.js UI (`apps/web/`)
+- Create in `@orcia/ui` (`packages/ui/src/shell/PermissionBrokerCard.tsx`) the amber card (`#D97706`, `UX-DR11`) displaying:
+  1. The exact source URI (`git://`, `confluence://`, `jira://`, `db://`, `nexus://`), identity mode (`passthrough` vs `service_principal`), and missing role (`required_role`),
+  2. The approver team (`approver_team`), SLA (`sla_hours`), and KB Markdown procedure,
+  3. The button/link opening the pre-filled access request in **Atlassian Jira**,
+  4. The *Pause* and *Replay Step N* buttons (`FR-22`).
+- Update `AssistantDock.tsx` and `AppShell.tsx` so receiving or selecting a `PERMISSION_DENIED_STEP` / `WAITING_FOR_PERMISSION` state **automatically opens the Agent Assistant & Permission Broker Dock on the right** (`dockCollapsed -> false`) and renders `PermissionBrokerCard`.
+- Integrate the Permission Broker simulator and dashboard into **🛡️ 5. Gates & Entitlements** (`ModuleWorkspaceView.tsx`) as well as in the Cockpit/Catalog, with complete `fr`/`en` `i18n` dictionaries.
+
+---
+
+## 3. Summary of Changes & Results (Post-Implementation)
+
+### 3.1. Files Created & Modified
+| File | Action | Role & Responsibility | Lines |
 | :--- | :--- | :--- | :---: |
-| `infra/migrations/versions/0004_story_1_4_permission_broker_and_step_denials.py` | Créé | Migration Alembic `0004` (`permission_broker_policies`, `permission_broker_tickets` avec `procedure_markdown`, `UUIDv7`). | 104 |
-| `packages/orcia-core/src/orcia_core/bootstrap/permission_broker_seeds.py` | Créé | Semences de la KB d'Habilitations (`git://`, `confluence://`, `jira://`, `db://`, `nexus://`) et ticket initial `PERMISSION_DENIED_STEP`. | 222 |
-| `packages/orcia-core/src/orcia_core/bootstrap/seeder.py` | Modifié | Spécifications `UpsertSpec` idempotentes (`PERMISSION_BROKER_POLICIES_UPSERT_SPEC`, `PERMISSION_BROKER_TICKETS_UPSERT_SPEC`). | 288 |
-| `infra/scripts/maintenance/03_backfill_permission_broker.py` | Créé | Script de maintenance idempotent (`--dry-run` / `--apply`) pour les politiques et tickets du Permission Broker. | 261 |
-| `packages/orcia-core/src/orcia_core/permissions/broker_models.py` | Créé | Entités `PermissionBrokerPolicy`, `PermissionBrokerTicket`, `PermissionCheckOutcome`, parseur Markdown+YAML borné et constructeurs d'URL Jira. | 259 |
-| `packages/orcia-core/src/orcia_core/permissions/broker.py` | Créé | `PermissionBrokerService` (garde-fou anti-*Confused Deputy*, vérification ACL Catalogue + `PassthroughVaultCipher`, interception `401/403`, transitions `PAUSED`/`REPLAYED`/`GRANTED`). | 276 |
-| `packages/orcia-core/src/orcia_core/permissions/evaluator.py` | Modifié | Résolution d'ACL Catalogue par URI (`get_catalog_acl_by_uri`) et contrôle de périmètre Workspace. | 294 |
-| `packages/orcia-core/src/orcia_core/domain/exceptions.py` | Modifié | Exceptions `PermissionBrokerDeniedError` et `ConfusedDeputyBlockedError` dans le catalogue RFC 9457 (`fr`/`en`). | 280 |
-| `packages/orcia-core/src/orcia_core/schemas/permission_broker.py` | Créé | Schémas Pydantic v2 (`extra="forbid"`) pour `/api/v1/permissions/broker/*`. | 150 |
-| `apps/api/src/orcia_api/routers/permission_broker.py` | Créé | Routeur FastAPI `/api/v1/permissions/broker/*` branché sur `MatrixPermissionEvaluator` et `PassthroughVaultCipher`. | 209 |
-| `packages/api-client/src/index.ts` | Modifié | Client typé `getPermissionBrokerState(personaKey?, workspaceId?)` et méthodes Permission Broker (`0-diff` OpenAPI). | 270 |
-| `packages/ui/src/shell/PermissionBrokerCard.tsx` | Créé | Composant pur `@orcia/ui` (`UX-DR11`) affichant la carte ambre `#D97706`, le rôle manquant, l'approbateur, le SLA, `procedureMarkdown`, le lien Jira pré-rempli et *Pause / Replay Step N*. | 265 |
-| `packages/ui/src/shell/AssistantDock.tsx` & `AppShell.tsx` | Modifié | Ouverture automatique du Dock à droite sur état `PERMISSION_DENIED_STEP` / `WAITING_FOR_PERMISSION` et intégration de `PermissionBrokerCard`. | 208 / 225 |
-| `apps/web/src/components/ModuleWorkspaceView.tsx` & `workspaceFixtures.ts` | Modifié | Panneau simulateur `PERMISSION_DENIED_STEP` (ciblé sur `cockpit`, `catalog`, `gates`) et fixtures `procedureMarkdown` (`fr`/`en`). | 217 / 284 |
-| `tests/unit/test_permission_broker.py` & `tests/integration/test_real_containers.py` | Créé / Modifié | Tests unitaires (`pytest` + `hypothesis`, 27 tests) et tests d'intégration `testcontainers` (migration `0004` + backfill `03`). | 350 |
+| `infra/migrations/versions/0004_story_1_4_permission_broker_and_step_denials.py` | Created | Alembic migration `0004` (`permission_broker_policies`, `permission_broker_tickets` with `procedure_markdown`, `UUIDv7`). | 104 |
+| `packages/orcia-core/src/orcia_core/bootstrap/permission_broker_seeds.py` | Created | Entitlements KB seeds (`git://`, `confluence://`, `jira://`, `db://`, `nexus://`) and initial `PERMISSION_DENIED_STEP` ticket. | 222 |
+| `packages/orcia-core/src/orcia_core/bootstrap/seeder.py` | Modified | Idempotent `UpsertSpec` specifications (`PERMISSION_BROKER_POLICIES_UPSERT_SPEC`, `PERMISSION_BROKER_TICKETS_UPSERT_SPEC`). | 288 |
+| `infra/scripts/maintenance/03_backfill_permission_broker.py` | Created | Idempotent maintenance script (`--dry-run` / `--apply`) for Permission Broker policies and tickets. | 261 |
+| `packages/orcia-core/src/orcia_core/permissions/broker_models.py` | Created | `PermissionBrokerPolicy`, `PermissionBrokerTicket`, `PermissionCheckOutcome` entities, bounded Markdown+YAML parser, and Jira URL builders. | 259 |
+| `packages/orcia-core/src/orcia_core/permissions/broker.py` | Created | `PermissionBrokerService` (anti-*Confused Deputy* guardrail, Catalog ACL + `PassthroughVaultCipher` verification, `401/403` interception, `PAUSED`/`REPLAYED`/`GRANTED` transitions). | 276 |
+| `packages/orcia-core/src/orcia_core/permissions/evaluator.py` | Modified | Catalog ACL resolution by URI (`get_catalog_acl_by_uri`) and Workspace scope check. | 294 |
+| `packages/orcia-core/src/orcia_core/domain/exceptions.py` | Modified | `PermissionBrokerDeniedError` and `ConfusedDeputyBlockedError` exceptions in the RFC 9457 catalog (`fr`/`en`). | 280 |
+| `packages/orcia-core/src/orcia_core/schemas/permission_broker.py` | Created | Pydantic v2 schemas (`extra="forbid"`) for `/api/v1/permissions/broker/*`. | 150 |
+| `apps/api/src/orcia_api/routers/permission_broker.py` | Created | FastAPI router `/api/v1/permissions/broker/*` wired to `MatrixPermissionEvaluator` and `PassthroughVaultCipher`. | 209 |
+| `packages/api-client/src/index.ts` | Modified | Typed client `getPermissionBrokerState(personaKey?, workspaceId?)` and Permission Broker methods (`0-diff` OpenAPI). | 270 |
+| `packages/ui/src/shell/PermissionBrokerCard.tsx` | Created | Pure `@orcia/ui` component (`UX-DR11`) displaying the amber `#D97706` card, missing role, approver, SLA, `procedureMarkdown`, pre-filled Jira link, and *Pause / Replay Step N*. | 265 |
+| `packages/ui/src/shell/AssistantDock.tsx` & `AppShell.tsx` | Modified | Automatic opening of the right Dock on `PERMISSION_DENIED_STEP` / `WAITING_FOR_PERMISSION` state and `PermissionBrokerCard` integration. | 208 / 225 |
+| `apps/web/src/components/ModuleWorkspaceView.tsx` & `workspaceFixtures.ts` | Modified | `PERMISSION_DENIED_STEP` simulator panel (targeted at `cockpit`, `catalog`, `gates`) and `procedureMarkdown` fixtures (`fr`/`en`). | 217 / 284 |
+| `tests/unit/test_permission_broker.py` & `tests/integration/test_real_containers.py` | Created / Modified | Unit tests (`pytest` + `hypothesis`, 27 tests) and `testcontainers` integration tests (migration `0004` + backfill `03`). | 350 |
 
-### 3.2. Résultats Chiffrés, Métriques & Qualité
-- **Couverture de tests Python (`pytest --cov=packages/orcia-core --cov-fail-under=90`)** : **`97.61 %`** global sur `packages/orcia-core` (`29 passed`), dont **`98 %`** sur `broker_models.py`, **`95 %`** sur `broker.py`, **`100 %`** sur `permission_broker_seeds.py`, **`100 %`** sur `seeder.py` et **`100 %`** sur `schemas/permission_broker.py`.
-- **Couverture & tests TypeScript (`pnpm turbo run lint typecheck test`)** : **`9/9` tâches Turborepo réussies** (`@orcia/api-client`: `5 passed`, `@orcia/ui`: `8 passed`, `@orcia/web`: `4 passed`).
-- **Tests E2E Playwright (`pnpm --filter @orcia/web test:e2e`)** : **`2 passed`** (`desktop-cockpit` `1600x1000` & `mobile-companion` `390x844`).
-- **Qualité statique & Architecture** :
-  - `.venv/bin/ruff check .` & `.venv/bin/ruff format --check .` : `0 erreur` (`137 files already formatted`)
-  - `.venv/bin/mypy --strict packages/orcia-core apps/api apps/worker` : `0 erreur` (`Success: no issues found in 53 source files`)
-  - `.venv/bin/python .agent/skills/bmad-architecture/scripts/lint_spine.py` : `{"ok": true, "total_findings": 0}`
-  - `gitnexus_detect_changes({repo: "ORCIA", scope: "all"})` : graphe d'impact vérifié sans régression.
+### 3.2. Quantitative Results, Metrics & Quality
+- **Python Test Coverage (`pytest --cov=packages/orcia-core --cov-fail-under=90`)**: **`97.61%`** overall on `packages/orcia-core` (`29 passed`), including **`98%`** on `broker_models.py`, **`95%`** on `broker.py`, **`100%`** on `permission_broker_seeds.py`, **`100%`** on `seeder.py`, and **`100%`** on `schemas/permission_broker.py`.
+- **TypeScript Coverage & Tests (`pnpm turbo run lint typecheck test`)**: **`9/9` Turborepo tasks succeeded** (`@orcia/api-client`: `5 passed`, `@orcia/ui`: `8 passed`, `@orcia/web`: `4 passed`).
+- **Playwright E2E Tests (`pnpm --filter @orcia/web test:e2e`)**: **`2 passed`** (`desktop-cockpit` `1600x1000` & `mobile-companion` `390x844`).
+- **Static Quality & Architecture**:
+  - `.venv/bin/ruff check .` & `.venv/bin/ruff format --check .`: `0 errors` (`137 files already formatted`)
+  - `.venv/bin/mypy --strict packages/orcia-core apps/api apps/worker`: `0 errors` (`Success: no issues found in 53 source files`)
+  - `.venv/bin/python .agent/skills/bmad-architecture/scripts/lint_spine.py`: `{"ok": true, "total_findings": 0}`
+  - `gitnexus_detect_changes({repo: "ORCIA", scope: "all"})`: impact graph verified with no regression.
 
-### 3.3. Validation & Procédure de Test (5 Couches `AD-17`)
-- **Couche 1 — Tests Unitaires & Propriétés (`pytest` + `hypothesis`, `Vitest`)** : Validation de l'exécution `passthrough` par défaut (jeton chiffré `PassthroughVaultCipher` ou rôle accordé), du blocage anti-*Confused Deputy* sur `service_principal` non approuvé et à l'import Markdown par un non-administrateur, des bornes YAML du parseur KB (`sla_hours`, `freshness_ttl_days`, longueurs), de l'isolation de périmètre Workspace et du garde-fou `OBSERVER`/`BU_DIRECTOR`, du cycle `WAITING_FOR_PERMISSION -> PAUSED -> REPLAYED / GRANTED` et du composant `@orcia/ui` `PermissionBrokerCard` (incluant `procedureMarkdown`).
-- **Couche 2 — Tests d'Intégration (`testcontainers-python` : PostgreSQL 18 + `pgvector`, Redis 7.4, MinIO)** : Vérification du cycle complet `alembic upgrade head -> downgrade 0003_story_1_3 -> downgrade base -> upgrade head` et de l'idempotence de `03_backfill_permission_broker.py` (`--dry-run` rollback puis `--apply` commit).
-- **Couche 3 — Tests de Contrat API (`openapi-typescript` 0-diff + `Schemathesis`)** : `0 diff` sur `packages/api-client` et conformité OpenAPI 3.1 + RFC 9457 validée par `Schemathesis`.
-- **Couche 4 — Tests d'Orchestration IA (`DeterministicCassetteLLM`)** : Validation déterministe sans appel LLM externe (`0 $`).
-- **Couche 5 — Tests E2E & Accessibilité (`@playwright/test` Desktop `1600x1000` & Mobile `390x844`)** : Vérification de l'ouverture automatique du Dock Permission Broker sur `PERMISSION_DENIED_STEP`, de l'affichage de la carte ambre `#D97706` (source, rôle manquant, équipe approbatrice, SLA, procédure Markdown, lien Jira pré-rempli, bouton *Rejouer l'étape*) et `0` violation WCAG 2.1 AA (`@axe-core/playwright`).
+### 3.3. Validation & Test Procedure (5 Layers `AD-17`)
+- **Layer 1 — Unit & Property-Based Tests (`pytest` + `hypothesis`, `Vitest`)**: Validation of `passthrough` execution by default (`PassthroughVaultCipher` encrypted token or granted role), anti-*Confused Deputy* blocking on unapproved `service_principal` and Markdown import by a non-admin, KB parser YAML bounds (`sla_hours`, `freshness_ttl_days`, lengths), Workspace scope isolation and `OBSERVER`/`BU_DIRECTOR` guardrail, `WAITING_FOR_PERMISSION -> PAUSED -> REPLAYED / GRANTED` lifecycle, and `@orcia/ui` `PermissionBrokerCard` component (including `procedureMarkdown`).
+- **Layer 2 — Integration Tests (`testcontainers-python`: PostgreSQL 18 + `pgvector`, Redis 7.4, MinIO)**: Verification of the full cycle `alembic upgrade head -> downgrade 0003_story_1_3 -> downgrade base -> upgrade head` and idempotency of `03_backfill_permission_broker.py` (`--dry-run` rollback then `--apply` commit).
+- **Layer 3 — API Contract Tests (`openapi-typescript` 0-diff + `Schemathesis`)**: `0 diff` on `packages/api-client` and OpenAPI 3.1 + RFC 9457 compliance validated by `Schemathesis`.
+- **Layer 4 — AI Orchestration Tests (`DeterministicCassetteLLM`)**: Deterministic validation with no external LLM calls (`$0`).
+- **Layer 5 — E2E & Accessibility Tests (`@playwright/test` Desktop `1600x1000` & Mobile `390x844`)**: Verification of automatic Permission Broker Dock opening on `PERMISSION_DENIED_STEP`, display of the amber `#D97706` card (source, missing role, approver team, SLA, Markdown procedure, pre-filled Jira link, *Replay Step* button), and `0` WCAG 2.1 AA violations (`@axe-core/playwright`).

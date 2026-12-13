@@ -1,103 +1,103 @@
-# Rapport Tech Lead — Story 3.2e : Séparation Core et Pack SDLC (`orcia-pack-sdlc`), Interface de Connecteur Universelle (`ConnectorPort`) & Hygiène des Seeds
+# Tech Lead Report — Story 3.2e: Core and SDLC Pack Separation (`orcia-pack-sdlc`), Universal Connector Interface (`ConnectorPort`) & Seed Hygiene
 
-- **Story Key** : `3-2e-séparation-core-et-pack-sdlc-orcia-pack-sdlc-interface-de-co`
-- **Epic** : Epic 3 — Moteur d'Exécution Durable, Gouvernance Adaptive & Résilience
-- **Statut** : `done`
-- **Date** : 2026-10-28
-- **Auteur** : Agent Tech Lead / Senior Dev (Amelia)
-- **Décisions d'Architecture liées** : `AD-20`, `AD-19`, `AD-5`, `AD-6`, `AD-8`, `AD-12`, `AD-13`, `AD-16`, `AD-17`
-- **Action Items résolus** : `DEC-SEED-01`, `DEC-P0-01`, `DEC-P0-02`
+- **Story Key**: `3-2e-séparation-core-et-pack-sdlc-orcia-pack-sdlc-interface-de-co`
+- **Epic**: Epic 3 — Durable Execution Engine, Adaptive Governance & Resilience
+- **Status**: `done`
+- **Date**: 2026-10-28
+- **Author**: Tech Lead / Senior Dev Agent (Amelia)
+- **Related Architecture Decisions**: `AD-20`, `AD-19`, `AD-5`, `AD-6`, `AD-8`, `AD-12`, `AD-13`, `AD-16`, `AD-17`
+- **Resolved Action Items**: `DEC-SEED-01`, `DEC-P0-01`, `DEC-P0-02`
 
 ---
 
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Avant Codage)
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
 
-### 1.1 Contexte & Problématique Métier
+### 1.1 Context & Business Problem
 
-L'audit d'architecture Avenant A2 (`DEC-SEED-01`, `DEC-P0-01`, `DEC-P0-02`, `AD-20`) a mis en évidence trois couplages structurels empêchant le noyau d'orchestration d'ORCIA d'opérer comme un moteur générique multi-métiers (Finance, Juridique, ERP SAP, Ops) :
-1. **Hygiène des Seeds (`DEC-SEED-01` / `AC-E0`)** : Les manifestes YAML de démonstration (`DEFAULT_*_WORKFLOW_YAML`), le gabarit ADR (`DEFAULT_ADR_TEMPLATE_SEED`) et le peuplement du jeu de données RAG (`populate_rag_test_dataset`) résidaient encore dans `orcia_core.orchestration.seeds` et `orcia_core.rag` au lieu d'être centralisés dans `orcia_core.bootstrap`.
-2. **Fuite de vocabulaire SDLC dans `orcia-kernel` et `orcia-core/orchestration` (`DEC-P0-01` / `AC-E1`, `AC-E2`)** : Les marqueurs `BUG_CODE_SUSPECTED` et `DOC_OBSOLETE_SUSPECTED` étaient figés dans `orcia_kernel.enums.MemlogMarkerType`, et la politique SDLC `FR-13` (`writes_code`, `declares_intention`, `reverse_doc_from_code`, `brownfield_bootstrap`) était codée en dur dans `orcia_core.orchestration.{yaml_loader,yaml_validator,engine}`.
-3. **Schémas de connecteurs codés en dur (`DEC-P0-02` / `AC-E3`, `AC-E4`, `AC-E5`)** : Les schémas `git`, `jira`, `confluence`, `nexus` étaient verrouillés dans `ALLOWED_SCHEMES`, dans 4 `Literal` Python (`FederatedScheme`, `DatasourceScheme`, `BrokerConnectorScheme`, `KbDocumentEntity.source_scheme`) et dans 4 contraintes SQL `CHECK (... IN (...))` PostgreSQL (`workspace_datasources`, `user_passthrough_credentials`, `permission_broker_policies`, `permission_broker_tickets`), empêchant l'ajout d'un connecteur tiers (ex. `sap://`) sans modifier le cœur ni le schéma SQL.
+The Amendment A2 architecture audit (`DEC-SEED-01`, `DEC-P0-01`, `DEC-P0-02`, `AD-20`) highlighted three structural couplings preventing the ORCIA orchestration kernel from operating as a generic multi-vertical engine (Finance, Legal, SAP ERP, Ops):
+1. **Seed Hygiene (`DEC-SEED-01` / `AC-E0`)**: Demo YAML manifests (`DEFAULT_*_WORKFLOW_YAML`), the ADR template (`DEFAULT_ADR_TEMPLATE_SEED`), and RAG test dataset seeding (`populate_rag_test_dataset`) still resided in `orcia_core.orchestration.seeds` and `orcia_core.rag` instead of being centralized in `orcia_core.bootstrap`.
+2. **SDLC Vocabulary Leakage into `orcia-kernel` and `orcia-core/orchestration` (`DEC-P0-01` / `AC-E1`, `AC-E2`)**: The `BUG_CODE_SUSPECTED` and `DOC_OBSOLETE_SUSPECTED` markers were hardcoded in `orcia_kernel.enums.MemlogMarkerType`, and the `FR-13` SDLC policy (`writes_code`, `declares_intention`, `reverse_doc_from_code`, `brownfield_bootstrap`) was hardcoded in `orcia_core.orchestration.{yaml_loader,yaml_validator,engine}`.
+3. **Hardcoded Connector Schemes (`DEC-P0-02` / `AC-E3`, `AC-E4`, `AC-E5`)**: The `git`, `jira`, `confluence`, and `nexus` schemes were locked inside `ALLOWED_SCHEMES`, across 4 Python `Literal` types (`FederatedScheme`, `DatasourceScheme`, `BrokerConnectorScheme`, `KbDocumentEntity.source_scheme`), and across 4 PostgreSQL `CHECK (... IN (...))` constraints (`workspace_datasources`, `user_passthrough_credentials`, `permission_broker_policies`, `permission_broker_tickets`), preventing a third-party connector (e.g., `sap://`) from being added without modifying the core or SQL schema.
 
-### 1.2 Analyse d'Impact GitNexus (`repo: "ORCIA"`)
+### 1.2 GitNexus Impact Analysis (`repo: "ORCIA"`)
 
-Conformément aux règles `AGENTS.md`, l'analyse d'impact GitNexus (`direction: "upstream"`, `repo: "ORCIA"`) a été exécutée avant toute édition :
+Per `AGENTS.md` rules, GitNexus impact analysis (`direction: "upstream"`, `repo: "ORCIA"`) was run before any edits:
 
-| Symbole analysé | Niveau de risque GitNexus | Callers directs (`d=1`) | Impact total (symboles / processus) | Décision Tech Lead |
+| Analyzed Symbol | GitNexus Risk Level | Direct Callers (`d=1`) | Total Impact (symbols / processes) | Tech Lead Decision |
 |---|---|---|---|---|
-| `parse_federated_uri` (`catalog/cas_resolver.py`) | **`CRITICAL`** | 5 callers (`FederatedUriResolver.resolve`, `CatalogGovernanceService`, `WorkflowOrchestrationSetupService`) | 11 symboles, 7 processus | Préserver la signature exacte `parse_federated_uri(raw_uri: str) -> ParsedFederatedUri` et déléguer la validation du schéma à `is_registered_connector_scheme()` (`orcia_kernel.ports`). |
-| `FederatedUriResolver` (`catalog/cas_resolver.py`) | **`MEDIUM`** | 11 callers | 15 symboles, 4 processus | Conserver la résolution déterministe CAS SHA-256 tout en déléguant le mode de résolution (`last_path_segment` vs `ref_or_latest`) aux `capabilities()` du `ConnectorPort`. |
-| `WorkflowStepSpec` (`orchestration/models.py`) | **`MEDIUM`** | 9 callers | 10 symboles, 4 processus | Ajouter `tags: tuple[str, ...] = ()` et `policies: tuple[str, ...] = ()` en phase *Expand* tout en conservant les propriétés dérivées de compatibilité (`writes_code`, `declares_intention`, `reverse_doc_from_code`). |
-| `DurableOrchestrationEngine` (`orchestration/engine.py`) | **`LOW`** | 3 callers | 3 symboles, 0 processus | Injecter `MemlogMarkerPluginProtocol` découvert via `entry_points(group="orcia.memlog_markers")`. |
+| `parse_federated_uri` (`catalog/cas_resolver.py`) | **`CRITICAL`** | 5 callers (`FederatedUriResolver.resolve`, `CatalogGovernanceService`, `WorkflowOrchestrationSetupService`) | 11 symbols, 7 processes | Preserve the exact signature `parse_federated_uri(raw_uri: str) -> ParsedFederatedUri` and delegate scheme validation to `is_registered_connector_scheme()` (`orcia_kernel.ports`). |
+| `FederatedUriResolver` (`catalog/cas_resolver.py`) | **`MEDIUM`** | 11 callers | 15 symbols, 4 processes | Keep deterministic CAS SHA-256 resolution while delegating resolution mode (`last_path_segment` vs. `ref_or_latest`) to the `ConnectorPort`'s `capabilities()`. |
+| `WorkflowStepSpec` (`orchestration/models.py`) | **`MEDIUM`** | 9 callers | 10 symbols, 4 processes | Add `tags: tuple[str, ...] = ()` and `policies: tuple[str, ...] = ()` during the *Expand* phase while retaining compatibility derived properties (`writes_code`, `declares_intention`, `reverse_doc_from_code`). |
+| `DurableOrchestrationEngine` (`orchestration/engine.py`) | **`LOW`** | 3 callers | 3 symbols, 0 processes | Inject `MemlogMarkerPluginProtocol` discovered via `entry_points(group="orcia.memlog_markers")`. |
 
-### 1.3 Opportunités de Factorisation & Contrôle de Volumétrie (300–400 lignes)
+### 1.3 Refactoring Opportunities & File Size Control (300–400 lines)
 
-- Tous les modules créés dans `packages/orcia-pack-sdlc/src/orcia_pack_sdlc/` respectent strictement le plafond de volumétrie : `__init__.py` (`44` lignes), `connectors.py` (`186` lignes), `policies.py` (`114` lignes), `markers.py` (`66` lignes), `formats_and_indexers.py` (`48` lignes).
-- Le connecteur tiers de référence `tests/fixtures/plugins/orcia_connector_sap_fake/__init__.py` compte **`130` lignes** (sous la limite stricte `< 150` lignes de `AC-E4`).
-- Le découpage de `orcia_core.orchestration.seeds` vers `orcia_core.bootstrap.orchestration_seeds` a ramené `orchestration/seeds.py` de `256` lignes à **`109` lignes**.
-
----
-
-## 2. Plan d'Implémentation
-
-### 2.1 Base de Données & Migrations Alembic (`infra/migrations/versions/`)
-- **Révision `0013_story_3_2e_connector_schemes_expand.py` (Phase Expand)** :
-  - Création de la table de référence `connector_schemes(id UUID PRIMARY KEY, scheme VARCHAR(32) UNIQUE NOT NULL, display_name VARCHAR(128) NOT NULL, pack_name VARCHAR(128) NOT NULL, is_active BOOLEAN NOT NULL DEFAULT TRUE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())`.
-  - Seed idempotent (`INSERT INTO connector_schemes ... ON CONFLICT (scheme) DO UPDATE`) des 3 schémas natifs (`orcia`, `db`, `mcp` — `pack_name = 'orcia-core'`) et des 4 schémas du pack SDLC (`git`, `jira`, `confluence`, `nexus` — `pack_name = 'orcia-pack-sdlc'`).
-  - Ajout en 2 étapes sans verrouillage long (`ADD CONSTRAINT ... FOREIGN KEY (...) REFERENCES connector_schemes(scheme) ON DELETE RESTRICT NOT VALID` puis `VALIDATE CONSTRAINT`) sur `workspace_datasources.scheme`, `user_passthrough_credentials.connector_scheme`, `permission_broker_policies.connector_scheme` et `permission_broker_tickets.connector_scheme`.
-- **Révision `0014_story_3_2e_drop_scheme_checks_contract.py` (Phase Contract)** :
-  - Suppression (`DROP CONSTRAINT IF EXISTS`) des 4 contraintes `CHECK` figées (`ck_workspace_datasources_scheme`, `ck_user_passthrough_credentials_scheme`, `ck_permission_broker_policies_scheme`, `ck_permission_broker_tickets_scheme`) et restauration complète dans `downgrade()`.
-
-### 2.2 Noyau Hexagonal (`packages/orcia-kernel`, `packages/orcia-core`, `packages/orcia-pack-sdlc`)
-- **`packages/orcia-kernel/src/orcia_kernel/ports.py`** : Définition de `ConnectorPort` (`capabilities() -> ConnectorCapabilities`, `fetch(uri) -> ConnectorFetchResult`, `invoke(action, payload, idempotency_key) -> ConnectorInvokeResult`, `health() -> ConnectorHealthStatus`, `map_error(exc) -> OrciaDomainError`) et du registre dynamique chargé via `importlib.metadata.entry_points(group="orcia.connectors")`.
-- **`packages/orcia-kernel/src/orcia_kernel/enums.py`** : Remplacement du `Literal` figé `MemlogMarkerType` par un registre de marqueurs à espace de noms (`register_memlog_marker`, `is_valid_memlog_marker`, `normalize_memlog_marker`) pré-peuplé uniquement avec les 4 marqueurs génériques du noyau (`DECISION`, `ASSUMPTION`, `PROVENANCE_CITATION`, `DIVERGENCE_DETECTED`).
-- **`packages/orcia-pack-sdlc`** : Création du 5e package `uv` du workspace déclarant les 5 groupes `entry_points` (`orcia.connectors`, `orcia.workflow_policies`, `orcia.memlog_markers`, `orcia.catalog_formats`, `orcia.rag_indexers`) et ajout du 4e contrat `import-linter` (`AD-20 Contract 4: orcia_kernel and orcia_core never import orcia_pack_sdlc`).
-- **`packages/orcia-core/src/orcia_core/orchestration/`** : Généralisation de `WorkflowStepSpec` (`tags`, `policies`), validation des politiques via `WorkflowPolicyPluginProtocol` (`ERR_UNKNOWN_WORKFLOW_POLICY` / `UnknownWorkflowPolicyError` si une politique YAML n'est pas enregistrée), et délégation des marqueurs rapides à `MemlogMarkerPluginProtocol`.
-
-### 2.3 Backend FastAPI & SDK OpenAPI (`apps/api`, `packages/api-client`)
-- Ajout de `ERR_UNKNOWN_WORKFLOW_POLICY` (`HTTP 422 Unprocessable Entity`, RFC 9457 Problem Details FR/EN) dans `apps/api/src/orcia_api/errors/registry.py`.
-- Exposition de `tags: list[str]` et `policies: list[str]` sur `WorkflowStepSpecSchemaItem` (`apps/api/src/orcia_api/schemas/orchestration.py`) et généralisation de `KbDocumentSchemaItem.source_scheme: str` (`schemas/ontology_and_rag.py`).
-- Régénération `0-diff` du schéma OpenAPI 3.1 (`openapi/openapi.json`) et du SDK TypeScript (`packages/api-client/src/generated/schema.d.ts`).
-
-### 2.4 Interface SPA (`apps/web`, `packages/ui`)
-- Aucune régression sur les 8 modules `apps/web/src/features/<domaine>/` ni sur `@orcia/ui` ; passage intégral des tests Vitest et du garde-fou `check-feature-boundaries.mjs`.
+- All modules created in `packages/orcia-pack-sdlc/src/orcia_pack_sdlc/` strictly comply with the size ceiling: `__init__.py` (`44` lines), `connectors.py` (`186` lines), `policies.py` (`114` lines), `markers.py` (`66` lines), `formats_and_indexers.py` (`48` lines).
+- The reference third-party connector `tests/fixtures/plugins/orcia_connector_sap_fake/__init__.py` is **`130` lines** (below `AC-E4`'s strict `< 150`-line limit).
+- Splitting `orcia_core.orchestration.seeds` into `orcia_core.bootstrap.orchestration_seeds` reduced `orchestration/seeds.py` from `256` lines to **`109` lines**.
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Après Implémentation)
+## 2. Implementation Plan
 
-### 3.1 Tableau des Fichiers Créés / Modifiés
+### 2.1 Database & Alembic Migrations (`infra/migrations/versions/`)
+- **Revision `0013_story_3_2e_connector_schemes_expand.py` (Expand Phase)**:
+  - Creation of the `connector_schemes(id UUID PRIMARY KEY, scheme VARCHAR(32) UNIQUE NOT NULL, display_name VARCHAR(128) NOT NULL, pack_name VARCHAR(128) NOT NULL, is_active BOOLEAN NOT NULL DEFAULT TRUE, created_at TIMESTAMPTZ NOT NULL DEFAULT NOW())` reference table.
+  - Idempotent seed (`INSERT INTO connector_schemes ... ON CONFLICT (scheme) DO UPDATE`) of the 3 native schemes (`orcia`, `db`, `mcp` — `pack_name = 'orcia-core'`) and the 4 SDLC pack schemes (`git`, `jira`, `confluence`, `nexus` — `pack_name = 'orcia-pack-sdlc'`).
+  - Two-step addition without long table locks (`ADD CONSTRAINT ... FOREIGN KEY (...) REFERENCES connector_schemes(scheme) ON DELETE RESTRICT NOT VALID` followed by `VALIDATE CONSTRAINT`) on `workspace_datasources.scheme`, `user_passthrough_credentials.connector_scheme`, `permission_broker_policies.connector_scheme`, and `permission_broker_tickets.connector_scheme`.
+- **Revision `0014_story_3_2e_drop_scheme_checks_contract.py` (Contract Phase)**:
+  - Removal (`DROP CONSTRAINT IF EXISTS`) of the 4 hardcoded `CHECK` constraints (`ck_workspace_datasources_scheme`, `ck_user_passthrough_credentials_scheme`, `ck_permission_broker_policies_scheme`, `ck_permission_broker_tickets_scheme`) and full restoration in `downgrade()`.
 
-| Fichier | Action | Rôle & Responsabilité | Lignes |
+### 2.2 Hexagonal Core (`packages/orcia-kernel`, `packages/orcia-core`, `packages/orcia-pack-sdlc`)
+- **`packages/orcia-kernel/src/orcia_kernel/ports.py`**: Definition of `ConnectorPort` (`capabilities() -> ConnectorCapabilities`, `fetch(uri) -> ConnectorFetchResult`, `invoke(action, payload, idempotency_key) -> ConnectorInvokeResult`, `health() -> ConnectorHealthStatus`, `map_error(exc) -> OrciaDomainError`) and the dynamic registry loaded via `importlib.metadata.entry_points(group="orcia.connectors")`.
+- **`packages/orcia-kernel/src/orcia_kernel/enums.py`**: Replacement of the fixed `MemlogMarkerType` `Literal` with a namespaced marker registry (`register_memlog_marker`, `is_valid_memlog_marker`, `normalize_memlog_marker`) pre-populated solely with the 4 generic core markers (`DECISION`, `ASSUMPTION`, `PROVENANCE_CITATION`, `DIVERGENCE_DETECTED`).
+- **`packages/orcia-pack-sdlc`**: Creation of the 5th `uv` workspace package declaring the 5 `entry_points` groups (`orcia.connectors`, `orcia.workflow_policies`, `orcia.memlog_markers`, `orcia.catalog_formats`, `orcia.rag_indexers`) and addition of the 4th `import-linter` contract (`AD-20 Contract 4: orcia_kernel and orcia_core never import orcia_pack_sdlc`).
+- **`packages/orcia-core/src/orcia_core/orchestration/`**: Generalization of `WorkflowStepSpec` (`tags`, `policies`), policy validation via `WorkflowPolicyPluginProtocol` (`ERR_UNKNOWN_WORKFLOW_POLICY` / `UnknownWorkflowPolicyError` if a YAML policy is unregistered), and delegation of fast-path markers to `MemlogMarkerPluginProtocol`.
+
+### 2.3 FastAPI Backend & OpenAPI SDK (`apps/api`, `packages/api-client`)
+- Addition of `ERR_UNKNOWN_WORKFLOW_POLICY` (`HTTP 422 Unprocessable Entity`, RFC 9457 Problem Details FR/EN) in `apps/api/src/orcia_api/errors/registry.py`.
+- Exposure of `tags: list[str]` and `policies: list[str]` on `WorkflowStepSpecSchemaItem` (`apps/api/src/orcia_api/schemas/orchestration.py`) and generalization of `KbDocumentSchemaItem.source_scheme: str` (`schemas/ontology_and_rag.py`).
+- `0-diff` regeneration of the OpenAPI 3.1 schema (`openapi/openapi.json`) and TypeScript SDK (`packages/api-client/src/generated/schema.d.ts`).
+
+### 2.4 SPA Interface (`apps/web`, `packages/ui`)
+- Zero regressions across the 8 `apps/web/src/features/<domain>/` modules or `@orcia/ui`; all Vitest tests and the `check-feature-boundaries.mjs` guardrail pass.
+
+---
+
+## 3. Summary of Changes & Results (Post-Implementation)
+
+### 3.1 Table of Created / Modified Files
+
+| File | Action | Role & Responsibility | Lines |
 |---|---|---|---|
-| `packages/orcia-pack-sdlc/pyproject.toml` | Créé | Manifeste du 5e package `uv` et déclaration des 5 groupes `entry_points` (`AD-20`) | 40 |
-| `packages/orcia-pack-sdlc/src/orcia_pack_sdlc/__init__.py` | Créé | Façade publique `orcia_pack_sdlc` (`activate_sdlc_pack`) | 44 |
-| `packages/orcia-pack-sdlc/src/orcia_pack_sdlc/connectors.py` | Créé | Adaptateurs `ConnectorPort` pour `git`, `jira`, `confluence`, `nexus` | 186 |
-| `packages/orcia-pack-sdlc/src/orcia_pack_sdlc/policies.py` | Créé | Plugin `SdlcFr13WorkflowPolicyPlugin` (`FR-13`, `brownfield_bootstrap`) | 114 |
-| `packages/orcia-pack-sdlc/src/orcia_pack_sdlc/markers.py` | Créé | Plugin `SdlcMemlogMarkerPlugin` (`sdlc.bug_code_suspected`, `sdlc.doc_obsolete_suspected`) | 66 |
-| `packages/orcia-pack-sdlc/src/orcia_pack_sdlc/formats_and_indexers.py` | Créé | Entry points `bmad_pack` (`orcia.catalog_formats`) et indexeurs RAG SDLC (`orcia.rag_indexers`) | 48 |
-| `packages/orcia-core/src/orcia_core/bootstrap/orchestration_seeds.py` | Créé | Manifestes YAML de référence et seed ADR déplacés hors d'`orchestration` (`AC-E0`) | 158 |
-| `packages/orcia-core/src/orcia_core/bootstrap/rag_seeds.py` | Créé | Peuplement RAG de démonstration déplacé hors de `rag/__init__.py` (`AC-E0`) | 99 |
-| `packages/orcia-kernel/src/orcia_kernel/ports.py` | Modifié | Contrat `ConnectorPort` et registre dynamique de schémas (`AC-E3`) | 316 |
-| `packages/orcia-kernel/src/orcia_kernel/enums.py` | Modifié | Registre dynamique de marqueurs à espace de noms sans vocabulaire SDLC (`AC-E2`) | 159 |
-| `infra/migrations/versions/0013_story_3_2e_connector_schemes_expand.py` | Créé | Migration Expand : table `connector_schemes`, upsert des 7 schémas, 4 FK `NOT VALID` + `VALIDATE` | 195 |
-| `infra/migrations/versions/0014_story_3_2e_drop_scheme_checks_contract.py` | Créé | Migration Contract : suppression des 4 contraintes `CHECK` figées + `downgrade()` | 116 |
-| `tests/fixtures/plugins/orcia_connector_sap_fake/__init__.py` | Créé | Connecteur tiers de référence `sap://` (`< 150` lignes, `0` fichier Core modifié, `AC-E4`) | 130 |
-| `tests/conformance/connector_port/test_connector_conformance.py` | Créé | Suite de conformité `ConnectorPort` (`git`, `jira`, `confluence`, `nexus`, `sap`) | 159 |
-| `tests/unit/test_story_3_2e_sdlc_pack_and_connectors.py` | Créé | Tests `AC-E1`, `AC-E2`, `AC-E5` (conteneur `PostgreSQL 18` réel avec lignes préexistantes) | 234 |
+| `packages/orcia-pack-sdlc/pyproject.toml` | Created | Manifest for the 5th `uv` package and declaration of the 5 `entry_points` groups (`AD-20`) | 40 |
+| `packages/orcia-pack-sdlc/src/orcia_pack_sdlc/__init__.py` | Created | Public `orcia_pack_sdlc` facade (`activate_sdlc_pack`) | 44 |
+| `packages/orcia-pack-sdlc/src/orcia_pack_sdlc/connectors.py` | Created | `ConnectorPort` adapters for `git`, `jira`, `confluence`, `nexus` | 186 |
+| `packages/orcia-pack-sdlc/src/orcia_pack_sdlc/policies.py` | Created | `SdlcFr13WorkflowPolicyPlugin` (`FR-13`, `brownfield_bootstrap`) | 114 |
+| `packages/orcia-pack-sdlc/src/orcia_pack_sdlc/markers.py` | Created | `SdlcMemlogMarkerPlugin` (`sdlc.bug_code_suspected`, `sdlc.doc_obsolete_suspected`) | 66 |
+| `packages/orcia-pack-sdlc/src/orcia_pack_sdlc/formats_and_indexers.py` | Created | `bmad_pack` (`orcia.catalog_formats`) and SDLC RAG indexers (`orcia.rag_indexers`) entry points | 48 |
+| `packages/orcia-core/src/orcia_core/bootstrap/orchestration_seeds.py` | Created | Reference YAML manifests and ADR seed moved out of `orchestration` (`AC-E0`) | 158 |
+| `packages/orcia-core/src/orcia_core/bootstrap/rag_seeds.py` | Created | Demo RAG seeding moved out of `rag/__init__.py` (`AC-E0`) | 99 |
+| `packages/orcia-kernel/src/orcia_kernel/ports.py` | Modified | `ConnectorPort` contract and dynamic scheme registry (`AC-E3`) | 316 |
+| `packages/orcia-kernel/src/orcia_kernel/enums.py` | Modified | Dynamic namespaced marker registry with zero SDLC vocabulary (`AC-E2`) | 159 |
+| `infra/migrations/versions/0013_story_3_2e_connector_schemes_expand.py` | Created | Expand migration: `connector_schemes` table, upsert of the 7 schemes, 4 `NOT VALID` + `VALIDATE` FKs | 195 |
+| `infra/migrations/versions/0014_story_3_2e_drop_scheme_checks_contract.py` | Created | Contract migration: removal of the 4 hardcoded `CHECK` constraints + `downgrade()` | 116 |
+| `tests/fixtures/plugins/orcia_connector_sap_fake/__init__.py` | Created | Reference third-party `sap://` connector (`< 150` lines, `0` Core files modified, `AC-E4`) | 130 |
+| `tests/conformance/connector_port/test_connector_conformance.py` | Created | `ConnectorPort` conformance suite (`git`, `jira`, `confluence`, `nexus`, `sap`) | 159 |
+| `tests/unit/test_story_3_2e_sdlc_pack_and_connectors.py` | Created | `AC-E1`, `AC-E2`, `AC-E5` tests (real `PostgreSQL 18` container with pre-existing rows) | 234 |
 
-### 3.2 Validation des 5 Couches de Tests (`AD-17`) & Métriques de Qualité
+### 3.2 5-Layer Test Validation (`AD-17`) & Quality Metrics
 
-| Couche / Gate | Commande exécutée | Résultat |
+| Layer / Gate | Command Executed | Result |
 |---|---|---|
-| **Contrats d'Architecture (`AD-19` & `AD-20`)** | `.venv/bin/lint-imports` | **4 kept, 0 broken** (171 fichiers, 739 dépendances) |
-| **Zéro vocabulaire SDLC dans Kernel & Orchestration (`AC-E2`)** | `grep -rnIiE "writes_code\|BUG_CODE\|DOC_OBSOLETE\|brownfield\|confluence\|git://\|jira" packages/orcia-kernel packages/orcia-core/src/orcia_core/orchestration` | **0 ligne** |
-| **Linter & Formatage Python** | `.venv/bin/ruff check . && .venv/bin/ruff format --check .` | **0 erreur** (287 fichiers) |
-| **Typage Strict Python** | `.venv/bin/mypy --strict packages/orcia-kernel packages/orcia-core packages/orcia-pack-sdlc apps/api apps/worker` | **0 erreur** (127 fichiers sources) |
-| **Couches 1, 2 & 3 (Unit, Conformance `ConnectorPort`, Alembic `0013`–`0014` sur PostgreSQL 18 réel)** | `.venv/bin/pytest tests/unit tests/conformance --cov=packages/orcia-kernel --cov=packages/orcia-core --cov=packages/orcia-pack-sdlc --cov-fail-under=90` | **74 passed**, couverture totale **`92.56%`** ($\ge 90\%$) |
-| **Couches 4 & 5 (OpenAPI `0-diff`, SDK TS & SPA Vite/TanStack)** | `pnpm turbo run lint typecheck test` | **9/9 tâches réussies** (`@orcia/ui`, `@orcia/api-client`, `@orcia/web`) |
-| **Validation Architecture Spine** | `.venv/bin/python .agent/skills/bmad-architecture/scripts/lint_spine.py --workspace docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24` | **PASS (0 findings)** |
+| **Architecture Contracts (`AD-19` & `AD-20`)** | `.venv/bin/lint-imports` | **4 kept, 0 broken** (171 files, 739 dependencies) |
+| **Zero SDLC vocabulary in Kernel & Orchestration (`AC-E2`)** | `grep -rnIiE "writes_code\|BUG_CODE\|DOC_OBSOLETE\|brownfield\|confluence\|git://\|jira" packages/orcia-kernel packages/orcia-core/src/orcia_core/orchestration` | **0 lines** |
+| **Python Linter & Formatting** | `.venv/bin/ruff check . && .venv/bin/ruff format --check .` | **0 errors** (287 files) |
+| **Python Strict Typing** | `.venv/bin/mypy --strict packages/orcia-kernel packages/orcia-core packages/orcia-pack-sdlc apps/api apps/worker` | **0 errors** (127 source files) |
+| **Layers 1, 2 & 3 (Unit, `ConnectorPort` Conformance, Alembic `0013`–`0014` on real PostgreSQL 18)** | `.venv/bin/pytest tests/unit tests/conformance --cov=packages/orcia-kernel --cov=packages/orcia-core --cov=packages/orcia-pack-sdlc --cov-fail-under=90` | **74 passed**, total coverage **`92.56%`** ($\ge 90\%$) |
+| **Layers 4 & 5 (OpenAPI `0-diff`, TS SDK & Vite/TanStack SPA)** | `pnpm turbo run lint typecheck test` | **9/9 tasks successful** (`@orcia/ui`, `@orcia/api-client`, `@orcia/web`) |
+| **Architecture Spine Validation** | `.venv/bin/python .agent/skills/bmad-architecture/scripts/lint_spine.py --workspace docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24` | **PASS (0 findings)** |
 
-### 3.3 Analyse post-implémentation GitNexus (`gitnexus_detect_changes`)
+### 3.3 Post-Implementation GitNexus Analysis (`gitnexus_detect_changes`)
 
-L'index GitNexus a été rafraîchi (`npx gitnexus analyze`) et `detect_changes` confirme l'isolation stricte entre `orcia_pack_sdlc`, `orcia_core` et `orcia_kernel` sans cycle ni régression sur les flux existants.
+The GitNexus index was refreshed (`npx gitnexus analyze`) and `detect_changes` confirms strict isolation between `orcia_pack_sdlc`, `orcia_core`, and `orcia_kernel` with no cycles or regressions on existing flows.

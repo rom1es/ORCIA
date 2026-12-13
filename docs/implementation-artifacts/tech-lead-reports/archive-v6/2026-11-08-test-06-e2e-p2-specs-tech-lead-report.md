@@ -1,35 +1,35 @@
-# 2026-11-08 — TEST-06 : specs Playwright E2E P2 (pack-builder + aide ⓘ, ⌘K, écrans sans 5xx)
+# 2026-11-08 — TEST-06: Playwright E2E P2 Specs (pack-builder + ⓘ help, ⌘K, screens without 5xx)
 
-- **Date** : 2026-11-08
-- **Story / Clé Sprint** : `2026-11-08-test-06-e2e-p2-specs` (`Ajustement Transverse` — tests, `Epic 13`, ticket `TEST-06`)
-- **Capacité(s)** : `none (hygiène/NFR)` — classification `hygiène` ; couvre CAP-062, CAP-064, CAP-083 (partiel) et le chargement sans erreur serveur des écrans CAP-002/010/011/052-058/065/200
-- **Branche dédiée** : `test/e2e-coverage-plan`
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte & Problématique
-- Suite de `TEST-04/05` : l'audit croisé avec `capabilities.yaml` montrait des capacités sans aucun E2E (Configuration, Ontologie, Catalogue, Journal d'activité, Coûts). Une spec « écrans sans 5xx » les protège à coût faible.
-
-### 1.2 Exploration, Impact GitNexus, Factorisation & Dette
-- **GitNexus** : specs Playwright uniquement ; aucun symbole applicatif modifié.
-- **Factorisation** : `e2e/support/apiErrors.ts` (`watchApiServerErrors`) — collecte des réponses `/api/*` ≥ 500.
+- **Date**: 2026-11-08
+- **Story / Sprint Key**: `2026-11-08-test-06-e2e-p2-specs` (`Cross-Cutting Adjustment` — tests, `Epic 13`, ticket `TEST-06`)
+- **Capability(ies)**: `none (hygiene/NFR)` — classification `hygiene`; covers CAP-062, CAP-064, CAP-083 (partial), and error-free server loading for screens CAP-002/010/011/052-058/065/200
+- **Dedicated Branch**: `test/e2e-coverage-plan`
 
 ---
 
-## 2. Plan d'Implémentation
-- 2.4 : `09-pack-builder-and-contextual-help`, `10-command-palette-search`, `11-screens-smoke-without-server-errors`.
+## 1. Needs Analysis & Tech Lead Impact Study (Pre-Implementation)
+
+### 1.1 Context & Problem Statement
+- Continuation of `TEST-04/05`: cross-auditing against `capabilities.yaml` showed capabilities without any E2E coverage (Configuration, Ontology, Catalog, Activity Log, Costs). A "screens without 5xx" spec protects them at low cost.
+
+### 1.2 Exploration, GitNexus Impact, Factoring & Debt
+- **GitNexus**: Playwright specs only; no application symbols modified.
+- **Factoring**: `e2e/support/apiErrors.ts` (`watchApiServerErrors`) — collects `/api/*` responses ≥ 500.
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 2. Implementation Plan
+- 2.4: `09-pack-builder-and-contextual-help`, `10-command-palette-search`, `11-screens-smoke-without-server-errors`.
 
-| Spec | Statut | Capacités / défaut |
+---
+
+## 3. Summary of Changes & Results (Post-Implementation)
+
+| Spec | Status | Capabilities / Defect |
 | :--- | :--- | :--- |
-| `09-pack-builder-and-contextual-help` | ✅ écran Processus (pack ORCIA) + colonne d'aide contextuelle ouvrable/fermable, zéro 5xx | CAP-064, CAP-083 (partiel) |
-| `10-command-palette-search` | ✅ Ctrl+K / saisie / Escape ; ⚠️ recherche fédérée vitesse 2 en `test.fail` → **BUG-E2E-06** (422 + résultat local fabriqué) | CAP-062 |
-| `11-screens-smoke-without-server-errors` | ✅ 7 écrans (cockpit, configuration, ontologie, catalogue, activité, coûts, aide) sans 5xx | CAP-002/010/011/052-058/065/200 |
+| `09-pack-builder-and-contextual-help` | ✅ Process screen (ORCIA pack) + toggleable contextual help column, zero 5xx | CAP-064, CAP-083 (partial) |
+| `10-command-palette-search` | ✅ Ctrl+K / input / Escape; ⚠️ Speed 2 federated search in `test.fail` → **BUG-E2E-06** (422 + fabricated local result) | CAP-062 |
+| `11-screens-smoke-without-server-errors` | ✅ 7 screens (cockpit, configuration, ontology, catalog, activity, costs, help) without 5xx | CAP-002/010/011/052-058/065/200 |
 
-- **Non couvert** : création/validation d'un pack via l'atelier (processus 1→5) et replay après Permission Broker (UJ-7) ; `PermissionBrokerCard` à rechercher dans le portail (probablement non monté, à qualifier).
-- Aucun code applicatif modifié.
+- **Not covered**: pack creation/validation via the studio (process 1→5) and replay after Permission Broker (UJ-7); `PermissionBrokerCard` to be searched in the portal (probably not mounted, to be qualified).
+- No application code modified.

@@ -1,5 +1,5 @@
 ---
-title: "FAQ Architecture & Modèle Métier — ORCIA (Winston)"
+title: "Architecture & Business Model FAQ — ORCIA (Winston)"
 project: "ORCIA — Orchestration of Processes, Context, and Intelligent Agents"
 author: "Winston (System Architect — BMAD)"
 status: "final"
@@ -8,49 +8,49 @@ architecture_ref: "docs/architecture/architecture.md"
 migration_ref: "infra/migrations/versions/0002_story_1_2_auth_org_workspaces_permissions.py"
 ---
 
-# FAQ Architecture & Modèle Métier — ORCIA (Winston)
+# Architecture & Business Model FAQ — ORCIA (Winston)
 
-Ce document de référence centralise les réponses architecturales et de modélisation métier d'ORCIA rédigées par **Winston (Architecte Système)**.
+This reference document centralizes the architectural and business-modeling answers for ORCIA authored by **Winston (System Architect)**.
 
 ---
 
-## Q1. Quel est le lien entre l'objet Espace de Travail (quel est son terme interne dans ORCIA) et les entités de l'organisation ?
+## Q1. What is the relationship between the Workspace object (what is its internal term in ORCIA?) and Organization entities?
 
-### 1. Termes internes dans ORCIA (Modèle de données & Domaine)
+### 1. Internal Terms in ORCIA (Data & Domain Model)
 
-Dans ORCIA, les **Entités de l'Organisation** et l'**Espace de Travail** sont modélisés par deux objets distincts afin de découpler l'organigramme de l'entreprise des environnements opérationnels de livraison :
+In ORCIA, **Organization Units** and the **Workspace** are modeled as two distinct objects to decouple the company's organizational chart from operational delivery environments:
 
-| Concept Métier (UI FR) | Terme Interne Domaine (`orcia_core`) | Table PostgreSQL 18 | Granularité & Niveaux | Rôle Fondamental |
+| Business Concept (UI) | Internal Domain Term (`orcia_core`) | PostgreSQL 18 Table | Granularity & Levels | Core Role |
 | :--- | :--- | :--- | :--- | :--- |
-| **Entité de l'Organisation** *(Entreprise, Direction / BU, Tribu, Équipe, Sous-Équipe)* | **`OrgUnit`** | `org_units` | `unit_type IN ('ENTERPRISE', 'BU', 'TRIBE', 'TEAM', 'SUB_TEAM')` (arbre hiérarchique via `parent_id`) | **« Qui nous sommes »** *(l'organigramme de l'entreprise)* : structure à laquelle sont rattachés les utilisateurs (`users.primary_org_unit_id`, rattachements multi-équipes `memberTeamIds` / `workspace_memberships`) et l'imputation budgétaire FinOps. |
-| **Espace de Travail** *(Projet collectif, Produit, Chantier ou Espace privé personnel)* | **`Workspace`** | `workspaces` | Unité opérationnelle (`visibility_mode IN ('STANDARD', 'PRIVATE_USER', 'CONFIDENTIAL_RESTRICTED')`) | **« Sur quoi nous travaillons »** *(l'environnement opérationnel de travail)* : conteneur où l'on connecte les sources documentaires (`workspace_datasources` : Git, Confluence, Jira, DB), où s'exécutent les processus (`workflow_runs`), où s'accumule le contexte (`kb_documents`, `blackboard_snapshots`) et où sont imputés les coûts IA (`finops_cost_usd`). |
+| **Organization Unit** *(Enterprise, Business Unit / BU, Tribe, Team, Sub-Team)* | **`OrgUnit`** | `org_units` | `unit_type IN ('ENTERPRISE', 'BU', 'TRIBE', 'TEAM', 'SUB_TEAM')` (hierarchical tree via `parent_id`) | **"Who we are"** *(the company org chart)*: structure to which users (`users.primary_org_unit_id`, multi-team attachments `memberTeamIds` / `workspace_memberships`) and FinOps budget allocation are attached. |
+| **Workspace** *(Shared Project, Product, Initiative, or Personal Private Space)* | **`Workspace`** | `workspaces` | Operational unit (`visibility_mode IN ('STANDARD', 'PRIVATE_USER', 'CONFIDENTIAL_RESTRICTED')`) | **"What we work on"** *(the operational work environment)*: container where documentary sources (`workspace_datasources`: Git, Confluence, Jira, DB) are connected, processes execute (`workflow_runs`), context accumulates (`kb_documents`, `blackboard_snapshots`), and AI costs are charged (`finops_cost_usd`). |
 
 ---
 
-### 2. Les deux liens relationnels entre `Workspace` et `OrgUnit` ([`0002_story_1_2_auth_org_workspaces_permissions.py`](../../infra/migrations/versions/0002_story_1_2_auth_org_workspaces_permissions.py))
+### 2. The Two Relational Links Between `Workspace` and `OrgUnit` ([`0002_story_1_2_auth_org_workspaces_permissions.py`](../../infra/migrations/versions/0002_story_1_2_auth_org_workspaces_permissions.py))
 
-1. **A. Lien de Propriété / Rattachement de facturation principal (`owner_org_unit_id` : `N ➔ 1`)** :
-   - Chaque `Workspace` (qu'il soit collectif `STANDARD`, isolé `CONFIDENTIAL_RESTRICTED` ou privé personnel `PRIVATE_USER`) appartient obligatoirement à une `OrgUnit` propriétaire (une Équipe `TEAM` ou une Direction `BU`) via `owner_org_unit_id UUID NOT NULL REFERENCES org_units(id) ON DELETE RESTRICT`.
-   - Une même Équipe (`TEAM`) peut posséder `0, 1` ou plusieurs Espaces de Travail (`Workspace`).
-   - La contrainte `ON DELETE RESTRICT` empêche la suppression d'une Direction ou d'une Équipe tant qu'un Espace de Travail lui est rattaché.
+1. **A. Ownership / Primary Billing Attachment (`owner_org_unit_id`: `N ➔ 1`)**:
+   - Every `Workspace` (whether collective `STANDARD`, isolated `CONFIDENTIAL_RESTRICTED`, or personal private `PRIVATE_USER`) must belong to an owning `OrgUnit` (a `TEAM` or `BU`) via `owner_org_unit_id UUID NOT NULL REFERENCES org_units(id) ON DELETE RESTRICT`.
+   - A single Team (`TEAM`) can own `0, 1`, or multiple Workspaces (`Workspace`).
+   - The `ON DELETE RESTRICT` constraint prevents deleting a Business Unit or Team as long as a Workspace is attached to it.
 
-2. **B. Lien de Collaboration / Invitation inter-équipes (`workspace_memberships` : `N ➔ N`)** :
-   - Permet d'inviter dans un `Workspace` soit des utilisateurs nominatifs (`user_id`), soit toute une autre Équipe de l'organisation (`invited_org_unit_id REFERENCES org_units(id)`), avec une contrainte d'exclusivité `CHECK (num_nonnulls(user_id, invited_org_unit_id) = 1)`.
+2. **B. Cross-Team Collaboration / Invitation Link (`workspace_memberships`: `N ➔ N`)**:
+   - Allows inviting into a `Workspace` either named users (`user_id`) or an entire other Organization Team (`invited_org_unit_id REFERENCES org_units(id)`), with an exclusivity constraint `CHECK (num_nonnulls(user_id, invited_org_unit_id) = 1)`.
 
 ---
 
-### 3. Diagramme ER Mermaid (`ORG_UNITS`, `USERS`, `WORKSPACES`, `WORKSPACE_MEMBERSHIPS`, `WORKSPACE_DATASOURCES`, `WORKFLOW_RUNS`)
+### 3. Mermaid ER Diagram (`ORG_UNITS`, `USERS`, `WORKSPACES`, `WORKSPACE_MEMBERSHIPS`, `WORKSPACE_DATASOURCES`, `WORKFLOW_RUNS`)
 
 ```mermaid
 erDiagram
-    ORG_UNITS ||--o{ ORG_UNITS : "parent_id (Arbre hiérarchique)"
+    ORG_UNITS ||--o{ ORG_UNITS : "parent_id (Hierarchical tree)"
     ORG_UNITS ||--o{ USERS : "primary_org_unit_id"
-    ORG_UNITS ||--o{ WORKSPACES : "owner_org_unit_id (Propriété & Facturation N -> 1)"
+    ORG_UNITS ||--o{ WORKSPACES : "owner_org_unit_id (Ownership & Billing N -> 1)"
     ORG_UNITS ||--o{ WORKSPACE_MEMBERSHIPS : "invited_org_unit_id (Collaboration N -> N)"
-    USERS ||--o{ WORKSPACE_MEMBERSHIPS : "user_id (Membre nominatif)"
+    USERS ||--o{ WORKSPACE_MEMBERSHIPS : "user_id (Named member)"
     WORKSPACES ||--o{ WORKSPACE_MEMBERSHIPS : "workspace_id"
     WORKSPACES ||--o{ WORKSPACE_DATASOURCES : "workspace_id (Git, Confluence, Jira, DB)"
-    WORKSPACES ||--o{ WORKFLOW_RUNS : "workspace_id (Exécutions & Coûts IA)"
+    WORKSPACES ||--o{ WORKFLOW_RUNS : "workspace_id (Executions & AI Costs)"
 
     ORG_UNITS {
         uuid id PK
@@ -99,58 +99,58 @@ erDiagram
 
 ---
 
-### 4. Cascade d'héritage de gouvernance à 4 niveaux et les 3 modes de visibilité (`STANDARD`, `PRIVATE_USER`, `CONFIDENTIAL_RESTRICTED`)
+### 4. 4-Level Governance Inheritance Cascade and the 3 Visibility Modes (`STANDARD`, `PRIVATE_USER`, `CONFIDENTIAL_RESTRICTED`)
 
-$$\text{GLOBAL (Plateforme)} \longrightarrow \text{BU (Direction)} \longrightarrow \text{TEAM (Équipe)} \longrightarrow \text{WORKSPACE (Espace de Travail)}$$
+$$\text{GLOBAL (Platform)} \longrightarrow \text{BU (Business Unit)} \longrightarrow \text{TEAM (Team)} \longrightarrow \text{WORKSPACE (Workspace)}$$
 
-- **Les 3 premiers niveaux (`GLOBAL ➔ BU ➔ TEAM`)** constituent l'**Organisation (`org_units`)**.
-- **Le 4ᵉ niveau (`WORKSPACE`)** est l'**Espace de Travail (`workspaces`)**, qui se décline en **3 régimes de visibilité** :
-  1. **`STANDARD` (Collectif d'équipe)** : hérite automatiquement des règles, du glossaire, des surcharges et des habilitations de son Équipe (`TEAM`) et de sa Direction (`BU`).
-  2. **`PRIVATE_USER` (Privé personnel — Facturé à l'équipe, Option 2 FinOps)** : espace de travail personnel (bac à sable d'idéation, brouillons, expérimentations d'agents) dont le contenu est strictement privé à son utilisateur créateur (`ownerUserId`), mais **obligatoirement rattaché à une Équipe de facturation (`owner_org_unit_id`)** afin qu'aucune consommation de jetons IA ne soit orpheline sur le plan budgétaire.
-  3. **`CONFIDENTIAL_RESTRICTED` (Confidentiel / Isolé)** : coupe l'héritage d'observation descendant (`INHERITANCE_BLOCK`) afin que seuls les membres explicitement invités dans l'Espace de Travail puissent accéder aux contenus métiers et aux exécutions.
-
----
-
-## Q2. Un utilisateur peut-il appartenir à plusieurs Équipes (`Multi-Équipes`), une Équipe peut-elle gérer plusieurs Espaces (`Multi-Espaces`), et comment fonctionnent les Espaces Privés (`Option 2 FinOps`) ?
-
-Oui, le modèle relationnel d'ORCIA supporte nativement ces trois dimensions :
-
-1. **Multi-Équipes par Utilisateur (`1 Utilisateur ➔ N Équipes`)** :
-   - Au-delà de son rattachement RH principal (`users.primary_org_unit_id`), tout utilisateur (y compris le 1er Administrateur) peut être rattaché à **plusieurs Équipes (`TEAM`)** simultanément (`memberTeamIds` dans l'état applicatif et `workspace_memberships` / `rbac_grants` en base).
-   - Cela permet à un architecte transverse, un Tech Lead ou un administrateur d'intervenir et d'imputer ses travaux sur plusieurs équipes métiers.
-2. **Multi-Espaces de Travail par Équipe (`1 Équipe ➔ N Espaces de Travail`)** :
-   - Une même Équipe (`TEAM`) peut posséder autant d'Espaces de Travail (`workspaces.owner_org_unit_id = team.id`) que nécessaire : plusieurs produits, chantiers collectifs (`STANDARD`), projets sensibles (`CONFIDENTIAL_RESTRICTED`) ou espaces personnels de ses membres (`PRIVATE_USER`).
-3. **Espaces Privés rattachés à une Équipe de facturation (`Option 2 FinOps — PRIVATE_USER`)** :
-   - Dans ORCIA, un **Espace Privé (`PRIVATE_USER`)** n'est jamais un « compte flottant hors budget ». Lorsqu'un utilisateur crée un Espace Privé, il sélectionne l'**Équipe de facturation (`TEAM`)** à laquelle cet espace est rattaché (`owner_org_unit_id`).
-   - **Confidentialité du contenu** : seul le créateur de l'espace privé accède aux documents, brouillons et sessions de travail.
-   - **Traçabilité FinOps** : chaque exécution ou appel LLM déclenché dans cet espace privé est imputé au plafond budgétaire de l'Équipe de facturation parente (`owner_org_unit_id`), garantissant **zéro coût IA orphelin**.
+- **The first 3 levels (`GLOBAL ➔ BU ➔ TEAM`)** form the **Organization (`org_units`)**.
+- **The 4th level (`WORKSPACE`)** is the **Workspace (`workspaces`)**, which comes in **3 visibility regimes**:
+  1. **`STANDARD` (Team Collective)**: automatically inherits rules, glossary, overrides, and permissions from its Team (`TEAM`) and Business Unit (`BU`).
+  2. **`PRIVATE_USER` (Personal Private — Billed to Team, FinOps Option 2)**: personal workspace (ideation sandbox, drafts, agent experiments) whose content is strictly private to its creator (`ownerUserId`), yet **mandatorily attached to a billing Team (`owner_org_unit_id`)** so no AI token consumption is budgetarily orphaned.
+  3. **`CONFIDENTIAL_RESTRICTED` (Confidential / Isolated)**: breaks downward observation inheritance (`INHERITANCE_BLOCK`) so only explicitly invited members of the Workspace can access business content and executions.
 
 ---
 
-## Q3. Pourquoi le 1er Administrateur (Jour 0) est-il créé en 2 étapes (`Option 1`) et quelle est la chaîne de verrouillage des appels LLM ?
+## Q2. Can a user belong to multiple Teams (`Multi-Team`), can a Team manage multiple Workspaces (`Multi-Workspace`), and how do Private Spaces work (`FinOps Option 2`)?
 
-### 1. Parcours Jour 0 du 1er Administrateur en 2 étapes (`Option 1`)
-Au tout premier démarrage d'une instance ORCIA vierge (`0` utilisateur, `0` unité d'organisation, `0` espace de travail) :
-- **Étape A — Création du compte Administrateur (`first-boot-admin-setup-modal`)** : la modale d'amorçage ne demande que l'identité de l'administrateur (**Nom complet, Adresse e-mail, Mot de passe**). Elle ne force pas la création artificielle d'une équipe dans le même écran et initialise le compte avec `0` équipe de facturation rattachée (`memberTeamIds: []`).
-- **Étape B — Création de l'organigramme et rattachement en 1 clic (`/settings` ➔ `Organisation & Habilitations`)** :
-  - Tant que l'administrateur n'est rattaché à aucune Équipe (`TEAM`), un badge d'alerte (`admin-team-membership-summary-badge`) et une notification dédiée (`setup-billing-team-missing`) l'informent qu'aucun appel LLM ne peut être facturé sans équipe.
-  - Lorsqu'il crée une unité d'organisation de niveau **`Équipe (Team)`**, la case **« Rattacher mon compte à cette équipe (facturation & accès) »** (`org-unit-attach-admin-checkbox`) est cochée par défaut. Il peut également se rattacher ou se détacher à tout moment de n'importe quelle équipe existante en 1 clic (`toggle-team-membership-btn-{id}`).
+Yes, ORCIA's relational model natively supports all three dimensions:
 
-### 2. Chaîne stricte de verrouillage FinOps (« Zéro appel LLM sans Équipe de facturation + Espace de Travail + Modèle IA »)
-ORCIA applique un invariant de gouvernance absolu : **aucun appel LLM ni aucune exécution de processus ne peut être lancé tant que les 3 maillons suivants ne sont pas réunis** :
-
-$$\text{1. Équipe de facturation (TEAM)} \;\longrightarrow\; \text{2. Espace de Travail (STANDARD | PRIVATE\_USER | CONFIDENTIAL)} \;\longrightarrow\; \text{3. Modèle IA actif}$$
-
-Si l'un de ces trois prérequis manque, les entrées d'exécution du menu latéral (*Exécutions & Sessions*, *Agents IA*, *Processus*) restent verrouillées avec une infobulle explicative précise et une entrée actionnable dans le Centre de Notifications (`🔔`).
+1. **Multi-Team per User (`1 User ➔ N Teams`)**:
+   - Beyond their primary HR attachment (`users.primary_org_unit_id`), any user (including the 1st Administrator) can belong to **multiple Teams (`TEAM`)** simultaneously (`memberTeamIds` in application state and `workspace_memberships` / `rbac_grants` in the database).
+   - This enables a cross-cutting architect, Tech Lead, or administrator to work across and charge work to multiple business teams.
+2. **Multi-Workspace per Team (`1 Team ➔ N Workspaces`)**:
+   - A single Team (`TEAM`) can own as many Workspaces (`workspaces.owner_org_unit_id = team.id`) as needed: multiple products, collective initiatives (`STANDARD`), sensitive projects (`CONFIDENTIAL_RESTRICTED`), or personal member spaces (`PRIVATE_USER`).
+3. **Private Spaces Attached to a Billing Team (`FinOps Option 2 — PRIVATE_USER`)**:
+   - In ORCIA, a **Private Space (`PRIVATE_USER`)** is never an "off-budget floating account." When a user creates a Private Space, they select the **billing Team (`TEAM`)** to which that space is attached (`owner_org_unit_id`).
+   - **Content confidentiality**: only the creator of the private space accesses its documents, drafts, and working sessions.
+   - **FinOps traceability**: every execution or LLM call triggered inside this private space is charged against the parent billing Team's budget cap (`owner_org_unit_id`), guaranteeing **zero orphaned AI costs**.
 
 ---
 
-## Q4. Comment fonctionne le Sélecteur de Contexte (`TopHeaderBar`) structuré en 3 groupes ?
+## Q3. Why is the 1st Administrator (Day 0) created in 2 steps (`Option 1`), and what is the LLM call gating chain?
 
-Le sélecteur de contexte situé dans la barre supérieure (`topbar-workspace-selector-btn` / `topbar-workspace-dropdown-menu`) permet à l'utilisateur de basculer instantanément son périmètre de travail et d'observation (`activeScopeId`). Ses options sont organisées en **3 groupes explicites** :
+### 1. Day-0 Journey of the 1st Administrator in 2 Steps (`Option 1`)
+On the very first boot of a blank ORCIA instance (`0` users, `0` organization units, `0` workspaces):
+- **Step A — Administrator Account Creation (`first-boot-admin-setup-modal`)**: the bootstrap modal asks only for the administrator's identity (**Full name, Email address, Password**). It does not force artificial team creation in the same screen and initializes the account with `0` attached billing teams (`memberTeamIds: []`).
+- **Step B — Org Chart Creation and 1-Click Attachment (`/settings` ➔ `Organization & Permissions`)**:
+  - As long as the administrator is not attached to any Team (`TEAM`), a warning badge (`admin-team-membership-summary-badge`) and dedicated notification (`setup-billing-team-missing`) inform them that no LLM call can be billed without a team.
+  - When they create an organization unit at the **`Team`** level, the **"Attach my account to this team (billing & access)"** (`org-unit-attach-admin-checkbox`) checkbox is checked by default. They can also attach or detach from any existing team at any time in 1 click (`toggle-team-membership-btn-{id}`).
 
-| Groupe du Sélecteur (`TopHeaderBar`) | Éléments affichés | Comportement au clic (`activeScopeId`) |
+### 2. Strict FinOps Gating Chain ("Zero LLM calls without Billing Team + Workspace + AI Model")
+ORCIA enforces an absolute governance invariant: **no LLM call or process execution can be launched until all 3 links below are in place**:
+
+$$\text{1. Billing Team (TEAM)} \;\longrightarrow\; \text{2. Workspace (STANDARD | PRIVATE\_USER | CONFIDENTIAL)} \;\longrightarrow\; \text{3. Active AI Model}$$
+
+If any of these three prerequisites is missing, sidebar execution entries (*Runs & Sessions*, *AI Agents*, *Processes*) remain locked with a clear explanatory tooltip and an actionable item in the Notifications Center (`🔔`).
+
+---
+
+## Q4. How does the 3-group Context Switcher (`TopHeaderBar`) work?
+
+The context switcher in the top header bar (`topbar-workspace-selector-btn` / `topbar-workspace-dropdown-menu`) lets the user instantly switch their working and observation scope (`activeScopeId`). Its options are organized into **3 explicit groups**:
+
+| Switcher Group (`TopHeaderBar`) | Displayed Items | Click Behavior (`activeScopeId`) |
 | :--- | :--- | :--- |
-| **1. `🔒 Mes Espaces Privés`** | Tous les Espaces de Travail en mode `PRIVATE_USER` de l'utilisateur, avec rappel de leur équipe de facturation (`{Nom Espace} · {Nom Équipe}`). | Cible directement l'espace privé sélectionné dans *Exécutions & Sessions* (`/cockpit`), *Mes Espaces* (`/workspaces`), *Processus* (`/processes`) et *Journal d'Activité* (`/activity`). |
-| **2. `👥 Mes Équipes & Espaces`** | Les Équipes (`TEAM`) auxquelles l'utilisateur est rattaché ainsi que leurs Espaces de Travail collectifs (`STANDARD` et `CONFIDENTIAL_RESTRICTED`). | Si une **Équipe (`TEAM`)** est sélectionnée, filtre les écrans sur l'ensemble des espaces et exécutions de cette équipe. Si un **Espace** est sélectionné, cible cet espace. |
-| **3. `🏢 Supervision Organisation`** | Les Directions (`BU`), les autres équipes de l'organigramme et la **Plateforme Globale ORCIA** (`scope-global`). | Active la vue de supervision consolidée multi-équipes / multi-espaces sur le périmètre hiérarchique choisi. |
+| **1. `🔒 My Private Spaces`** | All `PRIVATE_USER` Workspaces belonging to the user, reminding their billing team (`{Space Name} · {Team Name}`). | Directly targets the selected private space in *Runs & Sessions* (`/cockpit`), *My Spaces* (`/workspaces`), *Processes* (`/processes`), and *Activity Log* (`/activity`). |
+| **2. `👥 My Teams & Spaces`** | The Teams (`TEAM`) to which the user belongs as well as their collective Workspaces (`STANDARD` and `CONFIDENTIAL_RESTRICTED`). | If a **Team (`TEAM`)** is selected, filters screens across all spaces and runs of that team. If a **Workspace** is selected, targets that space. |
+| **3. `🏢 Organization Supervision`** | Business Units (`BU`), other teams in the org chart, and the **ORCIA Global Platform** (`scope-global`). | Activates the consolidated multi-team / multi-workspace supervision view over the chosen hierarchical scope. |

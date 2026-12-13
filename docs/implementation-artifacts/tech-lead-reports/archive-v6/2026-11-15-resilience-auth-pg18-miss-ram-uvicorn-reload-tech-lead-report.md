@@ -1,110 +1,110 @@
-# Rapport Tech Lead & Analyse d'Impact : Résilience d'Authentification PostgreSQL 18 sur Miss RAM (Reload Uvicorn / Redémarrage Worker)
+# Tech Lead Report & Impact Analysis: PostgreSQL 18 Authentication Resilience on RAM Miss (Uvicorn Reload / Worker Restart)
 
-**Date :** 2026-11-15
-**Auteur :** Tech Lead / Senior Dev ORCIA
-**Statut :** Complété (`done`)
-**Type :** Correctif & Résilience d'Infrastructure / Authentification (`hygiène`, `CAP-001`)
-**Capacité(s) :** `CAP-001` (Authentification exclusive gouvernée, double facteur, sessions HttpOnly et mot de passe temporaire)
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead
-
-### 1.1 Contexte et Problématique
-En environnement réel ou lors du rechargement à chaud d'`uvicorn` (`uvicorn --reload`), le processus serveur FastAPI redémarre. La classe `AuthAndOrganizationService` est réinstanciée en mémoire via `build_default_auth_and_org_service()`, avec un dictionnaire `_users_by_id` vierge (en mode de production réel, aucun utilisateur fictif n'est semé en RAM).
-
-Bien que les utilisateurs soient persistés dans les tables PostgreSQL 18 `users` et `iam_accounts` :
-1. Une requête cliente arrivant avec un JWT valide dans l'en-tête `Authorization: Bearer <jwt>` échouait avec un `HTTP 404 ResourceNotFoundError` car `authenticate_access_token` appelait `get_user_by_id(claims.sub)` sur un index RAM vide.
-2. Une requête cliente arrivant sur `/api/v1/auth/session` ou `/api/v1/auth/refresh` avec un cookie de rafraîchissement valide échouait également dans `refresh_session(raw_refresh)` avec `ResourceNotFoundError` pour la même raison.
-
-### 1.2 Étude d'Impact & Factorisation
-- **Hexagone & Frontières (`AD-19`, `GEMINI.md`)** :
-  `AuthAndOrganizationService` se trouve dans `packages/orcia-core/src/orcia_core/permissions/service.py` et ne doit contenir aucun import de framework ou de bibliothèque SQL (`sqlalchemy`, `fastapi`, `redis`). Les méthodes de vérification de claims JWT (`verify_access_token_claims`, `verify_refresh_token_claims`, `has_user_in_memory`) sont exposées publiquement et proprement par `AuthAndOrganizationService`.
-- **Réhydratation Asynchrone dans `apps/api`** :
-  La couche API dispose déjà de la fonction d'accès PostgreSQL `load_auth_candidate_by_id_from_postgres18(conn, user_id=...)` dans `orcia_core.bootstrap`. La réhydratation s'opère dans `apps/api/src/orcia_api/routers/_auth_pg_helpers.py` :
-  - Sur `/session` et `/refresh` : pré-vérification du refresh token et injection de l'utilisateur en mémoire avant rotation (`rehydrate_user_from_pg_by_id`).
-  - Sur l'ensemble des routes API recevant un `Authorization: Bearer <jwt>` : middleware ASGI/HTTP vérifiant la validité cryptographique du JWT et rechargeant le profil depuis PostgreSQL 18 si l'utilisateur est absent de la RAM (`rehydrate_bearer_subject_from_pg_if_missing`).
-- **Comportement et Vérification de `boot_epoch`** :
-  L'analyse détaillée démontre que `boot_epoch` n'est pas un composant du JWT (le payload JWT est composé exclusivement de `sub`, `email`, `role`, `org_unit_id`, `archetype`, `auth_mode`, `jti`, `iat`, `exp`). `boot_epoch` est une métadonnée d'état de la plateforme (`PlatformAuthPolicyState.boot_epoch` persistée dans la table PostgreSQL 18 `platform_auth_settings`). `resolve_auth_policy_runtime(request)` lit systématiquement la table `platform_auth_settings` dès que PostgreSQL est actif. Les JWT signés avant un rechargement restent valides tant que leur date d'expiration n'est pas atteinte et que leur `jti` n'a pas été révoqué.
+**Date:** 2026-11-15
+**Author:** ORCIA Tech Lead / Senior Dev
+**Status:** Completed (`done`)
+**Type:** Infrastructure / Authentication Fix & Resilience (`hygiène`, `CAP-001`)
+**Capability(ies):** `CAP-001` (Governed exclusive authentication, two-factor auth, HttpOnly sessions, and temporary password)
 
 ---
 
-## 2. Plan d'Implémentation
+## 1. Needs Analysis & Tech Lead Impact Study
 
-### 2.1 Schéma et Migration Alembic
-- Aucun changement de schéma nécessaire : les tables `users`, `iam_accounts` et `platform_auth_settings` existent déjà avec leurs contraintes et colonnes.
+### 1.1 Context and Problem Statement
+In a real runtime environment or during `uvicorn` hot reload (`uvicorn --reload`), the FastAPI server process restarts. The `AuthAndOrganizationService` class is re-instantiated in memory via `build_default_auth_and_org_service()`, with an empty `_users_by_id` dictionary (in real production mode, no fictional users are seeded into RAM).
 
-### 2.2 Noyau Hexagonal (`packages/orcia-core`)
-- Dans `packages/orcia-core/src/orcia_core/permissions/service.py` :
-  - Ajout de `has_user_in_memory(self, user_id: str) -> bool`.
-  - Ajout de `verify_access_token_claims(self, bearer_or_raw_token: str, *, now_ts: int | None = None) -> TokenClaims`.
-  - Ajout de `verify_refresh_token_claims(self, refresh_token: str, *, now_ts: int | None = None) -> TokenClaims`.
-  - Refactorisation de `authenticate_access_token` et `refresh_session` pour réutiliser ces primitives (DRY).
+Even though users are persisted in the PostgreSQL 18 `users` and `iam_accounts` tables:
+1. A client request arriving with a valid JWT in the `Authorization: Bearer <jwt>` header failed with `HTTP 404 ResourceNotFoundError` because `authenticate_access_token` called `get_user_by_id(claims.sub)` against an empty RAM index.
+2. A client request hitting `/api/v1/auth/session` or `/api/v1/auth/refresh` with a valid refresh cookie also failed inside `refresh_session(raw_refresh)` with `ResourceNotFoundError` for the same reason.
 
-### 2.3 Backend FastAPI & Helpers PG18 (`apps/api`)
-- Dans `apps/api/src/orcia_api/routers/_auth_pg_helpers.py` :
+### 1.2 Impact Study & Refactoring
+- **Hexagon & Boundaries (`AD-19`, `GEMINI.md`)**:
+  `AuthAndOrganizationService` lives in `packages/orcia-core/src/orcia_core/permissions/service.py` and must contain zero framework or SQL library imports (`sqlalchemy`, `fastapi`, `redis`). The JWT claims verification methods (`verify_access_token_claims`, `verify_refresh_token_claims`, `has_user_in_memory`) are cleanly exposed publicly by `AuthAndOrganizationService`.
+- **Asynchronous Rehydration in `apps/api`**:
+  The API layer already has the PostgreSQL lookup function `load_auth_candidate_by_id_from_postgres18(conn, user_id=...)` in `orcia_core.bootstrap`. Rehydration operates in `apps/api/src/orcia_api/routers/_auth_pg_helpers.py`:
+  - On `/session` and `/refresh`: pre-verification of the refresh token and injection of the user into memory before rotation (`rehydrate_user_from_pg_by_id`).
+  - Across all API routes receiving `Authorization: Bearer <jwt>`: ASGI/HTTP middleware verifying the JWT's cryptographic validity and reloading the profile from PostgreSQL 18 if the user is missing from RAM (`rehydrate_bearer_subject_from_pg_if_missing`).
+- **`boot_epoch` Behavior and Verification**:
+  Detailed analysis shows that `boot_epoch` is not part of the JWT (the JWT payload consists exclusively of `sub`, `email`, `role`, `org_unit_id`, `archetype`, `auth_mode`, `jti`, `iat`, `exp`). `boot_epoch` is a platform state metadata field (`PlatformAuthPolicyState.boot_epoch` persisted in the PostgreSQL 18 `platform_auth_settings` table). `resolve_auth_policy_runtime(request)` always reads the `platform_auth_settings` table whenever PostgreSQL is active. JWTs signed before a reload remain valid until their expiration timestamp is reached and as long as their `jti` has not been revoked.
+
+---
+
+## 2. Implementation Plan
+
+### 2.1 Schema and Alembic Migration
+- No schema change required: the `users`, `iam_accounts`, and `platform_auth_settings` tables already exist with their constraints and columns.
+
+### 2.2 Hexagonal Core (`packages/orcia-core`)
+- In `packages/orcia-core/src/orcia_core/permissions/service.py`:
+  - Added `has_user_in_memory(self, user_id: str) -> bool`.
+  - Added `verify_access_token_claims(self, bearer_or_raw_token: str, *, now_ts: int | None = None) -> TokenClaims`.
+  - Added `verify_refresh_token_claims(self, refresh_token: str, *, now_ts: int | None = None) -> TokenClaims`.
+  - Refactored `authenticate_access_token` and `refresh_session` to reuse these primitives (DRY).
+
+### 2.3 FastAPI Backend & PG18 Helpers (`apps/api`)
+- In `apps/api/src/orcia_api/routers/_auth_pg_helpers.py`:
   - `user_identity_from_candidate(candidate: LocalAuthCandidate, auth_mode: str = "LOCAL") -> UserIdentity`.
   - `rehydrate_user_from_pg_by_id(engine: AsyncEngine | None, svc: AuthAndOrganizationService, user_id: str, *, auth_mode: str = "LOCAL") -> UserIdentity | None`.
-  - `rehydrate_bearer_subject_from_pg_if_missing(request: Request) -> None` avec gestion des logs d'erreurs inattendues.
-- Dans `apps/api/src/orcia_api/routers/_auth_session_routes.py` :
-  - Mise à jour de `_rotate_refresh_and_hydrate` pour pré-hydrater le sujet depuis PostgreSQL avant `refresh_session`.
-- Dans `apps/api/src/orcia_api/main.py` :
-  - Brancher le middleware HTTP appelant `rehydrate_bearer_subject_from_pg_if_missing(request)`.
+  - `rehydrate_bearer_subject_from_pg_if_missing(request: Request) -> None` with logging for unexpected errors.
+- In `apps/api/src/orcia_api/routers/_auth_session_routes.py`:
+  - Updated `_rotate_refresh_and_hydrate` to pre-hydrate the subject from PostgreSQL before `refresh_session`.
+- In `apps/api/src/orcia_api/main.py`:
+  - Wired the HTTP middleware calling `rehydrate_bearer_subject_from_pg_if_missing(request)`.
 
-### 2.4 Tests et Couverture
-- Test unitaire : `tests/unit/test_auth_pg_rehydration_after_reload.py` (vérification unitaire des méthodes sans état privé).
-- Test d'intégration PostgreSQL 18 : `tests/integration/api/test_auth_pg_rehydration_postgres18.py` (testcontainers PG18 simulant un vidage complet de la mémoire RAM du service d'authentification après login, puis vérifiant le succès de `/api/v1/auth/session`, `/api/v1/org-units` et `/api/v1/settings/authentication`).
+### 2.4 Tests and Coverage
+- Unit test: `tests/unit/test_auth_pg_rehydration_after_reload.py` (unit verification of public methods without private state access).
+- PostgreSQL 18 integration test: `tests/integration/api/test_auth_pg_rehydration_postgres18.py` (PG18 testcontainers simulating a full RAM wipe of the authentication service after login, then verifying success of `/api/v1/auth/session`, `/api/v1/org-units`, and `/api/v1/settings/authentication`).
 
 ---
 
-## 3. Bilan des Modifications & Résultats
+## 3. Summary of Changes & Results
 
-### 3.1 Tableau des Fichiers Modifiés et Créés
+### 3.1 Table of Modified and Created Files
 
-| Fichier | Lignes | Rôle & Modifications |
+| File | Lines | Role & Changes |
 |---|---|---|
-| `packages/orcia-core/src/orcia_core/permissions/service.py` | 352 | Ajout des méthodes publiques `has_user_in_memory`, `verify_access_token_claims`, `verify_refresh_token_claims`, refactorisation DRY de `authenticate_access_token` et `refresh_session`. |
-| `apps/api/src/orcia_api/routers/_auth_pg_helpers.py` | 332 | Fonctions `user_identity_from_candidate`, `rehydrate_user_from_pg_by_id`, `rehydrate_bearer_subject_from_pg_if_missing`, mise à jour de `hydrate_user_identity_from_pg` (désactivation/suppression en base). |
-| `apps/api/src/orcia_api/routers/_auth_session_routes.py` | 237 | Pré-réhydratation PostgreSQL 18 dans `_rotate_refresh_and_hydrate` avant rotation du refresh token. |
-| `apps/api/src/orcia_api/main.py` | 154 | Middleware ASGI `bearer_auth_rehydration_middleware` exécuté dans le contexte de trace. |
-| `tests/unit/test_auth_pg_rehydration_after_reload.py` | 194 | Tests unitaires des méthodes publiques et des helpers de réhydratation sans accès privé. |
-| `tests/integration/api/test_auth_pg_rehydration_postgres18.py` | 197 | Test d'intégration vertical `testcontainers` PostgreSQL 18 validant la survie de session au vidage RAM. |
+| `packages/orcia-core/src/orcia_core/permissions/service.py` | 352 | Added public methods `has_user_in_memory`, `verify_access_token_claims`, `verify_refresh_token_claims`, DRY refactoring of `authenticate_access_token` and `refresh_session`. |
+| `apps/api/src/orcia_api/routers/_auth_pg_helpers.py` | 332 | Functions `user_identity_from_candidate`, `rehydrate_user_from_pg_by_id`, `rehydrate_bearer_subject_from_pg_if_missing`, updated `hydrate_user_identity_from_pg` (database deactivation/deletion). |
+| `apps/api/src/orcia_api/routers/_auth_session_routes.py` | 237 | PostgreSQL 18 pre-rehydration in `_rotate_refresh_and_hydrate` before refresh token rotation. |
+| `apps/api/src/orcia_api/main.py` | 154 | ASGI middleware `bearer_auth_rehydration_middleware` executed within trace context. |
+| `tests/unit/test_auth_pg_rehydration_after_reload.py` | 194 | Unit tests for public methods and rehydration helpers without private access. |
+| `tests/integration/api/test_auth_pg_rehydration_postgres18.py` | 197 | Vertical PostgreSQL 18 `testcontainers` integration test validating session survival across RAM wipe. |
 
-Tous les fichiers modifiés et créés respectent strictement la règle `< 400 lignes`.
+All modified and created files strictly comply with the `< 400 lines` rule.
 
-### 3.2 Résultats des Portes de Qualité et Vérifications
+### 3.2 Quality Gate Results and Checks
 
-1. **Tests unitaires et de sécurité baseline** :
+1. **Unit and baseline security tests**:
    ```bash
    .venv/bin/pytest tests/unit/test_auth_pg_rehydration_after_reload.py tests/unit/test_platform_auth_policy_2fa_and_runtime_isolation.py tests/unit/test_permissions_and_auth.py tests/security/test_api_security_baseline.py -q
-   # Résultat : 43 passed en 8.35s
+   # Result: 43 passed in 8.35s
    ```
-2. **Tests d'intégration verticaux PostgreSQL 18** :
+2. **PostgreSQL 18 vertical integration tests**:
    ```bash
    .venv/bin/pytest tests/integration/api/test_auth_pg_rehydration_postgres18.py tests/integration/api/test_platform_auth_modes_2fa_and_local_isolation_postgres18.py -q
-   # Résultat : 2 passed en 23.46s (testcontainers pgvector/pgvector:pg18)
+   # Result: 2 passed in 23.46s (testcontainers pgvector/pgvector:pg18)
    ```
-3. **Linter Ruff** :
+3. **Ruff Linter**:
    ```bash
    .venv/bin/ruff check packages/orcia-core apps/api tests/unit/test_auth_pg_rehydration_after_reload.py tests/integration/api/test_auth_pg_rehydration_postgres18.py
-   # Résultat : All checks passed!
+   # Result: All checks passed!
    ```
-4. **Formateur Ruff** :
+4. **Ruff Formatter**:
    ```bash
    .venv/bin/ruff format --check packages/orcia-core apps/api tests/unit/test_auth_pg_rehydration_after_reload.py tests/integration/api/test_auth_pg_rehydration_postgres18.py
-   # Résultat : 304 files already formatted
+   # Result: 304 files already formatted
    ```
-5. **Vérification d'Architecture Hexagonale `lint-imports`** :
+5. **Hexagonal Architecture Check `lint-imports`**:
    ```bash
    .venv/bin/lint-imports
-   # Résultat : Contracts: 5 kept, 0 broken.
+   # Result: Contracts: 5 kept, 0 broken.
    ```
-6. **Contrôle de Typage Strict `mypy`** :
+6. **Strict Typing Check `mypy`**:
    ```bash
    .venv/bin/mypy --strict packages/orcia-core/src/orcia_core/permissions/service.py apps/api/src/orcia_api/routers/_auth_pg_helpers.py apps/api/src/orcia_api/routers/_auth_session_routes.py apps/api/src/orcia_api/main.py
-   # Résultat : Success: no issues found in 4 source files
+   # Result: Success: no issues found in 4 source files
    ```
 
-### 3.3 Traçabilité du Registre des Capacités
-- Capacité couverte : **`CAP-001`** (Authentification exclusive gouvernée, double facteur, sessions HttpOnly et mot de passe temporaire).
-- Aucune régression détectée sur l'ensemble de la suite de tests unitaire, d'intégration et de sécurité.
+### 3.3 Capabilities Registry Traceability
+- Covered capability: **`CAP-001`** (Governed exclusive authentication, two-factor auth, HttpOnly sessions, and temporary password).
+- Zero regressions detected across the entire unit, integration, and security test suite.

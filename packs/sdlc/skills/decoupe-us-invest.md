@@ -1,6 +1,6 @@
 ---
-name: Découpage US INVEST
-description: Découpe une Feature/Epic validée en User Stories autonomes respectant la DoR et le format Gherkin.
+name: INVEST User Story Breakdown
+description: Breaks down an approved Feature/Epic into autonomous User Stories compliant with DoR and Gherkin format.
 x-orcia:
   command_handle: /decoupe-us-invest
   input_parameters:
@@ -11,6 +11,6 @@ x-orcia:
   human_authored_required: false
   status: active
 ---
-# Skill : Découpage en User Stories INVEST & Critères Gherkin
+# Skill: INVEST User Story Breakdown & Gherkin Criteria
 
-Découpe une Feature/Epic validée en User Stories autonomes respectant la Definition of Ready (DoR) et le format Gherkin.
+Breaks down an approved Feature/Epic into autonomous User Stories compliant with the Definition of Ready (DoR) and Gherkin format.

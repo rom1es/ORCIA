@@ -1,14 +1,14 @@
 # Story 26.7 — Unified Turn Engine Convergence (`AssistantTurnEngine`), Direct Cutover Without Facade (`R4`), Server Citations (`citation_map`) & Deletion of Legacy Routes
 
-- **Date** : 2026-11-22
-- **Story / Clé Sprint** : `26-7-unified-turn-engine-convergence-direct-cutover-and-citations` (`Epic 26` / `Lot 6.1`)
-- **Capacité(s)** : `CAP-022`, `CAP-071`, `CAP-072`, `CAP-160`, `CAP-260` — classification : `feature` (`verification: api` for `CAP-022`, `CAP-070`, `CAP-072`, `CAP-260` per `D9` until `Story 26.10` E2E `spec 22`)
-- **Auteur / Contexte** : Epic 26 Lot 6.1 — Converge the divergent assistant execution paths into a single `AssistantTurnEngine` executing fixed constitutional phases (`N1–N5 + CitationGuard`), persist `execution_profile` (`PROCESS` vs `ASSISTANT`) on `reflexive_execution_sessions`, enforce server-side citation verification and phantom-tag purging before `turn_completed`, wire MCP `assistant.ask` (`D7`) through Speed 1 read-only governed mode, eliminate double LLM execution (`H-01`) in `apps/web`, and atomically cut over UI, API client, and E2E specs while directly deleting `/three-speed/*`, `/chat*`, `/citations/verify-turn`, and `/artifacts/action` (`_saved_drafts`, `execute_artifact_card_action`) (`R4`, `R5`, `AD-25`, `H-01`, `H-02`, `H-09`, `H-14`).
-- **Commits associés** : Pending implementation (`HEAD` baseline `b3f3848`)
+- **Date**: 2026-11-22
+- **Story / Sprint Key**: `26-7-unified-turn-engine-convergence-direct-cutover-and-citations` (`Epic 26` / `Lot 6.1`)
+- **Capabilities**: `CAP-022`, `CAP-071`, `CAP-072`, `CAP-160`, `CAP-260` — classification: `feature` (`verification: api` for `CAP-022`, `CAP-070`, `CAP-072`, `CAP-260` per `D9` until `Story 26.10` E2E `spec 22`)
+- **Author / Context**: Epic 26 Lot 6.1 — Converge the divergent assistant execution paths into a single `AssistantTurnEngine` executing fixed constitutional phases (`N1–N5 + CitationGuard`), persist `execution_profile` (`PROCESS` vs `ASSISTANT`) on `reflexive_execution_sessions`, enforce server-side citation verification and phantom-tag purging before `turn_completed`, wire MCP `assistant.ask` (`D7`) through Speed 1 read-only governed mode, eliminate double LLM execution (`H-01`) in `apps/web`, and atomically cut over UI, API client, and E2E specs while directly deleting `/three-speed/*`, `/chat*`, `/citations/verify-turn`, and `/artifacts/action` (`_saved_drafts`, `execute_artifact_card_action`) (`R4`, `R5`, `AD-25`, `H-01`, `H-02`, `H-09`, `H-14`).
+- **Associated Commits**: Pending implementation (`HEAD` baseline `b3f3848`)
 
 ---
 
-## 1. Need Analysis & Tech Lead Impact Study (Analyse du Besoin)
+## 1. Needs Analysis & Tech Lead Impact Study
 
 ### 1.1 Context & Problem Statement
 - **Observed split execution (`H-01`, `H-02`):**
@@ -39,7 +39,7 @@
 
 ---
 
-## 2. Implementation Plan (Plan d'Implémentation)
+## 2. Implementation Plan
 
 ### 2.1 Database Schema & Alembic Migrations (`infra/migrations/versions/`)
 - `infra/migrations/versions/20261122_267_story_26_7_reflexive_execution_profile.py` (`down_revision = "20261122_266a"`):
@@ -88,7 +88,7 @@
 
 ---
 
-## 3. Summary of Modifications & Results (Bilan des Modifications)
+## 3. Summary of Changes & Results
 
 ### 3.1 Summary of Modified and Created Files
 

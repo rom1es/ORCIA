@@ -1,124 +1,124 @@
-## Epic 25: Sobriété Cockpit Jour 0, Coquille 9 Entrées (Mon Organisation & Administration), Espace Personnel Automatique PG18, Hub Modèles IA Fiable & Découplage Mon Assistant / RAG (AD-24)
+## Epic 25: Day 0 Cockpit Restraint, 9-Entry Shell (My Organization & Administration), Automatic PG18 Personal Space, Reliable AI Models Hub & My Assistant / RAG Decoupling (AD-24)
 
-Corriger les frictions UX et architecturales constatées post-Epic 24 lors de l'utilisation réelle Jour 0 : provisionner automatiquement un Espace Personnel privé (`PRIVATE_USER` PG18) pour chaque utilisateur sans rompre la vérité terrain `0` user / `0` workspace après `pnpm db:reset`, unifier le Guide d'Accostage (`6` jalons dont `4. Premier Espace d'équipe`, non repliable tant que `< 6/6`), dégriser `Mes Processus` dès `1` modèle IA actif, aligner la coquille sur **9 entrées fixes** (`Mon Organisation` ouvert à tous sous `Mes Espaces`, `Administration` strictement `5` onglets réservée `PLATFORM_ADMIN` / `SECOPS`, logo cliquable `[O] ORCIA › <Écran>` unique en `TopHeaderBar`, sélecteur unique d'`Espace actif` groupé par `Personnel` + `Équipe / BU`, retrait des `ⓘ` et `Active context`), purger les résidus démo RAM (`marc.lead@orcia.io`, `DEFAULT_ARBITRATION_OPTIONS`) et blocs d'attente à vide du `Cockpit`, fiabiliser la suppression PG18 et le retour d'erreur localisé dans le Hub des Modèles IA (`<OrciaSpinner />`, masquage réindexation à `0` document indexé), et découpler `Mon Assistant` (actif dès `1` modèle `chat` sans modèle `embedding`) tout en bloquant dès `POST /datasources` et l'UI l'ajout de sources RAG vectorielles (`source_nature != 'SOURCE_CODE'`) selon l'amendement `AD-8` / `AD-16` / `AD-24`.
-
----
-
-### Story 25.1: Provisionnement Automatique de l'Espace Personnel (`PRIVATE_USER` PG18), Guide d'Accostage Unifié & Dégrisage `Mes Processus`
-
-As a Utilisateur / Administrateur Plateforme (`Thomas`, `Claire`, `Lucas`),
-I want recevoir automatiquement et de manière idempotente un **Espace Personnel privé** (`visibility_mode = 'CONFIDENTIAL_RESTRICTED'` en SQL + `settings_jsonb.ui_visibility_mode = 'PRIVATE_USER'` + `settings_jsonb.personal_owner_user_id`) lors de l'initialisation du 1er Admin Jour 0, de la création d'un compte IAM ou de ma première connexion (tout en conservant `0` workspace après `pnpm db:reset` tant que `0` user existe), disposer d'un **Guide d'Accostage unifié** à `6` jalons (incluant `4. Premier Espace d'équipe`, avec coches vertes et flèches alignées verticalement proche du texte, non repliable tant que `< 6/6`) et voir **`Mes Processus`** dégrisé dès `1` modèle IA configuré,
-So that chaque utilisateur dispose immédiatement d'un espace personnel isolé en PG18 sans fuite inter-admins, que la progression d'accostage reste claire et stable jusqu'à `6/6` et que la création/exécution de processus démarre dès le premier modèle `chat` (`AD-16` amendé Epic 25, `AD-21`).
-
-**Dépendances :** Clôture Epic 24 (`epic-24: done`), amendement `AD-16` Epic 25.
-**CAP couvertes :** `CAP-004`, `CAP-005`, `CAP-061`, `CAP-067`, `CAP-020`.
-**Fichiers impactés :** `packages/orcia-core/src/orcia_core/bootstrap/`, `packages/orcia-core/src/orcia_core/permissions/`, `apps/api/src/orcia_api/routers/bootstrap.py`, `apps/api/src/orcia_api/routers/bootstrap_accostage.py`, `apps/api/src/orcia_api/routers/org_and_workspaces.py`, `apps/web/src/components/platformSetupAccostage.ts`, `apps/web/src/components/platformSetupWorkspaces.ts`, `apps/web/src/features/cockpit/PlatformOnboardingChecklistCard.tsx`, `packages/ui/src/primitives/ProgressiveDay0AccostageBanner.tsx`, `apps/web/src/components/ShellContainer.tsx`.
-**Rapport Tech Lead :** `docs/implementation-artifacts/tech-lead-reports/25-1-espace-personnel-auto-pg18-accostage-unifie-et-degrisage-processus-tech-lead-report.md`.
-
-**Acceptance Criteria:**
-
-**Given** une base réinitialisée au Jour 0 via `pnpm db:reset` (`0` utilisateur en PG18)
-**When** aucun compte administrateur n'a encore été créé, puis que le 1er `PLATFORM_ADMIN` s'initialise (ou qu'un nouvel utilisateur est créé via IAM / effectue sa première connexion)
-**Then** avant création du 1er admin la table `workspaces` contient strictement `0` ligne, puis lors de l'initialisation / création IAM / première connexion un Espace Personnel privé unique est provisionné transactionnellement et de manière idempotente en PostgreSQL 18 (`visibility_mode = 'CONFIDENTIAL_RESTRICTED'`, `settings_jsonb.ui_visibility_mode = 'PRIVATE_USER'`, `settings_jsonb.personal_owner_user_id = <user_id>`), strictement accessible à son propriétaire (aucun accès implicite par un autre `PLATFORM_ADMIN`).
-
-**Given** un utilisateur connecté sur `/cockpit` avec moins de `6/6` jalons d'accostage complétés et `1` modèle IA `chat` actif configuré
-**When** il consulte le Guide d'Accostage unifié et la barre latérale de navigation
-**Then** le Guide d'Accostage affiche les `6` jalons dont `4. Premier Espace d'équipe`, ses coches vertes et flèches d'action sont alignées verticalement à proximité immédiate du texte, le bloc demeure **non repliable** tant que la complétion est `< 6/6`, et l'entrée **`Mes Processus`** est immédiatement dégrisée et navigable dès `1` modèle IA actif (sans attendre un second modèle ou un modèle d'embedding).
+Fix the UX and architectural frictions observed post-Epic 24 during real Day 0 usage: automatically provision a private Personal Space (`PRIVATE_USER` PG18) for every user without breaking the `0` user / `0` workspace ground truth after `pnpm db:reset`, unify the Onboarding Guide (`6` milestones including `4. First Team Space`, non-collapsible while `< 6/6`), enable `My Processes` as soon as `1` active AI model exists, align the shell to **9 fixed entries** (`My Organization` open to everyone under `My Spaces`, `Administration` strictly `5` tabs reserved for `PLATFORM_ADMIN` / `SECOPS`, single clickable `[O] ORCIA › <Screen>` logo in `TopHeaderBar`, single `Active Space` switcher grouped by `Personal` + `Team / BU`, removal of `ⓘ` and `Active context`), purge RAM demo residues (`marc.lead@orcia.io`, `DEFAULT_ARBITRATION_OPTIONS`) and empty waiting blocks from the `Cockpit`, make PG18 deletion and localized error feedback reliable in the AI Models Hub (`<OrciaSpinner />`, hiding reindexing when `0` documents are indexed), and decouple `My Assistant` (active as soon as `1` `chat` model exists without an `embedding` model) while blocking from `POST /datasources` and the UI any addition of vector RAG sources (`source_nature != 'SOURCE_CODE'`) per the `AD-8` / `AD-16` / `AD-24` amendment.
 
 ---
 
-### Story 25.2: Coquille 9 Entrées (`Mon Organisation` & `Administration` 5 Onglets), TopBar `[O] ORCIA › Écran`, Sélecteur d'Espace Unique & Retrait `ⓘ` / `Active context`
+### Story 25.1: Automatic Personal Space Provisioning (`PRIVATE_USER` PG18), Unified Onboarding Guide & Enabling `My Processes`
 
-As a UX Designer (`Sally`) & Utilisateur Authentifié (`Claire`, `Marc`, `Lucas`, `Thomas`),
-I want naviguer via une barre latérale à **9 entrées fixes** (incluant **`Mon Organisation`** sous `Mes Espaces` visible par tous les utilisateurs authentifiés — lecture seule pour les membres simples, édition/invitation selon `can_*` pour Leads/Admins — et le renommage de `Configuration` en **`Administration`** strictement réservé `PLATFORM_ADMIN` / `SECOPS` à `5` onglets : `Comptes & Habilitations`, `Authentification`, `Modèles IA`, `Connecteurs`, `Packs Métiers`), cliquer sur **`[O] ORCIA › <Écran>`** tout en haut à gauche de la `TopHeaderBar` pour revenir à `/cockpit` (sans doublon `[O] ORCIA` dans la Sidebar), basculer grâce à un **sélecteur unique d'`Espace actif`** groupé (`Personnel` + `Équipe / BU`) câblé sur tous les écrans, et bénéficier d'en-têtes dépourvus d'icônes flottantes `ⓘ` et de badge `Active context`,
-So that l'architecture d'information soit cohérente entre la Sidebar, la `TopHeaderBar` et l'ensemble des écrans métiers sans duplication de sélecteurs ni bruit visuel (`DESIGN.md`, `EXPERIENCE.md`).
+As a User / Platform Administrator (`Thomas`, `Claire`, `Lucas`),
+I want to automatically and idempotently receive a **private Personal Space** (`visibility_mode = 'CONFIDENTIAL_RESTRICTED'` in SQL + `settings_jsonb.ui_visibility_mode = 'PRIVATE_USER'` + `settings_jsonb.personal_owner_user_id`) upon Day 0 1st Admin initialization, IAM account creation, or my first login (while preserving `0` workspaces after `pnpm db:reset` as long as `0` users exist), have a **unified Onboarding Guide** with `6` milestones (including `4. First Team Space`, with green checkmarks and arrows vertically aligned close to the text, non-collapsible while `< 6/6`), and see **`My Processes`** enabled as soon as `1` AI model is configured,
+So that every user immediately has an isolated personal space in PG18 without inter-admin leakage, onboarding progress remains clear and stable until `6/6`, and process creation/execution starts with the very first `chat` model (`AD-16` amended Epic 25, `AD-21`).
 
-**Dépendances :** Dépend de `Story 25.1` (Espace Personnel disponible dans le groupe `Personnel` du sélecteur).
-**CAP couvertes :** `CAP-058`, `CAP-060`, `CAP-064`, `CAP-067`, `CAP-203`.
-**Fichiers impactés :** `packages/ui/src/primitives/FourZoneDirectionCShell.tsx`, `packages/ui/src/primitives/FourZoneSidebarRail.tsx`, `packages/ui/src/shell/AppShellTopbar.tsx`, `packages/ui/src/shell/GlobalSidebar.tsx`, `packages/ui/src/shell/ScopeSwitcher.tsx`, `apps/web/src/components/ShellContainer.tsx`, `apps/web/src/components/shellPresets.ts`, `apps/web/src/components/shellBreadcrumbAndScope.ts`, `apps/web/src/i18n/locales/{fr,en}.ts`, `apps/web/src/features/admin/`, `apps/web/src/features/organization/`.
-**Rapport Tech Lead :** `docs/implementation-artifacts/tech-lead-reports/25-2-coquille-9-entrees-mon-organisation-administration-topbar-orcia-et-selecteur-espace-tech-lead-report.md`.
+**Dependencies:** Epic 24 closure (`epic-24: done`), `AD-16` Epic 25 amendment.
+**CAPs covered:** `CAP-004`, `CAP-005`, `CAP-061`, `CAP-067`, `CAP-020`.
+**Impacted files:** `packages/orcia-core/src/orcia_core/bootstrap/`, `packages/orcia-core/src/orcia_core/permissions/`, `apps/api/src/orcia_api/routers/bootstrap.py`, `apps/api/src/orcia_api/routers/bootstrap_accostage.py`, `apps/api/src/orcia_api/routers/org_and_workspaces.py`, `apps/web/src/components/platformSetupAccostage.ts`, `apps/web/src/components/platformSetupWorkspaces.ts`, `apps/web/src/features/cockpit/PlatformOnboardingChecklistCard.tsx`, `packages/ui/src/primitives/ProgressiveDay0AccostageBanner.tsx`, `apps/web/src/components/ShellContainer.tsx`.
+**Tech Lead Report:** `docs/implementation-artifacts/tech-lead-reports/25-1-espace-personnel-auto-pg18-accostage-unifie-et-degrisage-processus-tech-lead-report.md`.
 
 **Acceptance Criteria:**
 
-**Given** un utilisateur authentifié (membre simple, Lead ou `PLATFORM_ADMIN` / `SECOPS`) sur l'application Desktop
-**When** il inspecte la barre latérale gauche et la `TopHeaderBar` sur `/cockpit`, `/assistant`, `/processes`, `/agents`, `/spaces`, `/organization`, `/finops` et `/settings`
-**Then** la Sidebar affiche exactement **`9` entrées fixes** (`Cockpit`, `Mon Assistant`, `Mes Processus`, `Mes Agents`, `Mes Espaces`, `Mon Organisation`, `FinOps`, `Administration`, `Aide`), `Mon Organisation` (`/organization`) est accessible à tous les utilisateurs authentifiés (en lecture seule de l'organigramme pour un membre simple, avec actions d'édition/invitation conditionnées par `can_*` pour Leads/Admins), `Administration` est visible uniquement pour `PLATFORM_ADMIN` / `SECOPS` avec strictement **`5` onglets** (`Comptes & Habilitations`, `Authentification`, `Modèles IA`, `Connecteurs`, `Packs Métiers`), la `TopHeaderBar` affiche tout en haut à gauche le logo cliquable **`[O] ORCIA › <Écran>`** ramenant à `/cockpit`, et aucun doublon `[O] ORCIA` n'apparaît dans la Sidebar.
+**Given** a database reset to Day 0 via `pnpm db:reset` (`0` users in PG18)
+**When** no administrator account has been created yet, and then the 1st `PLATFORM_ADMIN` initializes (or a new user is created via IAM / performs their first login)
+**Then** prior to creating the 1st admin the `workspaces` table contains strictly `0` rows, and then upon initialization / IAM creation / first login a single private Personal Space is transactionally and idempotently provisioned in PostgreSQL 18 (`visibility_mode = 'CONFIDENTIAL_RESTRICTED'`, `settings_jsonb.ui_visibility_mode = 'PRIVATE_USER'`, `settings_jsonb.personal_owner_user_id = <user_id>`), strictly accessible to its owner (zero implicit access by another `PLATFORM_ADMIN`).
 
-**Given** le sélecteur unique d'`Espace actif` en haut de la Sidebar et les en-têtes de cartes principales des écrans métiers
-**When** l'utilisateur change d'espace (entre `Personnel` et `Équipe / BU`) puis navigue entre `Cockpit`, `Mon Assistant`, `Mes Processus`, `Mes Agents`, `Mes Espaces` et `FinOps`
-**Then** un seul sélecteur d'espace groupé (`Personnel` + `Équipe / BU`) remplace l'ancien double sélecteur empilé, l'espace sélectionné reste synchronisé et actif sur `100 %` des 6 écrans cibles (avec survie au `F5`), aucune icône flottante `ⓘ` n'apparaît dans les en-têtes de cartes principales (l'aide étant pilotée par `? Aide` de la `TopHeaderBar`), et aucun badge `Active context` / `Contexte actif` n'est affiché.
+**Given** a logged-in user on `/cockpit` with fewer than `6/6` onboarding milestones completed and `1` active `chat` AI model configured
+**When** they inspect the unified Onboarding Guide and the navigation sidebar
+**Then** the Onboarding Guide displays the `6` milestones including `4. First Team Space`, its green checkmarks and action arrows are vertically aligned right next to the text, the block remains **non-collapsible** while completion is `< 6/6`, and the **`My Processes`** entry is immediately enabled and navigable as soon as `1` AI model is active (without waiting for a second model or an embedding model).
 
 ---
 
-### Story 25.3: Sobriété Cockpit Jour 0, Purge du Run Démo RAM (`marc.lead@orcia.io`) & Retrait des Blocs d'Attente à Vide
+### Story 25.2: 9-Entry Shell (`My Organization` & 5-Tab `Administration`), TopBar `[O] ORCIA › Screen`, Single Space Switcher & Removal of `ⓘ` / `Active context`
 
-As a Architecte (`Winston`) & UX Designer (`Sally`),
-I want purger définitivement le run démo en mémoire RAM (`marc.lead@orcia.io`) et la constante `DEFAULT_ARBITRATION_OPTIONS`, supprimer le bandeau `"Aucune décision en attente"`, le prompt rapide `"Accès rapide à Mon Assistant"` et le badge `"Contexte actif"` du `Cockpit`, et n'afficher des cartes d'ancrage ou d'arbitrage que lorsqu'une action réelle est effectivement en attente en PostgreSQL 18,
-So that le `Cockpit` respecte strictement la sobriété Jour 0 (`<= 3` blocs, zéro donnée fictive RAM) tout en affichant instantanément les vraies décisions humaines persistées en PG18 (`AD-17`, `DESIGN.md`, `EXPERIENCE.md`).
+As a UX Designer (`Sally`) & Authenticated User (`Claire`, `Marc`, `Lucas`, `Thomas`),
+I want to navigate via a **9-fixed-entry** sidebar (including **`My Organization`** under `My Spaces` visible to all authenticated users — read-only for regular members, edit/invite gated by `can_*` for Leads/Admins — and renaming `Settings` to **`Administration`** strictly reserved for `PLATFORM_ADMIN` / `SECOPS` with `5` tabs: `Accounts & Permissions`, `Authentication`, `AI Models`, `Connectors`, `Domain Packs`), click **`[O] ORCIA › <Screen>`** at the top-left of `TopHeaderBar` to return to `/cockpit` (zero duplicate `[O] ORCIA` in the Sidebar), switch via a **single `Active Space` selector** grouped (`Personal` + `Team / BU`) wired across all screens, and benefit from headers free of floating `ⓘ` icons and `Active context` badge,
+So that the information architecture is consistent across the Sidebar, `TopHeaderBar`, and all business screens with zero duplicate selectors or visual clutter (`DESIGN.md`, `EXPERIENCE.md`).
 
-**Dépendances :** Parallélisable après `Story 25.1` (coordonnée avec `Story 25.2` sur le `Cockpit`).
-**CAP couvertes :** `CAP-005`, `CAP-023`, `CAP-060`, `CAP-100`.
-**Fichiers impactés :** `apps/web/src/features/cockpit/index.tsx`, `apps/web/src/features/cockpit/cockpitGovernanceHelpers.ts`, `apps/web/src/features/cockpit/CockpitHumanLedGovernanceSection.tsx`, `apps/web/src/features/cockpit/CockpitRunsSection.tsx`, `apps/web/src/features/cockpit/useCockpitGovernanceController.ts`, `packages/ui/src/primitives/StreamlinedCockpitView.tsx`, `packages/ui/src/primitives/CockpitDecisionsCard.tsx`, `packages/ui/src/primitives/CockpitOrientationCards.tsx`, `apps/web/src/i18n/locales/{fr,en}.ts`.
-**Rapport Tech Lead :** `docs/implementation-artifacts/tech-lead-reports/25-3-sobriete-cockpit-jour0-purge-run-demo-ram-et-retrait-blocs-attente-tech-lead-report.md`.
+**Dependencies:** Depends on `Story 25.1` (Personal Space available in the `Personal` group of the switcher).
+**CAPs covered:** `CAP-058`, `CAP-060`, `CAP-064`, `CAP-067`, `CAP-203`.
+**Impacted files:** `packages/ui/src/primitives/FourZoneDirectionCShell.tsx`, `packages/ui/src/primitives/FourZoneSidebarRail.tsx`, `packages/ui/src/shell/AppShellTopbar.tsx`, `packages/ui/src/shell/GlobalSidebar.tsx`, `packages/ui/src/shell/ScopeSwitcher.tsx`, `apps/web/src/components/ShellContainer.tsx`, `apps/web/src/components/shellPresets.ts`, `apps/web/src/components/shellBreadcrumbAndScope.ts`, `apps/web/src/i18n/locales/{fr,en}.ts`, `apps/web/src/features/admin/`, `apps/web/src/features/organization/`.
+**Tech Lead Report:** `docs/implementation-artifacts/tech-lead-reports/25-2-coquille-9-entrees-mon-organisation-administration-topbar-orcia-et-selecteur-espace-tech-lead-report.md`.
 
 **Acceptance Criteria:**
 
-**Given** le code source `apps/web/src/**` et `packages/ui/src/**` audité après purge et redémarrage sur une base Jour 0
-**When** un utilisateur ouvre `/cockpit` avec `0` exécution / arbitrage en base PG18
-**Then** aucune référence à `marc.lead@orcia.io` ni à `DEFAULT_ARBITRATION_OPTIONS` n'existe dans le code de production, le bandeau `"Aucune décision en attente"`, le bloc prompt rapide `"Accès rapide à Mon Assistant"` et le badge `"Contexte actif"` ne sont jamais rendus sur `/cockpit`, et aucune carte factice d'ancrage humain ou d'arbitrage ne s'affiche tant qu'aucune action réelle n'est en attente en PostgreSQL 18.
+**Given** an authenticated user (regular member, Lead, or `PLATFORM_ADMIN` / `SECOPS`) on the Desktop application
+**When** they inspect the left sidebar and `TopHeaderBar` on `/cockpit`, `/assistant`, `/processes`, `/agents`, `/spaces`, `/organization`, `/finops`, and `/settings`
+**Then** the Sidebar displays exactly **`9` fixed entries** (`Cockpit`, `My Assistant`, `My Processes`, `My Agents`, `My Spaces`, `My Organization`, `FinOps`, `Administration`, `Help`), `My Organization` (`/organization`) is accessible to all authenticated users (read-only org chart for a regular member, with edit/invite actions gated by `can_*` for Leads/Admins), `Administration` is visible only for `PLATFORM_ADMIN` / `SECOPS` with strictly **`5` tabs** (`Accounts & Permissions`, `Authentication`, `AI Models`, `Connectors`, `Domain Packs`), `TopHeaderBar` displays at the top-left the clickable logo **`[O] ORCIA › <Screen>`** returning to `/cockpit`, and zero duplicate `[O] ORCIA` appears in the Sidebar.
 
-**Given** une exécution réelle persistée en PostgreSQL 18 requérant un ancrage humain (`human_authored_required`) ou un arbitrage (`WAITING_FOR_HUMAN_ARBITRATION`) sur l'espace actif
-**When** l'utilisateur ouvre `/cockpit`
-**Then** la carte d'ancrage ou d'arbitrage correspondant à l'enregistrement réel PG18 s'affiche dans la limite de sobriété (`<= 3` blocs) et disparaît dès traitement ou résolution en base.
+**Given** the single `Active Space` selector at the top of the Sidebar and main card headers of business screens
+**When** the user switches spaces (between `Personal` and `Team / BU`) and navigates between `Cockpit`, `My Assistant`, `My Processes`, `My Agents`, `My Spaces`, and `FinOps`
+**Then** a single grouped space selector (`Personal` + `Team / BU`) replaces the old stacked dual selector, the selected space remains synced and active across `100%` of the 6 target screens (surviving `F5`), no floating `ⓘ` icon appears in main card headers (help being driven by `? Help` in `TopHeaderBar`), and no `Active context` / `Contexte actif` badge is rendered.
 
 ---
 
-### Story 25.4: Hub Modèles IA — Suppression PG18 Fiable sans Fallback RAM (`settingsAiModelsFallback.ts`), `<OrciaSpinner />` Unifié, Erreur Locale & Masquage Réindexation
+### Story 25.3: Day 0 Cockpit Restraint, Purge of RAM Demo Run (`marc.lead@orcia.io`) & Removal of Empty Waiting Blocks
 
-As a Administrateur Plateforme (`Thomas`) & Tech Lead (`Amelia`),
-I want supprimer tout fallback mémoire RAM (`settingsAiModelsFallback.ts`) sur le Hub des Modèles IA afin que l'ajout et la suppression soient `100 %` fiables en PostgreSQL 18 (avec propagation immédiate vers `F5` et l'état réel), unifier les états de chargement sur `<OrciaSpinner />`, afficher toute erreur ou timeout de test/connexion localisée directement sous la carte du modèle concerné, et masquer le bloc de réindexation vectorielle tant que `0` document est indexé,
-So that la gestion des modèles IA dans `Administration › Modèles IA` (`/settings/ai-models`) reflète fidèlement PostgreSQL 18 sans faux succès RAM ni bruit visuel (`AD-24`, `AD-17`).
+As an Architect (`Winston`) & UX Designer (`Sally`),
+I want to permanently purge the RAM demo run (`marc.lead@orcia.io`) and the `DEFAULT_ARBITRATION_OPTIONS` constant, remove the `"No pending decisions"` banner, the `"Quick access to My Assistant"` quick prompt, and the `"Active context"` badge from the `Cockpit`, and display anchor or arbitration cards only when a real action is actually pending in PostgreSQL 18,
+So that the `Cockpit` strictly respects Day 0 restraint (`<= 3` blocks, zero fictional RAM data) while immediately showing real human decisions persisted in PG18 (`AD-17`, `DESIGN.md`, `EXPERIENCE.md`).
 
-**Dépendances :** Parallélisable avec `Story 25.2` et `Story 25.3`.
-**CAP couvertes :** `CAP-053`, `CAP-100`, `CAP-190`.
-**Fichiers impactés :** `apps/web/src/features/admin/ai-models/AiModelConfigModal.tsx`, `apps/web/src/features/admin/ai-models/AiModelDeleteDialog.tsx`, `apps/web/src/features/admin/ai-models/AiModelsMasterTable.tsx`, `apps/web/src/features/admin/ai-models/AiModelReindexPanel.tsx`, `apps/web/src/features/admin/ai-models/aiModelsApiBridge.ts`, `apps/web/src/features/admin/ai-models/useAiModelConfigModalState.ts`, `apps/api/src/orcia_api/routers/ai_models_hub.py`, `apps/api/src/orcia_api/routers/_ai_models_test_and_reindex_routes.py`, `packages/ui/src/primitives/`.
-**Rapport Tech Lead :** `docs/implementation-artifacts/tech-lead-reports/25-4-hub-modeles-ia-suppression-fiable-spinner-unifie-erreur-locale-et-masquage-reindexation-tech-lead-report.md`.
+**Dependencies:** Parallelizable after `Story 25.1` (coordinated with `Story 25.2` on the `Cockpit`).
+**CAPs covered:** `CAP-005`, `CAP-023`, `CAP-060`, `CAP-100`.
+**Impacted files:** `apps/web/src/features/cockpit/index.tsx`, `apps/web/src/features/cockpit/cockpitGovernanceHelpers.ts`, `apps/web/src/features/cockpit/CockpitHumanLedGovernanceSection.tsx`, `apps/web/src/features/cockpit/CockpitRunsSection.tsx`, `apps/web/src/features/cockpit/useCockpitGovernanceController.ts`, `packages/ui/src/primitives/StreamlinedCockpitView.tsx`, `packages/ui/src/primitives/CockpitDecisionsCard.tsx`, `packages/ui/src/primitives/CockpitOrientationCards.tsx`, `apps/web/src/i18n/locales/{fr,en}.ts`.
+**Tech Lead Report:** `docs/implementation-artifacts/tech-lead-reports/25-3-sobriete-cockpit-jour0-purge-run-demo-ram-et-retrait-blocs-attente-tech-lead-report.md`.
 
 **Acceptance Criteria:**
 
-**Given** un administrateur connecté sur `Administration › Modèles IA` (`/settings/ai-models`)
-**When** il supprime un modèle IA existant puis recharge la page (`F5`), et qu'il lance un test de connexion provoquant un timeout ou une erreur fournisseur (`401`/`404`/`5xx`)
-**Then** le modèle supprimé est effectivement supprimé en PostgreSQL 18 sans aucun recours à `settingsAiModelsFallback.ts` (absent du bundle/runtime) et ne réapparaît plus après `F5`, l'action en cours affiche le composant unifié `<OrciaSpinner />`, et le message d'erreur ou de timeout s'affiche localisé directement sous la carte/ligne du modèle testé (`[role="alert"]`) sans effacer l'état des autres modèles.
+**Given** the source code `apps/web/src/**` and `packages/ui/src/**` audited after purge and restart on a Day 0 database
+**When** a user opens `/cockpit` with `0` runs / arbitrations in PG18
+**Then** zero references to `marc.lead@orcia.io` or `DEFAULT_ARBITRATION_OPTIONS` exist in production code, the `"No pending decisions"` banner, the `"Quick access to My Assistant"` prompt block, and the `"Active context"` badge are never rendered on `/cockpit`, and no dummy human anchor or arbitration card is displayed as long as no real action is pending in PostgreSQL 18.
 
-**Given** un environnement comportant `0` document indexé dans `kb_documents` / `kb_chunks` en PostgreSQL 18
-**When** l'administrateur consulte `Administration › Modèles IA` (y compris après configuration ou changement du modèle d'embedding)
-**Then** le bloc/panneau de réindexation vectorielle reste strictement masqué tant que `0` document indexé existe en base, et n'apparaît que lorsque `>= 1` document indexé nécessite une réindexation.
+**Given** a real execution persisted in PostgreSQL 18 requiring human anchoring (`human_authored_required`) or arbitration (`WAITING_FOR_HUMAN_ARBITRATION`) on the active space
+**When** the user opens `/cockpit`
+**Then** the anchor or arbitration card corresponding to the real PG18 record is displayed within the restraint limit (`<= 3` blocks) and disappears once handled or resolved in the database.
 
 ---
 
-### Story 25.5: Découplage `Mon Assistant` sans Modèle d'Embedding, Blocage Ciblé des Sources RAG (`POST /datasources` + UI) & Clôture Epic 25
+### Story 25.4: AI Models Hub — Reliable PG18 Deletion without RAM Fallback (`settingsAiModelsFallback.ts`), Unified `<OrciaSpinner />`, Local Error & Reindexing Hiding
 
-As a Utilisateur (`Lucas`, `Hélène`), Architecte (`Winston`) & Tech Lead (`Amelia`),
-I want rendre **`Mon Assistant`** immédiatement utilisable dès qu'au moins `1` modèle `chat` actif est configuré — même sans modèle d'`embedding` actif GLOBAL (`AssistantHarness` en mode conversationnel direct + Rôle/Casquette + Glossaire/Ontologie SQL sans interroger `pgvector`, avec indicateur UI non-bloquant signalant l'inactivité de la recherche documentaire) —, appliquer le blocage **`HTTP 422 ERR_NO_ACTIVE_EMBEDDING_MODEL`** dès l'ajout (`POST /datasources`), la synchronisation et l'UI pour toute source RAG (`source_nature != 'SOURCE_CODE'`) tout en préservant les sources `SOURCE_CODE` (GitNexus AST sans embedding), puis clôturer l'Epic 25 avec mise à jour de `capabilities.yaml` et `pnpm site:sync && pnpm site:check`,
-So that les utilisateurs puissent échanger avec `Mon Assistant` dès la configuration d'un premier LLM `chat` sans friction artificielle, tout en conservant une frontière matérielle stricte contre toute ingestion RAG dégradée (`AD-8`, `AD-16`, `AD-24` amendés Epic 25).
+As a Platform Administrator (`Thomas`) & Tech Lead (`Amelia`),
+I want to remove all RAM memory fallback (`settingsAiModelsFallback.ts`) on the AI Models Hub so that addition and deletion are `100%` reliable in PostgreSQL 18 (with immediate propagation to `F5` and real state), unify loading states on `<OrciaSpinner />`, display any test/connection error or timeout localized directly beneath the affected model card, and hide the vector reindexing block as long as `0` documents are indexed,
+So that AI model management in `Administration › AI Models` (`/settings/ai-models`) faithfully reflects PostgreSQL 18 with zero fake RAM success or visual noise (`AD-24`, `AD-17`).
 
-**Dépendances :** Dépend de `Stories 25.1`..`25.4`. Clôture l'Epic 25.
-**CAP couvertes :** `CAP-011`, `CAP-022`, `CAP-074`, `CAP-075`, `CAP-076`, `CAP-180`, `CAP-190` (+ vérification transverse et clôture `capabilities.yaml`).
-**Fichiers impactés :** `packages/orcia-core/src/orcia_core/orchestration/assistant_harness.py`, `packages/orcia-core/src/orcia_core/rag/`, `apps/api/src/orcia_api/routers/assistant.py`, `apps/api/src/orcia_api/routers/assistant_llm_bridge.py`, `apps/api/src/orcia_api/routers/workspace_datasources.py`, `apps/web/src/features/assistant/`, `apps/web/src/features/workspaces/sources/`, `packages/ui/src/primitives/AssistantSpeedSelectorAndStreamView.tsx`, `docs/product/capabilities.yaml`, `docs/implementation-artifacts/sprint-status.yaml`, `apps/web/src/generated/orciaSiteManifest.ts`, `docs/site-catalog/index.html`.
-**Rapport Tech Lead :** `docs/implementation-artifacts/tech-lead-reports/25-5-decouplage-assistant-sans-modele-semantique-blocage-sources-rag-et-cloture-epic-25-tech-lead-report.md`.
+**Dependencies:** Parallelizable with `Story 25.2` and `Story 25.3`.
+**CAPs covered:** `CAP-053`, `CAP-100`, `CAP-190`.
+**Impacted files:** `apps/web/src/features/admin/ai-models/AiModelConfigModal.tsx`, `apps/web/src/features/admin/ai-models/AiModelDeleteDialog.tsx`, `apps/web/src/features/admin/ai-models/AiModelsMasterTable.tsx`, `apps/web/src/features/admin/ai-models/AiModelReindexPanel.tsx`, `apps/web/src/features/admin/ai-models/aiModelsApiBridge.ts`, `apps/web/src/features/admin/ai-models/useAiModelConfigModalState.ts`, `apps/api/src/orcia_api/routers/ai_models_hub.py`, `apps/api/src/orcia_api/routers/_ai_models_test_and_reindex_routes.py`, `packages/ui/src/primitives/`.
+**Tech Lead Report:** `docs/implementation-artifacts/tech-lead-reports/25-4-hub-modeles-ia-suppression-fiable-spinner-unifie-erreur-locale-et-masquage-reindexation-tech-lead-report.md`.
 
 **Acceptance Criteria:**
 
-**Given** une instance ORCIA disposant d'au moins `1` modèle `chat` actif configuré et de `0` modèle d'`embedding` actif GLOBAL
-**When** un utilisateur ouvre `/assistant` et envoie un message à `Mon Assistant`
-**Then** la saisie et l'envoi ne sont pas bloqués, `AssistantHarness` répond en streaming SSE réel en exploitant le mode conversationnel direct + Rôle/Casquette + Glossaire/Ontologie SQL (sans appel `pgvector`), et un indicateur UI non-bloquant informe l'utilisateur que la recherche documentaire est inactive tant qu'aucun modèle d'indexation sémantique n'est configuré (avec lien vers `Administration › Modèles IA`).
+**Given** a logged-in administrator on `Administration › AI Models` (`/settings/ai-models`)
+**When** they delete an existing AI model and reload the page (`F5`), and run a connection test causing a timeout or provider error (`401`/`404`/`5xx`)
+**Then** the deleted model is genuinely deleted in PostgreSQL 18 without any recourse to `settingsAiModelsFallback.ts` (absent from bundle/runtime) and does not reappear after `F5`, the in-progress action displays the unified `<OrciaSpinner />` component, and the error or timeout message displays localized directly under the tested model's card/row (`[role="alert"]`) without clearing the state of other models.
 
-**Given** une instance ORCIA avec `0` modèle d'`embedding` actif GLOBAL et un utilisateur tentant d'ajouter ou synchroniser une source documentaire RAG (`source_nature != 'SOURCE_CODE'`) vs une source `SOURCE_CODE`
-**When** la requête est soumise via l'UI (`Mes Espaces › Documents & Sources`) ou l'API (`POST /api/v1/workspaces/{workspace_id}/datasources` et endpoint de synchronisation)
-**Then** l'ajout ou la synchronisation d'une source RAG (`source_nature != 'SOURCE_CODE'`) est explicitement bloqué côté UI (indication claire + redirection vers `Administration › Modèles IA`) et rejeté côté API avec `HTTP 422 ERR_NO_ACTIVE_EMBEDDING_MODEL` (RFC 9457), tandis que l'ajout et la synchronisation d'une source `SOURCE_CODE` (GitNexus AST sans embedding) réussissent et restent persistés en PG18.
+**Given** an environment with `0` indexed documents in `kb_documents` / `kb_chunks` in PostgreSQL 18
+**When** the administrator visits `Administration › AI Models` (including after configuring or changing the embedding model)
+**Then** the vector reindexing block/panel remains strictly hidden while `0` indexed documents exist in the database, and appears only when `>= 1` indexed document requires reindexing.
 
-**Given** l'ensemble des Stories `25.1`..`25.5` validées à `100 %` vert sur les 5 couches `AD-17`
-**When** la clôture de l'Epic 25 met à jour `docs/product/capabilities.yaml`, `docs/implementation-artifacts/sprint-status.yaml` et exécute `pnpm site:sync && pnpm site:check`
-**Then** toutes les vérifications Python (`ruff`, `mypy --strict`, `lint-imports`, `pytest --cov-fail-under=90`), TypeScript (`pnpm turbo run lint typecheck test`), `lint_spine.py` (`0 findings`) et `pnpm site:check` passent sans erreur, et `epic-25` passe à `done`.
+---
+
+### Story 25.5: Decoupling `My Assistant` Without an Embedding Model, Targeted RAG Sources Blocking (`POST /datasources` + UI) & Epic 25 Closure
+
+As a User (`Lucas`, `Hélène`), Architect (`Winston`) & Tech Lead (`Amelia`),
+I want to make **`My Assistant`** immediately usable as soon as at least `1` active `chat` model is configured — even without an active GLOBAL `embedding` model (`AssistantHarness` in direct conversational mode + Role/Hat + SQL Glossary/Ontology without querying `pgvector`, with a non-blocking UI indicator signaling document search inactivity) —, enforce **`HTTP 422 ERR_NO_ACTIVE_EMBEDDING_MODEL`** blocking upon addition (`POST /datasources`), sync, and UI for any RAG source (`source_nature != 'SOURCE_CODE'`) while preserving `SOURCE_CODE` sources (embedding-free GitNexus AST), then close Epic 25 with `capabilities.yaml` update and `pnpm site:sync && pnpm site:check`,
+So that users can chat with `My Assistant` as soon as a first `chat` LLM is configured without artificial friction, while maintaining a hard boundary against any degraded RAG ingestion (`AD-8`, `AD-16`, `AD-24` amended Epic 25).
+
+**Dependencies:** Depends on `Stories 25.1`..`25.4`. Closes Epic 25.
+**CAPs covered:** `CAP-011`, `CAP-022`, `CAP-074`, `CAP-075`, `CAP-076`, `CAP-180`, `CAP-190` (+ cross-cutting verification and `capabilities.yaml` closure).
+**Impacted files:** `packages/orcia-core/src/orcia_core/orchestration/assistant_harness.py`, `packages/orcia-core/src/orcia_core/rag/`, `apps/api/src/orcia_api/routers/assistant.py`, `apps/api/src/orcia_api/routers/assistant_llm_bridge.py`, `apps/api/src/orcia_api/routers/workspace_datasources.py`, `apps/web/src/features/assistant/`, `apps/web/src/features/workspaces/sources/`, `packages/ui/src/primitives/AssistantSpeedSelectorAndStreamView.tsx`, `docs/product/capabilities.yaml`, `docs/implementation-artifacts/sprint-status.yaml`, `apps/web/src/generated/orciaSiteManifest.ts`, `docs/site-catalog/index.html`.
+**Tech Lead Report:** `docs/implementation-artifacts/tech-lead-reports/25-5-decouplage-assistant-sans-modele-semantique-blocage-sources-rag-et-cloture-epic-25-tech-lead-report.md`.
+
+**Acceptance Criteria:**
+
+**Given** an ORCIA instance with at least `1` active configured `chat` model and `0` active GLOBAL `embedding` models
+**When** a user opens `/assistant` and sends a message to `My Assistant`
+**Then** input and sending are not blocked, `AssistantHarness` responds in real SSE streaming leveraging direct conversational mode + Role/Hat + SQL Glossary/Ontology (without calling `pgvector`), and a non-blocking UI indicator informs the user that document search is inactive until a semantic indexing model is configured (with a link to `Administration › AI Models`).
+
+**Given** an ORCIA instance with `0` active GLOBAL `embedding` models and a user attempting to add or sync a RAG document source (`source_nature != 'SOURCE_CODE'`) vs a `SOURCE_CODE` source
+**When** the request is submitted via the UI (`My Spaces › Documents & Sources`) or the API (`POST /api/v1/workspaces/{workspace_id}/datasources` and sync endpoint)
+**Then** adding or syncing a RAG source (`source_nature != 'SOURCE_CODE'`) is explicitly blocked in the UI (clear indication + redirect to `Administration › AI Models`) and rejected by the API with `HTTP 422 ERR_NO_ACTIVE_EMBEDDING_MODEL` (RFC 9457), whereas adding and syncing a `SOURCE_CODE` source (embedding-free GitNexus AST) succeed and remain persisted in PG18.
+
+**Given** all `Stories 25.1`..`25.5` validated `100%` green across the 5 `AD-17` layers
+**When** Epic 25 closure updates `docs/product/capabilities.yaml`, `docs/implementation-artifacts/sprint-status.yaml`, and runs `pnpm site:sync && pnpm site:check`
+**Then** all Python checks (`ruff`, `mypy --strict`, `lint-imports`, `pytest --cov-fail-under=90`), TypeScript (`pnpm turbo run lint typecheck test`), `lint_spine.py` (`0 findings`), and `pnpm site:check` pass with zero errors, and `epic-25` transitions to `done`.
 
 ---

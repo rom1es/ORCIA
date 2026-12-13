@@ -5,26 +5,26 @@ version: "2.0.0"
 target_app: "apps/web (React 19, Tailwind CSS, Radix UI) & packages/ui"
 ---
 
-# Spécifications UX/UI & Maquettes ASCII (v2) — Orchestration Non-Déterministe vs Déterministe (DBOS)
+# UX/UI Specifications & ASCII Mockups (v2) — Non-Deterministic vs Deterministic (DBOS) Orchestration
 
-Ce document présente les **4 écrans clés** illustrant comment l'orchestration non-déterministe (style Antigravity) anime nativement **Mon Assistant**, **Mes Agents** et les **Processus Non-Déterministes**, tandis que **DBOS** reste sélectionnable pour les **Processus Déterministes**.
+This document presents the **4 key screens** illustrating how non-deterministic orchestration (Antigravity style) natively powers **My Assistant**, **My Agents**, and **Non-Deterministic Processes**, while **DBOS** remains selectable for **Deterministic Processes**.
 
 ---
 
-## ÉCRAN 1 : « Mon Assistant » & « Mes Agents » — Orchestration 100 % Non-Déterministe en Direct (`/assistant`)
+## SCREEN 1: "My Assistant" & "My Agents" — Live 100% Non-Deterministic Orchestration (`/assistant`)
 
-Ici, aucun workflow DBOS n'est impliqué. Le `ReflexiveAsyncRuntime` découpe dynamiquement la question en micro-étapes d'introspection (`Thought`, `Check`, `Analyzed #L1-200`) diffusées en direct par SSE.
+Here, no DBOS workflow is involved. `ReflexiveAsyncRuntime` dynamically breaks the question down into introspection micro-steps (`Thought`, `Check`, `Analyzed #L1-200`) streamed live over SSE.
 
 ```text
 +----------------------------------------------------------------------------------------------------------------------+
-| [ORCIA]  Espace : [ Pack SDLC · Portal Core v ]   Interlocuteur : [ 🤖 Assistant / @CRL-Archi ]   Effort : [Approfondi]|
-| Moteur : [⚡ Orchestration Non-Déterministe Réflexive (Sans DBOS)]                                                   |
+| [ORCIA]  Space : [ SDLC Pack · Portal Core v ]   Interlocutor : [ 🤖 Assistant / @CRL-Archi ]   Effort : [Deep]      |
+| Engine : [⚡ Reflexive Non-Deterministic Orchestration (Without DBOS)]                                                |
 +----------------------------------------------------------------------------------------------------------------------+
-| [≡] |  CONVERSATION ACTIVE                                                        | 📄 INSPECTEUR DE SOURCE          |
+| [≡] |  ACTIVE CONVERSATION                                                        | 📄 SOURCE INSPECTOR              |
 |     |-----------------------------------------------------------------------------|----------------------------------|
-|  🏠 |                                                                             | Fichier : capabilities.yaml      |
-| >💬 |  +-----------------------------------------------------------------------+  | Source  : catalog://git/crl-back |
-|  📁 |  | 👤 go pour les 2 points dans une branche git dédiée                   |  | Plage   : Lignes #L200-561  [✕]  |
+|  🏠 |                                                                             | File   : capabilities.yaml       |
+| >💬 |  +-----------------------------------------------------------------------+  | Source : catalog://git/crl-back  |
+|  📁 |  | 👤 go for both items in a dedicated git branch                        |  | Range  : Lines #L200-561    [✕]  |
 |  🔀 |  +-----------------------------------------------------------------------+  |----------------------------------|
 |  🤖 |                                                                             |  199 |     max_attempts: 3       |
 |  🛡️ |  Checking git worktrees and running dev servers ⌄                           | >200 | capabilities:             |
@@ -37,10 +37,10 @@ Ici, aucun workflow DBOS n'est impliqué. Le `ReflexiveAsyncRuntime` découpe dy
 |     |                                                                             |  ... | ...                       |
 |     |    Analyzed  Y  capabilities.yaml #L1-200                                   | >559 |   audit_trail:            |
 |     |                                                                             | >560 |     append_only: true     |
-|     |    Analyzed  Y  capabilities.yaml #L200-561  ◄── [Cliqué : ouvert à droite] | >561 |     hash_algo: sha256     |
+|     |    Analyzed  Y  capabilities.yaml #L200-561  ◄── [Clicked : open on right]  | >561 |     hash_algo: sha256     |
 |     |                                                                             |----------------------------------|
-|     |    Thought for 9s ›                                                         | [📋 Copier la plage #L200-561]   |
-|     |                                                                             | [🔗 Ouvrir dans Git]             |
+|     |    Thought for 9s ›                                                         | [📋 Copy range #L200-561]        |
+|     |                                                                             | [🔗 Open in Git]                 |
 |     |    Check git branches and recent commits ›                                  |                                  |
 |     |                                                                             |                                  |
 |     |    Thought for 9s ›                                                         |                                  |
@@ -51,91 +51,91 @@ Ici, aucun workflow DBOS n'est impliqué. Le `ReflexiveAsyncRuntime` découpe dy
 |     |                                                                             |                                  |
 |     |    Check git worktrees and running dev servers ›                            |                                  |
 |     |                                                                             |                                  |
-|     |    ◌ Working... (Planification dynamique · 3 120 tokens)   [⏹️ Arrêter]     |                                  |
+|     |    ◌ Working... (Dynamic planning · 3,120 tokens)           [⏹️ Stop]      |                                  |
 |     |-----------------------------------------------------------------------------|                                  |
-|     | [ Sources : Toutes les sources v ] [ @Appeler un Agent ] [ /Compétence ]    |                                  |
-|     | [ Posez une question ou demandez une action...                        ] [↑] |                                  |
+|     | [ Sources : All sources v ] [ @Call an Agent ] [ /Skill ]                   |                                  |
+|     | [ Ask a question or request an action...                              ] [↑] |                                  |
 +----------------------------------------------------------------------------------------------------------------------+
 ```
 
 ---
 
-## ÉCRAN 2 : Choix du Mode d'Orchestration dans « Mes Processus » (Non-Déterministe vs Déterministe DBOS)
+## SCREEN 2: Orchestration Mode Selection in "My Processes" (Non-Deterministic vs Deterministic DBOS)
 
-Dans l'écran **Mes Processus** (`/processes` et `/processes/studio/$workflowId`), le créateur choisit explicitement si son processus est **Non-Déterministe (Agentique)** ou **Déterministe (DBOS)** :
+In the **My Processes** screen (`/processes` and `/processes/studio/$workflowId`), the author explicitly chooses whether their process is **Non-Deterministic (Agentic)** or **Deterministic (DBOS)**:
 
 ```text
 +----------------------------------------------------------------------------------------------------------------------+
-| [ORCIA]  Créer / Configurer un Processus Métier                                       Statut : [Brouillon v1.0-draft]|
+| [ORCIA]  Create / Configure a Business Process                                           Status : [Draft v1.0-draft] |
 +----------------------------------------------------------------------------------------------------------------------+
 |                                                                                                                      |
-|  CHOISISSEZ LE MODE D'ORCHESTRATION DE CE PROCESSUS :                                                                |
+|  CHOOSE THE ORCHESTRATION MODE FOR THIS PROCESS :                                                                    |
 |                                                                                                                      |
 |  +========================================================+ +------------------------------------------------------+ |
-|  | [●] ⚡ PROCESSUS NON-DÉTERMINISTE (DYNAMIQUE / AGENT.) | | ( ) 🛡️ PROCESSUS DÉTERMINISTE (DURABLE / DBOS)       | |
+|  | [●] ⚡ NON-DETERMINISTIC PROCESS (DYNAMIC / AGENTIC)   | | ( ) 🛡️ DETERMINISTIC PROCESS (DURABLE / DBOS)        | |
 |  |--------------------------------------------------------| |------------------------------------------------------| |
-|  | • Moteur : `ReflexiveProcessPlanner` (Sans DBOS).      | | • Moteur : `DBOS Transact` (Machine à états SQL).    | |
-|  | • Fonctionnement : Vous définissez l'objectif, le      | | • Fonctionnement : Vous fixez l'ordre exact des      | |
-|  |   contrat de sortie et les agents/outils disponibles.  | |   étapes, les jalons de comité et les boucles de     | |
-|  |   L'orchestrateur découpe et adapte dynamiquement      | |   retour. DBOS garantit la reprise sur plusieurs     | |
-|  |   les étapes à la volée (comme Antigravity).           | |   semaines (Time-travel & checkpoints PostgreSQL).   | |
-|  | • Idéal pour : Exploration, audit ad-hoc, génération   | | • Idéal pour : Processus réglementés, cycle SAFe,    | |
-|  |   documentaire, analyse transverse rapide.             | |   comités d'architecture, onboarding RH multi-semaines| |
+|  | • Engine : `ReflexiveProcessPlanner` (Without DBOS).   | | • Engine : `DBOS Transact` (SQL State Machine).      | |
+|  | • Behavior : You define the goal, the output contract, | | • Behavior : You fix the exact order of steps,       | |
+|  |   and the available agents/tools. The orchestrator     | |   committee milestones, and return loops. DBOS       | |
+|  |   dynamically breaks down and adapts steps on the fly  | |   guarantees resumption over several weeks           | |
+|  |   (just like Antigravity).                             | |   (Time-travel & PostgreSQL checkpoints).            | |
+|  | • Best for : Exploration, ad-hoc audits, documentation | | • Best for : Regulated processes, SAFe lifecycle,    | |
+|  |   generation, fast cross-cutting analysis.             | |   architecture committees, multi-week HR onboarding. | |
 |  +========================================================+ +------------------------------------------------------+ |
 |                                                                                                                      |
-|  CONFIGURATION DU PROCESSUS NON-DÉTERMINISTE (MODE SÉLECTIONNÉ) :                                                    |
+|  NON-DETERMINISTIC PROCESS CONFIGURATION (SELECTED MODE) :                                                           |
 |  +----------------------------------------------------------------------------------------------------------------+  |
-|  | 1. Nom du processus * : [ Audit et mise à jour de la documentation d'architecture                            ] |  |
-|  | 2. Objectif & Intention confiés au Planificateur Non-Déterministe * :                                          |  |
-|  |    [ Inspecte les derniers commits Git et les tickets Jira du sprint, détecte les écarts avec la doc         ] |  |
-|  |    [ Confluence actuelle, vérifie les contrats d'API et prépare le brouillon de mise à jour sourcé.          ] |  |
+|  | 1. Process name * : [ Audit and update of architecture documentation                                         ] |  |
+|  | 2. Goal & Intent entrusted to the Non-Deterministic Planner * :                                                |  |
+|  |    [ Inspect recent Git commits and sprint Jira tickets, detect gaps against current Confluence              ] |  |
+|  |    [ documentation, verify API contracts, and prepare the sourced update draft.                              ] |  |
 |  |                                                                                                                |  |
-|  | 3. Agents & Compétences mobilisables dynamiquement par le processus :                                          |  |
-|  |    [🤖 @CRL-Étude-Architecture ×] [🤖 @Rédacteur-Documentation-Orcia ×] [🧩 diagrammes-mermaid ×] [+ Ajouter]  |  |
+|  | 3. Agents & Skills dynamically mobilizable by the process :                                                    |  |
+|  |    [🤖 @CRL-Architecture-Study ×] [🤖 @Orcia-Documentation-Writer ×] [🧩 diagrammes-mermaid ×] [+ Add]         |  |
 |  |                                                                                                                |  |
-|  | 4. Garde-fous de sortie (Exécutés à la fin du plan dynamique avant remise à l'humain) :                        |  |
-|  |    • Gates Déterministes : [☑️ Vérification des sections du Contrat]  [☑️ Syntaxe Mermaid]                     |  |
-|  |    • Gates Probabilistes : [☑️ @Blind-Hunter (Seuil de risque : 0.70)]                                         |  |
-|  |    • Écriture Externe    : [🔒 Write-Preview Gate obligatoire sur Confluence & Jira]                           |  |
+|  | 4. Output Guardrails (Executed at the end of the dynamic plan before human handoff) :                          |  |
+|  |    • Deterministic Gates : [☑️ Verify Contract sections]  [☑️ Mermaid syntax]                                  |  |
+|  |    • Probabilistic Gates : [☑️ @Blind-Hunter (Risk threshold : 0.70)]                                          |  |
+|  |    • External Write      : [🔒 Mandatory Write-Preview Gate on Confluence & Jira]                              |  |
 |  +----------------------------------------------------------------------------------------------------------------+  |
-|                                                                                  [▷ Tester] [💾 Enregistrer Processus]|
+|                                                                                     [▷ Test]        [💾 Save Process]|
 +----------------------------------------------------------------------------------------------------------------------+
 ```
 
 ---
 
-## ÉCRAN 3 : Exécution d'un Processus Non-Déterministe vs Processus Déterministe DBOS
+## SCREEN 3: Execution of a Non-Deterministic Process vs Deterministic DBOS Process
 
-Lorsqu'un processus **Non-Déterministe** s'exécute, il construit son arbre d'étapes et de délégations d'agents à la volée sous les yeux de l'utilisateur :
+When a **Non-Deterministic** process runs, it builds its tree of steps and agent delegations on the fly before the user's eyes:
 
 ```text
 +----------------------------------------------------------------------------------------------------------------------+
-| EXÉCUTION DU PROCESSUS : Audit et mise à jour doc d'archi     Mode : [⚡ Processus Non-Déterministe (Sans DBOS)]     |
+| PROCESS EXECUTION : Audit and update archi docs                  Mode : [⚡ Non-Deterministic Process (Without DBOS)] |
 +----------------------------------------------------------------------------------------------------------------------+
 |  Dynamic Process Planning & Execution ⌄                                                                              |
 |                                                                                                                      |
-|    Thought for 8s ›  "Je vais d'abord inspecter les commits récents sur crl-back, puis lire la page Confluence..."   |
+|    Thought for 8s ›  "First I will inspect recent commits on crl-back, then read the Confluence page..."             |
 |                                                                                                                      |
 |    Check recent commits on repository crl-back (branch main) ›                                                       |
 |                                                                                                                      |
 |    Analyzed  TS crl-back/src/controllers/cert.controller.ts #L1-145                                                  |
 |                                                                                                                      |
-|    Delegated to @CRL-Étude-Architecture : Analyse d'impact du nouveau endpoint /v2/revoke ⌄                          |
+|    Delegated to @CRL-Architecture-Study : Impact analysis of new /v2/revoke endpoint ⌄                               |
 |      ├── Thought for 6s ›                                                                                            |
 |      ├── Analyzed  Y  openapi-crl.yaml #L80-210                                                                      |
-|      └── ✓ Synthèse d'impact produite (2 modifications de schéma détectées)                                          |
+|      └── ✓ Impact summary produced (2 schema changes detected)                                                       |
 |                                                                                                                      |
-|    Delegated to @Rédacteur-Documentation-Orcia : Mise à jour de la section 4 du dossier d'architecture ⌄             |
+|    Delegated to @Orcia-Documentation-Writer : Update section 4 of the architecture dossier ⌄                         |
 |      ├── Analyzed  M↓ doc-architecture-crl.md #L120-260                                                              |
-|      └── ✓ Brouillon Markdown généré avec diagramme Mermaid mis à jour                                               |
+|      └── ✓ Markdown draft generated with updated Mermaid diagram                                                     |
 |                                                                                                                      |
-|  ───► Passage automatique dans le Pipeline de Gates de sortie :                                                      |
-|       [🟢 Gate Déterministe : Contrat Markdown & Mermaid OK (18ms)]                                                  |
-|       [🟢 Gate Contradictoire : @Blind-Hunter Score 0.15 < 0.70 OK]                                                  |
+|  ───► Automatic pass through the Output Gates Pipeline :                                                             |
+|       [🟢 Deterministic Gate : Markdown Contract & Mermaid OK (18ms)]                                                |
+|       [🟢 Adversarial Gate : @Blind-Hunter Score 0.15 < 0.70 OK]                                                     |
 |                                                                                                                      |
 |  +----------------------------------------------------------------------------------------------------------------+  |
-|  | 👤 VALIDATION HUMAINE FINALE DU LIVRABLE (Diff Côte-à-Côte)                                                    |  |
-|  | [👁️ Inspecter le Diff (#L120-260)]   [✅ Accepter & Publier sur Confluence]   [✏️ Amender]   [↩ Relancer]      |  |
+|  | 👤 FINAL HUMAN VALIDATION OF DELIVERABLE (Side-by-Side Diff)                                                   |  |
+|  | [👁️ Inspect Diff (#L120-260)]      [✅ Accept & Publish to Confluence]      [✏️ Amend]      [↩ Re-run]         |  |
 |  +----------------------------------------------------------------------------------------------------------------+  |
 +----------------------------------------------------------------------------------------------------------------------+
 ```

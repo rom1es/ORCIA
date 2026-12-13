@@ -1,1024 +1,1024 @@
 
-Voici le prompt consolidé et enrichi pour l'agent BMAD (profil Principal UX/UI Architect & Enterprise Design Lead avec posture contradictoire Anti-Consensus Club), intégrant l'ensemble des axes d'architecture de l'information, la gestion des habilitations, le hub de configuration et les parcours d'initialisation durables :
+Here is the consolidated and enriched prompt for the BMAD agent (Principal UX/UI Architect & Enterprise Design Lead profile with an adversarial Anti-Consensus Club stance), integrating all information architecture axes, authorization management, the configuration hub, and durable onboarding journeys:
 
 Markdown
 Role: Principal UX/UI Architect & Enterprise Design Lead (Anti-Consensus Club)
 Task: Comprehensive UI/UX Redesign, Navigation Architecture & Onboarding Journeys for ORCIA
 
 Context:
-ORCIA est une plateforme d'orchestration agentique d'entreprise articulée autour d'un Core agnostique (moteur durable DBOS / PostgreSQL, outbox, catalogue fédéré multi-sources, broker d'identités OIDC/RBAC) et de modules verticaux (packs métier, dont le MVP SDLC et de futurs packs RH/MCO)[cite: 1, 2].
-Le socle technique frontend est une SPA pure basée sur Vite 6, TanStack Router et Tailwind/Radix[cite: 1, 2].
-Nous devons refondre l'architecture de l'interface utilisateur pour intégrer la gouvernance d'accès (mode consultation stricte vs modification), la nouvelle mire d'authentification hybride, le commutateur de contexte de pack, un hub d'administration complet (anticipant l'Epic 8) ainsi que des assistants d'initialisation adaptés à différents profils[cite: 1, 2].
+ORCIA is an enterprise agentic orchestration platform built around an agnostic Core (DBOS / PostgreSQL durable engine, outbox, federated multi-source catalog, OIDC/RBAC identity broker) and vertical modules (business packs, including the SDLC MVP and future HR/MCO packs)[cite: 1, 2].
+The frontend technical foundation is a pure SPA based on Vite 6, TanStack Router, and Tailwind/Radix[cite: 1, 2].
+We must redesign the user interface architecture to integrate access governance (strict read-only consultation vs modification mode), the new hybrid authentication screen, the pack context switcher, a complete administration hub (anticipating Epic 8), as well as onboarding wizards tailored to different profiles[cite: 1, 2].
 
 Objective:
-Réaliser une revue critique et contradictoire de l'architecture de l'information actuelle (`docs/planning-artifacts/ux-designs/`) et produire les spécifications ergonomiques détaillées pour l'ensemble des parcours, écrans clés et comportements conditionnels[cite: 1, 2].
+Conduct a critical and adversarial review of the current information architecture (`docs/planning-artifacts/ux-designs/`) and produce detailed ergonomic specifications for all user journeys, key screens, and conditional behaviors[cite: 1, 2].
 
 ---
 
-Instructions d'analyse et de conception :
+Analysis and Design Instructions:
 
-1. Mire de Connexion & Authentification Hybride (`/login`)
-- Concevoir le parcours d'entrée bi-mode (Story 1.2) : bouton SSO OIDC prioritaire (Keycloak / Entra ID) et accordéon/onglet d'authentification locale de secours pour l'administration système[cite: 1, 2].
-- Définir les états de chargement, de redirection OIDC, d'expiration de session et de gestion des erreurs (compte désactivé, échec mTLS, rejet de jeton)[cite: 1, 2].
+1. Login Screen & Hybrid Authentication (`/login`)
+- Design the dual-mode entry journey (Story 1.2): primary OIDC SSO button (Keycloak / Entra ID) and a fallback local authentication accordion/tab for system administration[cite: 1, 2].
+- Define loading, OIDC redirect, session expiration, and error handling states (disabled account, mTLS failure, token rejection)[cite: 1, 2].
 
-1. Layout Global & Zones Structurelles
-- **Barre supérieure (Header / App Bar) :**
-  * Sélecteur de Contexte / Espace de travail (*Workspace Switcher*) filtrant dynamiquement les packs actifs et autorisés pour l'utilisateur connecté (ex. Espace SDLC vs Espace RH)[cite: 1, 2].
-  * Barre d'information & Indicateurs de santé système (connectivité PostgreSQL/DBOS, débit et état de la table Outbox, badge d'environnement PROD/STAGING)[cite: 1, 2].
-  * Profil utilisateur avec affichage explicite des rôles actifs et bascule de thème.
-- **Navigation Latérale (Sidebar) :**
-  * Réorganiser l'arborescence entre les vues opérationnelles du pack actif (Backlog, Graphe ontologique, Workflows, Anchor Cards) et les rubriques transverses de la plateforme[cite: 1, 2].
-  * Entrée dédiée au Hub de Paramétrage (`/settings/*`) avec sous-menus thématiques (IAM, Connecteurs, Fournisseurs IA, Packs, Studio Workflows, Audit)[cite: 1, 2].
-  * Comportement rétractable (*collapsed mode*) avec infobulles contextuelles.
+1. Global Layout & Structural Zones
+- **Top Bar (Header / App Bar):**
+  * Context / Workspace Switcher dynamically filtering active and authorized packs for the signed-in user (e.g., SDLC Space vs HR Space)[cite: 1, 2].
+  * Information bar & system health indicators (PostgreSQL/DBOS connectivity, Outbox table throughput and status, PROD/STAGING environment badge)[cite: 1, 2].
+  * User profile with explicit display of active roles and theme toggle.
+- **Side Navigation (Sidebar):**
+  * Reorganize the tree between operational views of the active pack (Backlog, Ontological Graph, Workflows, Anchor Cards) and cross-cutting platform sections[cite: 1, 2].
+  * Dedicated entry for the Configuration Hub (`/settings/*`) with thematic sub-menus (IAM, Connectors, AI Providers, Packs, Workflow Studio, Audit)[cite: 1, 2].
+  * Collapsible behavior (*collapsed mode*) with contextual tooltips.
 
-1. Panneau Principal & Modèle d'Habilitation (Lecture vs Modification)
-- Établir le standard visuel transverse pour différencier les droits `read` et `write` (RBAC/ABAC) :
-  * Matérialisation d'un écran en consultation stricte (auditeur/opérateur) : labels statiques, badges, inputs désactivés avec infobulle expliquant la permission manquante, suppression ou désactivation des boutons de soumission.
-  * Emplacement et comportement des actions de modification (bouton d'édition global en en-tête, édition en ligne, barre d'actions flottante avec validation/annulation).
-  * Traitement de sécurité sur les secrets : masquage systématique des tokens/clés (`••••••••`), bouton de révélation temporaire conditionné à une permission élevée, champ d'écrasement explicite et dialogue de confirmation destructive.
+1. Main Panel & Authorization Model (Read vs Write)
+- Establish the cross-cutting visual standard to differentiate `read` and `write` rights (RBAC/ABAC):
+  * Materialization of a screen in strict read-only consultation (auditor/operator): static labels, badges, disabled inputs with tooltip explaining the missing permission, removal or disabling of submit buttons.
+  * Placement and behavior of modification actions (global edit button in header, inline editing, floating action bar with confirm/cancel).
+  * Security handling for secrets: systematic masking of tokens/keys (`••••••••`), temporary reveal button gated by an elevated permission, explicit overwrite field, and destructive confirmation dialog.
 
-1. Hub de Configuration Transverse (`/settings/*` - Préfiguration Epic 8)
-- Découper l'arbre des routes TanStack Router pour les 6 domaines de paramétrage :
-  1. Sécurité & IAM (`/settings/iam`) : Arbre des rôles, groupes, Service Principals IA et scopes d'exécution[cite: 1, 2].
-  2. Intégrations SI (`/settings/connectors`) : Catalogue fédéré Git, Jira, Confluence, bases de données, statut des crawls et indexations différentielles[cite: 1, 2].
-  3. Politiques IA (`/settings/ai-models`) : Fournisseurs LLM, passerelles souveraines, quotas/budgets de tokens et règles de garde[cite: 1, 2].
-  4. Registre des Packs (`/settings/packs`) : Découverte, activation modulaire, dépendances et configuration propre aux packs actifs[cite: 1, 2].
-  5. Studio d'Orchestration (`/settings/workflows`) : Gabarits YAML/JSON, taxonomie des exécuteurs, règles de retries/timeouts DBOS et chaînage ordonné des gates (déterministes vs probabilistes)[cite: 1, 2].
-  6. Audit & Supervision (`/settings/audit`) : Journalisation append-only PostgreSQL et rejeu des événements de la table Outbox[cite: 1, 2].
+1. Cross-Cutting Configuration Hub (`/settings/*` - Epic 8 Preview)
+- Break down the TanStack Router route tree for the 6 configuration domains:
+  1. Security & IAM (`/settings/iam`): Tree of roles, groups, AI Service Principals, and execution scopes[cite: 1, 2].
+  2. IS Integrations (`/settings/connectors`): Federated catalog for Git, Jira, Confluence, databases, crawl status, and differential indexing[cite: 1, 2].
+  3. AI Policies (`/settings/ai-models`): LLM providers, sovereign gateways, token quotas/budgets, and guardrails[cite: 1, 2].
+  4. Pack Registry (`/settings/packs`): Discovery, modular activation, dependencies, and configuration specific to active packs[cite: 1, 2].
+  5. Orchestration Studio (`/settings/workflows`): YAML/JSON templates, executor taxonomy, DBOS retry/timeout rules, and ordered chaining of gates (deterministic vs probabilistic)[cite: 1, 2].
+  6. Audit & Monitoring (`/settings/audit`): PostgreSQL append-only logging and replay of Outbox table events[cite: 1, 2].
 
-1. Parcours d'Initialisation Dédiés (*Bootstrapping Wizards & Zero Empty-State*)
-- Spécifier les parcours guidés étape par étape pour 3 profils cibles :
-  * **Parcours « Tech Lead / Équipe Software » (Pack SDLC) :** Connexion dépôt Git + projet Jira, détection/création du dossier `specs/`, calibration de la sévérité des agents de revue (*Blind Hunter*, *Edge Case Hunter*) et premier dry-run de validation ontologique[cite: 1, 2].
-  * **Parcours « Responsable Métier / Opérations » (ex. Pack RH ou Achats) :** Sélection du gabarit de processus métier, raccordement des accès applicatifs (SIRH/ERP), paramétrage des seuils d'impact What-If et assignation des rôles arbitres pour les Anchor Cards[cite: 1, 2].
-  * **Parcours « Administrateur Plateforme / Sécurité SI » (Socle Transverse) :** Fédération SSO OIDC d'entreprise, déclaration des clés de chiffrement et endpoints LLM, politiques de rétention d'audit DBOS[cite: 1, 2].
-- **Exigences techniques transverses aux parcours :**
-  * *Gestion de l'Empty-State :* Option d'injection d'un « Workspace Démo » pré-rempli (avec fausse spec, simulation What-If et Anchor Card fictive) pour éviter tout écran blanc à la première connexion[cite: 1, 2].
-  * *Validation Fail-Fast :* Bouton de healthcheck direct (« Tester la connexion ») à chaque étape du wizard déclenchant un step déterministe sous DBOS avant validation[cite: 1, 2].
-  * *Persistance Durable :* Sauvegarde de l'état d'avancement du wizard dans PostgreSQL (DBOS) pour permettre une reprise ultérieure sans perte de saisie[cite: 1, 2].
-
----
-
-Format de sortie attendu :
-1. **Architecture de l'information (Wireframe textuel / ASCII)** de la coquille globale (Header, Sidebar, Main Canvas), de la mire de connexion et d'un wizard type[cite: 1, 2].
-2. **Arborescence formelle des routes TanStack Router** avec les gardes de permissions associés (`beforeLoad`) et la gestion des contextes de packs[cite: 1, 2].
-3. **Design System & Patterns de composants :** Spécification du pattern d'autorisation UI (ex. composant `<PermissionGuard mode="read|write">`), du composant de gestion de secret et de la carte d'arbitrage (*Anchor Card*)[cite: 1, 2].
-4. **Plan de migration documentaire :** Inventaire des fichiers à créer ou réviser dans `docs/planning-artifacts/ux-designs/` avant le lancement du développement de l'Epic 8[cite: 1, 2].
-
-
-brief des écrans et un descriptif d'une opportunité pour améliorer ORCIA suite partage des screens shots d'un exemple de plateforme agentique
-
-
-# Brief Écran 1 : Accueil & Dashboard EXEMPLE
-
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Hub d'atterrissage (*Landing Page*) personnalisé combinant un point d'entrée conversationnel IA et un widget de suivi opérationnel de l'itération en cours[cite: 5].
-* **Utilisateur cible :** Opérateur ou responsable de projet connecté à un espace d'équipe spécifique (`Équipe Mon Compte`)[cite: 5].
+1. Dedicated Onboarding Journeys (*Bootstrapping Wizards & Zero Empty-State*)
+- Specify step-by-step guided journeys for 3 target profiles:
+  * **Journey "Tech Lead / Software Team" (SDLC Pack):** Git repository + Jira project connection, detection/creation of the `specs/` folder, severity calibration of review agents (*Blind Hunter*, *Edge Case Hunter*), and first ontological validation dry-run[cite: 1, 2].
+  * **Journey "Business Lead / Operations" (e.g., HR or Procurement Pack):** Selection of the business process template, connection of application accesses (HRIS/ERP), configuration of What-If impact thresholds, and assignment of arbitrator roles for Anchor Cards[cite: 1, 2].
+  * **Journey "Platform Administrator / IS Security" (Cross-Cutting Foundation):** Enterprise OIDC SSO federation, declaration of encryption keys and LLM endpoints, DBOS audit retention policies[cite: 1, 2].
+- **Cross-cutting technical requirements for journeys:**
+  * *Empty-State Management:* Option to inject a pre-populated "Demo Workspace" (with a sample spec, What-If simulation, and dummy Anchor Card) to avoid any blank screen on first login[cite: 1, 2].
+  * *Fail-Fast Validation:* Direct healthcheck button ("Test connection") at each wizard step triggering a deterministic step under DBOS before validation[cite: 1, 2].
+  * *Durable Persistence:* Saving wizard progress state in PostgreSQL (DBOS) to allow later resumption without losing input[cite: 1, 2].
 
 ---
 
-## 2. Décomposition de l'Interface
+Expected Output Format:
+1. **Information Architecture (Textual / ASCII Wireframe)** of the global shell (Header, Sidebar, Main Canvas), the login screen, and a sample wizard[cite: 1, 2].
+2. **Formal TanStack Router Route Tree** with associated permission guards (`beforeLoad`) and pack context management[cite: 1, 2].
+3. **Design System & Component Patterns:** Specification of the UI authorization pattern (e.g., `<PermissionGuard mode="read|write">` component), the secret management component, and the arbitration card (*Anchor Card*)[cite: 1, 2].
+4. **Documentation Migration Plan:** Inventory of files to create or revise in `docs/planning-artifacts/ux-designs/` before starting Epic 8 development[cite: 1, 2].
 
-### Navigation Latérale (Sidebar Gauche)
-* **Sélecteur de contexte :** Équipe active (`Équipe Mon Compte`) et profil utilisateur connecté[cite: 5].
-* **Action principale :** Bouton `Nouvelle discussion` pour réinitialiser le fil de prompt[cite: 5].
-* **Menu de navigation :**
-  * **Espace général :** `Accueil`, `Discussions`[cite: 5].
-  * **Administration :** Section dédiée `ADMINISTRATION` > `Administration`[cite: 5].
-  * **Espace opérationnel (`MON ESPACE`) :** `Mes notes`, `Documents`, `Workflows`, `Produits`, `Incidents`, `Aide`[cite: 5].
 
-### Zone Principale (Main Canvas)
-* **Barre d'invite conversationnelle (*Prompt Box*) :**
-  * Salutation contextuelle (*« Bon après-midi, Romain — Sur quoi avancez-vous ? »*)[cite: 5].
-  * Sélecteur de périmètre RAG (*« Toutes les sources »*) et déclencheur d'ajouts de pièces jointes (`+`)[cite: 5].
-* **Widget Opérationnel (*Sprint en cours*) :**
-  * Indicateur d'itération SAFe / Agile (`IRCO - PI12_IT2 - Il reste 1 jour`)[cite: 5].
-  * Métriques de suivi : progression globale (jauge circulaire à 0%), volume de tickets (`0/1 terminé`, `1 restant`) et vélocité[cite: 5].
-  * Appel à l'action IA proactif : bouton `Analyser ce sprint avec EXEMPLE ↗`[cite: 5].
-* **Accès Rapides (*Vos Espaces*) :**
-  * Cartes de redirection directe vers les `Documents` (base documentaire indexée) et les `Workflows` (automatisations)[cite: 5].
+screen briefs and a description of an opportunity to improve ORCIA following the sharing of screenshots from an example agentic platform
+
+
+# Screen Brief 1: EXEMPLE Home & Dashboard
+
+## 1. Screen Summary
+* **Primary role:** Personalized landing hub (*Landing Page*) combining a conversational AI entry point and an operational tracking widget for the current iteration[cite: 5].
+* **Target user:** Operator or project manager signed into a specific team space (`My Account Team`)[cite: 5].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Ancrage Contextuel du Sprint dès le Header
-* **Constat :** L'assistant est immédiatement couplé au sprint Jira/Agile actif de l'équipe[cite: 5].
-* **Opportunité ORCIA :** Dans le cadre du catalogue fédéré (Epic 1 / 1.3), lier automatiquement le *Workspace Switcher* à l'initiative, au PI ou au sprint en cours afin d'alimenter directement le graphe ontologique sans configuration manuelle par prompt[cite: 1, 5].
+### Side Navigation (Left Sidebar)
+* **Context switcher:** Active team (`My Account Team`) and signed-in user profile[cite: 5].
+* **Primary action:** `New conversation` button to reset the prompt thread[cite: 5].
+* **Navigation menu:**
+  * **General space:** `Home`, `Conversations`[cite: 5].
+  * **Administration:** Dedicated section `ADMINISTRATION` > `Administration`[cite: 5].
+  * **Operational space (`MY SPACE`):** `My notes`, `Documents`, `Workflows`, `Products`, `Incidents`, `Help`[cite: 5].
 
-### B. Bouton d'Analyse Contextuelle en 1-Clic
-* **Constat :** Présence d'un CTA dédié invitant l'agent à auditer le sprint[cite: 5].
-* **Opportunité ORCIA :** Ajouter un déclencheur rapide pour lancer les agents de challenge (*Blind Hunter*, *Edge Case Hunter*) ou une simulation What-If (Story 3.5) sur le périmètre du sprint ou de la release (ex. *« Auditer les risques du lot »*)[cite: 1, 2, 5].
+### Main Zone (Main Canvas)
+* **Conversational Prompt Bar (*Prompt Box*):**
+  * Contextual greeting (*"Good afternoon, Romain — What are you working on?"*)[cite: 5].
+  * RAG scope selector (*"All sources"*) and attachment trigger (`+`)[cite: 5].
+* **Operational Widget (*Current Sprint*):**
+  * SAFe / Agile iteration indicator (`IRCO - PI12_IT2 - 1 day remaining`)[cite: 5].
+  * Tracking metrics: overall progress (circular gauge at 0%), ticket volume (`0/1 completed`, `1 remaining`), and velocity[cite: 5].
+  * Proactive AI call to action: `Analyze this sprint with EXEMPLE ↗` button[cite: 5].
+* **Quick Access (*Your Spaces*):**
+  * Direct redirect cards to `Documents` (indexed document base) and `Workflows` (automations)[cite: 5].
 
-### C. Scoping Explicite des Sources & Permissions
-* **Constat :** Sélecteur déroulant intégré au prompt pour restreindre le corpus interrogé[cite: 5].
-* **Opportunité ORCIA :** Permettre le filtrage dynamique des sources de vérité (Spec-Kit Markdown, tickets Jira, arborescence Git, documents métiers) tout en appliquant les contrôles d'accès stricts du *Permission Broker*[cite: 1, 5].
+---
 
-### D. Tableau de Bord Hybride anti-« Écran Blanc »
-* **Constat :** L'accueil oriente l'utilisateur vers des actions concrètes et des métriques même en l'absence de prompt[cite: 5].
-* **Opportunité ORCIA :** Dès l'initialisation, présenter sous le champ d'invite les workflows durables en cours sous DBOS, l'état des connecteurs et les éventuelles cartes d'arbitrage en attente d'action humaine (*Anchor Cards*, Story 3.4)[cite: 2, 5].
-meme demande en format markdown avec l'image suivante
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Contextual Sprint Anchoring from the Header
+* **Observation:** The assistant is immediately coupled to the team's active Jira/Agile sprint[cite: 5].
+* **ORCIA Opportunity:** Within the federated catalog (Epic 1 / 1.3), automatically link the *Workspace Switcher* to the active initiative, PI, or sprint in order to directly feed the ontological graph without manual configuration per prompt[cite: 1, 5].
+
+### B. 1-Click Contextual Analysis Button
+* **Observation:** Presence of a dedicated CTA inviting the agent to audit the sprint[cite: 5].
+* **ORCIA Opportunity:** Add a quick trigger to launch adversarial review agents (*Blind Hunter*, *Edge Case Hunter*) or a What-If simulation (Story 3.5) on the sprint or release scope (e.g., *"Audit batch risks"*)[cite: 1, 2, 5].
+
+### C. Explicit Scoping of Sources & Permissions
+* **Observation:** Dropdown selector embedded in the prompt to restrict the queried corpus[cite: 5].
+* **ORCIA Opportunity:** Enable dynamic filtering of sources of truth (Spec-Kit Markdown, Jira tickets, Git tree, business documents) while enforcing strict access controls from the *Permission Broker*[cite: 1, 5].
+
+### D. Hybrid Anti-"Blank Screen" Dashboard
+* **Observation:** The home screen directs the user toward concrete actions and metrics even without a prompt[cite: 5].
+* **ORCIA Opportunity:** Upon initialization, display below the prompt box the durable workflows running under DBOS, connector status, and any arbitration cards awaiting human action (*Anchor Cards*, Story 3.4)[cite: 2, 5].
+same request in markdown format with the following image
 
 Markdown
-# Brief Écran 2 : Sidebar Repliée & Mode Compact EXEMPLE
+# Screen Brief 2: EXEMPLE Collapsed Sidebar & Compact Mode
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Déclinaison de l'interface en mode rétracté (*Collapsed Sidebar / Focus Mode*) visant à maximiser la surface utile du panneau principal tout en maintenant l'accès aux fonctionnalités clés via des repères iconographiques[cite: 6].
-* **Composant mis en évidence :** Infobulle et contrôle d'extension latérale (*« Déployer »*) au survol de la barre de navigation réduite[cite: 6].
-
----
-
-## 2. Décomposition de l'Interface
-
-### Sidebar Rétractée (Rail Iconographique Gauche)
-* **Logo / Identité :** Icône compacte de la marque EXEMPLE en en-tête[cite: 6].
-* **Contrôle d'expansion :** Bouton chevron interactif avec infobulle explicite `Déployer` permettant de restaurer la sidebar complète[cite: 6].
-* **Avatar & Compte :** Badge compact de l'équipe active (`MC`)[cite: 6].
-* **Actions et sections sous forme d'icônes :**
-  * Icône `Nouvelle discussion` (crayon/bloc-notes)[cite: 6].
-  * Icône `Accueil` surlignée par une bordure active jaune (état sélectionné)[cite: 6].
-  * Icônes des modules : `Discussions` (bulle), `Administration` (bouclier/sécurité), `Notes`, `Documents`, `Workflows` (embranchement/flux), `Produits` (colis/pack), `Incidents` (alerte), `Aide` (point d'interrogation)[cite: 6].
-
-### Zone Principale (Main Canvas)
-* Conserve la vue d'accueil (champ d'invite, sélecteur de sources, widget d'avancement du sprint) en gagnant un espace horizontal significatif pour la lisibilité des données[cite: 6].
+## 1. Screen Summary
+* **Primary role:** Interface variant in retracted mode (*Collapsed Sidebar / Focus Mode*) aimed at maximizing the usable area of the main panel while maintaining access to key features via iconographic landmarks[cite: 6].
+* **Highlighted component:** Tooltip and side expansion control (*"Expand"*) on hover over the collapsed navigation bar[cite: 6].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Implémentation d'un « Rail Mode » sous TanStack Router & Tailwind
-* **Constat :** La sidebar s'efface élégamment pour laisser la priorité au contenu de travail sans perdre l'orientation globale[cite: 6].
-* **Opportunité ORCIA :** Intégrer nativement un état `isCollapsed` persistant (stocké en `localStorage` ou dans l'état de session utilisateur) dans le layout global de la SPA[cite: 1, 2]. Pour ORCIA, ce mode est indispensable lors de la manipulation du graphe ontologique tripartite (Epic 2) ou de l'éditeur de workflows complexes afin d'éviter l'encombrement visuel[cite: 1, 2].
+### Collapsed Sidebar (Left Icon Rail)
+* **Logo / Identity:** Compact EXEMPLE brand icon in the header[cite: 6].
+* **Expansion control:** Interactive chevron button with explicit `Expand` tooltip allowing restoration of the full sidebar[cite: 6].
+* **Avatar & Account:** Compact badge of the active team (`MC`)[cite: 6].
+* **Icon-based actions and sections:**
+  * `New conversation` icon (pencil/notepad)[cite: 6].
+  * `Home` icon highlighted with an active yellow border (selected state)[cite: 6].
+  * Module icons: `Conversations` (speech bubble), `Administration` (shield/security), `Notes`, `Documents`, `Workflows` (branch/flow), `Products` (package/pack), `Incidents` (alert), `Help` (question mark)[cite: 6].
 
-### B. Affichage Contextuel des Rôles et des Badges de Pack
-* **Constat :** Le badge `MC` indique de manière minimale l'équipe courante[cite: 6].
-* **Opportunité ORCIA :** Dans le rail compact d'ORCIA, afficher l'icône du **Pack actif** (ex. logo badge *SDLC*, *RH*, *MCO*) avec une infobulle (Radix Tooltip) indiquant le pack courant, les permissions effectives de l'utilisateur (`read` ou `write`) et un raccourci de bascule rapide d'espace[cite: 1, 2].
+### Main Zone (Main Canvas)
+* Preserves the home view (prompt box, source selector, sprint progress widget) while gaining significant horizontal space for data readability[cite: 6].
 
-### C. Indicateurs Visuels d'Événements en Attente (*Anchor Cards*)
-* **Constat :** Les icônes restent statiques en dehors de l'indicateur d'onglet actif[cite: 6].
-* **Opportunité ORCIA :** Exploiter la sidebar réduite pour afficher des **pastilles de notification dynamiques (Badges d'alerte)** :
-  * Un badge sur l'icône Workflows/Arbitrage signalant le nombre d'*Anchor Cards* en attente de décision humaine (Story 3.4)[cite: 2].
-  * Un point d'état sur l'icône système reflétant la santé de la table Outbox et de la persistance DBOS[cite: 1, 2].
-image suivante
+---
+
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Implementing a "Rail Mode" in TanStack Router & Tailwind
+* **Observation:** The sidebar gracefully tucks away to give priority to the working content without losing global orientation[cite: 6].
+* **ORCIA Opportunity:** Natively integrate a persistent `isCollapsed` state (stored in `localStorage` or user session state) in the global SPA layout[cite: 1, 2]. For ORCIA, this mode is essential when manipulating the tripartite ontological graph (Epic 2) or the complex workflow editor to avoid visual clutter[cite: 1, 2].
+
+### B. Contextual Display of Roles and Pack Badges
+* **Observation:** The `MC` badge minimally indicates the current team[cite: 6].
+* **ORCIA Opportunity:** In ORCIA's compact rail, display the icon of the **active Pack** (e.g., *SDLC*, *HR*, *MCO* badge logo) with a tooltip (Radix Tooltip) showing the current pack, the user's effective permissions (`read` or `write`), and a quick workspace switch shortcut[cite: 1, 2].
+
+### C. Visual Indicators for Pending Events (*Anchor Cards*)
+* **Observation:** Icons remain static aside from the active tab indicator[cite: 6].
+* **ORCIA Opportunity:** Leverage the collapsed sidebar to display **dynamic notification badges (Alert Badges)**:
+  * A badge on the Workflows/Arbitration icon signaling the number of *Anchor Cards* awaiting human decision (Story 3.4)[cite: 2].
+  * A status dot on the system icon reflecting the health of the Outbox table and DBOS persistence[cite: 1, 2].
+next image
 
 Markdown
-# Brief Écran 3 : Gestion Documentaire & Traitement des Données Personnelles (Page 4 du PDF)
+# Screen Brief 3: Document Management & Personal Data Processing (PDF Page 4)
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Espace de téléversement et de gouvernance des documents partagés de l'équipe (`Documents Mon Compte`), intégrant un assistant méthodologique en volet latéral (*« Déposer un document, décider de ses données personnelles et vérifier qu'il répond »*)[cite: 7].
-* **Fonctionnalité clé mise en avant :** Traitement de la conformité RGPD/confidentialité dès l'ingestion (classification C0-C2 vs C3, détection automatique des données personnelles et choix de pseudonymisation avant indexation)[cite: 7].
-
----
-
-## 2. Décomposition de l'Interface
-
-### Navigation Latérale (Sidebar Gauche)
-* Reste déployée avec l'élément `Documents` actif sous la section `MON ESPACE`[cite: 7].
-
-### Zone Principale (Gestion Documentaire)
-* **En-tête contextuel :** Titre `Documents Mon Compte` avec sous-titre explicite (*« Tout ce qui alimente les réponses de EXEMPLE pour cette équipe »*)[cite: 7].
-* **Zone de dépôt (Dropzone) :** Bouton/zone pour téléverser divers formats (PDF, Word, PowerPoint, Excel, texte, image, max 50 Mo)[cite: 7].
-* **Compteurs de statut :**
-  * `FICHIERS INDEXÉS : 0`[cite: 7]
-  * `EN COURS : 0`[cite: 7]
-* **État vide explicatif :** Message rassurant (*« Aucun fichier pour le moment — ni déposé par vous, ni partagé avec vous... »*)[cite: 7].
-
-### Volet d'Assistance Latéral Droit (Guide Méthodologique en 5 Gestes)
-* Estimation du temps de lecture/tâche (*« Environ 8 min »*)[cite: 7, 8].
-* **Geste 1 — Déposer en choisissant classification et portée :** Niveaux de sécurité imposés (C0 à C2 acceptés, C3 refusé), portée privée (*Mes fichiers*) vs partagée (*Équipe*)[cite: 7].
-* **Geste 2 — Décider des données personnelles détectées :** Pipeline de détection automatique des PII (noms, e-mails, téléphones, n° de sécurité sociale, secrets)[cite: 7]. Proposition d'arbitrage explicite : *Pseudonymiser* (remplacement par jetons), *Indexer tel quel* ou *Annuler*[cite: 7].
-* **Geste 3 — Suivre le statut jusqu'à « Indexé »**[cite: 7].
+## 1. Screen Summary
+* **Primary role:** Upload and governance space for shared team documents (`My Account Documents`), integrating a methodological assistant in a side panel (*"Upload a document, decide on its personal data, and verify that it answers"*)[cite: 7].
+* **Highlighted key feature:** GDPR/confidentiality compliance processing at ingestion (C0-C2 vs C3 classification, automatic personal data detection, and pseudonymization choice prior to indexing)[cite: 7].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Intégration Native d'une Gate de Confidentialité / RGPD (Story 3.5 & Core)
-* **Constat :** EXEMPLE met l'ingestion en attente d'une décision humaine si des données sensibles ou des secrets sont détectés[cite: 7].
-* **Opportunité ORCIA :** Rendre ce mécanisme complètement agnostique au sein d'ORCIA Core via le pipeline de **Gates déterministes** (Story 3.5)[cite: 2]. Lors de l'ingestion d'une source (Confluence, documents ou artefacts de spec), une règle de conformité PII/Secrets suspend l'indexation et génère une **Anchor Card** d'arbitrage (Story 3.4) pour valider la pseudonymisation ou le rejet avant persistance dans PostgreSQL/DBOS[cite: 1, 2, 7].
+### Side Navigation (Left Sidebar)
+* Remains expanded with the `Documents` item active under the `MY SPACE` section[cite: 7].
 
-### B. Gouvernance par Portée et Niveau de Classification (C0 à C3)
-* **Constat :** Les fichiers C3+ sont rejetés et la portée distingue strictement le privé de l'équipe[cite: 7].
-* **Opportunité ORCIA :** Aligner le **Permission Broker** (Story 1.4) et le catalogue multi-sources (Story 1.3) pour associer des labels de classification formels aux nœuds de l'ontologie (Epic 2)[cite: 1, 2]. Un agent probabiliste exécuté par un Service Principal ne doit pouvoir requêter que les entités dont le niveau de classification correspond à son scope explicite[cite: 1, 2].
+### Main Zone (Document Management)
+* **Contextual header:** Title `My Account Documents` with explicit subtitle (*"Everything that powers EXEMPLE's answers for this team"*)[cite: 7].
+* **Dropzone:** Button/area to upload various formats (PDF, Word, PowerPoint, Excel, text, image, max 50 MB)[cite: 7].
+* **Status counters:**
+  * `INDEXED FILES: 0`[cite: 7]
+  * `IN PROGRESS: 0`[cite: 7]
+* **Explanatory empty state:** Reassuring message (*"No files yet — neither uploaded by you nor shared with you..."*)[cite: 7].
 
-### C. Panneaux d'Aide Didactiques Intégrés (*Drawer / Sheet*)
-* **Constat :** La présence d'un volet latéral détaillant la méthode pas-à-pas dédramatise les contraintes de sécurité pour l'utilisateur[cite: 7].
-* **Opportunité ORCIA :** Intégrer dans les composants Radix/Tailwind de la SPA un composant de volet latéral contextuel (`<GuidanceDrawer />`)[cite: 1, 2] pour accompagner les utilisateurs dans le paramétrage des règles What-If, la rédaction de gabarits Spec-Kit ou le branchement de nouveaux connecteurs tiers[cite: 1, 2].
-image suivante
+### Right Side Assistance Panel (5-Step Methodological Guide)
+* Estimated reading/task time (*"About 8 min"*)[cite: 7, 8].
+* **Step 1 — Upload by choosing classification and scope:** Enforced security levels (C0 to C2 accepted, C3 rejected), private scope (*My files*) vs shared (*Team*)[cite: 7].
+* **Step 2 — Decide on detected personal data:** Automatic PII detection pipeline (names, emails, phone numbers, social security numbers, secrets)[cite: 7]. Explicit arbitration options: *Pseudonymize* (token replacement), *Index as is*, or *Cancel*[cite: 7].
+* **Step 3 — Track status until "Indexed"**[cite: 7].
+
+---
+
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Native Integration of a Privacy / GDPR Gate (Story 3.5 & Core)
+* **Observation:** EXEMPLE pauses ingestion pending a human decision if sensitive data or secrets are detected[cite: 7].
+* **ORCIA Opportunity:** Make this mechanism completely agnostic within ORCIA Core via the **deterministic Gates** pipeline (Story 3.5)[cite: 2]. When ingesting a source (Confluence, documents, or spec artifacts), a PII/Secrets compliance rule suspends indexing and generates an arbitration **Anchor Card** (Story 3.4) to validate pseudonymization or rejection prior to persistence in PostgreSQL/DBOS[cite: 1, 2, 7].
+
+### B. Governance by Scope and Classification Level (C0 to C3)
+* **Observation:** C3+ files are rejected and scope strictly distinguishes private from team[cite: 7].
+* **ORCIA Opportunity:** Align the **Permission Broker** (Story 1.4) and multi-source catalog (Story 1.3) to associate formal classification labels with ontology nodes (Epic 2)[cite: 1, 2]. A probabilistic agent executed by a Service Principal must only be able to query entities whose classification level matches its explicit scope[cite: 1, 2].
+
+### C. Embedded Didactic Help Panels (*Drawer / Sheet*)
+* **Observation:** The presence of a side panel detailing the step-by-step method demystifies security constraints for the user[cite: 7].
+* **ORCIA Opportunity:** Integrate into the SPA's Radix/Tailwind components a contextual side panel component (`<GuidanceDrawer />`)[cite: 1, 2] to guide users when configuring What-If rules, authoring Spec-Kit templates, or connecting new third-party connectors[cite: 1, 2].
+next image
 
 Markdown
-# Brief Écran 4 : Suite du Volet d'Aide & Vérification par Preuve (Page 5 du PDF)
+# Screen Brief 4: Help Panel Continuation & Proof-Based Verification (PDF Page 5)
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Suite du volet d'assistance méthodologique pour la gestion documentaire, centré sur la validation fonctionnelle d'un dépôt (*« Vérifier qu'il répond »*), complété par une étude de cas concrète (*« Un exemple réel »*) et une alerte sur les pièges fréquents (*« Ce qui coince souvent »*)[cite: 8].
-* **Principe clé mis en avant :** La prise en compte d'un document ne se décrète pas sur un simple statut technique : elle se prouve par une question de contrôle dans le chat (obligation de citation explicite de la source)[cite: 8].
-
----
-
-## 2. Décomposition de l'Interface
-
-### Volet Latéral (Focus sur l'Aide Pratique)
-* **Geste 5 — Vérifier qu'il répond :**
-  * Consigne méthodologique : poser dans le chat une question dont la réponse ne peut provenir que du document déposé[cite: 8].
-  * Critère de réussite : le document doit être formellement cité dans la réponse de l'IA pour considérer l'ingestion comme opérationnelle[cite: 8].
-  * Extension multimodale : mention de la description et de l'indexation des captures d'écran de pages Confluence lorsque le budget de l'équipe le permet[cite: 8].
-* **Encadré « Un exemple réel » (*La note de cadrage qui manquait*) :**
-  * Cas concret : téléversement de `cadrage-adresse-v3.2.pdf` (classification C2, portée Équipe)[cite: 8].
-  * Détection de données personnelles : détection de deux adresses e-mail, choix de l'action `Pseudonymiser`[cite: 8].
-  * Validation par l'usage : question posée dans le chat deux minutes plus tard, réponse confirmée avec citation de la source[cite: 8].
-* **Section « Ce qui coince souvent » :**
-  * Avertissement pragmatique sur les PDF scannés dépourvus de couche texte (problème récurrent d'ingestion RAG / OCR)[cite: 8].
+## 1. Screen Summary
+* **Primary role:** Continuation of the methodological assistance panel for document management, focused on functional validation of an upload (*"Verify that it answers"*), complemented by a concrete case study (*"A real example"*) and a warning on common pitfalls (*"What often gets stuck"*)[cite: 8].
+* **Highlighted key principle:** Acceptance of a document is not declared based on a mere technical status: it is proven by a control question in the chat (mandatory explicit source citation)[cite: 8].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Intégration du Test de Réciprocité dans les Parcours d'Initialisation (Story 1.5)
-* **Constat :** L'interface encourage l'utilisateur à vérifier immédiatement que la source est exploitable via une question ciblée[cite: 8].
-* **Opportunité ORCIA :** Dans le cadre des assistants d'initialisation (*bootstrapping wizards*), intégrer une étape de **test à blanc automatique (*Healthcheck RAG*)**[cite: 2]. Dès qu'une source (Confluence, Spec-Kit Markdown, tickets Jira) est indexée, le moteur exécute une micro-requête de validation déterministe sous DBOS confirmant que le graphe ontologique L1-L4 restitue bien les nœuds attendus avec leurs citations[cite: 1, 2].
+### Side Panel (Focus on Practical Help)
+* **Step 5 — Verify that it answers:**
+  * Methodological instruction: ask a question in the chat whose answer can only come from the uploaded document[cite: 8].
+  * Success criterion: the document must be formally cited in the AI's response to consider ingestion operational[cite: 8].
+  * Multimodal extension: mention of describing and indexing Confluence page screenshots when the team's budget permits[cite: 8].
+* **"A real example" Box (*The missing scoping note*):**
+  * Concrete case: upload of `cadrage-adresse-v3.2.pdf` (C2 classification, Team scope)[cite: 8].
+  * Personal data detection: detection of two email addresses, choice of the `Pseudonymize` action[cite: 8].
+  * Usage validation: question asked in the chat two minutes later, confirmed answer with source citation[cite: 8].
+* **"What often gets stuck" Section:**
+  * Pragmatic warning on scanned PDFs lacking a text layer (recurring RAG / OCR ingestion issue)[cite: 8].
 
-### B. Traçabilité Stricte & Non-Répudiation des Citations
-* **Constat :** Une réponse n'est réputée valide que si la source est formellement référencée[cite: 8].
-* **Opportunité ORCIA :** Aligner cette exigence sur les **Anchor Cards** (Story 3.4) et l'audit trail append-only[cite: 1, 2] : lorsqu'un agent de revue (*Blind Hunter* ou *Edge Case Hunter*) émet une alerte critique, il doit obligatoirement ancrer sa justification sur un identifiant de spec, une ligne de code ou un ticket Jira précis, éliminant tout commentaire spéculatif sans source[cite: 1, 2].
+---
 
-### C. Gestion Proactive des Échecs d'Ingestion (OCR & Parsing)
-* **Constat :** Les fichiers scannés sans texte génèrent des blocages fréquents[cite: 8].
-* **Opportunité ORCIA :** Intégrer un linter d'ingestion immédiat côté backend. Si un artefact déposé contient zéro métadonnée exploitable ou souffre d'un format corrompu, la plateforme remonte une erreur bloquante explicite (*Fail-Fast*) avec recommandation corrective, sans encombrer la file d'attente d'indexation différentielle[cite: 1, 2].
-image suivante
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Integrating the Reciprocity Test into Onboarding Journeys (Story 1.5)
+* **Observation:** The interface encourages the user to immediately verify that the source is usable via a targeted question[cite: 8].
+* **ORCIA Opportunity:** Within the onboarding assistants (*bootstrapping wizards*), integrate an **automatic dry-run step (*RAG Healthcheck*)**[cite: 2]. As soon as a source (Confluence, Spec-Kit Markdown, Jira tickets) is indexed, the engine executes a deterministic validation micro-query under DBOS confirming that the L1-L4 ontological graph returns the expected nodes with their citations[cite: 1, 2].
+
+### B. Strict Traceability & Non-Repudiation of Citations
+* **Observation:** An answer is only considered valid if the source is formally referenced[cite: 8].
+* **ORCIA Opportunity:** Align this requirement with **Anchor Cards** (Story 3.4) and the append-only audit trail[cite: 1, 2]: when a review agent (*Blind Hunter* or *Edge Case Hunter*) raises a critical alert, it must anchor its justification on a specific spec ID, code line, or Jira ticket, eliminating any speculative comment without a source[cite: 1, 2].
+
+### C. Proactive Management of Ingestion Failures (OCR & Parsing)
+* **Observation:** Scanned files without text cause frequent blockages[cite: 8].
+* **ORCIA Opportunity:** Integrate an immediate ingestion linter on the backend. If an uploaded artifact contains zero usable metadata or suffers from a corrupted format, the platform surfaces an explicit blocking error (*Fail-Fast*) with a corrective recommendation, without clogging the differential indexing queue[cite: 1, 2].
+next image
 
 Markdown
-# Brief Écran 5 : Hub de Gestion des Workflows - État Brouillon (Page 6 du PDF)
+# Screen Brief 5: Workflow Management Hub - Draft State (PDF Page 6)
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Console centrale de gestion, de publication et de suivi des chaînes d'automatisation de l'équipe (`Workflows Mon Compte`)[cite: 9].
-* **Contexte & État affiché :** Présentation d'un catalogue comportant 1 workflow en cours de conception (état brouillon) sans aucun workflow encore publié ou exécuté en production[cite: 9].
-
----
-
-## 2. Décomposition de l'Interface
-
-### En-tête de Section & Compteurs de Métriques
-* **Titre & Rôle :** `Workflows Mon Compte` — *« Gérez, publiez et suivez les workflows de l'équipe »*[cite: 9].
-* **Actions globales d'en-tête :** Bouton `Exécutions` (historique des runs) et bouton primaire `+ Nouveau workflow`[cite: 9].
-* **Cartouches d'indicateurs de volumétrie :**
-  * `WORKFLOWS : 1` (total enregistré)[cite: 9].
-  * `PUBLIÉS : 0`[cite: 9].
-  * `BROUILLONS : 1`[cite: 9].
-  * `EXÉCUTIONS ACTIVES : 0` (runs en direct)[cite: 9].
-
-### Filtres d'Onglets & Moteur de Recherche
-* **Segmentation par état :** Onglets `Publiés (0)`, `Brouillons (1)` (sélectionné par défaut), `Corbeille (0)`[cite: 9].
-* **Champ de filtre textuel :** Barre de recherche rapide *« Rechercher un workflow... »*[cite: 9].
-
-### Zone Principale (Contenu & Message Didactique)
-* **Bandeau didactique d'état vide (*Guidance Banner*) :**
-  * Explication de la règle métier : *« Aucun workflow publié. Un workflow enchaîne ce que vous refaites chaque semaine ; il reste en brouillon tant qu'il n'est pas publié, et c'est la publication qui le rend invocable depuis le chat. »*[cite: 9]
-* **Bannière d'alerte OCR supérieure (reliquat de la page précédente) :**
-  * Rappel de validation : rejet des pages blanches ou images sans texte (`0 caractère extrait`)[cite: 9].
+## 1. Screen Summary
+* **Primary role:** Central console for managing, publishing, and monitoring the team's automation chains (`My Account Workflows`)[cite: 9].
+* **Context & Displayed state:** Presentation of a catalog containing 1 workflow under design (draft state) with no workflow yet published or executed in production[cite: 9].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Cycle de Vie Formel des Workflows-as-Code (Story 3.1 & Core)
-* **Constat :** EXEMPLE formalise une frontière nette entre la conception (brouillon éditable) et la mise à disposition (publié / invocable)[cite: 9].
-* **Opportunité ORCIA :** Dans le registre des workflows d'ORCIA, matérialiser ce cycle de vie avec versioning sémantique immuable (`Draft` $\rightarrow$ `Validated (What-If)` $\rightarrow$ `Published vX.Y.Z`)[cite: 1, 2]. Un workflow ne devient exécutable par le moteur DBOS en environnement nominal que s'il a passé avec succès une validation syntaxique et ontologique complète (Story 3.5)[cite: 1, 2].
+### Section Header & Metric Counters
+* **Title & Role:** `My Account Workflows` — *"Manage, publish, and track the team's workflows"*[cite: 9].
+* **Global header actions:** `Executions` button (run history) and primary `+ New workflow` button[cite: 9].
+* **Volume indicator badges:**
+  * `WORKFLOWS: 1` (total registered)[cite: 9].
+  * `PUBLISHED: 0`[cite: 9].
+  * `DRAFTS: 1`[cite: 9].
+  * `ACTIVE EXECUTIONS: 0` (live runs)[cite: 9].
 
-### B. Métriques Opérationnelles & Supervision DBOS en Direct
-* **Constat :** Les compteurs mettent immédiatement en avant les exécutions actives (`0`)[cite: 9].
-* **Opportunité ORCIA :** Transposer ces indicateurs au moteur durable DBOS :
-  * `Workflows enregistrés` (définitions YAML actives)[cite: 1, 2].
-  * `Workflows en cours d'exécution` (instances DBOS non terminées)[cite: 1, 2].
-  * `Workflows suspendus en attente d'arbitrage` (*Anchor Cards* actives, Story 3.4)[cite: 2].
-  * Ce compteur de suspensions humaines offre un accès direct aux points de blocage pour les managers et tech leads[cite: 1, 2].
+### Tab Filters & Search Engine
+* **Status segmentation:** Tabs `Published (0)`, `Drafts (1)` (selected by default), `Trash (0)`[cite: 9].
+* **Text filter field:** Quick search bar *"Search for a workflow..."*[cite: 9].
 
-### C. Guidance Contextuelle sur les Règles de Publication
-* **Constat :** Le texte sous les onglets clarifie la conséquence concrète d'une publication (rendre le workflow invocable dans le chat)[cite: 9].
-* **Opportunité ORCIA :** Insérer des bannières pédagogiques similaires dans la SPA TanStack Router pour expliquer comment les workflows sont exposés : soit en déclenchement interactif (via la commande de prompt ou le panneau de commandes), soit via des webhooks/Service Principals (Story 1.4), soit via des événements Outbox (Story 3.2c)[cite: 1, 2].
-image suivante
+### Main Zone (Content & Didactic Message)
+* **Empty-state didactic banner (*Guidance Banner*):**
+  * Explanation of the business rule: *"No published workflow. A workflow chains what you repeat every week; it stays in draft until published, and publishing is what makes it invocable from chat."*[cite: 9]
+* **Top OCR alert banner (carryover from previous page):**
+  * Validation reminder: rejection of blank pages or images without text (`0 characters extracted`)[cite: 9].
+
+---
+
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Formal Lifecycle of Workflows-as-Code (Story 3.1 & Core)
+* **Observation:** EXEMPLE formalizes a clear boundary between design (editable draft) and availability (published / invocable)[cite: 9].
+* **ORCIA Opportunity:** In ORCIA's workflow registry, materialize this lifecycle with immutable semantic versioning (`Draft` $\rightarrow$ `Validated (What-If)` $\rightarrow$ `Published vX.Y.Z`)[cite: 1, 2]. A workflow becomes executable by the DBOS engine in a nominal environment only if it has successfully passed full syntactic and ontological validation (Story 3.5)[cite: 1, 2].
+
+### B. Operational Metrics & Live DBOS Monitoring
+* **Observation:** The counters immediately highlight active executions (`0`)[cite: 9].
+* **ORCIA Opportunity:** Transpose these indicators to the DBOS durable engine:
+  * `Registered workflows` (active YAML definitions)[cite: 1, 2].
+  * `Running workflows` (unfinished DBOS instances)[cite: 1, 2].
+  * `Suspended workflows awaiting arbitration` (active *Anchor Cards*, Story 3.4)[cite: 2].
+  * This human-suspension counter provides direct access to bottlenecks for managers and tech leads[cite: 1, 2].
+
+### C. Contextual Guidance on Publication Rules
+* **Observation:** The text under the tabs clarifies the concrete consequence of publishing (making the workflow invocable in chat)[cite: 9].
+* **ORCIA Opportunity:** Insert similar educational banners in the TanStack Router SPA to explain how workflows are exposed: either via interactive triggering (via the prompt command or command palette), via webhooks/Service Principals (Story 1.4), or via Outbox events (Story 3.2c)[cite: 1, 2].
+next image
 
 Markdown
-# Brief Écran 6 : Vue Carte d'un Workflow en Brouillon (Page 7 du PDF)
+# Screen Brief 6: Card View of a Draft Workflow (PDF Page 7)
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Présentation sous forme de carte (*Workflow Card*) d'un workflow en cours d'élaboration au sein de l'onglet `Brouillons (1)`[cite: 10].
-* **Composant mis en valeur :** Synthèse visuelle compacte de la chaîne de traitement (date, version, composition en étapes, mini-graphe) et actions de cycle de vie directes (`Publier`, `Modifier`)[cite: 10].
-
----
-
-## 2. Décomposition de l'Interface
-
-### Carte de Workflow Brouillon
-* **Identité & Versioning :**
-  * Indicateur d'état visuel : puce verte suivie du libellé `Brouillon du 15/10/2026 12:19` et de la mention de version `v1`[cite: 10].
-  * Badge d'état à droite : `Brouillon`[cite: 10].
-* **Aperçu Visuel du Graphe (*Mini-Map / Graph Preview*) :**
-  * Miniature centrale stylisée matérialisant les nœuds et connexions du workflow (icônes des différents types d'étapes interconnectées)[cite: 10].
-* **Métadonnées d'exécution :**
-  * Compteur d'étapes : `7 étapes` avec pictogramme d'embranchement/flux[cite: 10].
-  * Historique d'usage : mention explicite `Jamais exécuté`[cite: 10].
-* **Actions Opérationnelles :**
-  * Bouton d'action primaire : `Publier` (pour basculer le brouillon en production invocable)[cite: 10].
-  * Bouton d'édition : `Modifier` (accès direct au canvas d'édition de graphe)[cite: 10].
-  * Menu contextuel : bouton d'options secondaires `...` (dupliquer, exporter, supprimer vers la corbeille)[cite: 10].
+## 1. Screen Summary
+* **Primary role:** Card-based presentation (*Workflow Card*) of a workflow currently under development within the `Drafts (1)` tab[cite: 10].
+* **Highlighted component:** Compact visual summary of the processing chain (date, version, step composition, mini-graph) and direct lifecycle actions (`Publish`, `Edit`)[cite: 10].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Rendu Visuel des Pipeline Gates sur la Carte de Workflow
-* **Constat :** EXEMPLE affiche le nombre d'étapes (`7 étapes`) et une miniature du graphe[cite: 10].
-* **Opportunité ORCIA :** Enrichir cette carte avec la décomposition des types d'étapes propres à ORCIA (Story 3.2f) :
-  * Décompte explicite : *X steps déterministes*, *Y steps agents LLM*, *Z gates de validation* (Story 3.5)[cite: 2].
-  * Affichage d'un badge indiquant la posture de contrôle : par exemple `Gates : Mode Strict (Blind Hunter actif)` ou `Mode Permissif`[cite: 1, 2].
+### Draft Workflow Card
+* **Identity & Versioning:**
+  * Visual status indicator: green dot followed by the label `Draft of 15/10/2026 12:19` and version tag `v1`[cite: 10].
+  * Status badge on the right: `Draft`[cite: 10].
+* **Visual Graph Preview (*Mini-Map / Graph Preview*):**
+  * Stylized central thumbnail depicting the workflow's nodes and connections (icons of the different interconnected step types)[cite: 10].
+* **Execution Metadata:**
+  * Step counter: `7 steps` with branch/flow icon[cite: 10].
+  * Usage history: explicit label `Never executed`[cite: 10].
+* **Operational Actions:**
+  * Primary action button: `Publish` (to promote the draft into an invocable production workflow)[cite: 10].
+  * Edit button: `Edit` (direct access to the graph editing canvas)[cite: 10].
+  * Context menu: secondary options button `...` (duplicate, export, move to trash)[cite: 10].
 
-### B. Action de « Simulation à Blanc » (*Dry-Run What-If*) avant Publication
-* **Constat :** L'interface propose directement de `Publier` sans étape formelle de validation préalable[cite: 10].
-* **Opportunité ORCIA :** Introduire un bouton intermédiaire **« Tester l'impact (What-If) »** (Story 3.5)[cite: 2]. Avant d'autoriser la publication d'un workflow sous DBOS, l'utilisateur peut déclencher une simulation dans le bac à sable éphémère pour vérifier qu'aucune dépendance d'API n'est brisée, que les schémas d'I/O sont valides et qu'aucun dépassement de quota de tokens n'est prévisible[cite: 1, 2].
+---
 
-### C. Séparation des Droits sur la Carte (Lecture vs Modification)
-* **Constat :** Les boutons `Publier` et `Modifier` sont visibles par défaut[cite: 10].
-* **Opportunité ORCIA :** Conditionner l'affichage via le pattern de sécurité de l'Epic 8 :
-  * Un utilisateur disposant du rôle `workflows:read` (auditeur/observateur) visualise la carte, le mini-graphe et les métadonnées, mais les boutons `Publier` et `Modifier` sont masqués ou remplacés par un bouton `Consulter le graphe (Lecture seule)`[cite: 1, 2].
-  * Seul le rôle `workflows:write` ou `workflows:admin` accède aux actions d'édition et de publication[cite: 1, 2].
-image suivante
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Visual Rendering of Pipeline Gates on the Workflow Card
+* **Observation:** EXEMPLE displays the step count (`7 steps`) and a graph thumbnail[cite: 10].
+* **ORCIA Opportunity:** Enrich this card with the breakdown of step types specific to ORCIA (Story 3.2f):
+  * Explicit count: *X deterministic steps*, *Y LLM agent steps*, *Z validation gates* (Story 3.5)[cite: 2].
+  * Display of a badge indicating the control posture: for example `Gates: Strict Mode (Blind Hunter active)` or `Permissive Mode`[cite: 1, 2].
+
+### B. "Dry-Run What-If Simulation" Action Prior to Publication
+* **Observation:** The interface directly offers `Publish` without a formal prior validation step[cite: 10].
+* **ORCIA Opportunity:** Introduce an intermediate **"Test Impact (What-If)"** button (Story 3.5)[cite: 2]. Before allowing a workflow to be published under DBOS, the user can trigger a simulation in the ephemeral sandbox to verify that no API dependencies are broken, I/O schemas are valid, and no token quota overrun is foreseeable[cite: 1, 2].
+
+### C. Rights Separation on the Card (Read vs Write)
+* **Observation:** The `Publish` and `Edit` buttons are visible by default[cite: 10].
+* **ORCIA Opportunity:** Condition display via the Epic 8 security pattern:
+  * A user with the `workflows:read` role (auditor/observer) views the card, mini-graph, and metadata, but the `Publish` and `Edit` buttons are hidden or replaced by a `View graph (Read-only)` button[cite: 1, 2].
+  * Only the `workflows:write` or `workflows:admin` role accesses editing and publishing actions[cite: 1, 2].
+next image
 
 Markdown
-# Brief Écran 7 : Studio d'Édition de Workflow Visuel (Page 8 du PDF)
+# Screen Brief 7: Visual Workflow Editor Studio (PDF Page 8)
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Éditeur graphique de graphe de workflow (*Workflow Canvas / Studio*), permettant de composer visuellement une séquence d'étapes d'ingénierie logicielle et de gouvernance[cite: 11].
-* **Composants clés :** Panneau de bibliothèque d'outils et d'étapes à gauche, zone de modélisation centrale avec nœuds configurables, et barre d'actions de gouvernance supérieure (`Bibliothèque`, `Pré-prompt`, `Contrat`, `Déclencheurs`, `Tester`, `Publier`)[cite: 11].
-
----
-
-## 2. Décomposition de l'Interface
-
-### Barre Supérieure d'Édition & Gouvernance
-* **Fil d'Ariane & Titre :** Retour vers `← Workflows` avec libellé éditable du draft (`Brouillon du 15/10/2026 12:19`)[cite: 11].
-* **Outils transverses du workflow :**
-  * `Bibliothèque (1)` : accès aux modèles et sous-graphes réutilisables[cite: 11].
-  * `Pré-prompt` : injection d'un prompt système global appliqué à toutes les étapes IA du workflow[cite: 11, 18].
-  * `Contrat` : définition formelle des schémas d'entrée/sortie et du livrable attendu[cite: 11, 19].
-  * `Déclencheurs` : configuration des planifications et webhooks d'amorçage[cite: 11, 21].
-  * Actions d'exécution : bouton secondaire `▷ Tester` et bouton primaire `Publier`[cite: 11].
-
-### Palette Latérale Gauche (Outils & Briques Élémentaires)
-* **Barre de recherche :** `Rechercher un outil...`[cite: 11].
-* **Catégorie « ÉTAPES » (Objets Métier / Artefacts SDLC) :**
-  * Badges d'artefacts déplaçables : `EPIC`, `Fonctionnalité`, `User story`, `Tech story`, `Analyse`, `Résumé`, `Décision`[cite: 11].
-* **Catégorie « OPÉRATIONS » (Connecteurs & Actions Déterministes) :**
-  * Actions Jira : `Jira - recherche`, `Jira - hiérarchie`[cite: 11].
-  * Actions Confluence : `Confluence - lire une page`[cite: 11].
-  * Actions GitLab : `GitLab - arborescence`, `GitLab - lire un fichier`[cite: 11].
-  * Utilitaires de données : `Filtrer`, `Trier`[cite: 11].
-
-### Canvas Central (Nœuds du Graphe)
-* **Nœud « FEATURE / Fonctionnalité » :**
-  * En-tête : badge de type `FEATURE`, champ de titre `Fonctionnalité`, icône corbeille (suppression)[cite: 11].
-  * Sélecteur de modèle LLM : `Par défaut (équipe)`[cite: 11].
-  * Sélecteur d'effort cognitif : `Effort par défaut`[cite: 11, 13].
-  * Bouton d'accès aux réglages avancés : `Paramètres`[cite: 11].
-* **Nœud « EPIC / EPIC » :**
-  * Structure identique avec configuration dédiée pour la génération ou l'analyse d'une Epic[cite: 11].
-* **Contrôles de Canvas (en bas à droite) :** Zoom (`100%`), boutons `+ / -`, centrage et affichage plein écran[cite: 11].
+## 1. Screen Summary
+* **Primary role:** Graphical workflow graph editor (*Workflow Canvas / Studio*), allowing visual composition of a sequence of software engineering and governance steps[cite: 11].
+* **Key components:** Tool and step library panel on the left, central modeling area with configurable nodes, and top governance action bar (`Library`, `Pre-prompt`, `Contract`, `Triggers`, `Test`, `Publish`)[cite: 11].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Représentation Graphique Bimodale : Déterministe vs Probabiliste (Story 3.2f)
-* **Constat :** EXEMPLE mélange visuellement les artefacts conceptuels (`EPIC`, `User story`) et les opérations concrètes de connecteurs (`GitLab`, `Jira`) dans des styles de nœuds très proches[cite: 11].
-* **Opportunité ORCIA :** Dans le canvas TanStack Router / React Flow d'ORCIA, formaliser une distinction visuelle stricte entre :
-  * Les **Steps Déterministes** (`Program Executor` : icône d'outils, couleur solide, coût token nul)[cite: 2].
-  * Les **Steps Probabilistes** (`Agent Executor` : badge de modèle LLM, jauge d'effort/budget tokens)[cite: 2].
-  * Cette séparation clarifie immédiatement le coût et le déterminisme de la chaîne d'exécution[cite: 2].
+### Top Editing & Governance Bar
+* **Breadcrumb & Title:** Back to `← Workflows` with editable draft label (`Draft of 15/10/2026 12:19`)[cite: 11].
+* **Cross-cutting workflow tools:**
+  * `Library (1)`: access to reusable templates and sub-graphs[cite: 11].
+  * `Pre-prompt`: injection of a global system prompt applied to all AI steps in the workflow[cite: 11, 18].
+  * `Contract`: formal definition of input/output schemas and expected deliverable[cite: 11, 19].
+  * `Triggers`: configuration of schedules and startup webhooks[cite: 11, 21].
+  * Execution actions: secondary `▷ Test` button and primary `Publish` button[cite: 11].
 
-### B. Intégration Visuelle des Gates Inter-Steps (Story 3.5)
-* **Constat :** Les liens entre nœuds sont de simples flux séquentiels sans point de contrôle explicite visible[cite: 11].
-* **Opportunité ORCIA :** Insérer sur chaque connecteur entre deux nœuds une **icône de Gate (porte de contrôle)** cliquable[cite: 2] :
-  * Permet d'ajouter une ou plusieurs règles d'évaluation d'impact (validation de schéma OpenAPI, invariants ontologiques, ou agent contradictoire comme *Blind Hunter*)[cite: 1, 2].
-  * Matérialiser l'embranchement conditionnel vers l'**Anchor Card** humaine (Story 3.4) directement sur le canvas si le risque dépasse le seuil défini[cite: 2].
+### Left Side Palette (Tools & Building Blocks)
+* **Search bar:** `Search for a tool...`[cite: 11].
+* **"STEPS" Category (Business Objects / SDLC Artifacts):**
+  * Draggable artifact badges: `EPIC`, `Feature`, `User story`, `Tech story`, `Analysis`, `Summary`, `Decision`[cite: 11].
+* **"OPERATIONS" Category (Connectors & Deterministic Actions):**
+  * Jira actions: `Jira - search`, `Jira - hierarchy`[cite: 11].
+  * Confluence actions: `Confluence - read a page`[cite: 11].
+  * GitLab actions: `GitLab - tree`, `GitLab - read a file`[cite: 11].
+  * Data utilities: `Filter`, `Sort`[cite: 11].
 
-### C. Synchronisation Bidirectionnelle « Canvas Graph ↔ YAML Spec-Kit » (Story 3.1)
-* **Constat :** L'éditeur fonctionne uniquement en mode boîte noire visuelle[cite: 11].
-* **Opportunité ORCIA :** Implémenter un mode bi-directionnel *« Split View (Graphique / Code YAML) »* fidèle à la philosophie *Documentation as Code* :
-  * Toute manipulation sur le canvas met à jour le fichier YAML `Workflow-as-Code` conforme au schéma Pydantic d'ORCIA[cite: 1, 2].
-  * Réciproquement, toute modification du YAML dans l'éditeur de texte recharge dynamiquement le graphe visuel[cite: 2].
+### Central Canvas (Graph Nodes)
+* **"FEATURE / Feature" Node:**
+  * Header: `FEATURE` type badge, `Feature` title field, trash icon (delete)[cite: 11].
+  * LLM model selector: `Default (team)`[cite: 11].
+  * Cognitive effort selector: `Default effort`[cite: 11, 13].
+  * Advanced settings button: `Settings`[cite: 11].
+* **"EPIC / EPIC" Node:**
+  * Identical structure with dedicated configuration for generating or analyzing an Epic[cite: 11].
+* **Canvas Controls (bottom right):** Zoom (`100%`), `+ / -` buttons, center view, and fullscreen display[cite: 11].
 
-### D. Contrôle d'Accès d'Édition sur le Studio (Epic 8)
-* **Constat :** L'écran est d'emblée en mode écriture/modification[cite: 11].
-* **Opportunité ORCIA :** Pour un profil auditeur ou observateur (`workflows:read`), verrouiller le canvas en mode navigation/inspection (nœuds non déplaçables, champs désactivés, boutons `Paramètres` ouvrant des fiches informatives en lecture seule, masquage de `Publier` et `Tester`)[cite: 1, 2].
-image suivante
+---
+
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Bimodal Graphical Representation: Deterministic vs Probabilistic (Story 3.2f)
+* **Observation:** EXEMPLE visually mixes conceptual artifacts (`EPIC`, `User story`) and concrete connector operations (`GitLab`, `Jira`) in very similar node styles[cite: 11].
+* **ORCIA Opportunity:** In ORCIA's TanStack Router / React Flow canvas, formalize a strict visual distinction between:
+  * **Deterministic Steps** (`Program Executor`: tool icon, solid color, zero token cost)[cite: 2].
+  * **Probabilistic Steps** (`Agent Executor`: LLM model badge, effort/token budget gauge)[cite: 2].
+  * This separation immediately clarifies the cost and determinism of the execution chain[cite: 2].
+
+### B. Visual Integration of Inter-Step Gates (Story 3.5)
+* **Observation:** Links between nodes are simple sequential flows without a visible explicit checkpoint[cite: 11].
+* **ORCIA Opportunity:** Insert on every connector between two nodes a clickable **Gate icon (checkpoint gate)**[cite: 2]:
+  * Allows adding one or more impact evaluation rules (OpenAPI schema validation, ontological invariants, or adversarial agent such as *Blind Hunter*)[cite: 1, 2].
+  * Materializes conditional branching to the human **Anchor Card** (Story 3.4) directly on the canvas if risk exceeds the defined threshold[cite: 2].
+
+### C. Bidirectional Synchronization "Canvas Graph ↔ YAML Spec-Kit" (Story 3.1)
+* **Observation:** The editor operates solely in visual black-box mode[cite: 11].
+* **ORCIA Opportunity:** Implement a bidirectional *"Split View (Graph / YAML Code)"* mode faithful to the *Documentation as Code* philosophy:
+  * Every manipulation on the canvas updates the `Workflow-as-Code` YAML file compliant with ORCIA's Pydantic schema[cite: 1, 2].
+  * Conversely, any YAML edit in the text editor dynamically reloads the visual graph[cite: 2].
+
+### D. Editing Access Control on the Studio (Epic 8)
+* **Observation:** The screen defaults to write/edit mode[cite: 11].
+* **ORCIA Opportunity:** For an auditor or observer profile (`workflows:read`), lock the canvas in navigation/inspection mode (non-movable nodes, disabled fields, `Settings` buttons opening read-only info sheets, hiding `Publish` and `Test`)[cite: 1, 2].
+next image
 
 Markdown
-# Brief Écran 8 : Sélection du Modèle LLM d'une Étape (Page 9 du PDF)
+# Screen Brief 8: LLM Model Selection for a Step (PDF Page 9)
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Configuration fine du moteur d'inférence (LLM) assigné à un nœud spécifique du workflow (`FEATURE Fonctionnalité`)[cite: 10].
-* **Composant mis en valeur :** Menu déroulant contextuel proposant une sélection de modèles de fondation calibrés selon l'usage attendu (vitesse vs profondeur d'analyse vs spécialisation métier)[cite: 10].
-
----
-
-## 2. Décomposition de l'Interface
-
-### Nœud d'Étape (« FEATURE Fonctionnalité »)
-* **Barre d'outils contextuelle supérieure :** Icônes de bascule d'affichage (vue formulaire vs vue couches/layers)[cite: 10].
-* **En-tête du nœud :** Badge de type d'artefact `FEATURE`, champ de titre éditable `Fonctionnalité` et icône corbeille (suppression)[cite: 10].
-* **Points d'ancrage (Ports de connexion) :** Connecteur d'entrée à gauche (gris) et connecteur de sortie à droite (bleu) matérialisant les flux d'entrées/sorties du graphe[cite: 10].
-
-### Sélecteur Déroulant de Modèles (« Modèle »)
-* **Option d'héritage :**
-  * `Par défaut (équipe)` : hérite du modèle configuré au niveau du projet ou de l'espace de travail[cite: 10].
-* **Options de modèles spécialisés avec qualificatifs d'usage :**
-  * `Claude Haiku 5.5 (rapide)` : optimisé pour les tâches simples, rapides et à faible latence/coût[cite: 10].
-  * `Claude Opus 5.5 (profond)` : réservé au raisonnement complexe, à l'analyse d'architecture ou aux décisions critiques[cite: 10].
-  * `GPT 6.1 Sol (discovery, marché)` : étiqueté pour l'exploration, l'analyse concurrentielle et la découverte produit[cite: 10].
+## 1. Screen Summary
+* **Primary role:** Fine-grained configuration of the inference engine (LLM) assigned to a specific workflow node (`FEATURE Feature`)[cite: 10].
+* **Highlighted component:** Contextual dropdown menu offering a selection of foundation models calibrated to the expected usage (speed vs analysis depth vs business specialization)[cite: 10].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Qualification des Modèles par « Intent » et Gestion des Quotas (Story 3.2f & Epic 8)
-* **Constat :** Les modèles sont qualifiés par des mentions explicites et pragmatiques (`rapide`, `profond`, `discovery, marché`) plutôt que par des noms de versions bruts[cite: 10].
-* **Opportunité ORCIA :** Dans le panneau de configuration des steps probabilistes (`Agent Executor`)[cite: 2], proposer une sélection de modèles basée sur des **profils d'exécution d'entreprise** :
-  * Profils clairs : *Économique / Linter* (modèles compacts), *Standard / Rédaction* (modèles intermédiaires), *Raisonnement Profond / Audit* (modèles avancés) ou *Souverain On-Premise* (modèles hébergés en interne).
-  * Afficher dynamiquement le **coût estimé en tokens/crédits** et le quota restant de l'équipe pour responsabiliser le concepteur du workflow[cite: 1].
+### Step Node ("FEATURE Feature")
+* **Top contextual toolbar:** View toggle icons (form view vs layers view)[cite: 10].
+* **Node header:** `FEATURE` artifact type badge, editable `Feature` title field, and trash icon (delete)[cite: 10].
+* **Anchor points (Connection ports):** Input connector on the left (gray) and output connector on the right (blue) representing the graph's input/output flows[cite: 10].
 
-### B. Gouvernance des Modèles par Habilitations (RBAC / Permission Broker)
-* **Constat :** Tout modèle de la liste déroulante semble sélectionnable librement[cite: 10].
-* **Opportunité ORCIA :** Appliquer les politiques de l'Epic 8 (`/settings/ai-models`) :
-  * Si l'équipe ou le rôle n'a pas le droit d'utiliser des modèles très coûteux (ex. modèles lourds sans quota autorisé), ces options apparaissent grisées avec une infobulle explicative (*« Nécessite le rôle ai:tier3 ou un budget débloqué »*).
-  * En mode consultation stricte (`workflows:read`), le sélecteur est un simple badge statique non modifiable[cite: 1, 2].
+### Model Dropdown Selector ("Model")
+* **Inheritance option:**
+  * `Default (team)`: inherits the model configured at the project or workspace level[cite: 10].
+* **Specialized model options with usage qualifiers:**
+  * `Claude Haiku 5.5 (fast)`: optimized for simple, fast tasks at low latency/cost[cite: 10].
+  * `Claude Opus 5.5 (deep)`: reserved for complex reasoning, architecture analysis, or critical decisions[cite: 10].
+  * `GPT 6.1 Sol (discovery, market)`: tagged for exploration, competitive analysis, and product discovery[cite: 10].
 
-### C. Couplage du Modèle avec les Gates Contradictoires (Story 3.5)
-* **Constat :** Le choix du modèle ne concerne que la génération du contenu de l'étape[cite: 10].
-* **Opportunité ORCIA :** Permettre de dissocier le modèle de **génération** (step nominal) du modèle de **contrôle** (gate probabiliste / agent contradictoire)[cite: 2] :
-  * Pour éviter le biais d'auto-complaisance, imposer ou recommander qu'un agent de challenge (*Blind Hunter*) s'exécute sur une famille de modèle différente de celle ayant produit l'artefact (ex. génération avec un modèle de synthèse, audit contradictoire avec un modèle de raisonnement strict)[cite: 1, 2].
-image suivante
+---
+
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Model Qualification by "Intent" and Quota Management (Story 3.2f & Epic 8)
+* **Observation:** Models are qualified by explicit, pragmatic labels (`fast`, `deep`, `discovery, market`) rather than raw version names[cite: 10].
+* **ORCIA Opportunity:** In the configuration panel for probabilistic steps (`Agent Executor`)[cite: 2], provide a model selection based on **enterprise execution profiles**:
+  * Clear profiles: *Economical / Linter* (compact models), *Standard / Authoring* (mid-tier models), *Deep Reasoning / Audit* (advanced models), or *Sovereign On-Premise* (internally hosted models).
+  * Dynamically display the **estimated cost in tokens/credits** and the team's remaining quota to foster accountability for the workflow designer[cite: 1].
+
+### B. Model Governance via Authorizations (RBAC / Permission Broker)
+* **Observation:** Every model in the dropdown appears freely selectable[cite: 10].
+* **ORCIA Opportunity:** Enforce Epic 8 policies (`/settings/ai-models`):
+  * If the team or role is not permitted to use very expensive models (e.g., heavy models without an authorized quota), those options appear grayed out with an explanatory tooltip (*"Requires the ai:tier3 role or an unlocked budget"*).
+  * In strict read-only consultation mode (`workflows:read`), the selector is a non-editable static badge[cite: 1, 2].
+
+### C. Coupling the Model with Adversarial Gates (Story 3.5)
+* **Observation:** Model selection applies only to generating the step's content[cite: 10].
+* **ORCIA Opportunity:** Allow decoupling the **generation** model (nominal step) from the **control** model (probabilistic gate / adversarial agent)[cite: 2]:
+  * To prevent self-confirmation bias, enforce or recommend that a challenge agent (*Blind Hunter*) runs on a different model family from the one that produced the artifact (e.g., generation with a synthesis model, adversarial audit with a strict reasoning model)[cite: 1, 2].
+next image
 
 Markdown
-# Brief Écran 9 : Réglage du Niveau d'Effort Cognitif (Page 10 du PDF)
+# Screen Brief 9: Cognitive Effort Level Adjustment (PDF Page 10)
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Paramétrage de la profondeur de calcul et du budget de réflexion (*Reasoning / Effort Level*) pour le nœud d'étape `FEATURE Fonctionnalité`[cite: 11].
-* **Composant mis en valeur :** Menu déroulant contextuel proposant une graduation claire de l'intensité d'analyse attribuée à l'agent IA[cite: 11].
-
----
-
-## 2. Décomposition de l'Interface
-
-### Nœud d'Étape (« FEATURE Fonctionnalité »)
-* **État du formulaire :**
-  * Champ `Fonctionnalité` renseigné[cite: 11].
-  * Sélecteur de modèle positionné sur `Par défaut (équipe)`[cite: 11].
-* **Sélecteur déroulant « Effort » :**
-  * `Effort par défaut` : applique la politique globale héritée du projet ou du workflow[cite: 11].
-  * `Rapide` : exécution directe à faible coût, privilégiant la réactivité sans chaînes de pensée étendues[cite: 11].
-  * `Équilibré` : compromis standard entre profondeur d'analyse et temps d'exécution[cite: 11].
-  * `Approfondi` : allocation maximale de tokens de réflexion (*CoT / Extended Thinking*) pour explorer les dépendances, contraintes et cas limites[cite: 11].
-* **Indication de parcours :** Mention textuelle inférieure *« Clic sur Paramètres : »* guidant vers l'étape de configuration suivante[cite: 11].
+## 1. Screen Summary
+* **Primary role:** Configuration of computation depth and reasoning budget (*Reasoning / Effort Level*) for the `FEATURE Feature` step node[cite: 11].
+* **Highlighted component:** Contextual dropdown menu offering a clear graduation of the analysis intensity assigned to the AI agent[cite: 11].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Formalisation des Paliers d'Effort dans le Schéma Workflow-as-Code (Story 3.1 & 3.2f)
-* **Constat :** EXEMPLE propose une abstraction intuitive (`Rapide`, `Équilibré`, `Approfondi`) plutôt que d'exposer des paramètres bruts et techniques (comme `temperature` ou `max_thinking_tokens`)[cite: 11].
-* **Opportunité ORCIA :** Normaliser ces niveaux dans le descripteur YAML d'un workflow (`effort: low | medium | high | reasoning_max`)[cite: 1, 2, 11]. Dans ORCIA, ces profils traduisent automatiquement les directives pour DBOS et l'exécuteur d'agent (`Agent Executor`) :
-  * `Rapide` : température basse, absence de chaîne de pensée lourde, timeout DBOS court[cite: 1, 2, 11].
-  * `Approfondi` : activation du mode réflexion multi-passes, temps d'exécution élargi avec checkpoints intermédiaires sous DBOS[cite: 1, 2, 11].
+### Step Node ("FEATURE Feature")
+* **Form state:**
+  * `Feature` field populated[cite: 11].
+  * Model selector set to `Default (team)`[cite: 11].
+* **"Effort" Dropdown Selector:**
+  * `Default effort`: applies the global policy inherited from the project or workflow[cite: 11].
+  * `Fast`: direct low-cost execution, prioritizing responsiveness without extended chains of thought[cite: 11].
+  * `Balanced`: standard trade-off between analysis depth and execution time[cite: 11].
+  * `Deep`: maximum allocation of reasoning tokens (*CoT / Extended Thinking*) to explore dependencies, constraints, and edge cases[cite: 11].
+* **Journey cue:** Bottom text hint *"Click on Settings:"* guiding to the next configuration step[cite: 11].
 
-### B. Corrélation avec les Gates Probabilistes & Simulation What-If (Story 3.5)
-* **Constat :** L'effort est défini isolément sans lien avec les risques de l'étape[cite: 11].
-* **Opportunité ORCIA :** Lier dynamiquement le niveau d'effort recommandé aux règles de la **Gate d'impact**[cite: 2] :
-  * Si une étape manipule des données sensibles ou des modifications d'architecture L1-L4 critiques, l'interface ORCIA peut imposer ou suggérer le mode `Approfondi`[cite: 1, 2, 11].
-  * Réciproquement, la simulation *What-If* peut alerter l'utilisateur si une étape critique est configurée en mode `Rapide`, signalant un risque accru d'hallucination ou d'omission[cite: 2, 11].
+---
 
-### C. Gestion des Budgets d'Équipe et Habilitations (Epic 8)
-* **Constat :** Le choix d'un effort élevé impacte directement les temps et coûts d'inférence[cite: 11].
-* **Opportunité ORCIA :** Dans le module `/settings/ai-models` (Epic 8), permettre aux administrateurs de définir des plafonds d'effort par rôle (ex. restreindre le mode `Approfondi` aux rôles Architecte et Tech Lead) ou de bloquer le mode intensif lorsque le budget mensuel de tokens de l'équipe est dépassé[cite: 1, 11].
-image suivante
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Formalizing Effort Tiers in the Workflow-as-Code Schema (Story 3.1 & 3.2f)
+* **Observation:** EXEMPLE provides an intuitive abstraction (`Fast`, `Balanced`, `Deep`) rather than exposing raw technical parameters (such as `temperature` or `max_thinking_tokens`)[cite: 11].
+* **ORCIA Opportunity:** Standardize these levels in a workflow's YAML descriptor (`effort: low | medium | high | reasoning_max`)[cite: 1, 2, 11]. In ORCIA, these profiles automatically translate directives for DBOS and the agent executor (`Agent Executor`):
+  * `Fast`: low temperature, no heavy chain of thought, short DBOS timeout[cite: 1, 2, 11].
+  * `Deep`: multi-pass reasoning mode enabled, extended execution time with intermediate checkpoints under DBOS[cite: 1, 2, 11].
+
+### B. Correlation with Probabilistic Gates & What-If Simulation (Story 3.5)
+* **Observation:** Effort is defined in isolation without linkage to step risks[cite: 11].
+* **ORCIA Opportunity:** Dynamically link the recommended effort level to the **Impact Gate** rules[cite: 2]:
+  * If a step handles sensitive data or critical L1-L4 architecture changes, the ORCIA UI can enforce or suggest `Deep` mode[cite: 1, 2, 11].
+  * Conversely, the *What-If* simulation can alert the user if a critical step is configured in `Fast` mode, flagging an increased risk of hallucination or omission[cite: 2, 11].
+
+### C. Team Budget Management and Authorizations (Epic 8)
+* **Observation:** Choosing high effort directly impacts inference latency and costs[cite: 11].
+* **ORCIA Opportunity:** In the `/settings/ai-models` module (Epic 8), allow administrators to define effort caps per role (e.g., restricting `Deep` mode to Architect and Tech Lead roles) or block intensive mode when the team's monthly token budget is exceeded[cite: 1, 11].
+next image
 
 Markdown
-# Brief Écran 10 : Modale de Configuration des Instructions de l'Étape (Page 11 du PDF)
+# Screen Brief 10: Step Instructions Configuration Modal (PDF Page 11)
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Modale de paramétrage fin de l'étape (`FEATURE Fonctionnalité`), ouverte suite au clic sur l'action `Paramètres`[cite: 11, 12].
-* **Composant mis en valeur :** Dialogue modal permettant d'associer un modèle dédié et de saisir des instructions textuelles spécifiques pour piloter l'agent sur cette étape particulière[cite: 12].
-
----
-
-## 2. Décomposition de l'Interface
-
-### Modale « FEATURE Fonctionnalité »
-* **En-tête :** Badge de type `FEATURE`, titre de l'étape `Fonctionnalité` et croix de fermeture `✕`[cite: 12].
-* **Modèle de l'étape :** Menu déroulant affichant `Par défaut (équipe)`[cite: 12].
-* **Modèles secondaires / complémentaires :** Menu déroulant avec placeholder `Choisir un modèle...`[cite: 12].
-* **Zone de saisie des instructions (« Instruction ») :**
-  * Zone de texte multiligne avec placeholder `Instruction (optionnel)...`[cite: 12].
-  * Note explicative d'usage : *« Ajoutée à l'étape pour guider l'agent. »*[cite: 12]
-* **Pied de modale :** Bouton d'action primaire `Enregistrer`[cite: 12].
+## 1. Screen Summary
+* **Primary role:** Fine-grained step settings modal (`FEATURE Feature`), opened after clicking the `Settings` action[cite: 11, 12].
+* **Highlighted component:** Modal dialog allowing assignment of a dedicated model and entry of specific text instructions to steer the agent on that particular step[cite: 12].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Injection Déclarative des Instructions dans le Workflow-as-Code (Story 3.1 & 3.2f)
-* **Constat :** EXEMPLE propose un champ texte libre pour consigner des instructions ad-hoc au niveau du nœud[cite: 12].
-* **Opportunité ORCIA :** Dans ORCIA, standardiser cette configuration sous forme de directives déclaratives :
-  * Possibilité de saisir soit un prompt textuel inline, soit une référence vers un fichier Markdown versionné (ex. `prompt_ref: "prompts/features/spec_generator.md"`).
-  * Cette approche respecte le principe *Documentation-as-Code* tout en maintenant la modale accessible pour l'édition rapide.
+### "FEATURE Feature" Modal
+* **Header:** `FEATURE` type badge, `Feature` step title, and close cross `✕`[cite: 12].
+* **Step model:** Dropdown menu displaying `Default (team)`[cite: 12].
+* **Secondary / complementary models:** Dropdown menu with placeholder `Choose a model...`[cite: 12].
+* **Instructions input area ("Instruction"):**
+  * Multiline text box with placeholder `Instruction (optional)...`[cite: 12].
+  * Explanatory usage note: *"Added to the step to guide the agent."*[cite: 12]
+* **Modal footer:** Primary action button `Save`[cite: 12].
 
-### B. Contrôle d'Accès et Masquage selon les Droits (Epic 8)
-* **Constat :** La modale s'ouvre par défaut en mode édition avec le bouton `Enregistrer` actif[cite: 12].
-* **Opportunité ORCIA :** Appliquer le pattern `<PermissionGuard />` de l'Epic 8 :
-  * En mode lecture (`workflows:read`), la zone d'instruction est affichée sous forme de bloc Markdown rendu en lecture seule, les sélecteurs de modèles sont désactivés et le bouton `Enregistrer` est masqué.
-  * Seul un utilisateur disposant du rôle `workflows:write` peut modifier le prompt et valider les changements.
+---
 
-### C. Validation de Syntaxe et Détection de Variables dans les Instructions
-* **Constat :** Le champ est une simple zone de texte sans assistance de saisie[cite: 12].
-* **Opportunité ORCIA :** Intégrer un linter interactif avec auto-complétion des variables contextuelles d'ORCIA (ex. `{feature_id}`, `{actor}`, `{ontology_scope}`) afin d'éviter les erreurs de templating avant l'exécution durable sous DBOS.
-image suivante
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Declarative Instruction Injection in Workflow-as-Code (Story 3.1 & 3.2f)
+* **Observation:** EXEMPLE offers a free-text field to record ad-hoc instructions at the node level[cite: 12].
+* **ORCIA Opportunity:** In ORCIA, standardize this configuration as declarative directives:
+  * Support entering either an inline text prompt or a reference to a versioned Markdown file (e.g., `prompt_ref: "prompts/features/spec_generator.md"`).
+  * This approach adheres to the *Documentation-as-Code* principle while keeping the modal accessible for quick edits.
+
+### B. Access Control and Rights-Based Masking (Epic 8)
+* **Observation:** The modal opens by default in edit mode with the `Save` button active[cite: 12].
+* **ORCIA Opportunity:** Apply the Epic 8 `<PermissionGuard />` pattern:
+  * In read mode (`workflows:read`), the instruction area is displayed as a read-only rendered Markdown block, model selectors are disabled, and the `Save` button is hidden.
+  * Only a user with the `workflows:write` role can edit the prompt and commit changes.
+
+### C. Syntax Validation and Variable Detection in Instructions
+* **Observation:** The field is a plain text area with no input assistance[cite: 12].
+* **ORCIA Opportunity:** Integrate an interactive linter with autocomplete for ORCIA contextual variables (e.g., `{feature_id}`, `{actor}`, `{ontology_scope}`) to prevent templating errors prior to durable execution under DBOS.
+next image
 
 Markdown
-# Brief Écran 11 : Vue des Couches de l'Étape (Page 12 du PDF)
+# Screen Brief 11: Step Layers View (PDF Page 12)
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Menu contextuel et inspecteur de couches (*Layers Inspector / Couches*), ouvert depuis l'icône de superposition présente dans la barre d'outils du nœud `FEATURE Fonctionnalité`[cite: 13].
-* **Composant mis en valeur :** Volet compact listant les 7 sous-éléments, artefacts ou opérations constituant la pile de traitement interne de cette étape[cite: 13].
-
----
-
-## 2. Décomposition de l'Interface
-
-### Nœud d'Étape (« FEATURE Fonctionnalité »)
-* **Barre d'outils contextuelle :** Bouton de bascule vers la vue calques/couches activé (contour noir mis en surbrillance)[cite: 13].
-* **Composants d'arrière-plan :** Nœud de configuration avec titre, sélecteurs déroulants et connecteur de sortie bleu[cite: 13].
-
-### Menu Flottant (« COUCHES · 7 »)
-* **En-tête :** Libellé `COUCHES · 7` avec croix de fermeture `✕`[cite: 13].
-* **Pile verticale ordonnée des couches :**
-  1. `EPIC` (drapeau violet)[cite: 13].
-  2. `Jira — recherche` (connecteur opérationnel / outil)[cite: 13].
-  3. `EPIC` (drapeau violet)[cite: 13].
-  4. `User story` (cible verte)[cite: 13].
-  5. `Analyse` (loupe jaune)[cite: 13].
-  6. `Résumé` (document texte noir)[cite: 13].
-  7. `Fonctionnalité` (étoile/badge bleu)[cite: 13].
+## 1. Screen Summary
+* **Primary role:** Contextual menu and layers inspector (*Layers Inspector / Layers*), opened from the overlay icon in the toolbar of the `FEATURE Feature` node[cite: 13].
+* **Highlighted component:** Compact panel listing the 7 sub-elements, artifacts, or operations making up the internal processing stack of this step[cite: 13].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Représentation de la Hiérarchie et Composition des Sous-Étapes (Story 3.2f)
-* **Constat :** EXEMPLE permet d'empiler plusieurs opérations et artefacts au sein d'un même conteneur visuel pour éviter de surcharger le graphe principal[cite: 13].
-* **Opportunité ORCIA :** Adopter ce concept pour modéliser des **Macro-Steps (Sous-Workflows)** dans le moteur DBOS[cite: 1, 2] :
-  * Un conteneur d'étape unique dans le canvas visuel peut encapsuler un pipeline complet (ex. *Récupération Jira $\rightarrow$ Analyse d'impact $\rightarrow$ Rédaction Spec Markdown*).
-  * L'inspecteur de couches permet de visualiser et réordonner les micro-tâches internes sans éclater le graphe parent en dizaines de nœuds complexes.
+### Step Node ("FEATURE Feature")
+* **Contextual toolbar:** Toggle button to layers view enabled (highlighted black outline)[cite: 13].
+* **Background components:** Configuration node with title, dropdown selectors, and blue output connector[cite: 13].
 
-### B. Distinction Visuelle des Entrées, Outils et Sorties dans la Pile
-* **Constat :** La liste empile indifféremment des sources (`EPIC`), des outils déterministes (`Jira — recherche`) et des livrables finaux (`Résumé`, `Fonctionnalité`) sous un format uniforme[cite: 13].
-* **Opportunité ORCIA :** Dans l'inspecteur d'ORCIA, structurer explicitement les couches en trois sections :
-  * **Contexte d'entrée (Ontologie / Sources) :** Objets du graphe (ex. Epics parentes, contrats d'interface).
-  * **Outils d'exécution (Capabilities) :** Connecteurs déterministes (CLI Git, requêtes Jira, linters).
-  * **Artefacts produits (Deliverables) :** Spécifications Markdown, tickets générés ou rapports d'évaluation.
+### Floating Menu ("LAYERS · 7")
+* **Header:** Label `LAYERS · 7` with close cross `✕`[cite: 13].
+* **Ordered vertical stack of layers:**
+  1. `EPIC` (purple flag)[cite: 13].
+  2. `Jira — search` (operational connector / tool)[cite: 13].
+  3. `EPIC` (purple flag)[cite: 13].
+  4. `User story` (green target)[cite: 13].
+  5. `Analysis` (yellow magnifying glass)[cite: 13].
+  6. `Summary` (black text document)[cite: 13].
+  7. `Feature` (blue star/badge)[cite: 13].
 
-### C. Indicateurs d'État et Gates Internes aux Couches (Story 3.5)
-* **Constat :** Les couches sont statiques et ne fournissent pas d'indicateur de validation ou de point d'arrêt[cite: 13].
-* **Opportunité ORCIA :** Permettre de positionner une **Gate de contrôle** directement entre deux couches d'un même nœud :
-  * Par exemple, insérer une vérification d'intégrité ontologique immédiatement après l'étape `Jira — recherche` avant de déclencher la couche d'analyse LLM, garantissant un échec rapide (*Fail-Fast*) au plus près de l'opération défaillante[cite: 2].
-image suivante
+---
+
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Representing Hierarchy and Sub-Step Composition (Story 3.2f)
+* **Observation:** EXEMPLE allows stacking multiple operations and artifacts inside a single visual container to avoid overloading the main graph[cite: 13].
+* **ORCIA Opportunity:** Adopt this concept to model **Macro-Steps (Sub-Workflows)** in the DBOS engine[cite: 1, 2]:
+  * A single step container in the visual canvas can encapsulate a full pipeline (e.g., *Jira Retrieval $\rightarrow$ Impact Analysis $\rightarrow$ Markdown Spec Authoring*).
+  * The layers inspector lets users view and reorder internal micro-tasks without exploding the parent graph into dozens of complex nodes.
+
+### B. Visual Distinction of Inputs, Tools, and Outputs in the Stack
+* **Observation:** The list indiscriminately stacks sources (`EPIC`), deterministic tools (`Jira — search`), and final deliverables (`Summary`, `Feature`) under a uniform format[cite: 13].
+* **ORCIA Opportunity:** In ORCIA's inspector, explicitly structure layers into three sections:
+  * **Input Context (Ontology / Sources):** Graph objects (e.g., parent Epics, interface contracts).
+  * **Execution Tools (Capabilities):** Deterministic connectors (Git CLI, Jira queries, linters).
+  * **Produced Artifacts (Deliverables):** Markdown specifications, generated tickets, or evaluation reports.
+
+### C. Status Indicators and Layer-Internal Gates (Story 3.5)
+* **Observation:** Layers are static and provide no validation indicator or breakpoint[cite: 13].
+* **ORCIA Opportunity:** Allow placing a **control Gate** directly between two layers of the same node:
+  * For example, insert an ontological integrity check immediately after the `Jira — search` step before triggering the LLM analysis layer, guaranteeing *Fail-Fast* failure as close as possible to the failing operation[cite: 2].
+next image
 
 Markdown
-# Brief Écran 12 : Actions de Masquage et Suppression sur une Couche (Page 13 du PDF)
+# Screen Brief 12: Hide and Delete Actions on a Layer (PDF Page 13)
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Gestion fine et manipulation contextuelle des couches au sein du menu flottant `COUCHES · 7` du nœud `FEATURE Fonctionnalité`[cite: 14].
-* **Composant mis en valeur :** Survol interactif de la ligne `Jira — recherche` révélant deux actions unitaires de contrôle : l'icône de masquage/désactivation temporaire (œil barré) et l'icône de suppression définitive (corbeille)[cite: 14].
-
----
-
-## 2. Décomposition de l'Interface
-
-### Menu Contextuel Flottant (« COUCHES · 7 »)
-* **État de la sélection :** La deuxième couche (`Jira — recherche`) est activement survolée et mise en évidence par un fond contrasté[cite: 14].
-* **Actions contextuelles révélées au survol :**
-  * **Icône œil barré (*Toggle Visibility / Disable*) :** Permet de désactiver ou masquer temporairement cette opération du flux d'exécution sans la supprimer de la définition[cite: 14].
-  * **Icône corbeille (*Delete*) :** Permet de retirer définitivement la couche de la pile de traitement[cite: 14].
-* **Autres éléments visibles dans la pile :** Les couches restantes (`EPIC`, `User story`, `Analyse`, `Résumé`, `Fonctionnalité`) demeurent en attente dans la liste ordonnée[cite: 14].
+## 1. Screen Summary
+* **Primary role:** Fine-grained management and contextual manipulation of layers inside the `LAYERS · 7` floating menu of the `FEATURE Feature` node[cite: 14].
+* **Highlighted component:** Interactive hover on the `Jira — search` row revealing two per-item control actions: the temporary hide/disable icon (crossed-out eye) and the permanent delete icon (trash)[cite: 14].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Désactivation Conditionnelle et « Bypass » d'une Étape dans DBOS (Story 3.2f)
-* **Constat :** EXEMPLE propose un commutateur direct (œil barré) pour neutraliser une opération sans devoir la détruire et la recréer[cite: 14].
-* **Opportunité ORCIA :** Transposer ce comportement dans la modélisation déclarative du workflow (`enabled: false` ou `condition: when_needed`) :
-  * Permet d'ignorer temporairement un connecteur déterministe (par exemple une recherche Jira ou un crawl externe) lors des phases de prototypage ou de tests locaux, évitant ainsi des appels réseaux superflus.
-  * Dans l'ordonnanceur DBOS, l'étape désactivée est logguée comme `SKIPPED` dans l'historique d'exécution tout en préservant l'intégrité de la séquence.
+### Floating Context Menu ("LAYERS · 7")
+* **Selection state:** The second layer (`Jira — search`) is actively hovered and highlighted with a contrasted background[cite: 14].
+* **Contextual actions revealed on hover:**
+  * **Crossed-out eye icon (*Toggle Visibility / Disable*):** Allows temporarily disabling or hiding this operation from the execution flow without deleting it from the definition[cite: 14].
+  * **Trash icon (*Delete*):** Allows permanently removing the layer from the processing stack[cite: 14].
+* **Other visible items in the stack:** Remaining layers (`EPIC`, `User story`, `Analysis`, `Summary`, `Feature`) remain queued in the ordered list[cite: 14].
 
-### B. Gouvernance et Droits de Modification Granulaires (Epic 8)
-* **Constat :** Les actions de suppression et de désactivation sont immédiatement accessibles au survol[cite: 14].
-* **Opportunité ORCIA :** Appliquer les contrôles RBAC/ABAC de l'Epic 8 :
-  * Pour un utilisateur avec une habilitation en consultation seule (`workflows:read`), les icônes de corbeille et d'œil barré sont absentes ou verrouillées (tooltip : *« Droit workflows:write requis pour modifier la composition des couches »*).
-  * En mode écriture, la suppression d'une étape impactant d'autres nœuds dépendants doit être précédée d'un avertissement ou d'une validation d'impact issue du bac à sable *What-If* (Story 3.5).
+---
 
-### C. Réordonnancement Interactif par Glisser-Déposer (*Drag-and-Drop*)
-* **Constat :** La pile de couches suggère un ordre séquentiel vertical strict[cite: 14].
-* **Opportunité ORCIA :** Intégrer une poignée de glissement (*drag handle*) sur chaque couche dans la SPA (TanStack Router + Radix) afin de réordonner visuellement la priorité des étapes (par exemple exécuter la recherche Jira avant l'injection de l'analyse ou inversement), avec mise à jour immédiate du schéma YAML sous-jacent.
-image suivante
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Conditional Disabling and Step "Bypass" in DBOS (Story 3.2f)
+* **Observation:** EXEMPLE offers a direct toggle (crossed-out eye) to neutralize an operation without having to destroy and recreate it[cite: 14].
+* **ORCIA Opportunity:** Transpose this behavior into declarative workflow modeling (`enabled: false` or `condition: when_needed`):
+  * Allows temporarily skipping a deterministic connector (for example a Jira search or external crawl) during prototyping or local testing, avoiding unnecessary network calls.
+  * In the DBOS scheduler, the disabled step is logged as `SKIPPED` in execution history while preserving sequence integrity.
+
+### B. Governance and Granular Modification Rights (Epic 8)
+* **Observation:** Delete and disable actions are immediately accessible on hover[cite: 14].
+* **ORCIA Opportunity:** Apply Epic 8 RBAC/ABAC controls:
+  * For a user with read-only authorization (`workflows:read`), the trash and crossed-out eye icons are absent or locked (tooltip: *"workflows:write permission required to modify layer composition"*).
+  * In write mode, deleting a step that impacts other dependent nodes must be preceded by a warning or an impact validation from the *What-If* sandbox (Story 3.5).
+
+### C. Interactive Drag-and-Drop Reordering
+* **Observation:** The layer stack implies a strict vertical sequential order[cite: 14].
+* **ORCIA Opportunity:** Integrate a *drag handle* on each layer in the SPA (TanStack Router + Radix) to visually reorder step priority (for instance running the Jira search before injecting the analysis or vice versa), with immediate update to the underlying YAML schema.
+next image
 
 Markdown
-# Brief Écran 13 : Panneau Latéral des Permissions, Ressources et Actions (Page 14 du PDF)
+# Screen Brief 13: Permissions, Resources, and Actions Side Panel (PDF Page 14)
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Volet de configuration des entrées/sorties et des autorisations d'outils rattaché à l'étape (`FEATURE Fonctionnalité`) ou au workflow global[cite: 15].
-* **Composants mis en valeur :** Définition des documents de sortie autorisés, ciblage des ressources documentaires internes et attribution granulaire des droits de lecture/écriture sur les connecteurs d'entreprise (Confluence, Jira)[cite: 15].
-
----
-
-## 2. Décomposition de l'Interface
-
-### Volet Latéral Gauche de Paramétrage
-* **Section « Document de sortie » :**
-  * Sélecteur de format/destination avec bouton `Limiter`[cite: 15].
-  * Exemples d'options : `Jira — brouillon de ticket`, `Confluence — brouillon de page`[cite: 15].
-* **Section « RESSOURCES INTERNES » :**
-  * Entrées de contexte documentaire : `Base de connaissances`, `Projet`[cite: 15].
-* **Section « ACTIONS » (Permissions granulaires sur connecteurs) :**
-  * **Confluence :** cases à cocher distinctes pour `Lire` et `Écrire`[cite: 15].
-  * **Jira :** case à cocher pour `Lire` (et option d'écriture sous-jacente)[cite: 15].
-
-### Arrière-plan (Rappel du Contexte)
-* Présence superposée du menu des couches (`COUCHES · 7`) sur le nœud `FEATURE Fonctionnalité` au sein du canvas de workflow[cite: 15].
+## 1. Screen Summary
+* **Primary role:** Input/output and tool authorization configuration panel attached to the step (`FEATURE Feature`) or the overall workflow[cite: 15].
+* **Highlighted components:** Definition of allowed output documents, targeting of internal document resources, and granular assignment of read/write rights on enterprise connectors (Confluence, Jira)[cite: 15].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Principe du Moindre Privilège par Étape (Story 1.4 & Permission Broker)
-* **Constat :** EXEMPLE propose une séparation explicite entre droits de consultation (`Lire`) et droits de modification (`Écrire`) sur chaque connecteur tiers pour limiter le champ d'action de l'agent[cite: 15].
-* **Opportunité ORCIA :** Aligner cette configuration sur le **Permission Broker** d'ORCIA[cite: 2] :
-  * Définir pour chaque `Agent Executor` (step probabiliste) un token de portée éphémère (*scoped execution token*)[cite: 2].
-  * Si l'étape est paramétrée en lecture seule sur Jira/GitLab, toute tentative d'émission d'une mutation ou d'un appel d'API destructif est interceptée et bloquée par le moteur avant d'atteindre le réseau[cite: 1, 2].
+### Left Settings Side Panel
+* **"Output document" Section:**
+  * Format/destination selector with `Limit` button[cite: 15].
+  * Example options: `Jira — ticket draft`, `Confluence — page draft`[cite: 15].
+* **"INTERNAL RESOURCES" Section:**
+  * Document context inputs: `Knowledge base`, `Project`[cite: 15].
+* **"ACTIONS" Section (Granular connector permissions):**
+  * **Confluence:** separate checkboxes for `Read` and `Write`[cite: 15].
+  * **Jira:** checkbox for `Read` (and underlying write option)[cite: 15].
 
-### B. Encadrement Déclaratif des Artefacts de Sortie
-* **Constat :** La section *Document de sortie* contraint la destination finale vers un brouillon supervisé (`Jira — brouillon de ticket`)[cite: 15].
-* **Opportunité ORCIA :** Formaliser dans le schéma `Workflow-as-Code` le type d'artefact émis par le step (ex. *Markdown Spec-Kit L4*, *PR/MR Draft*, *Issue Jira en statut Draft*)[cite: 1, 2]. Couplé au bac à sable *What-If* (Story 3.5), cela garantit qu'aucun livrable n'est publié directement en production sans validation ou passage de Gate[cite: 2].
+### Background (Context Reminder)
+* Overlaid presence of the layers menu (`LAYERS · 7`) on the `FEATURE Feature` node within the workflow canvas[cite: 15].
 
-### C. Gestion des Droits UI sur le Panneau (Epic 8)
-* **Constat :** Les cases à cocher `Lire` / `Écrire` permettent d'élargir les permissions de l'agent à la volée[cite: 15].
-* **Opportunité ORCIA :** Dans l'Epic 8, restreindre l'attribution de droits `Écrire` aux seuls utilisateurs disposant eux-mêmes de la permission d'administration des connecteurs (`connectors:manage`)[cite: 1, 2]. Un utilisateur disposant uniquement de droits d'exécution ne peut pas accorder à un workflow des privilèges plus élevés que ses propres habilitations.
-image suivante
+---
+
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Principle of Least Privilege per Step (Story 1.4 & Permission Broker)
+* **Observation:** EXEMPLE provides an explicit separation between read rights (`Read`) and modification rights (`Write`) on each third-party connector to limit the agent's scope of action[cite: 15].
+* **ORCIA Opportunity:** Align this configuration with ORCIA's **Permission Broker**[cite: 2]:
+  * Define for each `Agent Executor` (probabilistic step) an ephemeral *scoped execution token*[cite: 2].
+  * If the step is configured as read-only on Jira/GitLab, any attempt to issue a mutation or destructive API call is intercepted and blocked by the engine before reaching the network[cite: 1, 2].
+
+### B. Declarative Framing of Output Artifacts
+* **Observation:** The *Output document* section constrains the final destination to a supervised draft (`Jira — ticket draft`)[cite: 15].
+* **ORCIA Opportunity:** Formalize in the `Workflow-as-Code` schema the type of artifact emitted by the step (e.g., *Markdown Spec-Kit L4*, *PR/MR Draft*, *Jira Issue in Draft status*)[cite: 1, 2]. Coupled with the *What-If* sandbox (Story 3.5), this ensures that no deliverable is published directly to production without validation or passing a Gate[cite: 2].
+
+### C. UI Rights Management on the Panel (Epic 8)
+* **Observation:** The `Read` / `Write` checkboxes allow expanding agent permissions on the fly[cite: 15].
+* **ORCIA Opportunity:** In Epic 8, restrict granting `Write` rights exclusively to users who themselves hold connector administration permission (`connectors:manage`)[cite: 1, 2]. A user with execution-only rights cannot grant a workflow higher privileges than their own authorizations.
+next image
 
 Markdown
-# Brief Écran 14 : Modale de Configuration du Pré-prompt IA (Page 15 du PDF)
+# Screen Brief 14: AI Pre-prompt Configuration Modal (PDF Page 15)
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Modale de saisie du **Pré-prompt IA** global rattaché à l'ensemble du workflow[cite: 18].
-* **Composant mis en valeur :** Dialogue contextuel permettant d'injecter une consigne système transversale préalable, appliquée de façon systématique avant chaque étape d'exécution du graphe[cite: 18].
-
----
-
-## 2. Décomposition de l'Interface
-
-### Modale « Pré-prompt IA »
-* **En-tête :** Icône étincelle/IA, titre `Pré-prompt IA` et croix de fermeture `✕`[cite: 18].
-* **Description fonctionnelle :** Mention explicative *« Contexte ajouté avant chaque exécution du workflow. »*[cite: 18].
-* **Zone de saisie textuelle :**
-  * Champ de texte multiligne avec placeholder didactique : *« Ex. Réponds en français et cite les sources... »*[cite: 18].
-  * Poignée de redimensionnement en bas à droite du conteneur de texte[cite: 18].
-* **Pied de modale :** Bouton d'action primaire `Enregistrer`[cite: 18].
-* **Arrière-plan :** Nœud de graphe (`EPIC`) et bouton d'action global `Publier` en fond grisé/flouté[cite: 18].
+## 1. Screen Summary
+* **Primary role:** Entry modal for the global **AI Pre-prompt** attached to the entire workflow[cite: 18].
+* **Highlighted component:** Contextual dialog allowing injection of a prior cross-cutting system instruction, systematically applied before every execution step of the graph[cite: 18].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Modularité et « System Prompt as Code » (Story 3.1 & 3.2f)
-* **Constat :** EXEMPLE propose une saisie textuelle libre globale dans une boîte modale simple[cite: 18].
-* **Opportunité ORCIA :** Dans ORCIA, découpler et structurer cette injection système au sein du manifeste déclaratif (`Workflow-as-Code`) :
-  * Permettre l'injection de directives par composition : consignes transverses d'entreprise (ex. règles RGPD, ton neutre, politique de sécurité interne) combinées à des consignes propres au workflow (ex. gabarit de spec technique ou d'arbitrage)[cite: 7].
-  * Supporter le référencement direct d'un fichier Markdown versionné dans le dépôt (ex. `system_prompt_ref: "prompts/system/enterprise_guidelines.md"`) pour respecter la démarche *Documentation as Code*.
+### "AI Pre-prompt" Modal
+* **Header:** Sparkle/AI icon, `AI Pre-prompt` title, and close cross `✕`[cite: 18].
+* **Functional description:** Explanatory note *"Context added before each workflow execution."*[cite: 18]
+* **Text input area:**
+  * Multiline text box with didactic placeholder: *"E.g., Reply in French and cite sources..."*[cite: 18]
+  * Resize handle at the bottom right of the text container[cite: 18].
+* **Modal footer:** Primary action button `Save`[cite: 18].
+* **Background:** Graph node (`EPIC`) and global `Publish` action button grayed out/blurred in the background[cite: 18].
 
-### B. Traçabilité et Auditabilité du Prompt dans DBOS (Stories 3.2b & 3.2c)
-* **Constat :** La consigne globale s'applique sans trace visible de versioning ou d'impact immédiat[cite: 18].
-* **Opportunité ORCIA :** Toute modification de ce pré-prompt doit être versionnée et enregistrée dans le checkpoint d'état immuable sous PostgreSQL/DBOS :
-  * Garantir la reproductibilité stricte : deux exécutions d'un même workflow doivent garder en historique l'empreinte cryptographique exacte (SHA-256) du pré-prompt système utilisé lors de leur déclenchement.
-  * Dans l'Outbox et l'audit trail de l'Epic 8, journaliser l'identité de l'auteur de chaque mise à jour du pré-prompt.
+---
 
-### C. Contrôle des Habilitations (RBAC / Permission Broker - Epic 8)
-* **Constat :** Le champ est directement modifiable par quiconque ouvre la fenêtre[cite: 18].
-* **Opportunité ORCIA :** Restreindre l'édition du pré-prompt via le composant `<PermissionGuard />` :
-  * Pour un profil en consultation (`workflows:read`), afficher la consigne sous forme de bloc Markdown statique en lecture seule, avec masquage du bouton `Enregistrer`.
-  * La modification (`workflows:write`) doit pouvoir être soumise à une Gate de validation préalable (vérifiant l'absence d'injonctions contradictoires ou de failles de sécurité de type *prompt injection*) avant publication définitive.
-image suivante
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Modularity and "System Prompt as Code" (Story 3.1 & 3.2f)
+* **Observation:** EXEMPLE offers global free-text entry inside a simple modal box[cite: 18].
+* **ORCIA Opportunity:** In ORCIA, decouple and structure this system injection within the declarative manifest (`Workflow-as-Code`):
+  * Allow instruction injection by composition: cross-cutting enterprise directives (e.g., GDPR rules, neutral tone, internal security policy) combined with workflow-specific directives (e.g., technical spec or arbitration template)[cite: 7].
+  * Support direct referencing of a versioned Markdown file in the repository (e.g., `system_prompt_ref: "prompts/system/enterprise_guidelines.md"`) to follow the *Documentation as Code* approach.
+
+### B. Prompt Traceability and Auditability in DBOS (Stories 3.2b & 3.2c)
+* **Observation:** The global instruction applies without visible versioning or immediate impact trace[cite: 18].
+* **ORCIA Opportunity:** Any modification to this pre-prompt must be versioned and recorded in the immutable state checkpoint under PostgreSQL/DBOS:
+  * Guarantee strict reproducibility: two executions of the same workflow must retain in history the exact cryptographic fingerprint (SHA-256) of the system pre-prompt used when triggered.
+  * In the Epic 8 Outbox and audit trail, log the author's identity for each pre-prompt update.
+
+### C. Authorization Control (RBAC / Permission Broker - Epic 8)
+* **Observation:** The field is directly editable by anyone opening the window[cite: 18].
+* **ORCIA Opportunity:** Restrict pre-prompt editing via the `<PermissionGuard />` component:
+  * For a read-only profile (`workflows:read`), display the instruction as a static read-only Markdown block, with the `Save` button hidden.
+  * Modification (`workflows:write`) must be subject to a prior validation Gate (checking for absence of contradictory directives or *prompt injection* security flaws) before final publication.
+next image
 
 Markdown
-# Brief Écran 15 : Modale du Contrat de Workflow - Paramètres et Gabarit de Sortie (Page 16 du PDF)
+# Screen Brief 15: Workflow Contract Modal - Parameters and Output Template (PDF Page 16)
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Modale de définition formelle du **Contrat du workflow** accessible depuis l'action `Contrat` de la barre supérieure du studio[cite: 11, 19].
-* **Principe clé mis en avant :** Cadrage strict des entrées attendues et de la structure du livrable pour garantir la reproductibilité et la comparabilité entre différentes exécutions (*« Ce qui rend deux exécutions comparables »*)[cite: 19].
-
----
-
-## 2. Décomposition de l'Interface
-
-### Modale « Contrat du workflow »
-* **En-tête & Description :**
-  * Icône de connecteurs / curseurs, titre `Contrat du workflow` et croix de fermeture `✕`[cite: 19].
-  * Définition explicative : *« Ce qu'il attend en entrée, et la forme imposée de son livrable. C'est ce qui rend deux exécutions comparables. »*[cite: 19]
-
-### Section « Paramètres » (Variables d'Entrée)
-* **Bouton d'action :** `+ Ajouter` pour déclarer une nouvelle variable[cite: 19].
-* **Consigne de templating :** *« Écrivez {nom} dans une instruction ou une configuration de nœud : la valeur y sera substituée au lancement. Sans valeur par défaut, le paramètre est requis et le workflow refuse de démarrer sans lui. »*[cite: 19]
-* **État vide affiché :** Mention explicite *« Aucun paramètre : le workflow se lance tel quel. »*[cite: 19]
-
-### Section « Gabarit de sortie » (Structure du Livrable)
-* **Règle de restitution :** *« Les sections imposées au livrable. La synthèse finale les reprend telles quelles ; une section sans matière est signalée, jamais supprimée. »*[cite: 19]
-* **Sections Markdown imposées au livrable :**
-  * `## Synthèse`[cite: 19]
-  * `## Avancement par EPIC`[cite: 19]
-  * `## Risques`[cite: 19]
-  * `## Décisions attendues`[cite: 19]
-
-### Pied de Modale
-* Bouton d'action primaire `Enregistrer`[cite: 19].
+## 1. Screen Summary
+* **Primary role:** Modal for formal definition of the **Workflow Contract**, accessible from the `Contract` action in the studio's top bar[cite: 11, 19].
+* **Highlighted key principle:** Strict framing of expected inputs and deliverable structure to guarantee reproducibility and comparability across different executions (*"What makes two executions comparable"*)[cite: 19].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Formalisation de Schémas Stricts d'I/O (Pydantic / JSON Schema) (Story 3.1)
-* **Constat :** EXEMPLE structure les paramètres en entrée et impose les sections du livrable de sortie sous forme de titres Markdown[cite: 19].
-* **Opportunité ORCIA :** Dans ORCIA, adosser ce contrat à des schémas Pydantic / JSON Schema stricts dans le `Workflow-as-Code`[cite: 1, 2] :
-  * Déclarer les inputs avec types, contraintes de validation et descriptions (ex. `feature_id: str`, `target_version: SemVer`).
-  * Définir le gabarit de sortie comme un artefact ontologique ou un template Spec-Kit (OpenSpec) versionné dans le dépôt, garantissant l'intégrité des données avant injection dans la base PostgreSQL[cite: 1, 2].
+### "Workflow contract" Modal
+* **Header & Description:**
+  * Connectors / sliders icon, `Workflow contract` title, and close cross `✕`[cite: 19].
+  * Explanatory definition: *"What it expects as input, and the enforced shape of its deliverable. This is what makes two executions comparable."*[cite: 19]
 
-### B. Contrôle d'Intégrité par Gate Déterministe au Runtime (Story 3.5)
-* **Constat :** EXEMPLE signale si une section obligatoire manque de matière sans la supprimer[cite: 19].
-* **Opportunité ORCIA :** Transformer cette vérification en une **Gate Déterministe de Conformité de Gabarit**[cite: 2] :
-  * Si l'agent LLM omet une section obligatoire (ex. `## Risques` ou `## Décisions attendues`)[cite: 19], la Gate l'intercepte immédiatement.
-  * Selon la sévérité configurée, le moteur déclenche soit un retry automatique avec consigne de correction, soit une suspension dans DBOS via une **Anchor Card** pour arbitrage humain (Story 3.4)[cite: 1, 2].
+### "Parameters" Section (Input Variables)
+* **Action button:** `+ Add` to declare a new variable[cite: 19].
+* **Templating instruction:** *"Write {name} in an instruction or node configuration: the value will be substituted at launch. Without a default value, the parameter is required and the workflow refuses to start without it."*[cite: 19]
+* **Displayed empty state:** Explicit message *"No parameters: the workflow runs as is."*[cite: 19]
 
-### C. Gestion des Droits sur le Contrat (Epic 8)
-* **Constat :** La modale permet de redéfinir les paramètres et le gabarit de sortie du workflow[cite: 19].
-* **Opportunité ORCIA :** Appliquer le contrôle d'accès RBAC :
-  * Pour un profil en consultation (`workflows:read`), afficher les paramètres et le gabarit en lecture seule sans le bouton `+ Ajouter` ni le bouton `Enregistrer`[cite: 1, 2, 19].
-  * La modification du contrat modifiant la signature publique du workflow, exiger le rôle `workflows:write` ou `workflows:admin` et journaliser l'opération dans la table Outbox pour notifier les consommateurs externes[cite: 1, 2].
-image suivante
+### "Output template" Section (Deliverable Structure)
+* **Rendering rule:** *"The sections enforced on the deliverable. The final summary reproduces them as is; a section without substance is flagged, never deleted."*[cite: 19]
+* **Markdown sections enforced on the deliverable:**
+  * `## Summary`[cite: 19]
+  * `## Progress by EPIC`[cite: 19]
+  * `## Risks`[cite: 19]
+  * `## Expected decisions`[cite: 19]
+
+### Modal Footer
+* Primary action button `Save`[cite: 19].
+
+---
+
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Formalizing Strict I/O Schemas (Pydantic / JSON Schema) (Story 3.1)
+* **Observation:** EXEMPLE structures input parameters and enforces output deliverable sections as Markdown headings[cite: 19].
+* **ORCIA Opportunity:** In ORCIA, back this contract with strict Pydantic / JSON Schema definitions in `Workflow-as-Code`[cite: 1, 2]:
+  * Declare inputs with types, validation constraints, and descriptions (e.g., `feature_id: str`, `target_version: SemVer`).
+  * Define the output template as an ontological artifact or a versioned Spec-Kit (OpenSpec) template in the repository, ensuring data integrity prior to injection into PostgreSQL[cite: 1, 2].
+
+### B. Integrity Check via Deterministic Gate at Runtime (Story 3.5)
+* **Observation:** EXEMPLE flags if a mandatory section lacks substance without deleting it[cite: 19].
+* **ORCIA Opportunity:** Turn this check into a **Deterministic Template Compliance Gate**[cite: 2]:
+  * If the LLM agent omits a mandatory section (e.g., `## Risks` or `## Expected decisions`)[cite: 19], the Gate intercepts it immediately.
+  * Depending on configured severity, the engine triggers either an automatic retry with a correction prompt, or a suspension in DBOS via an **Anchor Card** for human arbitration (Story 3.4)[cite: 1, 2].
+
+### C. Rights Management on the Contract (Epic 8)
+* **Observation:** The modal allows redefining the workflow's parameters and output template[cite: 19].
+* **ORCIA Opportunity:** Enforce RBAC access control:
+  * For a read-only profile (`workflows:read`), display parameters and template in read-only mode without the `+ Add` button or the `Save` button[cite: 1, 2, 19].
+  * Because modifying the contract alters the workflow's public signature, require the `workflows:write` or `workflows:admin` role and log the operation in the Outbox table to notify external consumers[cite: 1, 2].
+next image
 
 Markdown
-# Brief Écran 16 : Ajout et Typage d'un Paramètre de Contrat (Page 17 du PDF)
+# Screen Brief 16: Adding and Typing a Contract Parameter (PDF Page 17)
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Déclaration et configuration unitaire d'un paramètre d'entrée au sein de la modale `Contrat du workflow` suite au clic sur l'action `+ Ajouter`[cite: 20].
-* **Composant mis en valeur :** Ligne de formulaire compacte permettant de définir le nom technique de la variable, sa description/placeholder, sa valeur par défaut optionnelle, son type de données ainsi qu'une action de suppression directe[cite: 20].
-
----
-
-## 2. Décomposition de l'Interface
-
-### Modale « Contrat du workflow »
-* **En-tête & Description :**
-  * Rappel du rôle d'uniformisation : *« Ce qu'il attend en entrée, et la forme imposée de son livrable. C'est ce qui rend deux exécutions comparables. »*[cite: 20].
-* **Section « Paramètres » (Ligne d'attribut créée) :**
-  * Consigne de substitution contextuelle : *« Écrivez {nom} dans une instruction ou une configuration de nœud : la valeur y sera substituée au lancement. Sans valeur par défaut, le paramètre est requis et le workflow refuse de démarrer sans lui. »*[cite: 20].
-  * **Champ Nom technique :** `pi` (identifiant de variable injecté entre accolades)[cite: 20].
-  * **Champ Libellé / Description :** `Program Increment ciblé` (aide à la saisie pour l'opérateur)[cite: 20].
-  * **Champ Valeur par défaut :** `défaut (facultatif)` (placeholder)[cite: 20].
-  * **Sélecteur de type :** Menu déroulant positionné sur `Texte`[cite: 20].
-  * **Action de retrait :** Icône corbeille pour supprimer la variable déclarée[cite: 20].
-* **Bouton d'ajout :** Bouton `+ Ajouter` actif pour insérer des paramètres additionnels[cite: 20].
-* **Section inférieure :** Rappel de la zone `Gabarit de sortie`[cite: 20].
+## 1. Screen Summary
+* **Primary role:** Declaration and unit configuration of an input parameter inside the `Workflow contract` modal after clicking the `+ Add` action[cite: 20].
+* **Highlighted component:** Compact form row allowing definition of the variable's technical name, description/placeholder, optional default value, data type, as well as a direct delete action[cite: 20].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Typage Enrichi & Validation Stricte d'Ontologie (Story 3.1 & Core)
-* **Constat :** EXEMPLE propose un typage textuel générique (`Texte`)[cite: 20].
-* **Opportunité ORCIA :** Dans ORCIA, élargir le sélecteur de types aux primitives du Core et de l'Ontologie du SI[cite: 1, 2] :
-  * Types scalaires standards : `String`, `Integer`, `Boolean`, `Enum`[cite: 20].
-  * **Types ontologiques natifs :** `FeatureId`, `EpicKey`, `GitBranch`, `RepoRef`, `ServicePrincipal`[cite: 1, 2].
-  * L'association d'un type ontologique permet au parseur Pydantic de vérifier instantanément dans PostgreSQL si l'entité référencée existe réellement avant d'engager les ressources du moteur d'exécution[cite: 1, 2].
+### "Workflow contract" Modal
+* **Header & Description:**
+  * Reminder of the standardization role: *"What it expects as input, and the enforced shape of its deliverable. This is what makes two executions comparable."*[cite: 20]
+* **"Parameters" Section (Created attribute row):**
+  * Contextual substitution instruction: *"Write {name} in an instruction or node configuration: the value will be substituted at launch. Without a default value, the parameter is required and the workflow refuses to start without it."*[cite: 20]
+  * **Technical Name field:** `pi` (variable identifier injected inside curly braces)[cite: 20].
+  * **Label / Description field:** `Targeted Program Increment` (input aid for the operator)[cite: 20].
+  * **Default Value field:** `default (optional)` (placeholder)[cite: 20].
+  * **Type selector:** Dropdown menu set to `Text`[cite: 20].
+  * **Remove action:** Trash icon to delete the declared variable[cite: 20].
+* **Add button:** Active `+ Add` button to insert additional parameters[cite: 20].
+* **Lower section:** Reminder of the `Output template` area[cite: 20].
 
-### B. Inférence Automatique des Variables par Analyse Statique
-* **Constat :** La variable doit être ajoutée manuellement après avoir été saisie sous forme `{nom}` dans les nœuds[cite: 20].
-* **Opportunité ORCIA :** Intégrer une détection proactive : si l'utilisateur saisit `{epic_key}` ou `{sprint}` dans les instructions d'un step ou d'un prompt[cite: 12, 20], l'éditeur ORCIA propose automatiquement d'ajouter la variable correspondante au contrat d'entrée via une notification non bloquante.
+---
 
-### C. Contrôle RBAC sur la Déclaration du Contrat (Epic 8)
-* **Constat :** Les champs de saisie et la corbeille sont directement modifiables[cite: 20].
-* **Opportunité ORCIA :** Appliquer le composant `<PermissionGuard />` :
-  * Pour le rôle `workflows:read`, rendre la ligne sous forme de tableau statique (badge `pi`, libellé, type et valeur par défaut en texte brut sans corbeille ni bouton d'ajout)[cite: 1, 2, 20].
-  * Réserver l'édition aux détenteurs de `workflows:write`[cite: 1, 2].
-image suivante
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Enriched Typing & Strict Ontology Validation (Story 3.1 & Core)
+* **Observation:** EXEMPLE offers generic text typing (`Text`)[cite: 20].
+* **ORCIA Opportunity:** In ORCIA, expand the type selector to Core and Enterprise IS Ontology primitives[cite: 1, 2]:
+  * Standard scalar types: `String`, `Integer`, `Boolean`, `Enum`[cite: 20].
+  * **Native ontological types:** `FeatureId`, `EpicKey`, `GitBranch`, `RepoRef`, `ServicePrincipal`[cite: 1, 2].
+  * Associating an ontological type enables the Pydantic parser to instantly verify in PostgreSQL whether the referenced entity actually exists before committing execution engine resources[cite: 1, 2].
+
+### B. Automatic Variable Inference via Static Analysis
+* **Observation:** The variable must be added manually after being typed as `{name}` in the nodes[cite: 20].
+* **ORCIA Opportunity:** Integrate proactive detection: if the user types `{epic_key}` or `{sprint}` in a step's instructions or prompt[cite: 12, 20], the ORCIA editor automatically offers to add the corresponding variable to the input contract via a non-blocking notification.
+
+### C. RBAC Control on Contract Declaration (Epic 8)
+* **Observation:** Input fields and the trash icon are directly editable[cite: 20].
+* **ORCIA Opportunity:** Apply the `<PermissionGuard />` component:
+  * For the `workflows:read` role, render the row as a static table (`pi` badge, label, type, and default value in plain text with no trash icon or add button)[cite: 1, 2, 20].
+  * Reserve editing for holders of `workflows:write`[cite: 1, 2].
+next image
 
 Markdown
-# Brief Écran 17 : Configuration des Déclencheurs de Workflow (Page 18 du PDF)
+# Screen Brief 17: Workflow Triggers Configuration (PDF Page 18)
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Modale de configuration des **Déclencheurs** (*Triggers*), accessible depuis la barre d'outils supérieure du studio de workflow[cite: 11, 21].
-* **Principe clé mis en avant :** Définition des conditions de démarrage autonome du workflow[cite: 21]. La modale combine une planification temporelle récurrente et des déclencheurs événementiels réactifs[cite: 21].
-
----
-
-## 2. Décomposition de l'Interface
-
-### Modale « Déclencheurs »
-* **En-tête & Description :**
-  * Icône éclair, titre `Déclencheurs` et bouton de fermeture `✕`[cite: 21].
-  * Sous-titre fonctionnel : *« Choisissez quand ce workflow peut démarrer automatiquement. »*[cite: 21]
-
-### Section « Planification » (Temporelle)
-* **Boutons de périodicité :** `Aucune`, `Une fois`, `Chaque semaine`, `Intervalle` (actif / sélectionné en bleu foncé)[cite: 21].
-* **Paliers de fréquence (pour « Intervalle ») :** `15 min`, `1 h`, `6 h` (sélectionné), `24 h`[cite: 21].
-* **Texte explicatif dynamique :** *« Toutes les 6 h, à compter du dernier passage. »*[cite: 21]
-* **Règle de sécurité affichée :** *« Seul un workflow publié démarre tout seul. Un PowerPoint attendu doit avoir son deck de référence (Contrat). »*[cite: 21]
-
-### Section « Événements » (Réaction aux changements)
-* **Cases à cocher événementielles :**
-  * ☐ `Nouveau document indexé`[cite: 21]
-  * ☐ `Source synchronisée`[cite: 21]
-
-### Pied de Modale
-* Bouton d'action principal `Enregistrer`[cite: 21].
+## 1. Screen Summary
+* **Primary role:** **Triggers** configuration modal, accessible from the workflow studio's top toolbar[cite: 11, 21].
+* **Highlighted key principle:** Definition of autonomous workflow startup conditions[cite: 21]. The modal combines recurring time-based scheduling and reactive event-driven triggers[cite: 21].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Déclencheurs Événementiels pilotés par la Table Outbox (Story 3.2c)
-* **Constat :** EXEMPLE propose deux déclencheurs génériques liés à la base documentaire (`Nouveau document indexé`, `Source synchronisée`)[cite: 21].
-* **Opportunité ORCIA :** Dans ORCIA, coupler directement ces déclencheurs à l'**Outbox transactionnelle** et aux événements du domaine :
-  * Déclencheurs liés au catalogue fédéré : `spec:created`, `spec:updated`, `jira:sprint_started`, `git:pr_opened`[cite: 1, 2].
-  * Dès qu'un événement métier est validé dans PostgreSQL, le scheduler DBOS instancie de manière durable le workflow associé sans nécessiter de polling récurrent consommateur de ressources[cite: 1, 2].
+### "Triggers" Modal
+* **Header & Description:**
+  * Lightning icon, `Triggers` title, and close button `✕`[cite: 21].
+  * Functional subtitle: *"Choose when this workflow can start automatically."*[cite: 21]
 
-### B. Planification Durable nativement gérée par DBOS
-* **Constat :** La planification par intervalle (`15 min`, `1 h`, `6 h`, `24 h`) tourne comme un cron classique[cite: 21].
-* **Opportunité ORCIA :** Exploiter les capacités de temporisation et de planification de **DBOS** :
-  * Chaque déclencheur programmé bénéficie de la tolérance aux pannes native : en cas de redémarrage de l'instance ou de bascule de nœud, l'état du timer est conservé en base[cite: 1, 2].
-  * Intégrer un mode d'alignement fin (ex. syntaxe Cron standardisée ou synchronisation avec le calendrier d'itérations SAFe / PI) pour déclencher automatiquement des audits de fin de sprint[cite: 5, 21].
+### "Schedule" Section (Time-Based)
+* **Periodicity buttons:** `None`, `Once`, `Weekly`, `Interval` (active / selected in dark blue)[cite: 21].
+* **Frequency steps (for "Interval"):** `15 min`, `1 h`, `6 h` (selected), `24 h`[cite: 21].
+* **Dynamic explanatory text:** *"Every 6 h, counting from the last run."*[cite: 21]
+* **Displayed security rule:** *"Only a published workflow starts on its own. An expected PowerPoint must have its reference deck (Contract)."*[cite: 21]
 
-### C. Contrôle RBAC sur l'Automatisation (Epic 8)
-* **Constat :** Activer une automatisation toutes les 6 heures peut générer des coûts d'inférence LLM significatifs en production[cite: 21].
-* **Opportunité ORCIA :** Restreindre l'activation des déclencheurs automatiques via le modèle d'habilitations de l'Epic 8 :
-  * La modification des déclencheurs récurrents doit requérir la permission `workflows:triggers:manage` ou `workflows:write`[cite: 1, 2].
-  * Pour un profil en consultation (`workflows:read`), la modale s'affiche en lecture seule (indicateurs statiques sans possibilité de basculer les boutons ni de cocher les événements)[cite: 1, 2, 21].
-image suivante
+### "Events" Section (Reaction to Changes)
+* **Event checkboxes:**
+  * ☐ `New document indexed`[cite: 21]
+  * ☐ `Source synchronized`[cite: 21]
+
+### Modal Footer
+* Primary action button `Save`[cite: 21].
+
+---
+
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Event-Driven Triggers Driven by the Outbox Table (Story 3.2c)
+* **Observation:** EXEMPLE offers two generic triggers tied to the document base (`New document indexed`, `Source synchronized`)[cite: 21].
+* **ORCIA Opportunity:** In ORCIA, couple these triggers directly to the **transactional Outbox** and domain events:
+  * Triggers tied to the federated catalog: `spec:created`, `spec:updated`, `jira:sprint_started`, `git:pr_opened`[cite: 1, 2].
+  * As soon as a business event is committed in PostgreSQL, the DBOS scheduler durably instantiates the associated workflow without requiring resource-consuming recurring polling[cite: 1, 2].
+
+### B. Durable Scheduling Natively Managed by DBOS
+* **Observation:** Interval scheduling (`15 min`, `1 h`, `6 h`, `24 h`) runs like a classic cron[cite: 21].
+* **ORCIA Opportunity:** Leverage **DBOS** timer and scheduling capabilities:
+  * Each scheduled trigger benefits from native fault tolerance: on instance restart or node failover, the timer state is preserved in the database[cite: 1, 2].
+  * Integrate a fine-grained alignment mode (e.g., standardized Cron syntax or synchronization with the SAFe / PI iteration calendar) to automatically trigger end-of-sprint audits[cite: 5, 21].
+
+### C. RBAC Control on Automation (Epic 8)
+* **Observation:** Enabling automation every 6 hours can generate significant LLM inference costs in production[cite: 21].
+* **ORCIA Opportunity:** Restrict activation of automatic triggers via the Epic 8 authorization model:
+  * Modifying recurring triggers must require the `workflows:triggers:manage` or `workflows:write` permission[cite: 1, 2].
+  * For a read-only profile (`workflows:read`), the modal displays in read-only mode (static indicators without the ability to toggle buttons or check events)[cite: 1, 2, 21].
+next image
 
 Markdown
-# Brief Écran 18 : Modale de Test Unitaire du Workflow (Page 19 du PDF)
+# Screen Brief 18: Workflow Unit Test Modal (PDF Page 19)
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Modale de déclenchement d'un test fonctionnel direct (*Dry-Run / Test Runner*), ouverte via le bouton `▷ Tester` de la barre supérieure du studio de workflow[cite: 11, 22].
-* **Composant mis en valeur :** Dialogue modal simplifié permettant de soumettre une consigne ou une charge utile d'essai (*payload*) afin d'exécuter le workflow brouillon sans impacter l'état de production[cite: 22].
-
----
-
-## 2. Décomposition de l'Interface
-
-### Modale « Tester le workflow »
-* **En-tête & Notification d'enregistrement :**
-  * Titre explicite `Tester le workflow` et bouton de fermeture `✕`[cite: 22].
-  * Avertissement contextuel de sauvegarde automatique : *« Le brouillon sera enregistré puis exécuté avec cette demande. »*[cite: 22]
-* **Champ de saisie de la demande (« Demande ») :**
-  * Zone de texte multiligne avec curseur actif[cite: 22].
-  * Placeholder incitatif : *« Décrivez la demande à traiter par le workflow... »*[cite: 22]
-* **Action d'amorçage :**
-  * Bouton d'action primaire en pied de boîte : `▷ Lancer le test`[cite: 22].
+## 1. Screen Summary
+* **Primary role:** Modal for triggering a direct functional test (*Dry-Run / Test Runner*), opened via the `▷ Test` button in the workflow studio's top toolbar[cite: 11, 22].
+* **Highlighted component:** Simplified modal dialog allowing submission of a prompt or test payload to execute the draft workflow without impacting production state[cite: 22].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Exécution Éphémère dans le Bac à Sable « What-If » (Story 3.5 & DBOS)
-* **Constat :** EXEMPLE enregistre directement le brouillon courant et lance un test sans expliciter l'environnement d'isolation[cite: 22].
-* **Opportunité ORCIA :** Coupler ce bouton de test au **moteur de simulation What-If** d'ORCIA[cite: 2] :
-  * L'exécution s'opère dans un bac à sable transactionnel éphémère (*What-If Sandbox*) sous DBOS[cite: 2].
-  * Tous les appels vers les connecteurs tiers (Jira, Git, Confluence) sont interceptés ou simulés en mode lecture stricte[cite: 1, 2, 15].
-  * Aucun artefact n'est persisté en production tant que le test n'a pas été formellement validé par les Gates[cite: 2].
+### "Test the workflow" Modal
+* **Header & Save Notification:**
+  * Explicit title `Test the workflow` and close button `✕`[cite: 22].
+  * Contextual auto-save warning: *"The draft will be saved and then executed with this request."*[cite: 22]
+* **Request input field ("Request"):**
+  * Multiline text box with active cursor[cite: 22].
+  * Prompting placeholder: *"Describe the request to be processed by the workflow..."*[cite: 22]
+* **Launch action:**
+  * Primary action button at dialog footer: `▷ Run test`[cite: 22].
 
-### B. Injection des Paramètres Structurés du Contrat
-* **Constat :** L'écran propose une unique zone de texte libre générique (*« Demande »*), en contradiction relative avec la modale de contrat précédente qui formalisait des variables nommées (ex. `{pi}`)[cite: 20, 22].
-* **Opportunité ORCIA :** Remplacer ou compléter le champ texte par un **formulaire dynamique généré à partir du contrat de workflow** (Story 3.1)[cite: 20] :
-  * Si le contrat requiert `feature_id` ou `sprint_target`, afficher des inputs typés dédiés avec validation de schéma Pydantic avant envoi[cite: 1, 2, 20].
-  * Proposer un sélecteur d'échantillons de test (*Presets / Fixtures*) issus de l'ontologie existante pour éviter la saisie manuelle répétitive[cite: 1, 2].
+---
 
-### C. Visualisation de l'Exécution Pas-à-Pas et des Gates
-* **Constat :** Le dialogue se concentre uniquement sur le lancement sans montrer le retour d'exécution attendu[cite: 22].
-* **Opportunité ORCIA :** Dès le clic sur `Lancer le test`, transformer le canvas du studio ou ouvrir un tiroir latéral affichant :
-  * La progression pas-à-pas sous forme de télémétrie DBOS (statut des steps déterministes et probabilistes)[cite: 2].
-  * L'état d'évaluation des **Gates** intermédiaires (vert / rouge)[cite: 2].
-  * La génération simulée d'une **Anchor Card** si un arbitrage humain fictif est rencontré dans le flux de test[cite: 2].
+## 3. Improvement Opportunities & Transposition for ORCIA
 
-### D. Contrôle d'Accès au Test (Epic 8)
-* **Constat :** Le bouton de lancement de test consomme des ressources de calcul et de modèles d'inférence[cite: 10, 22].
-* **Opportunité ORCIA :** Conditionner l'action `Lancer le test` à la permission `workflows:test` ou `workflows:write`[cite: 1, 2]. Pour un profil en lecture seule (`workflows:read`), le bouton est désactivé avec mention du quota restant ou de la permission requise[cite: 1, 2].
-image suivante
+### A. Ephemeral Execution in the "What-If" Sandbox (Story 3.5 & DBOS)
+* **Observation:** EXEMPLE directly saves the current draft and launches a test without making the isolation environment explicit[cite: 22].
+* **ORCIA Opportunity:** Couple this test button to ORCIA's **What-If simulation engine**[cite: 2]:
+  * Execution runs inside an ephemeral transactional sandbox (*What-If Sandbox*) under DBOS[cite: 2].
+  * All calls to third-party connectors (Jira, Git, Confluence) are intercepted or simulated in strict read-only mode[cite: 1, 2, 15].
+  * No artifact is persisted to production until the test has been formally validated by the Gates[cite: 2].
+
+### B. Injecting Structured Contract Parameters
+* **Observation:** The screen provides a single generic free-text field (*"Request"*), in relative contradiction with the previous contract modal that formalized named variables (e.g., `{pi}`)[cite: 20, 22].
+* **ORCIA Opportunity:** Replace or supplement the text field with a **dynamic form generated from the workflow contract** (Story 3.1)[cite: 20]:
+  * If the contract requires `feature_id` or `sprint_target`, display dedicated typed inputs with Pydantic schema validation before submission[cite: 1, 2, 20].
+  * Provide a test sample selector (*Presets / Fixtures*) sourced from the existing ontology to avoid repetitive manual entry[cite: 1, 2].
+
+### C. Step-by-Step Execution and Gate Visualization
+* **Observation:** The dialog focuses solely on launching without showing the expected execution feedback[cite: 22].
+* **ORCIA Opportunity:** As soon as `Run test` is clicked, transform the studio canvas or open a side drawer displaying:
+  * Step-by-step progress as DBOS telemetry (status of deterministic and probabilistic steps)[cite: 2].
+  * Evaluation status of intermediate **Gates** (green / red)[cite: 2].
+  * Simulated generation of an **Anchor Card** if a mock human arbitration point is encountered in the test flow[cite: 2].
+
+### D. Test Access Control (Epic 8)
+* **Observation:** The test launch button consumes compute resources and inference models[cite: 10, 22].
+* **ORCIA Opportunity:** Gate the `Run test` action on the `workflows:test` or `workflows:write` permission[cite: 1, 2]. For a read-only profile (`workflows:read`), the button is disabled with a note indicating remaining quota or required permission[cite: 1, 2].
+next image
 
 Markdown
-# Brief Écran 19 : Carte d'un Workflow Publié (Page 20 du PDF)
+# Screen Brief 19: Published Workflow Card (PDF Page 20)
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Présentation sous forme de carte d'un workflow ayant basculé avec succès dans l'état `Publié` au sein du catalogue d'équipe (`Workflows Mon Compte`)[cite: 23].
-* **Composant mis en valeur :** Transition de statut de la carte : les compteurs passent à `PUBLIÉS : 1`, le workflow est classé dans l'onglet `Publiés 1` et le bouton d'action primaire devient `▷ Exécuter` (au lieu de `Publier`)[cite: 23].
-
----
-
-## 2. Décomposition de l'Interface
-
-### En-tête & Indicateurs de Volumétrie
-* **Titre :** `Workflows Mon Compte` — *« Gérez, publiez et suivez les workflows de l'équipe »*[cite: 23].
-* **Compteurs globaux :**
-  * `WORKFLOWS : 1`[cite: 23]
-  * `PUBLIÉS : 1` (mis en surbrillance avec badge de confirmation)[cite: 23]
-
-### Onglets de Filtrage
-* **Onglet actif :** `Publiés 1` sélectionné (versus `Brouillons 0`, `Corbeille 0`)[cite: 23].
-
-### Carte du Workflow Publié
-* **Identité & Version :**
-  * Puce verte d'état avec mention `Brouillon du 15/10/2026 12:19` et version `v1`[cite: 23].
-  * Badge d'état vert en haut à droite : `Publié`[cite: 23].
-* **Miniature de Graphe (*Mini-Map Preview*) :**
-  * Rendu miniature montrant les 8 étapes interconnectées avec leurs icônes fonctionnelles[cite: 23].
-* **Métadonnées de composition :**
-  * `8 étapes` (mise à jour par rapport aux 7 étapes du draft initial)[cite: 10, 23].
-  * `Jamais exécuté`[cite: 23].
-* **Actions Opérationnelles :**
-  * Bouton d'action primaire : `▷ Exécuter` (lancement de la chaîne en production nominale)[cite: 23].
-  * Bouton secondaire : `Modifier` (ouverture du studio de conception)[cite: 23].
-  * Menu contextuel `...` pour les actions de gestion (duplication, archivage, révocation)[cite: 23].
+## 1. Screen Summary
+* **Primary role:** Card-based presentation of a workflow that has successfully transitioned to the `Published` state within the team catalog (`My Account Workflows`)[cite: 23].
+* **Highlighted component:** Card status transition: counters update to `PUBLISHED: 1`, the workflow is filed under the `Published 1` tab, and the primary action button becomes `▷ Execute` (instead of `Publish`)[cite: 23].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Cycle de Vie et Déclenchement Nominal sous DBOS (Story 3.2b & Core)
-* **Constat :** Le passage à l'état `Publié` active l'action `Exécuter` directe[cite: 23].
-* **Opportunité ORCIA :** Lier l'action `Exécuter` au moteur d'orchestration durable **DBOS** :
-  * Le clic instancie un workflow d'exécution avec un `workflow_id` unique et persistant dans PostgreSQL.
-  * Ouvrir immédiatement un tiroir ou une page d'exécution affichant le suivi télémétrique en direct (progression des steps déterministes, appels LLM, et évaluation des Gates)[cite: 2].
+### Header & Volume Indicators
+* **Title:** `My Account Workflows` — *"Manage, publish, and track the team's workflows"*[cite: 23].
+* **Global counters:**
+  * `WORKFLOWS: 1`[cite: 23]
+  * `PUBLISHED: 1` (highlighted with confirmation badge)[cite: 23]
 
-### B. Gestion des Versions et Immuabilité des Workflows Publiés (Story 3.1)
-* **Constat :** Le bouton `Modifier` reste présent directement sur la version publiée (`v1`)[cite: 23].
-* **Opportunité ORCIA :** Appliquer une politique stricte d'**immuabilité des versions de production** :
-  * Un workflow publié ne doit pas être altéré en place : le clic sur `Modifier` génère automatiquement un nouveau draft incrémental (`v1.1.0-draft` ou `v2.0.0-draft`), laissant la version `v1.0.0` active et disponible pour les consommateurs (API, Chat, Outbox)[cite: 1, 2].
-  * Ce mécanisme garantit qu'aucune exécution en cours n'est corrompue par un changement de définition à chaud sous DBOS.
+### Filter Tabs
+* **Active tab:** `Published 1` selected (versus `Drafts 0`, `Trash 0`)[cite: 23].
 
-### C. Habilitations Granulaires d'Exécution vs Modification (Epic 8)
-* **Constat :** Les boutons `Exécuter` et `Modifier` sont juxtaposés sans distinction de rôle[cite: 23].
-* **Opportunité ORCIA :** Dissocier les permissions avec `<PermissionGuard />` :
-  * Un utilisateur disposant du rôle `workflows:trigger` ou opérateur métier voit uniquement le bouton `Exécuter`.
-  * Seul un détenteur du rôle `workflows:write` ou `workflows:admin` voit le bouton `Modifier` et le menu de gestion `...`[cite: 1, 2].
-  * Pour un profil auditeur (`workflows:read`), le bouton principal devient `Consulter l'historique des runs`.
-image suivante
+### Published Workflow Card
+* **Identity & Version:**
+  * Green status dot with label `Draft of 15/10/2026 12:19` and version `v1`[cite: 23].
+  * Green status badge at top right: `Published`[cite: 23].
+* **Graph Thumbnail (*Mini-Map Preview*):**
+  * Thumbnail rendering showing the 8 interconnected steps with their functional icons[cite: 23].
+* **Composition Metadata:**
+  * `8 steps` (updated from the 7 steps of the initial draft)[cite: 10, 23].
+  * `Never executed`[cite: 23].
+* **Operational Actions:**
+  * Primary action button: `▷ Execute` (launching the chain in nominal production)[cite: 23].
+  * Secondary button: `Edit` (opening the design studio)[cite: 23].
+  * Context menu `...` for management actions (duplicate, archive, revoke)[cite: 23].
+
+---
+
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Lifecycle and Nominal Triggering under DBOS (Story 3.2b & Core)
+* **Observation:** Transitioning to `Published` enables the direct `Execute` action[cite: 23].
+* **ORCIA Opportunity:** Bind the `Execute` action to the **DBOS** durable orchestration engine:
+  * Clicking instantiates an execution workflow with a unique, persistent `workflow_id` in PostgreSQL.
+  * Immediately open a drawer or execution page displaying live telemetry tracking (progress of deterministic steps, LLM calls, and Gate evaluations)[cite: 2].
+
+### B. Version Management and Immutability of Published Workflows (Story 3.1)
+* **Observation:** The `Edit` button remains present directly on the published version (`v1`)[cite: 23].
+* **ORCIA Opportunity:** Enforce a strict policy of **immutability for production versions**:
+  * A published workflow must not be altered in place: clicking `Edit` automatically spawns a new incremental draft (`v1.1.0-draft` or `v2.0.0-draft`), leaving version `v1.0.0` active and available to consumers (API, Chat, Outbox)[cite: 1, 2].
+  * This mechanism guarantees that no in-flight execution is corrupted by a hot definition change under DBOS.
+
+### C. Granular Authorizations for Execution vs Modification (Epic 8)
+* **Observation:** The `Execute` and `Edit` buttons sit side by side without role distinction[cite: 23].
+* **ORCIA Opportunity:** Separate permissions with `<PermissionGuard />`:
+  * A user with the `workflows:trigger` role or business operator sees only the `Execute` button.
+  * Only a holder of `workflows:write` or `workflows:admin` sees the `Edit` button and the `...` management menu[cite: 1, 2].
+  * For an auditor profile (`workflows:read`), the primary button becomes `View run history`.
+next image
 
 Markdown
-# Brief Écran 20 : Vue Catalogue des Produits de l'Équipe (Page 21 du PDF)
+# Screen Brief 20: Team Products Catalog View (PDF Page 21)
 
-## 1. Synthèse de l'Écran
-* **Rôle principal :** Hub de consultation des produits d'ingénierie et des applications sous la responsabilité de l'équipe (`Produits Mon Compte`)[cite: 24].
-* **Contexte & Règle métier affichée :** Présentation en lecture seule des produits, de leurs sources rattachées, de leur état d'accostage (*onboarding* technique), de l'audit de leur kit développeur et du suivi de trajectoire de migration[cite: 24].
-
----
-
-## 2. Décomposition de l'Interface
-
-### En-tête de Section
-* **Titre & Rôle :** `Produits Mon Compte`[cite: 24].
-* **Descriptif fonctionnel :** *« Les produits de l'équipe, en lecture : leurs sources, leur accostage, l'audit de leur kit et, pour une migration, son suivi. »*[cite: 24]
-
-### Fiche / Carte Produit (« Mon compte »)
-* **Identifiant & Statuts d'exploitation :**
-  * Nom du produit : `Mon compte`[cite: 24].
-  * Badges d'état :
-    * `RUN` (vert clair) : produit en exploitation nominale[cite: 24].
-    * `PAR DÉFAUT` (gris) : produit principal attribué à l'espace de travail de l'équipe[cite: 24].
-* **Description fonctionnelle :**
-  * *« Existant en production : évolutions et corrections. »*[cite: 24]
+## 1. Screen Summary
+* **Primary role:** Consultation hub for engineering products and applications under the team's responsibility (`My Account Products`)[cite: 24].
+* **Context & Displayed business rule:** Read-only presentation of products, their attached sources, their docking status (technical *onboarding*), their developer kit audit, and migration trajectory tracking[cite: 24].
 
 ---
 
-## 3. Opportunités d'Amélioration & Transposition pour ORCIA
+## 2. Interface Breakdown
 
-### A. Découplage Multi-Packs & Espaces Métier (Story 1.3 & Core)
-* **Constat :** EXEMPLE associe des « Produits » logiciels à l'équipe avec un typage de cycle de vie (`RUN`, `BUILD`, `MIGRATION`)[cite: 24, 26].
-* **Opportunité ORCIA :** Dans ORCIA, faire converger cette vue avec le **Registre des Packs & Contextes Métier** (Epic 8, `/settings/packs`)[cite: 1, 2] :
-  * Un produit peut être rattaché au **Pack SDLC** (dépôts Git, backlog Jira, spécifications Spec-Kit)[cite: 1, 2], mais le même catalogue doit accueillir des contextes verticaux alternatifs (ex. initiatives du Pack RH ou applications du Pack MCO)[cite: 1, 2].
-  * Le statut (`RUN`, `BUILD`, `MIGRATION`)[cite: 24, 26] doit conditionner dynamiquement les agents activés dans le graphe (ex. agents de refactorisation et tests de parité en mode *Migration*, agents de revue d'US et linting en mode *Run/Build*)[cite: 26, 27].
+### Section Header
+* **Title & Role:** `My Account Products`[cite: 24].
+* **Functional description:** *"The team's products, read-only: their sources, their docking, their kit audit, and, for a migration, its tracking."*[cite: 24]
 
-### B. Contrôle d'Accès Visuel & Mode Consultation Déclaré (Epic 8)
-* **Constat :** L'en-tête explicite que la liste est présentée *« en lecture »*[cite: 24].
-* **Opportunité ORCIA :** Formaliser ce statut de gouvernance via le composant `<PermissionGuard />` :
-  * Afficher un badge d'habilitation discret en en-tête (`Habilitation : Consultation seule` vs `Gestionnaire de produit`)[cite: 1, 2].
-  * Si l'utilisateur possède la permission `products:manage`, afficher un bouton d'action primaire `+ Nouveau Produit` ou `Démarrer une migration` pour déclarer un nouvel actif dans le catalogue fédéré (Story 1.3)[cite: 1, 30].
+### Product Sheet / Card ("My account")
+* **Identifier & Operating Statuses:**
+  * Product name: `My account`[cite: 24].
+  * Status badges:
+    * `RUN` (light green): product in nominal production operation[cite: 24].
+    * `DEFAULT` (gray): primary product assigned to the team's workspace[cite: 24].
+* **Functional description:**
+  * *"Existing in production: enhancements and fixes."*[cite: 24]
 
-### C. Indicateurs de Santé Système et Couplage Ontologique (Epic 2)
-* **Constat :** La carte actuelle est très textuelle et n'indique pas encore le volume de sources connectées sur cette vue de premier niveau[cite: 24].
-* **Opportunité ORCIA :** Enrichir la carte d'aperçu d'ORCIA avec :
-  * Le nombre d'entités ontologiques indexées dans PostgreSQL (L1 Domaines, L2 Features, L3 Scénarios, L4 Specs)[cite: 1, 2].
-  * Un badge de santé de synchronisation (connectivité GitLab/Jira)[cite: 31, 32].
-  * Un compteur des workflows durables DBOS actuellement rattachés à ce produit[cite: 1, 2].
+---
+
+## 3. Improvement Opportunities & Transposition for ORCIA
+
+### A. Multi-Pack & Business Space Decoupling (Story 1.3 & Core)
+* **Observation:** EXEMPLE associates software "Products" with the team using lifecycle typing (`RUN`, `BUILD`, `MIGRATION`)[cite: 24, 26].
+* **ORCIA Opportunity:** In ORCIA, converge this view with the **Pack & Business Context Registry** (Epic 8, `/settings/packs`)[cite: 1, 2]:
+  * A product can be attached to the **SDLC Pack** (Git repositories, Jira backlog, Spec-Kit specifications)[cite: 1, 2], while the same catalog must host alternative vertical contexts (e.g., HR Pack initiatives or MCO Pack applications)[cite: 1, 2].
+  * The status (`RUN`, `BUILD`, `MIGRATION`)[cite: 24, 26] must dynamically condition the agents enabled in the graph (e.g., refactoring and parity-test agents in *Migration* mode, US review and linting agents in *Run/Build* mode)[cite: 26, 27].
+
+### B. Visual Access Control & Declared Consultation Mode (Epic 8)
+* **Observation:** The header explicitly states that the list is presented *"read-only"*[cite: 24].
+* **ORCIA Opportunity:** Formalize this governance status via the `<PermissionGuard />` component:
+  * Display a subtle authorization badge in the header (`Authorization: Read-only` vs `Product Manager`)[cite: 1, 2].
+  * If the user holds the `products:manage` permission, display a primary action button `+ New Product` or `Start a migration` to declare a new asset in the federated catalog (Story 1.3)[cite: 1, 30].
+
+### C. System Health Indicators and Ontological Coupling (Epic 2)
+* **Observation:** The current card is very text-heavy and does not yet indicate the volume of connected sources on this top-level view[cite: 24].
+* **ORCIA Opportunity:** Enrich ORCIA's overview card with:
+  * The number of ontological entities indexed in PostgreSQL (L1 Domains, L2 Features, L3 Scenarios, L4 Specs)[cite: 1, 2].
+  * A synchronization health badge (GitLab/Jira connectivity)[cite: 31, 32].
+  * A counter of durable DBOS workflows currently attached to this product[cite: 1, 2].

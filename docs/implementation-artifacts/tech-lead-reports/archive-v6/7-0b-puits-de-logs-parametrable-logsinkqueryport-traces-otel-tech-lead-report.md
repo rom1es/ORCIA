@@ -1,129 +1,129 @@
-# Story 7.0b — Puits de Logs Paramétrable (`LogSinkQueryPort`), Adaptateur Elasticsearch / OpenSearch Prioritaire, Traces OTel OTLP & Profils Compose
+# Story 7.0b — Configurable Log Sink (`LogSinkQueryPort`), Priority Elasticsearch / OpenSearch Adapter, OTel OTLP Traces & Compose Profiles
 
-- **Date** : 2026-11-17
-- **Story / Clé Sprint** : `7-0b-puits-de-logs-parametrable-logsinkqueryport-traces-otel` (`Epic 7` / Socle d'Observabilité Paramétrable & Traces OTLP)
-- **Capacité(s)** : `CAP-202` (existant dans `docs/product/capabilities.yaml`, `partial` après 7.0a → enrichi 7.0b ; reste `partial` jusqu'à 7.0c OpenShift) — classification : `feature` (`AGENTS.md` §5)
-- **Auteur / Contexte** : Tech Lead / Senior Dev — Abstraction hexagonale de l'accès en lecture au puits de logs (`LogSinkQueryPort`), adaptateur prioritaire OpenSearch/Elasticsearch sur REST JSON (`ElasticsearchLogSinkAdapter`), calcul déterministe `compute_error_fingerprint_sha256`, traces distribuées OpenTelemetry OTLP (`opentelemetry-sdk`, `opentelemetry-exporter-otlp-proto-http`, instrumentations `fastapi`, `sqlalchemy`, `httpx`), câblage Composition Root API/Worker et profils Docker Compose (`logs-elastic`, `logs-loki`) (`FR-23`, `FR-24`, `FR-29`, `NFR-OBS-1`, `NFR-SEC-4`, `AD-12`, `AD-18`, `AD-19`, `AD-23`).
-- **Commits associés** : *(géré par l'orchestrateur parent après validation)*
-
----
-
-## 1. Analyse du Besoin & Étude d'Impact Tech Lead (Pré-Implémentation)
-
-### 1.1 Contexte & Problématique
-- **Comportement actuel** :
-  - `Story 7.0a` a posé la journalisation unifiée 12-Factor sur `stdout` (`JSON` 1 ligne aligné ECS via `structlog` + `ProcessorFormatter`, masquage des secrets et propagation du `trace_id`).
-  - En revanche, `.venv` ne contient aujourd'hui que `opentelemetry-api==1.45.1` sans `opentelemetry-sdk`, sans exportateur OTLP ni instrumentations automatiques (`fastapi`, `sqlalchemy`, `httpx`). Les logs émis sous `TracerProvider` ne bénéficient pas encore d'export OTLP ni d'auto-instrumentation ASGI/SQL/HTTPX.
-  - Il n'existe aucun port hexagonal `LogSinkQueryPort` ni aucun adaptateur pour interroger le puits de logs en lecture (`query_logs`, `count_errors`, `healthcheck`), ce qui bloque l'implémentation de `Story 7.2` (`LOG_SINK_ALERT`) et de `AIOPS-INCIDENT-LOOP-01` (`POST_ACTION_VERIFICATION`).
-  - `infra/docker/docker-compose.yml` ne déclare ni les profils optionnels `--profile logs-elastic` / `--profile logs-loki`, ni la rotation Docker `json-file` (`max-size: "50m"`, `max-file: "3"`).
-- **Comportement attendu** :
-  - Port hexagonal pur `LogSinkQueryPort` + modèles immuables `LogQuery` / `LogEntry` + `NoopLogSinkAdapter` accessibles via `orcia_core.ports.log_sink` (zéro import SDK/framework, conforme Contrat 3 `import-linter`).
-  - Calcul d'empreinte d'erreur déterministe `compute_error_fingerprint_sha256(service, exception_type, top_frame) -> "sha256:<64-hex>"` et extraction `extract_top_frame` 100 % côté ORCIA (`AD-23` Invariant 3).
-  - Adaptateur prioritaire `ElasticsearchLogSinkAdapter` compatible OpenSearch 2.x et Elasticsearch 8.x via `httpx.AsyncClient` sur REST JSON standard (`/_search`, `/_count`, `/_cluster/health`), protégé par garde-fou SSRF sur l'URL et authentification optionnelle via `SecretRef` / `SecretProviderPort` (zéro fuite de secret, zéro `except Exception:` muet).
-  - Traces distribuées OpenTelemetry via `configure_tracing(...)` (`OTEL_TRACES_EXPORTER=otlp|console|none`, `OTEL_EXPORTER_OTLP_ENDPOINT`) et `instrument_runtime(app, engine)` — sans **jamais** instancier de `LoggerProvider` ni `OTLPLogExporter` (`AD-23` Invariant 1), tout en préservant les spans actifs dans `bind_trace_context` et l'injection `trace_id`/`span_id` dans `structlog`.
-  - Câblage exclusif au Composition Root (`initialize_app_services` / `app_lifespan` + `get_log_sink_port` dans `apps/api/src/orcia_api/dependencies/`, et initialisation worker dans `apps/worker/`) via `build_log_sink_from_env(...)` (`LOG_SINK_BACKEND=elasticsearch|loki|none`, défaut `none`).
-  - Profils Compose `--profile logs-elastic` (`opensearchproject/opensearch:2.19.1` + `grafana/grafana:11.5.1`) et `--profile logs-loki` (`grafana/loki:3.4.1` + `grafana/grafana:11.5.1`) + rotation `json-file` `50m`/`3` sur les services applicatifs.
-- **Contraintes `ARCHITECTURE-SPINE.md` (`AD-19`, `AD-23`)** :
-  - `orcia_core.ports` et `orcia_core.observability` sont en **couche 5** du Contrat 2 `[tool.importlinter]` (`domain | ports | config | observability | storage`) : ni l'un ni l'autre ne peuvent importer les couches `1..4`, ni s'importer mutuellement entre frères de couche 5. Les primitives pures partagées (`LogQuery`, `LogEntry`, `LogSinkQueryPort`, `NoopLogSinkAdapter`) sont donc placées dans `orcia_core.kernel.log_sink_ports` (couche 6) et ré-exportées proprement par `orcia_core.ports.log_sink` et `orcia_core.ports` (conformément au modèle existant `secret_ports.py` / `ecs_formatter.py` et `ports.py` / `storage/claim_check.py`).
-  - Contrat 3 (`orcia_core.kernel`, `orcia_core.domain`, `orcia_core.ports`) : zéro import SDK/framework (`httpx`, `opentelemetry-sdk`, `fastapi`, `sqlalchemy`, etc.).
-  - Alignement des versions résolues `opentelemetry-*` dans `ARCHITECTURE-SPINE.md` (`## Stack`) pour garantir `lint_spine.py` = `0 findings`.
-
-### 1.2 Exploration, Analyse d'Impact GitNexus, Factorisation & Dette Technique
-- **Analyse d'Impact GitNexus (`gitnexus_context`, `gitnexus_impact`, `gitnexus_query` sur `repo: "/home/romain/Documents/Projects/ORCIA"`)** :
-  - `configure_logging` (`packages/orcia-core/src/orcia_core/observability/logging.py:199-271`) : `impactedCount: 2` (`configure_structlog`, `ensure_logging_configured`), risque `LOW` ; toutefois `bind_trace_context` (`logging.py:106-148`) est invoquée par `TraceContextMiddleware` (`apps/api/src/orcia_api/middleware/trace_and_error.py:52`) et les workers (`broker.py`, `outbox_relay.py`, `dbos_workflow_runner.py`, `docling_indexer.py`, `codegraph_indexer.py`, `rag_reindexer.py`).
-    - *Découverte critique* : lorsqu'un vrai span OTel `TracerProvider` est actif (`span.is_recording() == True`), `bind_trace_context` attachait un `NonRecordingSpan` par-dessus le span actif et `ecs_formatter._resolve_active_trace_fields` donnait la priorité à `_trace_ctx_var` sur `otel_trace.get_current_span()`. L'ajustement ciblé préserve tout span enregistrant actif dans `otel_context` et résout dynamiquement `trace_id`/`span_id` du span actif tout en conservant `workspace_id`/`run_id`/`step_id`.
-  - `app_lifespan` & `initialize_app_services` (`apps/api/src/orcia_api/dependencies/core_and_lifespan.py:118-350`) : Composition Root unique (`apps/api/src/orcia_api/main.py:10,86,94` et ensemble des `dependencies/*.py`). `app.state.http_client` (`httpx.AsyncClient` partagé) y est déjà initialisé en ligne 295 : l'injection de `app.state.log_sink = build_log_sink_from_env(http_client=app.state.http_client)` et le démarrage/arrêt de `configure_tracing` / `instrument_runtime` / `shutdown_tracing` s'y intègrent sans singleton d'import.
-  - `configure_broker` (`apps/worker/src/orcia_worker/broker.py:62`) et `roles.py:main` (`apps/worker/src/orcia_worker/roles.py:19`) : points d'entrée d'initialisation des workers où `configure_tracing` doit être appelé de manière idempotente selon `ORCIA_WORKER_ROLE`.
-- **Exploration & Chiffres Clés (Environnement & Dépendances)** :
-  - Résolution à sec `uv pip install --dry-run` validée : `opentelemetry-sdk==1.45.2`, `opentelemetry-exporter-otlp-proto-http==1.45.2`, `opentelemetry-instrumentation-fastapi==0.66b2`, `opentelemetry-instrumentation-sqlalchemy==0.66b2`, `opentelemetry-instrumentation-httpx==0.66b2`.
-  - `logging.py` compte `318` lignes ; la création de fichiers dédiés `< 250` lignes (`kernel/log_sink_ports.py`, `ports/log_sink.py`, `observability/fingerprint.py`, `observability/tracing.py`, `observability/errors.py`, `observability/_internal/url_guard.py`, `observability/_internal/elasticsearch_sink.py`, `observability/log_sink_factory.py`) maintient l'ensemble du sous-système modulaire sous la barre des `330` lignes.
-  - Docker est disponible localement (`DOCKER_OK`), permettant l'exécution du test d'intégration réel `testcontainers` avec `opensearchproject/opensearch:2.19.1`.
-- **Opportunités de Factorisation & Dette Technique** :
-  - Mutualisation du kit de test de contrat `LogSinkContractTestKit` dans `tests/conformance/log_sink_contract_kit.py` pour valider de façon identique `FakeInMemoryLogSinkAdapter` (`tests/unit/fakes/fake_log_sink.py`), `ElasticsearchLogSinkAdapter` (MockTransport et conteneur OpenSearch réel), et ultérieurement `LokiLogSinkAdapter` (`OBS-LOGSINK-LOKI-01`, qui reste en `status: open` P2 dans `sprint-status.yaml`).
-  - Garde-fou SSRF réutilisable `is_safe_observability_endpoint_url` / `validate_safe_log_sink_url` dans `observability/_internal/url_guard.py` (zéro duplication dans `elasticsearch_sink.py` et `tracing.py`).
+- **Date**: 2026-11-17
+- **Story / Sprint Key**: `7-0b-puits-de-logs-parametrable-logsinkqueryport-traces-otel` (`Epic 7` / Configurable Observability Foundation & OTLP Traces)
+- **Capability(ies)**: `CAP-202` (existing in `docs/product/capabilities.yaml`, `partial` after 7.0a → enriched in 7.0b; remains `partial` until 7.0c OpenShift) — classification: `feature` (`AGENTS.md` §5)
+- **Author / Context**: Tech Lead / Senior Dev — Hexagonal abstraction for read access to the log sink (`LogSinkQueryPort`), priority OpenSearch/Elasticsearch adapter over REST JSON (`ElasticsearchLogSinkAdapter`), deterministic `compute_error_fingerprint_sha256` calculation, OpenTelemetry OTLP distributed traces (`opentelemetry-sdk`, `opentelemetry-exporter-otlp-proto-http`, `fastapi`, `sqlalchemy`, `httpx` instrumentations), API/Worker Composition Root wiring, and Docker Compose profiles (`logs-elastic`, `logs-loki`) (`FR-23`, `FR-24`, `FR-29`, `NFR-OBS-1`, `NFR-SEC-4`, `AD-12`, `AD-18`, `AD-19`, `AD-23`).
+- **Associated Commits**: *(managed by the parent orchestrator after validation)*
 
 ---
 
-## 2. Plan d'Implémentation
+## 1. Needs Analysis & Tech Lead Impact Assessment (Pre-Implementation)
 
-### 2.1 Schéma de Données & Migrations Alembic
-- Non applicable (`Story 7.0b` ne modifie aucune table PostgreSQL ni migration Alembic).
+### 1.1 Context & Problem Statement
+- **Current behavior**:
+  - `Story 7.0a` established unified 12-Factor logging on `stdout` (single-line ECS-aligned `JSON` via `structlog` + `ProcessorFormatter`, secret masking, and `trace_id` propagation).
+  - However, `.venv` currently contains only `opentelemetry-api==1.45.1` without `opentelemetry-sdk`, without an OTLP exporter, and without automatic instrumentations (`fastapi`, `sqlalchemy`, `httpx`). Logs emitted under `TracerProvider` do not yet benefit from OTLP export or ASGI/SQL/HTTPX auto-instrumentation.
+  - There is no hexagonal `LogSinkQueryPort` nor any adapter to query the log sink (`query_logs`, `count_errors`, `healthcheck`), which blocks implementing `Story 7.2` (`LOG_SINK_ALERT`) and `AIOPS-INCIDENT-LOOP-01` (`POST_ACTION_VERIFICATION`).
+  - `infra/docker/docker-compose.yml` declares neither the optional `--profile logs-elastic` / `--profile logs-loki` profiles nor Docker `json-file` log rotation (`max-size: "50m"`, `max-file: "3"`).
+- **Expected behavior**:
+  - Pure hexagonal port `LogSinkQueryPort` + immutable models `LogQuery` / `LogEntry` + `NoopLogSinkAdapter` accessible via `orcia_core.ports.log_sink` (zero SDK/framework imports, compliant with Contract 3 `import-linter`).
+  - Deterministic error fingerprint calculation `compute_error_fingerprint_sha256(service, exception_type, top_frame) -> "sha256:<64-hex>"` and `extract_top_frame` 100% on the ORCIA side (`AD-23` Invariant 3).
+  - Priority `ElasticsearchLogSinkAdapter` compatible with OpenSearch 2.x and Elasticsearch 8.x via `httpx.AsyncClient` over standard REST JSON (`/_search`, `/_count`, `/_cluster/health`), protected by an SSRF URL guard and optional authentication via `SecretRef` / `SecretProviderPort` (zero secret leaks, zero silent `except Exception:`).
+  - OpenTelemetry distributed traces via `configure_tracing(...)` (`OTEL_TRACES_EXPORTER=otlp|console|none`, `OTEL_EXPORTER_OTLP_ENDPOINT`) and `instrument_runtime(app, engine)` — without **ever** instantiating a `LoggerProvider` or `OTLPLogExporter` (`AD-23` Invariant 1), while preserving active spans in `bind_trace_context` and injecting `trace_id`/`span_id` into `structlog`.
+  - Exclusive wiring at the Composition Root (`initialize_app_services` / `app_lifespan` + `get_log_sink_port` in `apps/api/src/orcia_api/dependencies/`, and worker initialization in `apps/worker/`) via `build_log_sink_from_env(...)` (`LOG_SINK_BACKEND=elasticsearch|loki|none`, default `none`).
+  - Compose profiles `--profile logs-elastic` (`opensearchproject/opensearch:2.19.1` + `grafana/grafana:11.5.1`) and `--profile logs-loki` (`grafana/loki:3.4.1` + `grafana/grafana:11.5.1`) + `json-file` rotation `50m`/`3` on application services.
+- **`ARCHITECTURE-SPINE.md` Constraints (`AD-19`, `AD-23`)**:
+  - `orcia_core.ports` and `orcia_core.observability` are in **layer 5** of Contract 2 `[tool.importlinter]` (`domain | ports | config | observability | storage`): neither can import layers `1..4`, nor import each other across layer-5 siblings. Shared pure primitives (`LogQuery`, `LogEntry`, `LogSinkQueryPort`, `NoopLogSinkAdapter`) are therefore placed in `orcia_core.kernel.log_sink_ports` (layer 6) and cleanly re-exported by `orcia_core.ports.log_sink` and `orcia_core.ports` (following the existing pattern of `secret_ports.py` / `ecs_formatter.py` and `ports.py` / `storage/claim_check.py`).
+  - Contract 3 (`orcia_core.kernel`, `orcia_core.domain`, `orcia_core.ports`): zero SDK/framework imports (`httpx`, `opentelemetry-sdk`, `fastapi`, `sqlalchemy`, etc.).
+  - Alignment of resolved `opentelemetry-*` versions in `ARCHITECTURE-SPINE.md` (`## Stack`) to guarantee `lint_spine.py` = `0 findings`.
 
-### 2.2 Noyau Métier Hexagonal, Observabilité & Workers (`packages/orcia-core/`, `apps/worker/`)
-- **Dépendances `uv` & `ARCHITECTURE-SPINE.md`** :
-  - Déclarer `opentelemetry-sdk`, `opentelemetry-exporter-otlp-proto-http`, `opentelemetry-instrumentation-fastapi`, `opentelemetry-instrumentation-sqlalchemy`, `opentelemetry-instrumentation-httpx` dans `pyproject.toml`, `packages/orcia-core/pyproject.toml`, `apps/api/pyproject.toml`, `apps/worker/pyproject.toml` (plus `httpx>=0.28.0` dans `packages/orcia-core/pyproject.toml`), synchroniser via `uv` et aligner `ARCHITECTURE-SPINE.md` (`## Stack`, `lint_spine.py` = `0 findings`).
-- **Port Hexagonal Pur & Erreurs** :
-  - `packages/orcia-core/src/orcia_core/kernel/log_sink_ports.py` (`< 160` l.) : dataclasses immuables `LogQuery`, `LogEntry`, protocole `@runtime_checkable LogSinkQueryPort` (`query_logs`, `count_errors`, `healthcheck`) et `NoopLogSinkAdapter`.
-  - `packages/orcia-core/src/orcia_core/ports/log_sink.py` (`< 60` l.) et ré-exports dans `ports/__init__.py` et `orcia_kernel/ports.py` (0 import SDK/framework, Contrat 3 respecté).
-  - `packages/orcia-core/src/orcia_core/observability/errors.py` (`< 90` l.) : erreurs `UnsafeLogSinkUrlError`, `UnsupportedLogSinkBackendError`, `LogSinkQueryFailedError` héritant de `OrciaDomainError` avec catalogue FR/EN enregistré dans `ERROR_CATALOG`.
-- **Empreinte d'Erreur, Garde SSRF & Adaptateur OpenSearch/Elasticsearch** :
-  - `packages/orcia-core/src/orcia_core/observability/fingerprint.py` (`< 110` l.) : `extract_top_frame` et `compute_error_fingerprint_sha256(service, exception_type, top_frame) -> "sha256:<64-hex>"`.
-  - `packages/orcia-core/src/orcia_core/observability/_internal/url_guard.py` (`< 80` l.) : blocage strict Cloud Metadata (`169.254.0.0/16`, `fe80::/10`, `metadata.google.internal`, `100.100.100.200`, `0.0.0.0`, `::`, `user:pass@`), autorisation `localhost`, `127.0.0.1`, `.local`, `.internal`.
-  - `packages/orcia-core/src/orcia_core/observability/_internal/elasticsearch_sink.py` (`< 260` l.) : `ElasticsearchLogSinkAdapter` sur `httpx.AsyncClient` REST JSON standard (`POST /{index}/_search`, `POST /{index}/_count`, `GET /_cluster/health`), auth optionnelle via `SecretRef`/`SecretProviderPort`, logs structurés sur toute erreur réseau/HTTP (0 `except Exception:` muet).
-- **Traces OpenTelemetry OTLP & Factory Composition Root** :
-  - `packages/orcia-core/src/orcia_core/observability/tracing.py` (`< 220` l.) : `configure_tracing`, `instrument_runtime`, `shutdown_tracing` (zéro `LoggerProvider` / `OTLPLogExporter`).
-  - `packages/orcia-core/src/orcia_core/observability/log_sink_factory.py` (`< 90` l.) : `build_log_sink_from_env` (`LOG_SINK_BACKEND=elasticsearch|loki|none`, défaut `none`).
-  - `packages/orcia-core/src/orcia_core/observability/logging.py` & `_internal/ecs_formatter.py` : corrélation déterministe avec les spans actifs `TracerProvider` (`trace_id` 32 hex, `span_id` 16 hex) sans écraser un span enregistrant en cours.
-- **Workers (`apps/worker/`)** :
-  - Initialisation OTel idempotente dans `apps/worker/src/orcia_worker/broker.py` et `roles.py:main`.
-
-### 2.3 Couche Backend API, Sécurité, Contrats & Compose (`apps/api/`, `infra/docker/`)
-- `apps/api/src/orcia_api/errors/registry.py` : enregistrement de `UnsafeLogSinkUrlError`, `UnsupportedLogSinkBackendError`, `LogSinkQueryFailedError`.
-- `apps/api/src/orcia_api/dependencies/core_and_lifespan.py`, `orchestration_and_settings.py`, `__init__.py` : injection de `app.state.log_sink` dans `initialize_app_services`, cycle de vie `configure_tracing` / `instrument_runtime` / `shutdown_tracing` dans `app_lifespan`, et provider `get_log_sink_port(request)`.
-- `infra/docker/docker-compose.yml` : profils optionnels `logs-elastic` (`opensearchproject/opensearch:2.19.1` + `grafana/grafana:11.5.1`) et `logs-loki` (`grafana/loki:3.4.1` + `grafana/grafana:11.5.1`), et bloc `logging: driver: "json-file", options: { max-size: "50m", max-file: "3" }` sur les services applicatifs.
-- Aucune modification des routes HTTP publiques ni du SDK TypeScript `@orcia/api-client`.
-
-### 2.4 Interface Utilisateur & Expérience (`apps/web/`)
-- Non applicable (`Story 7.0b` concerne exclusivement l'infrastructure d'observabilité backend et Compose).
-
-### 2.5 Analyse d'Impact sur la Pyramide des Tests (`AD-17`)
-- **Couche 1a (`tests/unit/`, $\ge 90\%$ sur `orcia_core/observability`)** :
-  - `tests/unit/fakes/fake_log_sink.py` : `FakeInMemoryLogSinkAdapter` implémentant `LogSinkQueryPort`.
-  - `tests/unit/test_story_7_0b_log_sink_and_otel_tracing.py` : `compute_error_fingerprint_sha256` & `extract_top_frame`, garde SSRF (`169.254.169.254`, `fe80::`, `metadata.google.internal`, `100.100.100.200` vs `.local`/`.internal`/`localhost`), `ElasticsearchLogSinkAdapter` avec `httpx.MockTransport` (`/_search`, `/_count`, `/_cluster/health`, erreurs HTTP/réseau loguées), `build_log_sink_from_env` (`none` / `elasticsearch` / `loki` -> erreur explicite), `configure_tracing` (`none` / `otlp` / `console`), corrélation réelle `TracerProvider` $\rightarrow$ `trace_id`/`span_id` dans le JSON `structlog`, vérification statique `0` `OTLPLogExporter`/`LoggerProvider` (`AD-23` 4 invariants), profils `docker-compose.yml` et provider `get_log_sink_port`.
-- **Couche 2 (`tests/integration/test_story_7_0b_opensearch_log_sink_container.py`)** :
-  - Exécution du kit `LogSinkContractTestKit` contre un conteneur réel `testcontainers` `opensearchproject/opensearch:2.19.1` avec indexation de logs ECS réels via `httpx`.
-- **Couche 3 (`tests/conformance/log_sink_contract_kit.py`, `lint-imports`, `lint_spine.py`)** :
-  - `LogSinkContractTestKit` réutilisable validant `FakeInMemoryLogSinkAdapter` et `ElasticsearchLogSinkAdapter`.
-  - `lint-imports` (`5 contracts kept, 0 broken`) et `lint_spine.py` (`total_findings == 0`).
-- **Couche Sécurité (`tests/security/`)** :
-  - Vérification du garde-fou SSRF et de la non-fuite de secret (`SecretRef` / `SecretProviderPort`) dans `ElasticsearchLogSinkAdapter` (avec `# pragma: allowlist secret` sur les fixtures).
+### 1.2 Exploration, GitNexus Impact Analysis, Refactoring & Technical Debt
+- **GitNexus Impact Analysis (`gitnexus_context`, `gitnexus_impact`, `gitnexus_query` on `repo: "/home/romain/Documents/Projects/ORCIA"`)**:
+  - `configure_logging` (`packages/orcia-core/src/orcia_core/observability/logging.py:199-271`): `impactedCount: 2` (`configure_structlog`, `ensure_logging_configured`), risk `LOW`; however `bind_trace_context` (`logging.py:106-148`) is invoked by `TraceContextMiddleware` (`apps/api/src/orcia_api/middleware/trace_and_error.py:52`) and workers (`broker.py`, `outbox_relay.py`, `dbos_workflow_runner.py`, `docling_indexer.py`, `codegraph_indexer.py`, `rag_reindexer.py`).
+    - *Critical finding*: when a real OTel `TracerProvider` span is active (`span.is_recording() == True`), `bind_trace_context` attached a `NonRecordingSpan` over the active span and `ecs_formatter._resolve_active_trace_fields` prioritized `_trace_ctx_var` over `otel_trace.get_current_span()`. The targeted adjustment preserves any active recording span in `otel_context` and dynamically resolves `trace_id`/`span_id` from the active span while keeping `workspace_id`/`run_id`/`step_id`.
+  - `app_lifespan` & `initialize_app_services` (`apps/api/src/orcia_api/dependencies/core_and_lifespan.py:118-350`): single Composition Root (`apps/api/src/orcia_api/main.py:10,86,94` and all `dependencies/*.py`). `app.state.http_client` (shared `httpx.AsyncClient`) is already initialized on line 295: injecting `app.state.log_sink = build_log_sink_from_env(http_client=app.state.http_client)` and starting/stopping `configure_tracing` / `instrument_runtime` / `shutdown_tracing` integrates there with zero import-time singletons.
+  - `configure_broker` (`apps/worker/src/orcia_worker/broker.py:62`) and `roles.py:main` (`apps/worker/src/orcia_worker/roles.py:19`): worker initialization entry points where `configure_tracing` must be called idempotently according to `ORCIA_WORKER_ROLE`.
+- **Exploration & Key Metrics (Environment & Dependencies)**:
+  - Dry-run resolution `uv pip install --dry-run` validated: `opentelemetry-sdk==1.45.2`, `opentelemetry-exporter-otlp-proto-http==1.45.2`, `opentelemetry-instrumentation-fastapi==0.66b2`, `opentelemetry-instrumentation-sqlalchemy==0.66b2`, `opentelemetry-instrumentation-httpx==0.66b2`.
+  - `logging.py` is `318` lines; creating dedicated files `< 250` lines (`kernel/log_sink_ports.py`, `ports/log_sink.py`, `observability/fingerprint.py`, `observability/tracing.py`, `observability/errors.py`, `observability/_internal/url_guard.py`, `observability/_internal/elasticsearch_sink.py`, `observability/log_sink_factory.py`) keeps the entire modular subsystem under the `330`-line mark.
+  - Docker is available locally (`DOCKER_OK`), enabling execution of the real `testcontainers` integration test with `opensearchproject/opensearch:2.19.1`.
+- **Refactoring & Technical Debt Opportunities**:
+  - Reuse of the `LogSinkContractTestKit` contract test suite in `tests/conformance/log_sink_contract_kit.py` to uniformly validate `FakeInMemoryLogSinkAdapter` (`tests/unit/fakes/fake_log_sink.py`), `ElasticsearchLogSinkAdapter` (MockTransport and real OpenSearch container), and later `LokiLogSinkAdapter` (`OBS-LOGSINK-LOKI-01`, which remains `status: open` P2 in `sprint-status.yaml`).
+  - Reusable SSRF guard `is_safe_observability_endpoint_url` / `validate_safe_log_sink_url` in `observability/_internal/url_guard.py` (zero duplication in `elasticsearch_sink.py` and `tracing.py`).
 
 ---
 
-## 3. Bilan des Modifications & Résultats (Post-Implémentation)
+## 2. Implementation Plan
 
-### 3.1 Fichiers Développés & Modifiés
-| Fichier | Nature | Description synthétique |
+### 2.1 Data Schema & Alembic Migrations
+- Not applicable (`Story 7.0b` does not modify any PostgreSQL table or Alembic migration).
+
+### 2.2 Hexagonal Domain Core, Observability & Workers (`packages/orcia-core/`, `apps/worker/`)
+- **`uv` Dependencies & `ARCHITECTURE-SPINE.md`**:
+  - Declare `opentelemetry-sdk`, `opentelemetry-exporter-otlp-proto-http`, `opentelemetry-instrumentation-fastapi`, `opentelemetry-instrumentation-sqlalchemy`, `opentelemetry-instrumentation-httpx` in `pyproject.toml`, `packages/orcia-core/pyproject.toml`, `apps/api/pyproject.toml`, `apps/worker/pyproject.toml` (plus `httpx>=0.28.0` in `packages/orcia-core/pyproject.toml`), sync via `uv`, and align `ARCHITECTURE-SPINE.md` (`## Stack`, `lint_spine.py` = `0 findings`).
+- **Pure Hexagonal Port & Errors**:
+  - `packages/orcia-core/src/orcia_core/kernel/log_sink_ports.py` (`< 160` L): immutable dataclasses `LogQuery`, `LogEntry`, `@runtime_checkable` protocol `LogSinkQueryPort` (`query_logs`, `count_errors`, `healthcheck`), and `NoopLogSinkAdapter`.
+  - `packages/orcia-core/src/orcia_core/ports/log_sink.py` (`< 60` L) and re-exports in `ports/__init__.py` and `orcia_kernel/ports.py` (0 SDK/framework imports, Contract 3 compliant).
+  - `packages/orcia-core/src/orcia_core/observability/errors.py` (`< 90` L): `UnsafeLogSinkUrlError`, `UnsupportedLogSinkBackendError`, `LogSinkQueryFailedError` inheriting from `OrciaDomainError` with FR/EN catalog registered in `ERROR_CATALOG`.
+- **Error Fingerprint, SSRF Guard & OpenSearch/Elasticsearch Adapter**:
+  - `packages/orcia-core/src/orcia_core/observability/fingerprint.py` (`< 110` L): `extract_top_frame` and `compute_error_fingerprint_sha256(service, exception_type, top_frame) -> "sha256:<64-hex>"`.
+  - `packages/orcia-core/src/orcia_core/observability/_internal/url_guard.py` (`< 80` L): strict Cloud Metadata blocking (`169.254.0.0/16`, `fe80::/10`, `metadata.google.internal`, `100.100.100.200`, `0.0.0.0`, `::`, `user:pass@`), allowing `localhost`, `127.0.0.1`, `.local`, `.internal`.
+  - `packages/orcia-core/src/orcia_core/observability/_internal/elasticsearch_sink.py` (`< 260` L): `ElasticsearchLogSinkAdapter` over `httpx.AsyncClient` standard REST JSON (`POST /{index}/_search`, `POST /{index}/_count`, `GET /_cluster/health`), optional auth via `SecretRef`/`SecretProviderPort`, structured logs on any network/HTTP error (0 silent `except Exception:`).
+- **OpenTelemetry OTLP Traces & Composition Root Factory**:
+  - `packages/orcia-core/src/orcia_core/observability/tracing.py` (`< 220` L): `configure_tracing`, `instrument_runtime`, `shutdown_tracing` (zero `LoggerProvider` / `OTLPLogExporter`).
+  - `packages/orcia-core/src/orcia_core/observability/log_sink_factory.py` (`< 90` L): `build_log_sink_from_env` (`LOG_SINK_BACKEND=elasticsearch|loki|none`, default `none`).
+  - `packages/orcia-core/src/orcia_core/observability/logging.py` & `_internal/ecs_formatter.py`: deterministic correlation with active `TracerProvider` spans (`trace_id` 32 hex, `span_id` 16 hex) without overwriting an ongoing recording span.
+- **Workers (`apps/worker/`)**:
+  - Idempotent OTel initialization in `apps/worker/src/orcia_worker/broker.py` and `roles.py:main`.
+
+### 2.3 Backend API Layer, Security, Contracts & Compose (`apps/api/`, `infra/docker/`)
+- `apps/api/src/orcia_api/errors/registry.py`: registration of `UnsafeLogSinkUrlError`, `UnsupportedLogSinkBackendError`, `LogSinkQueryFailedError`.
+- `apps/api/src/orcia_api/dependencies/core_and_lifespan.py`, `orchestration_and_settings.py`, `__init__.py`: injection of `app.state.log_sink` in `initialize_app_services`, lifecycle `configure_tracing` / `instrument_runtime` / `shutdown_tracing` in `app_lifespan`, and provider `get_log_sink_port(request)`.
+- `infra/docker/docker-compose.yml`: optional profiles `logs-elastic` (`opensearchproject/opensearch:2.19.1` + `grafana/grafana:11.5.1`) and `logs-loki` (`grafana/loki:3.4.1` + `grafana/grafana:11.5.1`), and `logging: driver: "json-file", options: { max-size: "50m", max-file: "3" }` block on application services.
+- No modification to public HTTP routes or the `@orcia/api-client` TypeScript SDK.
+
+### 2.4 User Interface & Experience (`apps/web/`)
+- Not applicable (`Story 7.0b` exclusively covers backend observability infrastructure and Compose).
+
+### 2.5 Test Pyramid Impact Analysis (`AD-17`)
+- **Layer 1a (`tests/unit/`, $\ge 90\%$ on `orcia_core/observability`)**:
+  - `tests/unit/fakes/fake_log_sink.py`: `FakeInMemoryLogSinkAdapter` implementing `LogSinkQueryPort`.
+  - `tests/unit/test_story_7_0b_log_sink_and_otel_tracing.py`: `compute_error_fingerprint_sha256` & `extract_top_frame`, SSRF guard (`169.254.169.254`, `fe80::`, `metadata.google.internal`, `100.100.100.200` vs `.local`/`.internal`/`localhost`), `ElasticsearchLogSinkAdapter` with `httpx.MockTransport` (`/_search`, `/_count`, `/_cluster/health`, logged HTTP/network errors), `build_log_sink_from_env` (`none` / `elasticsearch` / `loki` -> explicit error), `configure_tracing` (`none` / `otlp` / `console`), real `TracerProvider` correlation $\rightarrow$ `trace_id`/`span_id` in `structlog` JSON, static check `0` `OTLPLogExporter`/`LoggerProvider` (`AD-23` 4 invariants), `docker-compose.yml` profiles, and `get_log_sink_port` provider.
+- **Layer 2 (`tests/integration/test_story_7_0b_opensearch_log_sink_container.py`)**:
+  - Execution of `LogSinkContractTestKit` against a real `testcontainers` `opensearchproject/opensearch:2.19.1` container with indexing of real ECS logs via `httpx`.
+- **Layer 3 (`tests/conformance/log_sink_contract_kit.py`, `lint-imports`, `lint_spine.py`)**:
+  - Reusable `LogSinkContractTestKit` validating `FakeInMemoryLogSinkAdapter` and `ElasticsearchLogSinkAdapter`.
+  - `lint-imports` (`5 contracts kept, 0 broken`) and `lint_spine.py` (`total_findings == 0`).
+- **Security Layer (`tests/security/`)**:
+  - Verification of the SSRF guard and non-leakage of secrets (`SecretRef` / `SecretProviderPort`) in `ElasticsearchLogSinkAdapter` (with `# pragma: allowlist secret` on fixtures).
+
+---
+
+## 3. Summary of Changes & Results (Post-Implementation)
+
+### 3.1 Developed & Modified Files
+| File | Type | Concise Description |
 | :--- | :--- | :--- |
-| `pyproject.toml`, `packages/orcia-core/pyproject.toml`, `apps/api/pyproject.toml`, `apps/worker/pyproject.toml` | Modification | Déclaration des dépendances OpenTelemetry (`opentelemetry-sdk>=1.45.2`, `opentelemetry-exporter-otlp-proto-http>=1.45.2`, instrumentations `fastapi`, `sqlalchemy`, `httpx` `>=0.66b2`) et `httpx>=0.28.0` dans `orcia-core`. |
-| `docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24/ARCHITECTURE-SPINE.md` | Modification | Alignement `## Stack` sur les versions OTel résolues (`1.45.2` / `0.66b2`). |
-| `packages/orcia-core/src/orcia_core/kernel/log_sink_ports.py` & `src/orcia_kernel/log_sink_ports.py` | Création | Contrats purs `LogQuery` (`limit <= 200`), `LogEntry`, `LogSinkQueryPort`, `NoopLogSinkAdapter` (0 import SDK). |
-| `packages/orcia-core/src/orcia_core/ports/log_sink.py` & `ports/__init__.py` | Création / Modif. | Façade hexagonale pure `orcia_core.ports.log_sink` conforme Contrat 3 `import-linter`. |
-| `packages/orcia-core/src/orcia_core/observability/errors.py` | Création | Erreurs bilingues `UnsafeLogSinkUrlError`, `UnsupportedLogSinkBackendError`, `LogSinkQueryFailedError` (RFC 9457). |
-| `packages/orcia-core/src/orcia_core/observability/fingerprint.py` | Création | `extract_top_frame` & `compute_error_fingerprint_sha256` déterministe (`sha256:<64-hex>`). |
-| `packages/orcia-core/src/orcia_core/observability/_internal/url_guard.py` | Création | Garde-fou anti-SSRF partagé (`169.254.0.0/16`, `fe80::/10`, `metadata.google.internal`, `100.100.100.200`). |
-| `packages/orcia-core/src/orcia_core/observability/_internal/elasticsearch_sink.py` | Création | `ElasticsearchLogSinkAdapter` REST JSON (`/_search`, `/_count`, `/_cluster/health`) compatible OpenSearch 2.x & Elasticsearch 8.x, auth `SecretRef` sans fuite et logs structurés d'erreur. |
-| `packages/orcia-core/src/orcia_core/observability/tracing.py` | Création | `configure_tracing` (`otlp \| console \| none`), `instrument_runtime` (`FastAPI`, `SQLAlchemy`, `HTTPX`), `shutdown_tracing` (0 `LoggerProvider`/`OTLPLogExporter`). |
-| `packages/orcia-core/src/orcia_core/observability/log_sink_factory.py` & `observability/__init__.py` | Création / Modif. | `build_log_sink_from_env` (`LOG_SINK_BACKEND=elasticsearch\|none`, rejet explicite `loki` différé P2). |
-| `packages/orcia-core/src/orcia_core/observability/logging.py` & `_internal/ecs_formatter.py` | Modification | Préservation des spans actifs `TracerProvider` dans `bind_trace_context` et corrélation `trace_id`/`span_id` dans le JSON ECS. |
-| `apps/api/src/orcia_api/errors/registry.py`, `dependencies/core_and_lifespan.py`, `orchestration_and_settings.py`, `__init__.py` | Modification | Câblage Composition Root (`app.state.log_sink`, `get_log_sink_port`, `configure_tracing`, `instrument_runtime`, `shutdown_tracing`) et catalogue RFC 9457. |
-| `apps/worker/src/orcia_worker/broker.py` & `roles.py` | Modification | Initialisation idempotente OTel tracing et instrumentation HTTPX au démarrage des workers. |
-| `infra/docker/docker-compose.yml` | Modification | Profils `--profile logs-elastic` (`opensearch:2.19.1` + `grafana:11.5.1`), `--profile logs-loki` (`loki:3.4.1` + `grafana:11.5.1`) et rotation `json-file` (`50m`, `3` fichiers). |
-| `tests/unit/fakes/fake_log_sink.py`, `tests/conformance/log_sink_contract_kit.py`, `test_log_sink_conformance.py`, `tests/unit/test_story_7_0b_log_sink_and_otel_tracing.py`, `tests/security/test_story_7_0b_log_sink_security.py`, `tests/integration/test_story_7_0b_opensearch_log_sink_container.py` | Création | Fake exclusif en `tests/unit/fakes/`, kit de contrat `LogSinkContractTestKit`, unitaires, sécurité SSRF/secrets et test d'intégration conteneur réel `opensearchproject/opensearch:2.19.1`. |
-| `docs/implementation-artifacts/sprint-status.yaml`, `docs/product/capabilities.yaml`, `docs/implementation-artifacts/tech-lead-reports/README.md`, `apps/web/src/generated/orciaSiteManifest.ts`, `docs/site-catalog/index.html`, `dist/orcia-site/index.html` | Modification | Passage de `7-0b` à `done`, enrichissement `CAP-202`, indexation du rapport et synchronisation du catalogue site (`pnpm site:sync`). |
+| `pyproject.toml`, `packages/orcia-core/pyproject.toml`, `apps/api/pyproject.toml`, `apps/worker/pyproject.toml` | Modification | Declaration of OpenTelemetry dependencies (`opentelemetry-sdk>=1.45.2`, `opentelemetry-exporter-otlp-proto-http>=1.45.2`, `fastapi`, `sqlalchemy`, `httpx` instrumentations `>=0.66b2`) and `httpx>=0.28.0` in `orcia-core`. |
+| `docs/planning-artifacts/architecture/architecture-ORCIA-2026-10-24/ARCHITECTURE-SPINE.md` | Modification | Alignment of `## Stack` on resolved OTel versions (`1.45.2` / `0.66b2`). |
+| `packages/orcia-core/src/orcia_core/kernel/log_sink_ports.py` & `src/orcia_kernel/log_sink_ports.py` | Creation | Pure contracts `LogQuery` (`limit <= 200`), `LogEntry`, `LogSinkQueryPort`, `NoopLogSinkAdapter` (0 SDK imports). |
+| `packages/orcia-core/src/orcia_core/ports/log_sink.py` & `ports/__init__.py` | Creation / Modif. | Pure hexagonal facade `orcia_core.ports.log_sink` compliant with Contract 3 `import-linter`. |
+| `packages/orcia-core/src/orcia_core/observability/errors.py` | Creation | Bilingual errors `UnsafeLogSinkUrlError`, `UnsupportedLogSinkBackendError`, `LogSinkQueryFailedError` (RFC 9457). |
+| `packages/orcia-core/src/orcia_core/observability/fingerprint.py` | Creation | Deterministic `extract_top_frame` & `compute_error_fingerprint_sha256` (`sha256:<64-hex>`). |
+| `packages/orcia-core/src/orcia_core/observability/_internal/url_guard.py` | Creation | Shared anti-SSRF guard (`169.254.0.0/16`, `fe80::/10`, `metadata.google.internal`, `100.100.100.200`). |
+| `packages/orcia-core/src/orcia_core/observability/_internal/elasticsearch_sink.py` | Creation | `ElasticsearchLogSinkAdapter` REST JSON (`/_search`, `/_count`, `/_cluster/health`) compatible with OpenSearch 2.x & Elasticsearch 8.x, leak-free `SecretRef` auth, and structured error logging. |
+| `packages/orcia-core/src/orcia_core/observability/tracing.py` | Creation | `configure_tracing` (`otlp \| console \| none`), `instrument_runtime` (`FastAPI`, `SQLAlchemy`, `HTTPX`), `shutdown_tracing` (0 `LoggerProvider`/`OTLPLogExporter`). |
+| `packages/orcia-core/src/orcia_core/observability/log_sink_factory.py` & `observability/__init__.py` | Creation / Modif. | `build_log_sink_from_env` (`LOG_SINK_BACKEND=elasticsearch\|none`, explicit rejection of P2-deferred `loki`). |
+| `packages/orcia-core/src/orcia_core/observability/logging.py` & `_internal/ecs_formatter.py` | Modification | Preservation of active `TracerProvider` spans in `bind_trace_context` and correlation of `trace_id`/`span_id` in ECS JSON. |
+| `apps/api/src/orcia_api/errors/registry.py`, `dependencies/core_and_lifespan.py`, `orchestration_and_settings.py`, `__init__.py` | Modification | Composition Root wiring (`app.state.log_sink`, `get_log_sink_port`, `configure_tracing`, `instrument_runtime`, `shutdown_tracing`) and RFC 9457 registry. |
+| `apps/worker/src/orcia_worker/broker.py` & `roles.py` | Modification | Idempotent OTel tracing initialization and HTTPX instrumentation on worker startup. |
+| `infra/docker/docker-compose.yml` | Modification | `--profile logs-elastic` (`opensearch:2.19.1` + `grafana:11.5.1`), `--profile logs-loki` (`loki:3.4.1` + `grafana:11.5.1`) profiles and `json-file` rotation (`50m`, `3` files). |
+| `tests/unit/fakes/fake_log_sink.py`, `tests/conformance/log_sink_contract_kit.py`, `test_log_sink_conformance.py`, `tests/unit/test_story_7_0b_log_sink_and_otel_tracing.py`, `tests/security/test_story_7_0b_log_sink_security.py`, `tests/integration/test_story_7_0b_opensearch_log_sink_container.py` | Creation | Exclusive fake in `tests/unit/fakes/`, `LogSinkContractTestKit` contract kit, unit tests, SSRF/secrets security tests, and real `opensearchproject/opensearch:2.19.1` container integration test. |
+| `docs/implementation-artifacts/sprint-status.yaml`, `docs/product/capabilities.yaml`, `docs/implementation-artifacts/tech-lead-reports/README.md`, `apps/web/src/generated/orciaSiteManifest.ts`, `docs/site-catalog/index.html`, `dist/orcia-site/index.html` | Modification | `7-0b` transitioned to `done`, `CAP-202` enriched, report indexed, and site catalog synchronized (`pnpm site:sync`). |
 
-### 3.2 Résultats Chiffrés, Métriques & Qualité
-- **Couverture de tests** : `96.91 %` (branches + statements, seuil $\ge 90\%$ atteint : `660` statements, `11` manqués) sur `packages/orcia-core/src/orcia_core/observability` (`632 passed` sur `tests/unit` + `tests/conformance` + `tests/security`), plus `1 passed` sur `tests/integration/test_story_7_0b_opensearch_log_sink_container.py` (`opensearchproject/opensearch:2.19.1`).
-- **Qualité statique & Architecture** :
-  - `ruff check .` & `ruff format --check .` : `All checks passed!`, `951 files already formatted`
-  - `mypy --strict packages/orcia-core packages/orcia-connectors apps/api apps/worker` : `Success: no issues found in 417 source files`
-  - `lint-imports` : `Contracts: 5 kept, 0 broken` (`459` fichiers analysés, `3057` dépendances)
-  - `lint_spine.py` : `{"ok": true, "total_findings": 0}`
-  - `npx gitnexus@latest analyze --index-only && npx gitnexus@latest detect-changes --scope all --repo .` : `20 files, 17 symbols, 673 affected processes` (explicable par l'extension du Composition Root `initialize_app_services` / `app_lifespan`).
+### 3.2 Quantitative Results, Metrics & Quality
+- **Test Coverage**: `96.91%` (branches + statements, $\ge 90\%$ threshold met: `660` statements, `11` missed) on `packages/orcia-core/src/orcia_core/observability` (`632 passed` across `tests/unit` + `tests/conformance` + `tests/security`), plus `1 passed` on `tests/integration/test_story_7_0b_opensearch_log_sink_container.py` (`opensearchproject/opensearch:2.19.1`).
+- **Static Quality & Architecture**:
+  - `ruff check .` & `ruff format --check .`: `All checks passed!`, `951 files already formatted`
+  - `mypy --strict packages/orcia-core packages/orcia-connectors apps/api apps/worker`: `Success: no issues found in 417 source files`
+  - `lint-imports`: `Contracts: 5 kept, 0 broken` (`459` analyzed files, `3057` dependencies)
+  - `lint_spine.py`: `{"ok": true, "total_findings": 0}`
+  - `npx gitnexus@latest analyze --index-only && npx gitnexus@latest detect-changes --scope all --repo .`: `20 files, 17 symbols, 673 affected processes` (explained by extending the Composition Root `initialize_app_services` / `app_lifespan`).
 
-### 3.3 Validation & Procédure de Test sur Toute la Pyramide (`AD-17`)
-- **Couche 1a — Tests Unitaires Python (`pytest`)** : `compute_error_fingerprint_sha256` & `extract_top_frame`, garde SSRF (`169.254.169.254`, `fe80::1`, `metadata.google.internal`, `100.100.100.200`, `0.0.0.0`), erreurs amont loguées via `structlog`, `build_log_sink_from_env` (`none`/`elasticsearch`/`loki`), `configure_tracing` (`none`/`otlp`/`console`), corrélation réelle `TracerProvider` $\rightarrow$ `trace_id`/`span_id`, vérification AST `0` `OTLPLogExporter`/`LoggerProvider` et validation YAML Compose.
-- **Couche 2 — Test d'Intégration Conteneur Réel (`testcontainers` OpenSearch `2.19.1`)** : `tests/integration/test_story_7_0b_opensearch_log_sink_container.py` (`1 passed in 49.40s`) indexant de vrais documents JSON ECS via `httpx` et validant `LogSinkContractTestKit` contre le cluster OpenSearch éphémère.
-- **Couche 3 — Kit de Contrat & Frontières (`tests/conformance/`, `lint-imports`, `lint_spine.py`)** : `LogSinkContractTestKit` validé de manière symétrique sur `FakeInMemoryLogSinkAdapter` et `ElasticsearchLogSinkAdapter`.
-- **Couche Sécurité (`tests/security/test_story_7_0b_log_sink_security.py`)** : validation de la non-fuite des jetons `SecretRef` lors d'erreurs HTTP `401` et blocage SSRF Cloud Metadata.
-- **Couche 5 — Garde Site & Documentation (`pnpm site:sync && pnpm site:check`, `scripts/check_implementation_docs.py`)** : validé après clôture documentaire.
+### 3.3 Validation & Test Procedure Across the Entire Pyramid (`AD-17`)
+- **Layer 1a — Python Unit Tests (`pytest`)**: `compute_error_fingerprint_sha256` & `extract_top_frame`, SSRF guard (`169.254.169.254`, `fe80::1`, `metadata.google.internal`, `100.100.100.200`, `0.0.0.0`), upstream errors logged via `structlog`, `build_log_sink_from_env` (`none`/`elasticsearch`/`loki`), `configure_tracing` (`none`/`otlp`/`console`), real `TracerProvider` correlation $\rightarrow$ `trace_id`/`span_id`, AST verification of `0` `OTLPLogExporter`/`LoggerProvider`, and Compose YAML validation.
+- **Layer 2 — Real Container Integration Test (`testcontainers` OpenSearch `2.19.1`)**: `tests/integration/test_story_7_0b_opensearch_log_sink_container.py` (`1 passed in 49.40s`) indexing real ECS JSON documents via `httpx` and validating `LogSinkContractTestKit` against the ephemeral OpenSearch cluster.
+- **Layer 3 — Contract Kit & Boundaries (`tests/conformance/`, `lint-imports`, `lint_spine.py`)**: `LogSinkContractTestKit` symmetrically validated on `FakeInMemoryLogSinkAdapter` and `ElasticsearchLogSinkAdapter`.
+- **Security Layer (`tests/security/test_story_7_0b_log_sink_security.py`)**: validation of non-leakage of `SecretRef` tokens during `401` HTTP errors and Cloud Metadata SSRF blocking.
+- **Layer 5 — Site & Documentation Guard (`pnpm site:sync && pnpm site:check`, `scripts/check_implementation_docs.py`)**: validated after documentation closure.

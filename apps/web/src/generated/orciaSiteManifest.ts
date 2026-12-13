@@ -1101,14 +1101,14 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "phaseOrStory": "Story 32.2",
       "reportFile": "32-2-agent-protocol-small-context-fixer-and-rules-diet-tech-lead-report.md",
       "domain": "Epic 32 Lot 2 — Agent Protocol, Small-Context Fixer, Rules Diet & Read Discipline (T-D7, T-D8, T-D9, hygiene)",
-      "summary": "Done (hygiene): canonical AGENTS.md diet (6,781 B <= 12 KB) + GEMINI.md removal, role playbooks under docs/agent-playbooks/, Stage 1 rules-lint + fixture-index, tests/README.md, TECH…"
+      "summary": "Done (hygiene): canonical AGENTS.md diet (6,781 B <= 12 KB) + GEMINI.md removal, role playbooks under docs/agent-playbooks/, Stage 1 rules-lint + fixture-index, tests/README.md."
     },
     {
       "date": "2026-11-27",
       "phaseOrStory": "Story 32.1",
       "reportFile": "32-1-token-first-agent-check-runner-receipts-and-suite-quick-wins-tech-lead-report.md",
       "domain": "Epic 32 Lot 1 — Token-First agent_check.py Runner, Worktree Receipts, Bounce Rule & Suite Quick Wins (T-D4, T-D5, T-D6, hygiene)",
-      "summary": "Closed (done, independent Testing Verifier verified): built scripts/agent_check.py (74 L) + 9 scripts/agent_check_lib/ modules (<= 275 L), 21 runner unit tests (tests/unit/tooling/, <= 2…"
+      "summary": "Closed (done, independent Testing Verifier verified): built scripts/agent_check.py (74 L) + 9 scripts/agent_check_lib/ modules (<= 275 L) & 21 runner unit tests (tests/unit/tooling/)."
     },
     {
       "date": "2026-11-27",
@@ -1143,125 +1143,125 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "phaseOrStory": "Story 31.7",
       "reportFile": "31-7-epic-31-red-team-security-roundtrip-e2e-help-sync-and-closure-tech-lead-report.md",
       "domain": "Epic 31 Lot 6 & Closure — Red-Team Security, Post-Validate P0-1/P1-1..P1-3 Remediation, Bilingual Day-0 Round-Trip Playwright E2E, Zone 4 Help & Architecture ERD Sync, capabilities.yaml & Epic 31 Closure (CAP-055, CAP-056, CAP-070, CAP-082, CAP-090, CAP-091, CAP-100, CAP-140, CAP-160, CAP-200, CAP-260)",
-      "summary": "Closed (done, epic-31: done, ACTION_ITEM-31.1..31.2: open, independent Testing Verifier verified): authored fail-closed Red-Team & RBAC suites (test_story_31_7_packs_red_team_security.py 161…"
+      "summary": "Closed (done, epic-31: done, ACTION_ITEM-31.1..31.2: open, independent Testing Verifier verified): authored fail-closed Red-Team & RBAC suites (test_story_31_7_packs_red_team_security.py)."
     },
     {
       "date": "2026-11-26",
       "phaseOrStory": "Story 31.6",
       "reportFile": "31-6-direction-c-bilingual-pack-registry-composer-slot-drawer-and-autocomplete-ui-tech-lead-report.md",
       "domain": "Epic 31 Lot 5 — Direction C Bilingual (fr/en) Pack Registry, Workspace Pack Activation & Slot Binding Drawer, CUSTOM Pack Composer Modal, Anti-Hostage Unlink Dialog & @pack/agent Autocomplete Badges (CAP-055, CAP-056, CAP-070, CAP-082, CAP-090, CAP-100, CAP-140, CAP-200)",
-      "summary": "Closed (done, independent Testing Verifier verified): added typed packs/composer/multipart client (packs.ts 286 L, multipartHelper.ts 131 L, packTypes.ts 16 L, unlinkFromDraftPacks de…"
+      "summary": "Closed (done, independent Testing Verifier verified): added typed packs/composer/multipart client (packs.ts 286 L, multipartHelper.ts 131 L, packTypes.ts 16 L) & UI modals."
     },
     {
       "date": "2026-11-26",
       "phaseOrStory": "Story 31.5",
       "reportFile": "31-5-pack-composer-anti-hostage-unlink-closure-gate-and-scrubbed-zip-export-tech-lead-report.md",
       "domain": "Epic 31 Lot 4 — Pack Composer (CUSTOM Drafts), Anti-Hostage Unlink Guard (409 + ?unlink_from_draft_packs=true), Closure Gate (422), Scrubbed .zip + apm.lock.yaml Export & OpenAPI SDK (CAP-055, CAP-056, CAP-082, CAP-090, CAP-140, CAP-200)",
-      "summary": "Closed (done, bmad-architect-worker APPROVED, independent Testing Verifier verified): implemented PackComposerService (253 L), 8-table typed FK SQL draft composer (_sql_pack_composer*.py)…"
+      "summary": "Closed (done, bmad-architect-worker APPROVED, independent Testing Verifier verified): implemented PackComposerService (253 L) and 8-table typed FK SQL draft composer."
     },
     {
       "date": "2026-11-26",
       "phaseOrStory": "Story 31.4",
       "reportFile": "31-4-workspace-pack-activation-slot-bindings-422-guard-and-run-lock-pinning-tech-lead-report.md",
       "domain": "Epic 31 Lot 3 — Workspace Pack Activation, Slot Bindings, 422 Unbound Guard & run_lock_manifests Pinning (D2, D5, R4, R5, A1, A2, CAP-055, CAP-056, CAP-082, CAP-140, CAP-160)",
-      "summary": "Closed (done, bmad-architect-worker APPROVED, independent Testing Verifier verified): added pure slot-readiness evaluator (slot_guard.py 269 L) & WorkspacePacksService (236 L), transact…"
+      "summary": "Closed (done, bmad-architect-worker APPROVED, independent Testing Verifier verified): added pure slot-readiness evaluator (slot_guard.py 269 L) & WorkspacePacksService (236 L)."
     },
     {
       "date": "2026-11-26",
       "phaseOrStory": "Story 31.3",
       "reportFile": "31-3-qualified-pack-namespacing-and-flat-workspace-pack-ontology-tech-lead-report.md",
       "domain": "Epic 31 Lot 2 — Qualified {pack_slug}:{entity_slug} / @<pack>/<slug> Namespacing & Flat Priority-Ordered Workspace Pack Ontology (D6.a, R1, R3, R4, CAP-070, CAP-082, CAP-090, CAP-100, CAP-200)",
-      "summary": "Closed (done, independent Testing Verifier verified): extracted pure namespacing primitives (domain/namespacing.py 131 L, _namespacing_parser.py 218 L, packs/namespacing.py 120 L, cata…"
+      "summary": "Closed (done, independent Testing Verifier verified): extracted pure namespacing primitives (domain/namespacing.py 131 L, _namespacing_parser.py 218 L, packs/namespacing.py 120 L)."
     },
     {
       "date": "2026-11-26",
       "phaseOrStory": "Story 31.2",
       "reportFile": "31-2-transactional-pack-import-day0-seed-and-purge-disk-ts-hardcoding-tech-lead-report.md",
       "domain": "Epic 31 Lot 2 — PackImportService (SeaweedFsPackCasAdapter + Atomic PG18 Materialization), Day-0 Seed Cutover, Purge of Disk/TS Pack Hardcoding & GET/POST /import/DELETE Pack Endpoints (CAP-055, CAP-056, CAP-082, CAP-090, CAP-140, CAP-200)",
-      "summary": "Closed (done, independent Testing Verifier verified): implemented PackImportService (import_service.py 295 L, seaweedfs_pack_cas.py 121 L, _sql_pack_import_tx.py 239 L, _sql_pack_del…"
+      "summary": "Closed (done, independent Testing Verifier verified): implemented PackImportService (import_service.py 295 L, seaweedfs_pack_cas.py 121 L, _sql_pack_import_tx.py 239 L) & endpoints."
     },
     {
       "date": "2026-11-26",
       "phaseOrStory": "Story 31.1",
       "reportFile": "31-1-pack-bundles-v2-ddl-and-native-apm-codec-tech-lead-report.md",
       "domain": "Epic 31 Lot 1 — declarative_pack_bundles v2 DDL (20261126_311), Scoped Constituent Tables, 4 New Pack v2 Tables, 'pack' Scheme & Native APM-Superset Codec (D1, D3, D4, D6, A1, CAP-055, CAP-056, CAP-082, CAP-090)",
-      "summary": "Closed (done, independent Testing Verifier verified): shipped raw-SQL single-statement Alembic 20261126_311_declarative_packs_v2.py (294 L, upgrade -> downgrade -> upgrade on PG18) extending…"
+      "summary": "Closed (done, independent Testing Verifier verified): shipped raw-SQL single-statement Alembic 20261126_311_declarative_packs_v2.py (294 L, upgrade -> downgrade -> upgrade on PG18)."
     },
     {
       "date": "2026-11-26",
       "phaseOrStory": "Story 30.6",
       "reportFile": "30-6-epic-30-anti-regression-audits-bilingual-e2e-and-closure-tech-lead-report.md",
       "domain": "Epic 30 Lot 4 & Closure — Anti-Regression CI Guards, Bilingual FR/EN Playwright E2E Lock, Contextual Help & Doc Sync, and Closure (UX30-16, CAP-022, CAP-070..CAP-072, CAP-082, CAP-090, CAP-091, CAP-100, CAP-140, CAP-160)",
-      "summary": "Closed (done, epic-30: done, post-P1-1/P2-1/P2-4 independent Testing Verifier verified): added CI anti-regression audits (epic-30-ux-hardening-audit.test.ts 3/3, test_story_30_6_lifecy…"
+      "summary": "Closed (done, epic-30: done, post-P1-1/P2-1/P2-4 independent Testing Verifier verified): added CI anti-regression audits (epic-30-ux-hardening-audit.test.ts 3/3) & bilingual E2E."
     },
     {
       "date": "2026-11-26",
       "phaseOrStory": "Story 30.5",
       "reportFile": "30-5-agents-pg18-mcp-sync-clean-modal-save-and-draft-active-lifecycle-tech-lead-report.md",
-      "domain": "Epic 30 Lot 3 — Mes Agents PG18 Governance Sync, Clean 6-Block Modal Save/Errors & Real DRAFT vs ACTIVE Lifecycle Gating (UX30-11..UX30-15, CAP-082, CAP-090, CAP-091, CAP-100, A4 rule)",
-      "summary": "Closed (done, independent Testing Sub-Agent verified): stripped client-writeable test_bench_* (P0-1), enforced readiness & DRAFT HTTP 422 across MCP (getattr safe fallback), Assistant (@…"
+      "domain": "Epic 30 Lot 3 — My Agents PG18 Governance Sync, Clean 6-Block Modal Save/Errors & Real DRAFT vs ACTIVE Lifecycle Gating (UX30-11..UX30-15, CAP-082, CAP-090, CAP-091, CAP-100, A4 rule)",
+      "summary": "Closed (done, independent Testing Sub-Agent verified): stripped client-writeable test_bench_* (P0-1), enforced readiness & DRAFT HTTP 422 across MCP (getattr safe fallback) & Assistant."
     },
     {
       "date": "2026-11-26",
       "phaseOrStory": "Story 30.4",
       "reportFile": "30-4-processes-tabbed-hub-and-focus-review-action-artifact-reasoning-tech-lead-report.md",
-      "domain": "Epic 30 Lot 2 — Mes Processus Tabbed Hub (<OrciaTabStrip />), Dedicated Focus Review (/processes/runs/$runId) & Single State-Gated Decision Bar (UX30-09, UX30-10, CAP-020, CAP-021, CAP-140, CAP-160, CAP-200)",
-      "summary": "Closed (done, independent Testing Sub-Agent verified): refactored ProcessesHubPage.tsx (217 L) + useProcessesHubData.ts (171 L) with Tier-2 <OrciaTabStrip /> (Validations & Exécutions /…"
+      "domain": "Epic 30 Lot 2 — My Processes Tabbed Hub (<OrciaTabStrip />), Dedicated Focus Review (/processes/runs/$runId) & Single State-Gated Decision Bar (UX30-09, UX30-10, CAP-020, CAP-021, CAP-140, CAP-160, CAP-200)",
+      "summary": "Closed (done, independent Testing Sub-Agent verified): refactored ProcessesHubPage.tsx (217 L) + useProcessesHubData.ts (171 L) with Tier-2 <OrciaTabStrip /> (Validations & Runs)."
     },
     {
       "date": "2026-11-26",
       "phaseOrStory": "Story 30.3",
       "reportFile": "30-3-processes-real-pg18-pending-runs-live-llm-and-coalesced-trace-tech-lead-report.md",
-      "domain": "Epic 30 Lot 2 — Mes Processus Real PG18 Pending Validations (workflow_v2_runs), Live Workspace LLM Guard & Coalesced Reasoning Trace (UX30-06, UX30-07, UX30-08, CAP-020, CAP-021, CAP-140, CAP-160)",
-      "summary": "Closed (done, independent Testing Sub-Agent verified): shipped Alembic 20261125_303_workflow_v2_runs.py (54 L) + SqlWorkflowV2RunsStore (169 L) & unified pending-run query (231 L) with Da…"
+      "domain": "Epic 30 Lot 2 — My Processes Real PG18 Pending Validations (workflow_v2_runs), Live Workspace LLM Guard & Coalesced Reasoning Trace (UX30-06, UX30-07, UX30-08, CAP-020, CAP-021, CAP-140, CAP-160)",
+      "summary": "Closed (done, independent Testing Sub-Agent verified): shipped Alembic 20261125_303_workflow_v2_runs.py (54 L) + SqlWorkflowV2RunsStore (169 L) & unified pending-run query (231 L)."
     },
     {
       "date": "2026-11-25",
       "phaseOrStory": "Story 30.2",
       "reportFile": "30-2-assistant-conversational-prompt-cleanup-and-empty-evidence-guard-tech-lead-report.md",
-      "domain": "Epic 30 Lot 1 — Mon Assistant Clean Conversational System Prompt, Single Layer Injection, Active pack_key & Empty-Evidence Anti-Hallucination Guard (UX30-04, UX30-05, CAP-022, CAP-070, CAP-071, CAP-072, CAP-074)",
-      "summary": "Closed (done, independent Testing Sub-Agent verified): decoupled Tab 3 UI preview cards from live conversational prompts (_assistant_conversational_prompt.py 162 L, _assistant_conversational_l…"
+      "domain": "Epic 30 Lot 1 — My Assistant Clean Conversational System Prompt, Single Layer Injection, Active pack_key & Empty-Evidence Anti-Hallucination Guard (UX30-04, UX30-05, CAP-022, CAP-070, CAP-071, CAP-072, CAP-074)",
+      "summary": "Closed (done, independent Testing Sub-Agent verified): decoupled Tab 3 UI preview cards from live conversational prompts (_assistant_conversational_prompt.py 162 L)."
     },
     {
       "date": "2026-11-25",
       "phaseOrStory": "Story 30.1",
       "reportFile": "30-1-assistant-settings-explicit-save-dirty-guard-and-empty-instructions-tech-lead-report.md",
-      "domain": "Epic 30 Lot 1 — Mon Assistant Settings Explicit Save, Honest Dirty Guard, Inline Modal Errors & Empty Personal Instructions (UX30-01, UX30-02, UX30-03, CAP-070, CAP-100)",
-      "summary": "Closed (done, Testing Sub-Agent verified): eliminated keystroke auto-save and 4 hidden Save buttons / 3 hidden <select> duplicates (AssistantGovernanceModalAndStudio.tsx 195 L, useAssistantG…"
+      "domain": "Epic 30 Lot 1 — My Assistant Settings Explicit Save, Honest Dirty Guard, Inline Modal Errors & Empty Personal Instructions (UX30-01, UX30-02, UX30-03, CAP-070, CAP-100)",
+      "summary": "Closed (done, Testing Sub-Agent verified): eliminated keystroke auto-save and 4 hidden Save buttons / 3 hidden <select> duplicates (AssistantGovernanceModalAndStudio.tsx 195 L)."
     },
     {
       "date": "2026-11-25",
       "phaseOrStory": "Story 29.7",
       "reportFile": "29-7-icon-purge-copy-hygiene-contextual-help-ci-guard-and-epic-29-closure-tech-lead-report.md",
       "domain": "Epic 29 Lot 4 & Closure — Monochrome Icon Purge, Copy/Jargon Hygiene, Zone 4 Contextual Help Alignment, Header CI Guard & Epic 29 Closure (UH-14, UH-15, CAP-060, CAP-064, CAP-090, CAP-100, CAP-203)",
-      "summary": "Closed (done, epic-29: done, Final Closure Verifier verified): purged raw Unicode emojis across ORCIA_ICONS, apps/web/src/i18n/locales/*.ts (43 files), shellScopeOptions.ts, shellUnified…"
+      "summary": "Closed (done, epic-29: done, Final Closure Verifier verified): purged raw Unicode emojis across ORCIA_ICONS, apps/web/src/i18n/locales/*.ts (43 files), shellScopeOptions.ts & shell UI."
     },
     {
       "date": "2026-11-25",
       "phaseOrStory": "Story 29.6",
       "reportFile": "29-6-header-layout-convergence-workspaces-organization-help-and-secondary-tech-lead-report.md",
-      "domain": "Epic 29 Lot 3 — Header & Layout Convergence: Mes Espaces, Mon Organisation, Aide & Secondary Routes (UH-06, UH-08, UH-10, UH-13, CAP-023, CAP-055, CAP-056, CAP-058, CAP-060, CAP-063, CAP-064, CAP-065, CAP-067, CAP-080, CAP-100, CAP-150, CAP-203)",
-      "summary": "Closed (done, Distinct Final Testing Sub-Agent verified): extended OrciaPageHeader (titleTestId), OrciaTabStrip (countTestId), and FourZoneDirectionCShell (helpColumnToggleDisabled + a…"
+      "domain": "Epic 29 Lot 3 — Header & Layout Convergence: My Spaces, My Organization, Help & Secondary Routes (UH-06, UH-08, UH-10, UH-13, CAP-023, CAP-055, CAP-056, CAP-058, CAP-060, CAP-063, CAP-064, CAP-065, CAP-067, CAP-080, CAP-100, CAP-150, CAP-203)",
+      "summary": "Closed (done, Distinct Final Testing Sub-Agent verified): extended OrciaPageHeader (titleTestId), OrciaTabStrip (countTestId), and FourZoneDirectionCShell (helpColumnToggleDisabled)."
     },
     {
       "date": "2026-11-25",
       "phaseOrStory": "Story 29.5",
       "reportFile": "29-5-header-layout-convergence-assistant-processes-agents-and-finops-tech-lead-report.md",
-      "domain": "Epic 29 Lot 3 — Header & Layout Convergence for Mon Assistant, Mes Processus, Mes Agents & FinOps (UH-06, UH-09, UH-11, UH-12, CAP-070, CAP-071, CAP-073, CAP-082, CAP-090, CAP-091, CAP-140, CAP-200, CAP-201)",
-      "summary": "Closed (done, Distinct Final Testing Sub-Agent verified): added tokens-actions.css (67 L, .orcia-ds-btn-cobalt-outline + .orcia-ds-filter-pill[role=\"tab\"] overrides), converged /assistant…"
+      "domain": "Epic 29 Lot 3 — Header & Layout Convergence for My Assistant, My Processes, My Agents & FinOps (UH-06, UH-09, UH-11, UH-12, CAP-070, CAP-071, CAP-073, CAP-082, CAP-090, CAP-091, CAP-140, CAP-200, CAP-201)",
+      "summary": "Closed (done, Distinct Final Testing Sub-Agent verified): added tokens-actions.css (67 L, .orcia-ds-btn-cobalt-outline + .orcia-ds-filter-pill[role=\"tab\"] overrides), converged /assistant."
     },
     {
       "date": "2026-11-25",
       "phaseOrStory": "Story 29.4",
       "reportFile": "29-4-canonical-page-header-tab-strip-data-card-and-visual-grammar-tokens-tech-lead-report.md",
       "domain": "Epic 29 Lot 2 — Canonical <OrciaPageHeader />, <OrciaTabStrip />, <OrciaDataCard />, Three-Tier Cobalt Visual Grammar & Disabled Secondary/Ghost Button Tokens (UH-06, UH-07, CAP-060, CAP-100)",
-      "summary": "Closed (done, Distinct Testing Sub-Agent verified): shipped pure @orcia/ui primitives OrciaPageHeader.tsx (124 L), OrciaTabStrip.tsx (144 L, underline + segmented, keyboard nav & disa…"
+      "summary": "Closed (done, Distinct Testing Sub-Agent verified): shipped pure @orcia/ui primitives OrciaPageHeader.tsx (124 L), OrciaTabStrip.tsx (144 L, underline/segmented, keyboard nav)."
     },
     {
       "date": "2026-11-25",
       "phaseOrStory": "Story 29.3",
       "reportFile": "29-3-assistant-prompt-sanitization-speed-tier-alignment-and-rbac-notices-tech-lead-report.md",
-      "domain": "Epic 29 Lot 1 — Mon Assistant Prompt & Jargon Sanitization, Speed/Tier Alignment & RBAC-Gated Composer Notices (UH-05, CAP-070, CAP-071, CAP-075, CAP-190)",
+      "domain": "Epic 29 Lot 1 — My Assistant Prompt & Jargon Sanitization, Speed/Tier Alignment & RBAC-Gated Composer Notices (UH-05, CAP-070, CAP-071, CAP-075, CAP-190)",
       "summary": "Closed (done, Distinct Final Testing Sub-Agent verified): eliminated raw UUIDv7, SPEED_1_FAST enum, \"PM\" fallback, and phantom orcia://sources/repo-main / @spec-architect defaults across 5-…"
     },
     {
@@ -1275,21 +1275,21 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "date": "2026-11-25",
       "phaseOrStory": "Story 29.1",
       "reportFile": "29-1-multi-workspace-scope-resolution-processes-404-finops-403-and-error-empty-guard-tech-lead-report.md",
-      "domain": "Epic 29 Lot 1 — Multi-Workspace Scope Resolution (Mes Processus 404, FinOps 403/Scope-Pill Sync) & Error-vs-Empty Mutual Exclusion (UH-01, UH-02, CAP-140, CAP-200, CAP-201)",
+      "domain": "Epic 29 Lot 1 — Multi-Workspace Scope Resolution (My Processes 404, FinOps 403/Scope-Pill Sync) & Error-vs-Empty Mutual Exclusion (UH-01, UH-02, CAP-140, CAP-200, CAP-201)",
       "summary": "Closed (done, independent Story 29.1 Final Verifier verified): added GET /api/v1/autonomous-runs multi-workspace aggregation (list_autonomous_runs_for_workspaces_sql 284 L, autonomous_superv…"
     },
     {
       "date": "2026-11-24",
       "phaseOrStory": "Story 28.4",
       "reportFile": "28-4-tab4-glossary-dna-starlark-encapsulation-and-e2e-lock-tech-lead-report.md",
-      "domain": "Epic 28 Lot 2 & Closure — Encapsulation of DNA Starlark Compiler & PG18 Glossary Candidate Queue Inside Tab 4 (Glossaire & Règles Métiers), WX-01..WX-06 Anti-Stacking Audit, Architecture Remediation & Playwright E2E Lock (CAP-010, CAP-080, CAP-081, CAP-084, CAP-180)",
+      "domain": "Epic 28 Lot 2 & Closure — Encapsulation of DNA Starlark Compiler & PG18 Glossary Candidate Queue Inside Tab 4 (Glossary & Business Rules), WX-01..WX-06 Anti-Stacking Audit, Architecture Remediation & Playwright E2E Lock (CAP-010, CAP-080, CAP-081, CAP-084, CAP-180)",
       "summary": "Closed (done, epic-28: done, ACTION_ITEM-28.1: open, independent Testing Sub-Agent verified): moved DnaStarlarkCompilerAndGlossaryLifecycleView strictly inside Tab 4 (glossaryTabSlot, Work…"
     },
     {
       "date": "2026-11-24",
       "phaseOrStory": "Story 28.3",
       "reportFile": "28-3-scoped-pg18-sources-deliverables-and-members-tabs-consolidation-tech-lead-report.md",
-      "domain": "Epic 28 Lot 2 — Scoped PG18 Consolidation of Tab 2 (Documents & Sources), Tab 3 (Livrables & Artefacts) & Tab 5 (Membres & Paramètres de l'espace) (CAP-067, CAP-080, CAP-180)",
+      "domain": "Epic 28 Lot 2 — Scoped PG18 Consolidation of Tab 2 (Documents & Sources), Tab 3 (Deliverables & Artifacts) & Tab 5 (Members & Workspace Settings) (CAP-067, CAP-080, CAP-180)",
       "summary": "Closed (done, independent Testing Sub-Agent verified): eliminated unscoped PlatformSetupContext.datasources duplicate in favor of scoped listWorkspaceDatasources(wsId) (useWorkspaceDnaAndWaive…"
     },
     {
@@ -1367,7 +1367,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "phaseOrStory": "Cross-Cutting Adjustment",
       "reportFile": "2026-11-23-gemini-interactions-api-et-fallback-secours-tech-lead-report.md",
       "domain": "Google Gemini Interactions API (/v1beta/interactions), Runtime Secondary Fallback Model (fallback_model_name), Gemini Discovery Sorting & Frontend protocol_mode Resolution (CAP-052, CAP-053, CAP-074, CAP-076, CAP-190)",
-      "summary": "Verified & closed (independent Testing Sub-Agent): pure llm_gemini_interactions.py dialect (196 L, zero SDK AD-19), HTTP 400 auto-switch (model → agent) + fallback_model_name…"
+      "summary": "Verified & closed (independent Testing Sub-Agent): pure llm_gemini_interactions.py dialect (196 L, zero SDK AD-19), HTTP 400 auto-switch (model → agent) + fallback_model_name."
     },
     {
       "date": "2026-11-23",
@@ -1471,127 +1471,127 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "date": "2026-11-21",
       "phaseOrStory": "Story 25.5",
       "reportFile": "25-5-decouplage-assistant-sans-modele-semantique-blocage-sources-rag-et-cloture-epic-25-tech-lead-report.md",
-      "domain": "Epic 25 — Découplage Mon Assistant / Search Speed-1 sans Modèle Sémantique, Blocage Sources RAG (422 ERR_NO_ACTIVE_EMBEDDING_MODEL) & Clôture Technique Epic 25 (CAP-011, CAP-022, CAP-074, CAP-075, CAP-076, CAP-180, CAP-190)",
-      "summary": "Clôture (done, epic-25: done, QA post-revue VALIDATE complète) : get_optional_embedding_port sur les 5 routes Assistant et /search, require_rag_available strict sur /rag/search et /rag…"
+      "domain": "Epic 25 — Decoupling My Assistant / Speed-1 Search without Semantic Model, RAG Sources Blocking (422 ERR_NO_ACTIVE_EMBEDDING_MODEL) & Epic 25 Technical Closure (CAP-011, CAP-022, CAP-074, CAP-075, CAP-076, CAP-180, CAP-190)",
+      "summary": "Closed (done, epic-25: done, full post-review VALIDATE QA): get_optional_embedding_port across 5 Assistant routes & /search, strict require_rag_available on /rag/search."
     },
     {
       "date": "2026-11-21",
       "phaseOrStory": "Audit",
       "reportFile": "2026-11-21-audit-harnais-assistant-et-plan-remediation-tech-lead-report.md",
-      "domain": "Audit approfondi du harnais « Mon Assistant » (topologie, boucle d'outils, contexte, runtime, sécurité, tests) & plan de remédiation Epic 26 proposé",
-      "summary": "Plan (proposed) : 38 constats H-xx (14 P0), 13/22 endpoints assistant sans appelant UI, cible = moteur de tour unique (runtime réflexif à profils) gouverné et persistant, 13 stories 26-0..26-10…"
+      "domain": "In-Depth Audit of \"My Assistant\" Harness (Topology, Tool Loop, Context, Runtime, Security, Tests) & Proposed Epic 26 Remediation Plan",
+      "summary": "Plan (proposed): 38 findings H-xx (14 P0), 13/22 assistant endpoints with no UI caller, target = single governed persistent turn engine (profiled reflexive runtime), 13 stories 26-0..26-10."
     },
     {
       "date": "2026-11-20",
       "phaseOrStory": "Story 25.4",
       "reportFile": "25-4-hub-modeles-ia-suppression-fiable-spinner-unifie-erreur-locale-et-masquage-reindexation-tech-lead-report.md",
-      "domain": "Epic 25 — Hub Modèles IA : Suppression PG18 Fiable sans Fallback RAM, <OrciaSpinner /> Unifié, Erreur Locale & Masquage Réindexation (CAP-052, CAP-053, CAP-190)",
-      "summary": "Clôture (done) : extraction _sql_ai_model_delete_guards.py (165 L) sans faux positif ILIKE sur workflow_definitions_v2, blocage 409 strict sur workflow_runs actifs/en pause + fallback_…"
+      "domain": "Epic 25 — AI Model Hub: Reliable PG18 Deletion without RAM Fallback, Unified <OrciaSpinner />, Local Error & Re-indexing Hiding (CAP-052, CAP-053, CAP-190)",
+      "summary": "Closed (done): extracted _sql_ai_model_delete_guards.py (165 L) without ILIKE false positive on workflow_definitions_v2, strict 409 block on active/paused workflow_runs."
     },
     {
       "date": "2026-11-20",
       "phaseOrStory": "Story 25.3",
       "reportFile": "25-3-sobriete-cockpit-jour0-purge-run-demo-ram-et-retrait-blocs-attente-tech-lead-report.md",
-      "domain": "Epic 25 — Sobriété Cockpit Jour 0, Purge Run Démo RAM (marc.lead@orcia.io), Sync PG18 _runs_by_id & Retrait Blocs d'Attente (CAP-005, CAP-023, CAP-060, CAP-100)",
-      "summary": "Clôture (done) : purge run démo RAM dans seeds.py (svc.runs == ()), synchronisation autoritative _runs_by_id sur PG18 (_orchestration_sql_hydration.py), exposition pending_arbitrations/h…"
+      "domain": "Epic 25 — Day-0 Cockpit Minimalism, In-Memory Demo Run Purge (marc.lead@orcia.io), PG18 _runs_by_id Sync & Pending Block Removal (CAP-005, CAP-023, CAP-060, CAP-100)",
+      "summary": "Closed (done): purged in-memory demo run in seeds.py (svc.runs == ()), authoritative _runs_by_id sync on PG18 (_orchestration_sql_hydration.py), exposed pending_arbitrations."
     },
     {
       "date": "2026-11-20",
       "phaseOrStory": "Story 25.2",
       "reportFile": "25-2-coquille-9-entrees-mon-organisation-administration-topbar-orcia-et-selecteur-espace-tech-lead-report.md",
-      "domain": "Epic 25 — Coquille 9 Entrées (Mon Organisation & Administration 5 Onglets), Topbar [O] ORCIA & Sélecteur Unifié d'Espace (CAP-058, CAP-060, CAP-203)",
-      "summary": "Clôture (done) : 9 entrées fixes dans FourZoneSidebarRail (Mon Organisation lecture seule pour tous rôles authentifiés hors délégation via GET /api/v1/org-units + organization-readonly-acc…"
+      "domain": "Epic 25 — 9-Entry Shell (My Organization & 5-Tab Administration), [O] ORCIA Topbar & Unified Workspace Switcher (CAP-058, CAP-060, CAP-203)",
+      "summary": "Closed (done): 9 fixed entries in FourZoneSidebarRail (My Organization read-only for all authenticated roles without delegation via GET /api/v1/org-units)."
     },
     {
       "date": "2026-11-20",
       "phaseOrStory": "Story 25.1",
       "reportFile": "25-1-espace-personnel-auto-pg18-accostage-unifie-et-degrisage-processus-tech-lead-report.md",
-      "domain": "Epic 25 — Espace Personnel Automatique PG18 Isolé par Utilisateur, Accostage Unifié 6 Jalons & Dégrisage Mes Processus",
-      "summary": "Clôture (done) : provisionnement SQL idempotent sql_personal_workspace.py (PRIVATE_USER / CONFIDENTIAL_RESTRICTED, personal_owner_user_id), verrou propriétaire MatrixPermissionEvaluator m…"
+      "domain": "Epic 25 — User-Isolated Automatic PG18 Personal Workspace, Unified 6-Milestone Onboarding & Unblocking My Processes",
+      "summary": "Closed (done): idempotent SQL provisioning sql_personal_workspace.py (PRIVATE_USER / CONFIDENTIAL_RESTRICTED, personal_owner_user_id), MatrixPermissionEvaluator owner lock."
     },
     {
       "date": "2026-11-20",
       "phaseOrStory": "Story 24.7",
       "reportFile": "24-7-reconciliation-e2e-captures-jalons-campagne-52-sur-52-et-cloture-epic-24-tech-lead-report.md",
-      "domain": "Epic 24 Vague 2 — Réconciliation Sélecteurs E2E, Captures Jalons, Campagne Figée 52/52 & Clôture (REM24-11, REM24-12, USER24-BUG-1..6, 18#1 #41, 07 #16, UX23-17)",
-      "summary": "Clôture (done, epic-24: done, verdict Sally × Winston Case A : 0 P0 / 0 P1, 3 P2 ACTION_ITEM-24.1, 4 P3 ACTION_ITEM-24.2) : openCatalogOrAgentsPage (/catalog vs /agents), 07-sp…"
+      "domain": "Epic 24 Wave 2 — E2E Selector Reconciliation, Milestone Screenshots, Frozen 52/52 Campaign & Closure (REM24-11, REM24-12, USER24-BUG-1..6, 18#1 #41, 07 #16, UX23-17)",
+      "summary": "Closed (done, epic-24: done, Sally × Winston verdict Case A: 0 P0 / 0 P1, 3 P2 ACTION_ITEM-24.1, 4 P3 ACTION_ITEM-24.2): openCatalogOrAgentsPage (/catalog vs /agents)."
     },
     {
       "date": "2026-11-20",
       "phaseOrStory": "Story 24.6",
       "reportFile": "24-6-recherche-cmdk-filtre-langue-purge-jargon-packs-et-microcopy-tech-lead-report.md",
-      "domain": "Epic 24 Vague 1 — Recherche Cmd+K Filtrée Langue, Rendu Markdown Aide (USER24-BUG-3), Purge Jargon, Compteurs Packs & Microcopy (REM24-09, REM24-10, UX23-05, UX23-08, UX23-10..12, UX23-16)",
-      "summary": "Clôture (done) : rendu Markdown HTML (renderInlineMarkdownNodes) sur /help & Zone 4 (USER24-BUG-3, 0  / backtick brut), filtre SQL :locale sur HELP_ARTICLE (sql_federated_search.py…"
+      "domain": "Epic 24 Wave 1 — Locale-Filtered Cmd+K Search, Help Markdown Rendering (USER24-BUG-3), Jargon Purge, Pack Counters & Microcopy (REM24-09, REM24-10, UX23-05, UX23-08, UX23-10..12, UX23-16)",
+      "summary": "Closed (done): HTML Markdown rendering (renderInlineMarkdownNodes) on /help & Zone 4 (USER24-BUG-3, 0  / backticks), SQL :locale filter on HELP_ARTICLE (sql_federated_search.py)."
     },
     {
       "date": "2026-11-20",
       "phaseOrStory": "Story 24.5",
       "reportFile": "24-5-identite-accostage-cockpit-sync-navigation-zone4-et-coherence-jour0-tech-lead-report.md",
-      "domain": "Epic 24 Vague 1 — Identité Accostage Cockpit, Route « 1. Compte Admin » (USER24-BUG-2), Navigation Zone 4 & Cohérence Jour 0 (REM24-08, UX23-07, UX23-09, UX23-15, ARCH24-09)",
-      "summary": "Clôture (done) : first-admin → /profile (USER24-BUG-2, 0 /welcome-setup), platform_admin_display_name & visible_milestones filtrés par rôle (ProgressiveDay0AccostageService…"
+      "domain": "Epic 24 Wave 1 — Cockpit Onboarding Identity, \"1. Admin Account\" Route (USER24-BUG-2), Zone 4 Navigation & Day-0 Consistency (REM24-08, UX23-07, UX23-09, UX23-15, ARCH24-09)",
+      "summary": "Closed (done): first-admin → /profile (USER24-BUG-2, 0 /welcome-setup), role-filtered platform_admin_display_name & visible_milestones (ProgressiveDay0AccostageService)."
     },
     {
       "date": "2026-11-20",
       "phaseOrStory": "Story 24.4",
       "reportFile": "24-4-refonte-css-tailwind-tokens-modales-rgaa-contraste-onglets-et-shell-tech-lead-report.md",
-      "domain": "Epic 24 Vague 1 — CSS Tailwind v4 Layering, Verrouillage Scroll Shell (USER24-BUG-1), Modales Onglets & Clés MCP (USER24-BUG-4A/4B/5), OrciaDialog & Contraste RGAA (REM24-07, UX23-02..04, UX23-13..14, UX23-16)",
-      "summary": "Clôture (done) : ordre tokens.css → virtual:orcia-tailwind.css (@import \"tailwindcss/theme\" reference; + @theme inline reference, 0 cycle :root), split tokens*.css (< 280…"
+      "domain": "Epic 24 Wave 1 — Tailwind v4 CSS Layering, Shell Scroll Lock (USER24-BUG-1), Tab Modals & MCP Keys (USER24-BUG-4A/4B/5), OrciaDialog & RGAA Contrast (REM24-07, UX23-02..04, UX23-13..14, UX23-16)",
+      "summary": "Closed (done): tokens.css → virtual:orcia-tailwind.css order (@import \"tailwindcss/theme\" reference; + @theme inline reference, 0 :root cycles), tokens*.css split."
     },
     {
       "date": "2026-11-20",
       "phaseOrStory": "Story 24.3",
       "reportFile": "24-3-banc-mcp-audit-ledger-fin-pass-optimiste-et-assainissement-composition-root-tech-lead-report.md",
-      "domain": "Epic 24 Vague 0 — Banc MCP, audit_ledger, Fin PASS Optimiste & Assainissement Composition Root (REM24-05, REM24-06, 18#5 #45)",
-      "summary": "Clôture (done) : découpage < 355 L (remote_test_bench.py, governed_mcp_exposure.py, sql_mcp_exposure.py), migration 20261120_2403 + persistance PG18 mcp_exposed_agents & hash SHA-256 m…"
+      "domain": "Epic 24 Wave 0 — MCP Test Bench, audit_ledger, Removal of Optimistic PASS & Composition Root Cleanup (REM24-05, REM24-06, 18#5 #45)",
+      "summary": "Closed (done): < 355 L split (remote_test_bench.py, governed_mcp_exposure.py, sql_mcp_exposure.py), migration 20261120_2403 + PG18 persistence mcp_exposed_agents & SHA-256 hash."
     },
     {
       "date": "2026-11-20",
       "phaseOrStory": "Story 24.2",
       "reportFile": "24-2-triggers-uuidv7-sans-collision-waivers-await-adn-pg18-et-fin-default-ws-tech-lead-report.md",
-      "domain": "Epic 24 Vague 0 — Triggers UUIDv7 sans Collision, Waivers await, ADN Starlark PG18, RAG/Tripartite PG18 & Purge default-ws (REM24-03, REM24-04, USER24-BUG-6, 20#2 #49, 17#3 #40, UX23-06)",
-      "summary": "Clôture (done) : migration Alembic 20261120_2402 (workspace_dna_mechanisms + 09_reset_db_first_boot.py), tid.replace(\"-\", \"\")[-12:] dans _triggers_lifecycle_ops.py + trigger_key optionn…"
+      "domain": "Epic 24 Wave 0 — Collision-Free UUIDv7 Triggers, await Waivers, PG18 Starlark DNA, PG18 RAG/Tripartite & default-ws Purge (REM24-03, REM24-04, USER24-BUG-6, 20#2 #49, 17#3 #40, UX23-06)",
+      "summary": "Closed (done): Alembic migration 20261120_2402 (workspace_dna_mechanisms + 09_reset_db_first_boot.py), tid.replace(\"-\", \"\")[-12:] in _triggers_lifecycle_ops.py + optional trigger_key."
     },
     {
       "date": "2026-11-20",
       "phaseOrStory": "Story 24.1",
       "reportFile": "24-1-persistance-pg18-actions-jira-staged-mcp-et-vsm-v2-tech-lead-report.md",
-      "domain": "Epic 24 Vague 0 — Persistance PG18 Actions Jira Staged, Propositions MCP & Workflow VSM v2 (REM24-01, REM24-02, 06 #15, 19#2 #47, 20#1 #48, UX23-01)",
-      "summary": "Clôture (done) : migration Alembic 20261120_2401 (jira_staged_actions, mcp_governed_proposals, index vsm_definitions_v2), garde-fous 09_reset_db_first_boot.py/reset_day0.py, SqlJiraSta…"
+      "domain": "Epic 24 Wave 0 — PG18 Persistence of Staged Jira Actions, MCP Proposals & VSM v2 Workflow (REM24-01, REM24-02, 06 #15, 19#2 #47, 20#1 #48, UX23-01)",
+      "summary": "Closed (done): Alembic migration 20261120_2401 (jira_staged_actions, mcp_governed_proposals, vsm_definitions_v2 index), 09_reset_db_first_boot.py/reset_day0.py guards."
     },
     {
       "date": "2026-11-20",
       "phaseOrStory": "Story 23.8",
       "reportFile": "23-8-rapports-tech-lead-plan-correction-global-et-initialisation-epic-24-tech-lead-report.md",
-      "domain": "Clôture Epic 23 (Case B -> Epic 24) — Rapports Tech Lead 24-1..24-7, Plan Directeur Global & Suite de Traçabilité 23 -> 24",
-      "summary": "Clôture (done, epic-23: done) : verdict Case B sur dd2d382 (8 échecs/timeouts Desktop, 17 UX23-*, 12 ARCH24-*, 12 REM24-*), rédaction des 7 rapports 24-1..24-7 et du plan s…"
+      "domain": "Epic 23 Closure (Case B -> Epic 24) — Tech Lead Reports 24-1..24-7, Global Master Plan & 23 -> 24 Traceability Suite",
+      "summary": "Closed (done, epic-23: done): Case B verdict on dd2d382 (8 Desktop failures/timeouts, 17 UX23-*, 12 ARCH24-*, 12 REM24-*), authored 7 reports 24-1..24-7 & master plan."
     },
     {
       "date": "2026-11-20",
       "phaseOrStory": "Story 23.7",
       "reportFile": "23-7-campagne-e2e-integrale-captures-png-bilan-et-audit-croise-sally-winston-tech-lead-report.md",
-      "domain": "Vague 3 — Campagne Playwright E2E Intégrale Desktop (--project=desktop-cockpit, 55 scénarios / 24 specs), Captures PNG (58 < 450 KB), Bilan, Audit Croisé Sally × Winston (Case B -> Epic 24) & Vérité capabilities.yaml (39 runtime / 26 failed_e2e)",
-      "summary": "Clôture (done) : exécution sans retry ni ORCIA_E2E_SEED_FIXTURES sur dd2d382 vers e2e-campaign-epic-23/ (44 passed / 7 failed / 1 timedOut / 3 skipped / 0 flaky, 84,6 % Desktop, +37…"
+      "domain": "Wave 3 — Full Desktop Playwright E2E Campaign (--project=desktop-cockpit, 55 scenarios / 24 specs), PNG Screenshots (58 < 450 KB), Summary, Sally × Winston Cross-Audit (Case B -> Epic 24) & capabilities.yaml Truth (39 runtime / 26 failed_e2e)",
+      "summary": "Closed (done): no-retry run without ORCIA_E2E_SEED_FIXTURES on dd2d382 to e2e-campaign-epic-23/ (44 passed / 7 failed / 1 timedOut / 3 skipped / 0 flaky, 84.6% Desktop)."
     },
     {
       "date": "2026-11-20",
       "phaseOrStory": "Story 23.6a",
       "reportFile": "23-6a-durcissement-anti-goodhart-gardes-openapi-ast-geometrie-et-reset-pg18-tech-lead-report.md",
-      "domain": "CAP-100 (hygiène) — Durcissement Anti-Goodhart : Reset PG18 Dynamique, OpenAPI security, Audits AST (catch, SQL domaine, jargon) & Contrats Géométriques Desktop",
-      "summary": "Clôture (done, validé APPROVED Round 2 par 23.6a-validate) : introspection dynamique _first_boot_reset_guards.py (information_schema.tables/pg_constraint, dbos.* == 0, Redis DBSIZE…"
+      "domain": "CAP-100 (hygiene) — Anti-Goodhart Hardening: Dynamic PG18 Reset, OpenAPI security, AST Audits (catch, domain SQL, jargon) & Desktop Geometry Contracts",
+      "summary": "Closed (done, APPROVED Round 2 by 23.6a-validate): dynamic introspection _first_boot_reset_guards.py (information_schema.tables/pg_constraint, dbos.* == 0, Redis DBSIZE)."
     },
     {
       "date": "2026-11-20",
       "phaseOrStory": "Story 23.5",
       "reportFile": "23-5-sobriete-cockpit-topbar-sans-doublon-assistant-et-login-tech-lead-report.md",
-      "domain": "Vague 1 (REM23-09..12 / ARCH23-06..09, P1-UX-3, P2-UX-8..11, P3-UX-12) — Cockpit <= 3 Blocs, TopHeaderBar Sans Doublon, Recherche Multi-Tenant PG18, /assistant, /login & Jalons #10",
-      "summary": "Clôture (done, validé APPROVED par 23.5-validate) : réduction Cockpit à <= 3 blocs (CockpitOrientationCards, CockpitDecisionsCard, useCockpitGovernanceController, cockpit-human-led…"
+      "domain": "Wave 1 (REM23-09..12 / ARCH23-06..09, P1-UX-3, P2-UX-8..11, P3-UX-12) — Cockpit <= 3 Blocks, Deduplicated TopHeaderBar, PG18 Multi-Tenant Search, /assistant, /login & #10 Milestones",
+      "summary": "Closed (done, APPROVED by 23.5-validate): reduced Cockpit to <= 3 blocks (CockpitOrientationCards, CockpitDecisionsCard, useCockpitGovernanceController, cockpit-human-led)."
     },
     {
       "date": "2026-11-20",
       "phaseOrStory": "Story 23.4",
       "reportFile": "23-4-unification-accostage-x-sur-6-fin-fantomes-jour0-et-modale-admin-tech-lead-report.md",
-      "domain": "Vague 1 (REM23-06..08 / ARCH23-05, P1-UX-4,6,7) — Unification Accostage X/6 PG18, Suppression Fantômes Jour 0 (AP, Notifications 4) & Modale Admin",
-      "summary": "Clôture (done, validé APPROVED Round 2 par 23.4-validate) : source unique PG18 Accostage 0/6..6/6 (progressive_accostage.py, sql_accostage_counts.py, sql_platform_setup_store.py hyd…"
+      "domain": "Wave 1 (REM23-06..08 / ARCH23-05, P1-UX-4,6,7) — PG18 Onboarding X/6 Unification, Day-0 Ghost Removal (AP, Notifications 4) & Admin Modal",
+      "summary": "Closed (done, APPROVED Round 2 by 23.4-validate): single PG18 source for Onboarding 0/6..6/6 (progressive_accostage.py, sql_accostage_counts.py, sql_platform_setup_store.py)."
     },
     {
       "date": "2026-11-20",
@@ -1602,1319 +1602,1319 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     },
     {
       "date": "2026-11-19",
-      "phaseOrStory": "Story 23.6 *(déplacée en ACTION_ITEM-23.6)*",
+      "phaseOrStory": "Story 23.6 *(moved to ACTION_ITEM-23.6)*",
       "reportFile": "23-6-campagne-e2e-integrale-mobile-companion-audit-et-62-capacites-runtime-tech-lead-report.md",
-      "domain": "*(Archivée / Déplacée en ACTION_ITEM-23.6)* — Stabilisation Specs 04–21 & Mobile Companion (390×844, CAP-042)",
-      "summary": "Déplacée vers action_items: (ACTION_ITEM-23.6) dans sprint-status.yaml pour priorisation ultérieure (périmètre --project=mobile-companion 390×844 & CAP-042 hors chemin critique Epic 23).…"
+      "domain": "*(Archived / Moved to ACTION_ITEM-23.6)* — Specs 04–21 & Mobile Companion (390×844, CAP-042) Stabilization",
+      "summary": "Moved to action_items: (ACTION_ITEM-23.6) in sprint-status.yaml for later prioritization (--project=mobile-companion 390×844 & CAP-042 scope outside Epic 23 critical path)."
     },
     {
       "date": "2026-11-19",
       "phaseOrStory": "Story 23.3",
       "reportFile": "23-3-zone-4-aide-contextuelle-fidele-a-la-route-et-4-blocs-design-md-tech-lead-report.md",
-      "domain": "Vague 1 (REM23-05 / ARCH23-04, P1-UX-5, P2-UX-8) — Zone 4 Aide Contextuelle Fidèle à la Route, 4 Blocs DESIGN.md & Fin de Plomberie Interne",
-      "summary": "Clôture (done, validé APPROVED par 23.3-validate) : séparation real_example_text & common_pitfalls_items dans contextual_help_loader.py/HelpArticleSchemaItem (SDK OpenAPI 0-diff), déf…"
+      "domain": "Wave 1 (REM23-05 / ARCH23-04, P1-UX-5, P2-UX-8) — Route-Accurate Zone 4 Contextual Help, 4 DESIGN.md Blocks & Internal Plumbing Removal",
+      "summary": "Closed (done, APPROVED by 23.3-validate): separated real_example_text & common_pitfalls_items in contextual_help_loader.py/HelpArticleSchemaItem (0-diff OpenAPI SDK)."
     },
     {
       "date": "2026-11-19",
       "phaseOrStory": "Story 23.2",
       "reportFile": "23-2-transport-sse-authentifie-createrequestsse-smoke-00-et-diagnostic-401-tech-lead-report.md",
-      "domain": "Vague 0 (REM23-02..04 / ARCH23-02..03, P0-UX-1) — Transport SSE Authentifié createRequestSse, Smoke 00 (#3/#4) & Diagnostic 401 Session Expirée",
-      "summary": "Clôture (done) : extraction assistantStreaming.ts + workspace_leases.py + OrciaRootErrorBoundary.tsx, factorisation createRequestSse (Bearer + RFC 9457 + verrou *single-flight* /auth/ref…"
+      "domain": "Wave 0 (REM23-02..04 / ARCH23-02..03, P0-UX-1) — Authenticated SSE Transport createRequestSse, Smoke 00 (#3/#4) & 401 Expired Session Diagnostics",
+      "summary": "Closed (done): extracted assistantStreaming.ts + workspace_leases.py + OrciaRootErrorBoundary.tsx, unified createRequestSse (Bearer + RFC 9457 + single-flight /auth/refresh lock)."
     },
     {
       "date": "2026-11-19",
       "phaseOrStory": "Story 23.1",
       "reportFile": "23-1-reset-jour0-e2e-truncate-cascade-connector-schemes-et-redis-tech-lead-report.md",
-      "domain": "Vague 0 (REM23-01 / ARCH23-01) — Déblocage resetDay0() (TRUNCATE CASCADE E2E isolé orcia_e2e), Protection connector_schemes & Purge Redis FLUSHDB",
-      "summary": "Clôture (done) : protection connector_schemes + garde ON DELETE RESTRICT sans DISABLE TRIGGER dans 09_reset_db_first_boot.py, TRUNCATE ... RESTART IDENTITY CASCADE (public & dbos) gar…"
+      "domain": "Wave 0 (REM23-01 / ARCH23-01) — Unblocking resetDay0() (Isolated orcia_e2e TRUNCATE CASCADE), connector_schemes Protection & Redis FLUSHDB Purge",
+      "summary": "Closed (done): connector_schemes protection + ON DELETE RESTRICT guard without DISABLE TRIGGER in 09_reset_db_first_boot.py, TRUNCATE ... RESTART IDENTITY CASCADE (public & dbos)."
     },
     {
       "date": "2026-11-19",
       "phaseOrStory": "Story 22.9",
       "reportFile": "22-9-campagne-e2e-integrale-captures-png-bilan-et-audit-croise-sally-winston-tech-lead-report.md",
-      "domain": "Vague 4 — Campagne E2E Intégrale Vérité PostgreSQL 18 (e2e-campaign-epic-22), Captures PNG Finales, Bilan, Audit Croisé Sally × Winston & Vérité capabilities.yaml",
-      "summary": "Clôture (done) : exécution sans retry (--retries=0 --max-failures=0 --timeout=35000) des 110 scénarios (24 specs) vers e2e-campaign-epic-22/ (7 passed, 90 failed — 3 401 directs + …"
+      "domain": "Wave 4 — Full PostgreSQL 18 Truth E2E Campaign (e2e-campaign-epic-22), Final PNG Screenshots, Summary, Sally × Winston Cross-Audit & capabilities.yaml Truth Sync",
+      "summary": "Closed (done): no-retry run (--retries=0 --max-failures=0 --timeout=35000) of 110 scenarios (24 specs) to e2e-campaign-epic-22/ (7 passed, 90 failed — 3 direct 401s)."
     },
     {
       "date": "2026-11-19",
       "phaseOrStory": "Story 22.8a",
       "reportFile": "22-8a-assainissement-fail-closed-vitest-composition-root-sans-override-et-ci-complete-tech-lead-report.md",
-      "domain": "Intercalaire Post-RCA Epic 21 — Assainissement *Fail-Closed* vitest.setup.ts (openapi.json), Test Composition Root create_app() sans Override sur PG18 Réel & CI GitHub Actions 5 Couches (AD-17)",
-      "summary": "Clôture (done) : découpage vitest.setup.ts (2 951 -> 48 L + 13 modules < 350 L) et transport *Fail-Closed* OpenAPI 3.1 (vitest-transport-fail-closed-openapi.test.ts 5/5, 313/313 tests…"
+      "domain": "Post-RCA Epic 21 Interim — *Fail-Closed* vitest.setup.ts (openapi.json) Sanitization, Override-Free create_app() Composition Root Test on Real PG18 & 5-Layer GitHub Actions CI (AD-17)",
+      "summary": "Closed (done): split vitest.setup.ts (2,951 -> 48 L + 13 modules < 350 L) and *Fail-Closed* OpenAPI 3.1 transport (vitest-transport-fail-closed-openapi.test.ts 5/5, 313/313 tests)."
     },
     {
       "date": "2026-11-19",
       "phaseOrStory": "Story 22.8",
       "reportFile": "22-8-gardes-ci-anti-regression-campagne-e2e-110-vert-et-62-capacites-runtime-tech-lead-report.md",
-      "domain": "Vague 3 (REM-33, REM-34) — Activation des 5 Gardes CI Initiales + 4 Verrous Anti-Faux-Positifs (Sync data-testid, Helper OpenAPI typedApiRequest, Purge ORCIA_E2E_SEED_FIXTURES + Relecture à Froid PG18, <RouterProvider> + [role=\"alert\"]), Couverture 100 % SQL PG18 (55/55 Blocs), ORCIA_E2E_CAMPAIGN_DIR & Budget < 35s",
-      "summary": "Clôture (done) : 6 suites gardes/verrous TS (185/185 @orcia/web, 110/110 @orcia/ui, 13/13 @orcia/api-client), 2 gardes Python (55/55 blocs E2E SQL PG18 + _e2e/evict-memory-caches…"
+      "domain": "Wave 3 (REM-33, REM-34) — Activation of 5 Initial CI Guards + 4 Anti-False-Positive Locks (data-testid Sync, typedApiRequest OpenAPI Helper, ORCIA_E2E_SEED_FIXTURES Purge + PG18 Cold Readback, <RouterProvider> + [role=\"alert\"]), 100% PG18 SQL Coverage (55/55 Blocks), ORCIA_E2E_CAMPAIGN_DIR & < 35s Budget",
+      "summary": "Closed (done): 6 TS guard/lock suites (185/185 @orcia/web, 110/110 @orcia/ui, 13/13 @orcia/api-client), 2 Python guards (55/55 PG18 SQL E2E blocks + _e2e/evict-memory-caches)."
     },
     {
       "date": "2026-11-19",
       "phaseOrStory": "Story 22.7",
       "reportFile": "22-7-finitions-ux-ui-erreurs-rfc9457-grilles-devise-euro-et-purge-jargon-tech-lead-report.md",
-      "domain": "Vague 3 (REM-22, REM-23, REM-26..32) — Finitions UX/UI, Erreurs RFC 9457 Actionnables, Grilles, Devise €/Dates FR, Retrait (!) & Purge Intégrale Jargon",
-      "summary": "Clôture (done) : formateurs €/dates FR (formatters.ts), catalogue actionnable formatRfc9457ErrorToBanner + <OrciaAlertBanner role=\"alert\">, modales <OrciaDialog> (+ Nouveau processus, …"
+      "domain": "Wave 3 (REM-22, REM-23, REM-26..32) — UX/UI Polish, Actionable RFC 9457 Errors, Grids, € Currency/FR Dates, (!) Removal & Full Jargon Purge",
+      "summary": "Closed (done): €/FR date formatters (formatters.ts), actionable catalog formatRfc9457ErrorToBanner + <OrciaAlertBanner role=\"alert\">, <OrciaDialog> modals (+ New Process)."
     },
     {
       "date": "2026-11-19",
       "phaseOrStory": "Story 22.6",
       "reportFile": "22-6-coquille-direction-c-8-entrees-mobile-companion-aide-dynamique-et-cockpit-tech-lead-report.md",
-      "domain": "Vague 2 (REM-17..21) — Coquille Direction C 8 Entrées, Mobile Companion < 768px, Aide Dynamique docs/help/ & Cockpit <= 3 Blocs",
-      "summary": "Clôture : useResponsiveBreakpoint() + barre basse 3 onglets mobile + purge overflow-x: hidden tokens.css, scroll SSE /assistant, 17 fiches docs/help/{fr,en}/*.md dynamiques sans Chef1…"
+      "domain": "Wave 2 (REM-17..21) — Direction C 8-Entry Shell, Mobile Companion < 768px, Dynamic Help docs/help/ & <= 3-Block Cockpit",
+      "summary": "Closed: useResponsiveBreakpoint() + 3-tab mobile bottom bar + overflow-x: hidden purge in tokens.css, /assistant SSE scroll, 17 dynamic docs/help/{fr,en}/*.md guides without Chef1."
     },
     {
       "date": "2026-11-19",
       "phaseOrStory": "Story 22.5",
       "reportFile": "22-5-persistance-pg18-packs-declaratifs-et-wizards-durables-tech-lead-report.md",
-      "domain": "Vague 1 (REM-14, REM-15) — Persistance PG18 declarative_pack_bundles & Parcours Wizards Durables (wizard_sessions)",
-      "summary": "Clôture : upsert idempotent des packs déclaratifs dans declarative_pack_bundles + correctif resolve_default_packs_root(), persistance PG18 wizard_sessions (SqlWizardSessionRepository + step-…"
+      "domain": "Wave 1 (REM-14, REM-15) — PG18 Persistence declarative_pack_bundles & Durable Wizard Flows (wizard_sessions)",
+      "summary": "Closed: idempotent upsert of declarative packs into declarative_pack_bundles + resolve_default_packs_root() fix, PG18 persistence wizard_sessions (SqlWizardSessionRepository)."
     },
     {
       "date": "2026-11-19",
       "phaseOrStory": "Story 22.4",
       "reportFile": "22-4-persistance-pg18-orchestration-gates-et-garde-kill-switch-tech-lead-report.md",
-      "domain": "Vague 1 (REM-09, REM-11, REM-12) — Persistance PG18 Orchestration (dbos_uow, ancres, challenges, run_lock), Gates & Garde KILL_SWITCH_STOPPED",
-      "summary": "Implémentée (done) : initialisation app.state.dbos_uow/dbos_datasource au Composition Root et adaptateurs SQL PG18 (_sql_orchestration_governance.py, _sql_orchestration_challenges.py, _sql…"
+      "domain": "Wave 1 (REM-09, REM-11, REM-12) — PG18 Orchestration Persistence (dbos_uow, anchors, challenges, run_lock), Gates & KILL_SWITCH_STOPPED Guard",
+      "summary": "Implemented (done): wired app.state.dbos_uow/dbos_datasource at Composition Root and PG18 SQL adapters (_sql_orchestration_governance.py, _sql_orchestration_challenges.py)."
     },
     {
       "date": "2026-11-19",
       "phaseOrStory": "Story 22.10",
       "reportFile": "22-10-rapports-tech-lead-plan-correction-global-et-initialisation-epic-23-tech-lead-report.md",
-      "domain": "Clôture Epic 22 — Rapports Tech Lead Individuels (23-1..23-6), Plan de Correction Global & Initialisation Complète de l'Epic 23",
-      "summary": "Clôture (done, epic-22: done) : analyse d'impact GitNexus (repo: \"ORCIA\"), 6 rapports Tech Lead pré-implémentation 23-1..23-6, plan directeur sprint-change-proposal-2026-11-18-epic-23-reme…"
+      "domain": "Epic 22 Closure — Individual Tech Lead Reports (23-1..23-6), Global Remediation Plan & Full Epic 23 Initialization",
+      "summary": "Closed (done, epic-22: done): GitNexus impact analysis (repo: \"ORCIA\"), 6 pre-implementation Tech Lead reports 23-1..23-6, and master plan sprint-change-proposal-2026-11-18-epic-23."
     },
     {
       "date": "2026-11-18",
       "phaseOrStory": "Story 22.3",
       "reportFile": "22-3-persistance-pg18-assistant-notifications-sse-et-permission-broker-tech-lead-report.md",
-      "domain": "Vague 1 (REM-08, REM-10, REM-13) — Persistance PG18 assistant_folders (+ purge LAYER_5), task_notifications/SSE & permission_broker_tickets (fallback git://*)",
-      "summary": "Implémentée (done) : découpage modulaire < 400 L + adaptateurs PG18 sql_assistant_folders.py, sql_task_notifications.py, sql_resource_leases.py et sql_permission_broker.py injectés au Com…"
+      "domain": "Wave 1 (REM-08, REM-10, REM-13) — PG18 Persistence assistant_folders (+ LAYER_5 purge), task_notifications/SSE & permission_broker_tickets (git://* fallback)",
+      "summary": "Implemented (done): modular split < 400 L + PG18 adapters sql_assistant_folders.py, sql_task_notifications.py, sql_resource_leases.py, sql_permission_broker.py wired at Composition Root."
     },
     {
       "date": "2026-11-18",
       "phaseOrStory": "Story 22.2",
       "reportFile": "22-2-portals-orciadialog-tailwind-purge-display-none-decouplage-routes-et-contrats-tech-lead-report.md",
-      "domain": "Vague 0 (REM-03..06, REM-16, REM-24, REM-25) — Portals OrciaDialog & Tailwind v4, Purge display: none, Découplage /catalog//agents//help, Invitation /organization & data-testid/Contrats",
-      "summary": "Implémentation & validation AD-17 (91.06 % couverture ciblée, 162/162 Vitest, 4/4 intégration PG18) : activation @tailwindcss/vite, Portals DialogPrimitive.Portal + footer sticky modales,…"
+      "domain": "Wave 0 (REM-03..06, REM-16, REM-24, REM-25) — OrciaDialog Portals & Tailwind v4, display: none Purge, /catalog//agents//help Decoupling, /organization Invite & data-testid/Contracts",
+      "summary": "Implemented & AD-17 validated (91.06% targeted coverage, 162/162 Vitest, 4/4 PG18 integration): enabled @tailwindcss/vite, DialogPrimitive.Portal portals + sticky modal footers."
     },
     {
       "date": "2026-11-18",
       "phaseOrStory": "Story 22.1",
       "reportFile": "22-1-socle-identite-uuid-workspaces-permissions-admin-et-fin-bypass-pg-tech-lead-report.md",
-      "domain": "Vague 0 (REM-01, REM-02, REM-07) — Unification UUIDv7 Workspaces (0 \"ws-1\"), Fix 403 PLATFORM_ADMIN & Fin \"marc\" / ORCIA_DISABLE_PG_BOOTSTRAP_SYNC",
-      "summary": "Implémentée (done) : création POST /api/v1/workspaces retournant UUIDv7 + slug exact (sql_workspaces.py), conservation ws.slug + membership propriétaire PLATFORM_ADMIN, règle MatrixPer…"
+      "domain": "Wave 0 (REM-01, REM-02, REM-07) — Workspace UUIDv7 Unification (0 \"ws-1\"), 403 PLATFORM_ADMIN Fix & Removal of \"marc\" / ORCIA_DISABLE_PG_BOOTSTRAP_SYNC",
+      "summary": "Implemented (done): POST /api/v1/workspaces returns UUIDv7 + exact slug (sql_workspaces.py), preserved ws.slug + PLATFORM_ADMIN owner membership, and MatrixPermissionEvaluator rule."
     },
     {
       "date": "2026-11-18",
       "phaseOrStory": "Story 21.9",
       "reportFile": "21-9-rapports-tech-lead-echecs-et-initialisation-epic-22-tech-lead-report.md",
-      "domain": "Analyse d'Impact GitNexus, Rapports Pré-Implémentation 22-1..22-8, Plan Directeur & Initialisation Epic 22",
-      "summary": "Consolidation des constats E2E (47 échecs/14 specs), des 34 chantiers REM-01..REM-34 et des 51 capacités failed_e2e en 8 Stories cohérentes ; analyse d'impact GitNexus sur les 13 sy…"
+      "domain": "GitNexus Impact Analysis, 22-1..22-8 Pre-Implementation Reports, Master Plan & Epic 22 Initialization",
+      "summary": "Consolidated E2E findings (47 failures/14 specs), 34 REM-01..REM-34 workstreams & 51 failed_e2e capabilities into 8 coherent Stories; GitNexus impact analysis on 13 symbols."
     },
     {
       "date": "2026-11-18",
       "phaseOrStory": "Story 21.8",
       "reportFile": "21-8-campagne-e2e-captures-bilan-et-analyse-croisee-sally-winston-tech-lead-report.md",
-      "domain": "Campagne E2E Intégrale (110 cas / 24 specs), Captures PNG (110/110), Audit Croisé Sally × Winston (REM-01..REM-34) & Vérité capabilities.yaml",
-      "summary": "Exécution sans retry (--retries=0 --max-failures=0) de la campagne Playwright bi-serveur PostgreSQL 18 (47 passed, 36 failed, 11 timedOut, 16 skipped), archivage de playwright-results.json…"
+      "domain": "Full E2E Campaign (110 cases / 24 specs), PNG Screenshots (110/110), Sally × Winston Cross-Audit (REM-01..REM-34) & capabilities.yaml Truth Sync",
+      "summary": "No-retry run (--retries=0 --max-failures=0) of the dual-server PostgreSQL 18 Playwright campaign (47 passed, 36 failed, 11 timedOut, 16 skipped); archived playwright-results.json."
     },
     {
       "date": "2026-11-18",
       "phaseOrStory": "Story 21.7 (Lot C)",
       "reportFile": "21-7-e2e-lot-c-orchestration-vsm-finops-citations-et-showcase-tech-lead-report.md",
-      "domain": "Specs E2E Lot C (19–21), Helper processAndAssistantHelpers.ts, Audit data-testid/PG18 & capabilities.yaml (0 backlog résiduel)",
-      "summary": "Rédaction complète du rapport Tech Lead, création de apps/web/e2e/support/processAndAssistantHelpers.ts (124 L) et des 3 specs E2E 19 (191 L), 20 (254 L), 21 (220 L) sans test.skip…"
+      "domain": "E2E Specs Lot C (19–21), processAndAssistantHelpers.ts Helper, data-testid/PG18 & capabilities.yaml Audit (0 residual backlog)",
+      "summary": "Full Tech Lead report authored; created apps/web/e2e/support/processAndAssistantHelpers.ts (124 L) and 3 E2E specs 19 (191 L), 20 (254 L), 21 (220 L) without test.skip."
     },
     {
       "date": "2026-11-18",
       "phaseOrStory": "Story 21.6 (Lot B)",
       "reportFile": "21-6-e2e-lot-b-sources-codegraph-dna-ontologie-catalogue-packs-wizards-mcp-tech-lead-report.md",
-      "domain": "Specs E2E Lot B (17 & 18), Helper workspaceAndCatalogHelpers.ts, Audit data-testid/PG18 & capabilities.yaml",
-      "summary": "Préparation 21.6-impl (Sections 1 & 2, workspaceAndCatalogHelpers.ts, audit data-testid / SQL vs mémoire / schémas PG18, mise à jour capabilities.yaml) — Section 3 à compléter par 21.6-test."
+      "domain": "E2E Specs Lot B (17 & 18), workspaceAndCatalogHelpers.ts Helper, data-testid/PG18 & capabilities.yaml Audit",
+      "summary": "21.6-impl prep (Sections 1 & 2, workspaceAndCatalogHelpers.ts, data-testid / SQL vs in-memory / PG18 schema audit, capabilities.yaml update) — Section 3 to be completed by 21.6-test."
     },
     {
       "date": "2026-11-18",
       "phaseOrStory": "Story 21.5 (Lot A)",
       "reportFile": "21-5-e2e-lot-a-auth-org-iam-profil-modeles-ia-et-broker-tech-lead-report.md",
-      "domain": "Specs E2E Lot A (14–16), Helper authAndOrgHelpers.ts, Audit data-testid/PG18 & capabilities.yaml",
-      "summary": "Rédaction complète du rapport Tech Lead, création de apps/web/e2e/support/authAndOrgHelpers.ts (169 L) et des 3 specs E2E 14 (262 L), 15 (209 L), 16 (236 L) sans test.skip avec asse…"
+      "domain": "E2E Specs Lot A (14–16), authAndOrgHelpers.ts Helper, data-testid/PG18 & capabilities.yaml Audit",
+      "summary": "Full Tech Lead report authored; created apps/web/e2e/support/authAndOrgHelpers.ts (169 L) and 3 E2E specs 14 (262 L), 15 (209 L), 16 (236 L) without test.skip, with assertions."
     },
     {
       "date": "2026-11-18",
       "phaseOrStory": "Story 21.4",
       "reportFile": "21-4-harnais-playwright-assertions-pg18-et-screenshots-finaux-tech-lead-report.md",
-      "domain": "Harnais Playwright Vérité PostgreSQL 18 (query_db.py + dbAssertions.ts), Fixture Capture PNG Finale (e2eCaptureFixture.ts) & Mise à Niveau des 16 Specs Existantes",
-      "summary": "Création de l'exécuteur lecture seule infra/scripts/e2e/query_db.py (177 L, SET TRANSACTION READ ONLY, garde orcia_e2e), du pont Playwright dbAssertions.ts (98 L, 0 package npm ajouté),…"
+      "domain": "PostgreSQL 18 Truth Playwright Harness (query_db.py + dbAssertions.ts), Final PNG Capture Fixture (e2eCaptureFixture.ts) & Upgrade of All 16 Existing Specs",
+      "summary": "Created read-only infra/scripts/e2e/query_db.py (177 L, SET TRANSACTION READ ONLY, orcia_e2e guard), Playwright bridge dbAssertions.ts (98 L, 0 new npm packages), and capture fixture."
     },
     {
       "date": "2026-11-18",
       "phaseOrStory": "Story 21.3",
       "reportFile": "21-3-decoupage-site-sync-et-verrou-ci-uj-e2e-tech-lead-report.md",
-      "domain": "Découpage Modulaire sync_site_catalog.py (< 350 L), Verrou CI Bloquant CAP ↔ UJ ↔ Spec E2E (uj_e2e_coverage.py) & Assainissement capabilities.yaml",
-      "summary": "Découpage de sync_site_catalog.py (883 -> 220 L) en 5 modules < 200 L (_site_repo_parsers.py, _site_html_renderer.py, _site_html_styles.py, _site_html_template.py), création du verrou C…"
+      "domain": "Modular Split of sync_site_catalog.py (< 350 L), Blocking CI Gate CAP ↔ UJ ↔ E2E Spec (uj_e2e_coverage.py) & capabilities.yaml Cleanup",
+      "summary": "Split sync_site_catalog.py (883 -> 220 L) into 5 < 200 L modules (_site_repo_parsers.py, _site_html_renderer.py, _site_html_styles.py, _site_html_template.py) and added CI gate."
     },
     {
       "date": "2026-11-18",
       "phaseOrStory": "Story 21.2",
       "reportFile": "21-2-referentiel-user-journeys-uj1-uj20-prd-et-experience-tech-lead-report.md",
-      "domain": "Référentiel Complet UJ-1..UJ-20 (prd.md §2.3 & §4.10, AIOPS-INCIDENT-LOOP-01), Key Flows (EXPERIENCE.md §9) & Test de Cohérence capabilities.yaml",
-      "summary": "Annotation AIOPS-INCIDENT-LOOP-01 sur UJ-12 (boucle d'incident sans écriture de code/Git), rédaction structurée de UJ-13..UJ-20 dans prd.md §2.3 et ajout de Réalise UJ-... sur FR-31..F…"
+      "domain": "Complete UJ-1..UJ-20 Reference (prd.md §2.3 & §4.10, AIOPS-INCIDENT-LOOP-01), Key Flows (EXPERIENCE.md §9) & capabilities.yaml Consistency Test",
+      "summary": "Annotated AIOPS-INCIDENT-LOOP-01 on UJ-12 (incident loop without code/Git writes), structured UJ-13..UJ-20 in prd.md §2.3, and added Realizes UJ-... on FR-31..FR-36."
     },
     {
       "date": "2026-11-18",
       "phaseOrStory": "Story 21.1",
       "reportFile": "21-1-classification-capacites-kind-uj-et-tables-pg18-tech-lead-report.md",
-      "domain": "Classification des 65 Capacités (kind: feature / foundation, uj, db_tables, read_only_surface) & Validation capabilities_registry.py",
-      "summary": "Classification exhaustive des 65 capacités de docs/product/capabilities.yaml (3 foundation avec e2e_exempt_reason : CAP-006, CAP-100, CAP-202 ; 62 feature rattachées à UJ-1..UJ…"
+      "domain": "Classification of 65 Capabilities (kind: feature / foundation, uj, db_tables, read_only_surface) & capabilities_registry.py Validation",
+      "summary": "Exhaustive classification of 65 capabilities in capabilities.yaml (3 foundation with e2e_exempt_reason: CAP-006, CAP-100, CAP-202; 62 feature mapped to UJ-1..UJ-20)."
     },
     {
       "date": "2026-11-18",
       "phaseOrStory": "RCA Epic 21",
       "reportFile": "2026-11-18-rca-epic-21-enrichissement-22-8-et-story-22-8a-tech-lead-report.md",
-      "domain": "Analyse des Causes Racines (RC-1..RC-7) des 47 Échecs E2E & 51/62 Capacités failed_e2e Epic 21 + Cadrage Enrichissement 22.8 & Story 22.8a",
-      "summary": "Clôture cadrage documentaire : classification complète des 34 chantiers REM-01..REM-34 en 7 causes racines (RC-1..RC-7), mise à jour gouvernance (epics.md, sprint-status.yaml, sprint…"
+      "domain": "Root Cause Analysis (RC-1..RC-7) of 47 E2E Failures & 51/62 failed_e2e Capabilities in Epic 21 + 22.8 Enrichment Framing & Story 22.8a",
+      "summary": "Documentation framing closed: full classification of 34 workstreams REM-01..REM-34 into 7 root causes (RC-1..RC-7), governance updates (epics.md, sprint-status.yaml, sprint-22.8)."
     },
     {
       "date": "2026-11-18",
       "phaseOrStory": "Epic 20 VALIDATE (CAP-010, CAP-030, CAP-034, CAP-036, CAP-202)",
       "reportFile": "2026-11-18-epic-20-validate-fixes-tech-lead-report.md",
-      "domain": "Correctifs Intégraux des 10 Findings (3 BLOCKING, 4 MAJOR, 3 MINOR) Revue VALIDATE Epic 20",
-      "summary": "Collision concept_key inter-périmètres (OntologyScopeConflictError HTTP 409 + slugifyScopedConceptKey), confinement canonique target_scope_id (403) + auth/filtrage GET /ontology-rag/stat…"
+      "domain": "Full Fixes for All 10 Findings (3 BLOCKING, 4 MAJOR, 3 MINOR) from Epic 20 VALIDATE Review",
+      "summary": "Cross-scope concept_key collision (OntologyScopeConflictError HTTP 409 + slugifyScopedConceptKey), canonical target_scope_id confinement (403) + GET /ontology-rag/stats auth/filtering."
     },
     {
       "date": "2026-11-18",
       "phaseOrStory": "Story 20.4 (CAP-065, CAP-069)",
       "reportFile": "20-4-page-profil-utilisateur-kpis-tokens-series-populaires-et-telemetrie-assistant-tech-lead-report.md",
-      "domain": "Page Dédiée « Mon Profil » (/profile, Style ChatGPT : Identité, 4 KPIs Tokens/Séries & Éléments Populaires) & Télémétrie Tokens de Mon Assistant",
-      "summary": "Télémétrie tokens Mon Assistant (stream_options: {\"include_usage\": true} + extraction usage/usageMetadata + repli déterministe estimated dans _assistant_usage_telemetry.py et persistance…"
+      "domain": "Dedicated 'My Profile' Page (/profile, ChatGPT Style: Identity, 4 Token/Streak KPIs & Popular Items) & My Assistant Token Telemetry",
+      "summary": "My Assistant token telemetry (stream_options: {\"include_usage\": true} + usage/usageMetadata extraction + deterministic estimated fallback in _assistant_usage_telemetry.py & persistence)."
     },
     {
       "date": "2026-11-18",
       "phaseOrStory": "Story 20.3 (CAP-060, CAP-063, CAP-064, CAP-100)",
       "reportFile": "20-3-suppression-login-top-right-popup-compte-utilisateur-bas-gauche-et-modale-parametres-pg18-tech-lead-report.md",
-      "domain": "Suppression Login Top-Right, Fin du Faux Sélecteur Rôle, Popup « Mon Compte » Bas-Gauche (Style ChatGPT) & Modale Unifiée « Paramètres » 5 Onglets Persistée PG18",
-      "summary": "Migration réversible 20261117_2003 (user_preferences, user_mcp_tokens SHA-256 + 09_reset_db_first_boot.py), _mcp_token_helpers.py (pat_mcp_<secrets.token_urlsafe(24)>, suppression totale…"
+      "domain": "Top-Right Login Removal, End of Fake Role Selector, Bottom-Left 'My Account' Popup (ChatGPT Style) & PG18-Persisted 5-Tab Unified 'Settings' Modal",
+      "summary": "Reversible migration 20261117_2003 (user_preferences, SHA-256 user_mcp_tokens + 09_reset_db_first_boot.py), _mcp_token_helpers.py (pat_mcp_<secrets.token_urlsafe(24)>, legacy PAT cleanup)."
     },
     {
       "date": "2026-11-18",
       "phaseOrStory": "Story 20.2 (CAP-010, CAP-060, CAP-064)",
       "reportFile": "20-2-menu-glossaire-persistance-ontologie-pg18-role-ontology-lead-et-promotions-l4-l1-tech-lead-report.md",
-      "domain": "Menu « Glossaire » (/ontology), Séparation /help, Persistance PG18 Ontologie, Rôle ONTOLOGY_LEAD & Promotions Palier par Palier (L4 -> L3 -> L2 -> L1)",
-      "summary": "Migration réversible 20261117_2002 (4_WORKSPACE + colonnes de workflow de promotion & 09_reset_db_first_boot.py), module pur ontology/permissions.py + adaptateur PG18 _internal/sql_ontology_…"
+      "domain": "'Glossary' Menu (/ontology), /help Separation, PG18 Ontology Persistence, ONTOLOGY_LEAD Role & Tier-by-Tier Promotions (L4 -> L3 -> L2 -> L1)",
+      "summary": "Reversible migration 20261117_2002 (4_WORKSPACE + promotion workflow columns & 09_reset_db_first_boot.py), pure module ontology/permissions.py + PG18 adapter _internal/sql_ontology_store.py."
     },
     {
       "date": "2026-11-17",
       "phaseOrStory": "Story 7.4 (CAP-201)",
       "reportFile": "7-4-supervision-ux-des-runs-autonomes-autonomousexecutionbadge-u-tech-lead-report.md",
-      "domain": "Supervision UX des Exécutions Autonomes (AutonomousExecutionBadge Cyan/Cobalt), Arrêt d'Urgence (KILL_SWITCH_STOPPED), Rétablissement @v(N-1) + Purge Redis < 10 ms, Échantillonnage Qualité Post-Hoc (10–20 %), Regroupement Notifications & Indicateurs FinOps (SM-A1..A3)",
-      "summary": "Migration réversible 20261117_0704 (autonomous_post_hoc_audits, KILL_SWITCH_STOPPED et 3 événements Outbox + 09_reset_db_first_boot.py) ; services PostHocAuditService & AutonomousSupervisi…"
+      "domain": "Autonomous Runs UX Supervision (AutonomousExecutionBadge Cyan/Cobalt), Emergency Stop (KILL_SWITCH_STOPPED), @v(N-1) Rollback + Redis Purge < 10 ms, Post-Hoc Quality Sampling (10–20%), Notification Grouping & FinOps Indicators (SM-A1..A3)",
+      "summary": "Reversible migration 20261117_0704 (autonomous_post_hoc_audits, KILL_SWITCH_STOPPED & 3 Outbox events + 09_reset_db_first_boot.py); PostHocAuditService & AutonomousSupervisionService."
     },
     {
       "date": "2026-11-17",
       "phaseOrStory": "Story 7.2 (CAP-201)",
       "reportFile": "7-2-déclencheurs-événementiels-idempotents-webhook-log-sink-aler-tech-lead-report.md",
-      "domain": "Déclencheurs Événementiels Idempotents (WEBHOOK, LOG_SINK_ALERT, CRON, OUTBOX_EVENT Opt-In, MANUAL_AUTONOMOUS), Triple Verrou Redis NX + UNIQUE + DBOS SetWorkflowID, *Self-Trigger Guard*, Coupe-Circuit SSE < 500 ms, Factorisation HMAC (Story 18.2), Démon trigger-dispatcher & Modale Studio V2",
-      "summary": "Migration Alembic 20261117_0702 (workflow_triggers, trigger_webhook_deliveries, domain_events_outbox + 09_reset_db_first_boot.py) ; factorisation DRY verify_webhook_hmac_sha256 dans orci…"
+      "domain": "Idempotent Event Triggers (WEBHOOK, LOG_SINK_ALERT, CRON, Opt-In OUTBOX_EVENT, MANUAL_AUTONOMOUS), Triple Lock Redis NX + UNIQUE + DBOS SetWorkflowID, *Self-Trigger Guard*, SSE Circuit Breaker < 500 ms, HMAC Refactoring (Story 18.2), trigger-dispatcher Daemon & Studio V2 Modal",
+      "summary": "Alembic 20261117_0702 (workflow_triggers, trigger_webhook_deliveries, domain_events_outbox + 09_reset_db_first_boot.py); DRY verify_webhook_hmac_sha256 refactoring in orcia_core."
     },
     {
       "date": "2026-11-17",
       "phaseOrStory": "Story 7.1 (CAP-201)",
       "reportFile": "7-1-contrat-d-autonomie-signé-identité-service-principal-scopée-tech-lead-report.md",
-      "domain": "Contrat d'Autonomie Signé (autonomy_contracts), Identité SERVICE_PRINCIPAL Scopée sans Co-Signature SECOPS (AD-3, AD-6, AD-18), SignedApprovalToken.issue_autonomous, Modale Studio V2 & Suppression WorkflowTopGovernanceBar",
-      "summary": "Migration Alembic 20261117_0701 (autonomy_contracts, PAUSED_AUTONOMOUS_ESCALATION, COMMITTED_AUTONOMOUS, 3 événements Outbox) + 09_reset_db_first_boot.py ; domaine pur orcia_core.permissio…"
+      "domain": "Signed Autonomy Contract (autonomy_contracts), Scoped SERVICE_PRINCIPAL Identity without SECOPS Co-Signature (AD-3, AD-6, AD-18), SignedApprovalToken.issue_autonomous, Studio V2 Modal & WorkflowTopGovernanceBar Removal",
+      "summary": "Alembic migration 20261117_0701 (autonomy_contracts, PAUSED_AUTONOMOUS_ESCALATION, COMMITTED_AUTONOMOUS, 3 Outbox events) + 09_reset_db_first_boot.py; pure domain orcia_core.permissions."
     },
     {
       "date": "2026-11-17",
       "phaseOrStory": "Story 7.0c (CAP-202)",
       "reportFile": "7-0c-conformite-deploiement-openshift-et-clusterlogforwarder-tech-lead-report.md",
-      "domain": "Conformité OpenShift SCC restricted (Dockerfile & Dockerfile.web Non-Root, Kustomize base + overlays/openshift, Sidecar sandbox-runner, Sonde /ready & Contrat ClusterLogForwarder)",
-      "summary": "Ajout des sondes < 100 ms sans SQL GET /ready & GET /api/v1/ready + extension HealthProbeLogFilter et SDK OpenAPI 0-diff, démon HTTP async interne sandbox_daemon.py (python -I sous /tm…"
+      "domain": "OpenShift SCC restricted Compliance (Non-Root Dockerfile & Dockerfile.web, Kustomize base + overlays/openshift, sandbox-runner Sidecar, /ready Probe & ClusterLogForwarder Contract)",
+      "summary": "Added < 100 ms SQL-free probes GET /ready & GET /api/v1/ready + HealthProbeLogFilter extension & 0-diff OpenAPI SDK, plus internal async HTTP daemon sandbox_daemon.py (python -I)."
     },
     {
       "date": "2026-11-17",
       "phaseOrStory": "Story 7.0b (CAP-202)",
       "reportFile": "7-0b-puits-de-logs-parametrable-logsinkqueryport-traces-otel-tech-lead-report.md",
-      "domain": "Puits de Logs Paramétrable (LogSinkQueryPort), Adaptateur OpenSearch/Elasticsearch Prioritaire, Traces OTel OTLP & Profils Compose",
-      "summary": "Création du port pur LogSinkQueryPort (kernel/log_sink_ports.py, ports/log_sink.py, NoopLogSinkAdapter), empreinte déterministe compute_error_fingerprint_sha256, garde SSRF (url_guard.py)…"
+      "domain": "Configurable Log Sink (LogSinkQueryPort), Priority OpenSearch/Elasticsearch Adapter, OTel OTLP Traces & Compose Profiles",
+      "summary": "Created pure LogSinkQueryPort (kernel/log_sink_ports.py, ports/log_sink.py, NoopLogSinkAdapter), deterministic fingerprint compute_error_fingerprint_sha256, and SSRF guard (url_guard.py)."
     },
     {
       "date": "2026-11-17",
       "phaseOrStory": "Story 7.0a (CAP-202)",
       "reportFile": "7-0a-socle-de-journalisation-unifie-12-factor-json-stdout-tech-lead-report.md",
-      "domain": "Socle de Journalisation Unifié 12-Factor (JSON stdout ECS), Masquage des Secrets (NFR-SEC-4), LOG_LEVEL Dynamique & Rotation 50 Mo",
-      "summary": "Extraction _internal/ecs_formatter.py, configure_logging / ensure_logging_configured via ProcessorFormatter unifiant structlog et stdlib (uvicorn, dramatiq, dbos, sqlalchemy) sur s…"
+      "domain": "Unified 12-Factor Logging Foundation (JSON stdout ECS), Secret Masking (NFR-SEC-4), Dynamic LOG_LEVEL & 50 MB Rotation",
+      "summary": "Extracted _internal/ecs_formatter.py, configure_logging / ensure_logging_configured via ProcessorFormatter unifying structlog & stdlib (uvicorn, dramatiq, dbos, sqlalchemy)."
     },
     {
       "date": "2026-11-17",
       "phaseOrStory": "Story 6.4 (CAP-200)",
       "reportFile": "6-4-télémétrie-finops-multi-métriques-mcp-agents-distants-remoteu-tech-lead-report.md",
-      "domain": "Télémétrie FinOps Multi-Métriques des Services MCP & Agents Distants (_meta.usage / X-Orcia-Usage), RemoteUsageSanitizer, Onglet Services & Agents externes & Coupe-Circuit Isolé par Connecteur",
-      "summary": "Implémentation terminée : migration Alembic 20261116_0604 (finops_connector_quotas + 09_reset_db_first_boot.py), ports hexagonaux ConnectorQuotaGuardPort/RemoteUsageSanitizerPort dans Conn…"
+      "domain": "Multi-Metric FinOps Telemetry for MCP Services & Remote Agents (_meta.usage / X-Orcia-Usage), RemoteUsageSanitizer, External Services & Agents Tab & Per-Connector Circuit Breaker",
+      "summary": "Implementation complete: Alembic migration 20261116_0604 (finops_connector_quotas + 09_reset_db_first_boot.py), hexagonal ports ConnectorQuotaGuardPort/RemoteUsageSanitizerPort."
     },
     {
       "date": "2026-11-17",
       "phaseOrStory": "Story 6.3 (CAP-200)",
       "reportFile": "6-3-tableau-de-bord-exécutif-d-impact-cognitif-anti-rubber-stamp-tech-lead-report.md",
-      "domain": "Tableau de Bord Exécutif d'Impact Cognitif, Détection des Validations Expéditives, Indice de Réversibilité Humaine & Recommandations de Gates",
-      "summary": "Implémentation terminée : 3 contre-métriques FR-27 calculées en SQL pur (sql_cognitive_impact.py), moteur de recommandations d'ajustement des Gates (cognitive_impact_service.py, 99 % couverture),…"
+      "domain": "Executive Cognitive Impact Dashboard, Rubber-Stamp Detection, Human Reversibility Index & Gate Recommendations",
+      "summary": "Implementation complete: 3 FR-27 counter-metrics computed in pure SQL (sql_cognitive_impact.py), Gate tuning recommendation engine (cognitive_impact_service.py, 99% coverage) & dashboard."
     },
     {
       "date": "2026-11-17",
-      "phaseOrStory": "Ajustement Transverse (CAP-160, CAP-200, CAP-201, CAP-202)",
+      "phaseOrStory": "Cross-Cutting Adjustment (CAP-160, CAP-200, CAP-201, CAP-202)",
       "reportFile": "2026-11-17-fusion-branches-epics-6-7-16-et-harmonisation-main-tech-lead-report.md",
-      "domain": "Consolidation Git Locale des Branches Epics 6, 7 & 16 sur main, Merge Alembic (20261117_1601), Intégration CodeGraph + Exécuteur Réflexif, Découpage < 350 L & Harmonisation Full-Stack",
-      "summary": "Résolution des 26 conflits Git et des couplages sémantiques inter-Epics (bounded_workflow_v2.py modulaire + CodeGraph Epic 18, workflows.py + _workflows_helpers.py avec WorkflowPublished Outb…"
+      "domain": "Local Git Consolidation of Epics 6, 7 & 16 Branches onto main, Alembic Merge (20261117_1601), CodeGraph + Reflexive Executor Integration, < 350 L Splits & Full-Stack Harmonization",
+      "summary": "Resolved 26 Git conflicts and cross-Epic semantic couplings (modular bounded_workflow_v2.py + Epic 18 CodeGraph, workflows.py + _workflows_helpers.py with WorkflowPublished Outbox)."
     },
     {
       "date": "2026-11-17",
-      "phaseOrStory": "Cadrage & Rebasage Epic 7 (CAP-201, CAP-202)",
+      "phaseOrStory": "Epic 7 Framing & Rebaselining (CAP-201, CAP-202)",
       "reportFile": "2026-11-17-epic-7-rebasage-sans-agent-codeur-et-action-item-incident-tech-lead-report.md",
-      "domain": "Rebasage de l'Epic 7 (7.0a..7.4), Retrait Story 7.3 (Agent Codeur/Git/CI-CD) & Création ACTION_ITEM AIOPS-INCIDENT-LOOP-01 (AD-3, AD-6, AD-18)",
-      "summary": "Audit codebase pré-implémentation de l'Epic 7 (6 fractures identifiées) : amendements AD-3, AD-6 et AD-18 (table autonomy_contracts, signature unique TEAM_LEAD/BU_LEAD sans co-signature …"
+      "domain": "Epic 7 Rebaselining (7.0a..7.4), Removal of Story 7.3 (Coder/Git/CI-CD Agent) & Creation of ACTION_ITEM AIOPS-INCIDENT-LOOP-01 (AD-3, AD-6, AD-18)",
+      "summary": "Pre-implementation codebase audit of Epic 7 (6 fractures identified): amendments to AD-3, AD-6, and AD-18 (autonomy_contracts table, single TEAM_LEAD/BU_LEAD signature without co-sign)."
     },
     {
       "date": "2026-11-17",
-      "phaseOrStory": "Correctifs Revue Architecture Epic 7 (CAP-201, CAP-202)",
+      "phaseOrStory": "Epic 7 Architecture Review Fixes (CAP-201, CAP-202)",
       "reportFile": "2026-11-17-epic-7-correctifs-revue-architecture-tech-lead-report.md",
-      "domain": "Résolution Intégrale des 5 BLOCKING, 5 MAJOR & 3 MINOR de la Revue VALIDATE Epic 7 : Composition Root PG18/Redis, RBAC/IDOR & Confinement SP, Exécution Autonome & Outbox 'PENDING', Redis Pub/Sub SSE, Aide Contextuelle PG18/Redis, OpenShift/Logs & Découpage < 350 L",
-      "summary": "Initialisation automatique db_engine, session_maker, redis_client, secret_provider et RedisSseBrokerAdapter dans l'API et trigger-dispatcher (ORCIA_ENABLE_PG_SESSION_MAKER supprimé) ; g…"
+      "domain": "Full Resolution of 5 BLOCKING, 5 MAJOR & 3 MINOR Findings from Epic 7 VALIDATE Review: PG18/Redis Composition Root, RBAC/IDOR & SP Confinement, Autonomous Execution & 'PENDING' Outbox, Redis Pub/Sub SSE, PG18/Redis Contextual Help, OpenShift/Logs & < 350 L Splits",
+      "summary": "Auto-initialized db_engine, session_maker, redis_client, secret_provider and RedisSseBrokerAdapter in API & trigger-dispatcher (dropped ORCIA_ENABLE_PG_SESSION_MAKER); IDOR/RBAC fixes."
     },
     {
       "date": "2026-11-17",
-      "phaseOrStory": "Correctifs Revue Architecture & UX Epic 6 (CAP-065, CAP-200)",
+      "phaseOrStory": "Epic 6 Architecture & UX Review Fixes (CAP-065, CAP-200)",
       "reportFile": "2026-11-17-epic-6-correctifs-revue-architecture-tech-lead-report.md",
-      "domain": "Traitement des 5 BLOCKING, 5 MAJOR & 3 MINOR de la revue VALIDATE Epic 6",
-      "summary": "Implémentation terminée et validée : correction SQL wd.title / CTE anti-produit-cartésien / BU/TEAM, dérogation budgétaire sample_paused_run_id, pont @orcia/api-client auditFinops & garde…"
+      "domain": "Resolution of 5 BLOCKING, 5 MAJOR & 3 MINOR Findings from Epic 6 VALIDATE Review",
+      "summary": "Completed and validated implementation: fixed SQL wd.title / anti-Cartesian-product CTE / BU/TEAM, sample_paused_run_id budget override, @orcia/api-client auditFinops bridge & guards."
     },
     {
       "date": "2026-11-17",
       "phaseOrStory": "Story 20.1 (CAP-203, CAP-050, CAP-051, CAP-058, CAP-065, CAP-067)",
       "reportFile": "20-1-menu-mon-organisation-delegation-bu-team-lead-invitation-iam-et-audit-scope-tech-lead-report.md",
-      "domain": "Menu Dédié « Mon Organisation » (/organization), Délégation Stricte BU_LEAD / TEAM_LEAD, Invitation IAM Scopée, Rôle ONTOLOGY_LEAD & Journal d'Activité Filtré par Périmètre",
-      "summary": "Migration 20261117_2001 (ONTOLOGY_LEAD sur BU + index audit_ledger.org_unit_id), entrée gauche /organization sous « Mes Espaces » (/settings ramené à 5 onglets), gouvernance sous-arbre (or…"
+      "domain": "Dedicated 'My Organization' Menu (/organization), Strict BU_LEAD / TEAM_LEAD Delegation, Scoped IAM Invitation, ONTOLOGY_LEAD Role & Scope-Filtered Activity Log",
+      "summary": "Migration 20261117_2001 (ONTOLOGY_LEAD on BU + audit_ledger.org_unit_id index), left entry /organization under 'My Spaces' (/settings trimmed to 5 tabs), subtree governance & audit scope."
     },
     {
       "date": "2026-11-16",
       "phaseOrStory": "Story 6.2 (CAP-200)",
       "reportFile": "6-2-comptabilité-finops-complète-coût-de-setup-coût-de-run-vs-tt-tech-lead-report.md",
-      "domain": "Comptabilité FinOps Complète (Coût de Setup + Coût de Run vs TTM), Coupe-Circuits Budgétaires / Anti-Boucles (PAUSED_BUDGET_EXCEEDED, PAUSED_MAX_RETRIES), Rallonge Budgétaire & Tableau de Bord /finops",
-      "summary": "Implémentation terminée : migration Alembic 20261116_0602 (finops_scope_budgets, finops_workflow_baselines, finops_budget_overrides, statuts PAUSED_*), découpage modulaire de cognitive_rou…"
+      "domain": "Complete FinOps Accounting (Setup Cost + Run Cost vs TTM), Budget / Anti-Loop Circuit Breakers (PAUSED_BUDGET_EXCEEDED, PAUSED_MAX_RETRIES), Budget Override & /finops Dashboard",
+      "summary": "Implementation complete: Alembic migration 20261116_0602 (finops_scope_budgets, finops_workflow_baselines, finops_budget_overrides, PAUSED_* statuses), modular split of cognitive_router."
     },
     {
       "date": "2026-11-16",
       "phaseOrStory": "Story 6.1 (CAP-065, CAP-200)",
       "reportFile": "6-1-registre-de-provenance-auditable-immuable-audit_ledger-appen-tech-lead-report.md",
-      "domain": "Registre de Provenance Auditable Immuable (audit_ledger Append-Only), Traçabilité des Tests à Chaud (ADMIN_CONNECTION_TEST), Export JSON/Markdown & Rebasage /activity",
-      "summary": "Implémentation terminée : migration Alembic 20261116_0601 (audit_ledger, trigger d'immutabilité PostgreSQL 18 ERR_AUDIT_LEDGER_IMMUTABLE, élargissement domain_events_outbox), domaine hexagona…"
+      "domain": "Immutable Auditable Provenance Ledger (audit_ledger Append-Only), Live Connection Test Traceability (ADMIN_CONNECTION_TEST), JSON/Markdown Export & /activity Rebase",
+      "summary": "Implementation complete: Alembic migration 20261116_0601 (audit_ledger, PostgreSQL 18 immutability trigger ERR_AUDIT_LEDGER_IMMUTABLE, domain_events_outbox expansion), hexagonal domain."
     },
     {
       "date": "2026-11-16",
-      "phaseOrStory": "Epic 6 — Phase 1 Analyse Préalable Winston & Sally (CAP-065, CAP-200)",
+      "phaseOrStory": "Epic 6 — Phase 1 Winston & Sally Prior Analysis (CAP-065, CAP-200)",
       "reportFile": "2026-11-16-epic-6-analyse-architecture-et-ux-winston-sally-tech-lead-report.md",
-      "domain": "Analyse Préalable d'Architecture Système Winston (🏗️) et de Design UX Sally (🎨) de l'Epic 6 : Provenance Auditable Immuable (audit_ledger), FinOps Consolidé, Coupe-Circuits Hiérarchiques, RemoteUsageSanitizer MCP & Réversibilité Humaine",
-      "summary": "Analyse d'impact GitNexus (7 symboles dont enforce_scope_mutation_guard critique), arbitrage frontière lint-imports sous AD-19 Contract 2 & 3 via port hexagonal pur ports/finops_telemetry.py,…"
+      "domain": "Prior System Architecture Analysis by Winston (🏗️) and UX Design Analysis by Sally (🎨) for Epic 6: Immutable Auditable Provenance (audit_ledger), Consolidated FinOps, Hierarchical Circuit Breakers, MCP RemoteUsageSanitizer & Human Reversibility",
+      "summary": "GitNexus impact analysis (7 symbols including critical enforce_scope_mutation_guard), lint-imports boundary arbitration under AD-19 Contract 2 & 3 via pure hexagonal ports/finops_telemetry.py."
     },
     {
       "date": "2026-11-16",
-      "phaseOrStory": "Cadrage IAM & Org (IAM-ORG-DELEGATION-01, UX-AUTH-DOUBLE-ICON-01 — CAP-050, CAP-051, CAP-058, CAP-067)",
+      "phaseOrStory": "IAM & Org Framing (IAM-ORG-DELEGATION-01, UX-AUTH-DOUBLE-ICON-01 — CAP-050, CAP-051, CAP-058, CAP-067)",
       "reportFile": "2026-11-16-cadrage-delegation-hierarchique-bu-equipe-et-invitation-comptes-tech-lead-report.md",
-      "domain": "Cadrage de la Délégation Hiérarchique d'Organisation (BU_LEAD / TEAM_LEAD), Invitation/Création Déléguée de Comptes sur Périmètre, Garde Anti-Auto-Éviction & Ticket UX-AUTH-DOUBLE-ICON-01",
-      "summary": "Diagnostic complet des 3 verrous (UI settingsRbacResolver.ts / shellPresets.ts, domaine evaluator.py, API _org_units_helpers.py / iam_accounts.py) avec capture archivée (Rouge Gorge), for…"
+      "domain": "Framing of Hierarchical Org Delegation (BU_LEAD / TEAM_LEAD), Delegated Scoped Account Invitation/Creation, Anti-Self-Eviction Guard & Ticket UX-AUTH-DOUBLE-ICON-01",
+      "summary": "Full diagnosis of 3 locks (UI settingsRbacResolver.ts / shellPresets.ts, domain evaluator.py, API _org_units_helpers.py / iam_accounts.py) with archived screenshot (Rouge Gorge)."
     },
     {
       "date": "2026-11-15",
-      "phaseOrStory": "Correctif Résilience Authentification (CAP-001)",
+      "phaseOrStory": "Authentication Resilience Fix (CAP-001)",
       "reportFile": "2026-11-15-resilience-auth-pg18-miss-ram-uvicorn-reload-tech-lead-report.md",
-      "domain": "Résilience d'Authentification PostgreSQL 18 en cas de Miss RAM (uvicorn --reload / redémarrage worker), Méthodes Publiques has_user_in_memory et verify_*_token_claims, Middleware ASGI de Réhydratation Bearer & Survie des Sessions /session et /refresh",
-      "summary": "Méthodes publiques pures has_user_in_memory, verify_access_token_claims, verify_refresh_token_claims sur AuthAndOrganizationService (sans accès d'attribut privé), pré-hydratation PostgreSQL 1…"
+      "domain": "PostgreSQL 18 Authentication Resilience on RAM Miss (uvicorn --reload / worker restart), Public Methods has_user_in_memory and verify_*_token_claims, ASGI Bearer Rehydration Middleware & /session and /refresh Session Survival",
+      "summary": "Pure public methods has_user_in_memory, verify_access_token_claims, and verify_refresh_token_claims on AuthAndOrganizationService (no private attribute access), plus PG 18 pre-hydration."
     },
     {
       "date": "2026-11-15",
-      "phaseOrStory": "Ajustement Transverse (CAP-001, CAP-054, CAP-058, CAP-060, CAP-100)",
+      "phaseOrStory": "Cross-Cutting Adjustment (CAP-001, CAP-054, CAP-058, CAP-060, CAP-100)",
       "reportFile": "2026-11-15-politique-authentification-exclusive-2fa-et-isolation-locale-tech-lead-report.md",
-      "domain": "Politique d'Authentification Exclusive (LOCAL vs SSO), Double Facteur Configurable (NONE / EMAIL_OTP / TOTP), Onglet Authentification & Connecteurs (SMTP_MAIL), Visibilité PLATFORM_ADMIN & Isolation Instance Locale / Tests",
-      "summary": "Migration Alembic 20261115_1901 (platform_auth_settings, auth_login_challenges, SMTP_MAIL), persistance PostgreSQL 18 + livraison SMTP non bloquante + enrôlement TOTP RFC 6238, suppression de…"
+      "domain": "Exclusive Authentication Policy (LOCAL vs SSO), Configurable Two-Factor Auth (NONE / EMAIL_OTP / TOTP), Authentication & Connectors (SMTP_MAIL) Tabs, PLATFORM_ADMIN Visibility & Local/Test Instance Isolation",
+      "summary": "Alembic migration 20261115_1901 (platform_auth_settings, auth_login_challenges, SMTP_MAIL), PG 18 persistence + non-blocking SMTP delivery + RFC 6238 TOTP enrollment, exclusive policy."
     },
     {
       "date": "2026-11-15",
-      "phaseOrStory": "Ajustement Transverse Auth & UX (CAP-001, CAP-058, CAP-060)",
+      "phaseOrStory": "Cross-Cutting Auth & UX Adjustment (CAP-001, CAP-058, CAP-060)",
       "reportFile": "2026-11-15-modale-jour0-jeton-admin-alertes-unifiees-et-espacement-2fa-tech-lead-report.md",
-      "domain": "Modale Jour 0 Bornée (520px / max-w-lg), Fournisseur Global Bearer @orcia/api-client & Garde !isHydrating au F5, Unification Direction C <OrciaAlertBanner />, Espacement 2FA (tokens.css & PlatformAuthSettingsCard) & UX-COCKPIT-DAY0-01",
-      "summary": "Utilitaires statiques manquants ajoutés dans tokens.css (.max-w-sm..2xl, .space-y-5/6, .pt-3..6, .mt-5/6), contrainte de largeur de FirstBootAdminSetupModal et suppression du doublon /lo…"
+      "domain": "Bounded Day-0 Modal (520px / max-w-lg), Global @orcia/api-client Bearer Provider & !isHydrating Guard on F5, Direction C <OrciaAlertBanner /> Unification, 2FA Spacing (tokens.css & PlatformAuthSettingsCard) & UX-COCKPIT-DAY0-01",
+      "summary": "Added missing static utilities in tokens.css (.max-w-sm..2xl, .space-y-5/6, .pt-3..6, .mt-5/6), constrained FirstBootAdminSetupModal width, and removed /login duplicate banner."
     },
     {
       "date": "2026-11-15",
-      "phaseOrStory": "Évolution Transverse IAM & Org (CAP-050, CAP-051)",
+      "phaseOrStory": "Cross-Cutting IAM & Org Evolution (CAP-050, CAP-051)",
       "reportFile": "2026-11-15-epuration-annuaire-iam-equipes-foncees-et-co-responsables-bu-tech-lead-report.md",
-      "domain": "Épuration de l'Annuaire IAM (Équipes et BUs en Texte Foncé, Suppression Badges Redondants, Bouton Mot de Passe Conditionné par Mode Auth), Co-Responsables Multi-Leads BU (lead_user_ids_jsonb), Interdiction Membres Directs BU (422 ERR_ORG_UNIT_BU_MEMBERS_FORBIDDEN) & Synchronisation Bidirectionnelle Transactionnelle B1 Strict Auto-Nettoyante",
-      "summary": "Migration réversible 20261115_1902, domaine pur orcia_core/permissions (support lead_user_ids, garde domaine assert_bu_has_no_members, roll-up multi-BU dans MatrixPermissionEvaluator), adap…"
+      "domain": "IAM Directory Cleanup (Dark Text for Teams and BUs, Redundant Badge Removal, Auth-Mode-Conditioned Password Button), Multi-Lead BU Co-Leads (lead_user_ids_jsonb), Prohibition of Direct BU Members (422 ERR_ORG_UNIT_BU_MEMBERS_FORBIDDEN) & Self-Cleaning Strict B1 Bidirectional Transactional Sync",
+      "summary": "Migration 20261115_1902, pure orcia_core/permissions domain (lead_user_ids support, assert_bu_has_no_members guard, multi-BU roll-up in MatrixPermissionEvaluator), API & UI updates."
     },
     {
       "date": "2026-11-15",
-      "phaseOrStory": "Non-Régression & Couverture Epic 19 (CAP-190..194)",
+      "phaseOrStory": "Epic 19 Non-Regression & Coverage (CAP-190..194)",
       "reportFile": "2026-11-15-epic-19-non-regression-tests-et-couverture-tech-lead-report.md",
-      "domain": "Adaptation Non-Régression de la Suite Complète Pytest aux Invariants AD-24 (0 Modèle en Dur, 0 Mock Fallback en Prod, EmbeddingPort Pur) & Rétablissement Couverture Globale ≥ 90 %",
-      "summary": "Résolution des 8 échecs résiduels de non-régression (injections explicites de FakeDeterministicEmbeddingAdapter, configuration de tiers de test sur les moteurs d'orchestration et RAG, isolation en…"
+      "domain": "Non-Regression Adaptation of Full Pytest Suite to AD-24 Invariants (0 Hardcoded Models, 0 Prod Mock Fallback, Pure EmbeddingPort) & Global Coverage Restoration ≥ 90%",
+      "summary": "Resolved 8 residual non-regression failures (explicit FakeDeterministicEmbeddingAdapter injections, test tier configs on orchestration and RAG engines, and isolated integration fixtures)."
     },
     {
       "date": "2026-11-15",
       "phaseOrStory": "Epic 19 (CAP-011, CAP-052, CAP-053, CAP-070, CAP-071, CAP-190)",
       "reportFile": "2026-11-15-epic-19-hub-modeles-ia-et-embeddings-semantiques-tech-lead-report.md",
-      "domain": "Cadrage Architectural & Planification Epic 19 : Hub Modèles IA Fiable, Découverte 0 Token (GET /models), Test Réel Chat (max_tokens=1) & Embeddings (Dim 1024), Purge Noms en Dur Backend, EmbeddingPort Hexagonal & RAG Sans Hachage SHA-256 (AD-24)",
-      "summary": "Analyse d'impact GitNexus (9 symboles amont, 7 flux RAG), décision d'architecture AD-24 (binds/prevents/rule), amendements AD-8 et AD-16, spécification des 7 User Stories (19.1 à 19.7) ordonnancées p…"
+      "domain": "Epic 19 Architectural Framing & Planning: Reliable AI Models Hub, 0-Token Discovery (GET /models), Real Chat (max_tokens=1) & Embeddings (Dim 1024) Tests, Hardcoded Backend Name Purge, Hexagonal EmbeddingPort & Hash-Free SHA-256-Less RAG (AD-24)",
+      "summary": "GitNexus impact analysis (9 upstream symbols, 7 RAG flows), AD-24 decision (binds/prevents/rule), AD-8 and AD-16 amendments, and specification of 7 sequenced User Stories (19.1 to 19.7)."
     },
     {
       "date": "2026-11-15",
-      "phaseOrStory": "Correctifs Revue Architecture Epic 19 (CAP-011, CAP-052, CAP-070, CAP-190)",
+      "phaseOrStory": "Epic 19 Architecture Review Fixes (CAP-011, CAP-052, CAP-070, CAP-190)",
       "reportFile": "2026-11-15-epic-19-correctifs-revue-architecture-tech-lead-report.md",
-      "domain": "Traitement Exhaustif des 7 Findings de la Revue d'Architecture Finale Epic 19 (VALIDATE Winston) : Vraie Clé Maîtresse Worker, Blocage 422/503 RAG & Assistant, Dépendance Unique require_rag_available, Éradication InMemory* Prod, Normalisation URL Pure & Découpage Volumétrique < 300 lignes",
-      "summary": "Résolution des 2 bloquants (B1: déchiffrement ORCIA_PASSTHROUGH_MASTER_KEY par le worker, B2: GET /search bloqué 422 sans modèle et 503 pendant réindexation sans repli lexical), 4 majeurs (M1: dé…"
+      "domain": "Full Resolution of All 7 Findings from Epic 19 Final Architecture Review (VALIDATE Winston): Real Worker Master Key, 422/503 RAG & Assistant Blocking, Single require_rag_available Dependency, Prod InMemory* Eradication, Pure URL Normalization & < 300 lines Splits",
+      "summary": "Resolved 2 blockers (B1: worker ORCIA_PASSTHROUGH_MASTER_KEY decryption, B2: GET /search 422 without model and 503 during reindexing without lexical fallback) and 4 major findings."
     },
     {
       "date": "2026-11-15",
-      "phaseOrStory": "Ajustement Transverse (CAP-001, CAP-058)",
+      "phaseOrStory": "Cross-Cutting Adjustment (CAP-001, CAP-058)",
       "reportFile": "2026-11-15-correction-erreur-ouverture-login-session-anonyme-et-gardes-e2e-tech-lead-report.md",
-      "domain": "Correction Ouverture /login (ERR_RESOURCE_NOT_FOUND), Bootstrap Session Anonyme 200 (GET /api/v1/auth/session), Garde d'Hydratation ShellContainer & Gardes E2E 4xx/5xx/Alertes",
-      "summary": "Redémarrage :8000 avec --reload et pré-check alembic upgrade head dans scripts/manage.py, isolation erreur technique public-config dans LoginScreenView.tsx, normalisation /api dans res…"
+      "domain": "/login Opening Error Fix (ERR_RESOURCE_NOT_FOUND), Anonymous Session 200 Bootstrap (GET /api/v1/auth/session), ShellContainer Hydration Guard & 4xx/5xx/Alert E2E Guards",
+      "summary": "Restarted :8000 with --reload and alembic upgrade head pre-check in scripts/manage.py, isolated public-config technical error in LoginScreenView.tsx, normalized /api resolution."
     },
     {
       "date": "2026-11-15",
-      "phaseOrStory": "Ajustement Transverse Auth & UX Mon Compte (CAP-001, CAP-063)",
+      "phaseOrStory": "Cross-Cutting Auth & My Account UX Adjustment (CAP-001, CAP-063)",
       "reportFile": "2026-11-15-correction-erreur-mot-de-passe-actuel-et-repli-ui-post-modification-tech-lead-report.md",
-      "domain": "Correction Erreur Mot de Passe Actuel (ERR_AUTH_CURRENT_PASSWORD_INVALID, 422), Rejet SSO OIDC (422), Réhydratation Hash PG 18 & Masquage Complet du Formulaire Post-Succès (CAP-001, CAP-063)",
-      "summary": "Découpage de _error_catalog.py (237 l.) vers _auth_error_catalog.py (154 l.) et _auth_pg_helpers.py (317 l.) vers _auth_password_helpers.py (129 l.) ; propagation du hash Argon2id PG 18 dans…"
+      "domain": "Current Password Error Fix (ERR_AUTH_CURRENT_PASSWORD_INVALID, 422), OIDC SSO Rejection (422), PG 18 Hash Rehydration & Full Form Collapse Post-Success (CAP-001, CAP-063)",
+      "summary": "Split _error_catalog.py (237 L) into _auth_error_catalog.py (154 L) and _auth_pg_helpers.py (317 L) into _auth_password_helpers.py (129 L); propagated PG 18 Argon2id hash."
     },
     {
       "date": "2026-11-15",
-      "phaseOrStory": "Ajustement Transverse (CAP-001, CAP-058, CAP-004)",
+      "phaseOrStory": "Cross-Cutting Adjustment (CAP-001, CAP-058, CAP-004)",
       "reportFile": "2026-11-15-correction-blocage-chargement-session-port-3100-tech-lead-report.md",
-      "domain": "Déblocage « Chargement de la session... » sur :3100 (hydrateSession single-flight + timeout 5s au montage), Suppression du baseUrl cross-origin & Rendu autonome /login sans coquille 4-zones",
-      "summary": "Déclenchement automatique de hydrateSession() dans ShellContainer.tsx avec verrou activeHydrationPromise anti-React StrictMode, coordination isInitialLoading + auto-connexion First-Admin Jo…"
+      "domain": "Unblocking \"Loading session...\" on :3100 (Single-Flight hydrateSession + 5s Mount Timeout), Cross-Origin baseUrl Removal & Standalone /login Rendering Without 4-Zone Shell",
+      "summary": "Auto-triggered hydrateSession() in ShellContainer.tsx with React StrictMode-safe activeHydrationPromise lock, isInitialLoading coordination, and Day-0 First-Admin auto-login."
     },
     {
       "date": "2026-11-15",
-      "phaseOrStory": "Correctif & UX IAM/SecOps/BU (CAP-050, CAP-051, CAP-058)",
+      "phaseOrStory": "IAM/SecOps/BU Fix & UX (CAP-050, CAP-051, CAP-058)",
       "reportFile": "2026-11-15-anti-lastpass-matrice-roles-modale-sync-secops-et-hierarchie-bu-tech-lead-report.md",
-      "domain": "Blocage extensions mots de passe (LastPass/1Password), Modale à la demande de la Matrice des 6 Rôles, Synchronisation RBAC SecOps (iam_accounts ↔ /auth ↔ HierarchicalRbacService) & Hiérarchie visuelle BU Core / StatusBadge cobalt pastel",
-      "summary": "Champs type=\"search\" + data-lpignore=\"true\" & garde-fous CSS sur combobox/modales, extraction IamRoleMatrixReferenceModal (option A1) et renumérotation section SecOps, jointure SQL sql_local_a…"
+      "domain": "Password Manager Extension Blocking (LastPass/1Password), On-Demand 6-Role Matrix Modal, SecOps RBAC Synchronization (iam_accounts ↔ /auth ↔ HierarchicalRbacService) & BU Core / Pastel Cobalt StatusBadge Visual Hierarchy",
+      "summary": "type=\"search\" + data-lpignore=\"true\" fields and CSS guards on comboboxes/modals, extracted IamRoleMatrixReferenceModal (option A1), SecOps renumbering, and sql_local_accounts SQL join."
     },
     {
       "date": "2026-11-15",
-      "phaseOrStory": "Ajustement Transverse / Architecture ADR AD-23 (CAP-202)",
+      "phaseOrStory": "Cross-Cutting Adjustment / Architecture ADR AD-23 (CAP-202)",
       "reportFile": "2026-11-15-adr-journalisation-puits-de-logs-tech-lead-report.md",
-      "domain": "Journalisation 12-Factor Unifiée (JSON stdout), Puits de Logs Paramétrable (LogSinkQueryPort), Traces OTel OTLP & Cible OpenShift Logging",
-      "summary": "Formalisation de la décision d'architecture AD-23 : émission 12-factor JSON unifiée sur stdout via structlog ProcessorFormatter unifiant la stdlib ; découplage complet de l'application vis-à-vis du p…"
+      "domain": "Unified 12-Factor Logging (JSON stdout), Pluggable Log Sink (LogSinkQueryPort), OTel OTLP Traces & OpenShift Logging Target",
+      "summary": "Formalized ADR AD-23: unified 12-factor JSON output on stdout via structlog ProcessorFormatter unifying stdlib, with full application decoupling from the log sink."
     },
     {
       "date": "2026-11-15",
       "phaseOrStory": "Story 19.7 (CAP-011, CAP-052, CAP-070, CAP-071, CAP-190)",
       "reportFile": "19-7-reindexation-bloquante-idempotente-suivi-progression-et-verrouillage-assistant-tech-lead-report.md",
-      "domain": "Réindexation Bloquante Idempotente, Suivi de Progression & Verrouillage Assistant/Recherche pendant le Job (AD-24.8, D9, D12, Jour 0 Sans Faux Blocage)",
-      "summary": "Migration Alembic 20261115_2307 (rag_reindexing_jobs, rag_reindexing_pending_ingestions, index partiel unique actif idx_rag_reindex_single_active, extension contrainte CHECK outbox), déclench…"
+      "domain": "Idempotent Blocking Reindexing, Progress Tracking & Assistant/Search Locking During Job (AD-24.8, D9, D12, Day-0 Without False Lock)",
+      "summary": "Alembic migration 20261115_2307 (rag_reindexing_jobs, rag_reindexing_pending_ingestions, unique active partial index idx_rag_reindex_single_active, outbox CHECK extension) & job locking."
     },
     {
       "date": "2026-11-15",
       "phaseOrStory": "Story 19.6 (CAP-011, CAP-070, CAP-071, CAP-190)",
       "reportFile": "19-6-migration-alembic-suppression-hachage-sha256-prod-et-blocage-sans-modele-tech-lead-report.md",
-      "domain": "Migration Alembic kb_chunks.embedding_model_id, Suppression Totale du Pseudo-Hachage SHA-256 en Production, Branchement RAG & Assistant sur EmbeddingPort & Blocage Matériel sans Modèle Actif (AD-24.7, D7, D8, D10, D11, D12)",
-      "summary": "Migration Alembic 20261115_2206 (colonnes embedding_model_id, embedding_generated_at, RAZ vecteurs SHA-256 à NULL, statut AWAITING_EMBEDDING_MODEL), éradication 100% de compute_deterministic…"
+      "domain": "Alembic Migration kb_chunks.embedding_model_id, Total Removal of Production SHA-256 Pseudo-Hashing, RAG & Assistant Wiring on EmbeddingPort & Hard Block Without Active Model (AD-24.7, D7, D8, D10, D11, D12)",
+      "summary": "Alembic migration 20261115_2206 (embedding_model_id, embedding_generated_at columns, SHA-256 vectors reset to NULL, AWAITING_EMBEDDING_MODEL status), 100% removal of deterministic hashing."
     },
     {
       "date": "2026-11-15",
       "phaseOrStory": "Story 19.5 (CAP-052, CAP-190)",
       "reportFile": "19-5-usage-embedding-hub-port-hexagonal-embedding-port-et-adaptateurs-httpx-tech-lead-report.md",
-      "domain": "Usage embedding dans le Hub des Modèles IA, Port Hexagonal Pur EmbeddingPort & Adaptateurs HTTPX Asynchrones (AD-24.5, D5, D6)",
-      "summary": "Migration Alembic 20261115_2105 (colonne usage: chat / embedding et index partiel unique garantissant un seul modèle d'embedding actif au scope GLOBAL), port hexagonal pur EmbeddingPort (dimens…"
+      "domain": "embedding Usage in AI Models Hub, Pure Hexagonal Port EmbeddingPort & Async HTTPX Adapters (AD-24.5, D5, D6)",
+      "summary": "Alembic migration 20261115_2105 (usage: chat / embedding column & unique partial index ensuring a single active GLOBAL embedding model), pure hexagonal port EmbeddingPort (1024 dim) & HTTPX."
     },
     {
       "date": "2026-11-15",
       "phaseOrStory": "Story 19.4 (CAP-052, CAP-053, CAP-190)",
       "reportFile": "19-4-suppression-noms-modeles-en-dur-backend-tier-mappings-vides-et-amorcage-jour-0-tech-lead-report.md",
-      "domain": "Suppression Intégrale des Noms de Modèles en Dur Côté Backend, Tier Mappings Vides, Amorçage Jour 0 Propre (Décision D4) & Script de Purge Idempotente",
-      "summary": "DEFAULT_LLM_MODEL_ENDPOINT_SEEDS et build_default_tier_mappings désormais vides (), model_name rendu obligatoire sans repli en dur (gemini-argon, claude-3-7-sonnet), exception RFC 9457 bi…"
+      "domain": "Full Removal of Hardcoded Backend Model Names, Empty Tier Mappings, Clean Day-0 Bootstrapping (Decision D4) & Idempotent Purge Script",
+      "summary": "DEFAULT_LLM_MODEL_ENDPOINT_SEEDS and build_default_tier_mappings now empty (), model_name made mandatory without hardcoded fallback (gemini-argon, claude-3-7-sonnet), RFC 9457 error."
     },
     {
       "date": "2026-11-15",
       "phaseOrStory": "Story 19.3 (CAP-052, CAP-053, CAP-190)",
       "reportFile": "19-3-test-connexion-reel-chat-max-tokens-1-embedding-dim-1024-latence-reelle-tech-lead-report.md",
-      "domain": "Test de Connexion Réel Chat (max_tokens=1) & Embedding (Dimension 1024 Validée), Latence Réelle Mesurée, Erreurs RFC 9457 & Éradication des Latences Factices 18/42 ms (AD-24.3, D3)",
-      "summary": "Testeur de connectivité pur async test_ai_model_endpoint_connection dans orcia_core.orchestration (chat minimal max_tokens=1 pour openai_compatible, anthropic_messages, gemini_native + em…"
+      "domain": "Real Connection Test Chat (max_tokens=1) & Embedding (Validated 1024 Dimension), Real Measured Latency, RFC 9457 Errors & Eradication of Fake 18/42 ms Latencies (AD-24.3, D3)",
+      "summary": "Async connectivity tester test_ai_model_endpoint_connection in orcia_core.orchestration (minimal chat max_tokens=1 for openai_compatible, anthropic_messages, gemini_native + embedding)."
     },
     {
       "date": "2026-11-15",
       "phaseOrStory": "Story 19.2 (CAP-052, CAP-053, CAP-081, CAP-190)",
       "reportFile": "19-2-decouverte-dynamique-modeles-0-token-combobox-filtrable-et-saisie-libre-tech-lead-report.md",
-      "domain": "Découverte Dynamique des Modèles Sans Consommation de Token (0 Token, 0 $), Combobox Filtrable & Saisie Libre (Décision D2)",
-      "summary": "Module pur ai_models_discovery.py interrogeant les métadonnées fournisseurs (openai_compatible /v1/models et repli /api/tags, anthropic_messages /v1/models, gemini_native /v1beta/model…"
+      "domain": "Zero-Token Dynamic Model Discovery (0 Tokens, $0), Filterable Combobox & Free Input (Decision D2)",
+      "summary": "Pure ai_models_discovery.py querying provider metadata (openai_compatible /v1/models + /api/tags fallback, anthropic_messages /v1/models, gemini_native /v1beta/models) & combobox."
     },
     {
       "date": "2026-11-15",
       "phaseOrStory": "Story 19.1 (CAP-052, CAP-053, CAP-190)",
       "reportFile": "19-1-modale-ui-champs-vides-placeholders-fournisseurs-et-suppression-puces-en-dur-tech-lead-report.md",
-      "domain": "Modale UI Connecter un Modèle IA — Champs Vides, Placeholders Dynamiques par Fournisseur & Suppression des Puces Codées en Dur (D1)",
-      "summary": "Champs primaryModel et fallbackModel initialisés vides (value === \"\") en création et lors du clic sur un préréglage fournisseur, placeholders contextuels (mistral-large-latest pour Mistral, …"
+      "domain": "Connect AI Model UI Modal — Empty Fields, Dynamic Provider Placeholders & Removal of Hardcoded Chips (D1)",
+      "summary": "primaryModel and fallbackModel initialized empty (value === \"\") on create and provider preset click, contextual placeholders (mistral-large-latest for Mistral, etc.), hardcoded chips removed."
     },
     {
       "date": "2026-11-14",
-      "phaseOrStory": "Ajustement Transverse (CAP-001, CAP-051, CAP-063, CAP-067)",
+      "phaseOrStory": "Cross-Cutting Adjustment (CAP-001, CAP-051, CAP-063, CAP-067)",
       "reportFile": "2026-11-14-suppression-org-unit-garde-pg-et-modale-dependances-tech-lead-report.md",
-      "domain": "Blocage Suppression Org Unit, Garde PG (503), Modale Dépendances, Validation Stricte (422), Sélecteurs Max 10 (Parent & Membres), Modale Chaînée + Nouveau membre, Déconnexion / Incognito & Mot de Passe Temporaire (12 car.)",
-      "summary": "Garde SQL strict (503), réconciliation workspaces, modale ConfirmDeleteOrgUnitModal, validation 422 utilisateurs, correctif billingEnabled, <OrciaSearchableSelect maxDisplayedItems={10} />…"
+      "domain": "Org Unit Deletion Blocking, PG Guard (503), Dependencies Modal, Strict Validation (422), Max-10 Selectors (Parent & Members), Chained + New member Modal, Logout / Incognito & Temporary Password (12 chars)",
+      "summary": "Strict SQL guard (503), workspaces reconciliation, ConfirmDeleteOrgUnitModal, 422 user validation, billingEnabled fix, and <OrciaSearchableSelect maxDisplayedItems={10} />."
     },
     {
       "date": "2026-11-14",
       "phaseOrStory": "Story 18.4 (CAP-054, CAP-080, CAP-180)",
       "reportFile": "18-4-infrastructure-docker-compose-gitnexus-mcp-volume-dedie-et-registre-capacites-tech-lead-report.md",
-      "domain": "Infrastructure docker-compose.yml (gitnexus-mcp Isolé :ro), Registre des Capacités (CAP-180), Résorption Volumétrique & Validation Pyramide AD-17",
-      "summary": "Déploiement souverain du sidecar gitnexus-mcp (ghcr.io/abhigyanpatwari/gitnexus:latest) sur volume dédié gitnexus_graphs: monté en lecture seule :ro et réseau interne isolé codegraph-interna…"
+      "domain": "docker-compose.yml Infrastructure (Isolated gitnexus-mcp :ro), Capability Registry (CAP-180), Volume Consolidation & AD-17 Pyramid Validation",
+      "summary": "Sovereign deployment of gitnexus-mcp sidecar (ghcr.io/abhigyanpatwari/gitnexus:latest) on dedicated gitnexus_graphs: volume mounted read-only :ro and isolated codegraph-internal network."
     },
     {
       "date": "2026-11-14",
       "phaseOrStory": "Story 18.3 (CAP-082, CAP-180)",
       "reportFile": "18-3-contrat-outils-normalise-codegraph-mcp-lecture-seule-et-rayon-impact-tech-lead-report.md",
-      "domain": "Contrat d'Outils Normalisé codegraph-mcp Lecture Seule (5 Outils), Providers Interchangeables (GitNexus / Sourcegraph SCIP), Rayon d'Impact & Alerte de Dérive (GRAPH_MOVED_SINCE_RUN_LOCK)",
-      "summary": "Contrat normalisé à 5 outils (codegraph_locate_symbol, codegraph_get_call_hierarchy, codegraph_find_references, codegraph_calculate_blast_radius, codegraph_read_span avec max 250 lignes et…"
+      "domain": "Standardized Read-Only codegraph-mcp Tool Contract (5 Tools), Swappable Providers (GitNexus / Sourcegraph SCIP), Blast Radius & Drift Alert (GRAPH_MOVED_SINCE_RUN_LOCK)",
+      "summary": "Standardized 5-tool contract (codegraph_locate_symbol, codegraph_get_call_hierarchy, codegraph_find_references, codegraph_calculate_blast_radius, codegraph_read_span capped at 250 lines)."
     },
     {
       "date": "2026-11-14",
       "phaseOrStory": "Story 18.2 (CAP-011, CAP-080, CAP-180)",
       "reportFile": "18-2-moteur-fraicheur-webhooks-outbox-sha256-sonde-24h-et-gouvernance-gitnexus-tech-lead-report.md",
-      "domain": "Moteur de Fraîcheur Différentiel (SHA-256), Webhooks Outbox, Sonde 24h & Indexeur GitNexus",
-      "summary": "Migration Alembic 20261114_1802 (datasource_webhook_deliveries + contrainte domain_events_outbox), événements DatasourceSyncRequested et DatasourceFreshnessEvaluated, réconciliateur source…"
+      "domain": "Differential Freshness Engine (SHA-256), Outbox Webhooks, 24h Probe & GitNexus Indexer",
+      "summary": "Migration 20261114_1802 (datasource_webhook_deliveries + domain_events_outbox constraint), DatasourceSyncRequested & DatasourceFreshnessEvaluated events, source_freshness reconciler."
     },
     {
       "date": "2026-11-14",
       "phaseOrStory": "Story 18.1 (CAP-011, CAP-080)",
       "reportFile": "18-1-deport-sources-espaces-url-wsid-filtres-multi-nature-et-modale-rattachement-tech-lead-report.md",
-      "domain": "Déport des Sources Documentaires dans /workspaces/$workspaceId/sources, Filtres Multi-Nature (DOCUMENT, STRUCTURED_DATA, SOURCE_CODE), Modale Dédiée OrciaDialog & Gouvernance GitNexus",
-      "summary": "Migration Alembic 20261114_1801 (colonnes codegraph_* sur workspace_datasources), route TanStack /workspaces/$workspaceId/sources, table maîtresse WorkspaceSourcesMasterTable.tsx, modale W…"
+      "domain": "Documentary Sources Offloaded to /workspaces/$workspaceId/sources, Multi-Nature Filters (DOCUMENT, STRUCTURED_DATA, SOURCE_CODE), Dedicated OrciaDialog Modal & GitNexus Governance",
+      "summary": "Migration 20261114_1801 (codegraph_* columns on workspace_datasources), TanStack route /workspaces/$workspaceId/sources, WorkspaceSourcesMasterTable.tsx & WorkspaceSourceAttachModal."
     },
     {
       "date": "2026-11-14",
       "phaseOrStory": "Story 17.5 (CAP-052, CAP-053)",
       "reportFile": "17-5-refonte-hub-modeles-ia-table-sante-modale-secrets-aes256-et-drainage-tech-lead-report.md",
-      "domain": "Hub Modèles IA Pleine Largeur, Supervision Santé & Latence, Modale Dédiée avec Saisie Secrète AES-256-GCM (masked_hint), Garde-Fou Anti-SSRF (422), Analyse d'Impact Dépendances Workflows & Drainage sans Perte (Story 17.5, AD-21)",
-      "summary": "Migration Alembic 20261114_1705 (15 colonnes workspace_llm_tier_mappings réversibles), domaine pur ai_models_governance.py + secret_hint.py (compute_secret_masked_hint), adaptateurs Postgre…"
+      "domain": "Full-Width AI Models Hub, Health & Latency Monitoring, Dedicated Modal with AES-256-GCM Secret Input (masked_hint), Anti-SSRF Guard (422), Workflow Dependency Impact Analysis & Lossless Drainage (Story 17.5, AD-21)",
+      "summary": "Migration 20261114_1705 (15 reversible workspace_llm_tier_mappings columns), pure domain ai_models_governance.py + secret_hint.py (compute_secret_masked_hint), PostgreSQL 18 adapters."
     },
     {
       "date": "2026-11-11",
       "phaseOrStory": "Story 17.4 (CAP-003, CAP-054, CAP-063, CAP-080)",
       "reportFile": "17-4-connecteurs-sso-socle-compte-utilisateur-passthrough-et-repli-referent-rag-tech-lead-report.md",
-      "domain": "Registre Socle Connecteurs & SSO (/api/v1/settings/connectors, Anti-SSRF 422, SecretStatus Write-Only sans pollution d'Espace), Enrichissement de 👤 Mon Compte (Passthrough AES-256-GCM 1 fois par Connecteur + Équipes FinOps) & Synchronisation RAG dans Mes Espaces › Sources avec Repli sur Membre Référent (PAUSED_REFERENT_RENEWAL_REQUIRED)",
-      "summary": "Migration Alembic 20261111_1704 (enterprise_connectors, user_connector_passthrough_tokens, extension workspace_datasources), domaine pur enterprise_connectors.py, adaptateurs PG18 sql_ente…"
+      "domain": "Foundation Connectors & SSO Registry (/api/v1/settings/connectors, Anti-SSRF 422, Write-Only SecretStatus without Space pollution), 👤 My Account Enrichment (AES-256-GCM Passthrough once per Connector + FinOps Teams) & RAG Sync in My Spaces › Sources with Referent Member Fallback (PAUSED_REFERENT_RENEWAL_REQUIRED)",
+      "summary": "Alembic migration 20261111_1704 (enterprise_connectors, user_connector_passthrough_tokens, workspace_datasources extension), pure domain enterprise_connectors.py, PG18 adapters & UI wiring."
     },
     {
       "date": "2026-11-11",
       "phaseOrStory": "Story 17.3 (CAP-050, CAP-051)",
       "reportFile": "17-3-annuaire-comptes-matrice-roles-delegues-secops-et-suppression-secrets-exposes-tech-lead-report.md",
-      "domain": "Annuaire des Comptes dès le Jour 0 (PLATFORM_ADMIN + SECOPS, Humains & SERVICE_PRINCIPAL, Anti-Lockout 422), Matrice des 6 Rôles Délégués (BU_LEAD), Éradication de « Lire / Voir les secrets » (AD-21) & Tiroir d'Isolation SECOPS",
-      "summary": "Migration Alembic 20261111_1703 (iam_accounts + role_permission_grants.resource_kind & INHERITANCE_BLOCK), domaine pur iam_accounts.py + role_matrix.py, adaptateur PG18 sql_iam_accounts.…"
+      "domain": "Day-0 Account Directory (PLATFORM_ADMIN + SECOPS, Humans & SERVICE_PRINCIPAL, Anti-Lockout 422), 6 Delegated Roles Matrix (BU_LEAD), Eradication of 'Read / View Secrets' (AD-21) & SECOPS Isolation Drawer",
+      "summary": "Alembic migration 20261111_1703 (iam_accounts + role_permission_grants.resource_kind & INHERITANCE_BLOCK), pure domain iam_accounts.py + role_matrix.py, PG18 adapter sql_iam_accounts.py."
     },
     {
       "date": "2026-11-11",
       "phaseOrStory": "Story 17.2 (CAP-051, CAP-067)",
       "reportFile": "17-2-organigramme-hierarchique-indente-modales-edition-membres-et-facturation-tech-lead-report.md",
-      "domain": "Organigramme Hiérarchique Indenté Multi-Niveaux (BU → Sous-BU / Pôle → Équipe), CRUD /api/v1/org-units PostgreSQL 18, 4 Modales RGAA d'Édition / Membres / Facturation & Suppression Sécurisée (HTTP 409 ERR_ORG_UNIT_NOT_EMPTY)",
-      "summary": "Migration Alembic 20261111_1702 (billing_enabled, lead_user_id, member_user_ids_jsonb), domaine org_hierarchy.py + adaptateur SQL sans N+1 sql_org_units.py, synchronisation topologique…"
+      "domain": "Multi-Level Indented Org Chart (BU → Sub-BU / Hub → Team), PostgreSQL 18 /api/v1/org-units CRUD, 4 RGAA Modals for Edit / Members / Billing & Safe Delete (HTTP 409 ERR_ORG_UNIT_NOT_EMPTY)",
+      "summary": "Alembic migration 20261111_1702 (billing_enabled, lead_user_id, member_user_ids_jsonb), org_hierarchy.py domain + N+1-free SQL adapter sql_org_units.py, topological sync & 4 RGAA modals."
     },
     {
       "date": "2026-11-11",
       "phaseOrStory": "Story 17.1 (CAP-058, CAP-060, CAP-100)",
       "reportFile": "17-1-coquille-ui-direction-c-reset-boutons-icones-svg-filaires-et-5-onglets-configuration-tech-lead-report.md",
-      "domain": "Coquille UI Direction C : Reset CSS <button>, Registre d'Icônes <svg> Filaires Monochromes 16px, Barre de Repli Propre (<kbd>[</kbd>), Entrée Sidebar Mon Compte & 5 Onglets Adaptatifs /settings Gouvernés par Rôle",
-      "summary": "Ajout du reset @layer base { button } et des états .orcia-ds-btn-danger (--color-stale-crimson) dans tokens.css ; rendu <svg> filaire 24x24 stroke=\"currentColor\" (strokeWidth=1.75) da…"
+      "domain": "Direction C UI Shell: CSS <button> Reset, Monochrome 16px Outline <svg> Icon Registry, Clean Collapse Bar (<kbd>[</kbd>), My Account Sidebar Entry & 5 Role-Governed Adaptive /settings Tabs",
+      "summary": "Added @layer base { button } reset and .orcia-ds-btn-danger states (--color-stale-crimson) in tokens.css; outline 24x24 <svg> stroke=\"currentColor\" (strokeWidth=1.75) in @orcia/ui."
     },
     {
       "date": "2026-11-11",
-      "phaseOrStory": "Story 16.4 (Clôture Epic 16)",
+      "phaseOrStory": "Story 16.4 (Epic 16 Closure)",
       "reportFile": "16-4-trace-execution-ui-et-inspecteur-chirurgical-lignes-bout-en-bout-tech-lead-report.md",
-      "domain": "Trace d'Exécution Vivante <AgentExecutionTrace /> (Groupes Repliables, Délégation @Agent, [Synthétiser maintenant] vs ■ Arrêter, WritePreviewCard), Inspecteur Chirurgical de Lignes <SourceLineInspectorDrawer /> (#Lstart-end & Garde READ_SOURCE 0 ligne exposée) & Intégration Bout-en-Bout sur les 3 Surfaces (CAP-160 live)",
-      "summary": "Création des composants purs @orcia/ui <AgentExecutionTrace /> et <SourceLineInspectorDrawer /> (@radix-ui/react-dialog), dictionnaires bilingues FR/EN zéro jargon, contrôleurs partagés useS…"
+      "domain": "Live Execution Trace <AgentExecutionTrace /> (Collapsible Groups, @Agent Delegation, [Synthesize now] vs ■ Stop, WritePreviewCard), Surgical Line Inspector <SourceLineInspectorDrawer /> (#Lstart-end & READ_SOURCE Guard 0 exposed lines) & End-to-End Integration Across 3 Surfaces (CAP-160 live)",
+      "summary": "Created pure @orcia/ui components <AgentExecutionTrace /> and <SourceLineInspectorDrawer /> (@radix-ui/react-dialog), jargon-free FR/EN dictionaries, shared controllers useSurgicalInspector."
     },
     {
       "date": "2026-11-11",
       "phaseOrStory": "Story 16.3",
       "reportFile": "16-3-double-mode-processus-objectif-vs-jalons-dispatcher-et-packs-tech-lead-report.md",
-      "domain": "Double Mode de Processus (Piloté par l'objectif vs Piloté par les jalons), ProcessExecutionDispatcher, Encapsulation Principe 7 (ClaimCheckPointer + reflexive_execution_id sans bloat scratchpad), Persistance PG18 SqlWorkflowDefinitionsV2Store & Studio 5-Blocs Bilingue sans Jargon (CAP-160)",
-      "summary": "Enrichissement rétrocompatible de WorkflowDefinitionV2 (orchestration_type, reflexive_objective, allowed_delegate_agents), création de BoundedWorkflowLauncherPort + BoundedWorkflowLauncher…"
+      "domain": "Dual Process Mode (Goal-Driven vs Milestone-Driven), ProcessExecutionDispatcher, Principle 7 Encapsulation (ClaimCheckPointer + reflexive_execution_id without scratchpad bloat), PG18 Persistence SqlWorkflowDefinitionsV2Store & Jargon-Free 5-Block Bilingual Studio (CAP-160)",
+      "summary": "Enriched WorkflowDefinitionV2 (orchestration_type, reflexive_objective, allowed_delegate_agents) backward-compatibly, created BoundedWorkflowLauncherPort & BoundedWorkflowLauncherAdapter."
     },
     {
       "date": "2026-11-11",
       "phaseOrStory": "Story 16.2",
       "reportFile": "16-2-moteur-reflexif-non-deterministe-asyncio-sse-et-suspend-resume-tech-lead-report.md",
-      "domain": "Moteur Réflexif Non-Déterministe Pur asyncio (NonDeterministicReflexiveRuntime, 0 DBOS), Streaming SSE Temps Réel (/trace-stream), Délégation Bornée (depth <= 1) & Suspend/Resume sans État sur WritePreviewCard (WAITING_WRITE_PREVIEW, Survie F5, CAP-160)",
-      "summary": "Création des ports reflexive_runtime_ports.py, du moteur orcia_core.agents (Standard 4 tours / 8k tokens vs Approfondi 25 tours / 48k tokens, séparation cancel_execution vs request_syn…"
+      "domain": "Pure asyncio Non-Deterministic Reflexive Runtime (NonDeterministicReflexiveRuntime, 0 DBOS), Real-Time SSE Streaming (/trace-stream), Bounded Delegation (depth <= 1) & Stateless Suspend/Resume on WritePreviewCard (WAITING_WRITE_PREVIEW, F5 Survival, CAP-160)",
+      "summary": "Created reflexive_runtime_ports.py ports and orcia_core.agents engine (Standard 4 turns / 8k tokens vs Deep 25 turns / 48k tokens, separation of cancel_execution vs request_synthesis)."
     },
     {
       "date": "2026-11-11",
       "phaseOrStory": "Story 16.1",
       "reportFile": "16-1-quatre-primitives-exploration-chirurgicale-et-ports-hexagonaux-tech-lead-report.md",
-      "domain": "Quatre Primitives d'Exploration Chirurgicale (#Lstart-end), Port Hexagonal SurgicalExplorerPort, Adaptateur Gouverné SurgicalContextExplorer & Routes REST /api/v1/sources/inspect-lines / /surgical-explore (CAP-160)",
-      "summary": "Création du port pur SurgicalExplorerPort (orcia_core.ports), de l'adaptateur asynchrone SurgicalContextExplorer (orcia_connectors.surgical, plafond MAX_SURGICAL_LINES = 250, badges M↓/Y…"
+      "domain": "Four Surgical Exploration Primitives (#Lstart-end), Hexagonal Port SurgicalExplorerPort, Governed Adapter SurgicalContextExplorer & REST Routes /api/v1/sources/inspect-lines / /surgical-explore (CAP-160)",
+      "summary": "Created pure port SurgicalExplorerPort (orcia_core.ports), async adapter SurgicalContextExplorer (orcia_connectors.surgical, cap MAX_SURGICAL_LINES = 250, M↓/YML badges) and REST routes."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Ajustement Transverse / Tests (TEST-07..10)",
+      "phaseOrStory": "Cross-Cutting Adjustment / Tests (TEST-07..10)",
       "reportFile": "2026-11-08-test-07-a-10-pyramide-integration-evals-securite-tech-lead-report.md",
-      "domain": "Intégration verticale HTTP→PG18, evals Golden Dataset citations, socle sécurité, traçabilité tests: ↔ capacités",
+      "domain": "Vertical HTTP→PG18 Integration, Golden Dataset Citation Evals, Security Baseline, tests: ↔ Capabilities Traceability",
       "summary": "tests/integration/test_http_vertical_*, tests/evals/, tests/security/, capabilities_registry.py."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Ajustement Transverse / Tests (TEST-06)",
+      "phaseOrStory": "Cross-Cutting Adjustment / Tests (TEST-06)",
       "reportFile": "2026-11-08-test-06-e2e-p2-specs-tech-lead-report.md",
-      "domain": "Specs E2E P2 : aide contextuelle, ⌘K, écrans sans erreur serveur ; BUG-E2E-06",
+      "domain": "P2 E2E Specs: Contextual Help, ⌘K, Error-Free Screens; BUG-E2E-06",
       "summary": "apps/web/e2e/09..11-*.spec.ts, support/apiErrors.ts."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Ajustement Transverse / Tests (TEST-05)",
+      "phaseOrStory": "Cross-Cutting Adjustment / Tests (TEST-05)",
       "reportFile": "2026-11-08-test-05-e2e-p1-specs-tech-lead-report.md",
-      "domain": "Specs E2E P1 : Mes Espaces (org + espace + F5), agents (création + F5), gates (fixme)",
+      "domain": "P1 E2E Specs: My Workspaces (org + workspace + F5), Agents (creation + F5), Gates (fixme)",
       "summary": "apps/web/e2e/06..08-*.spec.ts, support/orgAndWorkspace.ts."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Ajustement Transverse / Tests (TEST-04)",
+      "phaseOrStory": "Cross-Cutting Adjustment / Tests (TEST-04)",
       "reportFile": "2026-11-08-test-04-e2e-p0-specs-tech-lead-report.md",
-      "domain": "Specs E2E P0 sur la pile isolée : Jour 0 + vrai F5 en base, Mon Assistant, Human-Led, multi-acteurs, mobile (livraison incrémentale)",
-      "summary": "apps/web/e2e/01..05-*.spec.ts, helpers support/."
+      "domain": "P0 E2E Specs on Isolated Stack: Day 0 + Real DB F5, My Assistant, Human-Led, Multi-Actor, Mobile (Incremental Delivery)",
+      "summary": "apps/web/e2e/01..05-*.spec.ts, support/ helpers."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Ajustement Transverse / Tests (TEST-03)",
+      "phaseOrStory": "Cross-Cutting Adjustment / Tests (TEST-03)",
       "reportFile": "2026-11-08-test-03-centralisation-garde-jsdom-tech-lead-report.md",
-      "domain": "Garde jsdom centralisée (lib/runtimeEnv.ts) + audit anti-régression ; suppression complète à venir",
-      "summary": "apps/web/src/lib/runtimeEnv.ts, 9 fichiers, runtime-env-guard-audit.test.ts."
+      "domain": "Centralized jsdom Guard (lib/runtimeEnv.ts) + Anti-Regression Audit; Full Removal Upcoming",
+      "summary": "apps/web/src/lib/runtimeEnv.ts, 9 files, runtime-env-guard-audit.test.ts."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Ajustement Transverse / Tests (TEST-02)",
+      "phaseOrStory": "Cross-Cutting Adjustment / Tests (TEST-02)",
       "reportFile": "2026-11-08-test-02-reparation-shell-spec-e2e-tech-lead-report.md",
-      "domain": "Réécriture de shell.spec.ts sur le shell 4 zones réel (FourZoneDirectionCShell, Epic 12) et l'état Jour 0",
-      "summary": "4 tests Playwright sur la pile E2E isolée, 2 viewports ; ancien parcours fictif supprimé."
+      "domain": "Rewriting shell.spec.ts Against Real 4-Zone Shell (FourZoneDirectionCShell, Epic 12) and Day-0 State",
+      "summary": "4 Playwright tests on isolated E2E stack across 2 viewports; legacy mock journey removed."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Ajustement Transverse / CI (TEST-01b)",
+      "phaseOrStory": "Cross-Cutting Adjustment / CI (TEST-01b)",
       "reportFile": "2026-11-08-test-01b-workflow-ci-e2e-tech-lead-report.md",
-      "domain": "Workflow GitHub Actions e2e.yml (pile éphémère Docker + Playwright)",
-      "summary": ".github/workflows/e2e.yml — à valider à la première exécution CI."
+      "domain": "GitHub Actions Workflow e2e.yml (Ephemeral Docker Stack + Playwright)",
+      "summary": ".github/workflows/e2e.yml — to be validated on first CI run."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Ajustement Transverse / Tests (TEST-01)",
+      "phaseOrStory": "Cross-Cutting Adjustment / Tests (TEST-01)",
       "reportFile": "2026-11-08-test-01-socle-e2e-bi-serveur-tech-lead-report.md",
-      "domain": "Socle E2E bi-serveur Playwright : FastAPI + Vite + PostgreSQL 18 / Redis 7.4 éphémères, reset Jour 0 sécurisé, cassette LLM (AD-17 Couche 5)",
-      "summary": "infra/scripts/e2e/*, playwright.config.ts (webServer[], workers: 1), spec de fumée 2 viewports, 10 tests unitaires du garde-fou d'isolation."
+      "domain": "Playwright Dual-Server E2E Foundation: Ephemeral FastAPI + Vite + PostgreSQL 18 / Redis 7.4, Secure Day-0 Reset, LLM Cassette (AD-17 Layer 5)",
+      "summary": "infra/scripts/e2e/*, playwright.config.ts (webServer[], workers: 1), 2-viewport smoke spec, 10 unit tests for isolation guardrail."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Ajustement Transverse / Gouvernance documentaire",
+      "phaseOrStory": "Cross-Cutting Adjustment / Documentation Governance",
       "reportFile": "2026-11-08-registre-capacites-fonctionnelles-tech-lead-report.md",
-      "domain": "Registre unique des capacités livrées (docs/product/capabilities.yaml, 57 capacités, FR-31..36 proposés), tickets CAP-ACT-1..4",
-      "summary": "Création de capabilities.yaml rétro-rempli (epics + ad-hoc), action_items dans sprint-status.yaml ; aucun code applicatif modifié."
+      "domain": "Single Delivered Capabilities Registry (docs/product/capabilities.yaml, 57 capabilities, FR-31..36 proposed), CAP-ACT-1..4 Tickets",
+      "summary": "Created backfilled capabilities.yaml (epics + ad-hoc) and action_items in sprint-status.yaml; no application code modified."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Refonte UX Mes Processus & Studio Métier (CAP-140, CAP-150)",
+      "phaseOrStory": "My Processes & Business Studio UX Redesign (CAP-140, CAP-150)",
       "reportFile": "2026-11-08-refonte-ux-mes-processus-et-studio-metier-tech-lead-report.md",
-      "domain": "Suppression de l'empilement « Sapin de Noël » sur /processes, Séparation de l'Exécution de Dossiers vs Studio de Conception & Éradication du Jargon Technique (DBOS, S3 Claim-Check, SHA-256, WAITING_SUBSTEP_HITL)",
-      "summary": "Suppression du montage doublon <ModuleWorkspaceView moduleKey=\"gates\" /> sous /processes, hiérarchisation de ProcessesHubPage autour des 3 usages réels (1. Dossiers en cours & lancement/validat…"
+      "domain": "Removal of \"Christmas Tree\" Stacking on /processes, Separation of Case Execution vs Design Studio & Eradication of Technical Jargon (DBOS, S3 Claim-Check, SHA-256, WAITING_SUBSTEP_HITL)",
+      "summary": "Removed duplicate <ModuleWorkspaceView moduleKey=\"gates\" /> mount under /processes; structured ProcessesHubPage around 3 real workflows (active cases, launch/HITL validation, studio)."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Refonte Studio de Gouvernance des Agents LLM en 6 Blocs (CAP-091, CAP-090)",
+      "phaseOrStory": "6-Block LLM Agent Governance Studio Redesign (CAP-091, CAP-090)",
       "reportFile": "2026-11-08-refonte-creation-configuration-agent-6-blocs-gouvernes-tech-lead-report.md",
-      "domain": "Refonte de la Création, Configuration et Gouvernance des Agents LLM en 6 Blocs (🤖 Mes Agents : Blocs A Identité/Posture/Binôme, B Moteur Cognitif/Température/Budget, C Instructions/prompt_ref/Modes/Dialogue, D Cloisonnement RAG & Ontologie, E Toolbox MCP READ_ONLY/WRITE_PREVIEW & /Skills, F Garde-fous & Contrat de Sortie + Checklist 6/6 Conditions d'Invocation 💬 Mon Assistant + Correction Opacité Modales tokens.css)",
-      "summary": "Résolution du fond transparent des modales (*Text Bleed*) dans tokens.css et suppression du double en-tête sur /agents ; création de AgentGovernanceTypesAndDefaults.ts, AgentSixBlocksFormSecti…"
+      "domain": "Redesign of 6-Block LLM Agent Creation, Configuration & Governance (🤖 My Agents: Blocks A Identity/Posture/Pair, B Cognitive Engine/Temperature/Budget, C Instructions/prompt_ref/Modes/Dialogue, D RAG & Ontology Isolation, E MCP Toolbox READ_ONLY/WRITE_PREVIEW & /Skills, F Guardrails & Output Contract + 6/6 Invocation Conditions Checklist 💬 My Assistant + tokens.css Modal Opacity Fix)",
+      "summary": "Fixed transparent modal background (*Text Bleed*) in tokens.css and removed duplicate header on /agents; created AgentGovernanceTypesAndDefaults.ts and AgentSixBlocksFormSections.tsx."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Ajustement Transverse UX/UI / Refonte écran Agents, Skills & MCP",
+      "phaseOrStory": "Cross-Cutting UX/UI Adjustment / Agents, Skills & MCP Screen Redesign",
       "reportFile": "2026-11-08-refonte-complete-ecran-agents-skills-et-mcp-tech-lead-report.md",
-      "domain": "Refonte complète de 🤖 Mes Agents (/agents, CAP-091) — 3 Onglets Visibles (Agents, Compétences, Serveurs d'outils & MCP), Carte Épinglée 🤖 Assistant de l'Espace, Modales de Création/Configuration/Dry-Run & Gouvernance des Ressources PACK",
-      "summary": "Suppression des formulaires ouverts en permanence et des cases à cocher $N \\times M$ sur les cartes au profit de cartes sobres (< 2s), création et configuration/Bac à sable Dry-Run en modales RGAA…"
+      "domain": "Complete Redesign of 🤖 My Agents (/agents, CAP-091) — 3 Visible Tabs (Agents, Skills, Tool Servers & MCP), Pinned Card 🤖 Workspace Assistant, Creation/Configuration/Dry-Run Modals & PACK Resource Governance",
+      "summary": "Replaced permanently open forms and $N \\times M$ card checkboxes with clean cards (< 2s), creation and configuration/Dry-Run sandbox in RGAA-accessible modals, and PACK governance."
     },
     {
       "date": "2026-11-08",
       "phaseOrStory": "Post-Epic 12 / Epics 6, 8 & 10 Multi-Provider Gemini Argon",
       "reportFile": "2026-11-08-integration-gemini-argon-configuration-et-assistant-tech-lead-report.md",
-      "domain": "Intégration de Google Gemini (Gemini Argon / gemini-argon) dans ⚙️ Configuration > Modèles IA et 💬 Mon Assistant (Mode B API Native :generateContent / :streamGenerateContent?alt=sse + x-goog-api-key + thinkingConfig & Mode A /v1beta/openai/chat/completions)",
-      "summary": "Découpage modulaire de SettingsAiModelsSection.tsx (660 -> 348 lignes) + settingsAiModelsPresets.ts (258 lignes) avec préréglage Google Gemini sur gemini-argon, puces rapides ai-model-quic…"
+      "domain": "Integration of Google Gemini (Gemini Argon / gemini-argon) in ⚙️ Settings > AI Models and 💬 My Assistant (Mode B Native API :generateContent / :streamGenerateContent?alt=sse + x-goog-api-key + thinkingConfig & Mode A /v1beta/openai/chat/completions)",
+      "summary": "Modular split of SettingsAiModelsSection.tsx (660 -> 348 lines) + settingsAiModelsPresets.ts (258 lines) with Google Gemini preset on gemini-argon and ai-model-quick-chips."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Epics 14 & 15 — ORCIA Process Studio v2 & Packs 100 % Déclaratifs (TASK-01..08)",
+      "phaseOrStory": "Epics 14 & 15 — ORCIA Process Studio v2 & 100% Declarative Packs (TASK-01..08)",
       "reportFile": "2026-11-08-epics-14-15-process-studio-v2-et-packs-declaratifs-tech-lead-report.md",
-      "domain": "Simplification Architecturale des Packs/Connecteurs (packages/orcia-connectors + fusion orcia-kernel dans orcia_core.kernel + packs/sdlc & packs/orcia-docs 100 % YAML/MD, CAP-150) & Déploiement d'ORCIA Process Studio v2 (ValueStreamMapView 11 étapes, WorkflowFiveBlocksCanvas Control-M, 4 runners déterministes Auto-Heal 3x, ClaimCheckPointer S3 & Portail HITL 4 Actions, CAP-140)",
-      "summary": "Exécution complète de TASK-01 à TASK-08 : suppression de packages/orcia-pack-sdlc, orcia-pack-builder et orcia-kernel au profit de 2 packages Python backend (orcia-core et orcia-connecto…"
+      "domain": "Architectural Simplification of Packs/Connectors (packages/orcia-connectors + merge of orcia-kernel into orcia_core.kernel + 100% YAML/MD packs/sdlc & packs/orcia-docs, CAP-150) & Deployment of ORCIA Process Studio v2 (11-step ValueStreamMapView, Control-M WorkflowFiveBlocksCanvas, 4 deterministic 3x Auto-Heal runners, S3 ClaimCheckPointer & 4-Action HITL Portal, CAP-140)",
+      "summary": "Full execution of TASK-01 through TASK-08: removed packages/orcia-pack-sdlc, orcia-pack-builder, and orcia-kernel in favor of 2 backend Python packages (orcia-core and orcia-connectors)."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Ajustement Transverse / Documentation Stratégie de Tests & Anti-Dette",
+      "phaseOrStory": "Cross-Cutting Adjustment / Testing Strategy & Anti-Debt Docs",
       "reportFile": "2026-11-08-documentation-strategie-tests-et-gouvernance-anti-dette-tech-lead-report.md",
-      "domain": "Documentation de référence de la stratégie de tests AD-17 (5 couches + Sécurité) et des 10 mécanismes automatisés anti-dette de tests",
-      "summary": "Création de docs/testing-strategy.md et mise à jour de README.md, architecture.md, AGENTS.md et CLAUDE.md."
+      "domain": "Reference Documentation of AD-17 Testing Strategy (5 Layers + Security) and 10 Automated Anti-Test-Debt Mechanisms",
+      "summary": "Created docs/testing-strategy.md and updated README.md, architecture.md, AGENTS.md, and CLAUDE.md."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Ajustement Transverse / Sélecteur d'Entête & Synchronisation SQL org_units/workspaces (CAP-067, CAP-061)",
+      "phaseOrStory": "Cross-Cutting Adjustment / Header Selector & SQL org_units/workspaces Sync (CAP-067, CAP-061)",
       "reportFile": "2026-11-08-distinction-equipes-espaces-et-sync-sql-org-units-tech-lead-report.md",
-      "domain": "Distinction Visuelle Explicite 👥 Équipe vs 📦 Espace dans le Sélecteur d'Entête (TopHeaderBar) & Synchronisation Bidirectionnelle PostgreSQL 18 org_units / workspaces",
-      "summary": "Création de shellScopeOptions.ts (👥 Équipe · <nom>, 📦 Espace · <nom>, 🔒 Espace · <nom>, 🏢 Direction (BU) · <nom>) et FirstBootAdminSetupModal.tsx (réduisant ShellContainer.tsx de 871…"
+      "domain": "Explicit Visual Distinction 👥 Team vs 📦 Workspace in Header Selector (TopHeaderBar) & Bidirectional PostgreSQL 18 org_units / workspaces Synchronization",
+      "summary": "Created shellScopeOptions.ts (👥 Team · <name>, 📦 Workspace · <name>, 🔒 Workspace · <name>, 🏢 Directorate (BU) · <name>) and FirstBootAdminSetupModal.tsx (shrinking ShellContainer.tsx)."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Ajustement Transverse / Sprint & Bugs P0 (BUG-E2E-01..04)",
+      "phaseOrStory": "Cross-Cutting Adjustment / Sprint & P0 Bugs (BUG-E2E-01..04)",
       "reportFile": "2026-11-08-coherence-sprint-status-et-bugs-p0-e2e-tech-lead-report.md",
-      "domain": "Cohérence de sprint-status.yaml et correction des 4 bugs P0 révélés par les E2E",
-      "summary": "Statuts CAP-ACT-5 / TEST-07 rectifiés, rattachements epic-13 ; correctifs P0 en cours."
+      "domain": "Consistency of sprint-status.yaml and Fix of 4 P0 Bugs Revealed by E2E Tests",
+      "summary": "CAP-ACT-5 / TEST-07 statuses corrected, epic-13 assignments updated; P0 fixes in progress."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Post-Epic 12 / Design System @orcia/ui & Centralisation des Icônes",
+      "phaseOrStory": "Post-Epic 12 / Design System @orcia/ui & Icon Centralization",
       "reportFile": "2026-11-08-centralisation-icones-ui-tech-lead-report.md",
-      "domain": "Audit Exhaustif & Centralisation Intégrale des Icônes UI dans @orcia/ui (packages/ui/src/components/icons/ : ORCIA_ICONS, <OrciaIcon />, getOrciaIconGlyph) et apps/web avec Réactivité Immédiate & Garde-Fou CI Anti-Régression (icon-registry-centralization.test.tsx)",
-      "summary": "Création de la source unique de vérité packages/ui/src/components/icons/ (iconRegistry.ts avec 97 clés sémantiques OrciaIconName, OrciaIcon.tsx accessible RGAA 4.1 avec data-orcia-icon),…"
+      "domain": "Exhaustive Audit & Full Centralization of UI Icons in @orcia/ui (packages/ui/src/components/icons/ : ORCIA_ICONS, <OrciaIcon />, getOrciaIconGlyph) and apps/web with Immediate Reactivity & Anti-Regression CI Guardrail (icon-registry-centralization.test.tsx)",
+      "summary": "Created single source of truth packages/ui/src/components/icons/ (iconRegistry.ts with 97 semantic OrciaIconName keys, RGAA 4.1 accessible OrciaIcon.tsx with data-orcia-icon) and CI audit."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Ajustement Transverse / Gouvernance documentaire (CAP-ACT-1..4)",
+      "phaseOrStory": "Cross-Cutting Adjustment / Documentation Governance (CAP-ACT-1..4)",
       "reportFile": "2026-11-08-cap-act-1-a-4-gouvernance-registre-capacites-tech-lead-report.md",
-      "domain": "Contrôle CI du registre (capabilities_registry.py dans site:check), PRD v2.0 (FR-31..FR-36), Epic 13, réconciliation Epic 6, consigne AGENTS.md §5",
-      "summary": "Nouveau module + 6 tests, 9 trous de couverture corrigés, epics.md / sprint-status.yaml / PRD / gabarit mis à jour."
+      "domain": "CI Check of Capabilities Registry (capabilities_registry.py in site:check), PRD v2.0 (FR-31..FR-36), Epic 13, Epic 6 Reconciliation, AGENTS.md §5 Directive",
+      "summary": "New module + 6 tests, 9 coverage gaps fixed, epics.md / sprint-status.yaml / PRD / template updated."
     },
     {
       "date": "2026-11-08",
-      "phaseOrStory": "Vague P1 / Bugs E2E (BUG-E2E-05, BUG-E2E-06), Socle Radix UI (UX-DS-RADIX-01) & Registre Capacités (CAP-ACT-1)",
+      "phaseOrStory": "P1 Wave / E2E Bugs (BUG-E2E-05, BUG-E2E-06), Radix UI Foundation (UX-DS-RADIX-01) & Capabilities Registry (CAP-ACT-1)",
       "reportFile": "2026-11-08-bugs-p1-e2e-et-socle-radix-ui-tech-lead-report.md",
-      "domain": "Montage du Briefing 4 Blocs & Validation par Découpage (BUG-E2E-05), Correction Recherche ⌘K Vitesse 2 sans localSemanticHit (BUG-E2E-06), Socle Radix UI + shadcn/ui dans @orcia/ui (UX-DS-RADIX-01, AD-22) & Promotion Runtime du Registre des Capacités (CAP-ACT-1)",
-      "summary": "Création de GatesAdaptiveHumanReviewSection.tsx (CognitiveReviewBriefingGrid, ChunkValidationCard, garde-fou < 15 s, actions Jira et survie F5), correction de GET /api/v1/search au Jour 0…"
+      "domain": "4-Block Briefing Mount & Chunked Validation (BUG-E2E-05), ⌘K Tier-2 Search Fix Without localSemanticHit (BUG-E2E-06), Radix UI + shadcn/ui Foundation in @orcia/ui (UX-DS-RADIX-01, AD-22) & Capabilities Registry Runtime Promotion (CAP-ACT-1)",
+      "summary": "Created GatesAdaptiveHumanReviewSection.tsx (CognitiveReviewBriefingGrid, ChunkValidationCard, < 15s guardrail, Jira actions, F5 survival), fixed Day-0 GET /api/v1/search, added Radix UI."
     },
     {
       "date": "2026-11-07",
       "phaseOrStory": "Post-Epic 12 / Epics 9, 11 & 12 UX/UI",
       "reportFile": "2026-11-07-refonte-mes-espaces-et-integration-glossaire-ontologie-option-a-tech-lead-report.md",
-      "domain": "Refonte Épurée de 🗂️ Mes Espaces (/workspaces & /spaces), Partage 1-Clic d'Espace Privé vers l'Équipe (✓ Enregistré), Connexion Inline de Sources Documentaires, Intégration Directe du Glossaire & Règles Métiers Multi-Niveaux avec Promotion 1-Clic (⬆️) et Option A (Retrait de 📖 Vocabulaire du Menu Latéral Gauche)",
-      "summary": "Création de WorkspaceStudioCardsAndDetailView.tsx, WorkspaceDetailTabsPanel.tsx et WorkspaceGlossaryAndOntologyTab.tsx (< 400 lignes chacun) : filtres rapides (Tous, 👥 Espaces d'Équipe, …"
+      "domain": "Minimalist Redesign of 🗂️ My Workspaces (/workspaces & /spaces), 1-Click Private-to-Team Workspace Sharing (✓ Saved), Inline Document Source Connection, Direct Glossary & Multi-Level Business Rules Integration with 1-Click Promotion (⬆️) and Option A (Removal of 📖 Vocabulary from Left Sidebar)",
+      "summary": "Created WorkspaceStudioCardsAndDetailView.tsx, WorkspaceDetailTabsPanel.tsx, and WorkspaceGlossaryAndOntologyTab.tsx (< 400 L each): quick filters (All, 👥 Team Workspaces, private/org)."
     },
     {
       "date": "2026-11-07",
-      "phaseOrStory": "Post-Epic 12 / UX & Studio Agents & Compétences",
+      "phaseOrStory": "Post-Epic 12 / UX & Agents & Skills Studio",
       "reportFile": "2026-11-07-refonte-menu-mes-agents-visibilite-packs-et-pont-assistant-tech-lead-report.md",
-      "domain": "Refonte du Menu « 🤖 Mes Agents », Choix de Visibilité (🔒 Privé vs 👥 Équipe), Intégration des Packs Métiers (📦 Pack) & Pont 1-Clic vers « 💬 Mon Assistant »",
-      "summary": "Épuration de /agents (2 onglets visibles 🤖 Agents / 🛠️ Compétences, masquage des blocs techniques parasites), gouvernance de visibilité (🔒 Privé, 👥 Équipe, 📦 Pack Métier) avec bascule 1-c…"
+      "domain": "Redesign of \"🤖 My Agents\" Menu, Visibility Selection (🔒 Private vs 👥 Team), Business Pack Integration (📦 Pack) & 1-Click Bridge to \"💬 My Assistant\"",
+      "summary": "Streamlined /agents (2 visible tabs 🤖 Agents / 🛠️ Skills, hid noisy technical blocks), visibility governance (🔒 Private, 👥 Team, 📦 Business Pack) with 1-click toggle and assistant launch."
     },
     {
       "date": "2026-11-07",
       "phaseOrStory": "Post-Epic 12 / Epic 10 Architecture & LLM Bridge",
       "reportFile": "2026-11-07-refactorisation-agnostique-async-llm-ontologie-et-vrai-streaming-sse-tech-lead-report.md",
-      "domain": "Refactorisation Agnostique Async LLM (httpx.AsyncClient partagé), Ontologie L1–L4 & AssistantHarness 5 Couches, Internationalisation (locale), Modèles de Raisonnement (<think> / reasoning_content), Continuité Multi-Tours Outillée (conversation_history + tools), Vrai Streaming HTTP SSE (resp.aiter_lines()) & 4 Invariants Anti-Régression (GEMINI.md + TID251 + Audit AST)",
-      "summary": "Correction chirurgicale des 8 défauts architecturaux de assistant_llm_bridge.py et assistant_workspace.py (découpés en modules < 390 lignes), normalisation multi-provider agnostique (OpenAI,…"
+      "domain": "Agnostic Async LLM Refactoring (Shared httpx.AsyncClient), L1–L4 Ontology & 5-Layer AssistantHarness, Internationalization (locale), Reasoning Models (<think> / reasoning_content), Tool-Equipped Multi-Turn Continuity (conversation_history + tools), True HTTP SSE Streaming (resp.aiter_lines()) & 4 Anti-Regression Invariants (GEMINI.md + TID251 + AST Audit)",
+      "summary": "Surgical fix of 8 architectural flaws in assistant_llm_bridge.py and assistant_workspace.py (split into < 390-line modules), agnostic multi-provider normalization, and true HTTP SSE streaming."
     },
     {
       "date": "2026-11-07",
       "phaseOrStory": "Post-Epic 12 / Pack Builder & Documentation",
       "reportFile": "2026-11-07-processus-generation-documentation-orcia-pack-builder-tech-lead-report.md",
-      "domain": "Intégration Native du Processus 6 generate-orcia-documentation dans packages/orcia-pack-builder & Exécution en 1 Clic dans ☍ Mes Processus (/processes)",
-      "summary": "Ajout du 6e processus gouverné generate-orcia-documentation (orcia://pack-builder/workflows/generate-orcia-documentation, @Rédacteur-Documentation-Orcia) dans pack.yaml et orcia_pack_builder…"
+      "domain": "Native Integration of Process 6 generate-orcia-documentation in packages/orcia-pack-builder & 1-Click Execution in ☍ My Processes (/processes)",
+      "summary": "Added 6th governed process generate-orcia-documentation (orcia://pack-builder/workflows/generate-orcia-documentation, @Rédacteur-Documentation-Orcia) to pack.yaml and orcia_pack_builder."
     },
     {
       "date": "2026-11-07",
       "phaseOrStory": "Post-Epic 12 / Epic 10 UX/UI & Markdown",
       "reportFile": "2026-11-07-correction-triplon-reponse-markdown-et-boutons-redondants-assistant-tech-lead-report.md",
-      "domain": "Suppression du Triplon de Réponse de 💬 Mon Assistant, Composant @orcia/ui FormattedMarkdownContent (Titres, Blocs de Code Python/Multi-Langages avec Bouton Copier, Listes & Gras), Fermeture par Défaut des Onglets Redondants, Vidage Automatique de l'Input & Purge du Jargon dans AssistantThinkingSubWindow",
-      "summary": "Création de FormattedMarkdownContent.tsx dans @orcia/ui (data-testid=\"formatted-markdown-content\", zéro dangerouslySetInnerHTML) interprétant les titres #..####, blocs  lang ... …"
+      "domain": "Removal of Triplicate Response in 💬 My Assistant, @orcia/ui Component FormattedMarkdownContent (Headings, Python/Multi-Language Code Blocks with Copy Button, Lists & Bold), Redundant Tabs Closed by Default, Auto-Cleared Input & Jargon Purge in AssistantThinkingSubWindow",
+      "summary": "Created FormattedMarkdownContent.tsx in @orcia/ui (data-testid=\"formatted-markdown-content\", zero dangerouslySetInnerHTML) rendering #..#### headings, fenced code blocks, lists, and bold."
     },
     {
       "date": "2026-11-07",
-      "phaseOrStory": "Post-Epic 12 / Epic 10 Réflexion Progressive & Flux Unifié",
+      "phaseOrStory": "Post-Epic 12 / Epic 10 Progressive Thinking & Unified Flow",
       "reportFile": "2026-11-07-assistant-reflexion-progressive-par-etape-collapse-et-flux-unifie-tech-lead-report.md",
-      "domain": "Cinématique Progressive de Réflexion par Étapes (collapse show / collapse hide au fil de l'eau), Sélecteur Épuré à 2 Modes (Standard / Approfondi), Flux Visuel Unifié Sans Double Boîte ni 🤖 Mon Assistant, Icônes Monochromes Sans Bordure & Purge de PLATFORM_ADMIN",
-      "summary": "Suppression du niveau Bas visible au profit de 2 modes clairs (Standard par défaut et Approfondi) avec pastille courte Standard ▾ / Approfondi ▾ lorsqu'un seul modèle est configuré ; absenc…"
+      "domain": "Progressive Step-by-Step Thinking Animation (Streaming collapse show / collapse hide), Minimalist 2-Mode Selector (Standard / Deep), Unified Visual Flow Without Double Box or 🤖 My Assistant, Borderless Monochrome Icons & PLATFORM_ADMIN Purge",
+      "summary": "Removed visible Low level in favor of 2 clear modes (default Standard and Deep) with compact Standard ▾ / Deep ▾ pill when one model is configured; unified stream without duplicate header."
     },
     {
       "date": "2026-11-07",
-      "phaseOrStory": "Post-Epic 12 / Epic 10 UX/UI Mon Assistant",
+      "phaseOrStory": "Post-Epic 12 / Epic 10 My Assistant UX/UI",
       "reportFile": "2026-11-07-assistant-icones-seules-sources-reelles-reflexion-minimaliste-et-pieces-jointes-tech-lead-report.md",
-      "domain": "Icônes d'Actions Seules & Popover Détails (⋯), Sources Consultées Réelles Uniquement (filterUsedRagSourcesForTurn), Purge des Préfixes/Tags (sanitizeAssistantDisplayReply), Réflexion Ultra-Minimaliste (Réflexion pendant Xs ›), Pièces Jointes Intégrées dans la Saisie, Bouton Rond ▶/■ & Déduplication des Modèles IA",
-      "summary": "Barre d'actions sous la réponse réduite aux seules icônes (👍, 👎, 📋/✓, 🔄, 📄/✓, ☍) + bouton ⋯ (assistant-action-details-btn) affichant le modèle et le niveau de réflexion ; suppress…"
+      "domain": "Icon-Only Action Bar & Details Popover (⋯), Actual Consulted Sources Only (filterUsedRagSourcesForTurn), Prefix/Tag Purge (sanitizeAssistantDisplayReply), Ultra-Minimalist Thinking (Thought for Xs ›), Inline Input Attachments, Round ▶/■ Button & AI Model Deduplication",
+      "summary": "Reduced response action bar to icons only (👍, 👎, 📋/✓, 🔄, 📄/✓, ☍) + ⋯ button (assistant-action-details-btn) showing model and thinking level; purged raw prefixes."
     },
     {
       "date": "2026-11-07",
-      "phaseOrStory": "Post-Epic 12 / Epic 10 Dossiers, Notes, Réglages & Contexte Multi-Tours LLM",
+      "phaseOrStory": "Post-Epic 12 / Epic 10 Folders, Notes, Settings & LLM Multi-Turn Context",
       "reportFile": "2026-11-07-assistant-dossiers-notes-reglages-et-contexte-multi-tours-llm-tech-lead-report.md",
-      "domain": "Refonte Épurée de 📁 Dossiers & 📌 Notes, Suppression de PRIVATE Brut et du Double : :, Badge de Dossier/Note Actifs au-dessus du Prompt, Persistance (Survie au F5) des Dossiers & ⚙️ Réglages, Suppression du .split(\" \") Frontend & Câblage Complet du Contexte Multi-Tours dans l'Appel LLM",
-      "summary": "Masquage (display: none) des 3 faux onglets redondants dans AssistantFoldersAndCollaborativeThreadView.tsx (296 lignes), libellés de visibilité 100 % humains (formatFolderVisibilityLabel : 🔒…"
+      "domain": "Minimalist Redesign of 📁 Folders & 📌 Notes, Removal of Raw PRIVATE and Double : :, Active Folder/Note Badge Above Prompt, Persistence (Survives F5) of Folders & ⚙️ Settings, Removal of Frontend .split(\" \") & Full Multi-Turn Context Wiring in LLM Call",
+      "summary": "Hid (display: none) 3 redundant fake tabs in AssistantFoldersAndCollaborativeThreadView.tsx (296 lines); added human visibility labels (formatFolderVisibilityLabel) and LLM multi-turn context."
     },
     {
       "date": "2026-11-07",
       "phaseOrStory": "Post-Epic 12 / Epic 10 Chat UX, Auto-Save, Autocomplete & RAG",
       "reportFile": "2026-11-07-assistant-bulle-droite-actions-autosave-autocomplete-et-citations-rag-tech-lead-report.md",
-      "domain": "Bulle Utilisateur Bleue Alignée à Droite, Suppression Absolue des Doublons (display: none), Barre d'Actions sous la Réponse (👍, 👎, 📋 Copier, 🔄 Régénérer), Auto-Save des Réglages (✓ Enregistré), Menu + Flottant avec Autocomplétion @Agent / /Compétence & Citations RAG Cliquables",
-      "summary": "Création de AssistantPromptPlusAndAutocomplete.tsx, AssistantResponseFooterActionsAndCitations.tsx et AssistantGovernanceModeATabs.tsx (< 400 lignes partout) ; masquage garanti par style={{…"
+      "domain": "Right-Aligned Blue User Bubble, Complete Duplicate Removal (display: none), Response Footer Action Bar (👍, 👎, 📋 Copy, 🔄 Regenerate), Settings Auto-Save (✓ Saved), Floating + Menu with @Agent / /Skill Autocomplete & Clickable RAG Citations",
+      "summary": "Created AssistantPromptPlusAndAutocomplete.tsx, AssistantResponseFooterActionsAndCitations.tsx, and AssistantGovernanceModeATabs.tsx (< 400 lines each); guaranteed hiding via style={{…}}."
     },
     {
       "date": "2026-11-06",
       "phaseOrStory": "Post-Epic 12 / Epic 10 Streaming & Stop",
       "reportFile": "2026-11-06-streaming-assistant-bouton-stop-et-sous-fenetre-reflexion-tech-lead-report.md",
-      "domain": "Streaming Progressif de 💬 Mon Assistant, Bouton d'Action à Bascule Play/Stop (▶ / ■) & Sous-Fenêtre de Réflexion (AssistantThinkingSubWindow) avec Compteur Temps Réel en Secondes (Xs) et Réponses Intermédiaires (intermediateOutput)",
-      "summary": "Création de AssistantThinkingSubWindow.tsx (accordéon ouvert pendant la réflexion puis replié automatiquement à l'arrivée de la réponse, compteur temps réel 0s -> 1s -> 2s… et affichage des répon…"
+      "domain": "Progressive Streaming in 💬 My Assistant, Play/Stop Toggle Action Button (▶ / ■) & Thinking Sub-Window (AssistantThinkingSubWindow) with Real-Time Seconds Counter (Xs) and Intermediate Outputs (intermediateOutput)",
+      "summary": "Created AssistantThinkingSubWindow.tsx (accordion open while thinking then auto-collapsed on reply, live 0s -> 1s -> 2s… timer, intermediate outputs) and Play/Stop streaming toggle."
     },
     {
       "date": "2026-11-06",
       "phaseOrStory": "Post-Epic 12 / Epic 10 UX & LLM",
       "reportFile": "2026-11-06-refonte-assistant-minimaliste-routage-llm-et-sauvegarde-conversations-tech-lead-report.md",
-      "domain": "Refonte Épurée de 💬 Mon Assistant (« *Par quoi voulez-vous commencer ?* »), Sélecteur Unifié Modèle IA & Niveau de Réflexion (Bas / Moyen / Élevé), Routage Backend Réel par Palier (assistant_llm_bridge.py) & Conversations Sauvegardées Reprises en 1 Clic",
-      "summary": "Suppression de l'encombrement visuel et des clés Redis sur /assistant, barre de saisie unifiée avec bouton + et menu déroulant Modèle IA (Rapide, Polyvalent, Raisonnement avancé) + sous-m…"
+      "domain": "Minimalist Redesign of 💬 My Assistant (\"*What would you like to start with?*\"), Unified AI Model & Thinking Level Selector (Low / Medium / High), Real Tiered Backend Routing (assistant_llm_bridge.py) & 1-Click Resumed Saved Conversations",
+      "summary": "Removed visual clutter and Redis keys on /assistant; added unified input bar with + button, AI Model dropdown (Fast, General-purpose, Advanced reasoning), and 1-click saved chats."
     },
     {
       "date": "2026-11-06",
-      "phaseOrStory": "Post-Epic 12 / Gouvernance FinOps & Modèle Métier",
+      "phaseOrStory": "Post-Epic 12 / FinOps Governance & Business Model",
       "reportFile": "2026-11-06-rattachement-equipe-facturation-espaces-prives-et-selecteur-contexte-tech-lead-report.md",
-      "domain": "Rattachement Multi-Équipes (memberTeamIds), Parcours Jour 0 du 1er Administrateur en 2 Étapes (Option 1), Espaces de Travail Privés Facturés à l'Équipe (PRIVATE_USER — Option 2 FinOps), Chaîne de Verrouillage Stricte des Appels IA & Sélecteur de Contexte à 3 Groupes",
-      "summary": "Parcours Jour 0 en 2 étapes (création du 1er Admin sans équipe pré-imposée puis rattachement 1-clic multi-équipes dans /settings), extraction de CreateWorkspaceCard.tsx avec sélecteur d'équipe de…"
+      "domain": "Multi-Team Assignment (memberTeamIds), 2-Step Day-0 First Admin Journey (Option 1), Team-Billed Private Workspaces (PRIVATE_USER — Option 2 FinOps), Strict AI Call Lock Chain & 3-Group Context Selector",
+      "summary": "2-step Day-0 journey (1st Admin created without pre-imposed team, then 1-click multi-team assignment in /settings), extracted CreateWorkspaceCard.tsx with billing team selector."
     },
     {
       "date": "2026-11-06",
-      "phaseOrStory": "Post-Epic 12 / Doc Architecture",
+      "phaseOrStory": "Post-Epic 12 / Architecture Docs",
       "reportFile": "2026-11-06-documentation-faq-lien-workspace-org-unit-tech-lead-report.md",
-      "domain": "FAQ Architecture & Modèle Métier (Winston) — Lien entre Espace de Travail (Workspace / workspaces) et Entités de l'Organisation (OrgUnit / org_units)",
-      "summary": "Ajout de la Section 8 FAQ Architecture & Modèle Métier (Winston) dans architecture.md, création de la fiche dédiée faq-architecture-modele-metier.md (termes internes OrgUnit vs Workspace, d…"
+      "domain": "Architecture & Business Model FAQ (Winston) — Link Between Workspace (Workspace / workspaces) and Organization Units (OrgUnit / org_units)",
+      "summary": "Added Section 8 Architecture & Business Model FAQ (Winston) in architecture.md and created dedicated sheet faq-architecture-modele-metier.md (OrgUnit vs Workspace internal terms)."
     },
     {
       "date": "2026-11-06",
       "phaseOrStory": "Post-Epic 12 / UX & Design System",
       "reportFile": "2026-11-06-centre-notifications-equipes-org-et-boutons-grises-tech-lead-report.md",
-      "domain": "Centre des Notifications (🔔 Notifications) vs Journal d'Activité (📜 Journal d'Activité), Clarification Sémantique « Équipe » (TEAM) vs « Espace de Travail » (WORKSPACE) & Indicateur ! Rouge Cerclé + Infobulle Rouge sur tous les Boutons Grisés (DisabledButtonAlertIndicator)",
-      "summary": "Enrichissement du tiroir 🔔 Notifications (FourZoneDirectionCShell.tsx, ShellContainer.tsx) avec badge compteur actif (topbar-notifications-badge), notifications actionnables et encart explica…"
+      "domain": "Notifications Center (🔔 Notifications) vs Activity Log (📜 Activity Log), Semantic Clarification of \"Team\" (TEAM) vs \"Workspace\" (WORKSPACE) & Circled Red ! Indicator + Red Tooltip on All Disabled Buttons (DisabledButtonAlertIndicator)",
+      "summary": "Enhanced 🔔 Notifications drawer (FourZoneDirectionCShell.tsx, ShellContainer.tsx) with active counter badge (topbar-notifications-badge), actionable alerts, and disabled-button tooltips."
     },
     {
       "date": "2026-11-06",
-      "phaseOrStory": "Post-Epic 12 / Garde-Fou n°5",
+      "phaseOrStory": "Post-Epic 12 / Guardrail #5",
       "reportFile": "2026-11-06-audit-global-zero-bouton-muet-cablage-callbacks-et-garde-fous-ci-tech-lead-report.md",
-      "domain": "Audit Global des Anomalies d'Actions Silencieuses (A1 à A5), Câblage Exhaustif des Callbacks @orcia/ui dans apps/web, Pont LLM pour Mes Agents / Compétences & Garde-Fou CI Permanent (zero-dead-buttons-and-silent-catches-audit.test.tsx)",
-      "summary": "Analyse des 4 angles morts ayant masqué l'anomalie précédente, correction des 5 familles d'actions silencieuses (A1 Mes Agents/Compétences + banc de test MCP, A2 PackBuilder + HelpArti…"
+      "domain": "Global Audit of Silent Action Anomalies (A1 to A5), Exhaustive Callback Wiring from @orcia/ui into apps/web, LLM Bridge for My Agents / Skills & Permanent CI Guardrail (zero-dead-buttons-and-silent-catches-audit.test.tsx)",
+      "summary": "Analyzed 4 blind spots that masked the prior anomaly and fixed 5 silent action families (A1 My Agents/Skills + MCP test bench, A2 PackBuilder + HelpArticle, A3–A5 callbacks/CI)."
     },
     {
       "date": "2026-11-05",
       "phaseOrStory": "Post-Epic 12 / AD-22",
       "reportFile": "2026-11-05-unification-ux-onglets-bleu-intense-actif-bleu-pale-inactif-tech-lead-report.md",
-      "domain": "Dialogue Sally (UX/UI) & Winston (Architecte) — Unification Chromatique des Onglets (Bleu Intense Cobalt au Focus/Sélection & Bleu Pâle teinte-DBEAFE Hors Focus), Création de l'ADR AD-22 & ACTION_ITEM UX-DS-RADIX-01 (Radix UI Primitives + shadcn/ui)",
-      "summary": "Définition des tokens --color-tab-active-* (Cobalt) et --color-tab-inactive-* (teinte-DBEAFE / teinte-1E3A8A) dans tokens.css (.orcia-ds-tab et [role=\"tab\"]), alignement des 10 barres d'onglets…"
+      "domain": "Sally (UX/UI) & Winston (Architect) Dialogue — Tab Color Unification (Intense Blue Cobalt on Focus/Selection & Pale Blue teinte-DBEAFE Out of Focus), Creation of ADR AD-22 & ACTION_ITEM UX-DS-RADIX-01 (Radix UI Primitives + shadcn/ui)",
+      "summary": "Defined --color-tab-active-* (Cobalt) and --color-tab-inactive-* (teinte-DBEAFE / teinte-1E3A8A) tokens in tokens.css (.orcia-ds-tab and [role=\"tab\"]), aligned all 10 tab bars."
     },
     {
       "date": "2026-11-05",
       "phaseOrStory": "Post-Epic 12",
       "reportFile": "2026-11-05-unification-activation-unique-packs-metiers-sally-winston-tech-lead-report.md",
-      "domain": "Dialogue Sally (UX/UI) & Winston (Architecte) — Unification en Une Seule Méthode d'Activation des Packs Métiers & Déduplication Hiérarchique des Périmètres (SettingsPacksSection.tsx, platformSetupStore.tsx)",
-      "summary": "Suppression de la liste déroulante de Pack (pack-key-input) et du bouton redondant Activer sur ce périmètre (save-pack-btn) dans l'en-tête de SettingsPacksSection.tsx, activation/désactivatio…"
+      "domain": "Sally (UX/UI) & Winston (Architect) Dialogue — Unification into a Single Business Pack Activation Method & Hierarchical Scope Deduplication (SettingsPacksSection.tsx, platformSetupStore.tsx)",
+      "summary": "Removed the Pack dropdown (pack-key-input) and redundant Enable on this scope button (save-pack-btn) in SettingsPacksSection.tsx header, with unified 1-click toggle & scope deduplication."
     },
     {
       "date": "2026-11-05",
       "phaseOrStory": "Post-Epic 12",
       "reportFile": "2026-11-05-site-presentation-orcia-3-piliers-human-led-anti-hallucination-et-sync-auto-tech-lead-report.md",
-      "domain": "Dialogue Sally (UX/UI) & Winston (Architecte) — Site Web de Présentation & Documentation Vivante d'ORCIA (/showcase + Export HTML Statique Autonome), 3 Espaces Étanches (Vision Macro Human-Led & Double Barrière Anti-Hallucination / Guide Fonctionnel 6 Dispositifs & 9 Écrans / Architecture Sous le Capot) & Synchronisation Automatique (pnpm site:sync)",
-      "summary": "Création du générateur et exporteur statique infra/scripts/sync_site_catalog.py (pnpm site:sync / pnpm site:check) produisant apps/web/src/generated/orciaSiteManifest.ts et le site HTML5 auto…"
+      "domain": "Sally (UX/UI) & Winston (Architect) Dialogue — ORCIA Presentation & Living Documentation Website (/showcase + Standalone Static HTML Export), 3 Isolated Spaces (Human-Led Macro Vision & Double Anti-Hallucination Barrier / Functional Guide 6 Mechanisms & 9 Screens / Under-the-Hood Architecture) & Auto Sync (pnpm site:sync)",
+      "summary": "Created static generator & exporter infra/scripts/sync_site_catalog.py (pnpm site:sync / pnpm site:check) producing apps/web/src/generated/orciaSiteManifest.ts & standalone HTML5 site."
     },
     {
       "date": "2026-11-05",
       "phaseOrStory": "Post-Epic 12",
       "reportFile": "2026-11-05-simplification-ecran-packs-metiers-catalogue-backend-tech-lead-report.md",
-      "domain": "Simplification de l'Écran « Packs Métiers » (/settings), Catalogue Backend GET /api/v1/pack-builder/installed-packs & Activation/Désactivation 1-Clic (SettingsPacksSection.tsx)",
-      "summary": "Suppression des 3 champs texte libres (Identifiant du Pack, 1.0.0, GLOBAL), exposition du catalogue réel des Packs métiers installés dans le backend (orcia-pack-sdlc, orcia-pack-builder et…"
+      "domain": "'Business Packs' Screen Simplification (/settings), Backend Catalog GET /api/v1/pack-builder/installed-packs & 1-Click Enable/Disable (SettingsPacksSection.tsx)",
+      "summary": "Removed the 3 free-text fields (Pack ID, 1.0.0, GLOBAL), exposed the real backend catalog of installed Business Packs (orcia-pack-sdlc, orcia-pack-builder, etc.) & 1-click toggle."
     },
     {
       "date": "2026-11-05",
       "phaseOrStory": "Post-Epic 12",
       "reportFile": "2026-11-05-renommage-icone-documentation-et-message-export-html-tech-lead-report.md",
-      "domain": "Renommage de l'Icône de Documentation (« Documentation ») & Simplification du Message d'Export HTML (docs/site-catalog/index.html)",
-      "summary": "Simplification du libellé de l'icône/bouton d'accès à la documentation (open-orcia-showcase-site-btn dans ShellContainer.tsx et features/ontology/index.tsx) en Documentation uniquement, et ép…"
+      "domain": "Documentation Icon Renaming ('Documentation') & HTML Export Message Simplification (docs/site-catalog/index.html)",
+      "summary": "Simplified the documentation icon/button label (open-orcia-showcase-site-btn in ShellContainer.tsx and features/ontology/index.tsx) to Documentation only, and streamlined HTML export messages."
     },
     {
       "date": "2026-11-05",
       "phaseOrStory": "Post-Epic 12",
       "reportFile": "2026-11-05-refonte-atelier-processus-clair-aide-contextuelle-et-menu-processus-tech-lead-report.md",
-      "domain": "Dialogue Sally (UX/UI) & Winston (Architecte) — Refonte de l'Atelier de Processus (SimplifiedProcessBuilderSection), Zéro Jargon Anglais, Aide Contextuelle ⓘ & Montage dans ☍ Mes Processus (/processes)",
-      "summary": "Création du composant unifié SimplifiedProcessBuilderSection.tsx (< 300 lignes), suppression des badges anglais bruts (PUBLISHED, DRAFT, TRASH, ACTIVE_RUNS, PAUSED_ARBITRATION, (0p / 0…"
+      "domain": "Sally (UX/UI) & Winston (Architect) Dialogue — Process Studio Redesign (SimplifiedProcessBuilderSection), Zero English Jargon, ⓘ Contextual Help & Mounting in ☍ My Processes (/processes)",
+      "summary": "Created unified SimplifiedProcessBuilderSection.tsx (< 300 lines), removed raw English badges (PUBLISHED, DRAFT, TRASH, ACTIVE_RUNS, PAUSED_ARBITRATION, (0p / 0w)) & added ⓘ help."
     },
     {
       "date": "2026-11-05",
       "phaseOrStory": "Post-Epic 12",
       "reportFile": "2026-11-05-reecriture-readme-clair-public-it-sans-jargon-interne-tech-lead-report.md",
-      "domain": "Réécriture Intégrale du README.md Racine pour Public IT Externe (Zéro Jargon Interne, 8 Écrans, Architecture Standard & Quickstart Jour 0)",
-      "summary": "Refonte complète de README.md sans aucun acronyme ou code interne de conception (AD-*, FR-*, UX-DR*, Direction C, Verrou V*), présentation claire de la proposition de valeur, des 8 écrans…"
+      "domain": "Full Rewrite of Root README.md for External IT Audience (Zero Internal Jargon, 8 Screens, Standard Architecture & Day-0 Quickstart)",
+      "summary": "Complete rewrite of README.md with zero internal design acronyms or codes (AD-*, FR-*, UX-DR*, Direction C, Lock V*), clear presentation of the value proposition, 8 screens, & quickstart."
     },
     {
       "date": "2026-11-05",
       "phaseOrStory": "Post-Epic 12",
       "reportFile": "2026-11-05-modeles-ia-authentification-test-connexion-et-scroll-independant-aide-tech-lead-report.md",
-      "domain": "Refonte de l'Onglet « Modèles IA » (Fournisseur, URL API, Authentification, Bouton de Test de Connexion) & Scroll Indépendant de la Colonne d'Aide Contextuelle (ⓘ)",
-      "summary": "Extraction de SettingsAiModelsSection.tsx (Fournisseur IA sans family-a, Modèle principal/secours, URL Endpoint API, Mode d'authentification Clé d'API / Serveur / Local sans clé, bouton 🔌 Tester…"
+      "domain": "'AI Models' Tab Redesign (Provider, API URL, Authentication, Connection Test Button) & Independent Scroll for Contextual Help Column (ⓘ)",
+      "summary": "Extracted SettingsAiModelsSection.tsx (AI Provider without family-a, Primary/Fallback model, API Endpoint URL, API Key / Server / Local no-key auth mode, 🔌 Test connection button) & help scroll."
     },
     {
       "date": "2026-11-05",
       "phaseOrStory": "Post-Epic 12",
       "reportFile": "2026-11-05-journal-activite-menu-dedie-auteurs-horodatage-et-filtres-tech-lead-report.md",
-      "domain": "Dialogue Sally (UX/UI) & Winston (Architecte) — Menu Dédié 📜 Journal d'Activité (/activity), Retrait de Configuration, Auteurs, Horodatage, Filtrage au Niveau d'Observation du Login & Séparation Aide Budgétaire",
-      "summary": "Retrait de l'onglet Journal d'Activité de /settings, ajout de l'entrée dédiée 📜 Journal d'Activité (eight-menu-item-activity → /activity) dans le menu de gauche, création de la…"
+      "domain": "Sally (UX/UI) & Winston (Architect) Dialogue — Dedicated 📜 Activity Log Menu (/activity), Removal from Settings, Authors, Timestamps, Login Observation-Level Filtering & Budget Help Split",
+      "summary": "Removed Activity Log tab from /settings, added dedicated 📜 Activity Log entry (eight-menu-item-activity → /activity) in left menu, created ActivityPage with authors & filters."
     },
     {
       "date": "2026-11-05",
       "phaseOrStory": "Post-Epic 12",
       "reportFile": "2026-11-05-gestion-creation-et-execution-agents-et-competences-skills-tech-lead-report.md",
-      "domain": "Gestion Complète, Création, Rattachement 1-Clic & Exécution des Compétences (Skills) et des Agents (Agents) dans 🤖 Mes Agents",
-      "summary": "Création, rattachement en 1 clic et exécution directe des Compétences (/skill) et des Agents (@agent) dans /agents (/catalog) en 3 sous-vues (🤖 Mes Agents, 🛠️ Compétences, 🔌 Connexions e…"
+      "domain": "Full Management, Creation, 1-Click Attachment & Execution of Skills (Skills) and Agents (Agents) in 🤖 My Agents",
+      "summary": "Creation, 1-click attachment, and direct execution of Skills (/skill) and Agents (@agent) in /agents (/catalog) across 3 sub-views (🤖 My Agents, 🛠️ Skills, 🔌 Connections & Services)."
     },
     {
       "date": "2026-11-05",
       "phaseOrStory": "Post-Epic 12",
       "reportFile": "2026-11-05-dialogue-sally-winston-correction-ecran-habilitations-iam-tech-lead-report.md",
-      "domain": "Dialogue Sally (UX/UI) & Winston (Architecte) — Refonte & Épuration de l'Écran d'Habilitations IAM (/settings) & Découpage < 400 lignes",
-      "summary": "Grisage de la section 2. Attribuer et Gérer les Règles d'Habilitation tant qu'aucune organisation (BU ou Espace) n'existe en base, suppression du champ texte redondant à côté de Sur quoi ? (Pé…"
+      "domain": "Sally (UX/UI) & Winston (Architect) Dialogue — IAM Permissions Screen (/settings) Redesign & Cleanup & < 400 lines Split",
+      "summary": "Grayed out section 2. Assign and Manage Permission Rules when no organization (BU or Space) exists in DB, removed redundant text field next to On what? (Scope), & split files < 400 lines."
     },
     {
       "date": "2026-11-05",
       "phaseOrStory": "Post-Epic 12 / Epic 10",
       "reportFile": "2026-11-05-cablage-reel-llm-envoyer-a-mon-assistant-et-feedback-ui-tech-lead-report.md",
-      "domain": "Câblage Réel du Modèle IA Configuré (Ollama / OpenAI / Anthropic) sur le Bouton « Envoyer à Mon Assistant » (/assistant), Normalisation /api/chat (gemma4:12b) & Retour Visuel Immédiat",
-      "summary": "Création de assistant_llm_bridge.py (invoke_configured_llm_for_assistant_turn avec résolution du palier configuré dans PostgreSQL 18 / platform_setup_snapshot et normalisation automatique Ollam…"
+      "domain": "Real Wiring of Configured AI Model (Ollama / OpenAI / Anthropic) on 'Send to My Assistant' Button (/assistant), /api/chat Normalization (gemma4:12b) & Immediate Visual Feedback",
+      "summary": "Created assistant_llm_bridge.py (invoke_configured_llm_for_assistant_turn resolving PG18 tier / platform_setup_snapshot & auto-normalizing Ollama /api/chat) + immediate UI feedback."
     },
     {
       "date": "2026-11-05",
       "phaseOrStory": "Post-Epic 12",
       "reportFile": "2026-11-05-audit-textes-ux-ui-zero-jargon-et-aide-contextuelle-icone-i-tech-lead-report.md",
-      "domain": "Audit UX/UI Zéro Jargon Interne (fr/en), Composant @orcia/ui ContextualInfoTriggerButton (ⓘ) & Ouverture Ciblée de l'Aide Contextuelle Droite",
-      "summary": "Purge complète de la plomberie et du jargon interne ORCIA dans tous les dictionnaires i18n FR/EN et écrans apps/web, création du bouton ContextualInfoTriggerButton (ⓘ 18px × 18px) dans @or…"
+      "domain": "Zero Internal Jargon UX/UI Audit (fr/en), @orcia/ui ContextualInfoTriggerButton (ⓘ) Component & Targeted Opening of Right Contextual Help",
+      "summary": "Full purge of plumbing & internal ORCIA jargon across all FR/EN i18n dictionaries and apps/web screens; created ContextualInfoTriggerButton (ⓘ 18px × 18px) in @orcia/ui & wired right help."
     },
     {
       "date": "2026-11-05",
       "phaseOrStory": "Post-Epic 12",
       "reportFile": "2026-11-05-audit-separation-design-system-look-and-feel-logique-et-contenus-tech-lead-report.md",
-      "domain": "Dialogue Sally (UX/UI) & Winston (Architecte) — Audit d'Isolation du Design System @orcia/ui, Classes .orcia-ds-* (tokens.css), Primitives DesignSystemControls.tsx & Test des 4 Invariants Look & Feel",
-      "summary": "Audit complet des 3 couches (@orcia/ui Look & Feel, i18n Contenus, apps/web Logique), déclaration dans tokens.css des 22 variables CSS jusqu'alors implicites et des classes maîtresses .orcia…"
+      "domain": "Sally (UX/UI) & Winston (Architect) Dialogue — @orcia/ui Design System Isolation Audit, .orcia-ds-* Classes (tokens.css), DesignSystemControls.tsx Primitives & 4 Look & Feel Invariant Tests",
+      "summary": "Full 3-layer audit (@orcia/ui Look & Feel, i18n Content, apps/web Logic), declared 22 previously implicit CSS variables and master .orcia-ds-* classes in tokens.css, plus invariant tests."
     },
     {
       "date": "2026-11-05",
       "phaseOrStory": "Post-Epic 12",
       "reportFile": "2026-11-05-audit-global-inputs-secrets-et-parade-anti-lastpass-hors-login-tech-lead-report.md",
-      "domain": "Dialogue Sally (UX/UI) & Winston (Architecte) — Audit Global des Champs de Saisie & Secrets (@orcia/ui / apps/web) et Parade Anti-LastPass Hors /login",
-      "summary": "Audit exhaustif des 35 fichiers .tsx contenant <form>, <input> ou <textarea>, remplacement de tous les type=\"password\" hors /login par type=\"text\" + .orcia-masked-secret-input (-webk…"
+      "domain": "Sally (UX/UI) & Winston (Architect) Dialogue — Global Audit of Inputs & Secrets (@orcia/ui / apps/web) and Anti-LastPass Mitigation Outside /login",
+      "summary": "Exhaustive audit of 35 .tsx files containing <form>, <input>, or <textarea>, replaced all type=\"password\" outside /login with type=\"text\" + .orcia-masked-secret-input (CSS masking)."
     },
     {
       "date": "2026-11-05",
       "phaseOrStory": "Post-Epic 12",
       "reportFile": "2026-11-05-audit-et-purge-integrale-donnees-fictives-et-mocks-hors-tests-tech-lead-report.md",
-      "domain": "Audit & Purge Intégrale « Zero Mock & Zero Fictional Data » hors tests/ (5 Couches : Web/UI, API Composition Root, Core Domain, Maintenance SQL & Workers)",
-      "summary": "Remplacement de DeterministicCassetteLLM par LiteLLMAdapter par défaut dans core_and_lifespan.py, vidage par défaut de TwoSpeedFederatedSearchService(candidates=()), suppression de DEFAULT_S…"
+      "domain": "Audit & Complete Purge 'Zero Mock & Zero Fictional Data' outside tests/ (5 Layers: Web/UI, API Composition Root, Core Domain, SQL Maintenance & Workers)",
+      "summary": "Replaced DeterministicCassetteLLM with LiteLLMAdapter by default in core_and_lifespan.py, emptied TwoSpeedFederatedSearchService(candidates=()) by default, removed DEFAULT_SEEDS & mocks."
     },
     {
       "date": "2026-11-04",
       "phaseOrStory": "Post-Epic 12",
       "reportFile": "2026-11-04-persistance-admin-jour0-et-reinit-bdd-tech-lead-report.md",
-      "domain": "Persistance PostgreSQL 18 du 1er Administrateur Jour 0, Script db:reset (09_reset_db_first_boot.py) & Gouvernance Anti-Silos (GEMINI.md / CLAUDE.md)",
-      "summary": "Câblage vertical complet de la création et relecture du 1er Administrateur (apps/web → @orcia/api-client → routers/bootstrap.py → sql_first_user_guard.py $…"
+      "domain": "Day-0 1st Admin PostgreSQL 18 Persistence, db:reset Script (09_reset_db_first_boot.py) & Anti-Silo Governance (GEMINI.md / CLAUDE.md)",
+      "summary": "Complete vertical wiring for 1st Admin creation and retrieval (apps/web → @orcia/api-client → routers/bootstrap.py → sql_first_user_guard.py) & db:reset."
     },
     {
       "date": "2026-11-04",
       "phaseOrStory": "Post-Epic 12",
       "reportFile": "2026-11-04-cablage-vertical-persistance-epics-8-a-12-tech-lead-report.md",
-      "domain": "Câblage Vertical & Persistance PostgreSQL 18 des Écrans Epics 8 à 12 (platformSetupStore.tsx, sql_platform_setup_store.py, @orcia/api-client & Survie au F5)",
-      "summary": "Persistance atomique PostgreSQL 18 des 11 collections de platformSetupStore.tsx (GET/PUT /api/v1/bootstrap/platform-setup-state + synchronisation org_units, workspaces, llm_model_endpoints)…"
+      "domain": "Vertical Wiring & PostgreSQL 18 Persistence of Epics 8 to 12 Screens (platformSetupStore.tsx, sql_platform_setup_store.py, @orcia/api-client & F5 Survival)",
+      "summary": "Atomic PostgreSQL 18 persistence of all 11 collections in platformSetupStore.tsx (GET/PUT /api/v1/bootstrap/platform-setup-state + sync of org_units, workspaces, llm_model_endpoints)."
     },
     {
       "date": "2026-11-04",
       "phaseOrStory": "Post-Epic 12",
       "reportFile": "2026-11-04-audit-et-factorisation-popups-rgaa-echap-annuler-tech-lead-report.md",
-      "domain": "Audit & Factorisation RGAA des Popups / Modales (@orcia/ui & apps/web), Garde useUnsavedChangesDialogGuard (isDirty), Sorties <Échap> / Annuler & Validation <Entrée>",
-      "summary": "Création de RgaaModalDialog.tsx (useUnsavedChangesDialogGuard, RgaaUnsavedChangesAlert, RgaaDialogFooterActions, handleRgaaSubmitKeyDown), branchement sur UserSettingsModal, AssistantGov…"
+      "domain": "RGAA Audit & Refactoring of Popups / Modals (@orcia/ui & apps/web), useUnsavedChangesDialogGuard (isDirty), <Esc> / Cancel Exits & <Enter> Submission",
+      "summary": "Created RgaaModalDialog.tsx (useUnsavedChangesDialogGuard, RgaaUnsavedChangesAlert, RgaaDialogFooterActions, handleRgaaSubmitKeyDown), wired into UserSettingsModal & AssistantGovernance."
     },
     {
       "date": "2026-11-04",
       "phaseOrStory": "Epics 1–7",
       "reportFile": "2026-11-04-audit-et-cablage-vertical-epics-1-a-7-tech-lead-report.md",
-      "domain": "Audit Exhaustif & Câblage Vertical des Epics 1 à 7 (UI ➔ SDK ➔ API ➔ SQL PostgreSQL 18 / Outbox / SeaweedFS / RAG)",
-      "summary": "Ré-export public conforme AD-19 et câblage effectif de SqlOrchestrationRepository, SqlDomainEventsOutboxRepository, DbosSqlAlchemyUnitOfWork, DbosDurableWorkflowEngine, SqlHybridRagReposit…"
+      "domain": "Exhaustive Audit & Vertical Wiring of Epics 1 to 7 (UI ➔ SDK ➔ API ➔ SQL PostgreSQL 18 / Outbox / SeaweedFS / RAG)",
+      "summary": "AD-19-compliant public re-export and wiring of SqlOrchestrationRepository, SqlDomainEventsOutboxRepository, DbosSqlAlchemyUnitOfWork, DbosDurableWorkflowEngine, SqlHybridRagRepository."
     },
     {
       "date": "2026-10-31",
       "phaseOrStory": "Story 9.5",
       "reportFile": "9-5-système-d-aide-contextuelle-hybride-helparticle-catalog_items-tech-lead-report.md",
-      "domain": "Système d'Aide Contextuelle Hybride (HelpArticle dans catalog_items + cas/<sha256>), Index GIN idx_catalog_help_routes, Colonne ❓ (340px), Menu Aide & Seeder Git-Seeded",
-      "summary": "Migration Alembic 0023 (idx_catalog_help_routes), fiches Git-Seeded (docs/help/{fr,en}/, packages/orcia-pack-sdlc/help/{fr,en}/), ContextualHelpResolutionService (GET /api/v1/help/resolve…"
+      "domain": "Hybrid Contextual Help System (HelpArticle in catalog_items + cas/<sha256>), idx_catalog_help_routes GIN Index, ❓ Column (340px), Help Menu & Git-Seeded Seeder",
+      "summary": "Alembic 0023 (idx_catalog_help_routes), Git-Seeded articles (docs/help/{fr,en}/, packages/orcia-pack-sdlc/help/{fr,en}/), ContextualHelpResolutionService (GET /api/v1/help/resolve)."
     },
     {
       "date": "2026-10-31",
       "phaseOrStory": "Story 9.4",
       "reportFile": "9-4-menu-déroulant-login-useraccountdropdown-modale-usersettingsm-tech-lead-report.md",
-      "domain": "Menu Déroulant du Login (UserAccountDropdown 280px), Modale « Paramètres de mon compte » (UserSettingsModal 720px à 4 Onglets) & Double Persistance 0 ms Anti-FOUC",
-      "summary": "UserPreferencesAndMcpTokenService (PATCH /api/v1/users/me/preferences, jetons IDE MCP pat_mcp_* hachés SHA-256 avec expiration 30j/90j et cibles /api/v1/mcp/spaces/<ws_slug> ou /api/v1/m…"
+      "domain": "Login Account Dropdown (UserAccountDropdown 280px), \"My Account Settings\" Modal (UserSettingsModal 720px with 4 Tabs) & 0 ms Anti-FOUC Dual Persistence",
+      "summary": "UserPreferencesAndMcpTokenService (PATCH /api/v1/users/me/preferences, SHA-256 hashed IDE MCP tokens pat_mcp_* with 30d/90d expiry & /api/v1/mcp/spaces/<ws_slug> scoped targets)."
     },
     {
       "date": "2026-10-31",
       "phaseOrStory": "Story 9.3",
       "reportFile": "9-3-recherche-fédérée-contextuelle-cmd-k-à-2-vitesses-zero-layout-tech-lead-report.md",
-      "domain": "Recherche Fédérée & Contextuelle ⌘K à 2 Vitesses (*Zero Layout Shift*, 3 Portées, 7 Familles & Deep-Linking Auto-Focus)",
-      "summary": "TwoSpeedFederatedSearchService (GET /api/v1/search, Vitesse 1 lexicale < 30 ms 0 $ en tête + Vitesse 2 sémantique halfvec(1024) + RRF cachée 300 s en bas avec ✨ Passage proche, filtra…"
+      "domain": "Two-Speed Federated & Contextual Search ⌘K (*Zero Layout Shift*, 3 Scopes, 7 Families & Deep-Linking Auto-Focus)",
+      "summary": "TwoSpeedFederatedSearchService (GET /api/v1/search, Speed 1 lexical < 30 ms $0 first + Speed 2 semantic halfvec(1024) + RRF cached 300 s below with ✨ Close match & scope filtering)."
     },
     {
       "date": "2026-10-31",
       "phaseOrStory": "Story 9.2",
       "reportFile": "9-2-parcours-d-accostage-progressif-jour-0-accostage-1-6-protecti-tech-lead-report.md",
-      "domain": "Parcours d'Accostage Progressif Jour 0 (Accostage 1/6), Protection Anti-*First-User Takeover* (LOCK TABLE users IN EXCLUSIVE MODE + ORCIA_BOOTSTRAP_TOKEN) & Palier Progressif 1 Modèle -> >= 2 Familles AD-10",
-      "summary": "ProgressiveDay0AccostageService (HTTP 403 ERR_INVALID_BOOTSTRAP_TOKEN hors local, verrou exclusif PG18 sur users, Mode Essai Rapide dès 1 famille puis Gates Agentiques dès >= 2 familles …"
+      "domain": "Day-0 Progressive Onboarding Journey (Onboarding 1/6), Anti-*First-User Takeover* Protection (LOCK TABLE users IN EXCLUSIVE MODE + ORCIA_BOOTSTRAP_TOKEN) & Progressive Tiering 1 Model -> >= 2 AD-10 Families",
+      "summary": "ProgressiveDay0AccostageService (HTTP 403 ERR_INVALID_BOOTSTRAP_TOKEN outside local, PG18 exclusive lock on users, Fast Trial mode from 1 family then Agentic Gates from >= 2 families)."
     },
     {
       "date": "2026-10-31",
       "phaseOrStory": "Story 9.1",
       "reportFile": "9-1-coquille-4-zones-direction-c-8-menus-non-numérotés-cockpit-ép-tech-lead-report.md",
-      "domain": "Coquille 4 Zones Direction C (8 Menus Non Numérotés, Terminologie Fixe Espace, Cockpit Épuré 0/0/0/0 & Séparation Cockpit vs Vue Fokus de Revue Run #ID avec verrou Redis AD-4)",
-      "summary": "Primitives @orcia/ui FourZoneDirectionCShell (52px, 240px/68px, 1fr, 340px avec auto-repli sur < 1440px quand total >= 1) et StreamlinedCockpitView (extinction 0/0/0/0, Tie-Break…"
+      "domain": "Direction C 4-Zone Shell (8 Unnumbered Menus, Fixed Space Terminology, Streamlined 0/0/0/0 Cockpit & Cockpit vs Focus Review Run #ID Separation with AD-4 Redis Lock)",
+      "summary": "@orcia/ui primitives FourZoneDirectionCShell (52px, 240px/68px, 1fr, 340px auto-collapsing < 1440px when total >= 1) & StreamlinedCockpitView (0/0/0/0 zero-noise extinction)."
     },
     {
       "date": "2026-10-31",
       "phaseOrStory": "Story 12.4",
       "reportFile": "12-4-epuration-ux-zero-donnee-fictive-modale-admin-jour-0-grisage-et-purge-nfr-tech-lead-report.md",
-      "domain": "Épuration UX « Zéro Donnée Fictive », Modale de Création du Compte Administrateur Jour 0, Grisage des Fonctionnalités Non Configurées, Nettoyage de la Sidebar & Purge des Libellés NFR (Epic 12)",
-      "summary": "Découpage de UserAccountDropdownAndSettingsModal.tsx (UserSettingsModalTabs.tsx), modale bloquante d'initialisation du 1er Administrateur, purge des données fictives (PAY-142, SEPA, PSD2) e…"
+      "domain": "'Zero Fictional Data' UX Cleanup, Day-0 Admin Account Creation Modal, Unconfigured Feature Graying, Sidebar Cleanup & NFR Label Purge (Epic 12)",
+      "summary": "Split UserAccountDropdownAndSettingsModal.tsx (UserSettingsModalTabs.tsx), blocking 1st Admin init modal, purge of mock data (PAY-142, SEPA, PSD2), sidebar cleanup, and NFR label removal."
     },
     {
       "date": "2026-10-31",
       "phaseOrStory": "Story 12.3",
       "reportFile": "12-3-montage-mes-espaces-5-onglets-adn-starlark-mcp-pack-builder-tech-lead-report.md",
-      "domain": "Montage de « Mes Espaces » (5 Sous-Onglets, Chaîne ADN Starlark, Glossaire ✨ À valider), du Banc de Test MCP/A2A 🔌 et de l'Atelier orcia-pack-builder dans apps/web (Epic 11)",
-      "summary": "Création de epic11_labels.ts (FR/EN) et montage de WorkspaceFiveTabsAndExternalRebaseView + DnaStarlarkCompilerAndGlossaryLifecycleView (/spaces, /workspaces), RemoteServiceTestBenchAndMcp…"
+      "domain": "Assembly of 'My Spaces' (5 Sub-Tabs, Starlark DNA Chain, ✨ To validate Glossary), 🔌 MCP/A2A Test Bench & orcia-pack-builder Studio in apps/web (Epic 11)",
+      "summary": "Created epic11_labels.ts (FR/EN) and assembled WorkspaceFiveTabsAndExternalRebaseView, DnaStarlarkCompilerAndGlossaryLifecycleView (/spaces, /workspaces), and RemoteServiceTestBench."
     },
     {
       "date": "2026-10-31",
       "phaseOrStory": "Story 12.2",
       "reportFile": "12-2-montage-ecran-mon-assistant-tout-en-un-apps-web-epic-10-tech-lead-report.md",
-      "domain": "Montage de l'Écran « Mon Assistant » Tout-en-Un dans apps/web (/assistant — Epic 10 : 3 Vitesses, Dossiers 📁, Citations [S1]/[G1]/[O1] & Gouvernance 4 Niveaux)",
-      "summary": "Extension bilingue de epic10_labels.ts (assistantSpeedStream, assistantCitations, assistantFolders) et montage de AssistantFoldersAndCollaborativeThreadView, AssistantSpeedSelectorAndStrea…"
+      "domain": "All-in-One 'My Assistant' Screen Assembly in apps/web (/assistant — Epic 10: 3 Speeds, 📁 Folders, [S1]/[G1]/[O1] Citations & 4-Level Governance)",
+      "summary": "Bilingual extension of epic10_labels.ts (assistantSpeedStream, assistantCitations, assistantFolders) and assembly of AssistantFoldersAndCollaborativeThreadView and AssistantSpeedSelector."
     },
     {
       "date": "2026-10-31",
       "phaseOrStory": "Story 12.1",
       "reportFile": "12-1-bascule-apps-web-shell-4-zones-direction-c-8-entrees-cockpit-tech-lead-report.md",
-      "domain": "Bascule de apps/web sur le Shell 4 Zones Direction C (8 Entrées Fixes Non Numérotées, Recherche ⌘K, Compte & Préférences, Colonne d'Aide Contextuelle ❓ 340px), Unification tokens.css & Cockpit Épuré",
-      "summary": "Remplacement de <AppShell /> par <FourZoneDirectionCShell /> dans ShellContainer.tsx, câblage de TopHeaderSearchCommand, UserAccountDropdownAndSettingsModal et ContextualHelpColumnAndCente…"
+      "domain": "apps/web Switch to Direction C 4-Zone Shell (8 Unnumbered Fixed Entries, ⌘K Search, Account & Preferences, ❓ 340px Contextual Help Column), tokens.css Unification & Streamlined Cockpit",
+      "summary": "Replaced <AppShell /> with <FourZoneDirectionCShell /> in ShellContainer.tsx, wired TopHeaderSearchCommand, UserAccountDropdownAndSettingsModal, & ContextualHelpColumnAndCenter."
     },
     {
       "date": "2026-10-31",
       "phaseOrStory": "Story 11.5",
       "reportFile": "11-5-processus-5-generate-and-attach-help-validateur-validate_help-tech-lead-report.md",
-      "domain": "Processus 5 generate-and-attach-help, Validateur Déterministe validate_help_article (Palier 1 < 5 s) & Rattachement à Chaud < 100 ms / Export Git",
-      "summary": "HelpArticleDeterministicValidator (vérification routes, composants @orcia/ui, 3 sections obligatoires + ancres #, alignement glossaire et 0 secret), HelpGenerationAndHotAttachmentService (p…"
+      "domain": "Process 5 generate-and-attach-help, Deterministic Validator validate_help_article (Tier 1 < 5 s) & Hot Attachment < 100 ms / Git Export",
+      "summary": "HelpArticleDeterministicValidator (route checks, @orcia/ui components, 3 mandatory sections + # anchors, glossary alignment & 0 secrets), HelpGenerationAndHotAttachmentService (hot attach)."
     },
     {
       "date": "2026-10-31",
       "phaseOrStory": "Story 11.4",
       "reportFile": "11-4-pack-métier-système-orcia-pack-builder-processus-1-à-4-what-i-tech-lead-report.md",
-      "domain": "Pack Métier Système packages/orcia-pack-builder — Processus 1 à 4 (create-business-pack, evolve-business-pack *What-If*, certify-pack-tool Starlark Palier 1b < 2 ms & Palier 2, export-from-workspace-to-pack)",
-      "summary": "Package packages/orcia-pack-builder (AD-20), PackBuilderSystemService (Ancrage Humain Violet obligatoire, chaîne ADN DIRECTIVE ➔ NORME ➔ MÉCANISME, validation pack.yaml Palier 1a < 5 s +…"
+      "domain": "System Business Pack packages/orcia-pack-builder — Processes 1 to 4 (create-business-pack, evolve-business-pack *What-If*, certify-pack-tool Starlark Tier 1b < 2 ms & Tier 2, export-from-workspace-to-pack)",
+      "summary": "packages/orcia-pack-builder package (AD-20), PackBuilderSystemService (mandatory Purple Human Anchor, DNA chain DIRECTIVE ➔ NORM ➔ MECHANISM, Tier 1a pack.yaml validation < 5 s + Tier 2)."
     },
     {
       "date": "2026-10-31",
       "phaseOrStory": "Story 11.3",
       "reportFile": "11-3-déclaration-services-mcp-agents-distants-a2a-banc-de-test-à-c-tech-lead-report.md",
-      "domain": "Déclaration Guidée des Services / Serveurs MCP & @Agents Distants (MCP / A2A), Exposition MCP Gouvernée (/api/v1/mcp) et Banc de Test à Chaud en 4 Étapes (🔌)",
-      "summary": "RemoteServiceTestBenchAndGovernedMcpService (Banc de test 4 étapes Anti-SSRF, 🟠 En attente de jeton utilisateur (Passthrough) non-bloquant, qualification READ_ONLY vs WRITE_STAGED_REQUIRED, D…"
+      "domain": "Guided Declaration of Services / MCP Servers & @Remote Agents (MCP / A2A), Governed MCP Exposure (/api/v1/mcp) & 4-Step Live Test Bench (🔌)",
+      "summary": "RemoteServiceTestBenchAndGovernedMcpService (4-step anti-SSRF test bench, non-blocking 🟠 Awaiting user token (Passthrough), READ_ONLY vs WRITE_STAGED_REQUIRED qualification, MCP server)."
     },
     {
       "date": "2026-10-31",
       "phaseOrStory": "Story 11.2",
       "reportFile": "11-2-cycle-de-vie-glossaire-règles-métiers-à-valider-extraction-2-tech-lead-report.md",
-      "domain": "Chaîne Causale ADN (DIRECTIVE ➔ NORME ➔ MÉCANISME), Compilateur Text-to-Starlark Palier 1b (< 2 ms), Cycle de Vie du Glossaire (✨ À valider <= 15 FIFO) & Promotion *In-Flow* (Verrou V4)",
-      "summary": "Migration Alembic 0027 (dna_stereotype, mechanism_payload_jsonb, ontology_rejected_candidates), StarlarkMechanismSandbox Palier 1b (< 2 ms, anti-ReDoS $O(n)$, effets Staged), DnaStarlark…"
+      "domain": "DNA Causal Chain (DIRECTIVE ➔ NORM ➔ MECHANISM), Tier 1b Text-to-Starlark Compiler (< 2 ms), Glossary Lifecycle (✨ To validate <= 15 FIFO) & *In-Flow* Promotion (Lock V4)",
+      "summary": "Alembic migration 0027 (dna_stereotype, mechanism_payload_jsonb, ontology_rejected_candidates), Tier 1b StarlarkMechanismSandbox (< 2 ms, anti-ReDoS $O(n)$, Staged effects), DNA compiler."
     },
     {
       "date": "2026-10-31",
       "phaseOrStory": "Story 11.1",
       "reportFile": "11-1-refonte-mes-espaces-5-sous-onglets-cascade-localisation-artef-tech-lead-report.md",
-      "domain": "Refonte de Mes Espaces en 5 Sous-Onglets, Cascade de Localisation à 4 Niveaux, ExternalEditRebaser (Verrou V2), workspace_exception_waivers Gouverné par Chaîne ADN (Verrou V1) & Workflow Pilote sdlc/ticket-to-tech-spec",
-      "summary": "Migration Alembic 0026 (workspace_exception_waivers, HUMAN_AMENDED_EXTERNAL), WorkspaceGovernanceAndArtifactRoutingService (Verrou V1 rejetant ERR_ENTERPRISE_DIRECTIVE_WAIVER_FORBIDDEN su…"
+      "domain": "My Spaces Redesign into 5 Sub-Tabs, 4-Level Localization Cascade, ExternalEditRebaser (Lock V2), DNA-Governed workspace_exception_waivers (Lock V1) & Pilot Workflow sdlc/ticket-to-tech-spec",
+      "summary": "Migration 0026 (workspace_exception_waivers, HUMAN_AMENDED_EXTERNAL), WorkspaceGovernanceAndArtifactRoutingService (Lock V1 rejecting ERR_ENTERPRISE_DIRECTIVE_WAIVER_FORBIDDEN)."
     },
     {
       "date": "2026-10-31",
       "phaseOrStory": "Story 10.4",
       "reportFile": "10-4-dossiers-thématiques-continuité-mémoire-couche-5-partage-verr-tech-lead-report.md",
-      "domain": "Dossiers Thématiques (📁 Dossiers), Continuité Mémoire Couche 5, Partage Collaboratif (🔒 Privé / 👥 Partagé / 📦 Espace) & Verrou de Tour Redis (SET lock:thread:<thread_id> NX EX 60, AD-6)",
-      "summary": "Migration Alembic 0025 (assistant_folders, assistant_threads, assistant_folder_shares), AssistantFoldersAndSharingService (injection Couche 5 notes/pièces/résumés, passerelle Processus 1 cl…"
+      "domain": "Thematic Folders (📁 Folders), Layer 5 Memory Continuity, Collaborative Sharing (🔒 Private / 👥 Shared / 📦 Space) & Redis Turn Lock (SET lock:thread:<thread_id> NX EX 60, AD-6)",
+      "summary": "Alembic migration 0025 (assistant_folders, assistant_threads, assistant_folder_shares), AssistantFoldersAndSharingService (Layer 5 injection of notes/attachments/summaries, 1-click Process)."
     },
     {
       "date": "2026-10-31",
       "phaseOrStory": "Story 10.3",
       "reportFile": "10-3-citation-déterministe-vérification-sources-s1-g1-o1-filtrage-tech-lead-report.md",
-      "domain": "Citation Déterministe & Vérification des Sources ([S1], [G1], [O1]), Filtrage Dynamique par Lecteur (READ_SOURCE) & Verrou V5 (AD-15 : Pas de Publication Directe)",
-      "summary": "AssistantCitationAndV5GuardService (Table des Preuves REFERENCE > ACTIVE, citation_map à t = 80 ms, purge snippet et [S1 · 🔒 Source restreinte — Demander l'accès], vérificateur post-strea…"
+      "domain": "Deterministic Citation & Source Verification ([S1], [G1], [O1]), Dynamic Per-Reader Filtering (READ_SOURCE) & Lock V5 (AD-15: No Direct Publishing)",
+      "summary": "AssistantCitationAndV5GuardService (Evidence Table REFERENCE > ACTIVE, citation_map at t = 80 ms, snippet purge & [S1 · 🔒 Restricted source — Request access], post-stream Lock V5 guard)."
     },
     {
       "date": "2026-10-31",
       "phaseOrStory": "Story 10.2",
       "reportFile": "10-2-garantie-de-latence-ttft-1-2s-cache-redis-prompt-assemblé-3-v-tech-lead-report.md",
-      "domain": "Garantie de Latence (TTFT < 1.2s), Cache Redis du Prompt Assemblé (assistant:prompt:<workspace_id>:<user_id>:<hat>, TTL 300s) & 3 Vitesses Conversationnelles (⚡ Rapide, @Agent / /Skill, 🧠 Approfondi)",
-      "summary": "AssistantThreeSpeedRouterService (cache 5 couches < 5 ms, invalidation sur SETTINGS_CHANGED / OVERRIDE_UPDATED / GLOSSARY_PROMOTED, Vitesse 1 Nœuds 1..4 < 80 ms + TTFT < 1.2 s, Vitess…"
+      "domain": "Latency Guarantee (TTFT < 1.2s), Assembled Prompt Redis Cache (assistant:prompt:<workspace_id>:<user_id>:<hat>, TTL 300s) & 3 Conversational Speeds (⚡ Fast, @Agent / /Skill, 🧠 Deep)",
+      "summary": "AssistantThreeSpeedRouterService (5-layer cache < 5 ms, invalidation on SETTINGS_CHANGED / OVERRIDE_UPDATED / GLOSSARY_PROMOTED, Speed 1 Nodes 1..4 < 80 ms + TTFT < 1.2 s, Speed 2/3)."
     },
     {
       "date": "2026-10-31",
       "phaseOrStory": "Story 10.1",
       "reportFile": "10-1-gouvernance-personnalisation-4-niveaux-mon-assistant-mode-a-m-tech-lead-report.md",
-      "domain": "Gouvernance & Personnalisation à 4 Niveaux de Mon Assistant (Bornes 🔒 AssistantHarness AD-15, Mode A Formulaire Rapide 3 Onglets, Mode B Studio Graphique & Exposition MCP assistant.ask)",
-      "summary": "AssistantFourLevelGovernanceService (Mode A 3 onglets USER / WORKSPACE / 5 Couches, Règle de l'Entonnoir ERR_FUNNEL_RULE_VIOLATION, Mode B Studio @xyflow/react avec rejet HTTP 422 ERR_IM…"
+      "domain": "4-Level Governance & Customization of My Assistant (🔒 AssistantHarness Bounds AD-15, Mode A 3-Tab Quick Form, Mode B Visual Studio & MCP Exposure assistant.ask)",
+      "summary": "AssistantFourLevelGovernanceService (Mode A 3 tabs USER / WORKSPACE / 5 Layers, Funnel Rule ERR_FUNNEL_RULE_VIOLATION, Mode B @xyflow/react Studio with HTTP 422 ERR_IMMUTABLE_HARNESS)."
     },
     {
       "date": "2026-10-30",
       "phaseOrStory": "Story 8.6",
       "reportFile": "8-6-parcours-initialisation-wizards-durables-tech-lead-report.md",
-      "domain": "Parcours d'Initialisation en Wizards Durables DBOS (/wizards, wizard_sessions) & Seeding Idempotent des 4 Workflows orcia://system/wizards/*",
-      "summary": "Table wizard_sessions (0022), 4 UpsertSpec dans seeder.py (platform-bootstrap, workspace-onboarding, connector-setup, pack-builder), DurableWizardService (reprise idempotente, step…"
+      "domain": "DBOS Durable Initialization Wizards (/wizards, wizard_sessions) & Idempotent Seeding of the 4 orcia://system/wizards/* Workflows",
+      "summary": "Table wizard_sessions (0022), 4 UpsertSpec entries in seeder.py (platform-bootstrap, workspace-onboarding, connector-setup, pack-builder), DurableWizardService (idempotent resume)."
     },
     {
       "date": "2026-10-30",
       "phaseOrStory": "Story 8.5",
       "reportFile": "8-5-studio-workflows-et-registre-des-packs-tech-lead-report.md",
-      "domain": "Studio Visuel de Workflows (WorkflowTopGovernanceBar, LayersInspectorPopover, Contrats JSON Schema, Pré-prompts {{var}}, Simulateur Dry-Run) & Registre des Packs SemVer",
-      "summary": "StudioAndPacksService (protection immuable HUMAN_ANCHOR Violet signature, validation des contrats E/S et variables de pré-prompt, simulateur run_node_dry_run preview_markdown_output, export/import d…"
+      "domain": "Visual Workflows Studio (WorkflowTopGovernanceBar, LayersInspectorPopover, JSON Schema Contracts, {{var}} Pre-Prompts, Dry-Run Simulator) & SemVer Packs Registry",
+      "summary": "StudioAndPacksService (immutable HUMAN_ANCHOR Violet signature protection, I/O contract & pre-prompt variable validation, run_node_dry_run preview_markdown_output simulator, pack export/import)."
     },
     {
       "date": "2026-10-30",
       "phaseOrStory": "Story 8.4",
       "reportFile": "8-4-hub-connecteurs-et-gestion-des-secrets-tech-lead-report.md",
-      "domain": "Hub de Connecteurs (/settings/connectors) / SecretField Write-Only (••••••••) / Sonde de Connectivité (< 5 s) / Pipeline d'Ingestion RAG (SeaweedFS -> Docling -> pgvector)",
-      "summary": "ConnectorHubAndIngestionService (écriture write-only en coffre vault://orcia/datasources/..., sonde de connectivité ERR_CONNECTOR_AUTH_FAILED / ERR_CONNECTOR_UNREACHABLE, déduplication SHA-2…"
+      "domain": "Connectors Hub (/settings/connectors) / Write-Only SecretField (••••••••) / Connectivity Probe (< 5 s) / RAG Ingestion Pipeline (SeaweedFS -> Docling -> pgvector)",
+      "summary": "ConnectorHubAndIngestionService (write-only vault storage vault://orcia/datasources/..., connectivity probe ERR_CONNECTOR_AUTH_FAILED / ERR_CONNECTOR_UNREACHABLE, SHA-256 deduplication)."
     },
     {
       "date": "2026-10-30",
       "phaseOrStory": "Story 8.3",
       "reportFile": "8-3-coquille-settings-tanstack-router-permission-guards-tech-lead-report.md",
-      "domain": "Hub de Paramétrage Post-Jour 0 (/settings, 7 domaines) / Concurrence Optimiste ETag (If-Match -> 412 ERR_SETTINGS_CONFLICT) / Révocation Immédiate des Sessions (DEC-SEC-01)",
-      "summary": "Table platform_settings (0022), PlatformSettingsService (héritage 4 niveaux GLOBAL -> BU -> TEAM -> WORKSPACE, contrôle optimiste ETag 412, masquage des clés secrètes et révocation revok…"
+      "domain": "Post-Day-0 Settings Hub (/settings, 7 Domains) / Optimistic ETag Concurrency (If-Match -> 412 ERR_SETTINGS_CONFLICT) / Immediate Session Revocation (DEC-SEC-01)",
+      "summary": "Table platform_settings (0022), PlatformSettingsService (4-level inheritance GLOBAL -> BU -> TEAM -> WORKSPACE, optimistic ETag 412, secret masking & immediate revoked_before handling)."
     },
     {
       "date": "2026-10-30",
       "phaseOrStory": "Story 8.2",
       "reportFile": "8-2-abstraction-llm-tiers-routage-auto-tech-lead-report.md",
-      "domain": "Abstraction Cognitive LLM (simple / medium / complex / auto) & Effort (low / medium / high) / AutoTierClassifier (< 5 ms, 0 $) / Fallback Intra-Tier & Orthogonalité Générateur/Juge (AD-10)",
-      "summary": "Tables workspace_llm_tier_mappings & inference_attempts (0022), CognitiveRouterService (classification auto déterministe < 5 ms, bascule intra-tier PRIMARY -> SECONDARY sans regrader ve…"
+      "domain": "LLM Cognitive Abstraction (simple / medium / complex / auto) & Effort (low / medium / high) / AutoTierClassifier (< 5 ms, $0) / Intra-Tier Fallback & Generator/Judge Orthogonality (AD-10)",
+      "summary": "Tables workspace_llm_tier_mappings & inference_attempts (0022), CognitiveRouterService (deterministic auto routing < 5 ms, intra-tier PRIMARY -> SECONDARY failover without downgrade)."
     },
     {
       "date": "2026-10-30",
       "phaseOrStory": "Story 8.1",
       "reportFile": "8-1-modele-habilitations-rbac-abac-actions-hierarchie-tech-lead-report.md",
-      "domain": "Modèle d'Habilitations Hybride RBAC/ABAC à 6 Verbes (view, create, modify, delete, execute, admin, AD-21) / DENY > INHERITANCE_BLOCK > ALLOW (ACTION_ITEM-8.1..8.3) / Délégation Sous-Ensemble / PermissionGuard",
-      "summary": "Migration Alembic 0022 (role_permission_grants), HierarchicalRbacService (résolution < 5 ms, priorité DENY, rupture INHERITANCE_BLOCK, conditions ABAC allowed_environments & max_tokens…"
+      "domain": "Hybrid RBAC/ABAC Permission Model with 6 Verbs (view, create, modify, delete, execute, admin, AD-21) / DENY > INHERITANCE_BLOCK > ALLOW (ACTION_ITEM-8.1..8.3) / Subset Delegation / PermissionGuard",
+      "summary": "Alembic migration 0022 (role_permission_grants), HierarchicalRbacService (< 5 ms resolution, DENY priority, INHERITANCE_BLOCK break, ABAC conditions allowed_environments & max_tokens)."
     },
     {
       "date": "2026-10-30",
       "phaseOrStory": "Story 5.4",
       "reportFile": "5-4-coquille-globale-direction-c-enrichie-mire-login-bi-mode-mode-tech-lead-report.md",
-      "domain": "Mire /login Bi-Mode (OIDC PKCE + Argon2id/TOTP) / CollapsibleAppRail (240px <-> 72px, [) / TopHeaderBar (Santé DBOS/PG18 & Outbox) / Accueil Anti-Empty-State (SprintContextWidget + ScopedPromptBox)",
-      "summary": "Composants @orcia/ui BiModeLoginView, CollapsibleAppRail, TopHeaderBar, SprintContextWidget et ScopedPromptBox, route /login avec redirection beforeLoad, raccourci [ + badge orcia-…"
+      "domain": "Bi-Mode /login Screen (OIDC PKCE + Argon2id/TOTP) / CollapsibleAppRail (240px <-> 72px, [) / TopHeaderBar (DBOS/PG18 & Outbox Health) / Anti-Empty-State Home (SprintContextWidget + ScopedPromptBox)",
+      "summary": "@orcia/ui components BiModeLoginView, CollapsibleAppRail, TopHeaderBar, SprintContextWidget & ScopedPromptBox, /login route with beforeLoad redirect, [ shortcut + orcia-* badges."
     },
     {
       "date": "2026-10-30",
       "phaseOrStory": "Story 5.3",
       "reportFile": "5-3-expérience-responsive-à-3-breakpoints-interface-mobile-compa-tech-lead-report.md",
-      "domain": "Responsive 3 Breakpoints (Desktop >= 1280px, Laptop 768-1279px, Mobile < 768px, UX-DR16) / Mobile Companion 3 Onglets (FR-23, NFR-ACC-2) / Accessibilité WCAG 2.2 AA (NFR-ACC-1)",
-      "summary": "Composant @orcia/ui MobileCompanionView (barre basse 3 onglets 🔔 Inbox, 💬 Arbitrage/Chat, 📄 Briefing, blocage explicite de l'édition YAML / co-édition lourde / Admin sur mobile), adaptation…"
+      "domain": "3-Breakpoint Responsive Experience (Desktop >= 1280px, Laptop 768-1279px, Mobile < 768px, UX-DR16) / 3-Tab Mobile Companion (FR-23, NFR-ACC-2) / WCAG 2.2 AA Accessibility (NFR-ACC-1)",
+      "summary": "@orcia/ui component MobileCompanionView (3-tab bottom bar 🔔 Inbox, 💬 Arbitration/Chat, 📄 Briefing, explicitly blocking YAML editing / heavy co-editing / Admin on mobile), responsive UI."
     },
     {
       "date": "2026-10-30",
       "phaseOrStory": "Story 5.2",
       "reportFile": "5-2-supervision-multi-runs-dynamique-1-s-sélecteur-de-périmètre-tech-lead-report.md",
-      "domain": "Supervision Multi-Runs < 1 s (FR-22) / Sélecteur ⌘W (UX-DR1) / Control Center Unifié (/workspaces, 4 onglets fractals) / ProductLifecycleCard & GuidanceDrawer / RunAccessGuard",
-      "summary": "ControlCenterAndRunSupervisionService (bascule < 1 s sans rechargement, séparation CONTRIBUTOR_ACTION_REQUIRED vs READ_ONLY_OBSERVER, rejet HTTP 403 ERR_OBSERVER_MODE_READ_ONLY et HTTP 409…"
+      "domain": "Dynamic Multi-Run Supervision < 1 s (FR-22) / ⌘W Scope Switcher (UX-DR1) / Unified Control Center (/workspaces, 4 Fractal Tabs) / ProductLifecycleCard & GuidanceDrawer / RunAccessGuard",
+      "summary": "ControlCenterAndRunSupervisionService (< 1 s reload-free switch, CONTRIBUTOR_ACTION_REQUIRED vs READ_ONLY_OBSERVER split, HTTP 403 ERR_OBSERVER_MODE_READ_ONLY & HTTP 409 rejection)."
     },
     {
       "date": "2026-10-30",
       "phaseOrStory": "Story 5.1",
       "reportFile": "5-1-centre-de-notifications-unifié-individuel-équipe-prise-en-ch-tech-lead-report.md",
-      "domain": "Centre de Notifications Unifié (FR-20) / Prise en Charge Atomique (FR-21, UX-DR9, AD-12) / ResourceLeasePort & Jetons de Fencing (DEC-CONC-01, AD-4)",
-      "summary": "Migration Alembic 0021 (task_notifications, resource_leases), abonné Outbox notifications, verrou atomique lock:step:{step_execution_id} (NX EX 900) + SSE < 500 ms (/api/v1/events/stre…"
+      "domain": "Unified Notification Center (FR-20) / Atomic Claiming (FR-21, UX-DR9, AD-12) / ResourceLeasePort & Fencing Tokens (DEC-CONC-01, AD-4)",
+      "summary": "Alembic 0021 (task_notifications, resource_leases), Outbox notifications subscriber, atomic lock lock:step:{step_execution_id} (NX EX 900) & SSE < 500 ms (/api/v1/events/stream)."
     },
     {
       "date": "2026-10-30",
       "phaseOrStory": "Story 4.4",
       "reportFile": "4-4-actions-transitions-de-workflows-jira-multi-projets-staged-a-tech-lead-report.md",
-      "domain": "Actions & Transitions Jira Multi-Projets Staged aux Gates (AD-5, FR-24) / Webhook jira:issue_updated < 500 ms (FR-16) / Serveur MCP /api/v1/mcp (AR-7) / DEC-ACC-01 (AccessRequestChannelPort)",
-      "summary": "Migrations Alembic 0019 (Expand + Backfill request_url) & 0020 (Contract jira_request_url), AccessRequestChannelPort + JiraAccessRequestChannelAdapter, MultiProjectJiraStagedActionServic…"
+      "domain": "Gate-Staged Multi-Project Jira Actions & Transitions (AD-5, FR-24) / jira:issue_updated Webhook < 500 ms (FR-16) / MCP Server /api/v1/mcp (AR-7) / DEC-ACC-01 (AccessRequestChannelPort)",
+      "summary": "Alembic migrations 0019 (Expand + Backfill request_url) & 0020 (Contract jira_request_url), AccessRequestChannelPort + JiraAccessRequestChannelAdapter, multi-project staged Jira actions."
     },
     {
       "date": "2026-10-30",
       "phaseOrStory": "Story 4.3",
       "reportFile": "4-3-gates-humaines-adaptatives-briefing-de-revue-4-blocs-review-tech-lead-report.md",
-      "domain": "Gates Humaines Adaptatives (FR-19, AD-11) / Briefing 4 Blocs (UX-DR4) / Validation par Découpage (UX-DR5, FR-6) / Garde-fou < 15 s (UX-DR10)",
-      "summary": "Migration Alembic 0018 (chunk_approvals), AdaptiveHumanGateService (3 politiques mandatory_full, risk_or_exception_based, sampling 20 %, actions APPROVE/CO_EDIT/CHALLENGE, blocage…"
+      "domain": "Adaptive Human Gates (FR-19, AD-11) / 4-Block Review Briefing (UX-DR4) / Chunked Approval (UX-DR5, FR-6) / < 15 s Guardrail (UX-DR10)",
+      "summary": "Alembic migration 0018 (chunk_approvals), AdaptiveHumanGateService (3 policies mandatory_full, risk_or_exception_based, sampling 20%, actions APPROVE/CO_EDIT/CHALLENGE, < 15 s)."
     },
     {
       "date": "2026-10-30",
       "phaseOrStory": "Story 4.2",
       "reportFile": "4-2-gates-agentiques-avec-orthogonalité-des-modèles-pseudonymisa-tech-lead-report.md",
-      "domain": "Gates Agentiques 5 Lentilles (FR-18, AD-10) / PiiReversibleScrubber (NFR-SEC-2) / SecretRef & Enveloppe DEK/KEK (DEC-SEC-01, SEC-03)",
-      "summary": "AgenticGateService (orthogonalité des familles LLM, routage souverain local SENSITIVE/RESTRICTED, purge CoT, DAG parallèle 4 lentilles + Lentille 5 synthèse briefing_4blocks_jsonb), PiiRever…"
+      "domain": "5-Lens Agentic Gates (FR-18, AD-10) / PiiReversibleScrubber (NFR-SEC-2) / SecretRef & DEK/KEK Envelope (DEC-SEC-01, SEC-03)",
+      "summary": "AgenticGateService (LLM family orthogonality, sovereign local routing SENSITIVE/RESTRICTED, CoT purge, parallel 4-lens DAG + Lens 5 synthesis briefing_4blocks_jsonb), PiiReversibleScrubber."
     },
     {
       "date": "2026-10-30",
       "phaseOrStory": "Story 4.1a",
       "reportFile": "4-1a-phase-e-sandbox-bimodale-palier-2-hors-processus-conteneur-i-tech-lead-report.md",
-      "domain": "Sandbox Bimodale Palier 2 (gVisor/Rootless < 60 s / 1 024 MB / --network=none, ARCH-P5) / Boucle TDD Red -> Green (UJ-12) / 5 Rôles Opérationnels & Isolation Docling (M9)",
-      "summary": "infra/sandbox/tier2_runner.py + ContainerSandboxRunner + BimodalSandboxAdapter, vérification TDD Red -> Green sur snapshot CAS lecture seule (pytest, ruff, mypy, tsc, vitest), extra…"
+      "domain": "Bimodal Tier-2 Sandbox (gVisor/Rootless < 60 s / 1,024 MB / --network=none, ARCH-P5) / Red -> Green TDD Loop (UJ-12) / 5 Operational Roles & Docling Isolation (M9)",
+      "summary": "infra/sandbox/tier2_runner.py + ContainerSandboxRunner + BimodalSandboxAdapter, Red -> Green TDD verification on read-only CAS snapshot (pytest, ruff, mypy, tsc, vitest)."
     },
     {
       "date": "2026-10-30",
       "phaseOrStory": "Story 4.1",
       "reportFile": "4-1-sandbox-déterministe-isolée-hors-processus-palier-1-wasmtime-tech-lead-report.md",
-      "domain": "Sandbox Hors Processus Palier 1 (AD-9, NFR-SEC-1) / Détection de *Pattern Drift* (FR-17) / Workflows init-existing-project & init-skill (FR-28, AD-16)",
-      "summary": "Migration Alembic 0017 (gate_evaluations), infra/sandbox/tier1_runner.py + SubprocessTier1SandboxAdapter (< 5 000 ms, 256 MB RAM, zéro réseau, /tmp 64 MB), DeterministicGateService…"
+      "domain": "Out-of-Process Tier-1 Sandbox (AD-9, NFR-SEC-1) / *Pattern Drift* Detection (FR-17) / init-existing-project & init-skill Workflows (FR-28, AD-16)",
+      "summary": "Alembic migration 0017 (gate_evaluations), infra/sandbox/tier1_runner.py + SubprocessTier1SandboxAdapter (< 5,000 ms, 256 MB RAM, zero network, /tmp 64 MB), DeterministicGateService."
     },
     {
       "date": "2026-10-28",
       "phaseOrStory": "Story 3.5",
       "reportFile": "3-5-challenge-amont-inter-steps-avec-simulation-d-impact-what-if-tech-lead-report.md",
-      "domain": "Challenge Amont *What-If* (FR-7, AD-7, UX-DR7) / Replay Ciblé Step $N$ & Intra-Sous-Workflow (FR-16, FR-30, AD-2, AD-18) / UpstreamChallengeRewindModal (@orcia/ui)",
-      "summary": "Migration Alembic 0016 (upstream_challenges), UpstreamChallengeAndReplayService (aperçu d'impact DAG input_uris + ontologie, traduction sémantique profil amont, Replay Step $N$ et intra-sous-…"
+      "domain": "Upstream *What-If* Challenge (FR-7, AD-7, UX-DR7) / Targeted Step $N$ & Intra-Sub-Workflow Replay (FR-16, FR-30, AD-2, AD-18) / UpstreamChallengeRewindModal (@orcia/ui)",
+      "summary": "Alembic migration 0016 (upstream_challenges), UpstreamChallengeAndReplayService (DAG input_uris + ontology impact preview, upstream profile translation, Step $N$ & sub-workflow replay)."
     },
     {
       "date": "2026-10-28",
       "phaseOrStory": "Story 3.4",
       "reportFile": "3-4-ancrages-humains-obligatoires-human-led-anchor-card-arbitrag-tech-lead-report.md",
-      "domain": "Ancrages Humains Obligatoires (FR-4, UX-DR3) / Arbitrage Humain Systématique (FR-5, FR-29, UX-DR6) / Politiques tie_break_policy (AD-3, AD-18)",
-      "summary": "Migration Alembic 0015 (human_anchor_signatures, human_arbitration_requests), verrouillage >= 30 car. signé SHA-256 et rejet HTTP 422 ERR_HUMAN_ANCHOR_REQUIRED pour toute identité agentiq…"
+      "domain": "Mandatory Human Anchors (FR-4, UX-DR3) / Systematic Human Arbitration (FR-5, FR-29, UX-DR6) / tie_break_policy Policies (AD-3, AD-18)",
+      "summary": "Alembic migration 0015 (human_anchor_signatures, human_arbitration_requests), >= 30-char SHA-256 signed lock, and HTTP 422 ERR_HUMAN_ANCHOR_REQUIRED rejection for agent identities."
     },
     {
       "date": "2026-10-28",
       "phaseOrStory": "Story 3.3",
       "reportFile": "3-3-agent-assistant-dag-5-nœuds-type-n8n-assistantharness-5-couc-tech-lead-report.md",
-      "domain": "Agent Assistant DAG 5 Nœuds (AD-15) / AssistantHarness 5 Couches / ContextSourcePort & VectorStorePort (DEC-CTX-01) / Compositeur @xyflow/react & YAML (FR-11, UJ-10)",
-      "summary": "Implémentation de orcia://system/workflows/assistant-agent (5 nœuds, SSE < 1.5 s), AssistantHarness à 5 couches (refus constitutionnel FR-4 + adaptation aux 4 Profils Humains), ports Context…"
+      "domain": "5-Node DAG Assistant Agent (AD-15) / 5-Layer AssistantHarness / ContextSourcePort & VectorStorePort (DEC-CTX-01) / @xyflow/react & YAML Composer (FR-11, UJ-10)",
+      "summary": "Implemented orcia://system/workflows/assistant-agent (5 nodes, SSE < 1.5 s), 5-layer AssistantHarness (constitutional refusal FR-4 + 4 Human Profiles adaptation), and context ports."
     },
     {
       "date": "2026-10-28",
       "phaseOrStory": "Story 3.2f",
       "reportFile": "3-2f-exécution-réelle-des-étapes-orcia-step_executors-taxonomie-d-tech-lead-report.md",
-      "domain": "Exécution Réelle des Étapes (orcia.step_executors) / ConnectorInvoker & Disjoncteur / Validation Verticale Finance (DEC-P0-EXEC, PROC-01)",
-      "summary": "Registre dynamique des 6 StepExecutorPort (AGENT, SKILL, SUB_WORKFLOW, HUMAN_TASK, HTTP_ACTION, POST_ACTION_VERIFICATION), suppression des chaînes simulées (0 occurrence de simulated…"
+      "domain": "Real Step Execution (orcia.step_executors) / ConnectorInvoker & Circuit Breaker / Finance Vertical Validation (DEC-P0-EXEC, PROC-01)",
+      "summary": "Dynamic registry of 6 StepExecutorPort (AGENT, SKILL, SUB_WORKFLOW, HUMAN_TASK, HTTP_ACTION, POST_ACTION_VERIFICATION), removed simulated strings (0 occurrences of simulated)."
     },
     {
       "date": "2026-10-28",
       "phaseOrStory": "Story 3.2e",
       "reportFile": "3-2e-séparation-core-et-pack-sdlc-orcia-pack-sdlc-interface-de-co-tech-lead-report.md",
-      "domain": "Séparation Core / Pack SDLC (AD-20, packages/orcia-pack-sdlc) / ConnectorPort (orcia.connectors) / Table connector_schemes (0013–0014) / Hygiène Seeds (DEC-SEED-01)",
-      "summary": "Création du 5e package uv packages/orcia-pack-sdlc (4 contrats lint-imports KEPT), 0 ligne de vocabulaire SDLC dans orcia-kernel & orcia-core/orchestration, contrat universel Connector…"
+      "domain": "Core / SDLC Pack Separation (AD-20, packages/orcia-pack-sdlc) / ConnectorPort (orcia.connectors) / connector_schemes Table (0013–0014) / Seed Hygiene (DEC-SEED-01)",
+      "summary": "Created 5th uv package packages/orcia-pack-sdlc (4 lint-imports contracts KEPT), 0 lines of SDLC vocabulary in orcia-kernel & orcia-core/orchestration, universal ConnectorPort."
     },
     {
       "date": "2026-10-28",
       "phaseOrStory": "Story 3.2d",
       "reportFile": "3-2d-phase-d-migration-frontend-spa-pure-vite-6-tanstack-router-v-tech-lead-report.md",
-      "domain": "SPA Pure Vite 6 + TanStack Router v1 (ARCH-P8, OQ-02) / TanStack Query v5 / @xyflow/react v12 / openapi-fetch / Découpage features/<domaine>/ (M11, C7)",
-      "summary": "Migration de apps/web vers Vite 6 + TanStack Router v1 (createRootRouteWithContext<{ queryClient }>, validateSearch typé, loader déclaratif), découpage en 8 modules src/features/<domaine>/…"
+      "domain": "Pure SPA Vite 6 + TanStack Router v1 (ARCH-P8, OQ-02) / TanStack Query v5 / @xyflow/react v12 / openapi-fetch / features/<domain>/ Split (M11, C7)",
+      "summary": "Migrated apps/web to Vite 6 + TanStack Router v1 (createRootRouteWithContext<{ queryClient }>, typed validateSearch, declarative loader), split into 8 src/features/<domain>/ modules."
     },
     {
       "date": "2026-10-28",
       "phaseOrStory": "Story 3.2c",
       "reportFile": "3-2c-phase-c-bus-d-événements-de-domaine-table-outbox-transaction-tech-lead-report.md",
-      "domain": "Table Outbox Transactionnelle domain_events_outbox (ARCH-M6, Q2: 2A) / OutboxRelayPort (C3) / Plugins entry_points (M7, Q3: 3A)",
-      "summary": "Migration Alembic 0012 (domain_events_outbox + index partiel PENDING), SqlDomainEventsOutboxRepository (SELECT ... FOR UPDATE SKIP LOCKED), OutboxEventBus + DramatiqOutboxRelay / DbosO…"
+      "domain": "Transactional Outbox Table domain_events_outbox (ARCH-M6, Q2: 2A) / OutboxRelayPort (C3) / entry_points Plugins (M7, Q3: 3A)",
+      "summary": "Alembic migration 0012 (domain_events_outbox + PENDING partial index), SqlDomainEventsOutboxRepository (SELECT ... FOR UPDATE SKIP LOCKED), OutboxEventBus + DramatiqOutboxRelay."
     },
     {
       "date": "2026-10-28",
       "phaseOrStory": "Story 3.2b",
       "reportFile": "3-2b-phase-b-persistance-réelle-sqlalchemy-2-1-asyncio-asyncpg-in-tech-lead-report.md",
-      "domain": "Persistance SQLAlchemy 2.1 Asyncio (ARCH-P1) / Moteur DBOS Transact (ARCH-P2, C4) / SeaweedFS (ARCH-P6) / RAG RRF SQL (ARCH-P7) / OpenTelemetry (ARCH-P9)",
-      "summary": "Intégration de SqlOrchestrationRepository + DbosDurableWorkflowEngine sur PostgreSQL 18 (pause/reprise après redémarrage, *rewind/fork* append-only), SqlHybridRagRepository (halfvec(1024) + …"
+      "domain": "SQLAlchemy 2.1 Asyncio Persistence (ARCH-P1) / DBOS Transact Engine (ARCH-P2, C4) / SeaweedFS (ARCH-P6) / SQL RRF RAG (ARCH-P7) / OpenTelemetry (ARCH-P9)",
+      "summary": "Integrated SqlOrchestrationRepository + DbosDurableWorkflowEngine on PostgreSQL 18 (pause/resume after restart, append-only *rewind/fork*), and SqlHybridRagRepository (halfvec(1024))."
     },
     {
       "date": "2026-10-27",
       "phaseOrStory": "Story 3.2s",
       "reportFile": "3-2s-spike-dbos-transact-sur-postgresql-18-timebox-2-3-jours-vali-tech-lead-report.md",
-      "domain": "Spike DBOS Transact sur PostgreSQL 18 (ARCH-P2-SPIKE) / DbosSqlAlchemyUnitOfWork (ARCH-P1)",
-      "summary": "Verdict 🟢 GO FORMEL (8/8 critères) sur conteneurs réels pgvector/pgvector:pg18 + redis:7.4.2-alpine (13.33 s < 30 s) : pause/reprise après crash (DBOS.recv_async/send_async), *fork* c…"
+      "domain": "DBOS Transact Spike on PostgreSQL 18 (ARCH-P2-SPIKE) / DbosSqlAlchemyUnitOfWork (ARCH-P1)",
+      "summary": "🟢 FORMAL GO verdict (8/8 criteria) on real pgvector/pgvector:pg18 + redis:7.4.2-alpine containers (13.33 s < 30 s): crash pause/resume (DBOS.recv_async/send_async), and *fork*."
     },
     {
       "date": "2026-10-27",
       "phaseOrStory": "Story 3.2a",
       "reportFile": "3-2a-phase-a-socle-du-monolithe-modulaire-packages-orcia-kernel-w-tech-lead-report.md",
-      "domain": "Monolithe Modulaire (AD-19) / packages/orcia-kernel / Workspace uv 4 packages / import-linter / Composition Root",
-      "summary": "Création de packages/orcia-kernel (ids, enums, errors, events, ports), rupture des 3 cycles inter-domaines (3 -> 0), transfert des 10 fichiers schemas/ vers apps/api, éclatement de…"
+      "domain": "Modular Monolith (AD-19) / packages/orcia-kernel / 4-Package uv Workspace / import-linter / Composition Root",
+      "summary": "Created packages/orcia-kernel (ids, enums, errors, events, ports), broke all 3 cross-domain cycles (3 -> 0), moved 10 schemas/ files to apps/api, and split service modules."
     },
     {
       "date": "2026-10-27",
       "phaseOrStory": "Story 3.2",
       "reportFile": "3-2-moteur-d-orchestration-durable-checkpoints-immuables-du-blac-tech-lead-report.md",
-      "domain": "Orchestration Durable / Checkpoints Immuables blackboard_snapshots (parent_snapshot_id) / step_executions (draft_artifact_jsonb, step_memlog_jsonb)",
-      "summary": "Migration Alembic 0011 (step_executions, blackboard_snapshots avec trigger BEFORE UPDATE OR DELETE RAISE EXCEPTION), DurableOrchestrationEngine (PAUSE / RESUME / FORK par parent_snap…"
+      "domain": "Durable Orchestration / Immutable Blackboard Checkpoints blackboard_snapshots (parent_snapshot_id) / step_executions (draft_artifact_jsonb, step_memlog_jsonb)",
+      "summary": "Alembic migration 0011 (step_executions, blackboard_snapshots with BEFORE UPDATE OR DELETE RAISE EXCEPTION trigger), DurableOrchestrationEngine (PAUSE / RESUME / FORK by parent)."
     },
     {
       "date": "2026-10-27",
       "phaseOrStory": "Story 3.1",
       "reportFile": "3-1-workflow-as-code-yaml-json-gabarits-d-artefact-multi-audienc-tech-lead-report.md",
-      "domain": "Workflow-as-Code YAML/JSON / Gabarits Multi-Audiences (artifact_templates) / Déclencheurs (workflow_triggers) / run-lock.json (SHA-256)",
-      "summary": "Migration Alembic 0010 (workflow_runs, workflow_triggers), WorkflowYamlValidator (rejet cycles DAG ERR_WORKFLOW_CYCLE_DETECTED, sub-workflow depth > 3, ERR_WORKFLOW_ANCHOR_MISSING), Mu…"
+      "domain": "Workflow-as-Code YAML/JSON / Multi-Audience Artifact Templates (artifact_templates) / Triggers (workflow_triggers) / run-lock.json (SHA-256)",
+      "summary": "Alembic migration 0010 (workflow_runs, workflow_triggers), WorkflowYamlValidator (DAG cycle rejection ERR_WORKFLOW_CYCLE_DETECTED, sub-workflow depth > 3, ERR_WORKFLOW_ANCHOR_MISSING)."
     },
     {
       "date": "2026-10-25",
       "phaseOrStory": "Story 2.4",
       "reportFile": "2-4-graphe-tripartite-multi-sources-confluence-1-n-jira-1-n-git-tech-lead-report.md",
-      "domain": "Graphe Tripartite Multi-Sources (Confluence <-> Jira <-> Git) / Brique data-freshness [STALE_WARNING] / Audit [DOC_OBSOLETE_SUSPECTED]",
-      "summary": "Migration Alembic 0009 (tripartite_trace_edges, kb_stale_alerts), extraction regex Jira ([A-Z][A-Z0-9]+-[0-9]+), TripartiteGraphAndFreshnessService et script 05_backfill_ontology_and_rag_g…"
+      "domain": "Multi-Source Tripartite Graph (Confluence <-> Jira <-> Git) / data-freshness Module [STALE_WARNING] / Audit [DOC_OBSOLETE_SUSPECTED]",
+      "summary": "Alembic migration 0009 (tripartite_trace_edges, kb_stale_alerts), Jira regex extraction ([A-Z][A-Z0-9]+-[0-9]+), TripartiteGraphAndFreshnessService & 05_backfill_ontology_and_rag_graph.py."
     },
     {
       "date": "2026-10-25",
       "phaseOrStory": "Story 2.3",
       "reportFile": "2-3-indexation-différenciée-incrémentale-multi-sources-n-conflue-tech-lead-report.md",
-      "domain": "Indexation Différenciée 3 Régimes (DOC_PARENT_CHILD, CODE_AST_GRAPH, DB_DDL_ONLY) / RAG Hybride halfvec(1024) + BM25 RRF (< 50 ms)",
-      "summary": "Migration Alembic 0008 (kb_documents, kb_chunks HNSW halfvec(1024) + GIN tsvector, code_graph_edges), rejet HTTP 422 ERR_DDL_ONLY_TRANSACTIONAL_DATA_FORBIDDEN, filtrage *Passthrough* et…"
+      "domain": "Differentiated 3-Regime Indexing (DOC_PARENT_CHILD, CODE_AST_GRAPH, DB_DDL_ONLY) / Hybrid RAG halfvec(1024) + BM25 RRF (< 50 ms)",
+      "summary": "Migration 0008 (kb_documents, kb_chunks HNSW halfvec(1024) + GIN tsvector, code_graph_edges), HTTP 422 ERR_DDL_ONLY_TRANSACTIONAL_DATA_FORBIDDEN rejection & *Passthrough* filter."
     },
     {
       "date": "2026-10-25",
       "phaseOrStory": "Story 2.2",
       "reportFile": "2-2-extraction-ontologique-temps-réel-isolée-par-branche-l4-simu-tech-lead-report.md",
-      "domain": "Extraction Ontologique L4 Isolée par Branche (ACTIVE vs SUPERSEDED) / Simulateur d'Impact *What-If* / Promotion Gouvernée",
-      "summary": "Migration Alembic 0007 (ontology_promotion_proposals), ImpactSimulatorService (parcours BFS sur relations, templates, workflows et runs actifs), invalidation de branche après *Replay* et Ontol…"
+      "domain": "Branch-Isolated L4 Real-Time Ontology Extraction (ACTIVE vs SUPERSEDED) / *What-If* Impact Simulator / Governed Promotion",
+      "summary": "Alembic migration 0007 (ontology_promotion_proposals), ImpactSimulatorService (BFS traversal over relations, templates, workflows & active runs), branch invalidation after *Replay* & promotion."
     },
     {
       "date": "2026-10-25",
       "phaseOrStory": "Story 2.1",
       "reportFile": "2-1-modélisation-relationnelle-graphe-de-l-ontologie-à-4-niveaux-tech-lead-report.md",
-      "domain": "Ontologie Relationnelle-Graphe à 4 Niveaux / Héritage CTE (< 15 ms) / Axiomes immutable: true & Triple Exécution Active",
-      "summary": "Migration Alembic 0006 (ontology_concepts, ontology_relations, ontology_axioms), OntologyHierarchyResolver (3_TEAM Sous-Équipe -> Équipe Parente), ProfileSemanticTranslator (6 profi…"
+      "domain": "4-Level Relational-Graph Ontology / CTE Inheritance (< 15 ms) / immutable: true Axioms & Active Triple Execution",
+      "summary": "Alembic migration 0006 (ontology_concepts, ontology_relations, ontology_axioms), OntologyHierarchyResolver (3_TEAM Sub-Team -> Parent Team), ProfileSemanticTranslator (6 profiles)."
     },
     {
       "date": "2026-10-25",
       "phaseOrStory": "Story 1.5",
       "reportFile": "1-5-workflows-système-d-amorçage-gouverné-jour-0-onboarding-auto-tech-lead-report.md",
-      "domain": "Workflows Système orcia://system/bootstrap/* / ModelRouterService ($\\ge 2$ familles LLM AD-10) / Onboarding TEAM_LEAD Multi-Workspaces & Human-Led Anchor Card (UX-DR3)",
-      "summary": "Migration Alembic 0005 (llm_model_endpoints, system_bootstrap_runs, user_onboarding_states), Gates Déterministes init-organization, init-workspace, init-datasource (Ancre Humaine teinte-6D28…"
+      "domain": "System Workflows orcia://system/bootstrap/* / ModelRouterService ($\\ge 2$ LLM families AD-10) / Multi-Workspace TEAM_LEAD Onboarding & Human-Led Anchor Card (UX-DR3)",
+      "summary": "Migration 0005 (llm_model_endpoints, system_bootstrap_runs, user_onboarding_states), deterministic gates init-organization, init-workspace, init-datasource (Human Anchor Violet signature)."
     },
     {
       "date": "2026-10-25",
       "phaseOrStory": "Story 1.4",
       "reportFile": "1-4-exécution-passthrough-service-principal-permission-broker-ia-tech-lead-report.md",
-      "domain": "Exécution Passthrough vs Service Principal / PermissionBrokerService & KB YAML/Markdown / Carte Ambre UX-DR11 & Jira",
-      "summary": "Migration Alembic 0004 (permission_broker_policies, permission_broker_tickets), garde-fou anti-*Confused Deputy*, interception 401/403 avec permission_broker_hint RFC 9457, lien Jira pré-re…"
+      "domain": "Passthrough vs Service Principal Execution / PermissionBrokerService & YAML/Markdown KB / Amber Card UX-DR11 & Jira",
+      "summary": "Migration 0004 (permission_broker_policies, permission_broker_tickets), anti-*Confused Deputy* safeguard, 401/403 interception with RFC 9457 permission_broker_hint, Jira prefill link."
     },
     {
       "date": "2026-10-25",
       "phaseOrStory": "Story 1.3",
       "reportFile": "1-3-catalogue-fédéré-multi-sources-n-git-n-jira-n-confluence-db-tech-lead-report.md",
-      "domain": "Catalogue Fédéré Multi-Sources / Cache CAS SHA-256 (< 50ms) / Fusion 4 Niveaux & run-lock.json / Adaptateur BMAD & uri-badge",
-      "summary": "Migration Alembic 0003 (catalog_items, workflow_definitions, workspace_customization_overrides), FederatedUriResolver (cas/<sha256>), FourLayerOverrideMerger (Base -> Team -> Workspace…"
+      "domain": "Multi-Source Federated Catalog / SHA-256 CAS Cache (< 50ms) / 4-Layer Override Merge & run-lock.json / BMAD Adapter & uri-badge",
+      "summary": "Migration 0003 (catalog_items, workflow_definitions, workspace_customization_overrides), FederatedUriResolver (cas/<sha256>), FourLayerOverrideMerger (Base -> Team -> Workspace)."
     },
     {
       "date": "2026-10-25",
       "phaseOrStory": "Story 1.2",
       "reportFile": "1-2-authentification-hybride-bi-mode-oidc-locale-arbre-hiérarchi-tech-lead-report.md",
-      "domain": "Auth Bi-Mode (OIDC + Argon2id/TOTP) / Arbre OrgUnit & Workspaces Multi-Sources / 5 Permissions & AES-256-GCM",
-      "summary": "Migration Alembic 0002 (9 tables UUIDv7), authentification bi-mode JWT 15 min + Refresh Token Redis révocable, coffre *Passthrough* AES-256-GCM, évaluateur matriciel packages/orcia-core/perm…"
+      "domain": "Dual-Mode Auth (OIDC + Argon2id/TOTP) / OrgUnit & Multi-Source Workspaces Tree / 5 Permissions & AES-256-GCM",
+      "summary": "Alembic migration 0002 (9 UUIDv7 tables), dual-mode JWT 15 min auth + revocable Redis Refresh Token, AES-256-GCM *Passthrough* vault, matrix evaluator packages/orcia-core/permissions."
     },
     {
       "date": "2026-10-25",
       "phaseOrStory": "Story 1.1",
       "reportFile": "1-1-amorçage-du-monorepo-hybride-coquille-ui-direction-c-7-modul-tech-lead-report.md",
-      "domain": "Monorepo Hybride / @orcia/ui Direction C / i18n (fr/en) / Tests 5 Couches",
-      "summary": "Initialisation du monorepo hybride (pnpm + Turborepo / Python 3.12 .venv), librairie Design System isolée @orcia/ui (coquille 3 colonnes, 7 modules), fondation i18n bout-en-bout (fr défau…"
+      "domain": "Hybrid Monorepo / @orcia/ui Direction C / i18n (fr/en) / 5-Layer Testing",
+      "summary": "Hybrid monorepo initialization (pnpm + Turborepo / Python 3.12 .venv), isolated @orcia/ui Design System library (3-column shell, 7 modules), end-to-end i18n foundation (fr default)."
     }
   ]
 };
