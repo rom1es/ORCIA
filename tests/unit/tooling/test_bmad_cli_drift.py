@@ -32,6 +32,8 @@ VALID_AGENT_CHECK_SUBCOMMANDS = frozenset(
         "gate",
         "e2e-shards",
         "preflight",
+        "phase0",
+        "fmt-check",
         "run",
         "search",
         "stage-diff",
@@ -175,7 +177,28 @@ def validate_cli_invocations(invocations: list[CliInvocation]) -> list[str]:
                 "--operator-ack",
             ),
         ),
-        ("agent_check.py", "gate", ("--profile", "--story-id", "--base-rev", "--skip-docs-site")),
+        (
+            "agent_check.py",
+            "gate",
+            (
+                "--profile",
+                "--story-id",
+                "--base-rev",
+                "--skip-docs-site",
+                "--skip-coverage",
+                "--auto-format",
+            ),
+        ),
+        (
+            "agent_check.py",
+            "phase0",
+            ("--story", "--root", "--max-files", "--allow-oversize", "--reason", "--out"),
+        ),
+        (
+            "agent_check.py",
+            "fmt-check",
+            ("--root", "--max-lines", "--no-format", "--json"),
+        ),
         (
             "agent_check.py",
             "close-story",

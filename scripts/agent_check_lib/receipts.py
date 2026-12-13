@@ -7,9 +7,11 @@ import json
 import os
 import platform
 import subprocess
+from collections.abc import Callable
 from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
+from typing import Any
 
 from scripts.agent_check_lib.changes import (
     detect_changed_files,
@@ -17,6 +19,8 @@ from scripts.agent_check_lib.changes import (
     snapshot_dirty_hashes,
 )
 from scripts.agent_check_lib.env import ToolchainEnv
+
+IMPLEMENTATION_ARTIFACTS_PREFIX = "docs/implementation-artifacts/"
 
 SKIPPABLE_STAGES: frozenset[str] = frozenset(
     {"static", "full", "full-unit", "full-pg18", "full-vitest", "full-diff-cover"}
@@ -41,7 +45,16 @@ class BouncePlan:
     stage: str | None = None
 
 
-def _git_tracked_blob_index(repo_root: Path) -> str:
+def _is_implementation_artifact(rel: str) -> bool:
+    norm = rel.strip().replace("\\", "/")
+    while norm.startswith("./") or norm.startswith("/"):
+        norm = norm[2:] if norm.startswith("./") else norm.lstrip("/")
+    return norm.startswith(IMPLEMENTATION_ARTIFACTS_PREFIX)
+
+
+def _git_tracked_blob_index(
+    repo_root: Path, *, path_filter: Callable[[str], bool] | None = None
+) -> str:
     proc = subprocess.run(
         ["git", "ls-files", "--stage"],
         cwd=repo_root,
@@ -49,7 +62,19 @@ def _git_tracked_blob_index(repo_root: Path) -> str:
         text=True,
         check=False,
     )
-    return proc.stdout if proc.returncode == 0 else ""
+    if proc.returncode != 0:
+        return ""
+    if path_filter is None:
+        return proc.stdout
+    kept: list[str] = []
+    for line in proc.stdout.splitlines():
+        if "\t" not in line:
+            continue
+        _, raw_path = line.split("\t", 1)
+        rel = raw_path.strip('"')
+        if path_filter(rel):
+            kept.append(line)
+    return "\n".join(kept) + ("\n" if kept else "")
 
 
 def _venv_dist_digest(venv_dir: Path) -> str:
@@ -100,41 +125,38 @@ def _resolve_node_version(node_bin: str) -> str:
     return proc.stdout.strip() if proc.returncode == 0 else "unknown"
 
 
-def compute_worktree_digest(
-    repo_root: Path,
-    env_info: ToolchainEnv,
-    *,
-    node_version: str | None = None,
-) -> str:
-    """Compute a deterministic SHA-256 digest of code, dirty files, toolchain, and ORCIA_* env."""
-    hasher = hashlib.sha256()
-
-    # 1. Tracked git blob index
-    hasher.update(b"TRACKED\0")
-    hasher.update(_git_tracked_blob_index(repo_root).encode("utf-8"))
-
-    # 2. Modified and untracked non-ignored file contents
-    hasher.update(b"\0DIRTY\0")
+def _update_dirty_hashes(
+    hasher: Any, repo_root: Path, path_filter: Callable[[str], bool] | None
+) -> None:
     for rel in detect_changed_files(repo_root):
+        if path_filter is not None and not path_filter(rel):
+            continue
         hasher.update(rel.encode("utf-8"))
         hasher.update(b"\0")
         hasher.update(hash_file_bytes(repo_root / rel).encode("utf-8"))
         hasher.update(b"\0")
 
-    # 3. .venv installed distribution digest
+
+def _compute_filtered_digest(
+    repo_root: Path,
+    env_info: ToolchainEnv,
+    *,
+    path_filter: Callable[[str], bool] | None,
+    node_version: str | None = None,
+) -> str:
+    """Compute a deterministic SHA-256 digest filtered by `path_filter`."""
+    hasher = hashlib.sha256()
+    hasher.update(b"TRACKED\0")
+    hasher.update(_git_tracked_blob_index(repo_root, path_filter=path_filter).encode("utf-8"))
+    hasher.update(b"\0DIRTY\0")
+    _update_dirty_hashes(hasher, repo_root, path_filter)
     hasher.update(b"VENV\0")
     hasher.update(_venv_dist_digest(env_info.venv_dir).encode("utf-8"))
-
-    # 4. pnpm-lock.yaml hash
     hasher.update(b"\0PNPM\0")
     hasher.update(hash_file_bytes(repo_root / "pnpm-lock.yaml").encode("utf-8"))
-
-    # 5. Python & Node versions
     hasher.update(b"\0VERSIONS\0")
     resolved_node = node_version or _resolve_node_version(env_info.node_bin)
     hasher.update(f"py={platform.python_version()}|node={resolved_node}".encode())
-
-    # 6. Sorted ORCIA_* env vars (hashed, never persisted raw) and PYTHONPATH
     hasher.update(b"\0ENV\0")
     orcia_hash = hashlib.sha256()
     for key in sorted(k for k in os.environ if k.startswith("ORCIA_")):
@@ -142,11 +164,41 @@ def compute_worktree_digest(
     hasher.update(orcia_hash.hexdigest().encode("utf-8"))
     hasher.update(b"\0PYTHONPATH\0")
     hasher.update(env_info.pythonpath.encode("utf-8"))
-
-    # 7. Runner source hash
     hasher.update(b"\0RUNNER\0")
     hasher.update(_runner_source_digest(repo_root).encode("utf-8"))
+    return hasher.hexdigest()
 
+
+def compute_worktree_digest(
+    repo_root: Path, env_info: ToolchainEnv, *, node_version: str | None = None
+) -> str:
+    """Compute a deterministic SHA-256 digest of code, docs, toolchain, and ORCIA_* env."""
+    return _compute_filtered_digest(
+        repo_root, env_info, path_filter=None, node_version=node_version
+    )
+
+
+def compute_code_digest(
+    repo_root: Path, env_info: ToolchainEnv, *, node_version: str | None = None
+) -> str:
+    """Compute SHA-256 digest excluding `docs/implementation-artifacts/**` for `full` receipts."""
+    return _compute_filtered_digest(
+        repo_root,
+        env_info,
+        path_filter=lambda rel: not _is_implementation_artifact(rel),
+        node_version=node_version,
+    )
+
+
+def compute_docs_digest(repo_root: Path) -> str:
+    """Compute SHA-256 digest over `docs/implementation-artifacts/**` tracked and dirty files."""
+    hasher = hashlib.sha256()
+    hasher.update(b"DOCS_TRACKED\0")
+    hasher.update(
+        _git_tracked_blob_index(repo_root, path_filter=_is_implementation_artifact).encode("utf-8")
+    )
+    hasher.update(b"\0DOCS_DIRTY\0")
+    _update_dirty_hashes(hasher, repo_root, _is_implementation_artifact)
     return hasher.hexdigest()
 
 
@@ -203,6 +255,7 @@ def write_full_receipt(
     payload = {
         "stage": "full",
         "digest": digest,
+        "docs_digest": compute_docs_digest(repo_root),
         "summary": summary,
         "base_rev": (base_rev or "").strip(),
         "skip_docs_site": bool(skip_docs_site),

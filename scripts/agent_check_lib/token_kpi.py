@@ -7,7 +7,10 @@ import re
 from collections import defaultdict
 from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any, Protocol
+
+from scripts.tlr_generator_lib.parsers import parse_yaml_frontmatter
 
 PARENT_SENDER_RE = re.compile(r"\bsender=([0-9a-fA-F-]{8,})(?=\s|$)")
 CREATED_SUBAGENT_RE = re.compile(r'"conversationId"\s*:\s*"([^"]+)"')
@@ -242,3 +245,28 @@ def record_step_index_transition(
     if last_step_index is not None and curr <= last_step_index:
         stats.step_index_inversions += 1
     return curr
+
+
+def extract_plan_conv_ids(plan_path: Path | None) -> list[str]:
+    """Extract optional `plan_conv_id` UUID(s) from `<leaf-stem>-plan.md` frontmatter."""
+    if plan_path is None or not plan_path.is_file():
+        return []
+    fm, _ = parse_yaml_frontmatter(plan_path.read_text(encoding="utf-8"))
+    raw = fm.get("plan_conv_id")
+    if isinstance(raw, Sequence) and not isinstance(raw, str):
+        return normalize_conv_ids([str(item) for item in raw])
+    return normalize_conv_ids(str(raw) if raw is not None else None)
+
+
+def resolve_report_conv_ids(
+    raw_convs: Sequence[str] | None,
+    *,
+    plan_path: Path | None = None,
+    env_conv_id: str | None = None,
+) -> list[str]:
+    """Resolve explicit `--conv`, plan `plan_conv_id`, or `$ANTIGRAVITY_CONVERSATION_ID`."""
+    explicit_arg = bool(raw_convs)
+    cli_convs = normalize_conv_ids(raw_convs)
+    base_convs = cli_convs if explicit_arg else normalize_conv_ids(env_conv_id)
+    plan_convs = extract_plan_conv_ids(plan_path)
+    return normalize_conv_ids([*plan_convs, *base_convs])

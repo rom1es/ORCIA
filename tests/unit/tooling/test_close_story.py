@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import json
 import subprocess
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -11,7 +13,7 @@ from scripts.agent_check_lib.close_story import main as close_story_main
 from scripts.agent_check_lib.close_story import run_close_story
 from scripts.agent_check_lib.env import ToolchainEnv
 from scripts.agent_check_lib.receipts import (
-    compute_worktree_digest,
+    compute_code_digest,
     has_matching_full_receipt,
     receipt_path_for,
     write_full_receipt,
@@ -25,6 +27,9 @@ def _seed_close_repo(
     status: str = "built",
     baseline_revision: str = "abc1234def5678",  # pragma: allowlist secret
     with_mutmut: bool = False,
+    ad17_status: str = "Extend",
+    include_l5: bool = True,
+    plan_conv_id: str | None = None,
 ) -> tuple[Path, Path, ToolchainEnv]:
     repo = tmp_path / "repo"
     (repo / ".venv" / "bin").mkdir(parents=True)
@@ -33,9 +38,22 @@ def _seed_close_repo(
     plan_dir = repo / "docs" / "implementation-artifacts" / "bmad" / "epic-test" / "tickets"
     plan_dir.mkdir(parents=True)
     plan_path = plan_dir / "story-1-sample-plan.md"
+    l5_row = "| L5 | N/A | none | No UI E2E flow changed |\n" if include_l5 else ""
+    conv_line = f"plan_conv_id: '{plan_conv_id}'\n" if plan_conv_id else ""
     plan_path.write_text(
         f"---\ntitle: 'Sample Story'\nticket: '1'\nstatus: {status}\n"
-        f"baseline_revision: '{baseline_revision}'\n---\n\n# Plan\n",
+        f"{conv_line}"
+        f"baseline_revision: '{baseline_revision}'\n---\n\n# Plan\n\n"
+        "## Verification\n\n### AD-17 Test Delta\n\n"
+        "| Layer | Action | Targets | Justification |\n"
+        "| :--- | :--- | :--- | :--- |\n"
+        f"| L1a | {ad17_status} | `tests/unit/a.py` | Unit contract |\n"
+        "| L1b | N/A | none | No Vitest delta |\n"
+        "| L2 | N/A | none | No PG18 delta |\n"
+        "| L3 | N/A | none | No live LLM delta |\n"
+        "| L4 | N/A | none | No contract fuzz delta |\n"
+        "| Security | N/A | none | No security delta |\n"
+        f"{l5_row}",
         encoding="utf-8",
     )
     if with_mutmut:
@@ -54,6 +72,16 @@ def _seed_close_repo(
         pythonpath=str(repo),
     )
     return repo, plan_path, env_info
+
+
+def _rec_ok(
+    executed: list[list[str]],
+) -> Callable[[list[str], Path, dict[str, str]], CommandResult]:
+    def _runner(cmd: list[str], _cwd: Path, _env: dict[str, str]) -> CommandResult:
+        executed.append(cmd)
+        return CommandResult(0, "", "")
+
+    return _runner
 
 
 @pytest.mark.parametrize("status", ["built", "done"])
@@ -95,19 +123,32 @@ def test_close_story_runs_steps_1_through_8_in_order(
         ]
     )
     assert rc == 0
-    assert "PASS [close-story]: 8/8 steps completed for 1" in capsys.readouterr().out
-    assert len(recorded) == 8
+    assert "PASS [close-story]: 11/11 steps completed for 1" in capsys.readouterr().out
+    assert len(recorded) == 11
     assert all(cwd == repo.resolve() for _, cwd in recorded)
 
     cmds = [cmd for cmd, _ in recorded]
-    assert cmds[0][1:] == [
+    assert cmds[0] == [str(env_info.ruff_bin), "check", "."]
+    assert cmds[1] == [str(env_info.ruff_bin), "format", "--check", "."]
+    assert cmds[2][1:] == [
+        "scripts/agent_check.py",
+        "gate",
+        "--profile",
+        "pre-merge",
+        "--base-rev",
+        "abc1234def5678",  # pragma: allowlist secret
+        "--skip-docs-site",
+        "--skip-coverage",
+    ]
+    assert cmds[3][1:] == ["scripts/agent_check.py", "budget"]
+    assert cmds[4][1:] == [
         "scripts/agent_check.py",
         "full",
         "--base-rev",
         "abc1234def5678",  # pragma: allowlist secret
         "--skip-docs-site",
     ]
-    assert cmds[1][1:] == [
+    assert cmds[5][1:] == [
         "scripts/agent_check.py",
         "gate",
         "--profile",
@@ -116,8 +157,7 @@ def test_close_story_runs_steps_1_through_8_in_order(
         "abc1234def5678",  # pragma: allowlist secret
         "--skip-docs-site",
     ]
-    assert cmds[2][1:] == ["scripts/agent_check.py", "budget"]
-    assert cmds[3][1:] == [
+    assert cmds[6][1:] == [
         "scripts/agent_token_report.py",
         "--transcripts-dir",
         str(tmp_path / "brain"),
@@ -128,15 +168,15 @@ def test_close_story_runs_steps_1_through_8_in_order(
         "--output",
         ".agent_check/token_report.json",
     ]
-    assert cmds[4][1:3] == ["scripts/generate_story_tlr.py", "--repo-root"]
-    assert "--story" in cmds[4] and "1" in cmds[4]
-    assert "--domain" in cmds[4] and "Governance (feature)" in cmds[4]
-    assert "--date" in cmds[4] and "2026-12-11" in cmds[4]
-    assert "--mutmut-results" in cmds[4]
-    assert cmds[4][-1] == "--sync-index"
-    assert cmds[5] == ["pnpm", "site:sync"]
-    assert cmds[6][1:] == ["scripts/check_implementation_docs.py"]
-    assert cmds[7] == ["pnpm", "site:check"]
+    assert cmds[7][1:3] == ["scripts/generate_story_tlr.py", "--repo-root"]
+    assert "--story" in cmds[7] and "1" in cmds[7]
+    assert "--domain" in cmds[7] and "Governance (feature)" in cmds[7]
+    assert "--date" in cmds[7] and "2026-12-11" in cmds[7]
+    assert "--mutmut-results" in cmds[7]
+    assert cmds[7][-1] == "--sync-index"
+    assert cmds[8] == ["pnpm", "site:sync"]
+    assert cmds[9][1:] == ["scripts/check_implementation_docs.py"]
+    assert cmds[10] == ["pnpm", "site:check"]
 
 
 def test_close_story_fails_fast_on_step_error(tmp_path: Path) -> None:
@@ -145,7 +185,7 @@ def test_close_story_fails_fast_on_step_error(tmp_path: Path) -> None:
 
     def _failing_runner(cmd: list[str], _cwd: Path, _env: dict[str, str]) -> CommandResult:
         executed.append(cmd)
-        if len(executed) == 3:
+        if len(executed) == 4:
             return CommandResult(returncode=2, stdout="", stderr="budget exceeded\n")
         return CommandResult(returncode=0, stdout="ok\n", stderr="")
 
@@ -153,15 +193,17 @@ def test_close_story_fails_fast_on_step_error(tmp_path: Path) -> None:
         plan_path=plan_path,
         repo_root=repo,
         story="1",
+        conv="conv-exec-1",
+        transcripts_dir=str(tmp_path / "no-brain"),
         env_info=env_info,
         runner=_failing_runner,
     )
     assert res.passed is False
-    assert res.steps_executed == 3
+    assert res.steps_executed == 4
     assert res.failed_step == "budget"
     assert res.returncode == 2
-    assert "step 3/8 (budget)" in res.message
-    assert len(executed) == 3
+    assert "step 4/11 (budget)" in res.message
+    assert len(executed) == 4
 
 
 @pytest.mark.parametrize(
@@ -216,7 +258,7 @@ def test_close_story_aborts_before_running_any_step_on_bad_preconditions(
             ["--conv", "conv-plan, conv-exec", "--conv", "conv-exec,conv-extra"],
             ["--conv", "conv-plan", "--conv", "conv-exec", "--conv", "conv-extra"],
         ),
-        (["--conv", " , "], ["--story", "1"]),
+        (["--conv", " , "], []),
     ],
 )
 def test_close_story_forwards_repeated_and_comma_conv_ids(
@@ -252,7 +294,7 @@ def test_close_story_forwards_repeated_and_comma_conv_ids(
         ]
     )
     assert rc == 0
-    assert recorded[3][1:] == [
+    assert recorded[6][1:] == [
         "scripts/agent_token_report.py",
         "--transcripts-dir",
         str(tmp_path / "brain"),
@@ -282,7 +324,7 @@ def test_run_close_story_accepts_comma_conv_string(tmp_path: Path) -> None:
         runner=_fake_runner,
     )
     assert res.passed is True
-    assert recorded[3][1:8] == [
+    assert recorded[6][1:8] == [
         "scripts/agent_token_report.py",
         "--transcripts-dir",
         str(tmp_path / "brain"),
@@ -316,7 +358,7 @@ def _seed_full_receipt_repo(
     cov_xml = repo / ".agent_check" / "coverage.xml"
     cov_xml.parent.mkdir(parents=True, exist_ok=True)
     cov_xml.write_text("<coverage/>\n", encoding="utf-8")
-    digest = compute_worktree_digest(repo, env_info)
+    digest = compute_code_digest(repo, env_info)
     rev = override_receipt_base or base_sha
     write_full_receipt(repo, digest, base_rev=rev, skip_docs_site=True, coverage_xml_path=cov_xml)
     return repo, plan_path, env_info, base_sha, cov_xml, digest
@@ -335,9 +377,28 @@ def test_close_story_default_runner_uses_per_step_timeouts(
         return CommandResult(returncode=0, stdout="ok\n", stderr="")
 
     monkeypatch.setattr("scripts.agent_check_lib.close_story.run_cmd", _fake_cmd)
-    res = run_close_story(plan_path=plan_path, repo_root=repo, story="1", env_info=env_info)
+    res = run_close_story(
+        plan_path=plan_path,
+        repo_root=repo,
+        story="1",
+        conv="conv-exec-1",
+        transcripts_dir=str(tmp_path / "no-brain"),
+        env_info=env_info,
+    )
     assert res.passed is True
-    assert timeouts == [1800.0, 900.0, 600.0, 600.0, 600.0, 600.0, 600.0, 600.0]
+    assert timeouts == [
+        600.0,
+        600.0,
+        600.0,
+        600.0,
+        1800.0,
+        900.0,
+        600.0,
+        600.0,
+        600.0,
+        600.0,
+        600.0,
+    ]
 
 
 def test_close_story_skips_full_with_valid_fresh_receipt(
@@ -347,6 +408,8 @@ def test_close_story_skips_full_with_valid_fresh_receipt(
     assert not has_matching_full_receipt(
         repo, digest, base_rev=base_sha, skip_docs_site=False, require_coverage_xml=True
     )
+    receipt_data = json.loads(receipt_path_for(repo, "full", digest).read_text(encoding="utf-8"))
+    assert len(str(receipt_data.get("docs_digest") or "")) == 64
     executed: list[list[str]] = []
 
     def _ok(cmd: list[str], _cwd: Path, _env: dict[str, str]) -> CommandResult:
@@ -354,11 +417,19 @@ def test_close_story_skips_full_with_valid_fresh_receipt(
         return CommandResult(returncode=0, stdout="ok\n", stderr="")
 
     res = run_close_story(
-        plan_path=plan_path, repo_root=repo, story="1", base_rev=base_sha, env_info=env, runner=_ok
+        plan_path=plan_path,
+        repo_root=repo,
+        story="1",
+        conv="conv-exec-1",
+        transcripts_dir=str(tmp_path / "no-brain"),
+        base_rev=base_sha,
+        env_info=env,
+        runner=_ok,
     )
-    assert res.passed is True and res.steps_executed == 7 and res.total_steps == 8
+    assert res.passed is True and res.steps_executed == 10 and res.total_steps == 11
     assert "SKIP [full]: receipt" in capsys.readouterr().out
-    assert executed[0][1:5] == ["scripts/agent_check.py", "gate", "--profile", "pre-merge"]
+    assert executed[0][1:] == ["check", "."]
+    assert executed[4][1:5] == ["scripts/agent_check.py", "gate", "--profile", "pre-merge"]
 
 
 @pytest.mark.parametrize(
@@ -390,11 +461,167 @@ def test_close_story_reruns_full_fail_closed(
         monkeypatch.setattr(
             "scripts.agent_check_lib.close_story.resolve_toolchain_env", lambda _: e
         )
-        cli = ["close-story", "--root", str(r), "--plan", str(p), "--base-rev", b, "--no-skip"]
+        cli = [
+            "close-story",
+            "--root",
+            str(r),
+            "--plan",
+            str(p),
+            "--base-rev",
+            b,
+            "--conv",
+            "conv-exec-1",
+            "--transcripts-dir",
+            str(tmp_path / "no-brain"),
+            "--no-skip",
+        ]
         assert agent_check_main(cli) == 0
     else:
         res = run_close_story(
-            plan_path=p, repo_root=r, story="1", base_rev=b, env_info=e, runner=_ok
+            plan_path=p,
+            repo_root=r,
+            story="1",
+            conv="conv-exec-1",
+            transcripts_dir=str(tmp_path / "no-brain"),
+            base_rev=b,
+            env_info=e,
+            runner=_ok,
         )
-        assert res.passed is True and res.steps_executed == 8
-    assert len(executed) == 8 and executed[0][1:3] == ["scripts/agent_check.py", "full"]
+        assert res.passed is True and res.steps_executed == 11
+    assert len(executed) == 11 and executed[4][1:3] == ["scripts/agent_check.py", "full"]
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "expected_err"),
+    [
+        ({"ad17_status": "Add"}, "Invalid AD-17 status"),
+        ({"include_l5": False}, "missing layers: L5"),
+    ],
+)
+def test_close_story_fails_before_full_on_invalid_ad17_plan(
+    tmp_path: Path, kwargs: dict[str, object], expected_err: str
+) -> None:
+    repo, plan_path, env_info = _seed_close_repo(tmp_path, status="built", **kwargs)  # type: ignore[arg-type]
+    executed: list[list[str]] = []
+    res = run_close_story(
+        plan_path=plan_path,
+        repo_root=repo,
+        story="1",
+        env_info=env_info,
+        runner=_rec_ok(executed),
+    )
+    assert res.passed is False
+    assert res.failed_step == "preconditions"
+    assert expected_err in res.message
+    assert executed == []
+
+
+def test_close_story_fails_before_full_on_ruff_failure_and_skips_full_on_doc_edit(
+    tmp_path: Path,
+) -> None:
+    repo, plan_path, env, base_sha, _cov, _digest = _seed_full_receipt_repo(tmp_path)
+    executed: list[list[str]] = []
+
+    def _fail_ruff(cmd: list[str], _cwd: Path, _env: dict[str, str]) -> CommandResult:
+        executed.append(cmd)
+        if cmd[1] == "check":
+            return CommandResult(returncode=1, stdout="E501\n", stderr="")
+        return CommandResult(returncode=0, stdout="", stderr="")
+
+    res_fail = run_close_story(
+        plan_path=plan_path,
+        repo_root=repo,
+        story="1",
+        conv="conv-exec-1",
+        transcripts_dir=str(tmp_path / "no-brain"),
+        base_rev=base_sha,
+        env_info=env,
+        runner=_fail_ruff,
+    )
+    assert res_fail.passed is False
+    assert res_fail.failed_step == "ruff-check"
+    assert executed == [[str(env.ruff_bin), "check", "."]]
+
+    # Editing plan/TLR docs under docs/implementation-artifacts/** keeps full receipt valid!
+    plan_path.write_text(
+        plan_path.read_text(encoding="utf-8") + "\n<!-- note -->\n", encoding="utf-8"
+    )
+    (repo / "docs" / "implementation-artifacts" / "extra-tlr.md").write_text(
+        "# TLR\n", encoding="utf-8"
+    )
+    executed.clear()
+    res_skip = run_close_story(
+        plan_path=plan_path,
+        repo_root=repo,
+        story="1",
+        conv="conv-exec-1",
+        transcripts_dir=str(tmp_path / "no-brain"),
+        base_rev=base_sha,
+        env_info=env,
+        runner=_rec_ok(executed),
+    )
+    assert res_skip.passed is True
+    assert res_skip.steps_executed == 10
+    assert not any(cmd[1:3] == ["scripts/agent_check.py", "full"] for cmd in executed)
+
+
+def test_close_story_forwards_plan_conv_id_and_never_falls_back_to_story(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
+    repo, plan_path, env_info = _seed_close_repo(
+        tmp_path, status="built", plan_conv_id="plan-uuid-001"
+    )
+    executed: list[list[str]] = []
+    res = run_close_story(
+        plan_path=plan_path,
+        repo_root=repo,
+        story="1",
+        conv="exec-uuid-002",
+        transcripts_dir=str(tmp_path / "brain"),
+        env_info=env_info,
+        runner=_rec_ok(executed),
+    )
+    assert res.passed is True
+    token_cmd = executed[6]
+    assert token_cmd[1:] == [
+        "scripts/agent_token_report.py",
+        "--transcripts-dir",
+        str(tmp_path / "brain"),
+        "--conv",
+        "plan-uuid-001",
+        "--conv",
+        "exec-uuid-002",
+        "--format",
+        "json",
+        "--output",
+        ".agent_check/token_report.json",
+    ]
+    assert "--story" not in token_cmd
+
+
+@pytest.mark.parametrize("plan_conv_id", [None, "plan-uuid-only"])
+def test_close_story_fails_fast_without_exec_conv_when_transcripts_dir_exists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, plan_conv_id: str | None
+) -> None:
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
+    tdir = tmp_path / "brain"
+    tdir.mkdir()
+    repo, plan_path, env_info = _seed_close_repo(
+        tmp_path, status="built", plan_conv_id=plan_conv_id
+    )
+    executed: list[list[str]] = []
+    res = run_close_story(
+        plan_path=plan_path,
+        repo_root=repo,
+        story="1",
+        transcripts_dir=str(tdir),
+        env_info=env_info,
+        runner=_rec_ok(executed),
+    )
+    assert res.passed is False
+    assert res.steps_executed == 0
+    assert res.failed_step == "preconditions"
+    assert res.returncode == 1
+    assert "Missing execution conversation ID" in res.message
+    assert executed == []

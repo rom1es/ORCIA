@@ -3,12 +3,26 @@
 from __future__ import annotations
 
 import json
+import subprocess
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
 
 from scripts.agent_check_lib.changes import normalize_rel_posix_path
 from scripts.agent_check_lib.runner_exec import CommandResult
 
 SPINE_SCRIPT_REL = "scripts/lint_spine.py"
 SPINE_WORKSPACE_REL = "docs/architecture"
+MAX_EXCERPT_CHARS = 800
+FULL_MYPY_PKGS = ("packages/orcia-core", "packages/orcia-connectors", "apps/api", "apps/worker")
+PRE_MERGE_OPTIONAL_SCRIPTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
+    ("rules-lint", "scripts/check_agent_rules.py", ()),
+    ("governance-lint", "scripts/lint_agent_governance.py", ()),
+    ("fixture-index", "scripts/generate_test_fixture_index.py", ("--check",)),
+    ("implementation-docs", "scripts/check_implementation_docs.py", ()),
+    ("openapi-check", "scripts/export_openapi.py", ("--check",)),
+    ("vitest-openapi-mocks", "scripts/generate_vitest_openapi_mocks.py", ("--check",)),
+)
 
 
 def _norm_rel(path_str: str) -> str:
@@ -48,3 +62,87 @@ def validate_gate_result(gate_name: str, res: CommandResult) -> CommandResult:
         err = res.stderr or f"lint-spine failed: ok={payload.get('ok')}, findings={findings_cnt}"
         return CommandResult(returncode=1, stdout=res.stdout, stderr=err)
     return res
+
+
+def run_auto_format(
+    ruff_bin: Path,
+    root: Path,
+    sub_env: dict[str, str],
+    touched_files: list[str],
+    runner: Callable[[list[str], Path, dict[str, str], int], CommandResult],
+    timeout_s: int,
+) -> None:
+    """Deterministically run `ruff check --fix` and `ruff format` before gate specs."""
+    if not ruff_bin.exists():
+        return
+    py_targets = [
+        rel
+        for rel in (_norm_rel(f) for f in touched_files)
+        if rel.endswith(".py") and (root / rel).is_file()
+    ]
+    if py_targets:
+        targets = py_targets
+    elif not touched_files:
+        targets = ["."]
+    else:
+        return
+    ruff = str(ruff_bin)
+    for cmd in ([ruff, "check", "--fix", *targets], [ruff, "format", *targets]):
+        try:
+            runner(cmd, root, sub_env, timeout_s)
+        except (OSError, subprocess.TimeoutExpired):
+            continue
+
+
+def extract_worker_claim_passed(worker_finish: dict[str, Any] | None) -> bool | None:
+    """Extract worker narrative claim solely for contradiction telemetry."""
+    if not isinstance(worker_finish, dict):
+        return None
+    if isinstance(raw_passed := worker_finish.get("passed"), bool):
+        return raw_passed
+    if isinstance(raw_status := worker_finish.get("status"), str):
+        norm = raw_status.strip().lower()
+        if norm in {"pass", "passed", "success", "succeeded", "ok", "green"}:
+            return True
+        return False if norm in {"fail", "failed", "failure", "error", "red"} else None
+    return None
+
+
+def has_changed_python_sources(touched_files: list[str]) -> bool:
+    """Return True if any touched file is a Python source under packages/, apps/, or scripts/."""
+    return any(
+        r.endswith(".py") and r.startswith(("packages/", "apps/", "scripts/"))
+        for r in (_norm_rel(f) for f in touched_files)
+    )
+
+
+def resolve_gate_mypy_targets(
+    root: Path, profile: str, touched_files: list[str], extra_mypy_targets: list[str] | None
+) -> list[str]:
+    """Resolve mypy `--strict` targets for `post-worker`, `post-fixer`, or `pre-merge`."""
+    is_pre = profile == "pre-merge"
+    targets = {pkg for pkg in FULL_MYPY_PKGS if is_pre and (root / pkg).is_dir()}
+    prefixes = ("scripts/", "tests/") if is_pre else ("packages/", "apps/", "scripts/", "tests/")
+    for raw in touched_files:
+        rel = _norm_rel(raw)
+        if not rel.endswith(".py") or not (root / rel).is_file():
+            continue
+        pkg = next(
+            (p for p in FULL_MYPY_PKGS if rel.startswith(f"{p}/") and (root / p).is_dir()), None
+        )
+        if profile != "pre-merge" and pkg is not None:
+            targets.add(pkg)
+        elif rel.startswith(prefixes):
+            targets.add(rel)
+    targets.update(c for extra in (extra_mypy_targets or ()) if (c := _norm_rel(extra)))
+    return sorted(targets)
+
+
+def format_gate_excerpt(stdout: str | bytes | None, stderr: str | bytes | None) -> str:
+    """Combine and truncate gate command output to `MAX_EXCERPT_CHARS`."""
+    raw = [
+        c.decode("utf-8", errors="replace") if isinstance(c, bytes) else c
+        for c in (stdout, stderr)
+        if c
+    ]
+    return "\n".join(raw).strip()[:MAX_EXCERPT_CHARS]

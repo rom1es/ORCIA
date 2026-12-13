@@ -13,6 +13,8 @@ from scripts.agent_check_lib.changes import detect_changed_files
 from scripts.agent_check_lib.env import resolve_toolchain_env
 from scripts.agent_check_lib.receipts import (
     BounceDecision,
+    compute_code_digest,
+    compute_docs_digest,
     compute_worktree_digest,
     evaluate_bounce_rule,
     has_matching_receipt,
@@ -254,3 +256,33 @@ def test_receipt_invalidation_covers_venv_config_orcia_env_and_runner_lib_axes(
     d_lib = compute_worktree_digest(repo, env_info, node_version="v22.0.0")
     assert d_lib != d_ratchet
     assert has_matching_receipt(repo, "static", d_lib) is False
+
+
+def test_code_digest_ignores_implementation_artifacts_while_docs_digest_tracks_them(
+    tmp_path: Path,
+) -> None:
+    repo = _init_temp_git_repo(tmp_path)
+    art_dir = repo / "docs" / "implementation-artifacts" / "bmad" / "epic-1"
+    art_dir.mkdir(parents=True)
+    plan_file = art_dir / "story-1-plan.md"
+    plan_file.write_text("# Plan v1\n", encoding="utf-8")
+    subprocess.run(["git", "add", "."], cwd=repo, check=True)
+    subprocess.run(["git", "commit", "-q", "-m", "add plan"], cwd=repo, check=True)
+
+    env_info = resolve_toolchain_env(repo)
+    c0 = compute_code_digest(repo, env_info, node_version="v22.0.0")
+    w0 = compute_worktree_digest(repo, env_info, node_version="v22.0.0")
+    docs0 = compute_docs_digest(repo)
+
+    # Editing or adding implementation artifacts keeps code_digest identical
+    plan_file.write_text("# Plan v2\n", encoding="utf-8")
+    (art_dir / "tlr.md").write_text("# TLR\n", encoding="utf-8")
+    assert compute_code_digest(repo, env_info, node_version="v22.0.0") == c0
+    assert compute_worktree_digest(repo, env_info, node_version="v22.0.0") != w0
+    assert compute_docs_digest(repo) != docs0
+
+    # Editing source code under packages/ changes code_digest
+    (repo / "packages" / "a" / "src" / "pkg_a" / "mod.py").write_text(
+        "VALUE = 42\n", encoding="utf-8"
+    )
+    assert compute_code_digest(repo, env_info, node_version="v22.0.0") != c0

@@ -31,7 +31,7 @@ from scripts.agent_check_lib.model_catalog import (  # noqa: E402
 from scripts.agent_check_lib.token_kpi import (  # noqa: E402
     compute_cross_conversation_rereads,
     count_reused_worker_sessions,
-    normalize_conv_ids,
+    resolve_report_conv_ids,
 )
 from scripts.agent_check_lib.token_parser import (  # noqa: E402
     TEST_ACTIVITIES,
@@ -330,30 +330,13 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(description="Dev-only ORCIA agent token telemetry report.")
     p.add_argument("--transcripts-dir", default=None)
     p.add_argument("--story", default=None)
+    p.add_argument("--plan", type=Path, default=None, help="Optional plan for `plan_conv_id`.")
     p.add_argument("--conv", action="append", default=[])
-    p.add_argument(
-        "--no-subagents",
-        action="store_true",
-        help="Do not auto-include child subagent transcripts linked via `sender=<parent_uuid>`.",
-    )
-    p.add_argument(
-        "--strict",
-        action="store_true",
-        help="Exit 1 when 0 transcript files match the filter.",
-    )
-    p.add_argument(
-        "--cost-config",
-        type=Path,
-        default=None,
-        help="Optional JSON file overriding weighted cost model weights/multipliers.",
-    )
+    p.add_argument("--no-subagents", action="store_true", help="Skip child subagent transcripts.")
+    p.add_argument("--strict", action="store_true", help="Exit 1 when 0 transcripts match.")
+    p.add_argument("--cost-config", type=Path, default=None, help="Cost config JSON override.")
     p.add_argument("--format", choices=("markdown", "json"), default="markdown")
-    p.add_argument(
-        "--output",
-        type=Path,
-        default=None,
-        help="Optional output file path (writes stdout when omitted; unlinked on SKIP).",
-    )
+    p.add_argument("--output", type=Path, default=None, help="Output file path (unlinked on SKIP).")
     args = p.parse_args(argv)
     raw = (args.transcripts_dir or os.environ.get("ORCIA_TRANSCRIPTS_DIR", "")).strip()
     if not raw:
@@ -367,17 +350,21 @@ def main(argv: list[str] | None = None) -> int:
             args.output.unlink(missing_ok=True)
         print(f"SKIP: transcripts directory not found: {tdir}", file=sys.stderr)
         return 0
-    convs = normalize_conv_ids(args.conv)
-    files = (
-        []
-        if args.conv and not convs and not args.story
-        else discover_transcript_files(
-            tdir,
-            story=args.story,
-            convs=convs,
-            include_subagents=not args.no_subagents,
-        )
+    convs = resolve_report_conv_ids(
+        args.conv, plan_path=args.plan, env_conv_id=os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
     )
+    if not convs:
+        if args.output is not None:
+            args.output.unlink(missing_ok=True)
+        print(
+            "ERROR: --conv (or ANTIGRAVITY_CONVERSATION_ID) is required; "
+            "brain-wide --story sweeps are forbidden.",
+            file=sys.stderr,
+        )
+        return 2
+    files = discover_transcript_files(
+        tdir, story=args.story, convs=convs, include_subagents=not args.no_subagents
+    )  # fmt: skip
     cost_cfg = load_cost_config(args.cost_config)
     report = aggregate_reports([analyze_transcript(f) for f in files], cost_config=cost_cfg)
     rendered = (

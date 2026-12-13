@@ -27,21 +27,19 @@ from scripts.agent_check_lib.runner_exec import CommandResult
 SPINE_SCRIPT_REL = _gate_contracts.SPINE_SCRIPT_REL
 SPINE_WORKSPACE_REL = _gate_contracts.SPINE_WORKSPACE_REL
 _norm_rel = _gate_contracts._norm_rel
+extract_worker_claim_passed = _gate_contracts.extract_worker_claim_passed
+_has_changed_python_sources = _gate_contracts.has_changed_python_sources
+_resolve_gate_mypy_targets = _gate_contracts.resolve_gate_mypy_targets
+_format_excerpt = _gate_contracts.format_gate_excerpt
+run_auto_format = _gate_contracts.run_auto_format
 should_trigger_site_check = _gate_contracts.should_trigger_site_check
 validate_gate_result = _gate_contracts.validate_gate_result
 
 DEFAULT_VERDICT_REL = Path(".agent_check/gate_verdict.json")
-MAX_EXCERPT_CHARS = 800
+MAX_EXCERPT_CHARS = _gate_contracts.MAX_EXCERPT_CHARS
 VALID_GATE_PROFILES: frozenset[str] = frozenset({"post-worker", "post-fixer", "pre-merge"})
-_FULL_MYPY_PKGS = ("packages/orcia-core", "packages/orcia-connectors", "apps/api", "apps/worker")
-_PRE_MERGE_OPTIONAL_SCRIPTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
-    ("rules-lint", "scripts/check_agent_rules.py", ()),
-    ("governance-lint", "scripts/lint_agent_governance.py", ()),
-    ("fixture-index", "scripts/generate_test_fixture_index.py", ("--check",)),
-    ("implementation-docs", "scripts/check_implementation_docs.py", ()),
-    ("openapi-check", "scripts/export_openapi.py", ("--check",)),
-    ("vitest-openapi-mocks", "scripts/generate_vitest_openapi_mocks.py", ("--check",)),
-)
+_FULL_MYPY_PKGS = _gate_contracts.FULL_MYPY_PKGS
+_PRE_MERGE_OPTIONAL_SCRIPTS = _gate_contracts.PRE_MERGE_OPTIONAL_SCRIPTS
 GateRunnerFn = Callable[[list[str], Path, dict[str, str], int], CommandResult]
 
 
@@ -109,48 +107,6 @@ def write_verdict_json(verdict: GateVerdict, verdict_path: Path) -> Path:
     return verdict_path
 
 
-def extract_worker_claim_passed(worker_finish: dict[str, Any] | None) -> bool | None:
-    """Extract worker narrative claim solely for contradiction telemetry."""
-    if not isinstance(worker_finish, dict):
-        return None
-    if isinstance(raw_passed := worker_finish.get("passed"), bool):
-        return raw_passed
-    if isinstance(raw_status := worker_finish.get("status"), str):
-        norm = raw_status.strip().lower()
-        if norm in {"pass", "passed", "success", "succeeded", "ok", "green"}:
-            return True
-        return False if norm in {"fail", "failed", "failure", "error", "red"} else None
-    return None
-
-
-def _has_changed_python_sources(touched_files: list[str]) -> bool:
-    return any(
-        r.endswith(".py") and r.startswith(("packages/", "apps/", "scripts/"))
-        for r in (_norm_rel(f) for f in touched_files)
-    )
-
-
-def _resolve_gate_mypy_targets(
-    root: Path, profile: str, touched_files: list[str], extra_mypy_targets: list[str] | None
-) -> list[str]:
-    is_pre = profile == "pre-merge"
-    targets = {pkg for pkg in _FULL_MYPY_PKGS if is_pre and (root / pkg).is_dir()}
-    prefixes = ("scripts/", "tests/") if is_pre else ("packages/", "apps/", "scripts/", "tests/")
-    for raw in touched_files:
-        rel = _norm_rel(raw)
-        if not rel.endswith(".py") or not (root / rel).is_file():
-            continue
-        pkg = next(
-            (p for p in _FULL_MYPY_PKGS if rel.startswith(f"{p}/") and (root / p).is_dir()), None
-        )
-        if profile != "pre-merge" and pkg is not None:
-            targets.add(pkg)
-        elif rel.startswith(prefixes):
-            targets.add(rel)
-    targets.update(c for extra in (extra_mypy_targets or ()) if (c := _norm_rel(extra)))
-    return sorted(targets)
-
-
 def _resolve_pre_merge_coverage_inputs(
     root: Path,
     touched_files: list[str],
@@ -182,6 +138,7 @@ def _build_gate_plan_impl(
     timeout_s: int = 120,
     base_rev: str | None = None,
     skip_docs_site: bool = False,
+    skip_coverage: bool = False,
 ) -> tuple[list[GateCheckSpec], bool, Path | None]:
     if profile not in VALID_GATE_PROFILES:
         raise ValueError(f"Unsupported gate profile: {profile!r}")
@@ -213,29 +170,30 @@ def _build_gate_plan_impl(
                 continue
             if (script_path := root / script_rel).is_file():
                 items.append((gate_name, [py, script_rel, *extra], script_path))
-        has_py_changes, effective_cov_xml, patch_path = _resolve_pre_merge_coverage_inputs(
-            root, touched_files, coverage_xml_path, base_rev=base_rev
-        )
-        if has_py_changes and effective_cov_xml is not None:
-            cov_rel = "scripts/agent_check_lib/coverage_gate.py"
-            cov_args = [py, cov_rel, "--xml", str(effective_cov_xml), "--mode", "enforce"]
-            if (root / ".git").exists():
-                cov_args.extend(["--touched-only", "--repo-root", str(root)])
-                if base_rev is not None and base_rev.strip():
-                    cov_args.extend(["--base-rev", base_rev.strip()])
-            if touched_files:
-                cov_args.extend(["--touched-files", *touched_files])
-            dc_args = [
-                py,
-                "-m",
-                "diff_cover.diff_cover_tool",
-                str(effective_cov_xml),
-                "--diff-file",
-                str(patch_path),
-                f"--fail-under={cfg.diff_cover_min}",
-            ]
-            items.append(("coverage-gate", [*cov_args, "--fail-on-missing"], root / cov_rel))
-            items.append(("diff-cover", dc_args, None))
+        if not skip_coverage:
+            has_py_changes, effective_cov_xml, patch_path = _resolve_pre_merge_coverage_inputs(
+                root, touched_files, coverage_xml_path, base_rev=base_rev
+            )
+            if has_py_changes and effective_cov_xml is not None:
+                cov_rel = "scripts/agent_check_lib/coverage_gate.py"
+                cov_args = [py, cov_rel, "--xml", str(effective_cov_xml), "--mode", "enforce"]
+                if (root / ".git").exists():
+                    cov_args.extend(["--touched-only", "--repo-root", str(root)])
+                    if base_rev is not None and base_rev.strip():
+                        cov_args.extend(["--base-rev", base_rev.strip()])
+                if touched_files:
+                    cov_args.extend(["--touched-files", *touched_files])
+                dc_args = [
+                    py,
+                    "-m",
+                    "diff_cover.diff_cover_tool",
+                    str(effective_cov_xml),
+                    "--diff-file",
+                    str(patch_path),
+                    f"--fail-under={cfg.diff_cover_min}",
+                ]
+                items.append(("coverage-gate", [*cov_args, "--fail-on-missing"], root / cov_rel))
+                items.append(("diff-cover", dc_args, None))
     specs = [GateCheckSpec(n, c, r, timeout_s) for n, c, r in items]
     return specs, has_py_changes, effective_cov_xml
 
@@ -250,18 +208,15 @@ def build_gate_plan(
     timeout_s: int = 120,
     base_rev: str | None = None,
     skip_docs_site: bool = False,
+    skip_coverage: bool = False,
 ) -> list[GateCheckSpec]:
     """Build deterministic gate execution plan for `post-worker`, `post-fixer`, or `pre-merge`."""
     specs, _has_py, _eff_xml = _build_gate_plan_impl(
-        env_info,
-        profile=profile,
-        touched_files=touched_files,
-        coverage_xml_path=coverage_xml_path,
-        extra_mypy_targets=extra_mypy_targets,
-        timeout_s=timeout_s,
-        base_rev=base_rev,
-        skip_docs_site=skip_docs_site,
-    )
+        env_info, profile=profile, touched_files=touched_files,
+        coverage_xml_path=coverage_xml_path, extra_mypy_targets=extra_mypy_targets,
+        timeout_s=timeout_s, base_rev=base_rev, skip_docs_site=skip_docs_site,
+        skip_coverage=skip_coverage,
+    )  # fmt: skip
     return specs
 
 
@@ -286,15 +241,6 @@ def _run_subprocess_with_timeout(
         timed_out=res.timed_out,
         log_path=res.log_path,
     )
-
-
-def _format_excerpt(stdout: str | bytes | None, stderr: str | bytes | None) -> str:
-    raw = [
-        c.decode("utf-8", errors="replace") if isinstance(c, bytes) else c
-        for c in (stdout, stderr)
-        if c
-    ]
-    return "\n".join(raw).strip()[:MAX_EXCERPT_CHARS]
 
 
 def _execute_spec(
@@ -343,6 +289,8 @@ def run_deterministic_gates(
     runner: GateRunnerFn | None = None,
     base_rev: str | None = None,
     skip_docs_site: bool = False,
+    skip_coverage: bool = False,
+    auto_format: bool = False,
     story_id: str | None = None,
 ) -> GateVerdict:
     """Execute deterministic gate checks independently of worker claims and write verdict JSON."""
@@ -363,12 +311,15 @@ def run_deterministic_gates(
         timeout_s=timeout_s,
         base_rev=base_rev,
         skip_docs_site=skip_docs_site,
+        skip_coverage=skip_coverage,
     )
     sub_env, active_runner = env_info.subprocess_env(), runner or _run_subprocess_with_timeout
+    if auto_format:
+        run_auto_format(env_info.ruff_bin, root, sub_env, files, active_runner, timeout_s)
     results = [_execute_spec(spec, root, sub_env, active_runner) for spec in specs]
 
     failure_reason: str | None = None
-    if profile == "pre-merge" and has_py_changes:
+    if profile == "pre-merge" and not skip_coverage and has_py_changes:
         if effective_cov_xml is None:
             failure_reason = "Missing coverage XML path for pre-merge profile"
             results.append(

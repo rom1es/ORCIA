@@ -391,3 +391,33 @@ def test_pre_merge_git_branch_diff_file_and_coverage_xml_resolution(tmp_path: Pa
     )
     assert verdict_explicit_missing.passed is False
     assert "explicit_missing.xml" in (verdict_explicit_missing.failure_reason or "")
+
+
+def test_gate_auto_format_and_skip_coverage_flags(tmp_path: Path) -> None:
+    repo, env_info = _make_gate_repo(tmp_path)
+    seen_cmds: list[list[str]] = []
+
+    def _rec(cmd: list[str], *_a: object) -> CommandResult:
+        seen_cmds.append(cmd)
+        return _ok_gate_result(cmd)
+
+    verdict = run_deterministic_gates(
+        env_info,
+        profile="pre-merge",
+        touched_files=["packages/orcia-core/src/mod.py"],
+        coverage_xml_path=None,
+        verdict_path=tmp_path / "v_skip_cov.json",
+        skip_coverage=True,
+        auto_format=True,
+        runner=_rec,
+    )
+    assert verdict.passed is True
+    assert seen_cmds[0] == [
+        str(env_info.ruff_bin),
+        "check",
+        "--fix",
+        "packages/orcia-core/src/mod.py",
+    ]
+    assert seen_cmds[1] == [str(env_info.ruff_bin), "format", "packages/orcia-core/src/mod.py"]
+    assert seen_cmds[2] == [str(env_info.ruff_bin), "check", "."]
+    assert not any(c.name in {"coverage-gate", "diff-cover"} for c in verdict.checks)
