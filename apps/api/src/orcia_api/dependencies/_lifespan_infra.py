@@ -10,6 +10,7 @@ from typing import Any
 from fastapi import FastAPI
 
 from orcia_api.dependencies._core_providers import should_auto_init_infra
+from orcia_api.dependencies._dramatiq_broker import close_api_dramatiq_broker
 from orcia_connectors import (
     MultiProjectJiraStagedActionService,
     SqlJiraStagedActionsRepository,
@@ -231,6 +232,7 @@ async def shutdown_app_resources(app: FastAPI, tracer_provider: Any) -> None:
     if redis_client is not None:
         with suppress(Exception):
             await redis_client.aclose()
+    close_api_dramatiq_broker(app)
     dbos_durable_engine = getattr(app.state, "dbos_durable_engine", None)
     if dbos_durable_engine is not None:
         with suppress(Exception):

@@ -1,0 +1,117 @@
+# Source Code RAG Indexing, Workspace URI Authorization and Governed CodeGraph Tools — Story Breakdown
+
+[[entry]]
+id = 1
+type = "story"
+title = "Dramatiq Plumbing, Truthful Sync State and Concurrency Guard"
+description = "Initialize Dramatiq RedisBroker in `apps/api`, expose unified `orcia_worker.indexing_worker` across Compose and Kubernetes, remove fake synchronous `READY` flips and 1-line stubs, and enqueue post-commit under `pg_try_advisory_lock`."
+verify = "API and worker tests confirm `RedisBroker` setup without `orcia_worker` imports, actor registration, atomic `INDEXING` state with post-commit enqueue, and advisory-lock concurrency."
+covers = ["REQ-01", "REQ-02", "REQ-03", "REQ-04"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-6"]
+context = [
+  "apps/api/src/orcia_api/dependencies/core_and_lifespan.py",
+  "apps/api/src/orcia_api/routers/workspace_datasources.py",
+  "packages/orcia-core/src/orcia_core/bootstrap/_internal/_sql_workspace_datasources_sync.py",
+  "packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_workspace_datasources_mutations.py",
+  "apps/worker/src/orcia_worker/broker.py",
+  "apps/worker/src/orcia_worker/codegraph_indexer.py",
+  "infra/docker/docker-compose.yml",
+  "infra/k8s/base/deployment-worker-indexing.yaml",
+]
+after = []
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Real Git Repository Doc and AST Indexing with RRF Hygiene"
+description = "Fix `engine=None` in `codegraph_indexer_actor`, extract repository Markdown (`DOC_PARENT_CHILD`) and AST (`CODE_AST_GRAPH`) with incremental pruning, exclude `PARENT` from re-indexing, pre-filter RRF CTEs, and decouple `freshness_status` from sidecar `codegraph_status`."
+verify = "Worker unit and PG18 integration tests confirm real shallow-clone Markdown/AST extraction, stale pruning, `PARENT` exclusion, pre-filtered RRF ranking, and honest `ERROR` vs opt-in `pg_ast` `READY` status."
+covers = ["REQ-05", "REQ-06", "REQ-07", "REQ-08", "REQ-09"]
+okrs = ["OKR-2"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-6"]
+context = [
+  "apps/worker/src/orcia_worker/codegraph_indexer.py",
+  "packages/orcia-core/src/orcia_core/rag/_git_ast_indexer.py",
+  "packages/orcia-core/src/orcia_core/rag/_internal/sql_repository.py",
+  "packages/orcia-core/src/orcia_core/rag/_internal/sql_hybrid_search_helpers.py",
+  "packages/orcia-core/src/orcia_core/rag/_internal/sql_reindex_chunks.py",
+  "packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_datasource_freshness.py",
+]
+after = [1]
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Workspace Datasource URI Authorization and RAG Parity"
+description = "Authorize canonicalized attached `workspace_datasources` URI prefixes in `filter_allowed_source_uris_with_evaluator` while preserving ACL, confidential, and observer precedence, and add lexical fallback parity to `_rag_search`."
+verify = "Unit security matrices and PG18 `Standard` turn-assembly tests confirm `[S*]` citations on repo docs, rejection of path-traversal/prefix-spoofed URIs, and zero-embedding `kb.search` parity."
+covers = ["REQ-10", "REQ-11", "REQ-12"]
+okrs = ["OKR-3"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-6"]
+context = [
+  "apps/api/src/orcia_api/dependencies/_assistant_guards.py",
+  "apps/api/src/orcia_api/routers/_assistant_context_assembly.py",
+  "apps/api/src/orcia_api/dependencies/_assistant_tools_helpers.py",
+  "packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_workspace_datasources_queries.py",
+]
+after = [2]
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Governed CodeGraph Assistant Tools and Reliable Sidecar Provider"
+description = "Fix `ORCIA_CODEGRAPH_INTERNAL_TOKEN` and remove fabricated outputs in `GitNexusMcpHttpProvider`, add `PgAstFallbackCodegraphProvider`, and wire the 5 read-only `codegraph_*` tools into `GovernedAssistantToolRouter` for `READY` repos in `SPEED_2`/`SPEED_3`."
+verify = "Unit and API Speed 2/3 tests confirm honest sidecar failures, `pg_ast` fallback queries, `READY`-gated `codegraph_*` catalog exposure, `audit_ledger` recording, and tool-free `SPEED_1_FAST`."
+covers = ["REQ-13", "REQ-14", "REQ-15", "REQ-16"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-4", "INV-5", "INV-6"]
+context = [
+  "packages/orcia-connectors/src/orcia_connectors/codegraph/providers.py",
+  "packages/orcia-connectors/src/orcia_connectors/adapters/codegraph_mcp.py",
+  "packages/orcia-core/src/orcia_core/ports/assistant_tool_executor_port.py",
+  "packages/orcia-core/src/orcia_core/agents/_assistant_tool_catalog.py",
+  "packages/orcia-core/src/orcia_core/agents/_assistant_tool_execution.py",
+  "packages/orcia-core/src/orcia_core/agents/governed_tool_router.py",
+  "apps/api/src/orcia_api/dependencies/assistant_tools.py",
+  "apps/api/src/orcia_api/dependencies/_assistant_tools_helpers.py",
+]
+after = [2, 3]
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "Periodic POLLING_24H Git Change Sweep in Trigger Dispatcher"
+description = "Add a periodic `POLLING_24H` (`Sonde 24h`) sweep in `trigger-dispatcher` running `git ls-remote` and enqueueing `codegraph_indexer` only when remote `HEAD` differs from `codegraph_head_sha`."
+verify = "Worker unit and PG18/Redis integration tests confirm `last_probe_at` updates with zero clone/enqueue on matching SHA and `indexing` queue dispatch on SHA change."
+covers = ["REQ-17", "REQ-18"]
+okrs = ["OKR-5"]
+invariants = ["INV-1", "INV-2", "INV-6"]
+context = [
+  "apps/worker/src/orcia_worker/trigger_dispatcher_daemon.py",
+  "apps/worker/src/orcia_worker/roles.py",
+  "packages/orcia-connectors/src/orcia_connectors/git_transport.py",
+  "packages/orcia-core/src/orcia_core/bootstrap/_internal/sql_datasource_freshness.py",
+]
+after = [1, 2]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+done_checkpoint = true

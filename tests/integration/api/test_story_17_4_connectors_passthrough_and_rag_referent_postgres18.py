@@ -331,7 +331,7 @@ async def test_connectors_passthrough_and_rag_referent_postgres18(
         assert ds_code_ref_res.status_code == 201, ds_code_ref_res.text
         ds_code_ref = ds_code_ref_res.json()
         assert ds_code_ref["sync_status"] == "ACTIVE"
-        assert ds_code_ref["codegraph_status"] == "READY"
+        assert ds_code_ref["codegraph_status"] == "INDEXING"
 
         # 5c. Revoke passthrough token -> Referent Datasource drops to PAUSED
         del_tok_res = await client.delete(
@@ -377,7 +377,7 @@ async def test_connectors_passthrough_and_rag_referent_postgres18(
         recheck_items = {d["id"]: d for d in list_ds_recheck.json()["items"]}
         assert recheck_items[ds_ref["id"]]["sync_status"] == "ACTIVE"
         assert recheck_items[ds_code_ref["id"]]["sync_status"] == "ACTIVE"
-        assert recheck_items[ds_code_ref["id"]]["codegraph_status"] == "READY"
+        assert recheck_items[ds_code_ref["id"]]["codegraph_status"] == "INDEXING"
 
     await engine.dispose()
 

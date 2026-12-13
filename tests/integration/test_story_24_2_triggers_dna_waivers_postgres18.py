@@ -333,6 +333,8 @@ async def test_real_composition_root_triggers_dna_waivers_cold_pg18_and_reset(
                 headers=auth_headers,
             )
             assert r_sync1.status_code == 200, r_sync1.text
+            assert r_sync1.json()["datasource"]["codegraph_status"] == "DISABLED"
+            assert r_sync1.json()["datasource"]["freshness_status"] != "SYNCED"
 
             r_emb = await client1.post(
                 "/api/v1/settings/ai-models/mappings",
@@ -411,30 +413,29 @@ async def test_real_composition_root_triggers_dna_waivers_cold_pg18_and_reset(
                 ).scalar_one()
                 assert alert_deliv_count == 1
 
-                sync_doc_row = (
+                # Story 1 (REQ-03): SOURCE_CODE sync omits 1-line stub kb_documents/kb_chunks
+                sync_doc_cnt = (
                     await conn.execute(
                         sa.text(
-                            "SELECT id::text, indexing_regime FROM kb_documents "
+                            "SELECT COUNT(*) FROM kb_documents "
                             "WHERE workspace_id = CAST(:ws AS uuid) AND id = CAST(:dsid AS uuid)"
                         ),
                         {"ws": ws_id, "dsid": ds1_id},
                     )
-                ).one()
-                assert sync_doc_row[1] == "CODE_AST_GRAPH"
+                ).scalar_one()
+                assert sync_doc_cnt == 0
 
-                # AD-24.7: datasource sync without embedding writes NULL embedding vectors
-                sync_chunk_null = (
+                sync_chunk_cnt = (
                     await conn.execute(
                         sa.text(
-                            "SELECT COUNT(*), COUNT(embedding), COUNT(embedding_model_id) "
-                            "FROM kb_chunks WHERE document_id = CAST(:did AS uuid)"
+                            "SELECT COUNT(*) FROM kb_chunks "
+                            "WHERE workspace_id = CAST(:ws AS uuid) "
+                            "AND document_id = CAST(:did AS uuid)"
                         ),
-                        {"did": sync_doc_row[0]},
+                        {"ws": ws_id, "did": ds1_id},
                     )
-                ).one()
-                assert sync_chunk_null[0] >= 1
-                assert sync_chunk_null[1] == 0
-                assert sync_chunk_null[2] == 0
+                ).scalar_one()
+                assert sync_chunk_cnt == 0
 
                 ddl_row = (
                     await conn.execute(

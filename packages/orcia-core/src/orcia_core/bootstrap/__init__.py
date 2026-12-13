@@ -224,6 +224,9 @@ if TYPE_CHECKING:
         SqlWizardSessionRepository as SqlWizardSessionRepository,
     )
     from orcia_core.bootstrap._internal.sql_workspace_datasources import (
+        compute_datasource_sync_lock_key as compute_datasource_sync_lock_key,
+    )
+    from orcia_core.bootstrap._internal.sql_workspace_datasources import (
         count_workspace_datasources_by_workspace_ids_from_postgres18 as count_workspace_datasources_by_workspace_ids_from_postgres18,  # noqa: E501
     )
     from orcia_core.bootstrap._internal.sql_workspace_datasources import (
@@ -237,6 +240,9 @@ if TYPE_CHECKING:
     )
     from orcia_core.bootstrap._internal.sql_workspace_datasources import (
         list_workspace_datasources_from_postgres18 as list_workspace_datasources_from_postgres18,
+    )
+    from orcia_core.bootstrap._internal.sql_workspace_datasources import (
+        mark_datasource_dispatch_failed_on_postgres18 as mark_datasource_dispatch_failed_on_postgres18,  # noqa: E501
     )
     from orcia_core.bootstrap._internal.sql_workspace_datasources import (
         trigger_workspace_datasource_sync_on_postgres18 as trigger_workspace_datasource_sync_on_postgres18,  # noqa: E501

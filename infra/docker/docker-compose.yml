@@ -140,7 +140,7 @@ services:
       ORCIA_WORKER_EXTRA: "orcia-worker[indexing]"
       GITNEXUS_STORAGE_ROOT: /data/graphs
       GITNEXUS_CONTENT_RETENTION: symbol
-    command: ["dramatiq", "orcia_worker.docling_indexer", "--queues", "indexing"]
+    command: ["dramatiq", "orcia_worker.indexing_worker", "--queues", "default", "indexing"]
     volumes:
       - gitnexus_graphs:/data/graphs
     depends_on:

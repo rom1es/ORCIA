@@ -319,6 +319,12 @@ class DeploymentRoleSpec:
     supported_sandbox_tiers: tuple[str, ...] = ()
 
 
+_FORBIDDEN_INDEXING_MODULES: tuple[str, ...] = (
+    "docling",
+    "orcia_worker.docling_indexer",
+    "orcia_worker.indexing_worker",
+)
+
 CANONICAL_DEPLOYMENT_ROLES: dict[DeploymentRoleName, DeploymentRoleSpec] = {
     "api": DeploymentRoleSpec(
         role="api",
@@ -326,7 +332,7 @@ CANONICAL_DEPLOYMENT_ROLES: dict[DeploymentRoleName, DeploymentRoleSpec] = {
         entrypoint_command=("uvicorn", "orcia_api.main:app", "--host", "0.0.0.0", "--port", "8000"),
         required_extras=(),
         loads_docling=False,
-        forbidden_modules_in_process=("docling", "orcia_worker.docling_indexer"),
+        forbidden_modules_in_process=_FORBIDDEN_INDEXING_MODULES,
     ),
     "worker-orchestration": DeploymentRoleSpec(
         role="worker-orchestration",
@@ -340,12 +346,18 @@ CANONICAL_DEPLOYMENT_ROLES: dict[DeploymentRoleName, DeploymentRoleSpec] = {
         ),
         required_extras=(),
         loads_docling=False,
-        forbidden_modules_in_process=("docling", "orcia_worker.docling_indexer"),
+        forbidden_modules_in_process=_FORBIDDEN_INDEXING_MODULES,
     ),
     "worker-indexing": DeploymentRoleSpec(
         role="worker-indexing",
         description="Dramatiq heavy document/PDF/AST indexer isolating Docling 2.91 & tree-sitter",
-        entrypoint_command=("dramatiq", "orcia_worker.docling_indexer", "--queues", "indexing"),
+        entrypoint_command=(
+            "dramatiq",
+            "orcia_worker.indexing_worker",
+            "--queues",
+            "default",
+            "indexing",
+        ),
         required_extras=("orcia-worker[indexing]",),
         loads_docling=True,
         forbidden_modules_in_process=(),
@@ -362,7 +374,7 @@ CANONICAL_DEPLOYMENT_ROLES: dict[DeploymentRoleName, DeploymentRoleSpec] = {
         ),
         required_extras=(),
         loads_docling=False,
-        forbidden_modules_in_process=("docling", "orcia_worker.docling_indexer"),
+        forbidden_modules_in_process=_FORBIDDEN_INDEXING_MODULES,
     ),
     "sandbox-runner": DeploymentRoleSpec(
         role="sandbox-runner",
@@ -378,7 +390,7 @@ CANONICAL_DEPLOYMENT_ROLES: dict[DeploymentRoleName, DeploymentRoleSpec] = {
         ),
         required_extras=(),
         loads_docling=False,
-        forbidden_modules_in_process=("docling", "orcia_worker.docling_indexer"),
+        forbidden_modules_in_process=_FORBIDDEN_INDEXING_MODULES,
         supported_sandbox_tiers=("TIER_1_WASM", "TIER_2_CONTAINER"),
     ),
 }

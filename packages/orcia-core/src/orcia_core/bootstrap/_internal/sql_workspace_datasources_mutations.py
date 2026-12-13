@@ -116,7 +116,7 @@ async def create_workspace_datasource_on_postgres18(
                         :id, :wid, :alias, :scheme, :uri, 'read_only_corpus',
                         :cid, :mode, :sa_id, :ref_id, :nature, :sync_mode,
                         :target_scope, :target_ref, :cg_enabled, :cg_auth,
-                        :cg_owner, 'DISABLED', NOW()
+                        :cg_owner, :cg_status, NOW()
                     )
                     RETURNING {_RETURNING_COLS}
                     """
@@ -139,6 +139,11 @@ async def create_workspace_datasource_on_postgres18(
                     "cg_auth": codegraph_auth_mode,
                     "cg_owner": (
                         codegraph_owner_user_id.strip() if codegraph_owner_user_id else None
+                    ),
+                    "cg_status": (
+                        "INDEXING"
+                        if (codegraph_enabled and resolved_nature == "SOURCE_CODE")
+                        else "DISABLED"
                     ),
                 },
             )
@@ -176,9 +181,12 @@ async def update_workspace_datasource_on_postgres18(
     codegraph_auth_mode: CodegraphAuthMode | None = None,
     codegraph_owner_user_id: str | None = None,
     instance: str | None = None,
+    dispatch_triggered: list[bool] | None = None,
 ) -> WorkspaceDatasourceRecord:
     """Update workspace datasource and re-evaluate health."""
     wid_uuid, ds_uuid = _parse_wid_ds_uuids(workspace_id, datasource_id, instance)
+    needs_dispatch = False
+    record: WorkspaceDatasourceRecord | None = None
 
     async with engine.begin() as conn:
         await ensure_workspace_datasources_schema(conn)
@@ -207,9 +215,47 @@ async def update_workspace_datasource_on_postgres18(
                 conn, source_nature=next_nature, instance=instance
             )
 
+        prev_uri = str(current[4])
+        next_uri = uri.strip() if uri and uri.strip() else prev_uri
+        prev_ref = str(current[13]) if current[13] else None
+        next_ref = _opt(target_ref, 13)
+        prev_cg_enabled = bool(current[18])
+        next_cg_enabled = codegraph_enabled if codegraph_enabled is not None else prev_cg_enabled
+        prev_freshness = str(current[17] or "PENDING_INITIAL_SYNC")
+        prev_cg_status = str(current[21] or "DISABLED")
+        prev_last_sync_at = current[14]
+
+        relevant_source_code_change = next_nature == "SOURCE_CODE" and (
+            next_uri != prev_uri
+            or next_ref != prev_ref
+            or next_cg_enabled != prev_cg_enabled
+            or prev_nature != "SOURCE_CODE"
+        )
+        if next_nature != "SOURCE_CODE":
+            next_cg_enabled = False
+            next_cg_status = "DISABLED"
+            needs_dispatch = prev_nature == "SOURCE_CODE"
+        else:
+            needs_dispatch = relevant_source_code_change
+            if not next_cg_enabled:
+                next_cg_status = "DISABLED"
+            elif relevant_source_code_change:
+                next_cg_status = (
+                    "INDEXING"
+                    if prev_cg_status != "PAUSED_REFERENT_RENEWAL_REQUIRED"
+                    else prev_cg_status
+                )
+            else:
+                next_cg_status = prev_cg_status
+
+        if relevant_source_code_change and prev_freshness in ("SYNCED", "SYNC_ERROR"):
+            next_freshness = "STALE" if prev_last_sync_at is not None else "PENDING_INITIAL_SYNC"
+        else:
+            next_freshness = prev_freshness
+
         params = {
             "alias": alias.strip() if alias and alias.strip() else str(current[2]),
-            "uri": uri.strip() if uri and uri.strip() else str(current[4]),
+            "uri": next_uri,
             "cid": UUID(next_cid_str) if next_cid_str else None,
             "mode": sync_identity_mode or cast(SyncIdentityMode, str(current[6])),
             "sa_id": _opt(service_account_id, 7),
@@ -217,15 +263,17 @@ async def update_workspace_datasource_on_postgres18(
             "nature": next_nature,
             "sync_mode": sync_mode or cast(SourceSyncMode, str(current[11] or "POLLING_24H")),
             "target_scope": _opt(target_scope, 12),
-            "target_ref": _opt(target_ref, 13),
-            "cg_enabled": codegraph_enabled if codegraph_enabled is not None else bool(current[18]),
+            "target_ref": next_ref,
+            "cg_enabled": next_cg_enabled,
             "cg_auth": codegraph_auth_mode
             or cast(CodegraphAuthMode, str(current[19] or "SERVICE_ACCOUNT")),
             "cg_owner": _opt(codegraph_owner_user_id, 20),
+            "cg_status": next_cg_status,
+            "freshness_status": next_freshness,
             "ds_id": ds_uuid,
             "wid": wid_uuid,
         }
-        host_changed = extract_url_host(str(params["uri"])) != extract_url_host(str(current[4]))
+        host_changed = extract_url_host(str(params["uri"])) != extract_url_host(prev_uri)
         ssh_reset_sql = (
             ", encrypted_ssh_private_key = NULL, ssh_public_key = NULL, "
             "ssh_key_fingerprint = NULL, ssh_key_updated_at = NULL"
@@ -242,7 +290,9 @@ async def update_workspace_datasource_on_postgres18(
                         referent_user_id = :ref_id, source_nature = :nature,
                         sync_mode = :sync_mode, target_scope = :target_scope,
                         target_ref = :target_ref, codegraph_enabled = :cg_enabled,
-                        codegraph_auth_mode = :cg_auth, codegraph_owner_user_id = :cg_owner
+                        codegraph_auth_mode = :cg_auth, codegraph_owner_user_id = :cg_owner,
+                        codegraph_status = :cg_status,
+                        freshness_status = :freshness_status
                         {ssh_reset_sql}
                     WHERE id = :ds_id AND workspace_id = :wid
                     RETURNING {_RETURNING_COLS}
@@ -252,7 +302,12 @@ async def update_workspace_datasource_on_postgres18(
             )
         ).fetchone()
         assert row is not None
-        return await build_datasource_record_from_conn(conn, row, wid_uuid)
+        record = await build_datasource_record_from_conn(conn, row, wid_uuid)
+
+    if needs_dispatch and dispatch_triggered is not None:
+        dispatch_triggered.append(True)
+    assert record is not None
+    return record
 
 
 async def delete_workspace_datasource_on_postgres18(
@@ -261,9 +316,11 @@ async def delete_workspace_datasource_on_postgres18(
     workspace_id: str,
     datasource_id: str,
     instance: str | None = None,
+    deleted_source_code: list[bool] | None = None,
 ) -> None:
     """Delete workspace datasource, raising ResourceNotFoundError if missing."""
     wid_uuid, ds_uuid = _parse_wid_ds_uuids(workspace_id, datasource_id, instance)
+    deleted_nature: str | None = None
     async with engine.begin() as conn:
         await ensure_workspace_datasources_schema(conn)
         await assert_resource_not_pinned_by_active_runs_conn(
@@ -272,17 +329,37 @@ async def delete_workspace_datasource_on_postgres18(
             target_id=str(ds_uuid),
             instance=instance,
         )
-        deleted = (
+        deleted_row = (
             await conn.execute(
                 sa.text(
                     "DELETE FROM workspace_datasources WHERE id = :ds_id AND workspace_id = :wid "
-                    "RETURNING id"
+                    "RETURNING id, uri, source_nature"
                 ),
                 {"ds_id": ds_uuid, "wid": wid_uuid},
             )
-        ).scalar()
-        if deleted is None:
+        ).fetchone()
+        if deleted_row is None:
             raise ResourceNotFoundError(instance=instance)
+
+        deleted_uri = str(deleted_row[1])
+        deleted_nature = str(deleted_row[2] or "DOCUMENT_KB")
+        edges_tbl = (await conn.execute(sa.text("SELECT to_regclass('code_graph_edges')"))).scalar()
+        if edges_tbl is not None:
+            await conn.execute(
+                sa.text(
+                    "DELETE FROM code_graph_edges "
+                    "WHERE workspace_id = :wid "
+                    "AND (source_repo_uri = :uri OR target_repo_uri = :uri) "
+                    "AND NOT EXISTS ("
+                    "SELECT 1 FROM workspace_datasources w "
+                    "WHERE w.workspace_id = :wid AND w.uri = :uri"
+                    ")"
+                ),
+                {"wid": wid_uuid, "uri": deleted_uri},
+            )
+
+    if deleted_nature == "SOURCE_CODE" and deleted_source_code is not None:
+        deleted_source_code.append(True)
 
 
 __all__ = [

@@ -23,7 +23,7 @@ spec:
       containers:
         - name: worker-indexing
           image: orcia-backend:latest
-          args: ["dramatiq", "orcia_worker.docling_indexer", "--queues", "indexing"]
+          args: ["dramatiq", "orcia_worker.indexing_worker", "--queues", "default", "indexing"]
           envFrom:
             - configMapRef:
                 name: orcia-platform-config

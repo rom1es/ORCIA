@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from typing import Annotated, Any
+from typing import TYPE_CHECKING, Annotated, Any
 
 from fastapi import APIRouter, Path, Query, Request
 
 from orcia_api.dependencies import get_or_create_shared_db_engine
+from orcia_api.dependencies._dramatiq_broker import enqueue_codegraph_indexer_message
 from orcia_api.routers._git_connector_probe_routes import (
     datasources_git_probe_router,
 )
@@ -33,10 +34,18 @@ from orcia_core.bootstrap import (
     create_workspace_datasource_on_postgres18,
     delete_workspace_datasource_on_postgres18,
     list_workspace_datasources_from_postgres18,
+    mark_datasource_dispatch_failed_on_postgres18,
     trigger_workspace_datasource_sync_on_postgres18,
     update_workspace_datasource_on_postgres18,
 )
+from orcia_core.observability.logging import get_logger
 from orcia_core.permissions.errors import ResourceNotFoundError
+from orcia_core.permissions.workspace_sources_governance import WorkspaceDatasourceRecord
+
+if TYPE_CHECKING:
+    from sqlalchemy.ext.asyncio import AsyncEngine
+
+logger = get_logger("orcia.api.workspace_datasources")
 
 WORKSPACE_DATASOURCES_PROBLEM_RESPONSES: dict[int | str, dict[str, Any]] = {
     400: {"model": ProblemDetails, "content": {"application/problem+json": {}}},
@@ -52,6 +61,38 @@ router = APIRouter(
     tags=["workspace-datasources"],
     responses=WORKSPACE_DATASOURCES_PROBLEM_RESPONSES,
 )
+
+
+async def _dispatch_source_code_index_or_compensate(
+    request: Request,
+    engine: AsyncEngine,
+    rec: WorkspaceDatasourceRecord,
+) -> WorkspaceDatasourceRecord:
+    """Enqueue post-commit `codegraph_indexer` task or compensate row on broker failure."""
+    trace_id = trace_id_for_request(request)
+    broker = getattr(request.app.state, "dramatiq_broker", None)
+    try:
+        enqueue_codegraph_indexer_message(
+            workspace_id=rec.workspace_id,
+            datasource_id=rec.id,
+            trace_id=trace_id,
+            broker=broker,
+        )
+    except Exception as exc:
+        logger.error(
+            "workspace_datasource_dispatch_failed",
+            reason="BROKER_DISPATCH_FAILED",
+            workspace_id=rec.workspace_id,
+            datasource_id=rec.id,
+            error_type=type(exc).__name__,
+        )
+        compensated = await mark_datasource_dispatch_failed_on_postgres18(
+            engine,
+            workspace_id=rec.workspace_id,
+            datasource_id=rec.id,
+        )
+        return compensated if compensated is not None else rec
+    return rec
 
 
 @router.get(
@@ -124,6 +165,8 @@ async def create_workspace_datasource(
         codegraph_owner_user_id=payload.codegraph_owner_user_id,
         instance=str(request.url.path),
     )
+    if rec.source_nature == "SOURCE_CODE":
+        rec = await _dispatch_source_code_index_or_compensate(request, engine, rec)
     return serialize_datasource(rec)
 
 
@@ -152,6 +195,7 @@ async def update_workspace_datasource(
     if not pg_enabled():
         raise ResourceNotFoundError(instance=str(request.url.path))
     engine = get_or_create_shared_db_engine(request)
+    dispatch_triggered: list[bool] = []
     rec = await update_workspace_datasource_on_postgres18(
         engine,
         workspace_id=workspace_id,
@@ -170,7 +214,10 @@ async def update_workspace_datasource(
         codegraph_auth_mode=payload.codegraph_auth_mode,
         codegraph_owner_user_id=payload.codegraph_owner_user_id,
         instance=str(request.url.path),
+        dispatch_triggered=dispatch_triggered,
     )
+    if dispatch_triggered:
+        rec = await _dispatch_source_code_index_or_compensate(request, engine, rec)
     return serialize_datasource(rec)
 
 
@@ -191,12 +238,31 @@ async def delete_workspace_datasource(
     if not pg_enabled():
         raise ResourceNotFoundError(instance=str(request.url.path))
     engine = get_or_create_shared_db_engine(request)
+    deleted_source_code: list[bool] = []
     await delete_workspace_datasource_on_postgres18(
         engine,
         workspace_id=workspace_id,
         datasource_id=datasource_id,
         instance=str(request.url.path),
+        deleted_source_code=deleted_source_code,
     )
+    if deleted_source_code:
+        broker = getattr(request.app.state, "dramatiq_broker", None)
+        try:
+            enqueue_codegraph_indexer_message(
+                workspace_id=workspace_id,
+                datasource_id=datasource_id,
+                trace_id=trace_id_for_request(request),
+                broker=broker,
+            )
+        except Exception as exc:
+            logger.warning(
+                "workspace_datasource_delete_purge_dispatch_failed",
+                reason="BROKER_DISPATCH_FAILED",
+                workspace_id=workspace_id,
+                datasource_id=datasource_id,
+                error_type=type(exc).__name__,
+            )
     return WorkspaceDatasourceDeleteResponse(
         deleted=True,
         workspace_id=workspace_id,
@@ -222,27 +288,27 @@ async def trigger_workspace_datasource_sync(
     if not pg_enabled():
         raise ResourceNotFoundError(instance=str(request.url.path))
     engine = get_or_create_shared_db_engine(request)
+    trace_id = trace_id_for_request(request)
+    broker = getattr(request.app.state, "dramatiq_broker", None)
+
+    def _on_source_code_committed(committed_rec: WorkspaceDatasourceRecord) -> None:
+        enqueue_codegraph_indexer_message(
+            workspace_id=committed_rec.workspace_id,
+            datasource_id=committed_rec.id,
+            trace_id=trace_id,
+            broker=broker,
+        )
+
     rec = await trigger_workspace_datasource_sync_on_postgres18(
         engine,
         workspace_id=workspace_id,
         datasource_id=datasource_id,
         instance=str(request.url.path),
+        on_source_code_committed=_on_source_code_committed,
     )
-    if rec.freshness_status != "SYNC_ERROR":
-        regime = (
-            "CODE_AST_GRAPH"
-            if rec.source_nature == "SOURCE_CODE"
-            else "DB_DDL_ONLY"
-            if rec.scheme == "db"
-            else "DOC_PARENT_CHILD"
-        )
-        chunk_role = (
-            "AST_SYMBOL"
-            if regime == "CODE_AST_GRAPH"
-            else "DDL_SCHEMA"
-            if regime == "DB_DDL_ONLY"
-            else "PARENT"
-        )
+    if rec.source_nature != "SOURCE_CODE" and rec.freshness_status != "SYNC_ERROR":
+        regime = "DB_DDL_ONLY" if rec.scheme == "db" else "DOC_PARENT_CHILD"
+        chunk_role = "DDL_SCHEMA" if regime == "DB_DDL_ONLY" else "PARENT"
         await persist_ingested_document_pg(
             request,
             document_id=rec.id,

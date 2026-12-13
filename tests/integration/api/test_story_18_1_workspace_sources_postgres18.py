@@ -11,6 +11,7 @@ Verifies against a real `pgvector/pgvector:pg18` testcontainer:
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from pathlib import Path
 from uuid import UUID
 
@@ -31,7 +32,9 @@ def database_url(isolated_worker_pg18_env: SharedIntegrationTopology) -> str:
 
 
 @pytest.fixture
-def app_client_factory(database_url: str, monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
+def app_client_factory(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> Callable[[], AsyncClient]:
     monkeypatch.setenv("DATABASE_URL", database_url)
     monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
@@ -53,7 +56,7 @@ def app_client_factory(database_url: str, monkeypatch: pytest.MonkeyPatch):  # t
 @pytest.mark.asyncio
 async def test_workspace_sources_multi_nature_and_codegraph_postgres18(
     database_url: str,
-    app_client_factory,  # type: ignore[no-untyped-def]
+    app_client_factory: Callable[[], AsyncClient],
 ) -> None:
     headers_lead = {"X-Orcia-Persona": "karim"}
     headers_contributor = {"X-Orcia-Persona": "nadia"}
@@ -192,7 +195,7 @@ async def test_workspace_sources_multi_nature_and_codegraph_postgres18(
         problem = resp_forbidden.json()
         assert problem["error_code"] == "ERR_CODEGRAPH_WORKSPACE_LEAD_REQUIRED"
 
-        # 4. Lead persona enables codegraph -> succeeds and sets codegraph_status
+        # 4. Lead persona enables codegraph -> succeeds and sets codegraph_status=INDEXING
         resp_lead = await client.patch(
             f"/api/v1/workspaces/{ws_id}/datasources/{ds_id}",
             json={
@@ -204,9 +207,9 @@ async def test_workspace_sources_multi_nature_and_codegraph_postgres18(
         assert resp_lead.status_code == 200, resp_lead.text
         updated = resp_lead.json()
         assert updated["codegraph_enabled"] is True
-        assert updated["codegraph_status"] in ("READY", "INDEXING")
+        assert updated["codegraph_status"] == "INDEXING"
 
-        # 5. Trigger sync endpoint
+        # 5. Trigger sync endpoint -> truthful INDEXING, not prematurely SYNCED
         resp_sync = await client.post(
             f"/api/v1/workspaces/{ws_id}/datasources/{ds_id}/sync",
             headers=headers_lead,
@@ -214,8 +217,8 @@ async def test_workspace_sources_multi_nature_and_codegraph_postgres18(
         assert resp_sync.status_code == 200, resp_sync.text
         sync_result = resp_sync.json()
         assert sync_result["datasource"]["id"] == ds_id
-        assert sync_result["datasource"]["freshness_status"] == "SYNCED"
-        assert sync_result["datasource"]["last_sync_at_iso"] is not None
+        assert sync_result["datasource"]["freshness_status"] != "SYNCED"
+        assert sync_result["datasource"]["codegraph_status"] == "INDEXING"
 
         # 6. Observer cannot trigger sync or delete -> 403 ERR_OBSERVER_MODE_READ_ONLY
         resp_obs_sync = await client.post(
@@ -234,7 +237,7 @@ async def test_workspace_sources_multi_nature_and_codegraph_postgres18(
 
         # 7. Direct SELECT on PostgreSQL 18 verifying state persistence
         async with engine.connect() as conn:
-            row = (
+            ds_row = (
                 (
                     await conn.execute(
                         sa.text(
@@ -248,13 +251,14 @@ async def test_workspace_sources_multi_nature_and_codegraph_postgres18(
                 .mappings()
                 .first()
             )
-            assert row is not None
-            assert row["source_nature"] == "SOURCE_CODE"
-            assert row["sync_mode"] == "WEBHOOK_PUSH"
-            assert row["target_scope"] == "services/api"
-            assert row["target_ref"] == "main"
-            assert row["codegraph_enabled"] is True
-            assert row["freshness_status"] == "SYNCED"
+            assert ds_row is not None
+            assert ds_row["source_nature"] == "SOURCE_CODE"
+            assert ds_row["sync_mode"] == "WEBHOOK_PUSH"
+            assert ds_row["target_scope"] == "services/api"
+            assert ds_row["target_ref"] == "main"
+            assert ds_row["codegraph_enabled"] is True
+            assert ds_row["codegraph_status"] == "INDEXING"
+            assert ds_row["freshness_status"] != "SYNCED"
 
         # 8. Lead persona deletes datasource -> 200/204
         resp_delete = await client.delete(

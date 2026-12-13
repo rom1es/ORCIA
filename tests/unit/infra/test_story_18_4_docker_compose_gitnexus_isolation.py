@@ -17,7 +17,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any
 
-import yaml
+import yaml  # type: ignore[import-untyped]
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 COMPOSE_PATH = REPO_ROOT / "infra" / "docker" / "docker-compose.yml"
@@ -101,6 +101,18 @@ def test_worker_indexing_mounts_graphs_rw() -> None:
     env = indexer.get("environment", {})
     assert env.get("GITNEXUS_STORAGE_ROOT") == "/data/graphs"
     assert env.get("GITNEXUS_CONTENT_RETENTION") == "symbol"
+    assert indexer.get("command") == [
+        "dramatiq",
+        "orcia_worker.indexing_worker",
+        "--queues",
+        "default",
+        "indexing",
+    ]
+
+    api_vols = services.get("api", {}).get("volumes", [])
+    assert not any("gitnexus_graphs" in str(v) for v in api_vols), (
+        f"api must never mount gitnexus_graphs, found {api_vols}"
+    )
 
 
 def test_api_and_orchestrator_codegraph_wiring() -> None:

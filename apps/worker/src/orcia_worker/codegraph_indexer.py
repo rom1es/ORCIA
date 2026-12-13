@@ -104,10 +104,19 @@ def purge_confined_graph_dir(
         True if directory existed and was deleted, False otherwise.
     """
     target = resolve_confined_graph_dir(storage_root, workspace_id, datasource_id)
-    if target.exists() and target.is_dir():
-        shutil.rmtree(target, ignore_errors=False)
-        return True
-    return False
+    if not target.exists() or not target.is_dir():
+        return False
+
+    def _ignore_missing(_func: Callable[..., object], _path: str, exc: BaseException) -> None:
+        if isinstance(exc, FileNotFoundError):
+            return
+        raise exc
+
+    try:
+        shutil.rmtree(target, onexc=_ignore_missing)
+    except FileNotFoundError:
+        return False
+    return True
 
 
 async def _resolve_git_credentials(
@@ -189,12 +198,13 @@ async def execute_codegraph_index_job_async(
 
     if ds_ctx is None or not ds_ctx.codegraph_enabled:
         purged = purge_confined_graph_dir(resolved_root, workspace_id, datasource_id)
-        await update_datasource_freshness_state(
-            engine,
-            datasource_id=datasource_id,
-            codegraph_status="DISABLED",
-            codegraph_head_sha=None,
-        )
+        if ds_ctx is not None:
+            await update_datasource_freshness_state(
+                engine,
+                datasource_id=datasource_id,
+                codegraph_status="DISABLED",
+                codegraph_head_sha=None,
+            )
         return CodegraphIndexExecutionResult(
             workspace_id=workspace_id,
             datasource_id=datasource_id,

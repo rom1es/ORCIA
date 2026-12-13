@@ -183,6 +183,7 @@ source_modules = [
 forbidden_modules = [
     "docling",
     "orcia_worker.docling_indexer",
+    "orcia_worker.indexing_worker",
 ]
 
 [tool.ruff]

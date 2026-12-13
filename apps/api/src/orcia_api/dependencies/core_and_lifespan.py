@@ -27,6 +27,7 @@ from orcia_api.dependencies._core_providers import (
     get_permission_broker_service as get_permission_broker_service,
 )
 from orcia_api.dependencies._core_providers import should_auto_init_infra
+from orcia_api.dependencies._dramatiq_broker import configure_api_dramatiq_broker
 from orcia_api.dependencies._lifespan_infra import (
     attach_pg18_repositories,
     init_pg_engine_and_uow,
@@ -212,6 +213,8 @@ def initialize_app_services(app: FastAPI) -> None:
         app.state.secret_provider = EnvelopeVaultSecretProvider()
 
     _init_redis_and_sse(app)
+    if getattr(app.state, "dramatiq_broker", None) is None:
+        configure_api_dramatiq_broker(app)
     for attr_name in ("contextual_help_service", "two_speed_search_service"):
         svc_r = getattr(app.state, attr_name, None)
         if (
