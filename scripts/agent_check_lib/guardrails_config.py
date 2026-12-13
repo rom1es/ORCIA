@@ -42,9 +42,11 @@ DEFAULT_BARREL_HUB_MODULES: frozenset[str] = frozenset(
         "orcia_api._router_registry",
         "orcia_api.routers",
         "orcia_api.dependencies",
+        "orcia_api.dependencies._core_providers",
         "orcia_api.dependencies._lazy_exports",
         "orcia_core.bootstrap",
         "orcia_core.bootstrap._lazy_exports",
+        "orcia_core.gates",
         "orcia_core.orchestration",
         "orcia_core.orchestration._lazy_exports",
     }

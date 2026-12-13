@@ -43,6 +43,7 @@ APIROUTER_INSTANTIATION_RE = re.compile(r"\bAPIRouter\s*\(")
 ROUTE_DECORATOR_RE = re.compile(
     r'@[A-Za-z_][A-Za-z0-9_]*\.(?:get|post|put|patch|delete|options|head)\(\s*["\']([^"\']+)["\']'
 )
+GENERIC_ROUTER_PREFIXES: frozenset[str] = frozenset({"/", "/api", "/api/v1", "/api/v2"})
 
 
 @dataclass(frozen=True, slots=True)
@@ -128,21 +129,88 @@ def _build_reverse_import_graph(
     return reverse_graph, module_to_rel
 
 
+def _extract_static_path_chunks(path: str) -> list[str]:
+    """Split a route path into contiguous static `/` segments without `{param}` chunks."""
+    chunks: list[str] = []
+    cur: list[str] = []
+    for part in path.strip().split("/"):
+        if not part:
+            continue
+        if "{" in part or "}" in part:
+            if cur:
+                chunks.append("/" + "/".join(cur))
+                cur = []
+        else:
+            cur.append(part)
+    if cur:
+        chunks.append("/" + "/".join(cur))
+    return chunks
+
+
 def _collect_router_paths(router_file: Path) -> set[str]:
     try:
         text = router_file.read_text(encoding="utf-8")
     except OSError:
         return set()
+    prefixes = [m.group(1).strip().rstrip("/") or "/" for m in ROUTER_PREFIX_RE.finditer(text)]
+    dec_paths = [m.group(1).strip() for m in ROUTE_DECORATOR_RE.finditer(text)]
     literals: set[str] = set()
-    for match in ROUTER_PREFIX_RE.finditer(text):
-        val = match.group(1).strip()
-        if val and val != "/":
-            literals.add(val)
-    for match in ROUTE_DECORATOR_RE.finditer(text):
-        val = match.group(1).strip()
-        prefix = val.split("{", 1)[0].rstrip("/")
-        if len(prefix) > 4:
-            literals.add(prefix)
+
+    non_generic_prefixes = [p for p in prefixes if p not in GENERIC_ROUTER_PREFIXES]
+    all_decs_param_subresource = bool(dec_paths) and all(
+        (d if d.startswith("/") else f"/{d}").startswith("/{")
+        and "}" in d
+        and any(len(c) > 4 for c in _extract_static_path_chunks(d.split("}", 1)[1])[:1])
+        for d in dec_paths
+    )
+
+    for p in non_generic_prefixes:
+        if all_decs_param_subresource:
+            continue
+        if "{" in p:
+            if "}" in p:
+                for chunk in _extract_static_path_chunks(p.split("}", 1)[1]):
+                    if len(chunk) > 4:
+                        literals.add(chunk)
+        else:
+            literals.add(p)
+
+    for raw_dec in dec_paths:
+        has_param = "{" in raw_dec
+        static_before = raw_dec.split("{", 1)[0].rstrip("/")
+        if static_before and not static_before.startswith("/"):
+            static_before = "/" + static_before
+
+        if static_before and not static_before.startswith("/api/"):
+            for p in prefixes:
+                if "{" not in p:
+                    combined = (p.rstrip("/") + static_before) if p != "/" else static_before
+                    if combined not in GENERIC_ROUTER_PREFIXES and len(combined) > 4:
+                        literals.add(combined)
+                elif "}" in p:
+                    trailing_chunks = _extract_static_path_chunks(p.rsplit("}", 1)[1])
+                    if trailing_chunks:
+                        combined = trailing_chunks[-1] + static_before
+                        if len(combined) > 4:
+                            literals.add(combined)
+
+        if (
+            static_before
+            and len(static_before) > 4
+            and static_before not in GENERIC_ROUTER_PREFIXES
+            and (not non_generic_prefixes or static_before.startswith("/api/"))
+        ):
+            literals.add(static_before)
+
+        if has_param and "}" in raw_dec:
+            sub_chunks = _extract_static_path_chunks(raw_dec.split("}", 1)[1])
+            if (
+                sub_chunks
+                and (not static_before or all_decs_param_subresource)
+                and len(sub_chunks[0]) > 4
+            ):
+                literals.add(sub_chunks[0])
+
     return literals
 
 
