@@ -12,6 +12,9 @@ Verifies against a real `pgvector/pgvector:pg18` testcontainer:
 
 from __future__ import annotations
 
+import base64
+import subprocess
+from collections.abc import Callable
 from pathlib import Path
 from uuid import UUID
 
@@ -32,7 +35,9 @@ def database_url(isolated_worker_pg18_env: SharedIntegrationTopology) -> str:
 
 
 @pytest.fixture
-def app_client_factory(database_url: str, monkeypatch: pytest.MonkeyPatch):  # type: ignore[no-untyped-def]
+def app_client_factory(
+    database_url: str, monkeypatch: pytest.MonkeyPatch
+) -> Callable[[], AsyncClient]:
     monkeypatch.setenv("DATABASE_URL", database_url)
     monkeypatch.setenv("ORCIA_ENV_FILE", str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"))
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "true")
@@ -54,7 +59,7 @@ def app_client_factory(database_url: str, monkeypatch: pytest.MonkeyPatch):  # t
 @pytest.mark.asyncio
 async def test_connectors_passthrough_and_rag_referent_postgres18(
     database_url: str,
-    app_client_factory,  # type: ignore[no-untyped-def]
+    app_client_factory: Callable[[], AsyncClient],
 ) -> None:
     headers_admin = {"X-Orcia-Persona": "karim"}
     headers_observer = {
@@ -307,6 +312,27 @@ async def test_connectors_passthrough_and_rag_referent_postgres18(
         assert ds_ref["sync_status"] == "ACTIVE"
         assert ds_ref["referent_user_id"] == "karim.admin@orcia.io"
 
+        # 5b-bis. SOURCE_CODE with codegraph_enabled + TEAM_REFERENT_USER -> ACTIVE & READY
+        ds_code_ref_res = await client.post(
+            f"/api/v1/workspaces/{ws_id}/datasources",
+            headers=headers_admin,
+            json={
+                "alias": "git-code-team-ref",
+                "scheme": "git",
+                "uri": "https://github.com/orcia/code-team-ref.git",
+                "source_nature": "SOURCE_CODE",
+                "connector_id": connector_id,
+                "sync_identity_mode": "TEAM_REFERENT_USER",
+                "referent_user_id": "karim.admin@orcia.io",
+                "codegraph_enabled": True,
+                "codegraph_auth_mode": "SERVICE_ACCOUNT",
+            },
+        )
+        assert ds_code_ref_res.status_code == 201, ds_code_ref_res.text
+        ds_code_ref = ds_code_ref_res.json()
+        assert ds_code_ref["sync_status"] == "ACTIVE"
+        assert ds_code_ref["codegraph_status"] == "READY"
+
         # 5c. Revoke passthrough token -> Referent Datasource drops to PAUSED
         del_tok_res = await client.delete(
             f"/api/v1/users/me/passthrough-tokens/{connector_id}", headers=headers_admin
@@ -329,6 +355,12 @@ async def test_connectors_passthrough_and_rag_referent_postgres18(
         assert paused_item["sync_status"] == "PAUSED_REFERENT_RENEWAL_REQUIRED"
         assert paused_item["sync_status_reason"] == "REFERENT_TOKEN_MISSING"
 
+        # INV-4: SOURCE_CODE referent datasource also projects PAUSED codegraph_status (never READY)
+        paused_code_item = ds_items[ds_code_ref["id"]]
+        assert paused_code_item["sync_status"] == "PAUSED_REFERENT_RENEWAL_REQUIRED"
+        assert paused_code_item["codegraph_status"] == "PAUSED_REFERENT_RENEWAL_REQUIRED"
+        assert paused_code_item["codegraph_status_reason"] == "REFERENT_TOKEN_MISSING"
+
         # 5d. Renew Referent inline via PATCH (or reinstate token)
         # Re-upsert token
         await client.put(
@@ -344,3 +376,382 @@ async def test_connectors_passthrough_and_rag_referent_postgres18(
         assert list_ds_recheck.status_code == 200
         recheck_items = {d["id"]: d for d in list_ds_recheck.json()["items"]}
         assert recheck_items[ds_ref["id"]]["sync_status"] == "ACTIVE"
+        assert recheck_items[ds_code_ref["id"]]["sync_status"] == "ACTIVE"
+        assert recheck_items[ds_code_ref["id"]]["codegraph_status"] == "READY"
+
+    await engine.dispose()
+
+
+@pytest.mark.asyncio
+async def test_alembic_321_github_connector_ssh_deploy_keys_and_probe_postgres18(
+    database_url: str,
+    app_client_factory: Callable[[], AsyncClient],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """Verify Alembic 20261212_321 reversibility + PG18 GITHUB, Ed25519 keys & Git probe."""
+    alembic_bin = str(REPO_ROOT / ".venv/bin/alembic")
+    env = {
+        "PATH": "/usr/bin:/bin",
+        "DATABASE_URL": database_url,
+        "ORCIA_ENV_FILE": str(REPO_ROOT / ".orcia-run" / "does-not-exist.env"),
+    }
+    heads_out = subprocess.run(
+        [alembic_bin, "-c", "infra/migrations/alembic.ini", "heads"],
+        cwd=REPO_ROOT,
+        env=env,
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
+    assert len([line for line in heads_out.splitlines() if line.strip()]) == 1
+    assert "20261212_321" in heads_out
+
+    subprocess.run(
+        [alembic_bin, "-c", "infra/migrations/alembic.ini", "downgrade", "20261126_311"],
+        cwd=REPO_ROOT,
+        env=env,
+        check=True,
+    )
+    engine = create_async_engine(database_url)
+
+    async def _col_names(table: str) -> set[str]:
+        async with engine.connect() as conn:
+            rows = (
+                await conn.execute(
+                    sa.text(
+                        "SELECT column_name FROM information_schema.columns WHERE table_name = :tbl"
+                    ),
+                    {"tbl": table},
+                )
+            ).scalars()
+            return set(rows.all())
+
+    async def _constraint_defs() -> str:
+        async with engine.connect() as conn:
+            rows = (
+                await conn.execute(
+                    sa.text(
+                        "SELECT pg_get_constraintdef(oid) FROM pg_constraint "
+                        "WHERE conrelid = 'enterprise_connectors'::regclass AND contype = 'c'"
+                    )
+                )
+            ).scalars()
+            return "\n".join(rows.all())
+
+    try:
+        ec_cols_down = await _col_names("enterprise_connectors")
+        ds_cols_down = await _col_names("workspace_datasources")
+        for col in (
+            "encrypted_ssh_private_key",
+            "ssh_public_key",
+            "ssh_key_fingerprint",
+            "ssh_key_updated_at",
+        ):
+            assert col not in ec_cols_down
+            assert col not in ds_cols_down
+        async with engine.connect() as conn:
+            gh_scheme_cnt = (
+                await conn.execute(
+                    sa.text("SELECT COUNT(*) FROM connector_schemes WHERE scheme = 'github'")
+                )
+            ).scalar()
+            assert gh_scheme_cnt == 0
+        down_constraints = await _constraint_defs()
+        assert "GITHUB" not in down_constraints
+        assert "SSH_DEPLOY_KEY" not in down_constraints
+
+        subprocess.run(
+            [alembic_bin, "-c", "infra/migrations/alembic.ini", "upgrade", "head"],
+            cwd=REPO_ROOT,
+            env=env,
+            check=True,
+        )
+
+        async with engine.begin() as conn:
+            ec_cols_up = await _col_names("enterprise_connectors")
+            ds_cols_up = await _col_names("workspace_datasources")
+            for expected_col in (
+                "encrypted_ssh_private_key",
+                "ssh_public_key",
+                "ssh_key_fingerprint",
+                "ssh_key_updated_at",
+            ):
+                assert expected_col in ec_cols_up
+                assert expected_col in ds_cols_up
+
+            constraints = await _constraint_defs()
+            assert "GITHUB" in constraints
+            assert "SSH_DEPLOY_KEY" in constraints
+
+            await conn.execute(sa.text("DELETE FROM workspace_datasources"))
+            await conn.execute(sa.text("DELETE FROM enterprise_connectors"))
+            await conn.execute(sa.text("DELETE FROM workspaces"))
+            await conn.execute(sa.text("DELETE FROM users"))
+            root_ou = (
+                await conn.execute(
+                    sa.text("SELECT id FROM org_units WHERE unit_type = 'ENTERPRISE' LIMIT 1")
+                )
+            ).scalar()
+            if root_ou is None:
+                root_ou = UUID(new_uuid7_str())
+                await conn.execute(
+                    sa.text(
+                        "INSERT INTO org_units (id, slug, name, unit_type, parent_id) "
+                        "VALUES (:id, 'orcia-root', 'ORCIA Enterprise', 'ENTERPRISE', NULL)"
+                    ),
+                    {"id": root_ou},
+                )
+            user_admin_id = UUID(new_uuid7_str())
+            ws_id = UUID(new_uuid7_str())
+            await conn.execute(
+                sa.text(
+                    "INSERT INTO users ("
+                    "  id, email, display_name, auth_mode, human_profile_archetype, "
+                    "  platform_role, primary_org_unit_id, is_active"
+                    ") VALUES ("
+                    "  :id, 'karim.admin@orcia.io', 'Karim Admin', 'LOCAL', 'SECOPS', "
+                    "  'PLATFORM_ADMIN', :ou_id, TRUE"
+                    ")"
+                ),
+                {"id": user_admin_id, "ou_id": root_ou},
+            )
+            await conn.execute(
+                sa.text(
+                    "INSERT INTO workspaces (id, slug, name, owner_org_unit_id) "
+                    "VALUES (:id, 'test-github-ws', 'Test GitHub WS', :ou_id)"
+                ),
+                {"id": ws_id, "ou_id": root_ou},
+            )
+
+        recorded_envs: list[dict[str, str]] = []
+        fake_sha = "0123456789abcdef0123456789abcdef01234567"  # pragma: allowlist secret
+
+        async def _fake_git_runner(
+            _argv: list[str], runner_env: dict[str, str], _timeout: float
+        ) -> tuple[int, str, str]:
+            recorded_envs.append(dict(runner_env))
+            return (0, f"{fake_sha}\trefs/heads/main\n", "")
+
+        monkeypatch.setattr("orcia_connectors.git_probe._default_git_runner", _fake_git_runner)
+
+        headers_admin = {"X-Orcia-Persona": "karim"}
+        async with app_client_factory() as client:
+            bad_gh = await client.post(
+                "/api/v1/settings/connectors",
+                headers=headers_admin,
+                json={
+                    "name": "Bad GitHub",
+                    "connector_kind": "GITHUB",
+                    "base_url": "",
+                    "auth_mode": "SERVICE_SECRET",
+                },
+            )
+            assert bad_gh.status_code == 422
+
+            gh_res = await client.post(
+                "/api/v1/settings/connectors",
+                headers=headers_admin,
+                json={
+                    "name": "GitHub Org",
+                    "connector_kind": "GITHUB",
+                    "base_url": "",
+                    "auth_mode": "SSH_DEPLOY_KEY",
+                },
+            )
+            assert gh_res.status_code == 201, gh_res.text
+            gh_conn = gh_res.json()
+            assert gh_conn["connector_kind"] == "GITHUB"
+            assert gh_conn["base_url"] == "https://github.com"
+
+            ssh_res = await client.post(
+                f"/api/v1/settings/connectors/{gh_conn['id']}/ssh-key",
+                headers=headers_admin,
+            )
+            assert ssh_res.status_code == 200, ssh_res.text
+            ssh_data = ssh_res.json()
+            assert ssh_data["ssh_public_key"].startswith("ssh-ed25519 ")
+            assert ssh_data["ssh_key_fingerprint"].startswith("SHA256:")
+            assert "PRIVATE KEY" not in ssh_res.text
+
+            list_conns_res = await client.get("/api/v1/settings/connectors", headers=headers_admin)
+            assert list_conns_res.status_code == 200
+            assert "PRIVATE KEY" not in list_conns_res.text
+            listed_gh = next(c for c in list_conns_res.json()["items"] if c["id"] == gh_conn["id"])
+            assert listed_gh["ssh_public_key"] == ssh_data["ssh_public_key"]
+            assert listed_gh["ssh_key_fingerprint"] == ssh_data["ssh_key_fingerprint"]
+
+            async with engine.connect() as conn:
+                row = (
+                    await conn.execute(
+                        sa.text(
+                            "SELECT encrypted_ssh_private_key, ssh_public_key, ssh_key_fingerprint "
+                            "FROM enterprise_connectors WHERE id = :id"
+                        ),
+                        {"id": UUID(gh_conn["id"])},
+                    )
+                ).one()
+                assert ":" in row[0]
+                assert "OPENSSH PRIVATE KEY" not in row[0]
+                assert row[1] == ssh_data["ssh_public_key"]
+                assert row[2] == ssh_data["ssh_key_fingerprint"]
+
+            probe_res = await client.post(
+                f"/api/v1/settings/connectors/{gh_conn['id']}/probe",
+                headers=headers_admin,
+                json={"repository_uri": "git@github.com:orcia/core.git"},
+            )
+            assert probe_res.status_code == 200, probe_res.text
+            probe_data = probe_res.json()
+            assert probe_data["reachable"] is True
+            assert probe_data["status_code"] == "OK"
+            assert probe_data["normalized_uri"] == "ssh://git@github.com/orcia/core.git"
+            assert probe_data["head_sha"] == fake_sha
+            assert "GIT_SSH_COMMAND" in recorded_envs[-1]
+
+            # PAT connector create + probe
+            canary_pat = "ghp_PG18CANARYPAT1234567890"  # pragma: allowlist secret
+            pat_conn_res = await client.post(
+                "/api/v1/settings/connectors",
+                headers=headers_admin,
+                json={
+                    "name": "GitHub PAT",
+                    "connector_kind": "GITHUB",
+                    "base_url": "",
+                    "auth_mode": "PERSONAL_ACCESS_TOKEN",
+                    "admin_secret_value": canary_pat,
+                },
+            )
+            assert pat_conn_res.status_code == 201, pat_conn_res.text
+            pat_conn = pat_conn_res.json()
+            pat_probe_res = await client.post(
+                f"/api/v1/settings/connectors/{pat_conn['id']}/probe",
+                headers=headers_admin,
+                json={"repository_uri": "https://github.com/orcia/core.git"},
+            )
+            assert pat_probe_res.status_code == 200, pat_probe_res.text
+            expected_b64 = base64.b64encode(f"x-access-token:{canary_pat}".encode()).decode("ascii")
+            assert recorded_envs[-1]["GIT_CONFIG_VALUE_0"] == f"Authorization: Basic {expected_b64}"
+
+            ds_res = await client.post(
+                f"/api/v1/workspaces/{ws_id}/datasources",
+                headers=headers_admin,
+                json={
+                    "alias": "orcia-github-repo",
+                    "scheme": "github",
+                    "uri": "git@github.com:orcia/core.git",
+                    "connector_id": gh_conn["id"],
+                },
+            )
+            assert ds_res.status_code == 201, ds_res.text
+            ds_id = ds_res.json()["id"]
+
+            ds_ssh_res = await client.post(
+                f"/api/v1/workspaces/{ws_id}/datasources/{ds_id}/ssh-key",
+                headers=headers_admin,
+            )
+            assert ds_ssh_res.status_code == 200, ds_ssh_res.text
+            ds_ssh_data = ds_ssh_res.json()
+            assert ds_ssh_data["ssh_public_key"].startswith("ssh-ed25519 ")
+            assert "PRIVATE KEY" not in ds_ssh_res.text
+
+            list_ds_res = await client.get(
+                f"/api/v1/workspaces/{ws_id}/datasources", headers=headers_admin
+            )
+            assert list_ds_res.status_code == 200
+            assert "PRIVATE KEY" not in list_ds_res.text
+            listed_ds = next(d for d in list_ds_res.json()["items"] if d["id"] == ds_id)
+            assert listed_ds["ssh_public_key"] == ds_ssh_data["ssh_public_key"]
+            assert listed_ds["ssh_key_fingerprint"] == ds_ssh_data["ssh_key_fingerprint"]
+
+            ds_probe_res = await client.post(
+                f"/api/v1/workspaces/{ws_id}/datasources/{ds_id}/probe",
+                headers=headers_admin,
+            )
+            assert ds_probe_res.status_code == 200, ds_probe_res.text
+            assert ds_probe_res.json()["reachable"] is True
+            assert "GIT_SSH_COMMAND" in recorded_envs[-1]
+
+            # Linked datasource without own SSH key inherits connector SSH key
+            # and TEAM_REFERENT_USER passthrough token.
+            ref_tok = "ghp_REFERENTCANARYTOKEN1234"  # pragma: allowlist secret
+            put_ref_tok = await client.put(
+                f"/api/v1/users/me/passthrough-tokens/{gh_conn['id']}",
+                headers=headers_admin,
+                json={"secret_value": ref_tok, "external_author_login": "karim"},
+            )
+            assert put_ref_tok.status_code == 200, put_ref_tok.text
+            inh_ds_res = await client.post(
+                f"/api/v1/workspaces/{ws_id}/datasources",
+                headers=headers_admin,
+                json={
+                    "alias": "orcia-github-inherited",
+                    "scheme": "github",
+                    "uri": "https://github.com/orcia/inherited.git",
+                    "connector_id": gh_conn["id"],
+                    "sync_identity_mode": "TEAM_REFERENT_USER",
+                    "referent_user_id": "karim.admin@orcia.io",
+                },
+            )
+            assert inh_ds_res.status_code == 201, inh_ds_res.text
+            inh_probe = await client.post(
+                f"/api/v1/workspaces/{ws_id}/datasources/{inh_ds_res.json()['id']}/probe",
+                headers=headers_admin,
+            )
+            assert inh_probe.status_code == 200, inh_probe.text
+            assert inh_probe.json()["reachable"] is True
+            assert "GIT_SSH_COMMAND" in recorded_envs[-1]
+            inh_b64 = base64.b64encode(f"x-access-token:{ref_tok}".encode()).decode("ascii")
+            assert recorded_envs[-1]["GIT_CONFIG_VALUE_0"] == f"Authorization: Basic {inh_b64}"
+
+            # PATCH checks: SERVICE_SECRET -> 422, base_url="" -> https://github.com,
+            # and host change preserves secrets.
+            bad_patch = await client.patch(
+                f"/api/v1/settings/connectors/{gh_conn['id']}",
+                headers=headers_admin,
+                json={"auth_mode": "SERVICE_SECRET"},
+            )
+            assert bad_patch.status_code == 422
+
+            empty_patch = await client.patch(
+                f"/api/v1/settings/connectors/{gh_conn['id']}",
+                headers=headers_admin,
+                json={"base_url": ""},
+            )
+            assert empty_patch.status_code == 200
+            assert empty_patch.json()["base_url"] == "https://github.com"
+
+            rebound_patch = await client.patch(
+                f"/api/v1/settings/connectors/{gh_conn['id']}",
+                headers=headers_admin,
+                json={"base_url": "https://github.internal"},
+            )
+            assert rebound_patch.status_code == 200
+            assert rebound_patch.json()["base_url"] == "https://github.internal"
+            rebound_probe = await client.post(
+                f"/api/v1/settings/connectors/{gh_conn['id']}/probe",
+                headers=headers_admin,
+                json={"repository_uri": "https://github.internal/orcia/core.git"},
+            )
+            assert rebound_probe.status_code == 200, rebound_probe.text
+            assert "GIT_SSH_COMMAND" in recorded_envs[-1]
+            assert recorded_envs[-1]["GIT_CONFIG_VALUE_0"] == f"Authorization: Basic {inh_b64}"
+
+        # Populated-row downgrade -> upgrade cycle
+        subprocess.run(
+            [alembic_bin, "-c", "infra/migrations/alembic.ini", "downgrade", "20261126_311"],
+            cwd=REPO_ROOT,
+            env=env,
+            check=True,
+        )
+        assert "ssh_public_key" not in await _col_names("enterprise_connectors")
+        assert "ssh_public_key" not in await _col_names("workspace_datasources")
+        subprocess.run(
+            [alembic_bin, "-c", "infra/migrations/alembic.ini", "upgrade", "head"],
+            cwd=REPO_ROOT,
+            env=env,
+            check=True,
+        )
+        assert "ssh_public_key" in await _col_names("enterprise_connectors")
+        assert "ssh_public_key" in await _col_names("workspace_datasources")
+    finally:
+        await engine.dispose()

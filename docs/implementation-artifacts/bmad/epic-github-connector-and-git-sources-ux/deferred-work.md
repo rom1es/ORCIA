@@ -1,0 +1,6 @@
+- source_plan: `docs/implementation-artifacts/bmad/epic-github-connector-and-git-sources-ux/tickets/story-native-github-connector-ed25519-deploy-keys-and-live-probe-plan.md`
+  summary: Add DNS resolution / `ssrf_guard` pinning adapter to `orcia_connectors.git_probe.probe_git_remote` without breaking socket-hermetic L1a/PG18 mocked tests.
+  evidence: `probe_git_remote` validates URI syntax and disables HTTP redirects, but relies on OS DNS resolution during live `git ls-remote` execution; designing a mock-safe DNS pinning hook keeps L1a/PG18 suites hermetic.
+- source_plan: `docs/implementation-artifacts/bmad/epic-github-connector-and-git-sources-ux/tickets/story-native-github-connector-ed25519-deploy-keys-and-live-probe-plan.md`
+  summary: Harden pre-existing `enforce_codegraph_access` helper in `apps/api/src/orcia_api/routers/_workspace_datasources_helpers.py` so `x-orcia-role`/`x-orcia-active-hat` headers cannot elevate contributor roles.
+  evidence: `apps/api/src/orcia_api/routers/_workspace_datasources_helpers.py:164-175` adds raw request headers to `candidate_roles` for pre-existing `workspace_datasources.py` routes; the new `/ssh-key` route in `_git_connector_probe_routes.py` uses a non-spoofable check directly.

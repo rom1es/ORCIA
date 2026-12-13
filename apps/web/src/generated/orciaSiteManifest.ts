@@ -6,15 +6,15 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-12",
+  "lastSyncedDate": "2026-12-13",
   "stats": {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 142,
     "installedPacksCount": 2,
-    "alembicMigrationsCount": 64,
+    "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 336,
+    "techLeadReportsCount": 339,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -269,7 +269,8 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "20261122_266a_story_26_6a_llm_supports_tools",
     "20261122_267_story_26_7_reflexive_execution_profile",
     "20261125_303_workflow_v2_runs",
-    "20261126_311_declarative_packs_v2"
+    "20261126_311_declarative_packs_v2",
+    "20261212_321_github_connector_ssh_deploy_keys"
   ],
   "architectureDecisions": [
     {
@@ -564,6 +565,27 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-13",
+      "phaseOrStory": "story-real-git-clone-indexing-ephemeral-ssh-transport-and-sync-status",
+      "reportFile": "2026-12-13-story-real-git-clone-indexing-ephemeral-ssh-transport-and-sync-status-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Execute real shallow Git clone/fetch inside codegraph_indexer using public HTTPS, PAT, or ephemeral 0600 SSH keyfiles, persist actual remote HEAD SHAs, propagate auth failures cleanly, and surf…"
+    },
+    {
+      "date": "2026-12-13",
+      "phaseOrStory": "story-guided-git-repository-onboarding-and-unified-sources-table-ux",
+      "reportFile": "2026-12-13-story-guided-git-repository-onboarding-and-unified-sources-table-ux-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Replace the raw 12-field source attach form with a guided Git onboarding flow (URL auto-detection, single access selector) and unify the Workspace Sources table labels, provider copy, and health badg…"
+    },
+    {
+      "date": "2026-12-12",
+      "phaseOrStory": "story-native-github-connector-ed25519-deploy-keys-and-live-probe",
+      "reportFile": "2026-12-12-story-native-github-connector-ed25519-deploy-keys-and-live-probe-tech-lead-report.md",
+      "domain": "Enterprise Connectors & Git Sources (feature)",
+      "summary": "Add native GITHUB connector support, HTTPS/SSH/git@ URI normalization with anti-SSRF validation, Ed25519 SSH deploy key generation into the AES-256-GCM vault, live Git probe diagnostics, and prov…"
+    },
     {
       "date": "2026-12-12",
       "phaseOrStory": "9",

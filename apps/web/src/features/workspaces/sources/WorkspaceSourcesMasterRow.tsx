@@ -3,6 +3,7 @@ import { OrciaIcon, OrciaSwitch, OrciaTooltip, StatusBadge } from "@orcia/ui";
 import React from "react";
 import type { Epic18SourcesLabels } from "../../../i18n/locales/epic18_sources_labels";
 import type { FeatureWorkspacesDictionary } from "../../../i18n/locales/feature_workspaces_labels";
+import { getLocalizedNatureLabel, resolveUnifiedSourceHealth } from "./sourceHealthHelpers";
 
 export interface WorkspaceSourcesMasterRowProps {
   readonly ds: WorkspaceDatasourceItemResponse;
@@ -44,10 +45,19 @@ export function WorkspaceSourcesMasterRow({
 }: WorkspaceSourcesMasterRowProps): React.ReactElement {
   const isCode = ds.source_nature === "SOURCE_CODE";
   const dsExtra = ds as unknown as { sync_status?: string; referent_user_id?: string };
-  const isSyncPaused =
-    dsExtra.sync_status === "PAUSED_REFERENT_RENEWAL_REQUIRED" ||
-    ds.codegraph_status === "PAUSED_REFERENT_RENEWAL_REQUIRED" ||
-    dsExtra.sync_status === "PAUSED";
+  const unifiedHealth = resolveUnifiedSourceHealth(ds, copy);
+  const isSyncPaused = unifiedHealth.isPaused;
+  const cgBadge = !ds.codegraph_enabled
+    ? { label: copy.codegraph.disabledBadge, tone: "neutral" as const }
+    : unifiedHealth.isPaused
+      ? { label: copy.codegraph.pausedBadge, tone: "amber" as const }
+      : unifiedHealth.isError
+        ? { label: copy.codegraph.errorBadge, tone: "crimson" as const }
+        : ds.codegraph_status === "READY"
+          ? { label: copy.codegraph.readyBadge, tone: "emerald" as const }
+          : ds.codegraph_status === "INDEXING"
+            ? { label: copy.codegraph.indexingBadge, tone: "cobalt" as const }
+            : { label: copy.codegraph.disabledBadge, tone: "neutral" as const };
 
   return (
     <tr
@@ -57,7 +67,9 @@ export function WorkspaceSourcesMasterRow({
       <td style={tdStyle}>
         <span style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}>
           {getNatureIcon(ds.source_nature ?? "DOCUMENT_KB")}
-          <span>{ds.source_nature ?? "DOCUMENT_KB"}</span>
+          <span data-testid={`source-nature-label-${ds.id}`}>
+            {getLocalizedNatureLabel(ds.source_nature, copy)}
+          </span>
         </span>
       </td>
       <td style={tdStyle}>
@@ -129,26 +141,7 @@ export function WorkspaceSourcesMasterRow({
               />
             )}
             <div style={{ display: "flex", flexDirection: "column" }}>
-              <StatusBadge
-                label={
-                  ds.codegraph_status === "READY"
-                    ? copy.codegraph.readyBadge
-                    : ds.codegraph_status === "INDEXING"
-                      ? copy.codegraph.indexingBadge
-                      : ds.codegraph_status === "PAUSED_REFERENT_RENEWAL_REQUIRED"
-                        ? copy.codegraph.pausedBadge
-                        : copy.codegraph.disabledBadge
-                }
-                tone={
-                  ds.codegraph_status === "READY"
-                    ? "emerald"
-                    : ds.codegraph_status === "INDEXING"
-                      ? "cobalt"
-                      : ds.codegraph_status === "PAUSED_REFERENT_RENEWAL_REQUIRED"
-                        ? "amber"
-                        : "neutral"
-                }
-              />
+              <StatusBadge label={cgBadge.label} tone={cgBadge.tone} />
               {ds.codegraph_enabled ? (
                 <span style={{ fontSize: "11px", color: "var(--color-muted-foreground)" }}>
                   {ds.codegraph_auth_mode === "WORKSPACE_LEAD_TOKEN"

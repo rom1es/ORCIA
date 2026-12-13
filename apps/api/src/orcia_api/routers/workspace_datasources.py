@@ -7,6 +7,9 @@ from typing import Annotated, Any
 from fastapi import APIRouter, Path, Query, Request
 
 from orcia_api.dependencies import get_or_create_shared_db_engine
+from orcia_api.routers._git_connector_probe_routes import (
+    datasources_git_probe_router,
+)
 from orcia_api.routers._workspace_datasources_helpers import (
     enforce_codegraph_access,
     enforce_datasource_mutation_access,
@@ -257,3 +260,6 @@ async def trigger_workspace_datasource_sync(
         datasource=serialize_datasource(rec),
         trace_id=trace_id_for_request(request),
     )
+
+
+router.include_router(datasources_git_probe_router)

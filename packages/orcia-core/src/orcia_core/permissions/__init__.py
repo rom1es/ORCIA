@@ -222,10 +222,12 @@ from orcia_core.permissions.workspace_sources_governance import (
     SourceFreshnessStatus,
     SourceNature,
     SourceSyncMode,
+    UnifiedSourceHealth,
     WorkspaceDatasourceRecord,
     can_manage_workspace_codegraph,
     evaluate_codegraph_governance_health,
     infer_source_nature_from_scheme,
+    resolve_unified_source_health,
 )
 
 DOMAIN_NAME: str = "permissions"
@@ -311,10 +313,12 @@ __all__ = [
     "SourceFreshnessStatus",
     "SourceNature",
     "SourceSyncMode",
+    "UnifiedSourceHealth",
     "WorkspaceDatasourceRecord",
     "can_manage_workspace_codegraph",
     "evaluate_codegraph_governance_health",
     "infer_source_nature_from_scheme",
+    "resolve_unified_source_health",
     "ALLOWED_SIGNER_ROLES",
     "ALLOWED_TIE_BREAK_POLICIES",
     "AutonomyContract",

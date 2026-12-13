@@ -10335,19 +10335,21 @@
               "OAUTH2_PASSTHROUGH",
               "PERSONAL_ACCESS_TOKEN",
               "OIDC_FEDERATION",
-              "SERVICE_SECRET"
+              "SERVICE_SECRET",
+              "SSH_DEPLOY_KEY"
             ],
             "title": "Auth Mode",
             "type": "string"
           },
           "base_url": {
+            "default": "",
             "maxLength": 512,
-            "minLength": 1,
             "title": "Base Url",
             "type": "string"
           },
           "connector_kind": {
             "enum": [
+              "GITHUB",
               "GITLAB",
               "JIRA",
               "CONFLUENCE",
@@ -10373,7 +10375,6 @@
         "required": [
           "connector_kind",
           "name",
-          "base_url",
           "auth_mode"
         ],
         "title": "EnterpriseConnectorCreateRequest",
@@ -10416,7 +10417,8 @@
               "OAUTH2_PASSTHROUGH",
               "PERSONAL_ACCESS_TOKEN",
               "OIDC_FEDERATION",
-              "SERVICE_SECRET"
+              "SERVICE_SECRET",
+              "SSH_DEPLOY_KEY"
             ],
             "title": "Auth Mode",
             "type": "string"
@@ -10427,6 +10429,7 @@
           },
           "connector_kind": {
             "enum": [
+              "GITHUB",
               "GITLAB",
               "JIRA",
               "CONFLUENCE",
@@ -10452,6 +10455,28 @@
           "name": {
             "title": "Name",
             "type": "string"
+          },
+          "ssh_key_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ssh Key Fingerprint"
+          },
+          "ssh_public_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ssh Public Key"
           },
           "updated_at_iso": {
             "title": "Updated At Iso",
@@ -10494,7 +10519,8 @@
                   "OAUTH2_PASSTHROUGH",
                   "PERSONAL_ACCESS_TOKEN",
                   "OIDC_FEDERATION",
-                  "SERVICE_SECRET"
+                  "SERVICE_SECRET",
+                  "SSH_DEPLOY_KEY"
                 ],
                 "type": "string"
               },
@@ -12460,6 +12486,101 @@
           "signed_and_active"
         ],
         "title": "GeneratedStarlarkMechanismResponse",
+        "type": "object"
+      },
+      "GitProbeRequest": {
+        "additionalProperties": false,
+        "description": "Optional parameters for live Git remote reachability probing (`REQ-04`).",
+        "properties": {
+          "repository_uri": {
+            "anyOf": [
+              {
+                "maxLength": 512,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Repository Uri"
+          },
+          "target_ref": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Ref"
+          }
+        },
+        "title": "GitProbeRequest",
+        "type": "object"
+      },
+      "GitProbeResponse": {
+        "additionalProperties": false,
+        "description": "Structured live Git probe result (`REQ-04`, zero secret echo).",
+        "properties": {
+          "head_sha": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Head Sha"
+          },
+          "latency_ms": {
+            "title": "Latency Ms",
+            "type": "integer"
+          },
+          "normalized_uri": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Normalized Uri"
+          },
+          "reachable": {
+            "title": "Reachable",
+            "type": "boolean"
+          },
+          "remediation": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remediation"
+          },
+          "status_code": {
+            "title": "Status Code",
+            "type": "string"
+          },
+          "trace_id": {
+            "title": "Trace Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reachable",
+          "status_code",
+          "latency_ms",
+          "trace_id"
+        ],
+        "title": "GitProbeResponse",
         "type": "object"
       },
       "GlossaryCandidateSchema": {
@@ -25796,6 +25917,47 @@
         "title": "SseEventEnvelopeResponse",
         "type": "object"
       },
+      "SshDeployKeyResponse": {
+        "additionalProperties": false,
+        "description": "Write-only Ed25519 SSH deploy key generation response (`INV-1`).",
+        "properties": {
+          "ssh_key_fingerprint": {
+            "title": "Ssh Key Fingerprint",
+            "type": "string"
+          },
+          "ssh_public_key": {
+            "title": "Ssh Public Key",
+            "type": "string"
+          },
+          "target_id": {
+            "title": "Target Id",
+            "type": "string"
+          },
+          "trace_id": {
+            "title": "Trace Id",
+            "type": "string"
+          },
+          "updated_at_iso": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At Iso"
+          }
+        },
+        "required": [
+          "target_id",
+          "ssh_public_key",
+          "ssh_key_fingerprint",
+          "trace_id"
+        ],
+        "title": "SshDeployKeyResponse",
+        "type": "object"
+      },
       "StageJiraActionRequest": {
         "additionalProperties": false,
         "description": "Request payload to stage a multi-project Jira operation (`AD-5`, `FR-24`).",
@@ -31191,7 +31353,8 @@
               "OAUTH2_PASSTHROUGH",
               "PERSONAL_ACCESS_TOKEN",
               "OIDC_FEDERATION",
-              "SERVICE_SECRET"
+              "SERVICE_SECRET",
+              "SSH_DEPLOY_KEY"
             ],
             "title": "Auth Mode",
             "type": "string"
@@ -31210,6 +31373,7 @@
           },
           "connector_kind": {
             "enum": [
+              "GITHUB",
               "GITLAB",
               "JIRA",
               "CONFLUENCE",
@@ -34650,6 +34814,28 @@
             ],
             "title": "Source Nature",
             "type": "string"
+          },
+          "ssh_key_fingerprint": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ssh Key Fingerprint"
+          },
+          "ssh_public_key": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ssh Public Key"
           },
           "sync_identity_mode": {
             "default": "SERVICE_ACCOUNT",
@@ -65311,6 +65497,305 @@
         ]
       }
     },
+    "/api/v1/settings/connectors/{connector_id}/probe": {
+      "post": {
+        "operationId": "probe_enterprise_connector_git_api_v1_settings_connectors__connector_id__probe_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "persona",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Persona"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/GitProbeRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitProbeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Run a live Git reachability probe using connector credentials",
+        "tags": [
+          "enterprise-connectors"
+        ]
+      }
+    },
+    "/api/v1/settings/connectors/{connector_id}/ssh-key": {
+      "post": {
+        "operationId": "generate_connector_ssh_deploy_key_api_v1_settings_connectors__connector_id__ssh_key_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "connector_id",
+            "required": true,
+            "schema": {
+              "title": "Connector Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "persona",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Persona"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SshDeployKeyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Generate and vault an Ed25519 SSH deploy key for an Enterprise Connector",
+        "tags": [
+          "enterprise-connectors"
+        ]
+      }
+    },
     "/api/v1/settings/connectors/{connector_id}/test-connection": {
       "post": {
         "description": "Fail-fast DBOS connector connection test (`< 5 s`, `Story 8.4`).",
@@ -73823,6 +74308,323 @@
           }
         ],
         "summary": "Update datasource settings, sync mode or codegraph options",
+        "tags": [
+          "workspace-datasources"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/datasources/{datasource_id}/probe": {
+      "post": {
+        "operationId": "probe_workspace_datasource_git_api_v1_workspaces__workspace_id__datasources__datasource_id__probe_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "datasource_id",
+            "required": true,
+            "schema": {
+              "title": "Datasource Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "persona",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Persona"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/GitProbeRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitProbeResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Run a live Git reachability probe for a workspace datasource",
+        "tags": [
+          "workspace-datasources"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/datasources/{datasource_id}/ssh-key": {
+      "post": {
+        "operationId": "generate_datasource_ssh_deploy_key_api_v1_workspaces__workspace_id__datasources__datasource_id__ssh_key_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "datasource_id",
+            "required": true,
+            "schema": {
+              "title": "Datasource Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "persona",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Persona"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SshDeployKeyResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Generate and vault an Ed25519 SSH deploy key for a workspace datasource",
         "tags": [
           "workspace-datasources"
         ]

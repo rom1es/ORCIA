@@ -3,6 +3,7 @@ import { createMemoryHistory, RouterProvider } from "@tanstack/react-router";
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { AdminConnectorsMcpBenchSection } from "../features/admin/connectors/AdminConnectorsMcpBenchSection";
 import { clearPlatformSetupStorage } from "../components/platformSetupStorageHelpers";
 import { createOrciaQueryClient, createOrciaRouter } from "../router";
 import {
@@ -133,7 +134,7 @@ describe("Story 33.2b Lot 2 — /admin per-tab RBAC, explicit 403 guard & Admin 
         return new Response(
           JSON.stringify({
             protocol: "MCP_STREAMABLE_HTTP_SSE",
-            endpoint_url: "https://mcp.entreprise.interne/api",
+            endpoint_url: "https://mcp.corp.test/sse",
             identity_mode: "SECRET_REF",
             can_activate: true,
             dry_run_audit_actor_type: "ADMIN_CONNECTION_TEST",
@@ -191,7 +192,18 @@ describe("Story 33.2b Lot 2 — /admin per-tab RBAC, explicit 403 guard & Admin 
     expect(screen.getByTestId("outbound-mcp-server-card")).toBeDefined();
     expect(screen.queryByTestId("governed-mcp-exposure-panel")).toBeNull();
 
-    fireEvent.click(screen.getByTestId("run-test-bench-btn"));
+    // Zero hardcoded placeholder URL when 0 datasources exist; bench run is disabled until URL is entered
+    expect(document.body.textContent ?? "").not.toContain("mcp.entreprise.interne");
+    const mcpUrlInput = screen.getByTestId("admin-mcp-endpoint-url-input") as HTMLInputElement;
+    expect(mcpUrlInput.value).toBe("");
+    const runBenchBtn = screen.getByTestId("run-test-bench-btn") as HTMLButtonElement;
+    expect(runBenchBtn.disabled).toBe(true);
+    expect(screen.getByTestId("admin-mcp-endpoint-empty-hint")).toBeDefined();
+
+    fireEvent.change(mcpUrlInput, { target: { value: "https://mcp.corp.test/sse" } });
+    expect(runBenchBtn.disabled).toBe(false);
+
+    fireEvent.click(runBenchBtn);
     expect(await screen.findByTestId("test-bench-step-1")).toBeDefined();
     expect(fetchUrls.some((u) => u.includes("/api/v1/settings/connectors/test-and-discover"))).toBe(true);
     expect(fetchUrls.some((u) => u.includes("/api/v1/mcp/exposure"))).toBe(false);
@@ -220,5 +232,32 @@ describe("Story 33.2b Lot 2 — /admin per-tab RBAC, explicit 403 guard & Admin 
       "settings-goto-workspace-sources-btn",
     )) as HTMLButtonElement;
     expect(btn.disabled).toBe(true);
+  });
+
+  it("pre-fills MCP endpoint from configured datasource when available and disables run when cleared", () => {
+    render(
+      <AdminConnectorsMcpBenchSection
+        isFr={false}
+        datasources={[
+          {
+            id: "ds-mcp-1",
+            alias: "mcp-gateway",
+            scheme: "https",
+            uri: "https://mcp.internal.example/v1",
+            status: "HEALTHY",
+          } as any,
+        ]}
+        canMutate={true}
+      />,
+    );
+
+    const urlInput = screen.getByTestId("admin-mcp-endpoint-url-input") as HTMLInputElement;
+    const runBtn = screen.getByTestId("run-test-bench-btn") as HTMLButtonElement;
+    expect(urlInput.value).toBe("https://mcp.internal.example/v1");
+    expect(runBtn.disabled).toBe(false);
+
+    fireEvent.change(urlInput, { target: { value: "   " } });
+    expect(runBtn.disabled).toBe(true);
+    expect(screen.getByTestId("admin-mcp-endpoint-empty-hint")).toBeDefined();
   });
 });

@@ -205,4 +205,6 @@ def serialize_datasource(rec: WorkspaceDatasourceRecord) -> WorkspaceDatasourceI
         codegraph_status_reason=rec.codegraph_status_reason,
         codegraph_last_indexed_at_iso=rec.codegraph_last_indexed_at_iso,
         codegraph_head_sha=rec.codegraph_head_sha,
+        ssh_public_key=rec.ssh_public_key,
+        ssh_key_fingerprint=rec.ssh_key_fingerprint,
     )

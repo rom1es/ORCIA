@@ -13,25 +13,43 @@ export interface FeatureAdminCatalogSettingsDictionary {
     readonly title: string;
     readonly globalGovernanceBadge: string;
     readonly addConnectorTitle: string;
+    readonly kindGithubOption: string;
     readonly kindGitlabOption: string;
     readonly kindJiraOption: string;
     readonly kindConfluenceOption: string;
     readonly kindOidcOption: string;
     readonly kindS3Option: string;
     readonly kindSmtpOption: string;
+    readonly namePlaceholderGithub: string;
     readonly namePlaceholderSmtp: string;
     readonly namePlaceholderDefault: string;
+    readonly baseUrlPlaceholderGithub: string;
     readonly baseUrlPlaceholderDefault: string;
     readonly authOAuth2Option: string;
     readonly authPatOption: string;
     readonly authOidcOption: string;
     readonly authServiceSecretOption: string; // pragma: allowlist secret
+    readonly authSshDeployKeyOption: string;
     readonly adminSecretPlaceholder: string; // pragma: allowlist secret
+    readonly sshKeyGeneratedAfterSaveHint: string;
     readonly saveConnectorBtn: string;
     readonly availableConnectorsTitle: string;
     readonly loadingConnectors: string;
     readonly emptyConnectors: string;
     readonly personalDelegatedBadge: string;
+    readonly sshPublicKeyLabel: string;
+    readonly generateSshKeyBtn: string;
+    readonly rotateSshKeyBtn: string;
+    readonly generatingSshKeyBtn: string;
+    readonly copySshKeyBtn: string;
+    readonly copiedSshKeyBtn: string;
+    readonly sshKeyGeneratedSuccess: string;
+    readonly probeRepoPlaceholder: string;
+    readonly probeBtn: string;
+    readonly probingBtn: string;
+    readonly probeReachableTemplate: string;
+    readonly probeUnreachableTemplate: string;
+    readonly probeHeadTemplate: string;
     readonly deleteBtn: string;
   };
   readonly orgTree: {
@@ -52,6 +70,9 @@ export interface FeatureAdminCatalogSettingsDictionary {
     readonly testBenchVerifiedTemplate: string;
     readonly testBenchIncompleteTemplate: string;
     readonly testBenchErrorContext: string;
+    readonly mcpEndpointUrlLabel: string;
+    readonly mcpEndpointUrlPlaceholder: string;
+    readonly mcpEndpointUrlRequiredHint: string;
     readonly defaultRemoteServiceName: string;
     readonly remoteActivatedBanner: string;
     readonly defaultMcpConnectorName: string;

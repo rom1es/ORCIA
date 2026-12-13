@@ -7,6 +7,7 @@
   "slow_unit_test_allowlist": [
     "tests.unit.core.test_core_domain_isolation::test_core_domain_isolation_ast_and_regex",
     "tests.unit.packs.test_story_31_1_apm_codec_and_security::test_apm_codec_decodes_superset_zip_and_dir_deterministically",
+    "tests.unit.test_api_schemas_validators::test_pyproject_exposes_executable_api_schemas_in_coverage_xml",
     "tests.unit.test_codebase_architectural_anti_patterns_audit::test_story_19_4_zero_hardcoded_model_names_in_production_seeds_and_router_defaults",
     "tests.unit.test_i18n_backend_catalog_and_english_dev_audit::test_backend_prompt_locale_neutrality_and_french_literal_ratchet",
     "tests.unit.test_i18n_backend_catalog_and_english_dev_audit::test_english_only_comments_and_docstrings_on_diff_against_main",

@@ -1,18 +1,31 @@
 import { OrciaDialog, OrciaIcon } from "@orcia/ui";
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import type {
   CreateWorkspaceDatasourceRequest,
   EnterpriseConnectorItemResponse,
+  GitProbeResponse,
+  SshDeployKeyResponse,
   UpdateWorkspaceDatasourceRequest,
   WorkspaceDatasourceItemResponse,
 } from "@orcia/api-client";
 import { useI18n } from "../../../i18n";
 import { formatRfc9457ErrorToBanner } from "../../../lib/formatRfc9457ErrorToBanner";
 import {
-  WorkspaceSourceAttachBaseFields,
-  type WorkspaceSourceNature,
-} from "./WorkspaceSourceAttachBaseFields";
+  applyNatureChangeToForm,
+  applyUriChangeToForm,
+  buildDatasourceAttachPayload,
+  buildInitialAttachFormState,
+  DEFAULT_ATTACH_FORM,
+  filterCompatibleGitConnectors,
+  inferInitialGitAccessMode,
+  parseGitRepositoryUrl,
+  validateGitRepositoryUriClient,
+  type GitAccessMode,
+  type WorkspaceSourceAttachFormState,
+} from "./gitSourceOnboardingHelpers";
+import { WorkspaceSourceAttachBaseFields } from "./WorkspaceSourceAttachBaseFields";
 import { WorkspaceSourceAttachCodegraphFields } from "./WorkspaceSourceAttachCodegraphFields";
+import { WorkspaceSourceAttachGitAccessSection } from "./WorkspaceSourceAttachGitAccessSection";
 import { WorkspaceSourceAttachSyncFields } from "./WorkspaceSourceAttachSyncFields";
 
 export interface WorkspaceSourceAttachModalProps {
@@ -26,25 +39,19 @@ export interface WorkspaceSourceAttachModalProps {
   readonly onSubmit: (
     payload: CreateWorkspaceDatasourceRequest | UpdateWorkspaceDatasourceRequest,
     isEdit: boolean,
+    explicitDatasourceId?: string,
   ) => Promise<void>;
+  readonly onEnsureDatasourceForGitAction?: (
+    payload: CreateWorkspaceDatasourceRequest | UpdateWorkspaceDatasourceRequest,
+    existingDatasourceId: string | null,
+  ) => Promise<WorkspaceDatasourceItemResponse | null>;
+  readonly onGenerateSshKey?: (datasourceId: string) => Promise<SshDeployKeyResponse>;
+  readonly onProbeGit?: (
+    datasourceId: string,
+    repositoryUri: string,
+    targetRef?: string | null,
+  ) => Promise<GitProbeResponse>;
 }
-
-const DEFAULT_FORM = {
-  alias: "",
-  scheme: "git",
-  uri: "",
-  nature: "DOCUMENT_KB" as WorkspaceSourceNature,
-  connectorId: "",
-  targetScope: "",
-  targetRef: "",
-  syncMode: "POLLING_24H" as "POLLING_24H" | "WEBHOOK_PUSH",
-  syncIdentityMode: "SERVICE_ACCOUNT" as "SERVICE_ACCOUNT" | "TEAM_REFERENT_USER",
-  serviceAccountId: "",
-  referentUserId: "",
-  cgEnabled: false,
-  cgAuthMode: "SERVICE_ACCOUNT" as "SERVICE_ACCOUNT" | "WORKSPACE_LEAD_TOKEN",
-  cgOwnerUserId: "",
-};
 
 export function WorkspaceSourceAttachModal({
   isOpen,
@@ -55,17 +62,45 @@ export function WorkspaceSourceAttachModal({
   onNavigateToAiModels,
   onClose,
   onSubmit,
+  onEnsureDatasourceForGitAction,
+  onGenerateSshKey,
+  onProbeGit,
 }: WorkspaceSourceAttachModalProps): React.ReactElement {
   const { dictionary, locale } = useI18n();
   const copy = dictionary.epic18Sources.modal;
 
-  const [form, setForm] = useState(DEFAULT_FORM);
+  const [form, setForm] = useState<WorkspaceSourceAttachFormState>(DEFAULT_ATTACH_FORM);
+  const [aliasManuallyEdited, setAliasManuallyEdited] = useState(false);
+  const [gitAccessMode, setGitAccessMode] = useState<GitAccessMode>("PUBLIC");
+  const [accessModeManuallySelected, setAccessModeManuallySelected] = useState(false);
+  const [activeDatasourceId, setActiveDatasourceId] = useState<string | null>(null);
+  const [sshPublicKey, setSshPublicKey] = useState<string | null>(null);
+  const [sshKeyFingerprint, setSshKeyFingerprint] = useState<string | null>(null);
+  const [isGeneratingSshKey, setIsGeneratingSshKey] = useState(false);
+  const [isCopiedSshKey, setIsCopiedSshKey] = useState(false);
+  const [isProbing, setIsProbing] = useState(false);
+  const [probeResult, setProbeResult] = useState<GitProbeResponse | null>(null);
+  const [gitActionError, setGitActionError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
 
-  const updateField = <K extends keyof typeof DEFAULT_FORM>(
+  const isGitSource = form.nature === "SOURCE_CODE";
+  const uriGuardError = useMemo(
+    () => (isGitSource ? validateGitRepositoryUriClient(form.uri) : null),
+    [isGitSource, form.uri],
+  );
+  const parsedGitUrl = useMemo(
+    () => (isGitSource ? parseGitRepositoryUrl(form.uri) : null),
+    [isGitSource, form.uri],
+  );
+  const compatibleGitConnectors = useMemo(
+    () => filterCompatibleGitConnectors(connectors, parsedGitUrl?.provider ?? null),
+    [connectors, parsedGitUrl?.provider],
+  );
+
+  const updateField = <K extends keyof WorkspaceSourceAttachFormState>(
     key: K,
-    value: (typeof DEFAULT_FORM)[K],
+    value: WorkspaceSourceAttachFormState[K],
   ) => {
     setSubmitError(null);
     setForm((prev) => ({ ...prev, [key]: value }));
@@ -73,78 +108,123 @@ export function WorkspaceSourceAttachModal({
 
   useEffect(() => {
     setSubmitError(null);
-    if (editingDatasource) {
-      setForm({
-        alias: editingDatasource.alias,
-        scheme: editingDatasource.scheme,
-        uri: editingDatasource.uri,
-        nature: editingDatasource.source_nature || "DOCUMENT_KB",
-        connectorId: editingDatasource.connector_id || "",
-        targetScope: editingDatasource.target_scope || "",
-        targetRef: editingDatasource.target_ref || "",
-        syncMode: editingDatasource.sync_mode || "POLLING_24H",
-        syncIdentityMode: editingDatasource.sync_identity_mode || "SERVICE_ACCOUNT",
-        serviceAccountId: editingDatasource.service_account_id || "",
-        referentUserId: editingDatasource.referent_user_id || "",
-        cgEnabled: Boolean(editingDatasource.codegraph_enabled),
-        cgAuthMode: editingDatasource.codegraph_auth_mode || "SERVICE_ACCOUNT",
-        cgOwnerUserId: editingDatasource.codegraph_owner_user_id || "",
-      });
-    } else if (!hasActiveEmbeddingModel) {
-      setForm({
-        ...DEFAULT_FORM,
-        nature: "SOURCE_CODE",
-        scheme: "git",
-        cgEnabled: false,
-      });
-    } else {
-      setForm(DEFAULT_FORM);
-    }
+    setGitActionError(null);
+    setProbeResult(null);
+    setIsCopiedSshKey(false);
+    setAccessModeManuallySelected(false);
+    setActiveDatasourceId(editingDatasource?.id ?? null);
+    setAliasManuallyEdited(Boolean(editingDatasource));
+    setGitAccessMode(inferInitialGitAccessMode(editingDatasource));
+    setSshPublicKey(editingDatasource?.ssh_public_key ?? null);
+    setSshKeyFingerprint(editingDatasource?.ssh_key_fingerprint ?? null);
+    setForm(buildInitialAttachFormState(editingDatasource, hasActiveEmbeddingModel));
   }, [editingDatasource, isOpen, hasActiveEmbeddingModel]);
 
-  const handleNatureChange = (newNature: typeof DEFAULT_FORM.nature) => {
-    const schemeMap: Record<string, string> = {
-      SOURCE_CODE: "git",
-      WORK_TRACKER: "jira",
-      RELATIONAL_SCHEMA: "sql",
-      DOCUMENT_KB: "confluence",
-    };
-    setForm((prev) => ({
-      ...prev,
-      nature: newNature,
-      ...(!editingDatasource
-        ? {
-            scheme: schemeMap[newNature] || "git",
-            cgEnabled: newNature === "SOURCE_CODE",
-          }
-        : {}),
-    }));
+  const handleNatureChange = (newNature: WorkspaceSourceAttachFormState["nature"]) => {
+    const { nextForm, parsed } = applyNatureChangeToForm(
+      form,
+      newNature,
+      Boolean(editingDatasource),
+      aliasManuallyEdited,
+    );
+    setForm(nextForm);
+    if (newNature === "SOURCE_CODE" && parsed?.isSshUri && !accessModeManuallySelected) {
+      setGitAccessMode("SSH_DEPLOY_KEY");
+    }
+  };
+
+  const handleAliasChange = (val: string) => {
+    setAliasManuallyEdited(val.trim().length > 0);
+    updateField("alias", val);
+  };
+
+  const handleUriChange = (val: string) => {
+    setSubmitError(null);
+    setGitActionError(null);
+    setProbeResult(null);
+    const { nextForm, parsed } = applyUriChangeToForm(form, val, aliasManuallyEdited);
+    setForm(nextForm);
+    if (isGitSource && parsed && !accessModeManuallySelected && !form.connectorId) {
+      setGitAccessMode(parsed.isSshUri ? "SSH_DEPLOY_KEY" : "PUBLIC");
+    }
+  };
+
+  const handleAccessModeChange = (mode: GitAccessMode) => {
+    setAccessModeManuallySelected(true);
+    setGitAccessMode(mode);
+    setGitActionError(null);
+    setProbeResult(null);
+    if (mode !== "PLATFORM_CONNECTOR" && form.connectorId) {
+      updateField("connectorId", "");
+    }
+  };
+
+  const buildPayload = () =>
+    buildDatasourceAttachPayload(form, gitAccessMode, parsedGitUrl?.scheme ?? null);
+
+  const ensureDatasourceId = async (): Promise<string | null> => {
+    if (!form.alias.trim() || !form.uri.trim() || uriGuardError) {
+      return null;
+    }
+    if (!onEnsureDatasourceForGitAction) return activeDatasourceId;
+    const saved = await onEnsureDatasourceForGitAction(buildPayload(), activeDatasourceId);
+    if (saved?.id) {
+      setActiveDatasourceId(saved.id);
+      return saved.id;
+    }
+    return activeDatasourceId;
+  };
+
+  const handleGenerateSshKey = async () => {
+    if (!onGenerateSshKey) return;
+    setIsGeneratingSshKey(true);
+    setGitActionError(null);
+    try {
+      const dsId = await ensureDatasourceId();
+      if (!dsId) return;
+      const res = await onGenerateSshKey(dsId);
+      setSshPublicKey(res.ssh_public_key);
+      setSshKeyFingerprint(res.ssh_key_fingerprint);
+    } catch (err: unknown) {
+      setGitActionError(formatRfc9457ErrorToBanner(err, locale).fullText);
+    } finally {
+      setIsGeneratingSshKey(false);
+    }
+  };
+
+  const handleCopySshKey = () => {
+    if (!sshPublicKey) return;
+    if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(sshPublicKey);
+    }
+    setIsCopiedSshKey(true);
+  };
+
+  const handleProbeGit = async () => {
+    if (!onProbeGit || !form.uri.trim() || uriGuardError) return;
+    setIsProbing(true);
+    setGitActionError(null);
+    try {
+      const dsId = await ensureDatasourceId();
+      if (!dsId) return;
+      const res = await onProbeGit(dsId, form.uri.trim(), form.targetRef.trim() || null);
+      setProbeResult(res);
+    } catch (err: unknown) {
+      setGitActionError(formatRfc9457ErrorToBanner(err, locale).fullText);
+    } finally {
+      setIsProbing(false);
+    }
   };
 
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.alias.trim() || !form.uri.trim()) return;
+    if (!form.alias.trim() || !form.uri.trim() || uriGuardError) return;
 
     setIsSubmitting(true);
     setSubmitError(null);
     try {
-      const payload: CreateWorkspaceDatasourceRequest = {
-        alias: form.alias.trim(),
-        scheme: form.scheme.trim().toLowerCase(),
-        uri: form.uri.trim(),
-        source_nature: form.nature,
-        connector_id: form.connectorId.trim() || null,
-        target_scope: form.targetScope.trim() || null,
-        target_ref: form.targetRef.trim() || null,
-        sync_mode: form.syncMode,
-        sync_identity_mode: form.syncIdentityMode,
-        service_account_id: form.serviceAccountId.trim() || null,
-        referent_user_id: form.referentUserId.trim() || null,
-        codegraph_enabled: form.nature === "SOURCE_CODE" ? form.cgEnabled : false,
-        codegraph_auth_mode: form.cgAuthMode,
-        codegraph_owner_user_id: form.cgOwnerUserId.trim() || null,
-      };
-      await onSubmit(payload, Boolean(editingDatasource));
+      const targetId = activeDatasourceId ?? editingDatasource?.id ?? undefined;
+      await onSubmit(buildPayload(), Boolean(targetId), targetId);
       onClose();
     } catch (err: unknown) {
       setSubmitError(formatRfc9457ErrorToBanner(err, locale).fullText);
@@ -215,21 +295,54 @@ export function WorkspaceSourceAttachModal({
           uri={form.uri}
           connectors={connectors}
           hasActiveEmbeddingModel={hasActiveEmbeddingModel}
+          detectedProvider={parsedGitUrl?.provider ?? null}
+          uriGuardError={uriGuardError}
           copy={copy}
           onNatureChange={handleNatureChange}
           onConnectorIdChange={(val) => updateField("connectorId", val)}
-          onAliasChange={(val) => updateField("alias", val)}
+          onAliasChange={handleAliasChange}
           onSchemeChange={(val) => updateField("scheme", val)}
-          onUriChange={(val) => updateField("uri", val)}
+          onUriChange={handleUriChange}
         />
 
+        {isGitSource ? (
+          <WorkspaceSourceAttachGitAccessSection
+            accessMode={gitAccessMode}
+            connectorId={form.connectorId}
+            compatibleConnectors={compatibleGitConnectors}
+            isWorkspaceLead={isWorkspaceLead}
+            sshPublicKey={sshPublicKey}
+            sshKeyFingerprint={sshKeyFingerprint}
+            isGeneratingSshKey={isGeneratingSshKey}
+            isCopiedSshKey={isCopiedSshKey}
+            isProbing={isProbing}
+            probeResult={probeResult}
+            gitActionError={gitActionError}
+            canProbe={Boolean(form.alias.trim() && form.uri.trim() && !uriGuardError)}
+            copy={copy.gitOnboarding}
+            onAccessModeChange={handleAccessModeChange}
+            onConnectorIdChange={(val) => updateField("connectorId", val)}
+            onGenerateSshKey={() => void handleGenerateSshKey()}
+            onCopySshKey={handleCopySshKey}
+            onProbeGit={() => void handleProbeGit()}
+          />
+        ) : null}
+
         <WorkspaceSourceAttachSyncFields
+          datasourceId={editingDatasource?.id ?? activeDatasourceId}
           targetScope={form.targetScope}
           targetRef={form.targetRef}
           syncMode={form.syncMode}
           syncIdentityMode={form.syncIdentityMode}
           referentUserId={form.referentUserId}
           serviceAccountId={form.serviceAccountId}
+          hideIdentityFields={isGitSource}
+          {...(isGitSource
+            ? {
+                targetScopePlaceholder: copy.gitOnboarding.gitTargetScopePlaceholder,
+                targetRefPlaceholder: copy.gitOnboarding.gitTargetRefPlaceholder,
+              }
+            : {})}
           copy={copy}
           onTargetScopeChange={(val) => updateField("targetScope", val)}
           onTargetRefChange={(val) => updateField("targetRef", val)}
@@ -246,6 +359,7 @@ export function WorkspaceSourceAttachModal({
             cgAuthMode={form.cgAuthMode}
             cgOwnerUserId={form.cgOwnerUserId}
             isWorkspaceLead={isWorkspaceLead}
+            hideAuthFields={isGitSource}
             copy={copy}
             onCgEnabledChange={(val) => updateField("cgEnabled", val)}
             onCgAuthModeChange={(val) => updateField("cgAuthMode", val)}
@@ -271,11 +385,12 @@ export function WorkspaceSourceAttachModal({
               isSubmitting ||
               !form.alias.trim() ||
               !form.uri.trim() ||
+              uriGuardError !== null ||
               (!hasActiveEmbeddingModel && form.nature !== "SOURCE_CODE")
             }
             className="orcia-ds-btn orcia-ds-btn-primary"
           >
-            {editingDatasource ? copy.updateBtn : copy.attachBtn}
+            {editingDatasource || activeDatasourceId ? copy.updateBtn : copy.attachBtn}
           </button>
         </div>
       </form>

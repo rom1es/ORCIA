@@ -1,6 +1,6 @@
 import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { clearPlatformSetupStorage } from "../components/platformSetupStorageHelpers";
 import { EnterpriseConnectorsSettingsSection } from "../features/admin/connectors/EnterpriseConnectorsSettingsSection";
 import { WorkspaceSourcesRagTab } from "../features/workspaces/WorkspaceSourcesRagTab";
@@ -257,5 +257,112 @@ describe("Story 17.4 — Connecteurs Socle, Mon Compte Passthrough & RAG Référ
     fireEvent.click(coldstartBtn);
     expect(useAuthSessionStore.getState().userSettingsModalOpen).toBe(true);
     expect(useAuthSessionStore.getState().userSettingsModalInitialTab).toBe("PASSTHROUGH_SOURCES");
+  });
+
+  it("filters auth modes per connector provider, defaults GitHub URL, and supports Ed25519 SSH key generation & live Git probe with F5 survival", async () => {
+    seedVitestPlatformSetupState(
+      { org_units: [], rbac_grants: [], llm_tiers: [], workspaces: [] },
+      { email: "admin@orcia.fr", displayName: "Admin Orcia" },
+    );
+    const writeTextMock = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, "clipboard", {
+      value: { writeText: writeTextMock },
+      configurable: true,
+    });
+
+    const firstRender = render(
+      <EnterpriseConnectorsSettingsSection
+        isFr={true}
+        copy={frDictionary.settingsHub}
+        openHelpSection={() => {}}
+        canMutate={true}
+      />,
+    );
+
+    const kindSelect = (await screen.findByTestId("connector-kind-select")) as HTMLSelectElement;
+    const baseUrlInput = screen.getByTestId("connector-base-url-input") as HTMLInputElement;
+    const authSelect = screen.getByTestId("connector-auth-mode-select") as HTMLSelectElement;
+
+    // Switch to GITHUB -> defaults baseUrl to https://github.com and filters auth modes
+    fireEvent.change(kindSelect, { target: { value: "GITHUB" } });
+    expect(baseUrlInput.value).toBe("https://github.com");
+    expect(Array.from(authSelect.options).map((o) => o.value)).toEqual([
+      "PERSONAL_ACCESS_TOKEN",
+      "SSH_DEPLOY_KEY",
+      "OAUTH2_PASSTHROUGH",
+    ]);
+    expect(authSelect.value).toBe("PERSONAL_ACCESS_TOKEN");
+
+    // Switch to SMTP_MAIL -> clears GitHub default URL and filters strictly to SERVICE_SECRET
+    fireEvent.change(kindSelect, { target: { value: "SMTP_MAIL" } });
+    expect(baseUrlInput.value).toBe("");
+    expect(Array.from(authSelect.options).map((o) => o.value)).toEqual(["SERVICE_SECRET"]);
+    expect(authSelect.value).toBe("SERVICE_SECRET");
+
+    // Switch back to GITHUB + SSH_DEPLOY_KEY -> hides admin secret input and shows hint
+    fireEvent.change(kindSelect, { target: { value: "GITHUB" } });
+    expect(baseUrlInput.value).toBe("https://github.com");
+    fireEvent.change(authSelect, { target: { value: "SSH_DEPLOY_KEY" } });
+    expect(screen.queryByTestId("connector-admin-secret-input")).toBeNull();
+    expect(screen.getByTestId("connector-ssh-after-save-hint")).toBeDefined();
+
+    // Register GitHub connector
+    fireEvent.change(screen.getByTestId("connector-name-input"), {
+      target: { value: "GitHub Org" },
+    });
+    fireEvent.click(screen.getByTestId("register-connector-submit-btn"));
+
+    await waitFor(() => {
+      expect(screen.getByText("GitHub Org")).toBeDefined();
+    });
+
+    // Generate Ed25519 SSH deploy key and copy public key
+    fireEvent.click(screen.getByTestId("generate-ssh-key-btn-conn-1"));
+    await waitFor(() => {
+      expect(screen.getByTestId("connector-ssh-public-key-conn-1").textContent).toContain("ssh-ed25519 ");
+    });
+    expect(screen.getByTestId("connector-ssh-fingerprint-conn-1").textContent).toContain("SHA256:");
+    fireEvent.click(screen.getByTestId("copy-ssh-key-btn-conn-1"));
+    expect(writeTextMock).toHaveBeenCalledWith(
+      expect.stringContaining("ssh-ed25519 "),
+    );
+
+    // F5 persistence: unmount and remount preserves SSH key metadata from server
+    firstRender.unmount();
+    render(
+      <EnterpriseConnectorsSettingsSection
+        isFr={true}
+        copy={frDictionary.settingsHub}
+        openHelpSection={() => {}}
+        canMutate={true}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId("connector-ssh-public-key-conn-1").textContent).toContain("ssh-ed25519 ");
+      expect(screen.getByTestId("connector-ssh-fingerprint-conn-1").textContent).toContain("SHA256:");
+    });
+
+    // Live Git probe success (SCP git@ URI) and 401 failure remediation
+    fireEvent.change(screen.getByTestId("connector-probe-uri-input-conn-1"), {
+      target: { value: "git@github.com:org/repo.git" },
+    });
+    fireEvent.click(screen.getByTestId("probe-connector-btn-conn-1"));
+    await waitFor(() => {
+      const result = screen.getByTestId("connector-probe-result-conn-1");
+      expect(result.getAttribute("role")).toBe("status");
+      expect(result.textContent).toContain("OK");
+      expect(result.textContent).toContain("abcdef1234");  // pragma: allowlist secret
+    });
+
+    fireEvent.change(screen.getByTestId("connector-probe-uri-input-conn-1"), {
+      target: { value: "https://github.com/org/unauthorized.git" },
+    });
+    fireEvent.click(screen.getByTestId("probe-connector-btn-conn-1"));
+    await waitFor(() => {
+      const result = screen.getByTestId("connector-probe-result-conn-1");
+      expect(result.getAttribute("role")).toBe("alert");
+      expect(result.textContent).toContain("AUTH_FAILED");
+      expect(result.textContent).toContain("deploy key");
+    });
   });
 });

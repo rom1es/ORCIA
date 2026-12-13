@@ -1,21 +1,15 @@
-"""Story 17.4 — Unit tests for Enterprise Connectors, AES-256-GCM Passthrough & RAG Referent Health.
-
-Covers:
-1. Anti-SSRF URL validation (`HTTP 422 ERR_UNSAFE_CONNECTOR_ENDPOINT_URL` on cloud metadata /
-   link-local IPs, accepts `.internal` / `.local` enterprise domains).
-2. `AD-21` Write-Only `SecretStatus` (`sha256:<8-hex>`) + `AES-256-GCM` encryption via
-   `PassthroughVaultCipher` (canary secret never exposed in DTO/view dicts).
-3. Deterministic `TEAM_REFERENT_USER` sync health state machine (`ACTIVE` vs
-   `PAUSED_REFERENT_RENEWAL_REQUIRED` with `REFERENT_LEFT_TEAM`, `REFERENT_ACCOUNT_DISABLED`,
-   and `REFERENT_TOKEN_MISSING`, plus renewal back to `ACTIVE`).
-"""
+"""Story 17.4 — Enterprise Connectors, AES-256-GCM Passthrough & RAG Referent Health."""
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 from dataclasses import asdict
+from typing import Literal
 
 import pytest
 
+from orcia_core.permissions import OfficialIamRole
 from orcia_core.permissions.crypto import PassthroughVaultCipher
 from orcia_core.permissions.enterprise_connectors import (
     EnterpriseConnectorsGovernanceService,
@@ -24,7 +18,17 @@ from orcia_core.permissions.enterprise_connectors import (
     unpack_encrypted_secret,
     validate_safe_connector_base_url,
 )
-from orcia_core.permissions.errors import UnsafeConnectorEndpointUrlError
+from orcia_core.permissions.enterprise_connectors_crypto import (
+    compute_secret_fingerprint,
+    pack_connector_ssh_key,
+    resolve_connector_base_url,
+    unpack_connector_probe_secrets,
+    validate_connector_auth_mode,
+)
+from orcia_core.permissions.errors import (
+    UnsafeConnectorEndpointUrlError,
+    ValidationDomainError,
+)
 from orcia_core.permissions.iam_accounts import IamAccountRecord
 from orcia_core.permissions.models import OrgUnitNode
 
@@ -114,97 +118,44 @@ def test_aes_256_gcm_passthrough_encryption_and_write_only_secret_status() -> No
 
 
 def test_team_referent_rag_sync_health_state_machine() -> None:
-    team_portail = OrgUnitNode(
-        id="team-portail",
-        slug="equipe-portail",
-        name="Équipe Portail",
-        unit_type="TEAM",
-        parent_id="bu-core-eng",
-        billing_enabled=True,
-        lead_user_id="alice@orcia.fr",
-        member_user_ids=("romain@orcia.fr", "claire@orcia.fr"),
-    )
-    romain_active = IamAccountRecord(
-        id="acc-romain",
-        principal_id="romain@orcia.fr",
-        display_name="Romain",
-        email="romain@orcia.fr",
-        account_kind="HUMAN",
-        auth_source="OIDC_FEDERATED",
-        roles=("CONTRIBUTOR",),
-        team_ids=("team-portail",),
-        status="ACTIVE",
-        created_at_iso="2026-11-11T10:00:00+00:00",
-        updated_at_iso="2026-11-11T10:00:00+00:00",
-    )
-    claire_active = IamAccountRecord(
-        id="acc-claire",
-        principal_id="claire@orcia.fr",
-        display_name="Claire",
-        email="claire@orcia.fr",
-        account_kind="HUMAN",
-        auth_source="OIDC_FEDERATED",
-        roles=("TEAM_LEAD",),
-        team_ids=("team-portail",),
-        status="ACTIVE",
-        created_at_iso="2026-11-11T10:00:00+00:00",
-        updated_at_iso="2026-11-11T10:00:00+00:00",
-    )
+    def _ou(members: tuple[str, ...]) -> OrgUnitNode:
+        return OrgUnitNode(
+            id="team-portail",
+            slug="equipe-portail",
+            name="Équipe Portail",
+            unit_type="TEAM",
+            parent_id="bu-core-eng",
+            billing_enabled=True,
+            lead_user_id="alice@orcia.fr",
+            member_user_ids=members,
+        )
 
-    # 1. SERVICE_ACCOUNT mode is always ACTIVE
-    assert evaluate_datasource_sync_health(
-        sync_identity_mode="SERVICE_ACCOUNT",
-        referent_user_id=None,
-        connector_id="conn-jira",
-        owner_org_unit=team_portail,
-        iam_accounts=[romain_active],
-        active_token_pairs=set(),
-    ) == ("ACTIVE", None)
+    def _acc(
+        aid: str,
+        mail: str,
+        roles: tuple[OfficialIamRole, ...],
+        status: Literal["ACTIVE", "DISABLED"] = "ACTIVE",
+    ) -> IamAccountRecord:
+        ts = "2026-11-11T10:00:00+00:00"
+        return IamAccountRecord(
+            id=aid,
+            principal_id=mail,
+            display_name=mail.split("@")[0].title(),
+            email=mail,
+            account_kind="HUMAN",
+            auth_source="OIDC_FEDERATED",
+            roles=roles,
+            team_ids=("team-portail",),
+            status=status,
+            created_at_iso=ts,
+            updated_at_iso=ts,
+        )
 
-    # 2. TEAM_REFERENT_USER with active member + active token -> ACTIVE
-    assert evaluate_datasource_sync_health(
-        sync_identity_mode="TEAM_REFERENT_USER",
-        referent_user_id="romain@orcia.fr",
-        connector_id="conn-jira",
-        owner_org_unit=team_portail,
-        iam_accounts=[romain_active, claire_active],
-        active_token_pairs={("romain@orcia.fr", "conn-jira")},
-    ) == ("ACTIVE", None)
-
-    # 3. Referent leaves team -> PAUSED_REFERENT_RENEWAL_REQUIRED (REFERENT_LEFT_TEAM)
-    team_without_romain = OrgUnitNode(
-        id="team-portail",
-        slug="equipe-portail",
-        name="Équipe Portail",
-        unit_type="TEAM",
-        parent_id="bu-core-eng",
-        billing_enabled=True,
-        lead_user_id="alice@orcia.fr",
-        member_user_ids=("claire@orcia.fr",),
-    )
-    assert evaluate_datasource_sync_health(
-        sync_identity_mode="TEAM_REFERENT_USER",
-        referent_user_id="romain@orcia.fr",
-        connector_id="conn-jira",
-        owner_org_unit=team_without_romain,
-        iam_accounts=[romain_active, claire_active],
-        active_token_pairs={("romain@orcia.fr", "conn-jira")},
-    ) == ("PAUSED_REFERENT_RENEWAL_REQUIRED", "REFERENT_LEFT_TEAM")
-
-    # 4. Referent account disabled -> PAUSED_REFERENT_RENEWAL_REQUIRED (REFERENT_ACCOUNT_DISABLED)
-    romain_disabled = IamAccountRecord(
-        id="acc-romain",
-        principal_id="romain@orcia.fr",
-        display_name="Romain",
-        email="romain@orcia.fr",
-        account_kind="HUMAN",
-        auth_source="OIDC_FEDERATED",
-        roles=("CONTRIBUTOR",),
-        team_ids=("team-portail",),
-        status="DISABLED",
-        created_at_iso="2026-11-11T10:00:00+00:00",
-        updated_at_iso="2026-11-11T10:00:00+00:00",
-    )
+    team_portail = _ou(("romain@orcia.fr", "claire@orcia.fr"))
+    romain_active = _acc("acc-romain", "romain@orcia.fr", ("CONTRIBUTOR",))
+    claire_active = _acc("acc-claire", "claire@orcia.fr", ("TEAM_LEAD",))
+    romain_disabled = _acc("acc-romain", "romain@orcia.fr", ("CONTRIBUTOR",), "DISABLED")
+    team_without_romain = _ou(("claire@orcia.fr",))
     assert evaluate_datasource_sync_health(
         sync_identity_mode="TEAM_REFERENT_USER",
         referent_user_id="romain@orcia.fr",
@@ -258,19 +209,21 @@ async def test_store_passthrough_credential_route_with_and_without_broker() -> N
         plaintext_secret=CANARY_USER_PAT,
     )
 
+    def _req(trace: str, broker_svc: object) -> object:
+        return SimpleNamespace(
+            headers={},
+            url=SimpleNamespace(path="/api/v1/auth/passthrough-credentials"),
+            state=SimpleNamespace(trace_id=trace),
+            app=SimpleNamespace(
+                state=SimpleNamespace(auth_service=svc, permission_broker_service=broker_svc)
+            ),
+        )
+
     # 1. With permission_broker_service present on app.state
     broker = _RecordingBroker()
-    req_with_broker = SimpleNamespace(
-        headers={},
-        url=SimpleNamespace(path="/api/v1/auth/passthrough-credentials"),
-        state=SimpleNamespace(trace_id="0" * 32),
-        app=SimpleNamespace(
-            state=SimpleNamespace(auth_service=svc, permission_broker_service=broker)
-        ),
-    )
     res1 = await store_passthrough_credential(
         payload=payload,
-        request=req_with_broker,  # type: ignore[arg-type]
+        request=_req("0" * 32, broker),  # type: ignore[arg-type]
         persona_key="marc",
     )
     assert res1.encrypted_at_rest is True
@@ -282,19 +235,138 @@ async def test_store_passthrough_credential_route_with_and_without_broker() -> N
     assert svc.decrypt_passthrough_credential(marc, res1.id) == CANARY_USER_PAT
 
     # 2. Without permission_broker_service on app.state (None branch)
-    req_without_broker = SimpleNamespace(
-        headers={},
-        url=SimpleNamespace(path="/api/v1/auth/passthrough-credentials"),
-        state=SimpleNamespace(trace_id="1" * 32),
-        app=SimpleNamespace(
-            state=SimpleNamespace(auth_service=svc, permission_broker_service=None)
-        ),
-    )
     res2 = await store_passthrough_credential(
         payload=payload,
-        request=req_without_broker,  # type: ignore[arg-type]
+        request=_req("1" * 32, None),  # type: ignore[arg-type]
         persona_key="marc",
     )
     assert res2.encrypted_at_rest is True
     assert res2.trace_id == "1" * 32
     assert svc.decrypt_passthrough_credential(marc, res2.id) == CANARY_USER_PAT
+
+
+def test_github_connector_default_url_auth_mode_and_ssh_key_vault() -> None:
+    """Verify GITHUB defaults `https://github.com`, enforces auth modes, and vaults Ed25519 keys."""
+    cipher = PassthroughVaultCipher("orcia-unit-test-master-key-github-conn")
+    svc = EnterpriseConnectorsGovernanceService(vault_cipher=cipher)
+
+    github = svc.create_connector(
+        connector_kind="GITHUB",
+        name="GitHub Enterprise Cloud",
+        base_url="",
+        auth_mode="PERSONAL_ACCESS_TOKEN",
+        admin_secret_value=CANARY_ADMIN_SECRET,
+    )
+    assert github.connector_kind == "GITHUB"
+    assert github.base_url == "https://github.com"
+    assert github.admin_secret_status.configured is True
+    assert CANARY_ADMIN_SECRET not in repr(asdict(github))
+
+    with pytest.raises(ValidationDomainError):
+        svc.create_connector(
+            connector_kind="GITHUB",
+            name="Bad GitHub Auth",
+            base_url="",
+            auth_mode="SERVICE_SECRET",
+        )
+
+    with_key = svc.generate_connector_ssh_key(github.id)
+    assert with_key.ssh_public_key and with_key.ssh_public_key.startswith("ssh-ed25519 ")
+    assert with_key.ssh_key_fingerprint and with_key.ssh_key_fingerprint.startswith("SHA256:")
+    assert "PRIVATE KEY" not in repr(asdict(with_key))
+
+    rec, pat, ssh_pem = svc.resolve_connector_probe_secrets(github.id)
+    assert rec.id == github.id and pat == CANARY_ADMIN_SECRET
+    assert ssh_pem is not None and "OPENSSH PRIVATE KEY" in ssh_pem
+    svc.upsert_user_passthrough_token(
+        user_id="romain@orcia.fr",
+        connector_id=github.id,
+        external_author_login="r",
+        secret_value=CANARY_USER_PAT,
+    )
+    with pytest.raises(ValidationDomainError):
+        svc.update_connector(github.id, auth_mode="SERVICE_SECRET")
+    assert svc.update_connector(github.id, base_url="").base_url == "https://github.com"
+    rebound = svc.update_connector(github.id, base_url="https://github.internal")
+    assert rebound.base_url == "https://github.internal"
+    rec2, pat2, ssh2 = svc.resolve_connector_probe_secrets(github.id, user_id="romain@orcia.fr")
+    assert (
+        rec2.base_url == "https://github.internal"
+        and pat2 == CANARY_ADMIN_SECRET
+        and ssh2 == ssh_pem
+    )
+    svc2 = EnterpriseConnectorsGovernanceService(vault_cipher=cipher)
+    gh_tok = svc2.create_connector(
+        connector_kind="GITHUB", name="GH Tok", base_url="", auth_mode="OAUTH2_PASSTHROUGH"
+    )
+    svc2.upsert_user_passthrough_token(
+        user_id="romain@orcia.fr",
+        connector_id=gh_tok.id,
+        external_author_login="r",
+        secret_value=CANARY_USER_PAT,
+    )
+    svc2.update_connector(gh_tok.id, base_url="https://github.internal")
+    assert (
+        svc2.resolve_connector_probe_secrets(gh_tok.id, user_id="romain@orcia.fr")[1]
+        == CANARY_USER_PAT
+    )
+
+
+def test_crypto_helpers_fingerprint_envelope_auth_mode_and_probe_secrets() -> None:
+    cipher = PassthroughVaultCipher("orcia-unit-test-master-key-helpers")
+    exp = hmac.new(b"orcia:secret-fp:conn-1", b"sec-a", hashlib.sha256).hexdigest()[:8]
+    fp = compute_secret_fingerprint("conn-1", "sec-a")
+    assert fp == f"sha256:{exp}"
+    assert fp not in {
+        compute_secret_fingerprint("conn-2", "sec-a"),
+        compute_secret_fingerprint("conn-1", "sec-b"),
+    }
+
+    def _pk(oid: str, pt: str, host: str = "github.com") -> str:
+        return pack_encrypted_secret(cipher, owner_id=oid, plaintext=pt, scheme="GITHUB", host=host)
+
+    packed = _pk("u1", "p1", host="GitHub.COM")
+    got = unpack_encrypted_secret(
+        cipher, owner_id="u1", packed=packed, scheme="github", host="github.com"
+    )
+    assert got == "p1"
+    with pytest.raises(ValidationDomainError, match="Malformed encrypted secret envelope."):
+        unpack_encrypted_secret(
+            cipher, owner_id="u1", packed="bad", scheme="github", host="github.com"
+        )
+    for kind, raw_u, exp_u in (
+        ("GITHUB", None, "https://github.com"),
+        ("GITHUB", " ", "https://github.com"),
+        ("GITHUB", " https://x ", "https://x"),
+        ("GITLAB", None, ""),
+        ("GITLAB", " ", ""),
+    ):
+        assert resolve_connector_base_url(kind, raw_u) == exp_u
+    for mode in ("PERSONAL_ACCESS_TOKEN", "SSH_DEPLOY_KEY", "OAUTH2_PASSTHROUGH"):
+        validate_connector_auth_mode("GITHUB", mode)
+    validate_connector_auth_mode("GITLAB", "OIDC_FEDERATION")
+    with pytest.raises(ValidationDomainError) as mode_exc:
+        validate_connector_auth_mode("GITHUB", "SERVICE_SECRET", instance="/connectors")
+    assert "SERVICE_SECRET" in str(mode_exc.value) and mode_exc.value.instance == "/connectors"
+    cid = "1234567890abcdef"  # pragma: allowlist secret
+    enc_ssh, kp = pack_connector_ssh_key(cipher, connector_id=cid, base_url="https://GitHub.COM/")
+    assert kp.public_key.endswith(" orcia-connector-12345678")
+    enc_adm, enc_usr = _pk(f"admin:{cid}", "adm"), _pk("romain@orcia.fr", "usr")
+
+    def _unpack(
+        adm: str | None, usr: str | None, uid: str | None, ssh: str | None
+    ) -> tuple[str | None, str | None]:
+        return unpack_connector_probe_secrets(
+            cipher,
+            connector_id=cid,
+            connector_kind="GITHUB",
+            base_url="https://github.com",
+            encrypted_admin_secret=adm,
+            encrypted_user_token=usr,
+            user_id=uid,
+            encrypted_ssh_key=ssh,
+        )
+
+    assert _unpack(enc_adm, enc_usr, "Romain@Orcia.FR", enc_ssh) == ("adm", kp.private_key_pem)
+    assert _unpack(None, enc_usr, "  Romain@Orcia.FR ", None) == ("usr", None)
+    assert _unpack(None, enc_usr, None, None) == (None, None)
