@@ -6,6 +6,7 @@ import asyncio
 import contextlib
 import os
 import signal
+import time
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any
@@ -38,6 +39,12 @@ from orcia_core.permissions import (
     PassthroughVaultCipher,
 )
 from orcia_core.permissions.secret_manager import EnvelopeVaultSecretProvider
+from orcia_worker._git_polling_sweep import (
+    build_trigger_dispatcher_dramatiq_broker,
+    resolve_polling_24h_sweep_tick_seconds,
+    run_polling_24h_git_sweep_async,
+)
+from orcia_worker._git_repo_runtime import resolve_worker_vault_cipher
 from orcia_worker.outbox_relay import DramatiqOutboxRelay, OutboxEventBus
 
 logger = get_logger("orcia.worker.trigger_dispatcher")
@@ -50,6 +57,8 @@ class TriggerDispatcherCycleSummary:
     log_sink_dispatched: int
     cron_dispatched: int
     outbox_relayed: int
+    polling_24h_probed: int = 0
+    polling_24h_enqueued: int = 0
 
 
 async def run_trigger_dispatcher_cycle(
@@ -58,6 +67,9 @@ async def run_trigger_dispatcher_cycle(
     engine: AsyncEngine | None = None,
     help_service: HelpGenerationAndHotAttachmentService | None = None,
     now_utc: datetime | None = None,
+    run_polling_24h_sweep: bool = True,
+    polling_vault_cipher: PassthroughVaultCipher | None = None,
+    polling_broker: Any | None = None,
 ) -> TriggerDispatcherCycleSummary:
     """Execute one bounded cycle: LogSink scan, CRON evaluation, and Outbox relay."""
     now = now_utc or datetime.now(UTC)
@@ -81,10 +93,29 @@ async def run_trigger_dispatcher_cycle(
         )
         relay = DramatiqOutboxRelay(event_bus=bus, engine=engine)
         outbox_count = await relay.relay_sql_pending_batch(uow, batch_size=50)
+    polling_probed = 0
+    polling_enqueued = 0
+    if run_polling_24h_sweep and engine is not None and hasattr(engine, "connect"):
+        try:
+            sweep = await run_polling_24h_git_sweep_async(
+                engine,
+                vault_cipher=polling_vault_cipher,
+                broker=polling_broker,
+                now_utc=now,
+            )
+            polling_probed = sweep.probed
+            polling_enqueued = sweep.enqueued
+        except Exception as exc:
+            logger.warning(
+                "worker.trigger_dispatcher.polling_24h_failed",
+                error_type=type(exc).__name__,
+            )
     return TriggerDispatcherCycleSummary(
         log_sink_dispatched=sum(1 for o in log_outcomes if o.dispatched),
         cron_dispatched=sum(1 for o in cron_outcomes if o.dispatched),
         outbox_relayed=outbox_count,
+        polling_24h_probed=polling_probed,
+        polling_24h_enqueued=polling_enqueued,
     )
 
 
@@ -110,7 +141,13 @@ async def serve_trigger_dispatcher_daemon(
         redis_client = aioredis.from_url(resolved_redis, decode_responses=False)
 
     http_client = httpx.AsyncClient(timeout=httpx.Timeout(30.0, connect=5.0))
+    polling_broker: Any | None = None
     try:
+        polling_cipher = resolve_worker_vault_cipher() if engine is not None else None
+        if engine is not None:
+            polling_broker = build_trigger_dispatcher_dramatiq_broker(
+                redis_url=resolved_redis or None
+            )
         secret_provider = EnvelopeVaultSecretProvider()
         log_sink = build_log_sink_from_env(http_client=http_client, secret_provider=secret_provider)
         audit_sink = SqlAuditLedgerService(engine=engine) if engine is not None else None
@@ -158,13 +195,19 @@ async def serve_trigger_dispatcher_daemon(
         )
         logger.info("worker.trigger_dispatcher.started", once=once)
         summary = await run_trigger_dispatcher_cycle(
-            dispatcher, engine=engine, help_service=help_gen_svc
+            dispatcher,
+            engine=engine,
+            help_service=help_gen_svc,
+            polling_vault_cipher=polling_cipher,
+            polling_broker=polling_broker,
         )
         logger.info(
             "worker.trigger_dispatcher.cycle",
             log_sink_dispatched=summary.log_sink_dispatched,
             cron_dispatched=summary.cron_dispatched,
             outbox_relayed=summary.outbox_relayed,
+            polling_24h_probed=summary.polling_24h_probed,
+            polling_24h_enqueued=summary.polling_24h_enqueued,
         )
         if once:
             logger.info("worker.trigger_dispatcher.stopped", reason="once")
@@ -177,15 +220,31 @@ async def serve_trigger_dispatcher_daemon(
                 loop.add_signal_handler(sig, stop_event.set)
 
         interval = max(0.5, float(poll_interval_seconds))
+        sweep_tick = resolve_polling_24h_sweep_tick_seconds()
+        last_sweep_mono = time.monotonic()
         while not stop_event.is_set():
             with contextlib.suppress(TimeoutError):
                 await asyncio.wait_for(stop_event.wait(), timeout=interval)
             if stop_event.is_set():
                 break
-            await run_trigger_dispatcher_cycle(dispatcher, engine=engine, help_service=help_gen_svc)
+            now_mono = time.monotonic()
+            should_sweep = (now_mono - last_sweep_mono) >= sweep_tick
+            if should_sweep:
+                last_sweep_mono = now_mono
+            await run_trigger_dispatcher_cycle(
+                dispatcher,
+                engine=engine,
+                help_service=help_gen_svc,
+                run_polling_24h_sweep=should_sweep,
+                polling_vault_cipher=polling_cipher,
+                polling_broker=polling_broker,
+            )
         logger.info("worker.trigger_dispatcher.stopped", reason="signal")
         return 0
     finally:
+        if polling_broker is not None:
+            with contextlib.suppress(Exception):
+                polling_broker.close()
         with contextlib.suppress(Exception):
             await http_client.aclose()
         if redis_client is not None:

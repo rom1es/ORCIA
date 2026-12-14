@@ -214,7 +214,54 @@ async def test_run_trigger_dispatcher_cycle_with_and_without_engine(
         engine=sentinel_engine,  # type: ignore[arg-type]
     )
     assert summary_db.outbox_relayed == 3
+    assert summary_db.polling_24h_probed == 0
     assert len(dispatcher.published_events) == 1
+
+    # Connectable engine exercises POLLING_24H sweep success, opt-out, and fail-closed isolation
+    from orcia_worker._git_polling_sweep import Polling24hSweepSummary
+
+    class _ConnectableEngine:
+        def connect(self) -> Any:
+            raise AssertionError("not called when sweep monkeypatched")
+
+    sweep_calls: list[Any] = []
+
+    async def _ok_sweep(eng: Any, **kw: Any) -> Polling24hSweepSummary:
+        sweep_calls.append((eng, kw))
+        return Polling24hSweepSummary(scanned=2, probed=2, unchanged=1, enqueued=1)
+
+    monkeypatch.setattr(daemon_mod, "run_polling_24h_git_sweep_async", _ok_sweep)
+    conn_engine = _ConnectableEngine()
+    cipher_sentinel = PassthroughVaultCipher("1" * 32)
+    broker_sentinel = object()
+    summary_sweep = await daemon_mod.run_trigger_dispatcher_cycle(
+        dispatcher,  # type: ignore[arg-type]
+        engine=conn_engine,  # type: ignore[arg-type]
+        polling_vault_cipher=cipher_sentinel,
+        polling_broker=broker_sentinel,
+    )
+    assert summary_sweep.polling_24h_probed == 2
+    assert summary_sweep.polling_24h_enqueued == 1
+    assert len(sweep_calls) == 1
+    assert sweep_calls[0][1]["vault_cipher"] is cipher_sentinel
+    assert sweep_calls[0][1]["broker"] is broker_sentinel
+
+    summary_skip = await daemon_mod.run_trigger_dispatcher_cycle(
+        dispatcher,  # type: ignore[arg-type]
+        engine=conn_engine,  # type: ignore[arg-type]
+        run_polling_24h_sweep=False,
+    )
+    assert summary_skip.polling_24h_probed == 0 and len(sweep_calls) == 1
+
+    async def _boom_sweep(*_a: Any, **_kw: Any) -> Polling24hSweepSummary:
+        raise RuntimeError("transient sweep error")
+
+    monkeypatch.setattr(daemon_mod, "run_polling_24h_git_sweep_async", _boom_sweep)
+    summary_err = await daemon_mod.run_trigger_dispatcher_cycle(
+        dispatcher,  # type: ignore[arg-type]
+        engine=conn_engine,  # type: ignore[arg-type]
+    )
+    assert summary_err.outbox_relayed == 3 and summary_err.polling_24h_probed == 0
 
 
 @pytest.mark.asyncio
@@ -239,6 +286,13 @@ async def test_serve_trigger_dispatcher_daemon_once_and_db_redis_cleanup(
         async def aclose(self) -> None:
             disposed.append("redis")
 
+    class _FakePollingBroker:
+        def close(self) -> None:
+            disposed.append("broker")
+
+    built_broker = _FakePollingBroker()
+    captured_cycle_kwargs: list[dict[str, Any]] = []
+
     import redis.asyncio as aioredis
 
     monkeypatch.setenv("ORCIA_TRIGGER_DAEMON_USE_DB", "1")
@@ -246,8 +300,12 @@ async def test_serve_trigger_dispatcher_daemon_once_and_db_redis_cleanup(
     monkeypatch.setattr(daemon_mod, "async_sessionmaker", lambda *_a, **_kw: "fake-sm")
     monkeypatch.setattr(aioredis, "from_url", lambda *_a, **_kw: _FakeRedis())
     monkeypatch.setattr(daemon_mod, "build_autonomous_trigger_executor", lambda **_kw: object())
+    monkeypatch.setattr(
+        daemon_mod, "build_trigger_dispatcher_dramatiq_broker", lambda **_kw: built_broker
+    )
 
-    async def _fake_cycle(*_a: Any, **_kw: Any) -> daemon_mod.TriggerDispatcherCycleSummary:
+    async def _fake_cycle(*_a: Any, **kw: Any) -> daemon_mod.TriggerDispatcherCycleSummary:
+        captured_cycle_kwargs.append(dict(kw))
         return daemon_mod.TriggerDispatcherCycleSummary(0, 0, 0)
 
     monkeypatch.setattr(daemon_mod, "run_trigger_dispatcher_cycle", _fake_cycle)
@@ -257,7 +315,9 @@ async def test_serve_trigger_dispatcher_daemon_once_and_db_redis_cleanup(
         redis_url="redis://localhost:6379/0",
     )
     assert rc_full == 0
-    assert disposed == ["redis", "engine"]
+    assert disposed == ["broker", "redis", "engine"]
+    assert captured_cycle_kwargs[0]["polling_broker"] is built_broker
+    assert isinstance(captured_cycle_kwargs[0]["polling_vault_cipher"], PassthroughVaultCipher)
 
 
 @pytest.mark.asyncio
@@ -302,6 +362,49 @@ async def test_serve_trigger_dispatcher_daemon_loop_and_deterministic_sigint(
 
 
 @pytest.mark.asyncio
+async def test_serve_trigger_dispatcher_daemon_polling_tick_throttle(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from orcia_worker import trigger_dispatcher_daemon as daemon_mod
+
+    monkeypatch.setattr(daemon_mod, "resolve_database_url", lambda: "")
+    loop = asyncio.get_running_loop()
+    captured: dict[int, Any] = {}
+    orig_add = loop.add_signal_handler
+    monkeypatch.setattr(
+        loop, "add_signal_handler", lambda s, cb, *a: captured.setdefault(s, lambda: cb(*a))
+    )
+
+    async def _instant_wait_for(coro: Any, timeout: float) -> Any:
+        coro.close()
+        raise TimeoutError
+
+    monkeypatch.setattr(asyncio, "wait_for", _instant_wait_for)
+    mono_values = iter([100.0, 110.0, 170.0])
+    monkeypatch.setattr(
+        daemon_mod, "time", SimpleNamespace(monotonic=lambda: next(mono_values, 200.0))
+    )
+    monkeypatch.setattr(daemon_mod, "resolve_polling_24h_sweep_tick_seconds", lambda: 60.0)
+    sweep_flags: list[bool | None] = []
+
+    async def _fake_cycle(*_a: Any, **kw: Any) -> daemon_mod.TriggerDispatcherCycleSummary:
+        sweep_flags.append(kw.get("run_polling_24h_sweep"))
+        if len(sweep_flags) >= 3 and signal.SIGINT in captured:
+            captured[signal.SIGINT]()
+        return daemon_mod.TriggerDispatcherCycleSummary(0, 0, 0)
+
+    monkeypatch.setattr(daemon_mod, "run_trigger_dispatcher_cycle", _fake_cycle)
+    try:
+        rc = await daemon_mod.serve_trigger_dispatcher_daemon(
+            once=False, poll_interval_seconds=0.5, database_url="", redis_url=""
+        )
+        assert rc == 0
+        assert sweep_flags == [None, False, True]
+    finally:
+        monkeypatch.setattr(loop, "add_signal_handler", orig_add)
+
+
+@pytest.mark.asyncio
 async def test_finops_and_triggers_di_providers_cache_backfill_and_resumer(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -338,7 +441,7 @@ async def test_finops_and_triggers_di_providers_cache_backfill_and_resumer(
 
     # Trigger _engine / _repo / _autonomous_executor backfill branches
     state.db_engine = engine_sentinel
-    trig1._autonomous_executor = None  # type: ignore[attr-defined]
+    trig1._autonomous_executor = None
     assert deps.get_audit_ledger_service(req)._engine is engine_sentinel  # type: ignore[arg-type]
     assert deps.get_finops_accounting_service(req)._engine is engine_sentinel  # type: ignore[arg-type]
     assert deps.get_cognitive_impact_service(req)._engine is engine_sentinel  # type: ignore[arg-type]
@@ -348,7 +451,7 @@ async def test_finops_and_triggers_di_providers_cache_backfill_and_resumer(
     trig2 = deps.get_trigger_dispatcher_service(req)  # type: ignore[arg-type]
     assert trig2 is trig1 and trig2._repo is not None and trig2._autonomous_executor is not None
     assert deps.get_trigger_dispatcher_service(req) is trig1  # type: ignore[arg-type]
-    trig2._autonomous_executor = None  # type: ignore[attr-defined]
+    trig2._autonomous_executor = None
     assert deps.get_trigger_dispatcher_service(req)._autonomous_executor is not None  # type: ignore[arg-type]
     assert audit1 is deps.get_audit_ledger_service(req)  # type: ignore[arg-type]
     assert cog1 is deps.get_cognitive_impact_service(req)  # type: ignore[arg-type]

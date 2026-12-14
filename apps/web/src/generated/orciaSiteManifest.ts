@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 347,
+    "techLeadReportsCount": 348,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -585,6 +585,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-13-story-real-git-clone-indexing-ephemeral-ssh-transport-and-sync-status-tech-lead-report.md",
       "domain": "General (feature)",
       "summary": "Execute real shallow Git clone/fetch inside codegraph_indexer using public HTTPS, PAT, or ephemeral 0600 SSH keyfiles, persist actual remote HEAD SHAs, propagate auth failures cleanly, and surf…"
+    },
+    {
+      "date": "2026-12-13",
+      "phaseOrStory": "story-periodic-polling-24h-git-change-sweep-in-trigger-dispatcher",
+      "reportFile": "2026-12-13-story-periodic-polling-24h-git-change-sweep-in-trigger-dispatcher-tech-lead-report.md",
+      "domain": "Worker / Source Code RAG (feature)",
+      "summary": "Add a periodic POLLING_24H (Sonde 24h) sweep in trigger-dispatcher running git ls-remote and enqueueing codegraph_indexer only when remote HEAD differs from codegraph_head_sha."
     },
     {
       "date": "2026-12-13",
