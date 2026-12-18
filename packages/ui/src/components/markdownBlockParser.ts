@@ -1,5 +1,5 @@
 export interface ParsedMarkdownBlock {
-  readonly kind: "heading" | "code" | "ul" | "ol" | "paragraph";
+  readonly kind: "heading" | "code" | "math" | "ul" | "ol" | "paragraph";
   readonly level?: 1 | 2 | 3 | 4;
   readonly language?: string;
   readonly text?: string;
@@ -78,15 +78,41 @@ function normalizeInlineMarkdownSpacing(raw: string): string {
     return `\n@@ORCIA_CODE_BLOCK_${idx}@@\n`;
   });
 
-  const normalizedText = withPlaceholders
+  const mathPlaceholders: string[] = [];
+  const withMathPlaceholders = withPlaceholders
+    .replace(/^[ \t]*\$\$([\s\S]*?)\$\$[ \t]*$/gm, (_match, body) => {
+      const inner = String(body ?? "").trim();
+      if (!inner) {
+        return "";
+      }
+      const idx = mathPlaceholders.length;
+      mathPlaceholders.push(`$$\n${inner}\n$$`);
+      return `\n@@ORCIA_MATH_BLOCK_${idx}@@\n`;
+    })
+    .replace(/^[ \t]*\\\[([\s\S]*?)\\\][ \t]*$/gm, (_match, body) => {
+      const inner = String(body ?? "").trim();
+      if (!inner) {
+        return "";
+      }
+      const idx = mathPlaceholders.length;
+      mathPlaceholders.push(`$$\n${inner}\n$$`);
+      return `\n@@ORCIA_MATH_BLOCK_${idx}@@\n`;
+    });
+
+  const normalizedText = withMathPlaceholders
     .replace(/([^\n])\s+(#{1,4}\s+)/g, "$1\n\n$2")
     .replace(/([^\n])\s+(\*\s+\*{1,2}[A-Za-zÀ-ÖØ-öø-ÿ0-9])/g, "$1\n$2")
     .replace(/([^\n])\s+(-\s+\*{1,2}[A-Za-zÀ-ÖØ-öø-ÿ0-9])/g, "$1\n$2");
 
-  return normalizedText.replace(/@@ORCIA_CODE_BLOCK_(\d+)@@/g, (_m, idxStr) => {
-    const idx = Number(idxStr);
-    return codePlaceholders[idx] ?? "";
-  });
+  return normalizedText
+    .replace(/@@ORCIA_MATH_BLOCK_(\d+)@@/g, (_m, idxStr) => {
+      const idx = Number(idxStr);
+      return mathPlaceholders[idx] ?? "";
+    })
+    .replace(/@@ORCIA_CODE_BLOCK_(\d+)@@/g, (_m, idxStr) => {
+      const idx = Number(idxStr);
+      return codePlaceholders[idx] ?? "";
+    });
 }
 
 export function parseMarkdownBlocks(rawContent: string): ParsedMarkdownBlock[] {
@@ -95,7 +121,7 @@ export function parseMarkdownBlocks(rawContent: string): ParsedMarkdownBlock[] {
   }
 
   const normalized = normalizeInlineMarkdownSpacing(rawContent);
-  const segments = normalized.split(/(```[a-zA-Z0-9_-]*\n[\s\S]*?\n```)/g);
+  const segments = normalized.split(/(```[a-zA-Z0-9_-]*\n[\s\S]*?\n```|\$\$\n[\s\S]*?\n\$\$)/g);
   const blocks: ParsedMarkdownBlock[] = [];
 
   for (const segment of segments) {
@@ -110,6 +136,18 @@ export function parseMarkdownBlocks(rawContent: string): ParsedMarkdownBlock[] {
         language: (codeMatch[1] || "code").trim(),
         text: (codeMatch[2] || "").trimEnd(),
       });
+      continue;
+    }
+
+    const mathMatch = /^\$\$\n([\s\S]*?)\n\$\$$/.exec(segment.trim());
+    if (mathMatch) {
+      const inner = (mathMatch[1] || "").trim();
+      if (inner) {
+        blocks.push({
+          kind: "math",
+          text: inner,
+        });
+      }
       continue;
     }
 
