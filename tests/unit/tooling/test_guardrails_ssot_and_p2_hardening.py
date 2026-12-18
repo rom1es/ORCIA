@@ -377,3 +377,24 @@ def test_p2_6_audit_tests_and_anti_padding_share_ast_signal_logic(tmp_path: Path
     assert "TAUTOLOGICAL_MOCK_TEST" in m_taut.flags
     assert count_test_assertion_signals(funcs["test_tautological"]) == (4, 0, 0, 1)
     assert find_tautological_mock_tests(repo) == ["tests/unit/test_signals.py::test_tautological"]
+
+
+def test_wave3_req06_07_10_11_governance_and_strategy_sync() -> None:
+    build_txt = (REPO_ROOT / "_bmad" / "custom" / "bmad-build.toml").read_text(encoding="utf-8")
+    ssot_txt = (REPO_ROOT / "docs" / "agent-playbooks" / "GOVERNANCE-SSOT.md").read_text("utf-8")
+    strat_txt = (REPO_ROOT / "docs" / "strategy" / "strategie-agentique-hybride.md").read_text(
+        encoding="utf-8"
+    )
+    for tok in ("220k", "65", "Q-08b", "0.35M WtU", "< 60k", "exit_plan_mode", "phase0", "fmt-fix"):
+        assert tok in build_txt and tok in ssot_txt and tok in strat_txt
+    for tok in (
+        "compute_code_digest",
+        "compute_docs_digest",
+        "--reuse-fast-verdict",
+        "cliff_excess_wtu",
+        "--project-id",
+        "diff-<short_sha>-signatures.md",
+        "pre-merge-fast",
+        "deep <= 7%",
+    ):
+        assert tok in strat_txt

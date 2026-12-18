@@ -134,3 +134,57 @@ def test_scout_pack_emits_compact_symbol_and_line_range_manifest_for_py_and_ts(
         "| `apps/web/src/widget.ts:11-13` | `export buildLabel` |",
     ):
         assert expected_row in pack
+
+
+def test_wave3_fin03_hygiene_and_arch_orcia_td3_caps() -> None:
+    build_txt = (REPO_ROOT / "_bmad" / "custom" / "bmad-build.toml").read_text(encoding="utf-8")
+    ssot_txt = (REPO_ROOT / "docs" / "agent-playbooks" / "GOVERNANCE-SSOT.md").read_text("utf-8")
+    fin03_tokens = (
+        "fmt-fix",
+        "impact --files",
+        "exit_plan_mode",
+        "backgrounding",
+        "serial raw `pytest`",
+        "&&",
+        "confirmatory",
+    )
+    for doc in (build_txt, ssot_txt):
+        assert all(tok in doc for tok in fin03_tokens)
+        assert "deep <= 7%" in doc and "diff-<short_sha>-signatures.md" in doc
+
+    for skill in ("bmad-build", "bmad-build-auto"):
+        wf = _load_wf(skill)
+        facts = "\n".join(str(x) for x in wf["persistent_facts"])
+        handoff = str(wf["implementation_handoff"])
+        assert all(tok in facts for tok in fin03_tokens)
+        assert all(
+            tok in handoff
+            for tok in (
+                "fmt-fix",
+                "impact --files",
+                "exit_plan_mode",
+                "backgrounding",
+                "serial raw `pytest`",
+                "&&",
+                "confirmatory",
+            )
+        )
+
+
+@pytest.mark.parametrize("skill", ["bmad-build", "bmad-build-auto", "bmad-code-review"])
+def test_arch_orcia_caps_and_narrow_triggers(skill: str) -> None:
+    wf = _load_wf(skill)
+    arch = next(lens for lens in wf["thorough_lenses"] if lens.get("id") == "arch-orcia")
+    inst = str(arch["instruction"])
+    assert all(
+        tok in inst
+        for tok in (
+            "<= 12 turns",
+            "<= 15 `read_file` calls",
+            "diff-<short_sha>-signatures.md",
+            "deep <= 7%",
+            "Tier-1",
+            "contract/schema",
+            "epic",
+        )
+    )

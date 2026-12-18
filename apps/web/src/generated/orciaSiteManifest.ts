@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 349,
+    "techLeadReportsCount": 350,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -565,6 +565,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-18",
+      "phaseOrStory": "story-execution-architecture-t-d3-review-discipline-and-strategy-sync",
+      "reportFile": "2026-12-18-story-execution-architecture-t-d3-review-discipline-and-strategy-sync-tech-lead-report.md",
+      "domain": "Tooling & Governance (chore)",
+      "summary": "Execution Architecture T-D3 Review Discipline and Strategy Sync"
+    },
     {
       "date": "2026-12-18",
       "phaseOrStory": "story-deterministic-tooling-guardrails-and-finops-telemetry",

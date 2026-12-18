@@ -34,6 +34,7 @@ VALID_AGENT_CHECK_SUBCOMMANDS = frozenset(
         "preflight",
         "phase0",
         "fmt-check",
+        "fmt-fix",
         "run",
         "search",
         "stage-diff",
@@ -201,6 +202,16 @@ def validate_cli_invocations(invocations: list[CliInvocation]) -> list[str]:
         ),
         (
             "agent_check.py",
+            "fmt-fix",
+            ("--root", "--max-lines", "--json"),
+        ),
+        (
+            "agent_token_report.py",
+            None,
+            ("--conv", "--project-id", "--summaries-db", "--strict"),
+        ),
+        (
+            "agent_check.py",
             "close-story",
             (
                 "--plan",
@@ -349,3 +360,19 @@ def test_always_on_tooling_in_agents_md_and_vitest_debug_print_limit() -> None:
 
     vitest_cfg = (REPO_ROOT / "apps" / "web" / "vitest.config.ts").read_text(encoding="utf-8")
     assert "DEBUG_PRINT_LIMIT" in vitest_cfg and "1000" in vitest_cfg
+
+
+def test_wave3_req06_req09_contracts_in_bmad_tomls_and_ssot() -> None:
+    build_text = (BMAD_CUSTOM_DIR / "bmad-build.toml").read_text(encoding="utf-8")
+    rules_text = (BMAD_CUSTOM_DIR / "rules.toml").read_text(encoding="utf-8")
+    ssot_text = SSOT_PATH.read_text(encoding="utf-8")
+    for doc in (build_text, ssot_text):
+        assert "Exec-A" in doc and "Exec-B" in doc
+        assert "220k tokens" in doc or "220k` tokens" in doc
+        assert "65 turns" in doc or "65` turns" in doc
+        assert "gate --profile post-worker" in doc
+    for doc in (build_text, rules_text):
+        assert "<= 12 turns and <= 15 `read_file` calls" in doc
+    assert "<= 12` turns, `<= 15` `read_file` calls" in ssot_text
+    for doc in (build_text, rules_text, ssot_text):
+        assert all(tok in doc for tok in ("deep <= 7%", "diff-<short_sha>-signatures.md"))
