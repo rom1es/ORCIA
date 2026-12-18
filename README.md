@@ -28,12 +28,12 @@ When an organization deploys AI across a team or department, it quickly runs int
 - **The problem**: In most tools, everything gets mixed into ad-hoc prompts copied from user to user—hard to maintain, test, and share.
 - **ORCIA's answer**: ORCIA separates four complementary building blocks:
 
-| Concept                    | Concrete Role for the Team                                                                                                                     | Example Usage                                                                                                 |
-| :------------------------- | :--------------------------------------------------------------------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------------------------ |
-| **Conversational Assistant** | Everyday partner to explore workspace sources, ask questions with verified citations, draft notes, and collaborate in shared folders.        | "Summarize the impact of this Jira ticket on our billing API, citing the relevant documentation and code."   |
-| **Agents**                 | Specialized roles equipped with precise domain instructions, a defined action boundary, and controlled access to workspace tools.              | *Software Architect* Agent, *Business Analyst* Agent, *Security Auditor* Agent.                               |
-| **Skills**                 | Atomic, testable, and reusable capabilities shared across multiple agents or processes (code analysis, business rule checks, schema generation). | *Verify OpenAPI Contract Compliance* Skill, *Extract Ticket Acceptance Criteria* Skill.                         |
-| **Processes**              | Orchestrated step chains combining human work, agent runs, skill executions, and validation gates up to deliverable publication.               | *Transform a Functional Ticket into a Validated Tech Spec* Process, *Release Readiness Review* Process.      |
+| Concept                      | Concrete Role for the Team                                                                                                                       | Example Usage                                                                                              |
+| :--------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------- | :--------------------------------------------------------------------------------------------------------- |
+| **Conversational Assistant** | Everyday partner to explore workspace sources, ask questions with verified citations, draft notes, and collaborate in shared folders.            | "Summarize the impact of this Jira ticket on our billing API, citing the relevant documentation and code." |
+| **Agents**                   | Specialized roles equipped with precise domain instructions, a defined action boundary, and controlled access to workspace tools.                | *Software Architect* Agent, *Business Analyst* Agent, *Security Auditor* Agent.                            |
+| **Skills**                   | Atomic, testable, and reusable capabilities shared across multiple agents or processes (code analysis, business rule checks, schema generation). | *Verify OpenAPI Contract Compliance* Skill, *Extract Ticket Acceptance Criteria* Skill.                    |
+| **Processes**                | Orchestrated step chains combining human work, agent runs, skill executions, and validation gates up to deliverable publication.                 | *Transform a Functional Ticket into a Validated Tech Spec* Process, *Release Readiness Review* Process.    |
 
 ### 1.4. Controlling Security and AI Model Costs
 - **The problem**: Granting AI access to enterprise systems raises data-leakage risks, unauthorized writes to production tools, and runaway token spend.
@@ -45,37 +45,39 @@ When an organization deploys AI across a team or department, it quickly runs int
 
 ---
 
-## 2. Functional Overview (The 8 Application Screens)
+## **2\. Functional Overview (The 9 Navigation Entries)**
 
-The ORCIA web interface is organized around a sidebar giving access to **8 complementary screens**, paired with global quick search (`⌘K` / `Ctrl+K`) and a workspace switcher:
+The ORCIA web interface is organized around a 4-zone shell with **9 navigation entries**, paired with global quick search (⌘K / Ctrl+K), a unified workspace selector, and a bottom-left account menu:
 
 1. **Cockpit**:
-   - Summary view of pending actions for the signed-in user and their team: agent arbitration requests, process steps ready for review or approval, and live run tracking.
-   - Allows one-click task claiming so two teammates never work on the same approval simultaneously.
+   * Summary view of pending actions for the signed-in user and their team: agent arbitration requests, mandatory human anchors, process steps ready for review, and live run tracking.
+   * Supports one-click task claiming so two teammates never work on the same approval simultaneously.
 2. **My Assistant**:
-   - Conversational workspace connected to the active workspace's documentation sources and code repositories.
-   - Offers three response modes depending on need (*Fast*, *Invoke an Agent or Skill*, *Deep Analysis*), displays exact citations for used sources, and organizes threads into private or team-shared **topic folders**.
+   * Conversational workspace connected to the active workspace's documentation, ontology, and code repositories (including surgical line-range inspection \#Lstart-end).
+   * Offers three speed tiers, deterministic server-verified citations (with phantom citation purging), and private or team-shared **topic folders**.
 3. **My Workspaces**:
-   - End-to-end Workspace management: connecting data sources (Git, Confluence, Jira, databases), monitoring document indexing, configuring deliverable publication targets, and maintaining the workspace's business glossary and rules.
-4. **My Agents & Skills**:
-   - Centralized catalog to browse, configure, and test specialized **Agents**, reusable **Skills**, and external tool connectors/servers (**MCP** and remote agents) with a built-in test bench.
-5. **My Processes**:
-   - Design, customization, and execution of multi-step workflow chains.
-   - Tracks detailed progress for each run, displays review summaries at every validation gate, and supports re-running a process from a specific step after adjustments without losing prior step history.
-6. **Control & Cost Center**:
-   - Operational and financial supervision dashboard: tracks AI model spend, token usage by team and workspace, budget compliance, and the immutable audit ledger of operations.
-7. **Settings**:
-   - Platform and scope administration: organizational hierarchy, users and roles, AI model provider configuration (cloud or local), connectors, and secret management.
-8. **Contextual Help**:
-   - Integrated documentation center and contextual help drawer (`❓`) that automatically opens the user guide matching the active screen to guide users step by step.
+   * End-to-end Workspace management: connecting multi-nature sources (Git, Confluence, Jira, databases), differential freshness tracking (SHA-256, webhooks, 24h probes), read-only **Code Graph MCP** (GitNexus), deliverable routing, and the workspace's business glossary/ontology.
+4. **My Organization**:
+   * Dedicated view of the multi-level organizational hierarchy (**Business Unit / Sub-BU / Team**) with strict subtree delegation, scoped user invitations, and Glossary Steward (ONTOLOGY\_LEAD) assignments.
+5. **My Agents & Skills**:
+   * Centralized studio (6-block governance editor) to browse, configure, and test specialized **Agents**, reusable **Skills**, and external **MCP** / remote **A2A** services via a built-in test bench.
+6. **My Processes**:
+   * **Process Studio v2** featuring an interactive Value Stream Map (VSM), a 5-block workflow editor, and dual orchestration modes: structured **Milestones** or goal-driven **Reflexive** execution.
+   * Supports targeted step-N replay, *What-If* challenges, and **Autonomous Execution under Contract** (signed autonomy contracts, event triggers via webhooks/log alerts/cron, emergency *kill switch*, and post-hoc sampling audits).
+7. **Control & Cost Center (FinOps & Activity)**:
+   * Consolidated FinOps dashboard (hierarchical monthly budgets, per-connector quotas with circuit breakers, cognitive mastery & anti-rubber-stamping metrics) paired with an immutable, role-scoped **Audit Ledger** (/activity).
+8. **Administration (Settings)**:
+   * Reserved for Platform Administrators (PLATFORM\_ADMIN) and SECOPS: exclusive authentication policy (Local or OIDC SSO \+ configurable MFA via TOTP/Email OTP), 7-role RBAC/ABAC matrix, AI Models Hub (multi-provider routing & semantic embeddings), Enterprise Connectors, and Declarative Packs registry.
+9. **Contextual Help**:
+   * Integrated bilingual (FR/EN) documentation center, interactive Showcase, and contextual help drawer (ⓘ) aligned with the active screen.
 
 ---
 
-## 3. Technical Architecture
+## **3\. Technical Architecture**
 
-ORCIA is built on a modern modular architecture powered by proven industry-standard components:
+ORCIA is built on a modular monolith architecture powered by proven industry-standard components and hardened for enterprise deployment (including **OpenShift restricted SCC**):
 
-```mermaid
+```
 flowchart TD
     subgraph Client["Web Interface (Frontend)"]
         Web["React 19 / TypeScript / Vite App\n(apps/web)"]
@@ -83,18 +85,19 @@ flowchart TD
         SDK["Typed OpenAPI 3.1 HTTP Client\n(packages/api-client)"]
     end
 
-    subgraph Serveur["Python 3.12+ Application Services (Backend)"]
-        API["FastAPI REST & Real-Time API\n(apps/api)"]
-        Worker["Async Processing & Resilient Workflows\n(apps/worker)"]
-        Core["Modular Business Logic\n(packages/orcia-core & orcia-kernel)"]
-        Packs["Domain Extensions & Connectors\n(packages/orcia-pack-*)"]
+    subgraph Server["Python 3.12+ Application Services (Backend)"]
+        API["FastAPI REST, SSE & MCP API\n(apps/api)"]
+        Worker["Async Processing & Durable Workflows\n(apps/worker)"]
+        Core["Modular Core & Kernel\n(packages/orcia-core)"]
+        Connectors["Unified Enterprise Connectors\n(packages/orcia-connectors)"]
+        Packs["100% Declarative Domain Packs\n(packs/sdlc, packs/orcia-docs)"]
     end
 
-    subgraph Donnees["Infrastructure & Storage"]
-        PG[("PostgreSQL 18 + pgvector\n(Relational data, vector & full-text\nsearch, workflow state)")]
-        Redis[("Redis 7.4\n(Cache, real-time locks\n& SSE event streaming)")]
-        S3[("SeaweedFS (S3-Compatible)\n(Object storage for documents\nand versioned deliverables)")]
-        Sandbox["Isolated Execution Environments\n(Rule validation & test execution)"]
+    subgraph Data["Infrastructure & Storage"]
+        PG[("PostgreSQL 18 + pgvector\n(Relational data, ontology, hybrid RAG,\nworkflow state, immutable audit ledger)")]
+        Redis[("Redis 7.4\n(Cache, turn locks, claim leases\n& SSE event streaming)")]
+        S3[("SeaweedFS (S3-Compatible)\n(Versioned documents &\nclaim-check deliverables)")]
+        Sandbox["Isolated Execution & Sidecars\n(Wasmtime T1, Containers T2,\nGitNexus Code Graph)"]
     end
 
     Web --> UI
@@ -102,6 +105,7 @@ flowchart TD
     SDK --> API
     API --> Core
     Worker --> Core
+    Connectors --> Core
     Packs --> Core
     API --> Redis
     Worker --> PG
@@ -110,47 +114,50 @@ flowchart TD
     Core --> Sandbox
 ```
 
-### Key Technology Choices
+### **Key Technology Choices**
 
-| Layer                        | Standard Technologies Used                                                                                | Role in the Platform                                                                                                                                   |
-| :--------------------------- | :-------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Web Frontend**             | **React 19**, **TypeScript 5.8**, **Vite 6**, **TanStack Router**, **TanStack Query**, **Tailwind CSS 4** | Responsive, end-to-end typed single-page application (SPA) available in English and French.                                                            |
-| **API Client**               | **OpenAPI 3.1**, `openapi-typescript`, `openapi-fetch`                                                    | TypeScript HTTP client auto-generated from the Python API schema to guarantee frontend/backend contract alignment.                                     |
-| **Backend API**              | **Python 3.12+**, **FastAPI**, **Pydantic v2**, **Uvicorn**, **OpenTelemetry**                            | REST routes, real-time *Server-Sent Events* streams, **MCP**-compatible server endpoints, and distributed tracing.                                     |
-| **Async & Workflows**        | **DBOS Transact**, **Dramatiq**, **Docling**, **LiteLLM**                                                 | Crash-resilient workflow execution (resuming at the interrupted step or replaying a specific step), background document indexing, and multi-LLM routing. |
-| **Database**                 | **PostgreSQL 18**, **pgvector**, **SQLAlchemy 2.1 (Asyncio)**, **Alembic**                                | Transactional storage, hybrid document search combining semantic vectors (`pgvector`) and full-text (`tsvector`), and audit logging.                   |
-| **Cache & Real-Time**        | **Redis 7.4**                                                                                             | Application caching, concurrent user claim locks, and message pub/sub for real-time notifications.                                                     |
-| **Object Storage**           | **SeaweedFS** (Amazon S3-compatible API)                                                                  | Versioned archival with cryptographic hash verification (`SHA-256`) for source documents and generated deliverables.                                   |
-| **Isolated Execution**       | **Wasmtime**, **Starlark**, **Network-isolated containers**                                               | Safe execution of business validation scripts, static analyzers, and automated test suites.                                                            |
+| Layer                   | Standard Technologies Used                                                                                              | Role in the Platform                                                                                                                                   |
+| :---------------------- | :---------------------------------------------------------------------------------------------------------------------- | :----------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Web Frontend**        | **React 19**, **TypeScript 5.8**, **Vite 6**, **TanStack Router**, **TanStack Query**, **Tailwind CSS 4**, **Radix UI** | Responsive, end-to-end typed SPA available in English and French, with accessible primitives.                                                          |
+| **API Client**          | **OpenAPI 3.1**, openapi-typescript, openapi-fetch                                                                      | TypeScript HTTP client auto-generated from the Python API schema to guarantee frontend/backend contract alignment.                                     |
+| **Backend API**         | **Python 3.12+**, **FastAPI**, **Pydantic v2**, **Uvicorn**                                                             | REST routes, real-time *Server-Sent Events* streams, governed **MCP** / **A2A** endpoints, and OIDC/MFA authentication.                                |
+| **Async & Workflows**   | **DBOS Transact**, **Dramatiq**, **Docling**                                                                            | Crash-resilient workflow execution (checkpoints, step-N replay, autonomous contracts), background indexing, and provider-agnostic async LLM streaming. |
+| **Database**            | **PostgreSQL 18**, **pgvector**, **SQLAlchemy 2.1 (Asyncio)**, **Alembic**                                              | Transactional storage, 4-level ontology, hybrid search (pgvector \+ tsvector), and append-only audit\_ledger.                                          |
+| **Cache & Real-Time**   | **Redis 7.4**                                                                                                           | Application caching, multi-worker turn locks, resource claim leases, and SSE pub/sub.                                                                  |
+| **Object Storage**      | **SeaweedFS** (Amazon S3-compatible API)                                                                                | Versioned archival with cryptographic hash verification (SHA-256) for source documents and claim-check deliverables.                                   |
+| **Isolated Execution**  | **Wasmtime**, **Starlark**, **Network-isolated containers**, **GitNexus**                                               | Bimodal out-of-process sandbox (Tier 1 / Tier 2\) for deterministic gates and isolated read-only Code Graph sidecar.                                   |
+| **Observability & Ops** | **OpenTelemetry (OTLP)**, **12-Factor ECS JSON**, **Elasticsearch / Loki**, **OpenShift / Kustomize**                   | Distributed tracing, configurable log sinks (feeding autonomous LOG\_SINK\_ALERT triggers), and OpenShift restricted SCC compliance.                   |
 
 ---
 
-## 4. Repository Layout (Monorepo)
+## **4\. Repository Layout (Monorepo)**
 
-The project is organized as a monorepo combining frontend and backend applications, shared libraries, and local infrastructure:
+The project is organized as a monorepo combining frontend and backend applications, shared libraries, 100% declarative domain packs, and deployment infrastructure:
 
-```text
+```
 ORCIA/
 ├── apps/
 │   ├── web/                    # Web user interface (React 19, TypeScript, Vite)
 │   ├── api/                    # REST API server, SSE real-time streams, and MCP endpoint (FastAPI)
-│   └── worker/                 # Background workers (workflow orchestration, document indexing)
+│   └── worker/                 # Background workers (DBOS workflows, freshness probes, RAG indexing)
 ├── packages/
-│   ├── ui/                     # Shared UI component library (@orcia/ui)
+│   ├── ui/                     # Shared UI component library (@orcia/ui, Radix UI foundation)
 │   ├── api-client/             # Auto-generated TypeScript client from the OpenAPI schema
-│   ├── orcia-kernel/           # Python foundational primitives (IDs, error handling, interfaces)
-│   ├── orcia-core/             # Core business logic (workspaces, RBAC, catalog, search, workflows, costs)
-│   ├── orcia-pack-sdlc/        # Software engineering connectors and tools (Git, Jira, Confluence)
-│   └── orcia-pack-builder/     # Tooling to author, test, and publish new domain packs
+│   ├── orcia-core/             # Core business logic & merged kernel (workspaces, RBAC, ontology, workflows, FinOps)
+│   └── orcia-connectors/       # Unified enterprise connectors (Git, Jira, Confluence, SMTP, Code Graph MCP)
+├── packs/
+│   ├── sdlc/                   # 100% declarative Software Engineering (SDLC) domain pack
+│   └── orcia-docs/             # 100% declarative documentation & pack-builder domain pack
 ├── infra/
-│   ├── docker/                 # Docker Compose configuration (PostgreSQL 18, Redis 7.4, SeaweedFS S3)
+│   ├── docker/                 # Hardened non-root Dockerfiles & Docker Compose (PG18, Redis, SeaweedFS, log sinks)
+│   ├── k8s/                    # Kustomize base manifests & OpenShift restricted SCC overlays
 │   ├── migrations/             # Database schema migrations (Alembic)
 │   ├── sandbox/                # Isolated runners for rule validation and test execution
 │   └── scripts/maintenance/    # Database initialization and reset scripts
 ├── scripts/
 │   └── manage.py               # Local administration CLI invoked by ./manage.sh
-├── tests/                      # Automated test suites (unit, integration, and API contracts)
-└── docs/                       # Detailed technical and functional project documentation
+├── tests/                      # 5-Layer + Security test suites (unit, integration, contract, evals, security)
+└── docs/                       # Product capabilities registry, help guides (FR/EN), and architecture docs
 ```
 
 ---
@@ -233,60 +240,39 @@ When you open [http://localhost:3100](http://localhost:3100) for the very first 
 2. Upon submission, the account is securely persisted in PostgreSQL (password hashed with `Argon2id`) and you are immediately signed in.
 3. You can then configure your first AI model provider and create your first Workspace from the UI.
 
-#### Step 6 — Reset the Database (If Needed)
+## **6\. Everyday Useful Commands**
 
-If you want to restore the initial first-boot state (removing all user accounts and test data while keeping the schema and base system configuration):
+### **Local Service Management (./manage.sh and pnpm)**
 
-```bash
-pnpm db:reset
-```
+| Action                                                     | Command                                                     |
+| :--------------------------------------------------------- | :---------------------------------------------------------- |
+| Start the entire platform (Docker \+ API \+ Worker \+ Web) | ./manage.sh start all                                       |
+| Check service status and active ports                      | ./manage.sh status                                          |
+| View execution logs (all services or a single service)     | ./manage.sh logs all \-n 50 or ./manage.sh logs api \-n 100 |
+| Restart a specific service (api, worker, web, infra)       | ./manage.sh restart api                                     |
+| Stop all services                                          | ./manage.sh stop all                                        |
+| Reset the database to first-boot state                     | pnpm db:reset                                               |
 
----
+### **Code Quality and Verification Pyramid**
 
-## 6. Everyday Useful Commands
+ORCIA applies a **5-Layer \+ Security** verification strategy (see docs/testing-strategy.md for the full breakdown). All Python commands run via the root .venv/bin/ environment:
 
-### Local Service Management (`./manage.sh` and `pnpm`)
-
-| Action                                                     | Command                                                       |
-| :--------------------------------------------------------- | :------------------------------------------------------------ |
-| Start the entire platform (Docker + API + Worker + Web)    | `./manage.sh start all`                                       |
-| Check service status and active ports                      | `./manage.sh status`                                          |
-| View execution logs (all services or a single service)     | `./manage.sh logs all -n 50` or `./manage.sh logs api -n 100` |
-| Restart a specific service (`api`, `worker`, `web`, `infra`) | `./manage.sh restart api`                                     |
-| Stop all services                                          | `./manage.sh stop all`                                        |
-| Reset the database to first-boot state                     | `pnpm db:reset`                                               |
-
-### Code Quality and Running the Test Pyramid
-
-ORCIA applies a **5-Layer + Security** verification strategy (see the detailed guide [`docs/testing-strategy.md`](docs/testing-strategy.md)). All Python commands run via the `.venv/bin/` virtual environment at the repository root:
-
-```bash
-# Check Python code style and formatting (Ruff)
-.venv/bin/ruff check .
-.venv/bin/ruff format --check .
-
-# Run Python static type checking (Mypy)
-.venv/bin/mypy --strict packages/orcia-kernel packages/orcia-core apps/api apps/worker
-
-# Verify Python module boundary isolation (import-linter)
+```sh
+# 1. Static analysis, formatting, strict typing & module boundaries
+.venv/bin/ruff check . && .venv/bin/ruff format --check .
+.venv/bin/mypy --strict packages/orcia-core packages/orcia-connectors apps/api apps/worker
 .venv/bin/lint-imports
-
-# Layer 1 — Python unit tests and architecture audits with coverage check (>= 90%)
-.venv/bin/pytest tests/unit --cov=packages/orcia-kernel --cov=packages/orcia-core --cov-fail-under=90
-
-# Layer 2 — Vertical integration tests on real containers (PostgreSQL 18 + pgvector, Redis 7.4, SeaweedFS S3)
-.venv/bin/pytest tests/integration -q
-
-# Layers 3, 4 & Security — OpenAPI/RFC 9457 contracts, cognitive evals ($0), and API security baseline
-.venv/bin/pytest tests/contract tests/conformance tests/evals tests/security -q
-
-# Frontend / TypeScript linter, typecheck, and unit tests (Vitest)
 pnpm turbo run lint typecheck test
 
-# Layer 5 — Playwright End-to-End tests on isolated ephemeral stack (PG18 / Redis 7.4 containers, API :8100, web :3101)
-pnpm e2e
+# 2. Backend unit tests (coverage >= 90%) & vertical integration on real PG18 / Redis / SeaweedFS containers
+.venv/bin/pytest tests/unit --cov=packages/orcia-core --cov-fail-under=90
+.venv/bin/pytest tests/integration -q
 
-# Verify capability registry consistency (zero orphan routes, zero live capabilities without tests)
+# 3. Contracts (OpenAPI / RFC 9457), cognitive evals ($0), and security / red-team baseline
+.venv/bin/pytest tests/contract tests/conformance tests/evals tests/security -q
+
+# 4. Playwright E2E tests on an isolated ephemeral stack & capability registry consistency check
+pnpm e2e
 pnpm site:check
 ```
 
