@@ -364,7 +364,7 @@ describe("Story 2 — Guided Git Repository Onboarding & Unified Sources Table U
           connector_kind: "GITHUB",
           name: "GitHub Org",
           base_url: "https://github.com",
-          auth_mode: "USER_PASSTHROUGH",
+          auth_mode: "OAUTH2_PASSTHROUGH",
           enabled: true,
           admin_secret_status: { configured: false, fingerprint: null, updated_at_iso: null },
           created_at_iso: new Date().toISOString(),
