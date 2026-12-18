@@ -153,6 +153,40 @@ def test_preflight_scope_ceiling_override_and_impact_json_merge(
     assert pass_payload["estimated_files"] == 16
     assert "Wave 1" in pass_payload["reason"]
 
+    # callers and callees keys in impact JSON are unioned with and without files key
+    only_edges_json = repo / "impact_only_edges.json"
+    only_edges_json.write_text(
+        json.dumps({"callers": ["apps/api/c.py"], "callees": ["apps/api/d.py"]}),
+        encoding="utf-8",
+    )
+    assert (
+        preflight_main(
+            ["--story", str(story), "--impact-json", str(only_edges_json), "--root", str(repo)]
+        )
+        == 0
+    )
+    assert json.loads(capsys.readouterr().out)["estimated_files"] == 14
+
+    caller_callee_json = repo / "impact_edges.json"
+    caller_callee_json.write_text(
+        json.dumps(
+            {
+                "files": ["apps/api/e.py"],
+                "callers": ["apps/api/c.py", "packages/core/mod_0.py"],
+                "callees": ["apps/api/d.py", "apps/api/b.py"],
+            }
+        ),
+        encoding="utf-8",
+    )
+    assert (
+        preflight_main(
+            ["--story", str(story), "--impact-json", str(caller_callee_json), "--root", str(repo)]
+        )
+        == 1
+    )
+    edges_payload = json.loads(capsys.readouterr().out)
+    assert edges_payload["estimated_files"] == 16
+
 
 def test_governance_lint_passes_real_repo_and_flags_drift_fixtures(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]

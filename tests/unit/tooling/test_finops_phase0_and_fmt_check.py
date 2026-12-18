@@ -162,3 +162,72 @@ def test_agent_check_fmt_fix_runs_ruff_fix_format_400l_and_telemetry_match(
         ["format", "packages/orcia_core/small.py"],
     ]
     assert TEST_CMD_RE.search(".venv/bin/python scripts/agent_check.py fmt-fix scripts/a.py")
+
+
+def test_phase0_emits_impact_json_and_feeds_preflight_transitive_scope(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo, story = _seed_phase0_repo(tmp_path, ticket_count=1)
+    (repo / "packages" / "orcia_core" / "callee_b.py").write_text(
+        "def leaf() -> int:\n    return 2\n", encoding="utf-8"
+    )
+    (repo / "packages" / "orcia_core" / "mod_0.py").write_text(
+        "from orcia_core.callee_b import leaf\n\ndef fn() -> int:\n    return leaf()\n",
+        encoding="utf-8",
+    )
+    (repo / "packages" / "orcia_core" / "caller_a.py").write_text(
+        "from orcia_core.mod_0 import fn\n\nVAL = fn()\n", encoding="utf-8"
+    )
+
+    rc_pass = agent_check_main(
+        ["phase0", "--root", str(repo), "--story", str(story), "--max-files", "3"]
+    )
+    assert rc_pass == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert payload["passed"] is True
+    assert payload["impact_json"] == ".agent_check/tmp/impact-s1.json"
+    impact_data = json.loads((repo / payload["impact_json"]).read_text(encoding="utf-8"))
+    assert impact_data["callers"] == ["packages/orcia_core/caller_a.py"]
+    assert impact_data["callees"] == ["packages/orcia_core/callee_b.py"]
+    assert payload["preflight"]["estimated_files"] == 3
+    pack_text = (repo / payload["scout_pack"]["out"]).read_text(encoding="utf-8")
+    assert "## 1b. Transitive Blast Radius (1-hop)" in pack_text
+    assert "`packages/orcia_core/caller_a.py`" in pack_text
+
+    # Tighter ceiling fails because phase0 passes the emitted impact_json to preflight
+    rc_fail = agent_check_main(
+        ["phase0", "--root", str(repo), "--story", str(story), "--max-files", "2"]
+    )
+    assert rc_fail == 1
+    fail_payload = json.loads(capsys.readouterr().out)
+    assert fail_payload["passed"] is False
+    assert fail_payload["preflight"]["passed"] is False
+    assert fail_payload["preflight"]["estimated_files"] == 3
+
+
+def test_phase0_fail_open_on_impact_write_oserror_and_scout_story_error(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from scripts.agent_check_lib import finops_helpers
+
+    repo, story = _seed_phase0_repo(tmp_path, ticket_count=1)
+
+    def _boom(*_args: object, **_kwargs: object) -> Path:
+        raise OSError("disk full")
+
+    monkeypatch.setattr(finops_helpers, "write_phase0_impact_json", _boom)
+    rc_os = agent_check_main(["phase0", "--root", str(repo), "--story", str(story)])
+    assert rc_os == 0
+    payload_os = json.loads(capsys.readouterr().out)
+    assert payload_os["passed"] is True
+    assert payload_os["impact_json"] is None
+    assert payload_os["preflight"]["passed"] is True
+
+    bad_story = repo / "docs" / "empty-story.md"
+    bad_story.write_text("---\nstory_id: s-empty\ntitle: Empty\n---\nNo paths.\n", encoding="utf-8")
+    rc_scout = agent_check_main(["phase0", "--root", str(repo), "--story", str(bad_story)])
+    assert rc_scout == 1
+    payload_scout = json.loads(capsys.readouterr().out)
+    assert payload_scout["impact_json"] is None
+    assert payload_scout["scout_pack"]["passed"] is False
+    assert isinstance(payload_scout["preflight"], dict)

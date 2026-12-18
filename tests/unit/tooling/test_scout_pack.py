@@ -359,3 +359,38 @@ def test_scout_pack_filters_diff_excluded_archive_targets_and_keeps_prefix_colli
     )
     assert "- **Targets**: `1`" in direct
     assert "archive-v6/old.md" not in direct
+
+
+def test_build_scout_pack_emits_1b_blast_radius_and_flags_tier1_neighbors(tmp_path: Path) -> None:
+    for rel, body in (
+        (
+            "packages/orcia-core/src/orcia_core/common/dep.py",
+            "def leaf() -> int:\n    return 1\n",
+        ),
+        (
+            "packages/orcia-core/src/orcia_core/common/helper.py",
+            "from orcia_core.common.dep import leaf\n\ndef compute() -> int:\n    return leaf()\n",
+        ),
+        (
+            "apps/api/src/orcia_api/routers/_assistant_llm_stream.py",
+            "from orcia_core.common.helper import compute\n"
+            "def stream() -> int:\n    return compute()\n",
+        ),
+    ):
+        p = tmp_path / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(body, encoding="utf-8")
+
+    pack = build_scout_pack(
+        tmp_path,
+        targets=["packages/orcia-core/src/orcia_core/common/helper.py"],
+        queries=[],
+    )
+    assert "## 1b. Transitive Blast Radius (1-hop)" in pack
+    assert "Tier-1 (branches>=80%, mutmut>=75%)" in pack
+    assert "**Tier-1 Files**" not in pack
+    assert "**Tier-1 1-Hop Neighbors**" in pack
+    assert (
+        "`apps/api/src/orcia_api/routers/_assistant_llm_stream.py` **[TIER-1: llm_safety]**" in pack
+    )
+    assert "`packages/orcia-core/src/orcia_core/common/dep.py`" in pack

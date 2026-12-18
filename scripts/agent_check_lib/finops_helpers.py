@@ -13,6 +13,11 @@ from typing import Any
 
 from scripts.agent_check_lib.changes import normalize_file_args
 from scripts.agent_check_lib.env import ToolchainEnv, resolve_toolchain_env
+from scripts.agent_check_lib.gitnexus_client import (
+    BlastRadiusResult,
+    query_blast_radius,
+    write_phase0_impact_json,
+)
 from scripts.agent_check_lib.guardrails_config import is_diff_excluded, load_guardrails_config
 from scripts.agent_check_lib.runner_exec import CommandResult, run_cmd
 from scripts.agent_check_lib.scout_story import ScoutStoryError, resolve_story_scout_inputs
@@ -82,53 +87,71 @@ def run_phase0(
     root = repo_root.resolve()
     story = story_path if story_path.is_absolute() else (root / story_path)
     cfg = load_guardrails_config(root, config_path=config_path)
+    story_inputs = None
+    targets: list[str] = []
+    blast: BlastRadiusResult | None = None
+    impact_path: Path | None = None
+    scout_err: str | None = None
+    try:
+        story_inputs = resolve_story_scout_inputs(story, repo_root=root)
+        targets = [t for t in story_inputs.targets if not is_diff_excluded(t, cfg.diff_excludes)]
+        try:
+            blast = query_blast_radius(root, targets, diff_excludes=cfg.diff_excludes)
+            impact_path = write_phase0_impact_json(
+                root, story_id=story_inputs.story_id, blast=blast
+            )
+        except OSError:
+            impact_path = None
+    except ScoutStoryError as exc:
+        scout_err = str(exc)
 
     preflight = evaluate_story_scope(
         story_path=story,
         repo_root=root,
+        impact_json=impact_path,
         max_files=max_files,
         allow_oversize=allow_oversize,
         reason=reason,
         config_path=config_path,
     )
 
-    scout_info: dict[str, Any]
-    try:
-        story_inputs = resolve_story_scout_inputs(story, repo_root=root)
-        targets = [t for t in story_inputs.targets if not is_diff_excluded(t, cfg.diff_excludes)]
-        pack_md = build_scout_pack(
-            root,
-            targets=targets,
-            queries=story_inputs.queries,
-            max_files=max_files,
-            config_path=config_path,
-            story_id=story_inputs.story_id,
-            story_source=story_inputs.story_source,
-        )
-        default_out = root / ".agent_check" / "tmp" / f"scout_pack-{story_inputs.story_id}.md"
-        target_out = (
-            out_path
-            if out_path is not None and out_path.is_absolute()
-            else (root / out_path if out_path is not None else default_out)
-        )
-        target_out.parent.mkdir(parents=True, exist_ok=True)
-        target_out.write_text(pack_md, encoding="utf-8")
-        rel_out = (
-            target_out.relative_to(root).as_posix()
-            if target_out.is_relative_to(root)
-            else str(target_out)
-        )
-        scout_info = {
-            "passed": True,
-            "story_id": story_inputs.story_id,
-            "out": rel_out,
-            "targets": len(targets),
-            "bytes": len(pack_md.encode("utf-8")),
-        }
-        story_id = story_inputs.story_id
-    except (ScoutStoryError, OSError) as exc:
+    def _rel(p: Path) -> str:
+        return p.relative_to(root).as_posix() if p.is_relative_to(root) else str(p)
+
+    if story_inputs is not None:
+        try:
+            pack_md = build_scout_pack(
+                root,
+                targets=targets,
+                queries=story_inputs.queries,
+                max_files=max_files,
+                config_path=config_path,
+                story_id=story_inputs.story_id,
+                story_source=story_inputs.story_source,
+                blast_radius=blast,
+            )
+            default_out = root / ".agent_check" / "tmp" / f"scout_pack-{story_inputs.story_id}.md"
+            target_out = (
+                (out_path if out_path.is_absolute() else root / out_path)
+                if out_path
+                else default_out
+            )
+            target_out.parent.mkdir(parents=True, exist_ok=True)
+            target_out.write_text(pack_md, encoding="utf-8")
+            story_id = story_inputs.story_id
+            scout_info: dict[str, Any] = {
+                "passed": True,
+                "story_id": story_id,
+                "out": _rel(target_out),
+                "targets": len(targets),
+                "bytes": len(pack_md.encode("utf-8")),
+            }
+        except (ScoutStoryError, OSError) as exc:
+            story_id = story.stem
+            scout_info = {"passed": False, "error": str(exc)}
+    else:
         story_id = story.stem
-        scout_info = {"passed": False, "error": str(exc)}
+        scout_info = {"passed": False, "error": scout_err or "scout failed"}
 
     fm: dict[str, Any] = {}
     if story.is_file():
@@ -139,18 +162,17 @@ def run_phase0(
     except RuntimeError:
         sub_env = {}
     ticket_info = _resolve_ticket_info(root, story, fm, runner=active_runner, sub_env=sub_env)
-
     passed = (
         bool(preflight.get("passed"))
         and bool(scout_info.get("passed"))
         and ticket_info.get("status") != "error"
     )
-    rel_story = story.relative_to(root).as_posix() if story.is_relative_to(root) else str(story)
     return {
         "passed": passed,
-        "story": rel_story,
+        "story": _rel(story),
         "story_id": story_id,
         "elapsed_s": round(time.monotonic() - t0, 3),
+        "impact_json": _rel(impact_path) if impact_path is not None else None,
         "preflight": preflight,
         "scout_pack": scout_info,
         "ticket_resolve": ticket_info,

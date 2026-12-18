@@ -1,8 +1,8 @@
 ---
 title: "Execution Architecture T-D3 Review Discipline and Strategy Sync"
-ticket: "docs/implementation-artifacts/bmad/epic-finops-hardening-wave-3/tickets/story-execution-architecture-t-d3-review-discipline-and-strategy-sync.md"
+ticket: 2
 epic: "epic-finops-hardening-wave-3"
-status: built
+status: done
 route: full
 review: quick
 risk: medium

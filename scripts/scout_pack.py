@@ -18,6 +18,11 @@ if str(_REPO_ROOT) not in sys.path:
 
 from scripts.agent_check_lib.changes import normalize_file_args  # noqa: E402
 from scripts.agent_check_lib.env import resolve_repo_root  # noqa: E402
+from scripts.agent_check_lib.gitnexus_client import (  # noqa: E402
+    BlastRadiusResult,
+    format_blast_radius_section,
+    query_blast_radius,
+)
 from scripts.agent_check_lib.guardrails_config import (  # noqa: E402
     is_diff_excluded,
     load_guardrails_config,
@@ -167,6 +172,7 @@ def build_scout_pack(
     story_id: str | None = None,
     story_source: str | None = None,
     generated_at: str | None = None,
+    blast_radius: BlastRadiusResult | None = None,
 ) -> str:
     """Build compact Markdown scout pack for TLR §1.2 and §2.5."""
     cfg = load_guardrails_config(repo_root, config_path=config_path)
@@ -176,11 +182,21 @@ def build_scout_pack(
     plan = select_impacted_targets(
         repo_root, touched_files=targets, barrel_hub_modules=cfg.barrel_hub_modules
     )
+    blast = (
+        blast_radius
+        if blast_radius is not None
+        else query_blast_radius(repo_root, targets, diff_excludes=cfg.diff_excludes)
+    )
     tier1_hits = [t for t in targets if match_tier1_domain(t, domain_specs=cfg.tier1_domain_specs)]
+    tier1_neighbors = [
+        p
+        for p in (*blast.callers, *blast.callees)
+        if match_tier1_domain(p, domain_specs=cfg.tier1_domain_specs)
+    ]
     mutmut_hint = "mutmut>=75%"
     risk_hint = (
         f"Tier-1 (branches>={cfg.tier1_branch_min:g}%, {mutmut_hint})"
-        if tier1_hits
+        if (tier1_hits or tier1_neighbors)
         else f"Standard (diff-cover>={cfg.diff_cover_min}%)"
     )
     scope_suffix = " (OVER CEILING)" if len(targets) > effective_max_files else ""
@@ -226,6 +242,7 @@ def build_scout_pack(
         )
         lines.append(f"- `{rel}` (`{n_lines}` L, {read_hint}): {sym_summary}")
     lines.extend(format_symbol_manifest_table(all_slices))
+    lines.extend(format_blast_radius_section(blast, tier1_domain_specs=cfg.tier1_domain_specs))
 
     impacted_domain = [
         rel for rel in plan.python_tests if plan.reasons.get(rel) != ["always_run_audit"]

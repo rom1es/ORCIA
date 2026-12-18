@@ -1,8 +1,9 @@
 ---
 title: "Deterministic Tooling Guardrails and FinOps Telemetry"
+ticket: 1
 story_id: "story-deterministic-tooling-guardrails-and-finops-telemetry"
 source: "docs/implementation-artifacts/bmad/epic-finops-hardening-wave-3/tickets/story-deterministic-tooling-guardrails-and-finops-telemetry.md"
-status: "built"
+status: done
 route: "full"
 review: "quick"
 risk: "medium"

@@ -306,6 +306,175 @@ def test_stage_diff_writes_signature_manifest_for_py_ts_tsx_and_none_when_empty(
     # CLI stdout remains strictly the diff path
     assert agent_check_main(["stage-diff", "--root", str(repo), "--base", base_sha]) == 0
     assert capsys.readouterr().out.strip() == str(res.out_path)
+    assert "## 1-Hop Caller & Callee Interface Signatures" not in manifest
+
+
+@pytest.mark.allow_local_socket
+def test_stage_diff_enriches_signatures_with_1hop_ast_and_online_gitnexus(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import json
+    import socket
+    import threading
+
+    repo = tmp_path / "repo"
+    (repo / "src").mkdir(parents=True)
+    (repo / "src" / "dep.py").write_text(
+        "class Store:\n    def save(self, key: str) -> None:\n        return None\n",
+        encoding="utf-8",
+    )
+    (repo / "src" / "helper.py").write_text("VALUE = 1\n", encoding="utf-8")
+    (repo / "src" / "consumer.py").write_text(
+        "from src.helper import VALUE\ndef handle_event(user_id: str) -> int:\n    return VALUE\n",
+        encoding="utf-8",
+    )
+    (repo / "src" / "extra_caller.py").write_text(
+        "def remote_hook(event: str) -> None:\n    return None\n", encoding="utf-8"
+    )
+    (repo / "src" / "ui_dep.ts").write_text(
+        "export function formatUsd(cents: number): string {\n  return `$${cents}`;\n}\n",
+        encoding="utf-8",
+    )
+    (repo / "src" / "View.tsx").write_text("export const View = () => null;\n", encoding="utf-8")
+    for cmd in (
+        ["git", "init"],
+        ["git", "config", "user.email", "test@example.com"],
+        ["git", "config", "user.name", "Test"],
+        ["git", "add", "."],
+        ["git", "commit", "-m", "init"],
+    ):
+        subprocess.run(cmd, cwd=repo, check=True, capture_output=True, text=True)
+    base_sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+    (repo / "src" / "helper.py").write_text(
+        "from src.dep import Store\n\nVALUE = 2\n", encoding="utf-8"
+    )
+    (repo / "src" / "View.tsx").write_text(
+        "import { formatUsd } from './ui_dep';\nexport const View = () => formatUsd(1);\n",
+        encoding="utf-8",
+    )
+
+    monkeypatch.delenv("GITNEXUS_API_URL", raising=False)
+    ast_res = stage_filtered_diff(repo, base_rev=base_sha)
+    assert ast_res.signatures_path is not None
+    ast_sig = ast_res.signatures_path.read_text(encoding="utf-8")
+    assert "## 1-Hop Caller & Callee Interface Signatures" in ast_sig
+    assert "`ast_fallback`" in ast_sig
+    assert "### `src/consumer.py` (`caller`)" in ast_sig
+    assert "`def handle_event(user_id: str) -> int`" in ast_sig
+    assert "### `src/dep.py` (`callee`)" in ast_sig
+    assert "`Store.save(self, key: str) -> None`" in ast_sig
+    assert "### `src/ui_dep.ts` (`callee`)" in ast_sig
+    assert "export function formatUsd(cents: number): string" in ast_sig
+
+    # Online mocked GitNexus endpoint also injects remote caller signatures
+    srv = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    srv.bind(("127.0.0.1", 0))
+    srv.listen(2)
+    srv.settimeout(0.05)
+    port = int(srv.getsockname()[1])
+    stop = threading.Event()
+    payload = json.dumps(
+        {
+            "jsonrpc": "2.0",
+            "id": 1,
+            "result": {"callers": ["src/extra_caller.py"], "callees": []},
+        }
+    ).encode("utf-8")
+
+    def _serve() -> None:
+        try:
+            while not stop.is_set():
+                try:
+                    conn, _ = srv.accept()
+                except TimeoutError:
+                    continue
+                except OSError:
+                    break
+                with conn:
+                    conn.settimeout(0.5)
+                    _ = conn.recv(4096)
+                    conn.sendall(payload + b"\n")
+        finally:
+            srv.close()
+
+    t = threading.Thread(target=_serve, daemon=True)
+    t.start()
+    try:
+        monkeypatch.setenv("GITNEXUS_API_URL", f"tcp://127.0.0.1:{port}")
+        online_res = stage_filtered_diff(repo, base_rev=base_sha)
+    finally:
+        stop.set()
+        t.join(timeout=1.0)
+
+    assert online_res.signatures_path is not None
+    online_sig = online_res.signatures_path.read_text(encoding="utf-8")
+    assert "`gitnexus+dirty_ast`" in online_sig
+    assert "### `src/extra_caller.py` (`caller`)" in online_sig
+    assert "`def remote_hook(event: str) -> None`" in online_sig
+
+
+def test_stage_diff_respects_diff_excludes_balances_callees_and_skips_empty_neighbors(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo = tmp_path / "repo"
+    (repo / "src").mkdir(parents=True)
+    (repo / "packages" / "api-client" / "src" / "generated").mkdir(parents=True)
+    (repo / "packages" / "api-client" / "src" / "generated" / "client.ts").write_text(
+        "export const genClient = () => 1;\n", encoding="utf-8"
+    )
+    (repo / "src" / "leaf_callee.py").write_text(
+        "def leaf_api(x: int) -> int:\n    return x\n", encoding="utf-8"
+    )
+    (repo / "src" / "empty_mod.py").write_text("CONST_ONLY = 1\n", encoding="utf-8")
+    (repo / "src" / "mutual.py").write_text(
+        "from src.app import run\n\ndef mutual_fn() -> int:\n    return run()\n",
+        encoding="utf-8",
+    )
+    (repo / "src" / "app.py").write_text("def run() -> int:\n    return 1\n", encoding="utf-8")
+    (repo / "src" / "app_ui.ts").write_text("export const v = 1;\n", encoding="utf-8")
+    for i in range(13):
+        (repo / "src" / f"caller_{i:02d}.py").write_text(
+            f"from src.app import run\ndef hook_{i:02d}() -> int:\n    return run()\n",
+            encoding="utf-8",
+        )
+    for cmd in (
+        ["git", "init"],
+        ["git", "config", "user.email", "test@example.com"],
+        ["git", "config", "user.name", "Test"],
+        ["git", "add", "."],
+        ["git", "commit", "-m", "init"],
+    ):
+        subprocess.run(cmd, cwd=repo, check=True, capture_output=True, text=True)
+    base_sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+    (repo / "src" / "app.py").write_text(
+        "from src.empty_mod import CONST_ONLY\n"
+        "from src.leaf_callee import leaf_api\n"
+        "from src.mutual import mutual_fn\n\n"
+        "def run() -> int:\n    return leaf_api(CONST_ONLY) + mutual_fn()\n",
+        encoding="utf-8",
+    )
+    (repo / "src" / "app_ui.ts").write_text(
+        "import { genClient } from '../packages/api-client/src/generated/client';\n"
+        "export const v = genClient();\n",
+        encoding="utf-8",
+    )
+
+    monkeypatch.delenv("GITNEXUS_API_URL", raising=False)
+    res = stage_filtered_diff(repo, base_rev=base_sha)
+    assert res.signatures_path is not None
+    sig_text = res.signatures_path.read_text(encoding="utf-8")
+    assert "packages/api-client/src/generated/client.ts" not in sig_text
+    assert "src/empty_mod.py" not in sig_text
+    assert "### `src/leaf_callee.py` (`callee`)" in sig_text
+    assert "`def leaf_api(x: int) -> int`" in sig_text
+    assert sig_text.count("### `src/mutual.py`") == 1
+    assert "### `src/mutual.py` (`caller/callee`)" in sig_text
 
 
 @lru_cache(maxsize=1)

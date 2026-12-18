@@ -14,6 +14,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from scripts.agent_check_lib.changes import normalize_rel_posix_path  # noqa: E402
+from scripts.agent_check_lib.gitnexus_ast import sanitize_repo_rel_path  # noqa: E402
 from scripts.agent_check_lib.guardrails_config import (  # noqa: E402
     is_diff_excluded,
     load_guardrails_config,
@@ -130,8 +131,12 @@ def load_impact_json(impact_path: Path) -> set[str]:
     if isinstance(data, list):
         items: list[object] = data
     elif isinstance(data, dict):
-        raw = data.get("files") or data.get("impacted_files") or data.get("nodes") or []
-        items = raw if isinstance(raw, list) else []
+        items = [
+            item
+            for key in ("files", "impacted_files", "nodes", "callers", "callees")
+            if isinstance(raw := data.get(key), list)
+            for item in raw
+        ]
     else:
         raise ValueError("impact JSON must be a list or dict")
     paths: set[str] = set()
@@ -142,7 +147,7 @@ def load_impact_json(impact_path: Path) -> set[str]:
             val = item.get("file") or item.get("path")
         else:
             val = None
-        if isinstance(val, str) and (norm := normalize_rel_posix_path(val)):
+        if isinstance(val, str) and (norm := sanitize_repo_rel_path(val)):
             paths.add(norm)
     return paths
 
@@ -291,7 +296,8 @@ def evaluate_story_scope(
     merged.update(
         norm
         for x in (impact_files or [])
-        if (norm := normalize_rel_posix_path(x)) and not is_diff_excluded(norm, excludes)
+        if (norm := sanitize_repo_rel_path(x, repo_root=repo_root))
+        and not is_diff_excluded(norm, excludes)
     )
 
     est, clean_reason = len(merged), reason.strip()

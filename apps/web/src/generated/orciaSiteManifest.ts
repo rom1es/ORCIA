@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 350,
+    "techLeadReportsCount": 351,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -578,6 +578,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-18-story-deterministic-tooling-guardrails-and-finops-telemetry-tech-lead-report.md",
       "domain": "General (feature)",
       "summary": "Deterministic Tooling Guardrails and FinOps Telemetry"
+    },
+    {
+      "date": "2026-12-18",
+      "phaseOrStory": "3",
+      "reportFile": "2026-12-18-story-3-deterministic-gitnexus-codegraph-api-integration-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Build scripts/agent_check_lib/gitnexus_client.py as a 0-token deterministic API (<= 500ms timeout, fail-open local AST fallback, git status dirty-file merge) and wire 1-hop caller/callee edges…"
     },
     {
       "date": "2026-12-13",

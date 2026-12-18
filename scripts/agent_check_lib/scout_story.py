@@ -131,6 +131,63 @@ def format_symbol_manifest_table(slices: list[SymbolSlice]) -> list[str]:
     ]
 
 
+def _format_py_sig(node: ast.FunctionDef | ast.AsyncFunctionDef, *, owner: str = "") -> str:
+    args = ast.unparse(node.args)
+    ret = f" -> {ast.unparse(node.returns)}" if node.returns is not None else ""
+    if owner:
+        prefix = "async " if isinstance(node, ast.AsyncFunctionDef) else ""
+        return f"{prefix}{owner}.{node.name}({args}){ret}"
+    kw = "async def" if isinstance(node, ast.AsyncFunctionDef) else "def"
+    return f"{kw} {node.name}({args}){ret}"
+
+
+def extract_interface_signatures(path: Path, rel_path: str = "", *, limit: int = 12) -> list[str]:
+    """Extract compact interface signatures for `.py`, `.ts`, or `.tsx` neighbor files."""
+    try:
+        text = path.read_text(encoding="utf-8", errors="replace")
+    except OSError:
+        return []
+    sigs: list[str] = []
+    if path.suffix == ".py":
+        try:
+            tree = ast.parse(text, filename=rel_path or str(path))
+        except (SyntaxError, ValueError):
+            return []
+        for node in tree.body:
+            if len(sigs) >= limit:
+                break
+            if isinstance(node, ast.ClassDef):
+                bases = f"({', '.join(ast.unparse(b) for b in node.bases)})" if node.bases else ""
+                sigs.append(f"class {node.name}{bases}")
+                for child in node.body:
+                    if len(sigs) >= limit:
+                        break
+                    if isinstance(child, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                        is_dunder = child.name.startswith("__") and child.name.endswith("__")
+                        if is_dunder and child.name != "__init__":
+                            continue
+                        sigs.append(_format_py_sig(child, owner=node.name))
+            elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                if node.name.startswith("__") and node.name.endswith("__"):
+                    continue
+                sigs.append(_format_py_sig(node))
+        return sigs
+    if path.suffix in {".ts", ".tsx"}:
+        for raw_line in text.splitlines():
+            if not TS_EXPORT_RE.match(raw_line):
+                continue
+            sig = " ".join(raw_line.strip().split())
+            if " => {" in sig:
+                sig = sig.split(" => {", 1)[0].strip() + " => ..."
+            elif sig.endswith("{"):
+                sig = sig[:-1].rstrip()
+            sigs.append(sig[:117] + "..." if len(sig) > 120 else sig)
+            if len(sigs) >= limit:
+                break
+        return sigs
+    return []
+
+
 class ScoutStoryError(ValueError):
     """Raised when `--story` cannot be resolved or yields zero target files."""
 
