@@ -18,6 +18,10 @@ from scripts.agent_check_lib.guardrails_config import (  # noqa: E402
     is_diff_excluded,
     load_guardrails_config,
 )
+from scripts.tlr_generator_lib.parsers import (  # noqa: E402
+    parse_and_validate_ad17_table,
+    parse_yaml_frontmatter,
+)
 
 _KNOWN_PREFIXES = (
     "apps/",
@@ -145,6 +149,68 @@ def load_impact_json(impact_path: Path) -> set[str]:
 
 MAX_PLAN_ESTIMATED_TOKENS = 1600
 TARGET_PLAN_TOKENS = 1300
+_TRIAGE_H2_RE = re.compile(r"^##\s+Review\s+Triage\s+Log\b", re.IGNORECASE)
+_FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
+_PLACEHOLDER_CONV_IDS = frozenset(
+    {
+        "",
+        "tbd",
+        "todo",
+        "none",
+        "null",
+        "n/a",
+        "na",
+        "unknown",
+        "placeholder",
+        "replace_me",
+        "changeme",
+        "xxx",
+    }
+)
+
+
+def _strip_review_triage_log(text: str) -> str:
+    kept: list[str] = []
+    fence: str | None = None
+    skip_triage = False
+    for line in text.splitlines():
+        if m := _FENCE_RE.match(line):
+            marker, rest = m.group(1), m.group(2)
+            if fence is None:
+                fence = marker
+            elif marker[0] == fence[0] and len(marker) >= len(fence) and not rest.strip():
+                fence = None
+        elif fence is None:
+            if _TRIAGE_H2_RE.match(line):
+                skip_triage = True
+                continue
+            if skip_triage and line.startswith("## "):
+                skip_triage = False
+        if not skip_triage:
+            kept.append(line)
+    return "\n".join(kept)
+
+
+def _validate_plan_schema(story_text: str) -> list[str]:
+    fm, body = parse_yaml_frontmatter(story_text)
+    errors: list[str] = []
+    raw_conv_id = fm.get("plan_conv_id")
+    if isinstance(raw_conv_id, list):
+        conv_vals = [str(v).strip() for v in raw_conv_id if str(v).strip()]
+    else:
+        single = str(raw_conv_id).strip() if raw_conv_id is not None else ""
+        conv_vals = [single] if single else []
+    if not conv_vals or any(
+        v.lower() in _PLACEHOLDER_CONV_IDS or "<" in v or ">" in v for v in conv_vals
+    ):
+        errors.append("Missing or placeholder `plan_conv_id` in YAML frontmatter.")
+    table_md, ad17_errors = parse_and_validate_ad17_table(body)
+    errors.extend(ad17_errors)
+    if table_md and any(
+        len(row.strip().strip("|").split("|")) < 4 for row in table_md.splitlines()
+    ):
+        errors.append("Invalid `### AD-17 Test Delta` row with < 4 columns.")
+    return errors
 
 
 def _verdict(
@@ -185,7 +251,8 @@ def evaluate_story_scope(
     if not story_path.is_file():
         return _verdict(False, 0, [], f"Story file not found: {story_path}")
     story_text = story_path.read_text(encoding="utf-8")
-    est_tokens = (len(story_text) + 3) // 4
+    trimmed = _strip_review_triage_log(story_text)
+    est_tokens = (len(trimmed) + 3) // 4
     warnings: list[str] = []
     if est_tokens > MAX_PLAN_ESTIMATED_TOKENS:
         warnings.append(
@@ -237,13 +304,30 @@ def evaluate_story_scope(
             estimated_tokens=est_tokens,
             warnings=warnings,
         )
+    if story_path.name.endswith("-plan.md"):
+        plan_errors = _validate_plan_schema(story_text)
+        if plan_errors:
+            return _verdict(
+                False,
+                est,
+                [],
+                f"Invalid plan schema: {'; '.join(plan_errors)}",
+                estimated_tokens=est_tokens,
+                warnings=warnings,
+            )
+    oversize_parts: list[str] = []
     if est > effective_max:
+        oversize_parts.append(f"Scope {est} > {effective_max}")
+    if est_tokens > MAX_PLAN_ESTIMATED_TOKENS:
+        oversize_parts.append(f"Tokens {est_tokens} > {MAX_PLAN_ESTIMATED_TOKENS}")
+    if oversize_parts:
+        detail = "; ".join(oversize_parts)
         if allow_oversize and clean_reason:
             return _verdict(
                 True,
                 est,
                 [],
-                f"Oversize override ({est} > {effective_max}): {clean_reason}",
+                f"Oversize override ({detail}): {clean_reason}",
                 estimated_tokens=est_tokens,
                 warnings=warnings,
             )
@@ -251,7 +335,7 @@ def evaluate_story_scope(
             False,
             est,
             [],
-            f"Scope {est} > {effective_max}; pass --allow-oversize --reason",
+            f"{detail}; pass --allow-oversize --reason",
             estimated_tokens=est_tokens,
             warnings=warnings,
         )

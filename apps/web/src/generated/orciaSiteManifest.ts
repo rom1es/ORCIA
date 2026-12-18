@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-13",
+  "lastSyncedDate": "2026-12-18",
   "stats": {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 142,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 348,
+    "techLeadReportsCount": 349,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -565,6 +565,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-18",
+      "phaseOrStory": "story-deterministic-tooling-guardrails-and-finops-telemetry",
+      "reportFile": "2026-12-18-story-deterministic-tooling-guardrails-and-finops-telemetry-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Deterministic Tooling Guardrails and FinOps Telemetry"
+    },
     {
       "date": "2026-12-13",
       "phaseOrStory": "story-workspace-datasource-uri-authorization-and-rag-parity",

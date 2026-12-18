@@ -4,12 +4,17 @@ from __future__ import annotations
 
 import json
 import os
+import sqlite3
 import time
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 
 import pytest
 from scripts.agent_check_lib.token_parser import analyze_transcript
+from scripts.agent_token_report import (
+    aggregate_reports,
+    format_markdown,
+)
 from scripts.agent_token_report import main as report_main
 
 
@@ -499,3 +504,141 @@ def test_token_report_fails_closed_without_conv_and_supports_env_plan_and_window
     assert sorted(payload["matched_conv_ids"]) == sorted([plan_id, exec_id, sub_id])
     assert old_id not in payload["matched_conv_ids"]
     assert payload["fresh_input_tokens"] == 350
+
+
+def test_token_report_cliff_excess_wtu_and_markdown(tmp_path: Path) -> None:
+    tdir = tmp_path / "brain"
+    conv_file = tdir / "conv-cliff" / "transcript.jsonl"
+    _write_jsonl(
+        conv_file,
+        [
+            _planner("gemini-4-carbon-high", 10_000, 90_000, 100),  # turn 1: ignored for cliff
+            _planner("gemini-4-carbon-high", 60_000, 5_000, 100),  # cliff (deep 3.0x)
+            _planner("gemini-4-hydrogen-high", 80_000, 10_000, 50),  # cliff (quick 1.0x)
+            _planner("gemini-4-carbon-high", 10_000, 90_000, 50),  # non-cliff
+        ],
+    )
+    stats = analyze_transcript(conv_file)
+    assert stats.kv_cache_cliff_count == 2
+    assert stats.model_cliff_fresh_input_tokens["gemini-4-carbon-high"] == 60_000
+    assert stats.model_cliff_fresh_input_tokens["gemini-4-hydrogen-high"] == 80_000
+
+    report = aggregate_reports([stats])
+    # (60000 * 0.9 * 3.0) + (80000 * 0.9 * 1.0) = 162000.0 + 72000.0 = 234000.0
+    assert report["cliff_excess_wtu"] == pytest.approx(234000.0)
+    md = format_markdown(report)
+    assert (
+        "- Session Hygiene: KV-Cache cliffs `2`, `&&` chains `0`, "
+        "raw `grep`/`rg` `0`, cliff excess `234,000.00` WtU"
+    ) in md
+
+
+def test_token_report_project_id_sqlite_and_jsonl_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tdir = tmp_path / "brain"
+    epic_id = "aaaaaaaa-1111-1111-1111-111111111111"
+    git_id = "bbbbbbbb-2222-2222-2222-222222222222"
+    sqlite_only_id = "eeeeeeee-5555-5555-5555-555555555555"
+    prefix_id = "ffffffff-6666-6666-6666-666666666666"
+    other_id = "cccccccc-3333-3333-3333-333333333333"
+    ambient_id = "dddddddd-4444-4444-4444-444444444444"
+    proj_uuid = "99999999-aaaa-bbbb-cccc-1234567890ab"
+
+    _write_jsonl(
+        tdir / epic_id / "transcript.jsonl",
+        [
+            {"type": "SYSTEM_MESSAGE", "content": f"project_id={proj_uuid}"},
+            _planner("flash", 100, 0, 10),
+        ],
+    )
+    _write_jsonl(
+        tdir / git_id / "transcript.jsonl",
+        [{"type": "SYSTEM_MESSAGE", "project_id": proj_uuid}, _planner("flash", 250, 0, 20)],
+    )
+    _write_jsonl(tdir / sqlite_only_id / "transcript.jsonl", [_planner("flash", 100, 0, 10)])
+    _write_jsonl(
+        tdir / prefix_id / "transcript.jsonl",
+        [
+            {
+                "type": "SYSTEM_MESSAGE",
+                "project_id": f"{proj_uuid}-extra",
+                "content": f"{proj_uuid}-extra",
+            },
+            _planner("flash", 500, 0, 50),
+        ],
+    )
+    _write_jsonl(tdir / other_id / "transcript.jsonl", [_planner("flash", 900, 0, 90)])
+    _write_jsonl(tdir / ambient_id / "transcript.jsonl", [_planner("flash", 700, 0, 70)])
+
+    db_path = tmp_path / "conversation_summaries.db"
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            "CREATE TABLE conversation_summaries "
+            "(conversation_id TEXT PRIMARY KEY, project_id TEXT)"
+        )
+        conn.executemany(
+            "INSERT INTO conversation_summaries (conversation_id, project_id) VALUES (?, ?)",
+            [
+                (epic_id, proj_uuid),
+                (git_id, proj_uuid),
+                (sqlite_only_id, proj_uuid),
+                (other_id, "other-proj"),
+            ],
+        )
+
+    # Ambient ANTIGRAVITY_CONVERSATION_ID must be ignored when --project-id is set
+    monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", ambient_id)
+    rc = report_main(
+        [
+            "--transcripts-dir",
+            str(tdir),
+            "--project-id",
+            proj_uuid,
+            "--summaries-db",
+            str(db_path),
+            "--format",
+            "json",
+        ]
+    )
+    assert rc == 0
+    payload = json.loads(capsys.readouterr().out)
+    assert sorted(payload["matched_conv_ids"]) == sorted([epic_id, git_id, sqlite_only_id])
+    assert payload["fresh_input_tokens"] == 450
+
+    # Missing DB falls back to JSONL head scan (excludes sqlite_only_id & prefix_id)
+    missing_db = tmp_path / "does_not_exist.db"
+    rc_fb = report_main(
+        [
+            "--transcripts-dir",
+            str(tdir),
+            "--project-id",
+            proj_uuid,
+            "--summaries-db",
+            str(missing_db),
+            "--format",
+            "json",
+        ]
+    )
+    assert rc_fb == 0
+    fb_payload = json.loads(capsys.readouterr().out)
+    assert sorted(fb_payload["matched_conv_ids"]) == sorted([epic_id, git_id])
+
+    # Whitespace-only --project-id without --conv must fail closed (exit 2)
+    assert report_main(["--transcripts-dir", str(tdir), "--project-id", "   "]) == 2
+    assert "ERROR:" in capsys.readouterr().err
+
+    # Unknown --project-id must return 0 matched (no directory-wide sweep)
+    rc_empty = report_main(
+        [
+            "--transcripts-dir",
+            str(tdir),
+            "--project-id",
+            "00000000-0000-0000-0000-000000000000",
+            "--summaries-db",
+            str(db_path),
+            "--strict",
+        ]
+    )
+    assert rc_empty == 1
+    assert "0 transcript files matched" in capsys.readouterr().out

@@ -17,6 +17,12 @@ from scripts.agent_check_lib.token_discovery import (  # noqa: E402
 from scripts.agent_check_lib.token_discovery import (  # noqa: E402
     discover_transcript_files as discover_transcript_files,
 )
+from scripts.agent_check_lib.token_discovery import (  # noqa: E402
+    resolve_project_conv_ids as resolve_project_conv_ids,
+)
+from scripts.agent_check_lib.token_discovery import (  # noqa: E402
+    resolve_target_transcripts as resolve_target_transcripts,
+)
 from scripts.agent_check_lib.token_kpi import (
     PARENT_SENDER_RE as PARENT_SENDER_RE,
 )
@@ -39,7 +45,7 @@ from scripts.agent_check_lib.token_kpi import (  # noqa: E402
 )
 
 TEST_CMD_RE = re.compile(
-    r"\b(?:agent_check\.py\s+(?:static|impact|full|all|fuzz|budget|gate|e2e-shards|fmt-check)|"
+    r"\b(?:agent_check\.py\s+(?:static|impact|full|all|fuzz|budget|gate|e2e-shards|fmt-check|fmt-fix)|"
     r"pytest|vitest|ruff|mypy|lint-imports|playwright|turbo|"
     r"site:check|coverage|lint_spine\.py|lint_tests\.py|mutmut|"
     r"check_agent_rules\.py|lint_agent_governance\.py|check_implementation_docs\.py|"
@@ -105,6 +111,7 @@ class ConversationStats:
     model_fresh_input_tokens: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     model_cached_input_tokens: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     model_output_tokens: dict[str, int] = field(default_factory=lambda: defaultdict(int))
+    model_cliff_fresh_input_tokens: dict[str, int] = field(default_factory=lambda: defaultdict(int))
 
 
 def extract_tokens(record: dict[str, Any]) -> tuple[int, int, int]:
@@ -240,6 +247,7 @@ def analyze_transcript(jsonl_path: Path) -> ConversationStats:
             continue
         stats.turns += 1
         fresh, cached, output = extract_tokens(rec)
+        model = str(first_val(rec, "model", "model_name", "modelVersion") or "unknown").strip()
         stats.peak_context_tokens = max(stats.peak_context_tokens, fresh + cached)
         if (
             stats.turns > 1
@@ -247,10 +255,10 @@ def analyze_transcript(jsonl_path: Path) -> ConversationStats:
             and cached / (fresh + cached) < KV_CLIFF_MAX_HIT_RATE
         ):
             stats.kv_cache_cliff_count += 1
+            stats.model_cliff_fresh_input_tokens[model] += fresh
         stats.fresh_input_tokens += fresh
         stats.cached_input_tokens += cached
         stats.output_tokens += output
-        model = str(first_val(rec, "model", "model_name", "modelVersion") or "unknown").strip()
         stats.model_turns[model] += 1
         stats.model_fresh_input_tokens[model] += fresh
         stats.model_cached_input_tokens[model] += cached

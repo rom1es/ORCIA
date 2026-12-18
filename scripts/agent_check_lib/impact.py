@@ -20,6 +20,11 @@ DEFAULT_ALWAYS_RUN_AUDITS: tuple[str, ...] = (
     "tests/unit/test_e2e_stack_config.py",
     "tests/unit/test_e2e_sql_coverage_audit.py",
     "tests/unit/test_assistant_and_rag_routes_require_rag_guard_audit.py",
+    "tests/unit/test_story_4_1a_bimodal_sandbox_and_roles.py",
+)
+
+CONNECTOR_PROTOCOL_TESTS: tuple[str, ...] = (
+    "tests/unit/connectors/test_connector_protocol_and_write_preview.py",
 )
 
 _LIFESPAN_HUB_MODULES: frozenset[str] = frozenset(
@@ -288,6 +293,7 @@ def select_impacted_targets(
     vitest_by_pkg: dict[str, list[str]] = defaultdict(list)
     migration_touched = [f for f in touched_files if f.startswith("infra/migrations/")]
     lifespan_touched = [f for f in touched_files if "lifespan" in f]
+    connector_touched = [f for f in touched_files if "connector" in f.lower()]
 
     for rel in touched_files:
         abs_path = repo_root / rel
@@ -323,6 +329,11 @@ def select_impacted_targets(
         for smoke_rel in LIFESPAN_PG18_SMOKE_TESTS:
             if (repo_root / smoke_rel).is_file():
                 reasons[smoke_rel].append(f"lifespan_pg18_smoke:{lifespan_rel}")
+
+    for conn_rel in connector_touched:
+        for test_rel in CONNECTOR_PROTOCOL_TESTS:
+            if (repo_root / test_rel).is_file():
+                reasons[test_rel].append(f"connector_protocol:{conn_rel}")
 
     seed_set = set(seed_modules)
     visited: set[str] = set(seed_modules)

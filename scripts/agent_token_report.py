@@ -31,13 +31,12 @@ from scripts.agent_check_lib.model_catalog import (  # noqa: E402
 from scripts.agent_check_lib.token_kpi import (  # noqa: E402
     compute_cross_conversation_rereads,
     count_reused_worker_sessions,
-    resolve_report_conv_ids,
 )
 from scripts.agent_check_lib.token_parser import (  # noqa: E402
     TEST_ACTIVITIES,
     ConversationStats,
     analyze_transcript,
-    discover_transcript_files,
+    resolve_target_transcripts,
 )
 
 DEFAULT_CACHED_INPUT_WEIGHT: float = 0.10
@@ -130,7 +129,9 @@ def aggregate_reports(
     cross_rereads, cross_reread_files = compute_cross_conversation_rereads(stats_list)
     subagents = sum(1 for s in stats_list if s.parent_conv_id is not None)
     all_acts = sorted({act for s in stats_list for act in s.activity_turns})
-    all_models = sorted({m for s in stats_list for m in s.model_turns})
+    all_models = sorted(
+        {m for s in stats_list for m in (*s.model_turns, *s.model_cliff_fresh_input_tokens)}
+    )
     act_breakdown = {
         act: {
             "turns": sum(s.activity_turns.get(act, 0) for s in stats_list),
@@ -147,11 +148,13 @@ def aggregate_reports(
     tier_raw: dict[str, float] = {tier: 0.0 for tier in TIER_ORDER}
     unrecognized_models: list[str] = []
     total_weighted_raw = 0.0
+    cliff_excess_raw = 0.0
 
     for model in all_models:
         m_fresh = sum(s.model_fresh_input_tokens.get(model, 0) for s in stats_list)
         m_cached = sum(s.model_cached_input_tokens.get(model, 0) for s in stats_list)
         m_output = sum(s.model_output_tokens.get(model, 0) for s in stats_list)
+        m_cliff_fresh = sum(s.model_cliff_fresh_input_tokens.get(model, 0) for s in stats_list)
         m_total = m_fresh + m_cached
         tier = classify_model_tier(model, cfg)
         if tier == "unknown":
@@ -160,6 +163,7 @@ def aggregate_reports(
         raw_units = (
             m_fresh + m_cached * cfg.cached_input_weight + m_output * cfg.output_weight
         ) * mult
+        cliff_excess_raw += (m_cliff_fresh * (1.0 - cfg.cached_input_weight)) * mult
         raw_by_model[model] = raw_units
         tier_raw[tier] = tier_raw.get(tier, 0.0) + raw_units
         total_weighted_raw += raw_units
@@ -216,6 +220,7 @@ def aggregate_reports(
         "generated_full_read_count": sum(s.generated_full_read_count for s in stats_list),
         "r_read_02_full_read_count": sum(s.r_read_02_full_read_count for s in stats_list),
         "kv_cache_cliff_count": sum(s.kv_cache_cliff_count for s in stats_list),
+        "cliff_excess_wtu": round(cliff_excess_raw, 2),
         "shell_and_chain_count": sum(s.shell_and_chain_count for s in stats_list),
         "raw_grep_or_rg_count": sum(s.raw_grep_or_rg_count for s in stats_list),
         "root_peak_context_tokens": max(
@@ -269,7 +274,8 @@ def format_markdown(r: dict[str, Any]) -> str:
         f"`R-READ-02` full reads `{r['r_read_02_full_read_count']}`",
         f"- Session Hygiene: KV-Cache cliffs `{r.get('kv_cache_cliff_count', 0)}`, "
         f"`&&` chains `{r.get('shell_and_chain_count', 0)}`, "
-        f"raw `grep`/`rg` `{r.get('raw_grep_or_rg_count', 0)}`",
+        f"raw `grep`/`rg` `{r.get('raw_grep_or_rg_count', 0)}`, "
+        f"cliff excess `{float(r.get('cliff_excess_wtu', 0.0)):,.2f}` WtU",
         f"- Session KPIs: Root peak `{r.get('root_peak_context_tokens', 0):,}`, "
         f"Max subagent peak `{r.get('max_subagent_peak_context_tokens', 0):,}`, "
         f"`edit_file` failures `{r.get('edit_file_failure_count', 0)}`, "
@@ -332,39 +338,46 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--story", default=None)
     p.add_argument("--plan", type=Path, default=None, help="Optional plan for `plan_conv_id`.")
     p.add_argument("--conv", action="append", default=[])
+    p.add_argument("--project-id", default=None, help="Roll up all conversations for a project.")
+    p.add_argument("--summaries-db", type=Path, default=None, help="Optional summaries SQLite DB.")
     p.add_argument("--no-subagents", action="store_true", help="Skip child subagent transcripts.")
     p.add_argument("--strict", action="store_true", help="Exit 1 when 0 transcripts match.")
     p.add_argument("--cost-config", type=Path, default=None, help="Cost config JSON override.")
     p.add_argument("--format", choices=("markdown", "json"), default="markdown")
     p.add_argument("--output", type=Path, default=None, help="Output file path (unlinked on SKIP).")
     args = p.parse_args(argv)
+
+    def _abort(msg: str, rc: int) -> int:
+        if args.output is not None:
+            args.output.unlink(missing_ok=True)
+        print(msg, file=sys.stderr)
+        return rc
+
     raw = (args.transcripts_dir or os.environ.get("ORCIA_TRANSCRIPTS_DIR", "")).strip()
     if not raw:
-        if args.output is not None:
-            args.output.unlink(missing_ok=True)
-        print("SKIP: ORCIA_TRANSCRIPTS_DIR not set", file=sys.stderr)
-        return 0
+        return _abort("SKIP: ORCIA_TRANSCRIPTS_DIR not set", 0)
     tdir = Path(raw).expanduser()
     if not tdir.is_dir():
-        if args.output is not None:
-            args.output.unlink(missing_ok=True)
-        print(f"SKIP: transcripts directory not found: {tdir}", file=sys.stderr)
-        return 0
-    convs = resolve_report_conv_ids(
-        args.conv, plan_path=args.plan, env_conv_id=os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
+        return _abort(f"SKIP: transcripts directory not found: {tdir}", 0)
+    project_id = (args.project_id or "").strip() or None
+    if args.project_id is not None and project_id is None:
+        return _abort("ERROR: --project-id must be non-empty.", 2)
+    convs, files = resolve_target_transcripts(
+        tdir,
+        raw_convs=args.conv,
+        plan_path=args.plan,
+        env_conv_id=os.environ.get("ANTIGRAVITY_CONVERSATION_ID"),
+        project_id=project_id,
+        summaries_db=args.summaries_db,
+        story=args.story,
+        include_subagents=not args.no_subagents,
     )
-    if not convs:
-        if args.output is not None:
-            args.output.unlink(missing_ok=True)
-        print(
+    if not project_id and not convs:
+        return _abort(
             "ERROR: --conv (or ANTIGRAVITY_CONVERSATION_ID) is required; "
             "brain-wide --story sweeps are forbidden.",
-            file=sys.stderr,
+            2,
         )
-        return 2
-    files = discover_transcript_files(
-        tdir, story=args.story, convs=convs, include_subagents=not args.no_subagents
-    )  # fmt: skip
     cost_cfg = load_cost_config(args.cost_config)
     report = aggregate_reports([analyze_transcript(f) for f in files], cost_config=cost_cfg)
     rendered = (

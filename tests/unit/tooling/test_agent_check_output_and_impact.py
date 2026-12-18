@@ -5,7 +5,12 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from scripts.agent_check_lib.impact import _collect_router_paths, select_impacted_targets
+from scripts.agent_check_lib.impact import (
+    CONNECTOR_PROTOCOL_TESTS,
+    DEFAULT_ALWAYS_RUN_AUDITS,
+    _collect_router_paths,
+    select_impacted_targets,
+)
 from scripts.agent_check_lib.output import (
     FailureDigest,
     format_failure_digest,
@@ -266,3 +271,44 @@ def test_collect_router_paths_extracts_param_subresources_without_broad_parent(
         always_run_audits=(),
     )
     assert plan.integration_tests == ["tests/integration/test_datasources_pg18.py"]
+
+
+def test_impact_includes_bimodal_sandbox_audit_and_connector_protocol_trigger(
+    tmp_path: Path,
+) -> None:
+    bimodal = "tests/unit/test_story_4_1a_bimodal_sandbox_and_roles.py"
+    conn_test = "tests/unit/connectors/test_connector_protocol_and_write_preview.py"
+    assert bimodal in DEFAULT_ALWAYS_RUN_AUDITS
+    assert conn_test in CONNECTOR_PROTOCOL_TESTS
+
+    repo = tmp_path / "repo"
+    repo.mkdir(parents=True)
+    (repo / "pyproject.toml").write_text(
+        '[tool.pytest.ini_options]\npythonpath = ["."]\n',
+        encoding="utf-8",
+    )
+    for rel in (bimodal, conn_test, "packages/orcia-connectors/src/orcia_connectors/git.py"):
+        p = repo / rel
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text("# stub\n", encoding="utf-8")
+
+    # Connector path triggers connector protocol test + default always-run bimodal audit
+    conn_plan = select_impacted_targets(
+        repo,
+        touched_files=["packages/orcia-connectors/src/orcia_connectors/git.py"],
+    )
+    assert bimodal in conn_plan.python_tests
+    assert "always_run_audit" in conn_plan.reasons[bimodal]
+    assert conn_test in conn_plan.python_tests
+    assert (
+        "connector_protocol:packages/orcia-connectors/src/orcia_connectors/git.py"
+        in conn_plan.reasons[conn_test]
+    )
+
+    # Non-connector path still selects bimodal audit, not connector protocol test
+    non_conn_plan = select_impacted_targets(
+        repo,
+        touched_files=["scripts/agent_check.py"],
+    )
+    assert bimodal in non_conn_plan.python_tests
+    assert conn_test not in non_conn_plan.python_tests

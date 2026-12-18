@@ -2,12 +2,19 @@
 
 from __future__ import annotations
 
+import contextlib
 import json
+import re
+import sqlite3
 from collections import defaultdict
 from collections.abc import Sequence
 from pathlib import Path
 
-from scripts.agent_check_lib.token_kpi import extract_parent_from_text, normalize_conv_ids
+from scripts.agent_check_lib.token_kpi import (
+    extract_parent_from_text,
+    normalize_conv_ids,
+    resolve_report_conv_ids,
+)
 
 
 def _conv_id_from_path(jsonl_path: Path) -> str:
@@ -134,3 +141,102 @@ def discover_transcript_files(
                 known_ids.add(_conv_id_from_path(cand))
                 changed = True
     return [p for p in canonical if p in matched_set]
+
+
+def _head_matches_project(path: Path, pid: str) -> bool:
+    try:
+        head = _read_head_lines(path, max_lines=50)
+    except OSError:
+        return False
+    pid_re = re.compile(rf"(?<![a-z0-9_-]){re.escape(pid.lower())}(?![a-z0-9_-])")
+    for raw in head:
+        if not raw.strip():
+            continue
+        try:
+            rec = json.loads(raw)
+        except json.JSONDecodeError:
+            rec = None
+        if isinstance(rec, dict):
+            val = rec.get("project_id") or rec.get("projectId")
+            if isinstance(val, str) and val.strip():
+                if val.strip() == pid:
+                    return True
+                continue
+        if pid_re.search(raw.lower()):
+            return True
+    return False
+
+
+def resolve_project_conv_ids(
+    project_id: str,
+    *,
+    tdir: Path,
+    summaries_db: Path | None = None,
+) -> list[str]:
+    """Resolve all conversation IDs belonging to `project_id` via SQLite or JSONL fallback."""
+    pid = project_id.strip()
+    if not pid:
+        return []
+    db_candidates = (
+        [summaries_db]
+        if summaries_db is not None
+        else [tdir / "conversation_summaries.db", tdir.parent / "conversation_summaries.db"]
+    )
+    db_path = next((c for c in db_candidates if c.is_file()), None)
+    if db_path is not None:
+        found: list[str] = []
+        try:
+            with contextlib.closing(
+                sqlite3.connect(f"{db_path.resolve().as_uri()}?mode=ro", uri=True)
+            ) as conn:
+                rows = conn.execute(
+                    "SELECT conversation_id FROM conversation_summaries WHERE project_id = ?",
+                    (pid,),
+                ).fetchall()
+                found.extend(str(row[0]).strip() for row in rows if row and row[0])
+        except sqlite3.Error:
+            found = []
+        if found:
+            return normalize_conv_ids(found)
+    if not tdir.is_dir():
+        return []
+    return normalize_conv_ids(
+        [
+            _conv_id_from_path(p)
+            for p in _canonical_transcripts(tdir)
+            if _head_matches_project(p, pid)
+        ]
+    )
+
+
+def resolve_target_transcripts(
+    tdir: Path,
+    *,
+    raw_convs: Sequence[str] | None,
+    plan_path: Path | None,
+    env_conv_id: str | None,
+    project_id: str | None = None,
+    summaries_db: Path | None = None,
+    story: str | None = None,
+    include_subagents: bool = True,
+) -> tuple[list[str], list[Path]]:
+    """Resolve target conversation IDs and matching transcript files."""
+    if project_id:
+        proj_convs = resolve_project_conv_ids(project_id, tdir=tdir, summaries_db=summaries_db)
+        convs = resolve_report_conv_ids(
+            [*proj_convs, *(raw_convs or ())], plan_path=plan_path, env_conv_id=None
+        )
+        files = (
+            discover_transcript_files(
+                tdir, story=story, convs=convs, include_subagents=include_subagents
+            )
+            if convs
+            else []
+        )
+        return convs, files
+    convs = resolve_report_conv_ids(raw_convs, plan_path=plan_path, env_conv_id=env_conv_id)
+    if not convs:
+        return [], []
+    return convs, discover_transcript_files(
+        tdir, story=story, convs=convs, include_subagents=include_subagents
+    )

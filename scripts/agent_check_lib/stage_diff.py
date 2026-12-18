@@ -11,6 +11,12 @@ from pathlib import Path
 
 from scripts.agent_check_lib.changes import normalize_rel_posix_path
 from scripts.agent_check_lib.guardrails_config import load_guardrails_config
+from scripts.agent_check_lib.scout_story import (
+    SymbolSlice,
+    extract_py_symbol_slices,
+    extract_ts_symbol_slices,
+    format_symbol_manifest_table,
+)
 
 _GLOB_CHARS = ("*", "?", "[")
 PLANNING_ARTIFACT_EXCLUDES: tuple[str, ...] = (
@@ -29,6 +35,7 @@ class StageDiffResult:
     excludes: tuple[str, ...]
     untracked_files: tuple[str, ...]
     byte_size: int
+    signatures_path: Path | None = None
 
 
 def _run_git(repo_root: Path, args: list[str]) -> subprocess.CompletedProcess[str]:
@@ -89,6 +96,55 @@ def _diff_untracked_file(repo_root: Path, rel_path: str) -> str:
     return out.replace(old_hdr, new_hdr)
 
 
+def _write_signature_manifest(
+    resolved_root: Path,
+    *,
+    base_sha: str,
+    target_path: Path,
+    pathspecs: list[str],
+    untracked: list[str],
+    skip_rels: set[str],
+) -> Path | None:
+    proc = _run_git(
+        resolved_root,
+        ["diff", "--name-only", "--diff-filter=ACMR", base_sha, "--", ".", *pathspecs],
+    )
+    if proc.returncode != 0:
+        raise ValueError(
+            proc.stderr.strip() or f"git diff --name-only failed (exit {proc.returncode})"
+        )
+    candidates = {
+        norm
+        for raw in [*proc.stdout.splitlines(), *untracked]
+        if (norm := normalize_rel_posix_path(raw.strip()))
+        and not norm.startswith(".agent_check/")
+        and norm not in skip_rels
+    }
+    all_slices: list[SymbolSlice] = []
+    for rel in sorted(candidates):
+        abs_file = resolved_root / rel
+        if not abs_file.is_file():
+            continue
+        if rel.endswith(".py"):
+            _, slices = extract_py_symbol_slices(abs_file, rel)
+        elif rel.endswith((".ts", ".tsx")):
+            _, slices = extract_ts_symbol_slices(abs_file, rel)
+        else:
+            continue
+        all_slices.extend(slices)
+    sig_path = target_path.with_name(f"{target_path.stem}-signatures.md")
+    if not all_slices:
+        sig_path.unlink(missing_ok=True)
+        return None
+    manifest_lines = [
+        f"# Diff Signature Manifest (`{base_sha[:12]}`)",
+        f"- Diff: `{target_path.name}`",
+        *format_symbol_manifest_table(all_slices),
+    ]
+    sig_path.write_text("\n".join(manifest_lines) + "\n", encoding="utf-8")
+    return sig_path.resolve()
+
+
 def stage_filtered_diff(
     repo_root: Path,
     *,
@@ -123,10 +179,16 @@ def stage_filtered_diff(
     if diff_proc.stdout.strip():
         chunks.append(diff_proc.stdout.rstrip("\n"))
 
+    sig_path = target_path.with_name(f"{target_path.stem}-signatures.md")
     try:
         target_rel: str | None = target_path.resolve().relative_to(resolved_root).as_posix()
     except ValueError:
         target_rel = None
+    try:
+        sig_rel: str | None = sig_path.resolve().relative_to(resolved_root).as_posix()
+    except ValueError:
+        sig_rel = None
+    skip_rels = {r for r in (target_rel, sig_rel) if r}
 
     ls_proc = _run_git(
         resolved_root, ["ls-files", "--others", "--exclude-standard", "--", ".", *pathspecs]
@@ -139,7 +201,7 @@ def stage_filtered_diff(
     untracked: list[str] = []
     for raw_line in sorted(ls_proc.stdout.splitlines()):
         rel = raw_line.strip()
-        if not rel or rel.startswith(".agent_check/") or rel == target_rel:
+        if not rel or rel.startswith(".agent_check/") or rel in skip_rels:
             continue
         if (resolved_root / rel).is_file():
             untracked.append(rel)
@@ -150,12 +212,21 @@ def stage_filtered_diff(
     payload = "\n".join(chunks) + "\n" if chunks else ""
     encoded = payload.encode("utf-8")
     target_path.write_bytes(encoded)
+    signatures_path = _write_signature_manifest(
+        resolved_root,
+        base_sha=base_sha,
+        target_path=target_path,
+        pathspecs=pathspecs,
+        untracked=untracked,
+        skip_rels=skip_rels,
+    )
     return StageDiffResult(
         out_path=target_path.resolve(),
         base_sha=base_sha,
         excludes=effective_excludes,
         untracked_files=tuple(untracked),
         byte_size=len(encoded),
+        signatures_path=signatures_path,
     )
 
 

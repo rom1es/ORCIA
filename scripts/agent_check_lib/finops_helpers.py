@@ -195,16 +195,15 @@ def _classify_line_limit(rel: str, lines: int, max_lines: int) -> str:
     return "fail"
 
 
-def run_fmt_check(
+def _run_fmt_pipeline(
     *,
     raw_files: list[str],
     repo_root: Path,
-    max_lines: int = DEFAULT_MAX_SOURCE_LINES,
-    no_format: bool = False,
+    max_lines: int,
+    build_cmds: Callable[[ToolchainEnv, list[str]], list[tuple[str, list[str]]]],
     env_info: ToolchainEnv | None = None,
     runner: RunnerFn | None = None,
 ) -> dict[str, Any]:
-    """Run ruff format, ruff check, mypy --strict, and <=400L reporting in one call."""
     root = repo_root.resolve()
     files = normalize_file_args(root, raw_files)
     existing = [rel for rel in files if (root / rel).is_file()]
@@ -216,12 +215,7 @@ def run_fmt_check(
         active_env = env_info or resolve_toolchain_env(root)
         sub_env = active_env.subprocess_env()
         active_runner = runner or _default_cmd_runner
-        planned: list[tuple[str, list[str]]] = []
-        if not no_format:
-            planned.append(("ruff-format", [str(active_env.ruff_bin), "format", *py_files]))
-        planned.append(("ruff-check", [str(active_env.ruff_bin), "check", *py_files]))
-        planned.append(("mypy", [str(active_env.mypy_bin), "--strict", *py_files]))
-        for name, cmd in planned:
+        for name, cmd in build_cmds(active_env, py_files):
             try:
                 res = active_runner(cmd, root, sub_env)
             except (FileNotFoundError, subprocess.TimeoutExpired) as exc:
@@ -236,13 +230,14 @@ def run_fmt_check(
                 }
             )
 
-    line_counts: list[dict[str, Any]] = []
-    for rel in existing:
-        cnt = len((root / rel).read_text(encoding="utf-8", errors="replace").splitlines())
-        line_counts.append(
-            {"path": rel, "lines": cnt, "status": _classify_line_limit(rel, cnt, max_lines)}
-        )
-
+    line_counts = [
+        {
+            "path": rel,
+            "lines": (cnt := len((root / rel).read_text("utf-8", "replace").splitlines())),
+            "status": _classify_line_limit(rel, cnt, max_lines),
+        }
+        for rel in existing
+    ]
     passed = (
         not missing
         and all(bool(c["passed"]) for c in checks)
@@ -256,6 +251,79 @@ def run_fmt_check(
         "line_counts": line_counts,
         "max_lines": max_lines,
     }
+
+
+def _emit_fmt_result(label: str, payload: dict[str, Any], *, json_out: bool) -> int:
+    if json_out:
+        print(json.dumps(payload, indent=2))
+    else:
+        status = "PASS" if payload["passed"] else "FAIL"
+        print(f"{status} [{label}]: {len(payload['files'])} file(s)")
+        for miss in payload["missing_files"]:
+            print(f"  MISSING: {miss}")
+        for lc in payload["line_counts"]:
+            if lc["status"] in {"warn", "fail"}:
+                tag = "WARN" if lc["status"] == "warn" else "FAIL"
+                print(f"  {tag} [>{payload['max_lines']}L]: {lc['path']} ({lc['lines']} L)")
+        for chk in payload["checks"]:
+            if not chk["passed"]:
+                print(f"  FAIL [{chk['name']}]: {chk['excerpt']}")
+    return 0 if payload["passed"] else 1
+
+
+def run_fmt_check(
+    *,
+    raw_files: list[str],
+    repo_root: Path,
+    max_lines: int = DEFAULT_MAX_SOURCE_LINES,
+    no_format: bool = False,
+    env_info: ToolchainEnv | None = None,
+    runner: RunnerFn | None = None,
+) -> dict[str, Any]:
+    """Run ruff format, ruff check, mypy --strict, and <=400L reporting in one call."""
+
+    def _build_cmds(active_env: ToolchainEnv, py_files: list[str]) -> list[tuple[str, list[str]]]:
+        planned: list[tuple[str, list[str]]] = []
+        if not no_format:
+            planned.append(("ruff-format", [str(active_env.ruff_bin), "format", *py_files]))
+        planned.append(("ruff-check", [str(active_env.ruff_bin), "check", *py_files]))
+        planned.append(("mypy", [str(active_env.mypy_bin), "--strict", *py_files]))
+        return planned
+
+    return _run_fmt_pipeline(
+        raw_files=raw_files,
+        repo_root=repo_root,
+        max_lines=max_lines,
+        build_cmds=_build_cmds,
+        env_info=env_info,
+        runner=runner,
+    )
+
+
+def run_fmt_fix(
+    *,
+    raw_files: list[str],
+    repo_root: Path,
+    max_lines: int = DEFAULT_MAX_SOURCE_LINES,
+    env_info: ToolchainEnv | None = None,
+    runner: RunnerFn | None = None,
+) -> dict[str, Any]:
+    """Run ruff check --fix, ruff format, and <=400L verification in one bounded call."""
+
+    def _build_cmds(active_env: ToolchainEnv, py_files: list[str]) -> list[tuple[str, list[str]]]:
+        return [
+            ("ruff-check-fix", [str(active_env.ruff_bin), "check", "--fix", *py_files]),
+            ("ruff-format", [str(active_env.ruff_bin), "format", *py_files]),
+        ]
+
+    return _run_fmt_pipeline(
+        raw_files=raw_files,
+        repo_root=repo_root,
+        max_lines=max_lines,
+        build_cmds=_build_cmds,
+        env_info=env_info,
+        runner=runner,
+    )
 
 
 def fmt_check_main(argv: list[str] | None = None) -> int:
@@ -280,18 +348,27 @@ def fmt_check_main(argv: list[str] | None = None) -> int:
     except RuntimeError as exc:
         print(f"FAIL [fmt-check]: {exc}", file=sys.stderr)
         return 1
-    if args.json_out:
-        print(json.dumps(payload, indent=2))
-    else:
-        status = "PASS" if payload["passed"] else "FAIL"
-        print(f"{status} [fmt-check]: {len(payload['files'])} file(s)")
-        for miss in payload["missing_files"]:
-            print(f"  MISSING: {miss}")
-        for lc in payload["line_counts"]:
-            if lc["status"] in {"warn", "fail"}:
-                tag = "WARN" if lc["status"] == "warn" else "FAIL"
-                print(f"  {tag} [>{payload['max_lines']}L]: {lc['path']} ({lc['lines']} L)")
-        for chk in payload["checks"]:
-            if not chk["passed"]:
-                print(f"  FAIL [{chk['name']}]: {chk['excerpt']}")
-    return 0 if payload["passed"] else 1
+    return _emit_fmt_result("fmt-check", payload, json_out=bool(args.json_out))
+
+
+def fmt_fix_main(argv: list[str] | None = None) -> int:
+    """CLI entrypoint for `agent_check.py fmt-fix <files...>`."""
+    p = argparse.ArgumentParser(
+        prog="agent_check.py fmt-fix",
+        description="Run ruff check --fix, ruff format, and <=400L line-count verification.",
+    )
+    p.add_argument("files", nargs="+", help="File paths to lint-fix, format, and line-check.")
+    p.add_argument("--root", type=Path, default=_REPO_ROOT, help="Repository root path.")
+    p.add_argument("--max-lines", type=int, default=DEFAULT_MAX_SOURCE_LINES)
+    p.add_argument("--json", action="store_true", dest="json_out", help="Emit JSON output.")
+    args = p.parse_args(argv)
+    try:
+        payload = run_fmt_fix(
+            raw_files=args.files,
+            repo_root=args.root,
+            max_lines=max(1, args.max_lines),
+        )
+    except RuntimeError as exc:
+        print(f"FAIL [fmt-fix]: {exc}", file=sys.stderr)
+        return 1
+    return _emit_fmt_result("fmt-fix", payload, json_out=bool(args.json_out))

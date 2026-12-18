@@ -23,6 +23,7 @@ from scripts.agent_check_lib.close_story import main as close_story_main  # noqa
 from scripts.agent_check_lib.env import resolve_toolchain_env  # noqa: E402
 from scripts.agent_check_lib.finops_helpers import (  # noqa: E402
     fmt_check_main,
+    fmt_fix_main,
     phase0_main,
 )
 from scripts.agent_check_lib.fixer_guard import main as fixer_guard_main  # noqa: E402
@@ -39,7 +40,7 @@ def _build_parser() -> argparse.ArgumentParser:
         prog="agent_check.py",
         description=(
             "ORCIA token-first staged check runner "
-            "(static|impact|full|all|fuzz|budget|gate|e2e-shards|preflight|phase0|fmt-check|run|search|stage-diff|fixer-guard|close-story)."
+            "(static|impact|full|all|fuzz|budget|gate|e2e-shards|preflight|phase0|fmt-check|fmt-fix|run|search|stage-diff|fixer-guard|close-story)."
         ),
     )
     parser.add_argument(
@@ -226,6 +227,12 @@ def _dispatch_subcommand(argv: list[str]) -> int | None:
         has_help = any(arg in {"-h", "--help"} for arg in rest)
         fc_argv = rest if (has_root or has_help) else ["--root", str(_REPO_ROOT), *rest]
         return fmt_check_main(fc_argv)
+    if argv[0] == "fmt-fix":
+        rest = argv[1:]
+        has_root = any(arg == "--root" or arg.startswith("--root=") for arg in rest)
+        has_help = any(arg in {"-h", "--help"} for arg in rest)
+        ff_argv = rest if (has_root or has_help) else ["--root", str(_REPO_ROOT), *rest]
+        return fmt_fix_main(ff_argv)
     return None
 
 

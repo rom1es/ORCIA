@@ -360,13 +360,36 @@ def test_preflight_filters_diff_excluded_archive_paths_with_segment_boundary(
     assert miss_payload["missing_paths"] == ["docs/implementation-artifacts/archive-v60/miss.md"]
 
 
+_VALID_AD17_TABLE = """## Verification
+
+### AD-17 Test Delta
+
+| Layer | Status | Targets | Justification / Invariant |
+| :--- | :--- | :--- | :--- |
+| L1a | Extend | `tests/unit/tooling/test_a.py` | Hermetic unit test (`INV-1`). |
+| L1b | N/A | — | No web UI. |
+| L2 | N/A | — | No DB or API. |
+| L3 | N/A | — | No OpenAPI. |
+| L4 | N/A | — | No LLM. |
+| Security | N/A | — | No auth change. |
+| L5 | N/A | — | No E2E. |
+"""
+
+
+def _valid_plan_header(conv_id: str = "11111111-aaaa-1111-1111-111111111111") -> str:
+    return f'---\ntitle: Sample Plan\nplan_conv_id: "{conv_id}"\n---\n\n'
+
+
 def test_preflight_warns_above_1600_estimated_tokens_and_stays_clean_below(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
     repo = tmp_path / "repo"
-    _make_files(repo, ["scripts/active_tool.py"])
+    _make_files(repo, ["scripts/active_tool.py", "tests/unit/tooling/test_a.py"])
     small = repo / "small-plan.md"
-    small.write_text("- `scripts/active_tool.py`\n", encoding="utf-8")
+    small.write_text(
+        _valid_plan_header() + "- `scripts/active_tool.py`\n\n" + _VALID_AD17_TABLE,
+        encoding="utf-8",
+    )
     assert preflight_main(["--story", str(small), "--root", str(repo)]) == 0
     small_cap = capsys.readouterr()
     assert set(json.loads(small_cap.out)) == {
@@ -378,11 +401,145 @@ def test_preflight_warns_above_1600_estimated_tokens_and_stays_clean_below(
     assert small_cap.err == ""
 
     large = repo / "large-plan.md"
-    large.write_text("- `scripts/active_tool.py`\n" + ("word " * 1300), encoding="utf-8")
-    assert preflight_main(["--story", str(large), "--root", str(repo)]) == 0
-    large_cap = capsys.readouterr()
-    payload = json.loads(large_cap.out)
-    assert payload["passed"] is True
-    assert payload["estimated_tokens"] > 1600
-    assert any("1,300" in w for w in payload["warnings"])
-    assert "1,300" in large_cap.err
+    large.write_text(
+        _valid_plan_header()
+        + "- `scripts/active_tool.py`\n"
+        + ("word " * 1300)
+        + "\n\n"
+        + _VALID_AD17_TABLE,
+        encoding="utf-8",
+    )
+    # > 1600 tokens fails closed without --allow-oversize --reason
+    assert preflight_main(["--story", str(large), "--root", str(repo)]) == 1
+    fail_cap = capsys.readouterr()
+    fail_payload = json.loads(fail_cap.out)
+    assert fail_payload["passed"] is False
+    assert fail_payload["estimated_tokens"] > 1600
+    assert "Tokens" in fail_payload["reason"]
+    assert any("1,300" in w for w in fail_payload["warnings"])
+    assert "1,300" in fail_cap.err
+
+    # Blank --reason still fails closed
+    assert (
+        preflight_main(
+            ["--story", str(large), "--root", str(repo), "--allow-oversize", "--reason", "  "]
+        )
+        == 1
+    )
+    assert json.loads(capsys.readouterr().out)["passed"] is False
+
+    # Valid --allow-oversize --reason passes when plan schema is valid
+    assert (
+        preflight_main(
+            [
+                "--story",
+                str(large),
+                "--root",
+                str(repo),
+                "--allow-oversize",
+                "--reason",
+                "Approved large design",
+            ]
+        )
+        == 0
+    )
+    pass_payload = json.loads(capsys.readouterr().out)
+    assert pass_payload["passed"] is True
+    assert "Approved large design" in pass_payload["reason"]
+
+
+def test_preflight_strips_triage_log_only_outside_fences_and_enforces_plan_schema(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = tmp_path / "repo"
+    _make_files(repo, ["scripts/active_tool.py", "tests/unit/tooling/test_a.py"])
+
+    # Large ## Review Triage Log outside fences is excluded from est_tokens
+    triage_plan = repo / "triage-plan.md"
+    triage_plan.write_text(
+        _valid_plan_header()
+        + "- `scripts/active_tool.py`\n\n"
+        + _VALID_AD17_TABLE
+        + "\n## Review Triage Log\n\n"
+        + ("triage-note " * 1400)
+        + "\n## Postscript\nDone.\n",
+        encoding="utf-8",
+    )
+    assert preflight_main(["--story", str(triage_plan), "--root", str(repo)]) == 0
+    assert json.loads(capsys.readouterr().out)["passed"] is True
+
+    # Fenced ## Review Triage Log (including nested mismatched fences) is NOT stripped
+    fenced_plan = repo / "fenced-plan.md"
+    fenced_plan.write_text(
+        _valid_plan_header()
+        + "- `scripts/active_tool.py`\n\n"
+        + _VALID_AD17_TABLE
+        + "\n````markdown\n~~~\n```\n## Review Triage Log\n"
+        + ("fenced-word " * 1400)
+        + "\n````\n",
+        encoding="utf-8",
+    )
+    assert preflight_main(["--story", str(fenced_plan), "--root", str(repo)]) == 1
+    assert json.loads(capsys.readouterr().out)["passed"] is False
+
+    # Missing or placeholder plan_conv_id fails closed even with --allow-oversize --reason
+    for bad_header in (
+        "---\ntitle: No Conv\n---\n\n",
+        _valid_plan_header("TBD"),
+        _valid_plan_header("<uuid>"),
+    ):
+        bad_conv = repo / "bad-conv-plan.md"
+        bad_conv.write_text(
+            bad_header + "- `scripts/active_tool.py`\n\n" + _VALID_AD17_TABLE,
+            encoding="utf-8",
+        )
+        assert (
+            preflight_main(
+                [
+                    "--story",
+                    str(bad_conv),
+                    "--root",
+                    str(repo),
+                    "--allow-oversize",
+                    "--reason",
+                    "Should not bypass schema",
+                ]
+            )
+            == 1
+        )
+        bad_payload = json.loads(capsys.readouterr().out)
+        assert bad_payload["passed"] is False
+        assert "plan_conv_id" in bad_payload["reason"]
+
+    # Invalid AD-17 table (<4 cols or bad status) fails closed even with --allow-oversize
+    bad_ad17 = repo / "bad-ad17-plan.md"
+    bad_ad17.write_text(
+        _valid_plan_header()
+        + "- `scripts/active_tool.py`\n\n## Verification\n\n### AD-17 Test Delta\n\n"
+        + "| Layer | Status | Targets |\n| :--- | :--- | :--- |\n"
+        + "| L1a | Bogus | `tests/unit/tooling/test_a.py` |\n",
+        encoding="utf-8",
+    )
+    assert (
+        preflight_main(
+            [
+                "--story",
+                str(bad_ad17),
+                "--root",
+                str(repo),
+                "--allow-oversize",
+                "--reason",
+                "Should not bypass AD-17",
+            ]
+        )
+        == 1
+    )
+    ad17_payload = json.loads(capsys.readouterr().out)
+    assert ad17_payload["passed"] is False
+    assert "AD-17" in ad17_payload["reason"]
+
+    # Non-plan story.md does not require plan_conv_id or AD-17 table
+    plain_story = repo / "story-1.md"
+    plain_story.write_text("- `scripts/active_tool.py`\n", encoding="utf-8")
+    assert preflight_main(["--story", str(plain_story), "--root", str(repo)]) == 0
+    assert json.loads(capsys.readouterr().out)["passed"] is True

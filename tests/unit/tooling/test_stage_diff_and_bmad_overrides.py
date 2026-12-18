@@ -127,6 +127,13 @@ def test_stage_diff_writes_under_agent_check_tmp_and_applies_guardrails_excludes
     ):
         assert excluded not in diff_text
 
+    sig_path = staged_path.with_name(f"{staged_path.stem}-signatures.md")
+    assert sig_path.is_file()
+    sig_text = sig_path.read_text(encoding="utf-8")
+    assert "src/app.py" in sig_text
+    assert "packages/api-client/src/generated/client.ts" not in sig_text
+    assert "packages/api-client/src/generated/nested/extra.ts" not in sig_text
+
     # Stage-diff must never mutate git index (no `git add`)
     assert _git(repo, "diff", "--cached", "--name-only") == "src/staged.py"
     status_after = [
@@ -244,6 +251,61 @@ def test_stage_diff_excludes_planning_artifacts_and_dot_paths_with_opt_out(
     dot_specs = build_exclude_pathspecs([".", "./."])
     assert ":(top,exclude)." not in dot_specs
     assert dot_specs == [":(top,exclude).agent_check"]
+
+
+def test_stage_diff_writes_signature_manifest_for_py_ts_tsx_and_none_when_empty(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    repo = tmp_path / "repo"
+    (repo / "src").mkdir(parents=True)
+    tracked_py = repo / "src" / "mod.py"
+    tracked_py.write_text("def base_fn() -> int:\n    return 1\n", encoding="utf-8")
+    for cmd in (
+        ["git", "init"],
+        ["git", "config", "user.email", "test@example.com"],
+        ["git", "config", "user.name", "Test"],
+        ["git", "add", "."],
+        ["git", "commit", "-m", "init"],
+    ):
+        subprocess.run(cmd, cwd=repo, check=True, capture_output=True, text=True)
+    base_sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True
+    ).stdout.strip()
+
+    # No code changes -> signatures_path is None and stale manifest is removed
+    stale = repo / ".agent_check" / "tmp" / f"diff-{base_sha[:12]}-signatures.md"
+    stale.parent.mkdir(parents=True, exist_ok=True)
+    stale.write_text("stale\n", encoding="utf-8")
+    empty_res = stage_filtered_diff(repo, base_rev=base_sha)
+    assert empty_res.signatures_path is None
+    assert not stale.exists()
+
+    # Modified tracked .py + untracked .ts and .tsx -> emits <stem>-signatures.md
+    tracked_py.write_text(
+        "class Worker:\n    def run(self) -> int:\n        return 2\n", encoding="utf-8"
+    )
+    (repo / "src" / "util.ts").write_text(
+        "export function helperFn(x: number): number {\n  return x + 1;\n}\n",
+        encoding="utf-8",
+    )
+    (repo / "src" / "Panel.tsx").write_text(
+        "export const Panel = () => {\n  return null;\n};\n",
+        encoding="utf-8",
+    )
+    res = stage_filtered_diff(repo, base_rev=base_sha)
+    assert res.signatures_path is not None
+    assert res.signatures_path == res.out_path.with_name(f"{res.out_path.stem}-signatures.md")
+    assert res.signatures_path.is_file()
+    manifest = res.signatures_path.read_text(encoding="utf-8")
+    assert "### Symbol & Line-Range Manifest" in manifest
+    assert "`src/mod.py:1-3` | `class Worker`" in manifest
+    assert "`src/mod.py:2-3` | `Worker.run`" in manifest
+    assert "`src/util.ts:1-3` | `export helperFn`" in manifest
+    assert "`src/Panel.tsx:1-3` | `export Panel`" in manifest
+
+    # CLI stdout remains strictly the diff path
+    assert agent_check_main(["stage-diff", "--root", str(repo), "--base", base_sha]) == 0
+    assert capsys.readouterr().out.strip() == str(res.out_path)
 
 
 @lru_cache(maxsize=1)
