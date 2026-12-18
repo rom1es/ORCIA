@@ -142,6 +142,8 @@ describe("Story 30.5 Agent Detail Modal Save, Error Alert & Factual Status", () 
     expect(useAssistantBtn.disabled).toBe(true);
     expect(screen.getByTestId("agent-lifecycle-badge-agent-pack-prd-redacteur").textContent).toContain("Brouillon");
     expect(screen.getByTestId("agent-test-bench-badge-agent-pack-prd-redacteur").textContent).toContain("À tester");
+    expect(screen.getByTestId("agent-draft-hint-agent-pack-prd-redacteur")).toBeDefined();
+    expect(screen.queryByTestId("activate-agent-btn-agent-pack-prd-redacteur")).toBeNull();
 
     cleanup();
     render(
@@ -187,5 +189,96 @@ describe("Story 30.5 Agent Detail Modal Save, Error Alert & Factual Status", () 
       lastExecutionOutput: "Old output",
     };
     expect(resolveAgentLifecycleAndBenchStatus(legacyLike).lifecycleStatus).toBe("DRAFT");
+  });
+
+  it("shows 1-click activate button and draft hint on non-PACK DRAFT agent cards", async () => {
+    const teamDraftAgent: UiManagedAgentItem = {
+      ...BASE_AGENT,
+      agentId: "agent-poete",
+      slug: "poete",
+      handle: "@poete",
+      name: "Poète",
+      visibilityScope: "TEAM",
+      lifecycleStatus: "DRAFT",
+      testBenchStatus: "UNTESTED",
+      testBenchValidated: false,
+    };
+    const onUpdateLifecycle = vi.fn(async () => true);
+    render(
+      <AgentsAndSkillsManagerView
+        agents={[teamDraftAgent]}
+        skills={[]}
+        labels={TEST_LABELS}
+        onCreateSkill={() => undefined}
+        onDeleteSkill={() => undefined}
+        onUpdateSkillVisibility={() => undefined}
+        onExecuteSkill={() => undefined}
+        onCreateAgent={() => undefined}
+        onDeleteAgent={() => undefined}
+        onUpdateAgentVisibility={() => undefined}
+        onUpdateAgentLifecycle={onUpdateLifecycle}
+        onToggleAgentSkill={() => undefined}
+        onExecuteAgent={() => undefined}
+        onUseAgentInAssistant={() => undefined}
+      />,
+    );
+
+    expect(screen.getByTestId("agent-draft-hint-agent-poete")).toBeDefined();
+    const activateBtn = screen.getByTestId("activate-agent-btn-agent-poete") as HTMLButtonElement;
+    fireEvent.click(activateBtn);
+
+    await waitFor(() => {
+      expect(onUpdateLifecycle).toHaveBeenCalledWith("agent-poete", "ACTIVE");
+    });
+  });
+
+  it("renders inline [role='alert'] when modal is closed and catches rejecting 1-click activate", async () => {
+    const teamDraftAgent: UiManagedAgentItem = {
+      ...BASE_AGENT,
+      agentId: "agent-poete",
+      slug: "poete",
+      handle: "@poete",
+      name: "Poète",
+      visibilityScope: "TEAM",
+      lifecycleStatus: "DRAFT",
+      testBenchStatus: "FAILED",
+      testBenchValidated: false,
+    };
+    const onClearError = vi.fn();
+    const onRejectLifecycle = vi.fn(async () => {
+      throw new Error("boom");
+    });
+
+    render(
+      <AgentsAndSkillsManagerView
+        agents={[teamDraftAgent]}
+        skills={[]}
+        labels={TEST_LABELS}
+        agentModalError="Validation au Banc de Test requise"
+        onClearAgentModalError={onClearError}
+        onCreateSkill={() => undefined}
+        onDeleteSkill={() => undefined}
+        onUpdateSkillVisibility={() => undefined}
+        onExecuteSkill={() => undefined}
+        onCreateAgent={() => undefined}
+        onDeleteAgent={() => undefined}
+        onUpdateAgentVisibility={() => undefined}
+        onUpdateAgentLifecycle={onRejectLifecycle}
+        onToggleAgentSkill={() => undefined}
+        onExecuteAgent={() => undefined}
+        onUseAgentInAssistant={() => undefined}
+      />,
+    );
+
+    const inlineAlert = screen.getByTestId("agents-lifecycle-inline-error");
+    expect(inlineAlert.getAttribute("role")).toBe("alert");
+    expect(inlineAlert.textContent).toContain("Validation au Banc de Test requise");
+
+    const activateBtn = screen.getByTestId("activate-agent-btn-agent-poete") as HTMLButtonElement;
+    fireEvent.click(activateBtn);
+    await waitFor(() => {
+      expect(onRejectLifecycle).toHaveBeenCalledWith("agent-poete", "ACTIVE");
+      expect(activateBtn.disabled).toBe(false);
+    });
   });
 });

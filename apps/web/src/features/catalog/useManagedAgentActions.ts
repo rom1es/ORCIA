@@ -75,13 +75,22 @@ export function useManagedAgentActions(params: {
       const res = await createOrciaApiClient({ baseUrl: "", locale }).upsertAgent(
         buildAgentUpsertPayload(optimisticAgent.agentId, optimisticAgent),
       );
+      let syncedName = optimisticAgent.name;
+      let syncedHandle = optimisticAgent.handle;
       if (res?.agent_id) {
         const synced = mapAgentDtoToUi(res);
+        syncedName = synced.name;
+        syncedHandle = synced.handle;
         updateManagedState((prev) => ({
           ...prev,
           agents: [...prev.agents.filter((a) => a.agentId !== synced.agentId), synced],
         }));
       }
+      onFeedback(
+        catalogLabels.agentCreatedDraftBannerTemplate
+          .replace("{name}", syncedName)
+          .replace("{handle}", syncedHandle),
+      );
       return true;
     } catch (err: unknown) {
       updateManagedState((prev) => ({

@@ -130,6 +130,8 @@ export const FEATURE_ADMIN_CATALOG_SETTINGS_FR: FeatureAdminCatalogSettingsDicti
     mcpDisabledBanner: "Exposition MCP désactivée et enregistrée.",
     defaultSkillOutputFormat: "Synthèse structurée",
     packTemplatesLoadedBanner: "Agents et compétences des Packs Métiers chargés dans votre atelier.",
+    agentCreatedDraftBannerTemplate:
+      "Agent « {name} » ({handle}) créé en brouillon (DRAFT) — activez-le ou validez-le au Banc de Test pour l'utiliser dans Mon Assistant.",
     agentDuplicatedBannerTemplate: "Agent « {name} » dupliqué et prêt à être personnalisé.",
     agentDuplicateSuffix: "(Copie)",
     catalogErrorContext: "Catalogue des agents",

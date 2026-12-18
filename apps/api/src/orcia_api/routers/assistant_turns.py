@@ -62,7 +62,10 @@ from orcia_api.schemas.assistant import (
 from orcia_core.orchestration.assistant_context_budget import (
     resolve_effective_input_context_budget,
 )
-from orcia_core.orchestration.assistant_prompt_builder import resolve_default_hat
+from orcia_core.orchestration.assistant_prompt_builder import (
+    format_mentioned_agents_prompt_section,
+    resolve_default_hat,
+)
 from orcia_core.orchestration.assistant_turn_engine import AssistantTurnEngine
 from orcia_core.permissions.models import UserIdentity
 from orcia_core.ports.embedding import EmbeddingPort
@@ -93,7 +96,18 @@ async def create_assistant_turn_endpoint(
     pre_ws_uuid = (
         ws_access.workspace.id if ws_access and getattr(ws_access, "workspace", None) else None
     )
-    await enforce_active_agents_for_assistant_prompt(request, payload.user_prompt)
+    ws_slug = (
+        ws_access.workspace.slug
+        if ws_access and getattr(ws_access, "workspace", None)
+        else payload.workspace_id
+    )
+    mentioned_agents = await enforce_active_agents_for_assistant_prompt(
+        request,
+        payload.user_prompt,
+        workspace_id=pre_ws_uuid or payload.workspace_id,
+        ws_slug=ws_slug,
+        user=user,
+    )
     await enforce_pack_slot_readiness_preflight(
         request, workspace_id=payload.workspace_id, prompt_text=payload.user_prompt
     )
@@ -169,6 +183,14 @@ async def create_assistant_turn_endpoint(
             has_evidence=turn_ctx.has_evidence,
             pack_key=turn_ctx.pack_key,
         )
+        mentioned_block = format_mentioned_agents_prompt_section(
+            mentioned_agents, locale=resolved_locale
+        )
+        effective_system_msg = (
+            f"{plan.system_instructions}\n\n{mentioned_block}"
+            if mentioned_block
+            else plan.system_instructions
+        )
         steps = detect_adaptive_thinking_steps_for_question(
             payload.user_prompt, locale=resolved_locale
         )
@@ -191,14 +213,14 @@ async def create_assistant_turn_endpoint(
             workspace_id=payload.workspace_id,
             user_id=user.id,
             user_prompt=payload.user_prompt,
-            system_msg=plan.system_instructions,
+            system_msg=effective_system_msg,
             default_thinking=default_thinking,
             fallback_response_text=None,
             ep=ep,
             llm_port=llm_port,
             http_client_getter=lambda: request.app.state.http_client,
             messages_builder=lambda: build_multi_turn_messages(
-                system_msg=plan.system_instructions,
+                system_msg=effective_system_msg,
                 user_prompt=payload.user_prompt,
                 conversation_history=history,
                 max_tokens_budget=max_budget,

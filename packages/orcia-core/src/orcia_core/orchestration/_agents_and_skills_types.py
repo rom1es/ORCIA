@@ -8,6 +8,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
+import unicodedata
 from dataclasses import dataclass
 from typing import Literal
 
@@ -49,8 +50,14 @@ _SLUG_CLEAN_RE = re.compile(r"[^a-z0-9]+")
 
 
 def normalize_identifier_slug(raw_name: str, fallback_prefix: str = "item") -> str:
-    """Convert a human-readable name into a clean lowercase kebab-case slug."""
-    cleaned = _SLUG_CLEAN_RE.sub("-", raw_name.strip().lower()).strip("-")
+    """Convert a human-readable name into a clean lowercase ASCII kebab-case slug."""
+    ascii_name = (
+        unicodedata.normalize("NFKD", raw_name.strip())
+        .encode("ascii", "ignore")
+        .decode("ascii")
+        .lower()
+    )
+    cleaned = _SLUG_CLEAN_RE.sub("-", ascii_name).strip("-")
     return cleaned or f"{fallback_prefix}-{new_uuid7_str()[:8]}"
 
 

@@ -121,6 +121,61 @@ describe("Story 30.5 Web Lifecycle, Autocomplete/Process Filtering & Modal Error
     expect(delegateSlugs).not.toContain("draft-only");
   });
 
+  it("syncs workspace-scoped agents cache into Mon Assistant autocomplete without leaking across workspaces", () => {
+    const wsA = "0192c4e0-0000-7000-8000-000000000201";
+    const wsB = "0192c4e0-0000-7000-8000-000000000202";
+    writeCachedAgentsAndSkills(
+      {
+        skills: [],
+        agents: [
+          {
+            agentId: "agent-poete",
+            slug: "poete",
+            handle: "@poete",
+            name: "Poète",
+            roleMission: "Répondre en poésie",
+            instructions: "Répond en vers.",
+            thinkingLevel: "simple",
+            skillIds: [],
+            lastExecutionOutput: null,
+            visibilityScope: "TEAM",
+            enabledOnWorkspace: true,
+            mcpExposed: false,
+            lifecycleStatus: "ACTIVE",
+            testBenchStatus: "PASSED",
+            testBenchValidated: true,
+          },
+          {
+            agentId: "agent-poete-brouillon",
+            slug: "poete-brouillon",
+            handle: "@poete-brouillon",
+            name: "Poète Brouillon",
+            roleMission: "Draft",
+            instructions: "Draft",
+            thinkingLevel: "simple",
+            skillIds: [],
+            lastExecutionOutput: null,
+            visibilityScope: "TEAM",
+            enabledOnWorkspace: true,
+            mcpExposed: false,
+            lifecycleStatus: "DRAFT",
+            testBenchStatus: "UNTESTED",
+            testBenchValidated: false,
+          },
+        ],
+      },
+      wsA,
+    );
+
+    const wsASuggestions = buildAssistantAutocompleteSuggestions([], true, wsA);
+    const wsATokens = wsASuggestions.map((s) => s.token);
+    expect(wsATokens).toContain("@poete");
+    expect(wsATokens).not.toContain("@poete-brouillon");
+
+    const wsBSuggestions = buildAssistantAutocompleteSuggestions([], true, wsB);
+    expect(wsBSuggestions.map((s) => s.token)).not.toContain("@poete");
+  });
+
   it("shows inline modal [role='alert'] and rolls back MCP checkbox on backend 422/500", async () => {
     const client = createOrciaApiClient({ baseUrl: "", locale: "fr" });
     await client.upsertAgent({
@@ -267,6 +322,69 @@ describe("Story 30.5 Web Lifecycle, Autocomplete/Process Filtering & Modal Error
       });
       expect("test_bench_status" in strictPayload).toBe(false);
       expect("test_bench_validated" in strictPayload).toBe(false);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+
+  it("shows DRAFT guidance banner on creation and activates in 1 click for Mon Assistant autocomplete", async () => {
+    const patchCalls: Array<{ url: string; body: string }> = [];
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = typeof input === "string" ? input : input.toString();
+      if (url.includes("/governance") && (init?.method ?? "GET").toUpperCase() === "PATCH") {
+        patchCalls.push({ url, body: String(init?.body ?? "") });
+      }
+      return originalFetch(input, init);
+    }) as typeof fetch;
+
+    try {
+      render(
+        <I18nProvider initialLocale="fr">
+          <ShellContainer>
+            <CatalogFeaturePanel />
+          </ShellContainer>
+        </I18nProvider>,
+      );
+
+      fireEvent.click(await screen.findByTestId("open-create-agent-drawer-btn"));
+      fireEvent.change(await screen.findByTestId("agent-name-input"), {
+        target: { value: "Poète" },
+      });
+      fireEvent.change(screen.getByTestId("agent-role-input"), {
+        target: { value: "Répondre en poésie" },
+      });
+      fireEvent.change(screen.getByTestId("agent-instructions-input"), {
+        target: { value: "Répond toujours en vers." },
+      });
+      fireEvent.click(screen.getByTestId("create-agent-submit-btn"));
+
+      await waitFor(() => {
+        const banner = screen.getByTestId("catalog-action-feedback-banner");
+        expect(banner.textContent).toContain("Poète");
+        expect(banner.textContent).toContain("DRAFT");
+      });
+
+      expect(screen.getByTestId("agent-draft-hint-agent-poete")).toBeDefined();
+      const useBtn = screen.getByTestId("use-agent-in-assistant-btn-agent-poete") as HTMLButtonElement;
+      expect(useBtn.disabled).toBe(true);
+
+      const wsId = "0192c4e0-0000-7000-8000-000000000201";
+      expect(
+        buildAssistantAutocompleteSuggestions([], true, wsId).map((s) => s.token),
+      ).not.toContain("@poete");
+
+      fireEvent.click(screen.getByTestId("activate-agent-btn-agent-poete"));
+
+      await waitFor(() => {
+        expect(patchCalls.some((c) => c.url.includes("agent-poete/governance"))).toBe(true);
+        expect(screen.getByTestId("agent-lifecycle-badge-agent-poete").textContent).toContain("Actif");
+        expect(useBtn.disabled).toBe(false);
+      });
+      expect(patchCalls[0]?.body).toContain('"lifecycle_status":"ACTIVE"');
+      expect(
+        buildAssistantAutocompleteSuggestions([], true, wsId).map((s) => s.token),
+      ).toContain("@poete");
     } finally {
       globalThis.fetch = originalFetch;
     }

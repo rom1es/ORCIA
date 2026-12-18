@@ -26,6 +26,7 @@ export const AgentStudioCardItem: React.FC<AgentStudioCardItemProps> = ({
   onDeleteAgent,
   onDuplicateAgent,
   onToggleAgentEnabled,
+  onUpdateAgentLifecycle,
   onOpenDetailModal,
   onUpdateAgentThinkingLevel,
   onUpdateAgentVisibility,
@@ -33,6 +34,7 @@ export const AgentStudioCardItem: React.FC<AgentStudioCardItemProps> = ({
 }) => {
   const [copiedHandle, setCopiedHandle] = useState(false);
   const [autosavedBadgeVisible, setAutosavedBadgeVisible] = useState(false);
+  const [isUpdatingLifecycle, setIsUpdatingLifecycle] = useState(false);
   const studio = labels.studio;
 
   const visibilityScope: UiAgentSkillVisibilityScope = agent.visibilityScope ?? "TEAM";
@@ -76,6 +78,18 @@ export const AgentStudioCardItem: React.FC<AgentStudioCardItemProps> = ({
     if (isPack || !onUpdateAgentThinkingLevel) return;
     const ok = await onUpdateAgentThinkingLevel(agent.agentId, lvl);
     if (ok !== false) setAutosavedBadgeVisible(true);
+  };
+
+  const handleActivateAgentClick = async (): Promise<void> => {
+    if (isPack || !isDraft || !onUpdateAgentLifecycle || isUpdatingLifecycle) return;
+    setIsUpdatingLifecycle(true);
+    try {
+      await onUpdateAgentLifecycle(agent.agentId, "ACTIVE");
+    } catch (err: unknown) {
+      console.error("[ORCIA] Failed to activate agent:", err);
+    } finally {
+      setIsUpdatingLifecycle(false);
+    }
   };
 
   return (
@@ -145,6 +159,19 @@ export const AgentStudioCardItem: React.FC<AgentStudioCardItemProps> = ({
 
       <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
         <div className="flex flex-wrap items-center gap-2">
+          {!isPack && isDraft && onUpdateAgentLifecycle && (
+            <button
+              type="button"
+              data-testid={`activate-agent-btn-${agent.agentId}`}
+              disabled={isUpdatingLifecycle}
+              onClick={() => {
+                void handleActivateAgentClick();
+              }}
+              className="orcia-ds-btn orcia-ds-btn-primary text-[11px] disabled:opacity-50"
+            >
+              <OrciaIcon name="check" /> {studio.activateAgentButton}
+            </button>
+          )}
           {onUseAgentInAssistant && (
             <button
               type="button"
@@ -168,6 +195,14 @@ export const AgentStudioCardItem: React.FC<AgentStudioCardItemProps> = ({
             <OrciaIcon name="configuration" />{" "}
             {studio.configureAndTestSixBlocksButton}
           </button>
+          {isDraft && (
+            <span
+              data-testid={`agent-draft-hint-${agent.agentId}`}
+              className="text-[11px] text-[var(--orcia-text-secondary)]"
+            >
+              {studio.draftAgentDisabledHint}
+            </span>
+          )}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

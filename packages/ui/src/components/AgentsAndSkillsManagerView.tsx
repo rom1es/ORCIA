@@ -180,6 +180,24 @@ export const AgentsAndSkillsManagerView: React.FC<
       />
       {activeTab === "AGENTS" && (
         <div data-testid="agents-subview-panel" className="space-y-4">
+          {agentModalError && !activeDetailAgent && (
+            <div
+              role="alert"
+              data-testid="agents-lifecycle-inline-error"
+              className="flex items-center justify-between gap-2 rounded-lg border border-rose-500/40 bg-rose-500/10 px-3 py-2 text-xs text-rose-200"
+            >
+              <span>{agentModalError}</span>
+              {onClearAgentModalError && (
+                <button
+                  type="button"
+                  onClick={onClearAgentModalError}
+                  className="text-[11px] underline"
+                >
+                  ×
+                </button>
+              )}
+            </div>
+          )}
           <WorkspaceAssistantPinnedCard
             labels={labels.studio}
             mcpExposed={pinnedAssistantMcpExposed}
@@ -229,7 +247,11 @@ export const AgentsAndSkillsManagerView: React.FC<
                   onDeleteAgent={onDeleteAgent}
                   onDuplicateAgent={onDuplicateAgent}
                   onToggleAgentEnabled={onToggleAgentEnabled}
-                  onOpenDetailModal={(item) => setActiveDetailAgentId(item.agentId)}
+                  onUpdateAgentLifecycle={onUpdateAgentLifecycle}
+                  onOpenDetailModal={(item) => {
+                    onClearAgentModalError?.();
+                    setActiveDetailAgentId(item.agentId);
+                  }}
                   onUpdateAgentThinkingLevel={onUpdateAgentThinkingLevel}
                   onUpdateAgentVisibility={onUpdateAgentVisibility}
                   onUseAgentInAssistant={onUseAgentInAssistant}

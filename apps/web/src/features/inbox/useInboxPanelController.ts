@@ -148,8 +148,8 @@ export function useInboxPanelController() {
     [catalogItems, datasources, isFr, agentsSyncTick],
   );
   const autocompleteSuggestions = useMemo(
-    () => buildAssistantAutocompleteSuggestions(packs, isFr),
-    [packs, isFr, agentsSyncTick],
+    () => buildAssistantAutocompleteSuggestions(packs, isFr, activeWorkspaceId),
+    [packs, isFr, activeWorkspaceId, agentsSyncTick],
   );
 
   const selectActiveConversationAndPersist = (nextConvId: string | null) =>

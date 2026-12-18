@@ -6,6 +6,9 @@ import hashlib
 from typing import Any
 
 from orcia_core.orchestration._assistant_conversational_locales import get_conversational_locale
+from orcia_core.orchestration._assistant_conversational_prompt import (
+    format_mentioned_agents_prompt_section as format_mentioned_agents_prompt_section,
+)
 from orcia_core.orchestration.assistant_governance_models import (
     AssembledLayerPreviewItem,
     UserLayerPreferences,

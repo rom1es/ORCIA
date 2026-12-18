@@ -7,12 +7,14 @@ import re
 from fastapi import Request
 
 from orcia_api.dependencies import get_agents_and_skills_service
+from orcia_api.dependencies._assistant_tools_helpers import is_record_visible_in_workspace
 from orcia_api.routers._agents_and_skills_helpers import sync_from_postgres18_if_enabled
 from orcia_core.domain.namespacing import parse_qualified_entity_ref
 from orcia_core.observability.logging import get_logger
 from orcia_core.orchestration import ManagedAgentRecord
 from orcia_core.orchestration._agents_namespacing import resolve_agent_reference
 from orcia_core.orchestration.errors import AgentDraftLifecycleBlockedError
+from orcia_core.permissions.models import UserIdentity
 from orcia_core.workflows.schemas_v2 import WorkflowDefinitionV2
 from orcia_kernel.errors import ValidationDomainError
 
@@ -74,24 +76,45 @@ async def enforce_active_agents_for_assistant_prompt(
     request: Request,
     user_prompt: str,
     *,
+    workspace_id: str | None = None,
+    ws_slug: str | None = None,
+    user: UserIdentity | None = None,
     instance: str | None = None,
-) -> None:
-    """Reject `@agent` mentions targeting a DRAFT agent in `Mon Assistant` (`HTTP 422`)."""
+) -> tuple[ManagedAgentRecord, ...]:
+    """Reject DRAFT `@agent` mentions (`HTTP 422`) and return workspace-visible ACTIVE agents."""
     resolved_instance = instance or str(request.url.path)
     tokens = _MENTION_HANDLE_RE.findall(user_prompt or "")
     if not tokens:
-        return
+        return ()
     svc = get_agents_and_skills_service(request)
-    await sync_from_postgres18_if_enabled(request, svc)
-    agents = svc.agents
+    await sync_from_postgres18_if_enabled(request, svc, workspace_id=workspace_id)
+    if workspace_id:
+        resolved_ws_slug = ws_slug or workspace_id
+        agents = tuple(
+            a
+            for a in svc.agents
+            if is_record_visible_in_workspace(
+                a, ws_uuid=workspace_id, ws_slug=resolved_ws_slug, user=user
+            )
+        )
+    else:
+        agents = tuple(a for a in svc.agents if a.enabled_in_workspace)
+    matched_active: list[ManagedAgentRecord] = []
+    seen_ids: set[str] = set()
     for raw_token in tokens:
         matched = _match_managed_agent(agents, raw_token)
-        if matched is not None and matched.lifecycle_status == "DRAFT":
+        if matched is None:
+            continue
+        if matched.lifecycle_status == "DRAFT":
             raise AgentDraftLifecycleBlockedError(
                 detail_code="ERR_DRAFT_AGENT_INVOCATION_BLOCKED",
                 detail_params={"agent_name": matched.name, "agent_handle": matched.handle},
                 instance=resolved_instance,
             )
+        if matched.enabled_in_workspace and matched.agent_id not in seen_ids:
+            seen_ids.add(matched.agent_id)
+            matched_active.append(matched)
+    return tuple(matched_active)
 
 
 async def enforce_active_agents_for_refs(

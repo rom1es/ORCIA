@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import AsyncIterator
+
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
@@ -17,11 +19,18 @@ from orcia_core.orchestration.redis_turn_registry import RedisAssistantTurnRegis
 from orcia_core.orchestration.remote_test_bench_and_mcp_exposure import (
     RemoteServiceTestBenchAndGovernedMcpService,
 )
+from orcia_core.ports.llm_port import LLMPort
+from orcia_core.ports.llm_streaming_port import (
+    LlmChatTurnOutcome,
+    LlmStreamDelta,
+    LlmStreamingPort,
+    LlmStreamRequest,
+)
 from orcia_core.testing.cassette_llm import DeterministicCassetteLLM
 
 
 def _prepare_agents_seeded_app(seeded_test_app: FastAPI, *, use_cassette: bool) -> FastAPI:
-    llm: object = DeterministicCassetteLLM() if use_cassette else LiteLLMAdapter()
+    llm: LLMPort = DeterministicCassetteLLM() if use_cassette else LiteLLMAdapter()
     seeded_test_app.state.llm_gateway = llm
     seeded_test_app.state.cognitive_router_service = CognitiveModelRouterService(llm_gateway=llm)
     seeded_test_app.state.agents_and_skills_service = None
@@ -222,6 +231,7 @@ def test_p0_3_and_p1_2_draft_agent_blocked_in_reflexive_mcp_substeps_and_validat
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """Verify DRAFT block across reflexive, PUT /mcp/exposure, workflow sub-steps & validation."""
+
     monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "1")
     app = _prepare_agents_seeded_app(seeded_test_app, use_cassette=True)
     client = TestClient(app)
@@ -289,3 +299,102 @@ def test_p0_3_and_p1_2_draft_agent_blocked_in_reflexive_mcp_substeps_and_validat
     )
     assert wf_put.status_code == 422
     assert wf_put.json()["error_code"] == "ERR_DRAFT_AGENT_LIFECYCLE_BLOCKED"
+
+
+@pytest.mark.asyncio
+async def test_active_mentioned_agent_instructions_injected_into_assistant_turn(
+    seeded_test_app: FastAPI,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """ACTIVE `@agent` mentions inject role_mission & instructions into turn system_msg cleanly."""
+    monkeypatch.setenv("ORCIA_USE_CASSETTE_LLM", "1")
+    app = _prepare_agents_seeded_app(seeded_test_app, use_cassette=True)
+    captured_reqs: list[LlmStreamRequest] = []
+    ws_id = "0192c4e0-0000-7000-8000-000000000201"
+
+    class _SpyTurnPort(LlmStreamingPort):
+        is_cassette_adapter = True
+
+        async def complete_chat(self, request: LlmStreamRequest) -> LlmChatTurnOutcome | None:
+            return LlmChatTurnOutcome(content="Vers OK", thinking_text="spy", latency_ms=1.0)
+
+        async def stream_chat_sse(self, request: LlmStreamRequest) -> AsyncIterator[LlmStreamDelta]:
+            captured_reqs.append(request)
+            yield LlmStreamDelta(event="turn_completed", accumulated_text="Vers OK")
+
+    client = TestClient(app)
+    created = client.post(
+        "/api/v1/agents-and-skills/agents?persona_key=marc",
+        json={
+            "name": "Poète",
+            "role_mission": "Répondre en poésie",
+            "instructions": "Répond toujours en alexandrins.",
+            "thinking_level": "simple",
+        },
+    )
+    assert created.status_code == 200, created.text
+    agent_data = created.json()
+    assert (agent_data["agent_id"], agent_data["slug"], agent_data["handle"]) == (
+        "agent-poete",
+        "poete",
+        "@poete",
+    )
+    assert agent_data["lifecycle_status"] == "DRAFT"
+
+    blocked = client.post(
+        "/api/v1/assistant/turns?persona_key=marc",
+        json={"workspace_id": ws_id, "user_prompt": "@poete écris un poème sur les tests"},
+    )
+    assert blocked.status_code == 422
+    assert blocked.json()["error_code"] == "ERR_DRAFT_AGENT_LIFECYCLE_BLOCKED"
+
+    activated = client.patch(
+        "/api/v1/agents-and-skills/agents/agent-poete/governance?persona_key=marc",
+        json={"lifecycle_status": "ACTIVE"},
+    )
+    assert activated.status_code == 200 and activated.json()["lifecycle_status"] == "ACTIVE"
+
+    app.state.llm_streaming_port = _SpyTurnPort()
+    try:
+        turn_resp = client.post(
+            "/api/v1/assistant/turns?persona_key=marc",
+            json={
+                "workspace_id": ws_id,
+                "user_prompt": "@poete écris un poème sur les tests",
+                "locale": "fr",
+            },
+        )
+        assert turn_resp.status_code == 202, turn_resp.text
+        turn_id = turn_resp.json()["turn_id"]
+        stream = client.get(f"/api/v1/assistant/turns/{turn_id}/stream?persona_key=marc")
+        assert stream.status_code == 200
+    finally:
+        app.state.llm_streaming_port = None
+
+    reg = app.state.assistant_turn_registry
+    record = await reg.get_turn_by_id(turn_id)
+    assert record is not None
+    sys_msg = record.assembled_system_prompt
+    for expected in (
+        "Agents spécialisés sollicités par l'utilisateur",
+        "Poète (@poete)",
+        "Répondre en poésie",
+        "Répond toujours en alexandrins.",
+    ):
+        assert expected in sys_msg
+    assert "[LAYER_" not in sys_msg
+    assert len(captured_reqs) == 1
+    assert captured_reqs[0].messages[0]["role"] == "system"
+    assert "Répond toujours en alexandrins." in captured_reqs[0].messages[0]["content"]
+
+    plain_resp = client.post(
+        "/api/v1/assistant/turns?persona_key=marc",
+        json={"workspace_id": ws_id, "user_prompt": "Bonjour, peux-tu résumer l'avancement ?"},
+    )
+    assert plain_resp.status_code == 202, plain_resp.text
+    plain_rec = await reg.get_turn_by_id(plain_resp.json()["turn_id"])
+    assert plain_rec is not None
+    assert (
+        "Agents spécialisés sollicités par l'utilisateur" not in plain_rec.assembled_system_prompt
+    )
+    assert "Répond toujours en alexandrins." not in plain_rec.assembled_system_prompt

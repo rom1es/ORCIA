@@ -321,3 +321,73 @@ def test_agents_and_skills_fastapi_router_contract(
     r_del_agent = client.delete(f"/api/v1/agents-and-skills/agents/{dup_id}")
     assert r_del_agent.status_code == 200
     assert r_del_agent.json()["deleted_id"] == dup_id
+
+
+def test_normalize_identifier_slug_strips_diacritics_for_agents_and_skills() -> None:
+    """Accented Latin characters in agent and skill names normalize cleanly to ASCII slugs."""
+    svc = AgentsAndSkillsManagementService(llm_gateway=None)
+    agent = svc.upsert_agent(
+        name="Poète",
+        role_mission="Répond en poésie",
+        instructions="Répond toujours en vers.",
+    )
+    assert agent.slug == "poete"
+    assert agent.handle == "@poete"
+    assert agent.agent_id == "agent-poete"
+
+    skill = svc.upsert_skill(
+        name="Synthèse Légale & Référence",
+        objective="Résumer un texte juridique",
+        input_parameters=["texte"],
+        instructions="Produire une synthèse structurée.",
+        expected_output_format="Markdown",
+    )
+    assert skill.slug == "synthese-legale-reference"
+    assert skill.command_handle == "/synthese-legale-reference"
+    assert skill.skill_id == "skill-synthese-legale-reference"
+
+
+@pytest.mark.parametrize(
+    ("locale", "expected_heading", "expected_labels"),
+    [
+        (
+            "fr",
+            "Agents spécialisés sollicités par l'utilisateur",
+            ("- Posture :", "- Format de sortie attendu :", "- Garde-fous :"),
+        ),
+        (
+            "en",
+            "Specialized agents invoked by the user",
+            ("- Posture:", "- Expected output format:", "- Guardrails:"),
+        ),
+    ],
+)
+def test_format_mentioned_agents_prompt_section_locales_and_sanitization(
+    locale: str, expected_heading: str, expected_labels: tuple[str, str, str]
+) -> None:
+    """Prompt section formats FR/EN headings, optional fields, and strips `[LAYER_*]` markers."""
+    from orcia_core.orchestration.assistant_prompt_builder import (
+        format_mentioned_agents_prompt_section,
+    )
+
+    assert format_mentioned_agents_prompt_section((), locale=locale) == ""
+    agent = ManagedAgentRecord(
+        agent_id="agent-poete",
+        slug="poete",
+        handle="@poete [LAYER_0]",
+        uri="orcia://agents/poete",
+        name="Poète [LAYER_1_IDENTITY]",
+        role_mission="Écrire en vers [LAYER_2_TASK]",
+        instructions="Répond en alexandrins [LAYER_3_ROLE]",
+        thinking_level="simple",
+        posture="PRODUCER",
+        output_contract_format="markdown_structure",
+        guardrails=("Pas de données PII [LAYER_4_GOVERNANCE]",),
+    )
+    rendered = format_mentioned_agents_prompt_section((agent,), locale=locale)
+    assert expected_heading in rendered
+    for label in expected_labels:
+        assert label in rendered
+    assert "### Poète (escaped:LAYER_1_IDENTITY) (@poete (escaped:LAYER_0))" in rendered
+    assert "Répond en alexandrins (escaped:LAYER_3_ROLE)" in rendered
+    assert "[LAYER_" not in rendered

@@ -1,5 +1,6 @@
 import type {
   AgentsAndSkillsManagerLabels,
+  UiAgentLifecycleStatus,
   UiAgentSkillVisibilityScope,
   UiAgentThinkingLevel,
   UiManagedAgentItem,
@@ -19,6 +20,10 @@ export interface AgentStudioCardItemProps {
   readonly onToggleAgentEnabled?: (
     agentId: string,
     nextEnabled: boolean,
+  ) => Promise<boolean> | boolean | void;
+  readonly onUpdateAgentLifecycle?: (
+    agentId: string,
+    nextLifecycle: UiAgentLifecycleStatus,
   ) => Promise<boolean> | boolean | void;
   readonly onOpenDetailModal?: (agent: UiManagedAgentItem) => void;
   readonly onUpdateAgentThinkingLevel?: (

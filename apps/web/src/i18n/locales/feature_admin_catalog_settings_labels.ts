@@ -80,6 +80,7 @@ export interface FeatureAdminCatalogSettingsDictionary {
     readonly mcpDisabledBanner: string;
     readonly defaultSkillOutputFormat: string;
     readonly packTemplatesLoadedBanner: string;
+    readonly agentCreatedDraftBannerTemplate: string;
     readonly agentDuplicatedBannerTemplate: string;
     readonly agentDuplicateSuffix: string;
     readonly catalogErrorContext: string;

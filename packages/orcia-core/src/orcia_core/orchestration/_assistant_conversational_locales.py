@@ -24,6 +24,13 @@ class ConversationalPromptLocale:
     evidence_table_heading: str
     evidence_citation_rule: str
     empty_evidence_guard: str
+    mentioned_agents_heading: str
+    mentioned_agents_directive: str
+    mentioned_agent_posture_label: str
+    mentioned_agent_mission_label: str
+    mentioned_agent_instructions_label: str
+    mentioned_agent_output_format_label: str
+    mentioned_agent_guardrails_label: str
 
 
 CONVERSATIONAL_LOCALES: dict[str, ConversationalPromptLocale] = {
@@ -52,6 +59,16 @@ CONVERSATIONAL_LOCALES: dict[str, ConversationalPromptLocale] = {
             "de conversation, et n'invente en aucun cas de citations [S#]/[G#]/[O#], d'URI "
             "orcia:// ni d'empreintes sha256:."
         ),
+        mentioned_agents_heading="Agents spécialisés sollicités par l'utilisateur",
+        mentioned_agents_directive=(
+            "Adopte fidèlement le rôle, les instructions et les garde-fous des agents "
+            "mentionnés ci-dessous pour formuler ta réponse :"
+        ),
+        mentioned_agent_posture_label="Posture :",
+        mentioned_agent_mission_label="Mission :",
+        mentioned_agent_instructions_label="Instructions :",
+        mentioned_agent_output_format_label="Format de sortie attendu :",
+        mentioned_agent_guardrails_label="Garde-fous :",
     ),
     "en": ConversationalPromptLocale(
         profile_heading="User profile",
@@ -76,6 +93,16 @@ CONVERSATIONAL_LOCALES: dict[str, ConversationalPromptLocale] = {
             "using general reasoning or conversation context, and strictly do NOT invent or "
             "output [S#]/[G#]/[O#] citations, orcia:// URIs, or sha256: digests."
         ),
+        mentioned_agents_heading="Specialized agents invoked by the user",
+        mentioned_agents_directive=(
+            "Adopt the role, instructions, and guardrails of the mentioned agents below "
+            "when formulating your response:"
+        ),
+        mentioned_agent_posture_label="Posture:",
+        mentioned_agent_mission_label="Mission:",
+        mentioned_agent_instructions_label="Instructions:",
+        mentioned_agent_output_format_label="Expected output format:",
+        mentioned_agent_guardrails_label="Guardrails:",
     ),
 }
 

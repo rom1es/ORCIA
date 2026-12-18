@@ -41,21 +41,17 @@ export function resetCachedAgentsAndSkillsForTest(): void {
   }
 }
 
-export function readCachedAgentsAndSkills(
-  workspaceId?: string,
-): CachedAgentsAndSkillsState {
-  const storageKey = resolveAgentsStorageKey(workspaceId);
-  const empty: CachedAgentsAndSkillsState = { agents: [], skills: [] };
+function readCachedEntryByKey(storageKey: string): CachedAgentsAndSkillsState | null {
   if (
     typeof window === "undefined" ||
     !window.localStorage ||
     typeof window.localStorage.getItem !== "function"
   ) {
-    return fallbackMemoryMap.get(storageKey) ?? empty;
+    return fallbackMemoryMap.get(storageKey) ?? null;
   }
   try {
     const raw = window.localStorage.getItem(storageKey);
-    if (!raw) return fallbackMemoryMap.get(storageKey) ?? empty;
+    if (!raw) return fallbackMemoryMap.get(storageKey) ?? null;
     const parsed = JSON.parse(raw) as Partial<CachedAgentsAndSkillsState>;
     const hydrated: CachedAgentsAndSkillsState = {
       agents: Array.isArray(parsed.agents) ? parsed.agents : [],
@@ -65,8 +61,16 @@ export function readCachedAgentsAndSkills(
     return hydrated;
   } catch (err: unknown) {
     ignoreBenignStorageError("agentsStore.parse", err);
-    return fallbackMemoryMap.get(storageKey) ?? empty;
+    return fallbackMemoryMap.get(storageKey) ?? null;
   }
+}
+
+export function readCachedAgentsAndSkills(
+  workspaceId?: string,
+): CachedAgentsAndSkillsState {
+  const storageKey = resolveAgentsStorageKey(workspaceId);
+  const empty: CachedAgentsAndSkillsState = { agents: [], skills: [] };
+  return readCachedEntryByKey(storageKey) ?? empty;
 }
 
 export function writeCachedAgentsAndSkills(

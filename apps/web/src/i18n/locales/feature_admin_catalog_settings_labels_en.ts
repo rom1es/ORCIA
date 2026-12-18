@@ -130,6 +130,8 @@ export const FEATURE_ADMIN_CATALOG_SETTINGS_EN: FeatureAdminCatalogSettingsDicti
     mcpDisabledBanner: "MCP exposure disabled and saved.",
     defaultSkillOutputFormat: "Structured summary",
     packTemplatesLoadedBanner: "Business Pack agents and skills loaded into your studio.",
+    agentCreatedDraftBannerTemplate:
+      "Agent '{name}' ({handle}) created as Draft (DRAFT) — activate it or validate it in the Test Bench to use it in My Assistant.",
     agentDuplicatedBannerTemplate: "Agent '{name}' duplicated and ready to customize.",
     agentDuplicateSuffix: "(Copy)",
     catalogErrorContext: "Agents catalog",

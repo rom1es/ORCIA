@@ -154,11 +154,12 @@ export function consumeAssistantPrefillFromStorage(): string | null {
 export function buildAssistantAutocompleteSuggestions(
   _activePacks: readonly { readonly packKey: string }[] = [],
   isFr = true,
+  workspaceId?: string,
 ): readonly UiAssistantAutocompleteSuggestion[] {
   const autoCopy = resolveDictionaryForFlag(isFr).featureInboxAssistant.autocomplete;
   const suggestions: UiAssistantAutocompleteSuggestion[] = [];
   const seenTokens = new Set<string>();
-  const cached = readCachedAgentsAndSkills();
+  const cached = readCachedAgentsAndSkills(workspaceId?.trim() || undefined);
 
   const resolveScopeBadge = (
     scope: string | undefined,

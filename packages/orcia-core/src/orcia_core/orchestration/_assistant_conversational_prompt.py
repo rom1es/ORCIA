@@ -6,7 +6,13 @@ Zero raw internal bracket markers (`[CONSTITUTIONAL_*]`, `[LAYER_*]`, `[ACTIVE_D
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+from typing import TYPE_CHECKING
+
 from orcia_core.orchestration._assistant_conversational_locales import get_conversational_locale
+
+if TYPE_CHECKING:
+    from orcia_core.orchestration.agents_and_skills_models import ManagedAgentRecord
 from orcia_core.orchestration.assistant_profile_adaptation import (
     resolve_profile_adaptation,
     resolve_profile_copy_for_locale,
@@ -160,3 +166,36 @@ def format_conversational_system_instructions(
         f"{bundle.language_rule}\n"
         f"{evidence_rule}{ontology_block}{evidence_block}"
     )
+
+
+def format_mentioned_agents_prompt_section(
+    agents: Sequence[ManagedAgentRecord],
+    *,
+    locale: str = "fr",
+) -> str:
+    """Format active `@agent` mentions into clean conversational system instructions."""
+    if not agents:
+        return ""
+    cloc = get_conversational_locale(locale)
+    blocks: list[str] = [f"{cloc.mentioned_agents_heading}:\n{cloc.mentioned_agents_directive}"]
+    for agent in agents:
+        name = sanitize_layer_marker_tags(agent.name) or agent.slug
+        handle = sanitize_layer_marker_tags(agent.handle) or f"@{agent.slug}"
+        posture = sanitize_layer_marker_tags(agent.posture)
+        mission = sanitize_layer_marker_tags(agent.role_mission)
+        instructions = sanitize_layer_marker_tags(agent.instructions)
+        output_fmt = sanitize_layer_marker_tags(agent.output_contract_format)
+        guardrails = [clean for g in agent.guardrails if (clean := sanitize_layer_marker_tags(g))]
+        lines = [f"### {name} ({handle})"]
+        if posture:
+            lines.append(f"- {cloc.mentioned_agent_posture_label} {posture}")
+        if mission:
+            lines.append(f"- {cloc.mentioned_agent_mission_label} {mission}")
+        if instructions:
+            lines.append(f"- {cloc.mentioned_agent_instructions_label} {instructions}")
+        if output_fmt:
+            lines.append(f"- {cloc.mentioned_agent_output_format_label} {output_fmt}")
+        if guardrails:
+            lines.append(f"- {cloc.mentioned_agent_guardrails_label} {', '.join(guardrails)}")
+        blocks.append("\n".join(lines))
+    return "\n\n".join(blocks)
