@@ -1,0 +1,83 @@
+# FinOps Hardening Wave 3 — Story Breakdown
+
+[[entry]]
+id = 1
+type = "story"
+title = "Deterministic Tooling Guardrails and FinOps Telemetry"
+description = "Harden Python CLI tooling (`FIN-05`, `FIN-06`, `FIN-07`, `FIN-08`, `FIN-10`): emit diff symbol signatures in `stage_filtered_diff()`, fail-close oversized/malformed plans in `preflight_story_scope.py`, add bimodal sandbox and connector triggers in `impact.py`, add `agent_check.py fmt-fix`, and report `cliff_excess_wtu` plus `--project-id` rollups in `agent_token_report.py`."
+verify = "Unit tests under `tests/unit/tooling/` confirm diff signature emission, fail-closed preflight token/schema checks, bimodal/connector impact selection, `fmt-fix` line-cap validation, and `cliff_excess_wtu` plus `--project-id` telemetry rollups."
+covers = ["REQ-01", "REQ-02", "REQ-03", "REQ-04", "REQ-05"]
+okrs = ["OKR-1", "OKR-2", "OKR-3"]
+invariants = ["INV-1", "INV-2", "INV-5"]
+context = [
+  "scripts/agent_check_lib/stage_diff.py",
+  "scripts/agent_check_lib/scout_story.py",
+  "scripts/preflight_story_scope.py",
+  "scripts/agent_check_lib/impact.py",
+  "scripts/agent_check.py",
+  "scripts/agent_check_lib/finops_helpers.py",
+  "scripts/agent_token_report.py",
+  "scripts/agent_check_lib/token_parser.py",
+  "tests/unit/test_story_4_1a_bimodal_sandbox_and_roles.py",
+  "tests/unit/connectors/test_connector_protocol_and_write_preview.py",
+  "tests/unit/tooling/test_stage_diff_and_bmad_overrides.py",
+  "tests/unit/tooling/test_preflight_and_governance_lint.py",
+  "tests/unit/tooling/test_agent_check_output_and_impact.py",
+  "tests/unit/tooling/test_finops_phase0_and_fmt_check.py",
+  "tests/unit/tooling/test_agent_token_report.py",
+]
+after = []
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Execution Architecture T-D3 Review Discipline and Strategy Sync"
+description = "Enforce Wave 3 orchestration rules (`FIN-01`, `FIN-02`, `FIN-03`, `FIN-04`, `FIN-09`, `FIN-11`) in `_bmad/custom/bmad-build.toml`, `_bmad/custom/rules.toml`, `docs/agent-playbooks/GOVERNANCE-SSOT.md`, and `docs/strategy/strategie-agentique-hybride.md`: 2-session `Q-08` split (`220k`/65-turn cap), `Q-08b` Git thread isolation, KV-cache cliff hygiene, strict `T-D3` review caps, lean `< 60k` planning, and full strategy doc sync."
+verify = "Tooling governance, drift, read-waste, and English-markdown unit tests pass with zero contradictions across TOML configs, SSOT playbooks, and strategy documentation."
+covers = ["REQ-06", "REQ-07", "REQ-08", "REQ-09", "REQ-10", "REQ-11"]
+okrs = ["OKR-1", "OKR-2"]
+invariants = ["INV-1", "INV-4", "INV-5"]
+context = [
+  "_bmad/custom/bmad-build.toml",
+  "_bmad/custom/rules.toml",
+  "docs/agent-playbooks/GOVERNANCE-SSOT.md",
+  "docs/strategy/strategie-agentique-hybride.md",
+  "tests/unit/tooling/test_bmad_cli_drift.py",
+  "tests/unit/tooling/test_guardrails_ssot_and_p2_hardening.py",
+  "tests/unit/tooling/test_read_waste_governance_rules.py",
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Deterministic GitNexus CodeGraph API Integration"
+description = "Build `scripts/agent_check_lib/gitnexus_client.py` as a 0-token deterministic API (`<= 500ms` timeout, fail-open local AST fallback, `git status` dirty-file merge) and wire 1-hop caller/callee edges into `scripts/scout_pack.py`, `agent_check.py phase0` (`scripts/agent_check_lib/finops_helpers.py` -> `scripts/preflight_story_scope.py --impact-json`), and `scripts/agent_check_lib/stage_diff.py` without exposing any direct LLM MCP tool."
+verify = "Unit tests verify `< 500ms` fail-open timeout handling, local AST fallback, dirty-file merging, `## 1b. Transitive Blast Radius (1-hop)` emission in `scout_pack.py`, end-to-end `phase0` -> `--impact-json` -> `preflight_story_scope.py` wiring, and 1-hop signature enrichment in `stage_diff.py`."
+covers = ["REQ-12", "REQ-13", "REQ-14", "REQ-15"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-3", "INV-5"]
+context = [
+  "scripts/scout_pack.py",
+  "scripts/preflight_story_scope.py",
+  "scripts/agent_check_lib/finops_helpers.py",
+  "scripts/agent_check_lib/stage_diff.py",
+  "scripts/agent_check_lib/scout_story.py",
+  "tests/unit/tooling/test_scout_pack.py",
+  "tests/unit/tooling/test_preflight_and_governance_lint.py",
+  "tests/unit/tooling/test_stage_diff_and_bmad_overrides.py",
+]
+after = [1]
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+done_checkpoint = true
