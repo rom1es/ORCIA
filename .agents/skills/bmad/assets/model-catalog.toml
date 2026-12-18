@@ -93,6 +93,12 @@ tier = "quick"
 provider = "google"
 
 [[models]]
+name = "Gemini Helium"
+id = "gemini-helium"
+tier = "quick"
+provider = "google"
+
+[[models]]
 name = "Gemini Argon"
 id = "gemini-argon"
 tier = "quick"

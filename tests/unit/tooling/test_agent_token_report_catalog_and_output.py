@@ -163,6 +163,7 @@ def test_classify_model_tier_matches_every_entry_in_model_catalog(tmp_path: Path
     [
         ("gemini-4-neon-high", "standard"),
         ("gemini-4-hydrogen-high", "quick"),
+        ("gemini-helium-high", "quick"),
         ("gemini-4-hydrogen-tiered-xhigh", "deep"),
         ("gemini-4-neon-xhigh", "deep"),
         ("gemini-4-hydrogen-tiered-high", "quick"),

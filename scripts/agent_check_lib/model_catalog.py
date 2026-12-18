@@ -70,6 +70,7 @@ FALLBACK_MODEL_CATALOG: tuple[tuple[str, str], ...] = (
     ("gpt-mini", "quick"),
     ("gpt-nano", "quick"),
     ("gemini-hydrogen", "quick"),
+    ("gemini-helium", "quick"),
     ("gemini-argon", "quick"),
     ("gemini-flash", "quick"),
     ("gemini-neon", "standard"),
