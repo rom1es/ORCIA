@@ -74,7 +74,9 @@ def _run_uj_check(
 def test_feature_capability_without_prd_user_journey_is_blocked(tmp_path: Path) -> None:
     uj_mod = _load_module("uj_e2e_coverage", UJ_COVERAGE_PATH)
     prd_path = _write_prd(tmp_path, ["UJ-1"])
-    func_spec = _write_e2e_spec(tmp_path, "01-auth.spec.ts")
+    func_spec = _write_e2e_spec(
+        tmp_path, "01-auth.spec.ts", "/** @uj UJ-1 | @cap CAP-001, CAP-002 */\n"
+    )
     data = {
         "capabilities": [
             _feature_cap("CAP-001", uj=["UJ-1"], tests=[func_spec], verification="runtime"),
@@ -88,7 +90,7 @@ def test_feature_capability_without_prd_user_journey_is_blocked(tmp_path: Path) 
 def test_prd_user_journey_without_feature_capability_is_blocked(tmp_path: Path) -> None:
     uj_mod = _load_module("uj_e2e_coverage", UJ_COVERAGE_PATH)
     prd_path = _write_prd(tmp_path, ["UJ-1", "UJ-2"])
-    func_spec = _write_e2e_spec(tmp_path, "01-auth.spec.ts")
+    func_spec = _write_e2e_spec(tmp_path, "01-auth.spec.ts", "/** @uj UJ-1 | @cap CAP-001 */\n")
     data = {
         "capabilities": [
             _feature_cap("CAP-001", uj=["UJ-1"], tests=[func_spec], verification="runtime"),
@@ -111,7 +113,11 @@ def test_prd_user_journey_without_feature_capability_is_blocked(tmp_path: Path) 
 def test_live_feature_with_smoke_only_and_no_exemption_is_blocked(tmp_path: Path) -> None:
     uj_mod = _load_module("uj_e2e_coverage", UJ_COVERAGE_PATH)
     prd_path = _write_prd(tmp_path, ["UJ-1"])
-    smoke_spec = _write_e2e_spec(tmp_path, "11-screens-smoke-without-server-errors.spec.ts")
+    smoke_spec = _write_e2e_spec(
+        tmp_path,
+        "11-screens-smoke-without-server-errors.spec.ts",
+        "/** @uj UJ-1 | @cap CAP-001 */\n",
+    )
     blocked_data = {
         "capabilities": [
             _feature_cap("CAP-001", uj=["UJ-1"], tests=[smoke_spec], verification="docs")
@@ -135,15 +141,39 @@ def test_live_feature_with_smoke_only_and_no_exemption_is_blocked(tmp_path: Path
     }
     assert _run_uj_check(uj_mod, tmp_path, prd_path, exempt_data) == []
 
+    rem_root = tmp_path / "remediation"
+    rem_root.mkdir(parents=True, exist_ok=True)
+    rem_prd = _write_prd(rem_root, ["UJ-1"])
+    remediation_data = {
+        "capabilities": [
+            _feature_cap(
+                "CAP-001",
+                uj=["UJ-1"],
+                tests=["tests/unit/test_sample.py"],
+                verification="docs",
+                e2e_remediation_ref="epic-e2e-uj-governance-remediation/story-4",
+            )
+        ]
+    }
+    assert _run_uj_check(uj_mod, rem_root, rem_prd, remediation_data) == []
+
 
 def test_runtime_verification_requires_passing_functional_e2e_spec(tmp_path: Path) -> None:
     uj_mod = _load_module("uj_e2e_coverage", UJ_COVERAGE_PATH)
     prd_path = _write_prd(tmp_path, ["UJ-1"])
-    smoke_spec = _write_e2e_spec(tmp_path, "11-screens-smoke-without-server-errors.spec.ts")
-    func_spec = _write_e2e_spec(tmp_path, "02-workflow.spec.ts")
+    smoke_root = tmp_path / "smoke"
+    func_root = tmp_path / "func"
+    smoke_spec = _write_e2e_spec(
+        smoke_root,
+        "11-screens-smoke-without-server-errors.spec.ts",
+        "/** @uj UJ-1 | @cap CAP-001 */\n",
+    )
+    func_spec = _write_e2e_spec(
+        func_root, "02-workflow.spec.ts", "/** @uj UJ-1 | @cap CAP-001 */\n"
+    )
 
     smoke_runtime = {"capabilities": [_feature_cap(tests=[smoke_spec], verification="runtime")]}
-    smoke_errors = _run_uj_check(uj_mod, tmp_path, prd_path, smoke_runtime)
+    smoke_errors = _run_uj_check(uj_mod, smoke_root, prd_path, smoke_runtime)
     assert any("`verification: runtime` interdit" in err for err in smoke_errors)
 
     backlog_runtime = {
@@ -151,10 +181,10 @@ def test_runtime_verification_requires_passing_functional_e2e_spec(tmp_path: Pat
             _feature_cap(tests=[func_spec], verification="runtime", e2e_backlog_story="21-6")
         ]
     }
-    backlog_errors = _run_uj_check(uj_mod, tmp_path, prd_path, backlog_runtime)
+    backlog_errors = _run_uj_check(uj_mod, func_root, prd_path, backlog_runtime)
     assert any("incompatible avec" in err for err in backlog_errors)
 
-    results_path = tmp_path / "playwright-results.json"
+    results_path = func_root / "playwright-results.json"
     failed_suite = {
         "suites": [
             {
@@ -170,7 +200,7 @@ def test_runtime_verification_requires_passing_functional_e2e_spec(tmp_path: Pat
     }
     results_path.write_text(json.dumps(failed_suite), encoding="utf-8")
     runtime_data = {"capabilities": [_feature_cap(tests=[func_spec], verification="runtime")]}
-    fail_errors = _run_uj_check(uj_mod, tmp_path, prd_path, runtime_data, results_path)
+    fail_errors = _run_uj_check(uj_mod, func_root, prd_path, runtime_data, results_path)
     assert any("playwright-results.json" in err and func_spec in err for err in fail_errors)
 
     passing_suite = {
@@ -187,7 +217,7 @@ def test_runtime_verification_requires_passing_functional_e2e_spec(tmp_path: Pat
         ]
     }
     results_path.write_text(json.dumps(passing_suite), encoding="utf-8")
-    assert _run_uj_check(uj_mod, tmp_path, prd_path, runtime_data, results_path) == []
+    assert _run_uj_check(uj_mod, func_root, prd_path, runtime_data, results_path) == []
 
 
 def test_registry_check_passes_on_real_repository_and_blocks_smoke_only_live_feature(
@@ -258,6 +288,67 @@ def test_e2e_spec_header_parsing_and_enriched_capability_test_stats(tmp_path: Pa
     assert stats["e2eCoveredCapabilitiesCount"] == 2
     assert stats["e2eBacklogExemptCapabilitiesCount"] == 1
     assert stats["e2eHeaderTaggedSpecsCount"] == 3
+
+
+def test_e2e_header_parity_blocks_missing_tags_mismatches_and_unknown_tokens(
+    tmp_path: Path,
+) -> None:
+    uj_mod = _load_module("uj_e2e_coverage", UJ_COVERAGE_PATH)
+    prd_path = _write_prd(tmp_path, ["UJ-1"])
+    s_no_uj = _write_e2e_spec(tmp_path, "01-no-uj.spec.ts", "/** @cap CAP-001 */\n")
+    s_no_cap = _write_e2e_spec(tmp_path, "02-no-cap.spec.ts", "/** @uj UJ-1 */\n")
+    s_hdr_only = _write_e2e_spec(
+        tmp_path, "03-hdr-only.spec.ts", "/** @uj UJ-1 | @cap CAP-001, CAP-002 */\n"
+    )
+    s_yml_only = _write_e2e_spec(
+        tmp_path, "04-yml-only.spec.ts", "/** @uj UJ-1 | @cap CAP-001 */\n"
+    )
+    s_unknown = _write_e2e_spec(
+        tmp_path, "05-unknown.spec.ts", "/** @uj UJ-1, UJ-88 | @cap CAP-001, CAP-999 */\n"
+    )
+    data = {
+        "capabilities": [
+            _feature_cap(
+                "CAP-001",
+                tests=[s_no_uj, s_hdr_only, s_yml_only, s_unknown],
+                verification="runtime",
+            ),
+            _feature_cap("CAP-002", tests=[s_yml_only], verification="runtime"),
+        ]
+    }
+    errors = _run_uj_check(uj_mod, tmp_path, prd_path, data)
+    assert any(s_no_uj in e and "@uj" in e for e in errors)
+    assert any(s_no_cap in e and "@cap" in e for e in errors)
+    assert any(s_hdr_only in e and "CAP-002" in e and "en-tête uniquement" in e for e in errors)
+    assert any(s_yml_only in e and "CAP-002" in e and "YAML uniquement" in e for e in errors)
+    assert any(s_unknown in e and "UJ-88" in e for e in errors)
+    assert any(s_unknown in e and "CAP-999" in e for e in errors)
+
+
+def test_e2e_header_parity_tolerates_foundation_capabilities(tmp_path: Path) -> None:
+    uj_mod = _load_module("uj_e2e_coverage", UJ_COVERAGE_PATH)
+    prd_path = _write_prd(tmp_path, ["UJ-1"])
+    s_mixed = _write_e2e_spec(
+        tmp_path, "01-mixed.spec.ts", "/** @uj UJ-1 | @cap CAP-001, CAP-100 */\n"
+    )
+    s_found = _write_e2e_spec(tmp_path, "02-foundation.spec.ts", "/** @cap CAP-100 */\n")
+    data = {
+        "capabilities": [
+            _feature_cap("CAP-001", uj=["UJ-1"], tests=[s_mixed], verification="runtime"),
+            {
+                "id": "CAP-100",
+                "title": "UI guardrails",
+                "origin": "epic",
+                "origin_ref": "1-1",
+                "status": "live",
+                "kind": "foundation",
+                "uj": [],
+                "tests": [s_mixed, s_found],
+                "e2e_exempt_reason": "Transverse foundation",
+            },
+        ]
+    }
+    assert _run_uj_check(uj_mod, tmp_path, prd_path, data) == []
 
 
 def test_site_catalog_and_registry_modules_stay_below_line_limit() -> None:

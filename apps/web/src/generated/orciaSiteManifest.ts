@@ -14,13 +14,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 356,
-    "capabilitiesCount": 66,
-    "liveCapabilitiesCount": 66,
-    "verifiedCapabilitiesCount": 66,
-    "userJourneysCount": 20,
-    "coveredUserJourneysCount": 20,
-    "e2eCoveredCapabilitiesCount": 63
+    "techLeadReportsCount": 363,
+    "capabilitiesCount": 70,
+    "liveCapabilitiesCount": 70,
+    "verifiedCapabilitiesCount": 70,
+    "userJourneysCount": 21,
+    "coveredUserJourneysCount": 21,
+    "e2eCoveredCapabilitiesCount": 67
   },
   "activeRoutes": [
     "/",
@@ -613,10 +613,59 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     },
     {
       "date": "2026-12-19",
+      "phaseOrStory": "epic-e2e-uj-governance-remediation/story-2",
+      "reportFile": "2026-12-19-story-epic-e2e-uj-governance-remediation-story-2-prd-capabilities-and-user-journey-alignment-for-epics-23-31-git-tech-lead-report.md",
+      "domain": "PRD, Capabilities & User Journey Alignment (Epics 23, 31, GitHub/SSH & Source Code RAG)",
+      "summary": "Add UJ-21 and FR-37–FR-40 to prd.md, update EXPERIENCE.md §9, bump EXPECTED_UJ_NUMBERS/EXPECTED_FR_IDS in test_uj_prd_experience_consistency.py, register CAP-230/CAP-310 (runtime…"
+    },
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "epic-e2e-uj-governance-remediation/story-1",
+      "reportFile": "2026-12-19-story-epic-e2e-uj-governance-remediation-story-1-e2e-header-and-capabilities-registry-parity-gate-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Enforce bidirectional @uj/@cap header <-> capabilities.yaml parity in infra/scripts/uj_e2e_coverage.py, add the missing @uj header on spec 22, realign all 9 drifted E2E spec headers, and…"
+    },
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "story-e2e-coverage-for-workspace-deliverables-route",
+      "reportFile": "2026-12-19-story-e2e-coverage-for-workspace-deliverables-route-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Add functional Playwright E2E coverage for /spaces/$workspaceId/deliverables covering empty state, populated run-scoped @v1 CAS URI item, cross-workspace isolation, cold F5 reload, and smoke navi…"
+    },
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "docs/implementation-artifacts/bmad/epic-e2e-uj-governance-remediation/tickets/story-e2e-coverage-for-source-code-rag-uri-authorization-and-governed-codegraph.md",
+      "reportFile": "2026-12-19-story-docs-implementation-artifacts-bmad-epic-e2e-uj-governance-remedi-e2e-coverage-for-source-code-rag-uri-authorization-and-governed-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Create 33-source-code-rag-uri-auth-and-codegraph.spec.ts covering cross-workspace URI authorization (403), deterministic local fixture repo doc+AST indexing sync state, governed CodeGraph/RAG Ass…"
+    },
+    {
+      "date": "2026-12-19",
       "phaseOrStory": "docs/implementation-artifacts/bmad/epic-ad26-assistant-plugins-webview/tickets/story-phase2-zero-egress-webview-host-and-mermaid-pilot.md",
       "reportFile": "2026-12-19-story-docs-implementation-artifacts-bmad-epic-ad26-assistant-plugins-w-phase-2-zero-egress-webview-host-and-mermaid-pilot-tech-lead-report.md",
       "domain": "General (feature)",
       "summary": "Hard-blocked by Phase 0 and Phase 1 (after = [1, 2, 3]). Build <PluginWebviewFrame /> (sandbox=\"allow-scripts\", opaque origin, zero-egress CSP without navigate-to 'none', typed postMessage…"
+    },
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "7",
+      "reportFile": "2026-12-19-story-7-e2e-depth-hardening-for-single-spec-user-journeys-uj2-and-uj15-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Expand 16-ai-models-reindex-connectors-and-broker.spec.ts (UJ-15) to cover JIRA, CONFLUENCE, and SMTP_MAIL write-only secret persistence alongside GitHub (32), and audit/harden 19-orches…"
+    },
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "6",
+      "reportFile": "2026-12-19-story-6-e2e-hardening-for-oidc-sso-policy-flow-and-assistant-stream-abor-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Extend 14-auth-2fa-account-and-profile.spec.ts with a deterministic local loopback OIDC SSO stub flow (CAP-001/UJ-13), and extend 02-assistant-streaming-and-folders.spec.ts plus localLlmCass…"
+    },
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "4",
+      "reportFile": "2026-12-19-story-4-e2e-coverage-for-github-connector-ssh-deploy-keys-and-guided-git-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Create 32-github-connector-ssh-keys-and-git-sources.spec.ts covering native GITHUB connector creation, Ed25519 deploy key generation (public-only display, write-only secret), SSRF/probe check, gu…"
     },
     {
       "date": "2026-12-18",

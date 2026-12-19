@@ -1,4 +1,4 @@
-/** @uj UJ-1, UJ-9, UJ-10, UJ-17, UJ-19 | @cap CAP-070, CAP-082, CAP-090, CAP-140, CAP-160 */
+/** @uj UJ-1, UJ-9, UJ-10, UJ-17, UJ-19 | @cap CAP-022, CAP-070, CAP-071, CAP-072, CAP-082, CAP-090, CAP-091, CAP-100, CAP-140, CAP-160 */
 import { createHash } from "node:crypto";
 import { expect, type Page, test } from "./support/e2eCaptureFixture";
 import { watchUnexpectedPageAndApiErrors } from "./support/apiErrors";

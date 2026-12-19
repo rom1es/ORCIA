@@ -9,6 +9,9 @@ from typing import Any
 from orcia_core.ports.llm_streaming_port import LlmStreamRequest
 
 _FORCED_TOOL_NAME_RE = re.compile(r"\[CASSETTE_TOOL_NAME:([A-Za-z0-9_.-]+)\]")
+_CASSETTE_MARKERS_RE = re.compile(
+    r"\[(?:CASSETTE_TOOL_LOOP|CASSETTE_MULTI_STEP_LOOP|CASSETTE_CITE_EVIDENCE|CASSETTE_TOOL_NAME:[A-Za-z0-9_.-]+)\]"
+)
 
 
 def _extract_first_tool_name(request: LlmStreamRequest) -> str:
@@ -20,6 +23,28 @@ def _extract_first_tool_name(request: LlmStreamRequest) -> str:
             if tool.get("name"):
                 return str(tool["name"])
     return "query_workspace_knowledge_and_glossary"
+
+
+def _extract_codegraph_repo_alias(request: LlmStreamRequest, tool_name: str) -> str | None:
+    for tool in request.tools:
+        if not isinstance(tool, dict):
+            continue
+        fn = tool.get("function")
+        target = fn if isinstance(fn, dict) else tool
+        if str(target.get("name") or "") != tool_name:
+            continue
+        params = target.get("parameters") or target.get("input_schema")
+        if not isinstance(params, dict):
+            continue
+        props = params.get("properties")
+        if not isinstance(props, dict):
+            continue
+        repo_prop = props.get("repo_alias")
+        if isinstance(repo_prop, dict):
+            enum_vals = repo_prop.get("enum")
+            if isinstance(enum_vals, list) and enum_vals and isinstance(enum_vals[0], str):
+                return enum_vals[0]
+    return None
 
 
 def _is_anthropic_endpoint(request: LlmStreamRequest) -> bool:
@@ -52,8 +77,11 @@ def resolve_cassette_tool_scenario(
         joined = " | ".join(tool_summaries) if tool_summaries else "no-tool-evidence"
         dialect_tag = "anthropic" if is_ant else "openai_compatible"
         finish_reason = "end_turn" if is_ant else "stop"
+        cite_suffix = (
+            " — evidence [S1] [G1] verified." if "[CASSETTE_CITE_EVIDENCE]" in all_text else ""
+        )
         return (
-            f"DETERMINISTIC_TOOL_SYNTHESIS ({dialect_tag}): {joined}",
+            f"DETERMINISTIC_TOOL_SYNTHESIS ({dialect_tag}): {joined}{cite_suffix}",
             (),
             finish_reason,
         )
@@ -70,9 +98,13 @@ def resolve_cassette_tool_scenario(
     )
     tc_id = "toolu_ant_cassette_1" if is_ant else "call_oai_cassette_1"
     finish_reason = "tool_use" if is_ant else "tool_calls"
-    query_text = last_user.replace("[CASSETTE_TOOL_LOOP]", "").strip() or "context"
+    query_text = _CASSETTE_MARKERS_RE.sub("", last_user).strip() or "context"
     args: dict[str, Any] = {"query": query_text}
-    if tool_name in (
+    if tool_name == "codegraph_locate_symbol":
+        repo_alias = _extract_codegraph_repo_alias(request, tool_name)
+        if repo_alias is not None:
+            args = {"repo_alias": repo_alias, "query": query_text}
+    elif tool_name in (
         "check_resource_state",
         "outline_resource_structure",
         "inspect_resource_lines",

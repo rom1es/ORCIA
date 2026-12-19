@@ -226,6 +226,60 @@ def _check_feature_capability(
     return errors
 
 
+def _check_e2e_header_parity(
+    data: dict[str, Any],
+    prd_uj_set: set[str],
+    spec_headers: dict[str, dict[str, Any]],
+) -> list[str]:
+    """Enforce bidirectional parity between E2E `@uj`/`@cap` headers and `capabilities.yaml`."""
+    caps_by_id: dict[str, dict[str, Any]] = {}
+    yaml_specs_to_caps: dict[str, set[str]] = {}
+    for cap in data.get("capabilities", []):
+        cap_id = str(cap.get("id", ""))
+        if not cap_id:
+            continue
+        caps_by_id[cap_id] = cap
+        for test_path in cap.get("tests") or []:
+            norm = str(test_path).replace("\\", "/").strip()
+            if norm.startswith("apps/web/e2e/") and norm.endswith(".spec.ts"):
+                yaml_specs_to_caps.setdefault(norm, set()).add(cap_id)
+
+    errors: list[str] = []
+    for spec_path, info in sorted(spec_headers.items()):
+        hdr_ujs: list[str] = info["ujs"]
+        hdr_caps: list[str] = info["caps"]
+        hdr_cap_set, yml_cap_set = set(hdr_caps), yaml_specs_to_caps.get(spec_path, set())
+        if not hdr_caps:
+            errors.append(f"{spec_path}: en-tête `@cap` manquant")
+        for cap_id in hdr_caps:
+            if cap_id not in caps_by_id:
+                errors.append(f"{spec_path}: `@cap {cap_id}` inconnu dans `capabilities.yaml`")
+        foundation_only = bool(hdr_caps) and all(
+            c in caps_by_id
+            and caps_by_id[c].get("kind") == "foundation"
+            and not (caps_by_id[c].get("uj") or [])
+            for c in hdr_caps
+        )
+        if not hdr_ujs and not foundation_only:
+            errors.append(f"{spec_path}: en-tête `@uj` manquant")
+        for uj in hdr_ujs:
+            if uj not in prd_uj_set:
+                errors.append(f"{spec_path}: `@uj {uj}` absent de `prd.md`")
+        header_only = sorted(c for c in (hdr_cap_set - yml_cap_set) if c in caps_by_id)
+        if header_only:
+            errors.append(
+                f"{spec_path}: capacité(s) en en-tête uniquement (absentes de `tests:` YAML): "
+                f"{', '.join(header_only)}"
+            )
+        yaml_only = sorted(yml_cap_set - hdr_cap_set)
+        if yaml_only:
+            errors.append(
+                f"{spec_path}: capacité(s) en `tests:` YAML uniquement (absentes de `@cap`): "
+                f"{', '.join(yaml_only)}"
+            )
+    return errors
+
+
 def check_uj_e2e_coverage(
     data: dict[str, Any],
     prd_path: Path = PRD_PATH,
@@ -244,7 +298,7 @@ def check_uj_e2e_coverage(
         if playwright_results_path is not None
         else resolve_playwright_results_path()
     )
-    _ = parse_e2e_spec_headers(e2e_dir)
+    spec_headers = parse_e2e_spec_headers(e2e_dir)
     errors = [
         err
         for cap in data.get("capabilities", [])
@@ -253,6 +307,7 @@ def check_uj_e2e_coverage(
             cap, prd_uj_set, failed_specs, repo_root, ujs_with_feature
         )
     ]
+    errors.extend(_check_e2e_header_parity(data, prd_uj_set, spec_headers))
     for uj in prd_ujs:
         if uj not in ujs_with_feature:
             errors.append(

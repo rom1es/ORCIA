@@ -130,3 +130,70 @@ def test_resolve_state_file_defaults_and_honors_env_override(
     loaded = mod.read_state()
     assert loaded["api_port"] == 8102
     assert loaded["database_url"] == PG_URL
+
+
+def test_build_api_env_defaults_codegraph_provider_and_allows_override() -> None:
+    mod = _load()
+    env_default = mod.build_api_env(
+        base_env={},
+        database_url=PG_URL,
+        redis_url="redis://127.0.0.1:49322/0",
+        api_port=8100,
+    )
+    assert env_default["CODEGRAPH_PROVIDER"] == "pg_ast"
+
+    env_override = mod.build_api_env(
+        base_env={"CODEGRAPH_PROVIDER": "gitnexus"},
+        database_url=PG_URL,
+        redis_url="redis://127.0.0.1:49322/0",
+        api_port=8100,
+    )
+    assert env_override["CODEGRAPH_PROVIDER"] == "gitnexus"
+
+
+def test_run_codegraph_indexer_cli_guard_and_serialization(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from types import SimpleNamespace
+
+    indexer_path = REPO_ROOT / "infra" / "scripts" / "e2e" / "run_codegraph_indexer.py"
+    spec = importlib.util.spec_from_file_location("run_codegraph_indexer", indexer_path)
+    assert spec is not None and spec.loader is not None
+    indexer_mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(indexer_mod)
+
+    with pytest.raises(ValueError, match="non-isolated"):
+        indexer_mod.run_indexer_cli(
+            workspace_id="ws-1",
+            datasource_id="ds-1",
+            state={"database_url": _url("127.0.0.1", 5433, "orcia")},
+        )
+
+    import orcia_worker.codegraph_indexer as cg_mod
+
+    async def _fake_exec(**kwargs: Any) -> Any:
+        return SimpleNamespace(
+            workspace_id=kwargs["workspace_id"],
+            datasource_id=kwargs["datasource_id"],
+            status="READY",
+            freshness_status="SYNCED",
+            head_sha="a" * 40,
+            status_reason=None,
+            purged=False,
+        )
+
+    monkeypatch.setattr(cg_mod, "execute_codegraph_index_job_async", _fake_exec)
+    out = indexer_mod.run_indexer_cli(
+        workspace_id="ws-1",
+        datasource_id="ds-1",
+        state={"database_url": PG_URL},
+    )
+    assert out == {
+        "workspace_id": "ws-1",
+        "datasource_id": "ds-1",
+        "status": "READY",
+        "freshness_status": "SYNCED",
+        "head_sha": "a" * 40,
+        "status_reason": None,
+        "purged": False,
+    }

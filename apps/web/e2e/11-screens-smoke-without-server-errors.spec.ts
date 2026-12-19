@@ -1,4 +1,4 @@
-/** @uj UJ-13, UJ-14, UJ-18, UJ-20 | @cap CAP-001, CAP-002, CAP-010 */
+/** @uj UJ-13, UJ-14, UJ-18, UJ-20 | @cap CAP-001, CAP-010, CAP-060 */
 import { captureMilestoneScreenshot, expect, test } from "./support/e2eCaptureFixture";
 import { expectDbRowCount, expectDbRowExists } from "./support/dbAssertions";
 import { resetDay0 } from "./support/day0";
@@ -44,6 +44,7 @@ test.describe("TEST-06 · 11 — Écrans Administration, Organisation, Glossaire
       ...PLATFORM_SCREENS,
       { route: `/spaces/${encodeURIComponent(wsId)}/assistant`, testId: "four-zone-central-workspace" },
       { route: `/spaces/${encodeURIComponent(wsId)}/processes`, testId: "four-zone-central-workspace" },
+      { route: `/spaces/${encodeURIComponent(wsId)}/deliverables`, testId: "space-deliverables-route-view" },
     ];
     for (const { route, testId } of screens) {
       await page.goto(route);

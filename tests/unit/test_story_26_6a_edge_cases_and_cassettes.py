@@ -82,7 +82,7 @@ def test_ai_models_capabilities_and_port_conversions() -> None:
     )
     assert infer_default_supports_tools(endpoint_uri="https://x/v1", model_name="bge-m3") is False
 
-    pairs = [
+    pairs: list[Any] = [
         ReasoningDelta(delta="r", thinking_text="r"),
         ContentDelta(delta="c", accumulated_text="c"),
         ToolCallDelta(index=0, tool_call_id="c1", name="fn", arguments_delta="{}"),
@@ -359,3 +359,63 @@ async def test_streaming_httpx_404_fallback_retries_timeout_and_budget_speeds(
     )
     assert res_none.final_content == ""
     await asyncio.sleep(0)
+
+
+@pytest.mark.asyncio
+async def test_cassette_codegraph_repo_alias_and_cite_evidence() -> None:
+    """Cover `codegraph_locate_symbol` `repo_alias` extraction and `[CASSETTE_CITE_EVIDENCE]`."""
+    from orcia_core.ports.llm_streaming_port import LlmEndpointConfig, LlmStreamRequest
+    from orcia_core.testing.cassette_llm import DeterministicCassetteLlmStreamingAdapter
+
+    cassette = DeterministicCassetteLlmStreamingAdapter()
+    ep_oai = LlmEndpointConfig(
+        provider="OpenAI",
+        model_name="gpt-4o",
+        endpoint_uri="https://api.openai.com/v1",
+        auth_mode="none",
+        protocol_mode="openai_compatible",
+        supports_tools=True,
+    )
+    prompt = (
+        "[CASSETTE_TOOL_LOOP] [CASSETTE_TOOL_NAME:codegraph_locate_symbol] "
+        "[CASSETTE_CITE_EVIDENCE] compute_invoice"
+    )
+    cg_tool = {
+        "type": "function",
+        "function": {
+            "name": "codegraph_locate_symbol",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "repo_alias": {"type": "string", "enum": ["fixture-repo"]},
+                    "query": {"type": "string"},
+                },
+            },
+        },
+    }
+    r1 = await cassette.complete_chat(
+        LlmStreamRequest(
+            endpoint=ep_oai, messages=({"role": "user", "content": prompt},), tools=(cg_tool,)
+        )
+    )
+    assert r1 is not None and r1.tool_calls[0]["name"] == "codegraph_locate_symbol"
+    assert r1.tool_calls[0]["arguments"] == {
+        "repo_alias": "fixture-repo",
+        "query": "compute_invoice",
+    }
+    r2 = await cassette.complete_chat(
+        LlmStreamRequest(
+            endpoint=ep_oai,
+            messages=(
+                {"role": "user", "content": prompt},
+                {
+                    "role": "tool",
+                    "tool_call_id": "call_oai_cassette_1",
+                    "name": "codegraph_locate_symbol",
+                    "content": "src/billing.py",
+                },
+            ),
+            tools=(cg_tool,),
+        )
+    )
+    assert r2 is not None and " [S1] [G1] verified." in r2.content

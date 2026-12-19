@@ -85,7 +85,7 @@ capabilities:
     kind: feature
     uj: [UJ-13]
     db_tables: [system_bootstrap_runs, user_onboarding_states, org_units, workspaces, users]
-    tests: [apps/web/e2e/01-day0-boot-and-f5-persistence.spec.ts, tests/unit/test_system_bootstrap.py]
+    tests: [apps/web/e2e/00-stack-smoke.spec.ts, apps/web/e2e/01-day0-boot-and-f5-persistence.spec.ts, tests/unit/test_system_bootstrap.py]
     verification: runtime
     verified_at: "2026-11-20"
     surfaces: { route: /bootstrap, api: /api/v1/bootstrap, ui: BootstrapOnboardingPanel }
@@ -301,7 +301,7 @@ capabilities:
     kind: feature
     uj: [UJ-4]
     db_tables: [task_notifications, resource_leases]
-    tests: [apps/web/e2e/04-multi-actor-claim-sse.spec.ts, tests/unit/test_story_5_1_notifications_claim_and_resource_leases.py]
+    tests: [apps/web/e2e/04-multi-actor-claim-sse.spec.ts, apps/web/e2e/15-organization-iam-secops-inbox-and-observer.spec.ts, tests/unit/test_story_5_1_notifications_claim_and_resource_leases.py]
     verification: runtime
     verified_at: "2026-12-02"
     surfaces: { route: /spaces/$workspaceId/reviews, api: "inbox_and_leases.py, workspace_leases.py", ui: FourZoneNotificationsDrawer }
@@ -342,7 +342,7 @@ capabilities:
     kind: feature
     uj: [UJ-14]
     db_tables: [role_permission_grants, iam_accounts, org_units]
-    tests: [apps/web/e2e/07-spaces-org-and-workspace-persistence.spec.ts, tests/unit/test_story_17_3_iam_accounts_and_role_matrix.py, tests/unit/test_evaluator_multi_lead_rollup.py, tests/unit/test_permissions_and_auth.py, tests/security/test_story_29_2_confidential_isolation.py, tests/integration/api/test_story_17_3_iam_accounts_and_secops_postgres18.py, tests/integration/api/test_multi_lead_and_bu_no_members_postgres18.py]
+    tests: [apps/web/e2e/07-spaces-org-and-workspace-persistence.spec.ts, apps/web/e2e/15-organization-iam-secops-inbox-and-observer.spec.ts, tests/unit/test_story_17_3_iam_accounts_and_role_matrix.py, tests/unit/test_evaluator_multi_lead_rollup.py, tests/unit/test_permissions_and_auth.py, tests/security/test_story_29_2_confidential_isolation.py, tests/integration/api/test_story_17_3_iam_accounts_and_secops_postgres18.py, tests/integration/api/test_multi_lead_and_bu_no_members_postgres18.py]
     verification: runtime
     verified_at: "2026-11-25"
     surfaces: { route: /settings, api: "/api/v1/settings/iam (iam_accounts.py, settings_and_studio.py) + orcia_core/permissions/evaluator.py + orcia_core/permissions/hierarchical_rbac.py + orcia_core/permissions/org_topology.py", migration: "20261111_1703 + 20261115_1902" }
@@ -423,7 +423,7 @@ capabilities:
     kind: feature
     uj: [UJ-15]
     db_tables: [enterprise_connectors, connector_schemes]
-    tests: [tests/unit/test_epic_8_settings_rbac_llm_studio_and_wizards.py, tests/security/test_api_security_baseline.py, tests/unit/test_story_17_4_connectors_passthrough_and_rag_referent.py, tests/unit/connectors/test_git_deploy_key_and_probe.py, tests/unit/test_platform_auth_policy_2fa_and_runtime_isolation.py, tests/unit/test_smtp_otp_and_sql_auth_adapters.py, tests/integration/api/test_story_17_4_connectors_passthrough_and_rag_referent_postgres18.py, apps/web/src/__tests__/story-17-4-connectors-account-passthrough-and-rag-referent.test.tsx, apps/web/e2e/16-ai-models-reindex-connectors-and-broker.spec.ts]
+    tests: [tests/unit/test_epic_8_settings_rbac_llm_studio_and_wizards.py, tests/security/test_api_security_baseline.py, tests/unit/test_story_17_4_connectors_passthrough_and_rag_referent.py, tests/unit/connectors/test_git_deploy_key_and_probe.py, tests/unit/test_platform_auth_policy_2fa_and_runtime_isolation.py, tests/unit/test_smtp_otp_and_sql_auth_adapters.py, tests/integration/api/test_story_17_4_connectors_passthrough_and_rag_referent_postgres18.py, apps/web/src/__tests__/story-17-4-connectors-account-passthrough-and-rag-referent.test.tsx, apps/web/e2e/16-ai-models-reindex-connectors-and-broker.spec.ts, apps/web/e2e/32-github-connector-ssh-keys-and-git-sources.spec.ts]
     verification: runtime
     verified_at: "2026-12-12"
     surfaces: { route: /settings, api: "enterprise_connectors.py, _git_connector_probe_routes.py", ui: "EnterpriseConnectorsSettingsSection + EnterpriseConnectorModal", migration: "20261111_1704, 20261115_1901, 20261212_321" }
@@ -571,6 +571,7 @@ capabilities:
       - apps/web/src/__tests__/story-29-6-spaces-org-help-and-secondary-convergence.test.tsx
       - apps/web/src/__tests__/zero-dead-buttons-and-silent-catches-audit.test.tsx
       - apps/web/e2e/12-finops-and-audit-provenance.spec.ts
+      - apps/web/e2e/15-organization-iam-secops-inbox-and-observer.spec.ts
     surfaces:
       route: /activity
       api: "audit_ledger.py + _finops_auth_guards.py + sql_audit_ledger_mappers.py + _assistant_usage_telemetry.py"
@@ -803,7 +804,7 @@ capabilities:
     kind: feature
     uj: [UJ-14]
     db_tables: [org_units, workspaces, workspace_memberships, workspace_invitations, iam_accounts]
-    tests: [apps/web/e2e/07-spaces-org-and-workspace-persistence.spec.ts, apps/web/src/__tests__/scope-switcher-and-org-sync.test.tsx, apps/web/src/__tests__/story-17-2-org-hierarchy-and-modals.test.tsx, apps/web/src/__tests__/story-20-1-mon-organisation-and-scoped-activity.test.tsx, apps/web/src/__tests__/story-25-1-personal-workspace-accostage-and-processes.test.tsx, apps/web/src/__tests__/story-29-2-workspace-patch-rollback-and-banner.test.tsx, apps/web/src/__tests__/story-29-6-spaces-org-help-and-secondary-convergence.test.tsx, tests/unit/test_story_17_2_org_hierarchy.py, tests/unit/test_story_17_2_pg_guard_and_reconcilers.py, tests/unit/test_evaluator_multi_lead_rollup.py, tests/unit/test_story_25_1_personal_workspace_and_accostage.py, tests/unit/test_story_29_2_workspace_patch_and_isolation.py, tests/integration/api/test_story_17_2_org_units_hierarchy_postgres18.py, tests/integration/api/test_multi_lead_and_bu_no_members_postgres18.py, tests/integration/api/test_story_25_1_personal_workspace_postgres18.py, tests/integration/api/test_story_29_2_workspace_patch_and_isolation_pg18.py, tests/integration/test_http_vertical_day0_and_agents_postgres18.py, tests/security/test_story_25_1_personal_workspace_isolation.py, tests/security/test_story_29_2_confidential_isolation.py]
+    tests: [apps/web/e2e/07-spaces-org-and-workspace-persistence.spec.ts, apps/web/e2e/15-organization-iam-secops-inbox-and-observer.spec.ts, apps/web/src/__tests__/scope-switcher-and-org-sync.test.tsx, apps/web/src/__tests__/story-17-2-org-hierarchy-and-modals.test.tsx, apps/web/src/__tests__/story-20-1-mon-organisation-and-scoped-activity.test.tsx, apps/web/src/__tests__/story-25-1-personal-workspace-accostage-and-processes.test.tsx, apps/web/src/__tests__/story-29-2-workspace-patch-rollback-and-banner.test.tsx, apps/web/src/__tests__/story-29-6-spaces-org-help-and-secondary-convergence.test.tsx, tests/unit/test_story_17_2_org_hierarchy.py, tests/unit/test_story_17_2_pg_guard_and_reconcilers.py, tests/unit/test_evaluator_multi_lead_rollup.py, tests/unit/test_story_25_1_personal_workspace_and_accostage.py, tests/unit/test_story_29_2_workspace_patch_and_isolation.py, tests/integration/api/test_story_17_2_org_units_hierarchy_postgres18.py, tests/integration/api/test_multi_lead_and_bu_no_members_postgres18.py, tests/integration/api/test_story_25_1_personal_workspace_postgres18.py, tests/integration/api/test_story_29_2_workspace_patch_and_isolation_pg18.py, tests/integration/test_http_vertical_day0_and_agents_postgres18.py, tests/security/test_story_25_1_personal_workspace_isolation.py, tests/security/test_story_29_2_confidential_isolation.py]
     verification: runtime
     verified_at: "2026-11-25"
     surfaces: { route: "/spaces, /organization", api: "org_and_workspaces.py (_workspace_patch_helpers.py, _workspace_summary_serializer.py), org_units.py, org_unit_invitations.py, sql_org_iam_role_sync.py, sql_workspace_patch.py", ui: "OrganizationPageView + SettingsOrganizationUnitsBlock + SettingsOrganizationUnitRow + OrciaPageHeader + OrciaDataCard + CreateOrgUnitModal + EditOrgUnitModal + ManageOrgUnitMembersModal + ConfirmDeleteOrgUnitModal + InviteOrganizationUserModal + OrciaUserPillsSelect", migration: "20261111_1702 + 20261115_1902 + 20261117_2001" }
@@ -963,6 +964,8 @@ capabilities:
     db_tables: [workspace_datasources, datasource_webhook_deliveries, domain_events_outbox, code_graph_edges]
     tests:
       - apps/web/e2e/17-workspace-sources-codegraph-dna-and-ontology.spec.ts
+      - apps/web/e2e/32-github-connector-ssh-keys-and-git-sources.spec.ts
+      - apps/web/e2e/33-source-code-rag-uri-auth-and-codegraph.spec.ts
       - tests/unit/test_story_18_1_workspace_sources_multi_nature_and_codegraph.py
       - tests/unit/test_story_18_2_freshness_sha256_probe_and_codegraph_worker.py
       - tests/unit/test_rag_zero_embedding_and_assistant_decoupling.py
@@ -1081,7 +1084,6 @@ capabilities:
       - apps/web/src/__tests__/story-29-5-core-screens-header-convergence.test.tsx
       - apps/web/e2e/12-finops-and-audit-provenance.spec.ts
       - apps/web/e2e/20-process-studio-v2-finops-and-log-sink.spec.ts
-      - apps/web/e2e/31-epic-31-declarative-apm-packs-roundtrip.spec.ts
       - tests/security/test_story_31_7_packs_red_team_security.py
       - tests/security/test_story_31_7_packs_isolation_and_guards.py
     notes: "Story 6.1 (immutable audit ledger and scope-based access control), Story 6.2 (consolidated FinOps accounting, hierarchical monthly guardrails, and resumption after budget top-up), Story 6.3 (human control dashboard, rubber-stamping alerts, architecture reversibility index, and adaptive policy updates), Story 6.4 (multi-metric external service telemetry, anomaly capping, per-connector isolated circuit breaker, and External Services tab), Story 29.1 (2026-11-25: RBAC auto-selection of FinOps scope, hiding unauthorized pills, BU -> Team/Division mapping, removal of empty state on error, and bilingual ERR_SCOPE_ACCESS_DENIED guidance), and Story 29.5 (2026-11-25: canonical OrciaPageHeader convergence, distinct scope pills, OrciaTabStrip tabs, and OrciaDataCard framed tables)."
@@ -1198,9 +1200,8 @@ capabilities:
       - tests/integration/db/test_alembic_migrations_assistant_pg18.py
       - tests/integration/api/test_story_26_8_continue_in_process_dbos_postgres18.py
       - tests/integration/api/test_story_26_10_multi_worker_sse_stop_recovery_postgres18.py
-      - apps/web/e2e/21-assistant-citations-v5-audit-help-showcase.spec.ts
       - apps/web/e2e/22-assistant-tool-loop-approval-and-reattach.spec.ts
-      - apps/web/e2e/31-epic-31-declarative-apm-packs-roundtrip.spec.ts
+      - apps/web/e2e/33-source-code-rag-uri-auth-and-codegraph.spec.ts
       - apps/web/e2e/34-ad26-webview-zero-egress-and-mermaid.spec.ts
       - apps/web/e2e/35-ad26-phase3-admin-digests-and-mcp-apps.spec.ts
       - tests/unit/packs/test_ad26_phase3_mcp_apps_and_audit.py
@@ -1209,3 +1210,98 @@ capabilities:
       api: "assistant_tool_executor_port.py, governed_tool_router.py, _assistant_tool_catalog.py, _assistant_tool_guards.py, _assistant_tool_sanitization.py, _assistant_tool_execution.py, _assistant_tool_audit.py, _assistant_tool_idempotency.py, _assistant_profile_guard.py, reflexive_runtime.py, governed_mcp_exposure.py, remote_test_bench_and_mcp_exposure.py, _mcp_assistant_ask_bridge.py, dependencies/assistant_tools.py, dependencies/_assistant_tools_helpers.py, dependencies/reflexive_execution.py, dependencies/workspace_and_packs.py, _assistant_turn_producer.py, _assistant_turn_producer_tool_loop.py, _assistant_tool_loop_rounds.py, _assistant_llm_tools_and_budget.py, assistant_turns.py, assistant_plugin_tools.py, plugin_assets.py, mcp_app_resources.py, _tier2_plugin_guards.py, assistant_process_launcher.py, _assistant_process_wiring.py, _assistant_turn_controls_routes.py, assistant_workspace_folders.py, blackboard_and_engine.py"
       migration: "20261122_267_story_26_7_reflexive_execution_profile.py"
     notes: "Story 26.6b..26.10 (AD-25 Rule 5; promoted to runtime after E2E spec 22 & 26.10 golden/red-team/multi-worker closure): Dynamic per-turn authorized tool catalog; sequential PermissionBrokerService passthrough/READ_SOURCE -> Lock V5 & deterministic Human-Anchor guard with HumanArbitrationRequested outbox; durable DBOS + PG18 CONTINUE_IN_PROCESS via /turns/{id}/approve and /folders/{id}/launch-process with WAITING_FOR_HUMAN_ANCHOR halt, 422 ERR_HUMAN_ANCHOR_REQUIRED enforcement, signed resume, and complete removal of legacy /workflows/save-and-launch."
+  - id: CAP-230
+    title: Bilingual FR/EN i18n, canonical localized screen headers, cold F5 locale persistence, and localized RFC 9457 problem envelopes
+    fr: [FR-37]
+    origin: epic
+    origin_ref: "27-7 + 27-8 + 29-1..29-3"
+    status: live
+    kind: feature
+    uj: [UJ-13, UJ-16, UJ-20]
+    db_tables: [user_preferences, iam_accounts]
+    verification: runtime
+    verified_at: "2026-12-19"
+    tests:
+      - tests/unit/test_story_27_7_bilingual_backend_errors_and_prompts.py
+      - tests/unit/connectors/test_story_27_8_connectors_i18n.py
+      - tests/unit/test_assistant_locale_and_tool_loop_i18n.py
+      - tests/unit/test_i18n_backend_catalog_and_english_dev_audit.py
+      - apps/web/e2e/23-bilingual-fr-en-i18n-and-rfc9457.spec.ts
+      - apps/web/e2e/29-epic-29-canonical-headers-bilingual.spec.ts
+    surfaces:
+      api: "_assistant_turn_locale_messages.py, user_account_settings.py, auth.py"
+      route: "/login, /cockpit, /help, /settings"
+    notes: "Bilingual FR/EN web UI, canonical screen headers, contextual help localization, cold F5 locale persistence, and localized RFC 9457 problem envelopes."
+  - id: CAP-310
+    title: Declarative APM Pack Composer, publish, signed .zip roundtrip, workspace slot binding, @/# autocomplete, and 409 unlink guard
+    fr: [FR-38]
+    origin: epic
+    origin_ref: "31-1..31-7"
+    status: live
+    kind: feature
+    uj: [UJ-19, UJ-21]
+    db_tables: [declarative_pack_bundles, pack_draft_memberships, pack_dna_mechanisms, workspace_pack_activations, workspace_pack_slot_bindings, catalog_items, workflow_definitions_v2, vsm_definitions_v2, ontology_concepts, ontology_relations, ontology_axioms, permission_broker_policies]
+    verification: runtime
+    verified_at: "2026-12-19"
+    tests:
+      - tests/unit/packs/test_story_31_1_apm_codec_and_security.py
+      - tests/unit/packs/test_story_31_2_pack_import_service.py
+      - tests/unit/packs/test_story_31_3_ontology_and_autocomplete.py
+      - tests/unit/packs/test_story_31_4_workspace_packs_router.py
+      - tests/unit/packs/test_story_31_5_composer_routers.py
+      - tests/security/test_story_31_7_packs_red_team_security.py
+      - tests/security/test_story_31_7_packs_isolation_and_guards.py
+      - tests/integration/db/test_story_31_1_declarative_packs_v2_postgres18.py
+      - tests/integration/test_story_31_5_pack_composer_and_export_postgres18.py
+      - apps/web/e2e/31-epic-31-declarative-apm-packs-roundtrip.spec.ts
+    surfaces:
+      api: "packs.py, pack_composer.py, workspace_packs.py"
+      route: "/settings/packs, /spaces/$workspaceId/assistant, /agents"
+      migration: "20261126_311_declarative_packs_v2.py"
+    notes: "Epic 31 declarative APM pack lifecycle: compose, publish, signed .zip export/import with secret scrubbing, qualified namespacing, slot binding, @/# autocomplete, and HTTP 409 unlink guard."
+  - id: CAP-320
+    title: Native GitHub connector, Ed25519 SSH deploy keys, SSRF/probe guard, and guided Git sources onboarding
+    fr: [FR-39]
+    origin: epic
+    origin_ref: "epic-github-connector-and-git-sources-ux"
+    status: live
+    kind: feature
+    uj: [UJ-15, UJ-18]
+    db_tables: [enterprise_connectors, workspace_datasources, audit_ledger]
+    verification: runtime
+    verified_at: "2026-12-19"
+    tests:
+      - apps/web/e2e/32-github-connector-ssh-keys-and-git-sources.spec.ts
+      - tests/unit/connectors/test_git_deploy_key_and_probe.py
+      - tests/unit/connectors/test_git_transport_and_codegraph_indexer.py
+      - tests/unit/connectors/test_connectors_coverage_suite.py
+    surfaces:
+      api: "enterprise_connectors.py, _git_connector_probe_routes.py, workspace_datasources.py"
+      route: "/settings, /workspaces/$wsId/sources"
+      migration: "20261212_321_github_connector_ssh_deploy_keys.py"
+    notes: "Promoted to verification: runtime via deterministic Playwright E2E spec 32 covering native GITHUB connector, Ed25519 SSH deploy keys, SSRF/probe guards, guided Git onboarding, and cold F5 PG18 persistence."
+  - id: CAP-330
+    title: Source Code RAG indexing (doc + AST, RRF), POLLING_24H sweep, workspace URI authorization, and governed CodeGraph sidecar
+    fr: [FR-40]
+    origin: epic
+    origin_ref: "epic-source-code-rag-codegraph"
+    status: live
+    kind: feature
+    uj: [UJ-17, UJ-18]
+    db_tables: [workspace_datasources, kb_documents, kb_chunks, code_graph_edges, tripartite_trace_edges, datasource_webhook_deliveries]
+    verification: runtime
+    verified_at: "2026-12-19"
+    tests:
+      - apps/web/e2e/33-source-code-rag-uri-auth-and-codegraph.spec.ts
+      - tests/unit/test_git_repo_rag_indexer_and_rrf_hygiene.py
+      - tests/unit/test_polling_24h_git_sweep.py
+      - tests/unit/connectors/test_codegraph_providers.py
+      - tests/security/test_workspace_datasource_uri_authorization_matrix.py
+      - tests/integration/api/test_git_repo_indexing_pruning_and_rrf_postgres18.py
+      - tests/integration/api/test_polling_24h_git_sweep_postgres18.py
+      - tests/integration/api/test_workspace_datasource_uri_auth_and_rag_parity_postgres18.py
+      - tests/integration/api/test_codegraph_assistant_tools_postgres18.py
+    surfaces:
+      api: "codegraph_mcp.py, sources_surgical.py, workspace_datasources.py, ontology_and_rag.py"
+      route: "/workspaces/$wsId/sources, /assistant"
+    notes: "Promoted to verification: runtime via deterministic Playwright E2E spec 33 covering cross-workspace URI authorization, local fixture Git doc+AST indexing sync state, governed CodeGraph Assistant tool calls, and verified [S1]/[G1] citations across cold F5 reload."

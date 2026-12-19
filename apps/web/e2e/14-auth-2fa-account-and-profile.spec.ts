@@ -19,6 +19,7 @@ import {
   attachErrorAlertProbe,
 } from "./support/layoutGeometryAssertions";
 import { apiPost, reloadColdFromPg } from "./support/typedApiRequest";
+import { startLocalOidcStubServer } from "./support/localOidcStubServer";
 
 function computeTotpCode(secretBase32: string): string {
   const alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"; // pragma: allowlist secret
@@ -284,6 +285,105 @@ test.describe("Auth, 2FA, compte utilisateur et profil personnel", () => {
 
     if (testInfo.project.name === "mobile-companion") {
       await assertNoHorizontalOverflow(page, "14-auth #3 mobile");
+    }
+  });
+
+  test("bascule SSO OIDC locale verrouille le login local (403), émet une session callback et revient en LOCAL après F5", async ({
+    page,
+  }) => {
+    const clientSecret = "e2e-oidc-write-only-secret-0001"; // pragma: allowlist secret
+    const oidcStub = await startLocalOidcStubServer({
+      clientId: "orcia-e2e-client",
+      clientSecret,
+      subject: "oidc-sub-e2e-admin",
+      email: E2E_ADMIN.email,
+      displayName: "Admin E2E OIDC",
+    });
+    try {
+      await bootstrapAdminSession(page);
+      const redirectUri = `${new URL(page.url()).origin}/login`;
+      await openSettingsTabViaUi(page, "authentication");
+      await page.getByTestId("auth-mode-option-SSO").click();
+      await page.getByTestId("auth-oidc-issuer-input").fill(oidcStub.issuerUrl);
+      await page.getByTestId("auth-oidc-client-id-input").fill(oidcStub.clientId);
+      await page.getByTestId("auth-oidc-redirect-uri-input").fill(redirectUri);
+      await page.getByTestId("auth-oidc-scopes-input").fill("openid profile email");
+      await page.getByTestId("auth-sso-button-label-input").fill("Connexion SSO E2E");
+      await page.getByTestId("secret-field-replace-toggle-btn").click();
+      await page.getByTestId("secret-field-write-only-input").fill(clientSecret);
+      await page.getByTestId("secret-field-commit-set-btn").click();
+
+      await page.getByTestId("auth-test-oidc-btn").click();
+      await expect(page.getByTestId("auth-oidc-discovery-result")).toContainText("/authorize", {
+        timeout: 15000,
+      });
+
+      await page.getByTestId("auth-save-settings-btn").click();
+      await expect(page.getByTestId("auth-save-feedback")).toBeVisible({ timeout: 10000 });
+      const authPanel = page.getByTestId("settings-panel-authentication");
+      await expect(authPanel).not.toContainText(clientSecret);
+      expectDbRowExists(
+        "SELECT singleton_key, auth_mode, oidc_client_id FROM platform_auth_settings WHERE singleton_key = 'GLOBAL' AND auth_mode = 'SSO' AND oidc_client_id = :cid",
+        { cid: oidcStub.clientId },
+        "politique SSO OIDC persistée dans platform_auth_settings",
+      );
+
+      await reloadColdFromPg(page);
+      await expect(page.getByTestId("auth-mode-option-SSO")).toHaveAttribute("aria-checked", "true", { timeout: 15000 });
+      await expect(page.getByTestId("secret-field-status-badge")).toBeVisible();
+      await expect(authPanel).not.toContainText(clientSecret);
+
+      await logoutViaAccountPopover(page);
+      await expect(page.getByTestId("login-page-container")).toHaveAttribute("data-auth-mode", "SSO", { timeout: 15000 });
+      await expect(page.getByTestId("login-local-email")).toHaveCount(0);
+      await expect(page.getByTestId("login-sso-oidc-btn")).toBeEnabled();
+
+      const lockedRes = await apiPost<{ error_code?: string }>(page, "/api/v1/auth/login/local", {
+        data: { email: E2E_ADMIN.email, password: E2E_ADMIN.password },
+      });
+      expect(lockedRes.status()).toBe(403);
+      expect((await lockedRes.json()).error_code).toBe("ERR_LOCAL_AUTH_DISABLED");
+
+      await Promise.all([
+        page.waitForResponse(
+          (r) => r.url().includes("/api/v1/auth/oidc/callback") && r.request().method() === "POST",
+          { timeout: 20000 },
+        ),
+        page.getByTestId("login-sso-oidc-btn").click(),
+      ]);
+      await expect(page.getByTestId("four-zone-direction-c-shell")).toBeVisible({ timeout: 20000 });
+      const stats = oidcStub.getStats();
+      expect(stats.discoveryHits).toBeGreaterThanOrEqual(2);
+      expect(stats.authorizeHits).toBe(1);
+      expect(stats.tokenHits).toBe(1);
+      expect(stats.userinfoHits).toBe(1);
+      expectDbRowExists(
+        "SELECT email, oidc_subject FROM users WHERE LOWER(email) = LOWER(:email) AND oidc_subject = :sub",
+        { email: E2E_ADMIN.email, sub: oidcStub.subject },
+        "sujet OIDC lié dans users PG18",
+      );
+
+      await openSettingsTabViaUi(page, "authentication");
+      await page.getByTestId("auth-mode-option-LOCAL").click();
+      await page.getByTestId("auth-save-settings-btn").click();
+      await expect(page.getByTestId("auth-save-feedback")).toBeVisible({ timeout: 10000 });
+      await reloadColdFromPg(page);
+      await expect(page.getByTestId("auth-mode-option-LOCAL")).toHaveAttribute(
+        "aria-checked",
+        "true",
+        { timeout: 15000 },
+      );
+      expectDbRowExists(
+        "SELECT singleton_key, auth_mode FROM platform_auth_settings WHERE singleton_key = 'GLOBAL' AND auth_mode = 'LOCAL'",
+        undefined,
+        "retour politique LOCAL persisté après F5",
+      );
+
+      await logoutViaAccountPopover(page);
+      await loginLocalViaUi(page, { email: E2E_ADMIN.email, password: E2E_ADMIN.password });
+      await expect(page.getByTestId("four-zone-direction-c-shell")).toBeVisible({ timeout: 20000 });
+    } finally {
+      await oidcStub.close();
     }
   });
 });

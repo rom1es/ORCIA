@@ -67,12 +67,42 @@ test.describe("Orchestration durable, contestation amont avec simulation d'impac
       timeout: 15000,
     });
 
+    const challengeReason = "Révision du périmètre contractuel amont suite au cadrage produit.";
     const reasonInput = page.getByTestId("upstream-challenge-reason-input");
     await expect(reasonInput).toBeVisible({ timeout: 15000 });
-    await reasonInput.fill("Révision du périmètre contractuel amont suite au cadrage produit.");
+    const [previewRes] = await Promise.all([
+      page.waitForResponse(
+        (res) =>
+          res.url().includes("/challenge/preview") && res.request().method() === "POST",
+        { timeout: 15000 },
+      ),
+      reasonInput.fill(challengeReason),
+    ]);
+    expect(previewRes.status()).toBe(200);
     await expect(page.getByTestId("what-if-impact-preview-panel")).toBeVisible({ timeout: 10000 });
-    await page.getByTestId("upstream-challenge-submit-btn").click();
-    await page.getByTestId("upstream-replay-trigger-btn").click();
+    await expect(page.getByTestId("what-if-translated-summary")).toContainText(challengeReason);
+    await expect(page.getByTestId("what-if-invalidated-steps")).toContainText(/\S+/);
+    await expect(page.getByTestId("what-if-invalidated-sections")).toContainText(/\S+/);
+
+    const [submitRes] = await Promise.all([
+      page.waitForResponse(
+        (res) => res.url().endsWith("/challenge") && res.request().method() === "POST",
+        { timeout: 15000 },
+      ),
+      page.getByTestId("upstream-challenge-submit-btn").click(),
+    ]);
+    expect(submitRes.status()).toBe(200);
+    await expect(page.getByTestId("upstream-challenge-feedback")).toBeVisible({ timeout: 10000 });
+
+    const [replayRes] = await Promise.all([
+      page.waitForResponse(
+        (res) => res.url().includes("/replay") && res.request().method() === "POST",
+        { timeout: 15000 },
+      ),
+      page.getByTestId("upstream-replay-trigger-btn").click(),
+    ]);
+    expect(replayRes.status()).toBe(200);
+    await expect(page.getByTestId("upstream-replay-feedback")).toBeVisible({ timeout: 10000 });
     await expect(page.getByTestId("upstream-replay-stale-warning-banner")).toContainText(
       "Alerte d'obsolescence",
       { timeout: 10000 },
@@ -103,6 +133,11 @@ test.describe("Orchestration durable, contestation amont avec simulation d'impac
       1,
       "Instantanés blackboard persistés dans blackboard_snapshots PG18",
     );
+    expectDbRowExists(
+      "SELECT id::text AS id, step_key, branch_status FROM blackboard_snapshots WHERE step_key = :step_key AND branch_status = 'ACTIVE'",
+      { step_key: "frame-architecture-intent" },
+      "Snapshot actif frame-architecture-intent persisté dans blackboard_snapshots PG18",
+    );
     expectDbRowCount(
       "SELECT COUNT(*)::int AS count FROM run_lock_manifests",
       undefined,
@@ -114,6 +149,11 @@ test.describe("Orchestration durable, contestation amont avec simulation d'impac
       undefined,
       1,
       "Contestation amont persistée dans upstream_challenges PG18",
+    );
+    expectDbRowExists(
+      "SELECT id::text AS id, target_upstream_step_key, status, challenge_reason FROM upstream_challenges WHERE target_upstream_step_key = :step_key AND challenge_reason = :reason AND status = 'REPLAYED' AND POSITION(:reason IN translated_summary) > 0 AND jsonb_array_length(invalidated_steps_jsonb) >= 1 AND jsonb_array_length(invalidated_sections_jsonb) >= 1",
+      { step_key: "frame-architecture-intent", reason: challengeReason },
+      "Artefact d'impact What-If et statut REPLAYED persistés dans upstream_challenges PG18",
     );
     expectDbRowExists(
       "SELECT id::text AS id, section_key FROM human_anchor_signatures WHERE section_key = :section_key AND content_text = :content_text",

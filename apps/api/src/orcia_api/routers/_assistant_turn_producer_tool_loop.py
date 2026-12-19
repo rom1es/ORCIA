@@ -115,6 +115,7 @@ async def run_streaming_tool_loop(
     user_identity: Any | None = None,
     active_hat: str = "ARCHITECT",
     turn_engine: AssistantTurnEngine | None = None,
+    progress: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Stream LLM deltas and execute multi-step governed tool loops within profile budgets."""
     policy = resolve_loop_budget_for_speed(record.speed_mode)
@@ -130,6 +131,7 @@ async def run_streaming_tool_loop(
     stream_error_data: dict[str, Any] | None = None
     collected_tool_outputs: list[RawToolOutputCandidate] = []
     synth_round_started = False
+    prog = progress if progress is not None else {}
 
     async def _synthesize_now_active() -> bool:
         if await registry.is_synthesize_now_requested(record.turn_id):
@@ -144,19 +146,9 @@ async def run_streaming_tool_loop(
         active_tools = () if force_synth or not stream_ep.supports_tools else tools
         if synth_requested and not synth_round_started:
             synth_round_started = True
-            working_msgs.append(
-                {
-                    "role": "user",
-                    "content": build_synthesize_now_prompt(locale),
-                }
-            )
+            working_msgs.append({"role": "user", "content": build_synthesize_now_prompt(locale)})
         elif not check.can_continue:
-            working_msgs.append(
-                {
-                    "role": "user",
-                    "content": build_budget_reached_prompt(locale),
-                }
-            )
+            working_msgs.append({"role": "user", "content": build_budget_reached_prompt(locale)})
         working_msgs = bound_tool_loop_messages(working_msgs, max_tokens_budget=context_budget)
         req = LlmStreamRequest(
             endpoint=stream_ep,
@@ -173,9 +165,11 @@ async def run_streaming_tool_loop(
             data_dict["trace_id"] = record.trace_id
             if evt["event"] == "thinking_delta":
                 thinking_text = str(data_dict.get("thinking_text") or "")
+                prog["thinking_text"] = thinking_text
             elif evt["event"] == "token_delta":
                 emitted_tokens = True
                 streamed_text = str(data_dict.get("accumulated_text") or "")
+                prog.update(streamed_text=streamed_text, emitted_tokens=True)
             elif evt["event"] == "stream_error":
                 stream_error_data = data_dict
                 break
@@ -202,6 +196,13 @@ async def run_streaming_tool_loop(
         if round_completed is not None:
             streamed_text = str(round_completed.get("response_text") or streamed_text)
             thinking_text = str(round_completed.get("thinking_text") or thinking_text)
+        prog.update(
+            streamed_text=streamed_text,
+            thinking_text=thinking_text,
+            obs_in=obs_in,
+            obs_out=obs_out,
+            saw_usage=saw_usage,
+        )
 
         raw_tcs = (round_completed or {}).get("tool_calls") or ()
         tool_calls = [tc for tc in raw_tcs if isinstance(tc, dict)]
@@ -220,12 +221,9 @@ async def run_streaming_tool_loop(
             break
 
         iteration = controller.iterations_used
+        assistant_content = str((round_completed or {}).get("response_text") or "")
         working_msgs.append(
-            {
-                "role": "assistant",
-                "content": str((round_completed or {}).get("response_text") or ""),
-                "tool_calls": tool_calls,
-            }
+            {"role": "assistant", "content": assistant_content, "tool_calls": tool_calls}
         )
         tool_msgs, approval_outcomes = await execute_governed_round_with_outcomes(
             tool_router=tool_router,
@@ -255,8 +253,8 @@ async def run_streaming_tool_loop(
             has_approval_required = True
             proposal = build_approval_proposal_text(approval_outcomes, locale=locale)
             if not streamed_text:
-                streamed_text = proposal
-                emitted_tokens = True
+                streamed_text, emitted_tokens = proposal, True
+                prog.update(streamed_text=streamed_text, emitted_tokens=True)
                 await registry.append_event(
                     record.turn_id,
                     event="token_delta",

@@ -5,17 +5,68 @@ import { expect, type Page } from "@playwright/test";
 export function startLocalLlmCassetteServer(): Promise<{
   baseUrl: string;
   slowFailBaseUrl: string;
+  slowStreamBaseUrl: string;
   close: () => Promise<void>;
 }> {
+  const activeTimers = new Set<ReturnType<typeof setTimeout>>();
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const url = req.url ?? "";
       if (url.startsWith("/slow-fail/")) {
-        setTimeout(() => {
+        const timer = setTimeout(() => {
+          activeTimers.delete(timer);
           res.statusCode = 500;
           res.setHeader("Content-Type", "application/json");
           res.end(JSON.stringify({ error: { message: "Simulated provider failure 500" } }));
         }, 700);
+        activeTimers.add(timer);
+        req.on("close", () => {
+          clearTimeout(timer);
+          activeTimers.delete(timer);
+        });
+        return;
+      }
+      if (url.startsWith("/slow-stream/")) {
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "text/event-stream");
+        res.setHeader("Cache-Control", "no-cache");
+        res.setHeader("Connection", "keep-alive");
+        let idx = 0;
+        let closed = false;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const cleanup = () => {
+          closed = true;
+          if (timer !== null) {
+            clearTimeout(timer);
+            activeTimers.delete(timer);
+            timer = null;
+          }
+        };
+        res.on("close", cleanup);
+        const sendNext = () => {
+          if (closed || res.writableEnded) return;
+          idx += 1;
+          const chunk = `SLOW_SSE_CHUNK_${String(idx).padStart(2, "0")}: deterministic stream fragment.\n`;
+          res.write(
+            `data: ${JSON.stringify({ id: "chatcmpl-slow", object: "chat.completion.chunk", choices: [{ index: 0, delta: { content: chunk }, finish_reason: null }] })}\n\n`,
+          );
+          if (idx >= 10) {
+            res.write(
+              `data: ${JSON.stringify({ id: "chatcmpl-slow", object: "chat.completion.chunk", choices: [{ index: 0, delta: {}, finish_reason: "stop" }] })}\n\n`,
+            );
+            res.write("data: [DONE]\n\n");
+            res.end();
+            cleanup();
+            return;
+          }
+          timer = setTimeout(() => {
+            activeTimers.delete(timer!);
+            timer = null;
+            sendNext();
+          }, 300);
+          activeTimers.add(timer);
+        };
+        sendNext();
         return;
       }
       res.setHeader("Content-Type", "application/json");
@@ -29,13 +80,33 @@ export function startLocalLlmCassetteServer(): Promise<{
         return;
       }
       if (url.endsWith("/embeddings")) {
-        res.end(
-          JSON.stringify({
-            object: "list",
-            model: "bge-m3:latest",
-            data: [{ object: "embedding", index: 0, embedding: Array(1024).fill(0.01) }],
-          }),
-        );
+        const bodyChunks: Buffer[] = [];
+        req.on("data", (chunk: Buffer) => bodyChunks.push(chunk));
+        req.on("end", () => {
+          let count = 1;
+          try {
+            const parsed = JSON.parse(Buffer.concat(bodyChunks).toString("utf8")) as {
+              input?: unknown;
+            };
+            if (Array.isArray(parsed.input) && parsed.input.length > 0) {
+              count = parsed.input.length;
+            }
+          } catch {
+            count = 1;
+          }
+          const vector = Array(1024).fill(0.01);
+          res.end(
+            JSON.stringify({
+              object: "list",
+              model: "bge-m3:latest",
+              data: Array.from({ length: count }, (_, index) => ({
+                object: "embedding",
+                index,
+                embedding: vector,
+              })),
+            }),
+          );
+        });
         return;
       }
       res.end(
@@ -53,7 +124,13 @@ export function startLocalLlmCassetteServer(): Promise<{
       resolve({
         baseUrl: `http://127.0.0.1:${addr.port}/v1`,
         slowFailBaseUrl: `http://127.0.0.1:${addr.port}/slow-fail/v1`,
-        close: () => new Promise<void>((done) => server.close(() => done())),
+        slowStreamBaseUrl: `http://127.0.0.1:${addr.port}/slow-stream/v1`,
+        close: () => {
+          for (const t of activeTimers) clearTimeout(t);
+          activeTimers.clear();
+          server.closeAllConnections?.();
+          return new Promise<void>((done) => server.close(() => done()));
+        },
       });
     });
   });
@@ -128,4 +205,58 @@ export async function registerGitLabConnectorAndAssertBadge(
     adminSecretPlaceholder,
   );
   return connectorId;
+}
+
+export async function registerEnterpriseConnectorViaUi(
+  page: Page,
+  opts: {
+    kind: "GITLAB" | "JIRA" | "CONFLUENCE" | "SMTP_MAIL";
+    name: string;
+    baseUrl: string;
+    authMode: "OAUTH2_PASSTHROUGH" | "PERSONAL_ACCESS_TOKEN" | "SERVICE_SECRET";
+    adminSecret: string;
+  },
+): Promise<{ id: string; fingerprint: string }> {
+  await page.getByTestId("connector-kind-select").selectOption(opts.kind);
+  if (opts.kind === "SMTP_MAIL") {
+    const authSelect = page.getByTestId("connector-auth-mode-select");
+    await expect(authSelect).toHaveValue("SERVICE_SECRET");
+    await expect(authSelect.locator("option")).toHaveCount(1);
+  }
+  await page.getByTestId("connector-name-input").fill(opts.name);
+  await page.getByTestId("connector-base-url-input").fill(opts.baseUrl);
+  await page.getByTestId("connector-auth-mode-select").selectOption(opts.authMode);
+  await page.getByTestId("connector-admin-secret-input").fill(opts.adminSecret);
+  const [createRes] = await Promise.all([
+    page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/v1/settings/connectors") && res.request().method() === "POST",
+      { timeout: 15000 },
+    ),
+    page.getByTestId("register-connector-submit-btn").click(),
+  ]);
+  expect(createRes.status()).toBe(201);
+  const rawBody = await createRes.text();
+  expect(rawBody).not.toContain(opts.adminSecret);
+  const parsed = JSON.parse(rawBody) as {
+    id: string;
+    connector_kind: string;
+    admin_secret_status: { configured: boolean; fingerprint: string | null };
+  };
+  expect(parsed.id).toBeTruthy();
+  expect(parsed.connector_kind).toBe(opts.kind);
+  expect(parsed.admin_secret_status.configured).toBe(true);
+  expect(parsed.admin_secret_status.fingerprint).toBeTruthy();
+
+  const row = page.getByTestId(`enterprise-connector-row-${parsed.id}`);
+  await expect(row).toBeVisible({ timeout: 15000 });
+  await expect(row).toContainText(opts.name);
+  await expect(row).toContainText(`[${opts.kind}]`);
+  await expect(row).toContainText(opts.baseUrl);
+  await expect(page.getByTestId(`connector-secret-badge-${parsed.id}`)).toBeVisible();
+  await expect(page.getByTestId("settings-connectors-section")).not.toContainText(
+    opts.adminSecret,
+  );
+  await expect(page.getByTestId("connector-admin-secret-input")).toHaveValue("");
+  return { id: parsed.id, fingerprint: parsed.admin_secret_status.fingerprint ?? "" };
 }

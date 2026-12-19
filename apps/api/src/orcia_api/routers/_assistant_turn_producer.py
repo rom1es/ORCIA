@@ -23,7 +23,6 @@ from orcia_api.routers._assistant_turn_producer_helpers import (
     watch_liveness_and_stop,
 )
 from orcia_api.routers._assistant_turn_producer_tool_loop import run_streaming_tool_loop
-from orcia_core.observability.logging import get_logger, scrub_sensitive_text
 from orcia_core.orchestration.assistant_citations_models import EvidenceTable
 from orcia_core.orchestration.assistant_turn_engine import AssistantTurnEngine
 from orcia_core.orchestration.llm_streaming_httpx import HttpxMultiProviderLlmStreamingAdapter
@@ -36,8 +35,6 @@ from orcia_core.ports.assistant_tool_executor_port import (
 )
 from orcia_core.ports.assistant_turn_stream_port import AssistantTurnRecord
 from orcia_core.ports.llm_streaming_port import LlmEndpointConfig, LlmStreamingPort
-
-logger = get_logger("orcia.assistant.llm")
 
 
 async def execute_turn_producer_task(
@@ -88,6 +85,7 @@ async def execute_turn_producer_task(
     obs_in, obs_out, saw_usage, obs_lat = 0, 0, False, 0.0
     streamed_text, thinking_text, emitted_tokens = "", "", False
     flushed, lock_released = False, False
+    loop_progress: dict[str, Any] = {}
     model_label = ep.model_name if ep is not None else "Polyvalent"
 
     async def _release_lock_once() -> None:
@@ -95,8 +93,7 @@ async def execute_turn_producer_task(
         if (
             lock_released
             or thread_lock is None
-            or not record.thread_id
-            or not record.thread_lock_token
+            or not (record.thread_id and record.thread_lock_token)
         ):
             return
         lock_released = True
@@ -129,6 +126,22 @@ async def execute_turn_producer_task(
             thread_messages_repo=thread_messages_repo,
         )
         await _release_lock_once()
+
+    async def _fail_stream(code: str, status: int, detail: str, think: str, text: str) -> None:
+        await _release_lock_once()
+        await emit_stream_error_and_outbox(
+            registry=registry,
+            record=record,
+            t0=t0,
+            error_code=code,
+            status=status,
+            detail_override=detail,
+            thinking_text=think,
+            streamed_text=text,
+            instance=instance,
+            locale=locale,
+            outbox_emitter=outbox_emitter,
+        )
 
     try:
         if turn_engine is not None:
@@ -175,48 +188,33 @@ async def execute_turn_producer_task(
                 user_identity=user_identity,
                 active_hat=active_hat,
                 turn_engine=turn_engine,
+                progress=loop_progress,
             )
             if "stream_error" in loop_out:
                 err_data = loop_out["stream_error"]
-                await _release_lock_once()
-                await emit_stream_error_and_outbox(
-                    registry=registry,
-                    record=record,
-                    t0=t0,
-                    error_code=str(err_data.get("error_code") or "ERR_INTERNAL_SERVER_ERROR"),
-                    status=int(err_data.get("status") or 502),
-                    detail_override=str(err_data.get("message") or ""),
-                    thinking_text=str(loop_out.get("thinking_text") or ""),
-                    streamed_text=str(loop_out.get("streamed_text") or ""),
-                    instance=instance,
-                    locale=locale,
-                    outbox_emitter=outbox_emitter,
+                await _fail_stream(
+                    str(err_data.get("error_code") or "ERR_INTERNAL_SERVER_ERROR"),
+                    int(err_data.get("status") or 502),
+                    str(err_data.get("message") or ""),
+                    str(loop_out.get("thinking_text") or ""),
+                    str(loop_out.get("streamed_text") or ""),
                 )
                 return
             emitted_tokens = bool(loop_out["emitted_tokens"])
-            thinking_text = str(loop_out["thinking_text"])
-            streamed_text = str(loop_out["streamed_text"])
-            obs_in = int(loop_out["obs_in"])
-            obs_out = int(loop_out["obs_out"])
-            saw_usage = bool(loop_out["saw_usage"])
-            obs_lat = float(loop_out["obs_lat"])
+            thinking_text, streamed_text = (
+                str(loop_out["thinking_text"]),
+                str(loop_out["streamed_text"]),
+            )
+            obs_in, obs_out = int(loop_out["obs_in"]), int(loop_out["obs_out"])
+            saw_usage, obs_lat = bool(loop_out["saw_usage"]), float(loop_out["obs_lat"])
             pending_completed_data = loop_out["pending_completed_data"]
+            loop_progress.clear()
             if not emitted_tokens and not bool(loop_out.get("has_approval_required")):
-                await _release_lock_once()
-                await emit_stream_error_and_outbox(
-                    registry=registry,
-                    record=record,
-                    t0=t0,
-                    error_code="ERR_INTERNAL_SERVER_ERROR",
-                    status=502,
-                    detail_override=format_zero_tokens_error_detail(
-                        stream_ep.model_name, stream_ep.endpoint_uri, locale
-                    ),
-                    thinking_text=thinking_text,
-                    streamed_text=streamed_text,
-                    instance=instance,
-                    locale=locale,
-                    outbox_emitter=outbox_emitter,
+                detail = format_zero_tokens_error_detail(
+                    stream_ep.model_name, stream_ep.endpoint_uri, locale
+                )
+                await _fail_stream(
+                    "ERR_INTERNAL_SERVER_ERROR", 502, detail, thinking_text, streamed_text
                 )
                 return
             tool_outputs = loop_out.get("tool_outputs") or ()
@@ -254,6 +252,14 @@ async def execute_turn_producer_task(
         )
         streamed_text = record.streamed_text
     except asyncio.CancelledError:
+        if watcher is not None:
+            watcher.cancel()
+        lp = loop_progress
+        streamed_text = str(lp.get("streamed_text", streamed_text))
+        thinking_text = str(lp.get("thinking_text", thinking_text))
+        emitted_tokens = bool(lp.get("emitted_tokens", emitted_tokens))
+        obs_in, obs_out = int(lp.get("obs_in", obs_in)), int(lp.get("obs_out", obs_out))
+        saw_usage = bool(lp.get("saw_usage", saw_usage))
         record = await handle_turn_cancelled(
             registry=registry,
             record=record,
@@ -268,12 +274,6 @@ async def execute_turn_producer_task(
             turn_engine=turn_engine,
         )
     except Exception as exc:
-        logger.warning(
-            "background_turn_producer_failed",
-            turn_id=turn_id,
-            error_type=type(exc).__name__,
-            error=scrub_sensitive_text(str(exc)),
-        )
         record = await handle_turn_failure(
             registry=registry,
             record=record,
