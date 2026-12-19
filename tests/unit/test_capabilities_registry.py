@@ -74,8 +74,8 @@ def test_uncovered_surface_is_reported_and_exemption_works() -> None:
     assert "/login" not in joined and "/inbox" not in joined
 
 
-def test_prd_defines_fr_up_to_36() -> None:
-    assert _load().prd_max_fr() >= 36
+def test_prd_defines_fr_up_to_40() -> None:
+    assert _load().prd_max_fr() >= 40
 
 
 def test_exemption_without_reason_is_rejected() -> None:
@@ -125,9 +125,9 @@ def test_real_registry_classifies_features_and_foundations_without_errors() -> N
     capabilities = data["capabilities"]
     foundations = [c for c in capabilities if c.get("kind") == "foundation"]
     features = [c for c in capabilities if c.get("kind") == "feature"]
-    assert len(capabilities) == 66
+    assert len(capabilities) == 70
     assert len(foundations) == 3
-    assert len(features) == 63
+    assert len(features) == 67
 
 
 def test_missing_or_invalid_capability_kind_is_rejected() -> None:

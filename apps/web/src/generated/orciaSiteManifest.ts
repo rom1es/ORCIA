@@ -14,13 +14,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 352,
-    "capabilitiesCount": 66,
-    "liveCapabilitiesCount": 66,
-    "verifiedCapabilitiesCount": 66,
-    "userJourneysCount": 20,
-    "coveredUserJourneysCount": 20,
-    "e2eCoveredCapabilitiesCount": 63
+    "techLeadReportsCount": 353,
+    "capabilitiesCount": 70,
+    "liveCapabilitiesCount": 70,
+    "verifiedCapabilitiesCount": 68,
+    "userJourneysCount": 21,
+    "coveredUserJourneysCount": 21,
+    "e2eCoveredCapabilitiesCount": 65
   },
   "activeRoutes": [
     "/",
@@ -565,6 +565,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "epic-e2e-uj-governance-remediation/story-2",
+      "reportFile": "2026-12-19-story-epic-e2e-uj-governance-remediation-story-2-prd-capabilities-and-user-journey-alignment-for-epics-23-31-git-tech-lead-report.md",
+      "domain": "PRD, Capabilities & User Journey Alignment (Epics 23, 31, GitHub/SSH & Source Code RAG)",
+      "summary": "Add UJ-21 and FR-37–FR-40 to prd.md, update EXPERIENCE.md §9, bump EXPECTED_UJ_NUMBERS/EXPECTED_FR_IDS in test_uj_prd_experience_consistency.py, register CAP-230/CAP-310 (runtime…"
+    },
     {
       "date": "2026-12-19",
       "phaseOrStory": "epic-e2e-uj-governance-remediation/story-1",

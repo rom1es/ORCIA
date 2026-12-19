@@ -2,7 +2,7 @@
 
 # ORCIA Capabilities Compact Index
 
-Total: **66** capabilities (**66** live, **66** runtime) — Grep `CAP-xxx` in `docs/product/capabilities.yaml` with bounded line read when editing.
+Total: **70** capabilities (**70** live, **68** runtime) — Grep `CAP-xxx` in `docs/product/capabilities.yaml` with bounded line read when editing.
 
 | ID | Title | Kind | Status | Verification | UJs | E2E Specs |
 | :--- | :--- | :--- | :--- | :--- | :--- | ---: |
@@ -71,4 +71,8 @@ Total: **66** capabilities (**66** live, **66** runtime) — Grep `CAP-xxx` in `
 | `CAP-201` | Autonomous execution under contract, idempotent event triggers, and p… | feature | live | runtime | UJ-11, UJ-12 | 2 |
 | `CAP-202` | Unified 12-factor JSON stdout logging, configurable log sink (Elastic… | foundation | live | runtime | — | 0 |
 | `CAP-203` | Dedicated My Organization menu (read-only for all, strict BU/Team sub… | feature | live | runtime | UJ-14 | 2 |
+| `CAP-230` | Bilingual FR/EN i18n, canonical localized screen headers, cold F5 loc… | feature | live | runtime | UJ-13, UJ-16, UJ-20 | 2 |
 | `CAP-260` | Governed Assistant Tool Router, dynamic workspace catalog (surgical,… | feature | live | runtime | UJ-17 | 1 |
+| `CAP-310` | Declarative APM Pack Composer, publish, signed .zip roundtrip, worksp… | feature | live | runtime | UJ-19, UJ-21 | 1 |
+| `CAP-320` | Native GitHub connector, Ed25519 SSH deploy keys, SSRF/probe guard, a… | feature | live | docs | UJ-15, UJ-18 | 0 |
+| `CAP-330` | Source Code RAG indexing (doc + AST, RRF), POLLING_24H sweep, workspa… | feature | live | docs | UJ-17, UJ-18 | 0 |

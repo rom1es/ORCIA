@@ -141,6 +141,22 @@ def test_live_feature_with_smoke_only_and_no_exemption_is_blocked(tmp_path: Path
     }
     assert _run_uj_check(uj_mod, tmp_path, prd_path, exempt_data) == []
 
+    rem_root = tmp_path / "remediation"
+    rem_root.mkdir(parents=True, exist_ok=True)
+    rem_prd = _write_prd(rem_root, ["UJ-1"])
+    remediation_data = {
+        "capabilities": [
+            _feature_cap(
+                "CAP-001",
+                uj=["UJ-1"],
+                tests=["tests/unit/test_sample.py"],
+                verification="docs",
+                e2e_remediation_ref="epic-e2e-uj-governance-remediation/story-4",
+            )
+        ]
+    }
+    assert _run_uj_check(uj_mod, rem_root, rem_prd, remediation_data) == []
+
 
 def test_runtime_verification_requires_passing_functional_e2e_spec(tmp_path: Path) -> None:
     uj_mod = _load_module("uj_e2e_coverage", UJ_COVERAGE_PATH)

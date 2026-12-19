@@ -162,7 +162,7 @@ Unlike static interfaces that speak identically to every user, **`My Assistant`*
 
 ---
 
-## 9. Key Flows (Anchored on User Journeys `UJ-1` to `UJ-20`)
+## 9. Key Flows (Anchored on User Journeys `UJ-1` to `UJ-21`)
 
 ### Flow 1 — Morning Triage & Team Claim (`Nadia, UJ-4`)
 1. Nadia opens ORCIA on her Desktop. She selects her `(Core Ledger Team, Payment Space)` pair at the top of the Sidebar and lands on **`Cockpit`** (3 clean blocks: `3 Pending decisions` in counters, the Priority Card underneath).
@@ -255,3 +255,13 @@ Unlike static interfaces that speak identically to every user, **`My Assistant`*
    - **Navigation, Mobile Companion, `⌘K` Search, Help & Showcase (`Nadia UJ-20`)**: Nadia switches among the `9` menus (via clickable `[O] ORCIA › <Screen>` logo to return to `/cockpit` and the single `Active Space` selector), collapses the rail via keyboard (`[`), opens the `⌘K` panel (instant lexical results pinned on top followed by semantic enrichment with zero line shift), clicks `? Help` in `TopHeaderBar` to open the help guide on the right, or visits `/help` and `/showcase`. On mobile screens, the app switches to the `3`-tab bottom bar without horizontal overflow.
 3. **`F5` check**: After `F5`, rail state, created agents, single active pack, Studio definitions, and wizard progress restore identically.
 4. **Error handling & RBAC**: A pack without validated help cannot be activated; on mobile, graphical Studio and `Administration` display an explicit banner directing to Desktop; `⌘K` search never exposes results outside the user's permission scope.
+
+### Flow 12 — Declarative APM Pack Composer, Signed .zip Roundtrip, Slot Binding, @/# Autocomplete & 409 Unlink Guard (`Karim & Marc UJ-21`)
+1. **Entry screens**: `Administration › Packs` (`/settings/packs`), `My Agents` (`/agents`), and `My Assistant` (`/spaces/$workspaceId/assistant`).
+2. **Key gestures**:
+   - **Compose & Publish**: Karim opens the Declarative Pack Composer, links eligible Space resources (agents, skills, workflows, VSMs, glossary concepts, DNA mechanisms), reviews dependency closure, and publishes an immutable versioned pack bundle.
+   - **Signed `.zip` Export & Fresh-Space Import**: Karim exports the published pack as a signed `.zip` archive (secrets scrubbed); Marc imports the archive into a fresh Space with qualified namespacing that avoids key collisions.
+   - **Slot Binding & `@`/`#` Autocomplete**: Marc activates the pack on his Space, binds every declared capability slot to concrete Space resources, and uses `@` / `#` autocomplete in `My Assistant` to reference pack-namespaced agents, skills, and ontology terms.
+   - **`409` Unlink Guard**: When Karim attempts to delete or unlink an entity still referenced by a pack, ORCIA halts the removal with an explicit conflict alert identifying the dependent pack.
+3. **`F5` check**: After a cold `F5` reload, published packs, Space activations, slot bindings, and `@`/`#` autocomplete entries persist identically.
+4. **Error handling & RBAC**: Unsigned/tampered `.zip` archives and invalid scopes fail with `HTTP 422`; cross-Space activations are blocked; deleting a pack-bound entity returns `HTTP 409` without mutating active memberships.

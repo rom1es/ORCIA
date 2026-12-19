@@ -20,9 +20,9 @@ EXPERIENCE_PATH = (
 )
 REGISTRY_PATH = REPO_ROOT / "docs" / "product" / "capabilities.yaml"
 
-EXPECTED_UJ_NUMBERS = list(range(1, 21))
+EXPECTED_UJ_NUMBERS = list(range(1, 22))
 EXPECTED_UJ_IDS = [f"UJ-{num}" for num in EXPECTED_UJ_NUMBERS]
-EXPECTED_FR_IDS = [f"FR-{num}" for num in range(1, 37)]
+EXPECTED_FR_IDS = [f"FR-{num}" for num in range(1, 41)]
 UJ_TOKEN_RE = re.compile(r"\bUJ-([1-9]\d?)\b")
 
 
