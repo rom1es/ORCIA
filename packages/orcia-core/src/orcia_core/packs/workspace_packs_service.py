@@ -7,6 +7,11 @@ from typing import Any
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from orcia_core.packs._internal._sql_pack_plugin_lookup import (
+    ActivePackPluginSpec,
+    inspect_pack_for_activation_sql,
+    resolve_active_published_pack_plugin_sql,
+)
 from orcia_core.packs._internal._sql_run_lock_pinning import (
     pin_workflow_v2_run_lock_sql,
     validate_and_snapshot_workspace_packs_sql,
@@ -234,5 +239,43 @@ class WorkspacePacksService:
             return None
         return await get_run_lock_manifest_sql(self._engine, run_id=run_id)
 
+    async def inspect_pack_for_activation(
+        self,
+        workspace_id: str,
+        pack_slug: str,
+        *,
+        bundle_id: str | None = None,
+        version: str | None = None,
+        instance: str | None = None,
+    ) -> dict[str, Any] | None:
+        """Return candidate pack bundle row (incl. `manifest_jsonb`) or `None` without engine."""
+        if self._engine is None:
+            return None
+        return await inspect_pack_for_activation_sql(
+            self._engine,
+            workspace_id,
+            pack_slug,
+            bundle_id=bundle_id,
+            version=version,
+            instance=instance,
+        )
 
-__all__ = ["WorkspacePacksService"]
+    async def resolve_active_published_pack_plugin(
+        self,
+        *,
+        workspace_id: str,
+        pack_bundle_id: str,
+        plugin_id: str,
+    ) -> ActivePackPluginSpec | None:
+        """Resolve `plugin_id` from an active `PUBLISHED` pack in `workspace_id`."""
+        if self._engine is None:
+            return None
+        return await resolve_active_published_pack_plugin_sql(
+            self._engine,
+            workspace_id=workspace_id,
+            pack_bundle_id=pack_bundle_id,
+            plugin_id=plugin_id,
+        )
+
+
+__all__ = ["ActivePackPluginSpec", "WorkspacePacksService"]

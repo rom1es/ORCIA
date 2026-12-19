@@ -132,6 +132,14 @@ async def evaluate_permission_broker_step(
         )
 
     target_uri = resolve_target_uri_from_request(request, descriptor)
+    if request.origin == "TIER2_WEBVIEW":
+        raw_ws = (request.workspace_id or "").strip().lower()
+        if raw_ws in ("", "scope-global", "global") or _coerce_optional_uuid(raw_ws) is None:
+            return ToolGuardVerdict(
+                allowed=False,
+                reason_code="ERR_SCOPE_ACCESS_DENIED",
+                detail="TIER2_WEBVIEW tool calls require a concrete workspace UUID.",
+            )
     if evaluator is not None and request.workspace_id not in ("", "scope-global"):
         ws = evaluator.get_workspace(request.workspace_id)
         if ws is None:

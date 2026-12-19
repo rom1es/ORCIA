@@ -46,12 +46,33 @@ async def record_tool_audit_ledger(
     if sink is None:
         return None
     masked_args = scrub_connector_secrets(dict(request.arguments))
-    source_event_id = str(
-        uuid5(
-            NAMESPACE_URL,
-            f"assistant-tool:{request.turn_id}:{request.iteration}:{request.tool_call_id}",
+    if request.origin == "TIER2_WEBVIEW" or request.plugin_id:
+        event_seed = (
+            f"assistant-tool:{request.origin}:{request.workspace_id}:{request.user_id}:"
+            f"{request.turn_id}:{request.plugin_id or ''}:{request.iteration}:"
+            f"{request.tool_call_id}"
         )
-    )
+    else:
+        event_seed = f"assistant-tool:{request.turn_id}:{request.iteration}:{request.tool_call_id}"
+    source_event_id = str(uuid5(NAMESPACE_URL, event_seed))
+    metadata: dict[str, Any] = {
+        "turn_id": request.turn_id,
+        "iteration": request.iteration,
+        "tool_call_id": request.tool_call_id,
+        "tool_name": request.tool_name,
+        "verdict": verdict,
+        "reason_code": reason_code,
+        "masked_arguments": masked_args,
+        "workspace_slug": request.workspace_id,
+        "pii_redacted_count": max(0, int(pii_redacted_count)),
+        "origin": request.origin,
+    }
+    if request.plugin_id:
+        metadata["plugin_id"] = request.plugin_id
+    if request.pack_bundle_id:
+        metadata["pack_bundle_id"] = request.pack_bundle_id
+    if request.asset_sha256:
+        metadata["asset_sha256"] = request.asset_sha256
     entry = FinopsCostLedgerEntry(
         source_event_id=source_event_id,
         workspace_id=_parse_optional_uuid(request.workspace_id),
@@ -68,17 +89,7 @@ async def record_tool_audit_ledger(
         cost_usd=max(0.0, float(cost_usd)),
         latency_ms=max(0, int(round(latency_ms))),
         trace_id=request.trace_id or get_current_trace_id(),
-        metadata={
-            "turn_id": request.turn_id,
-            "iteration": request.iteration,
-            "tool_call_id": request.tool_call_id,
-            "tool_name": request.tool_name,
-            "verdict": verdict,
-            "reason_code": reason_code,
-            "masked_arguments": masked_args,
-            "workspace_slug": request.workspace_id,
-            "pii_redacted_count": max(0, int(pii_redacted_count)),
-        },
+        metadata=metadata,
     )
     try:
         return await sink.record_entry(entry)

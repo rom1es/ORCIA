@@ -275,6 +275,7 @@ export type GeneratedOpenApiOperationKey =
   | "PATCH /api/v1/workspaces/{workspace_id}"
   | "POST /api/v1/workspaces/{workspace_id}/artifacts/external-rebase"
   | "POST /api/v1/workspaces/{workspace_id}/artifacts/resolve-destination"
+  | "POST /api/v1/workspaces/{workspace_id}/assistant/turns/{turn_id}/plugin-tool-call"
   | "GET /api/v1/workspaces/{workspace_id}/autonomous-runs"
   | "POST /api/v1/workspaces/{workspace_id}/codegraph/invoke"
   | "GET /api/v1/workspaces/{workspace_id}/codegraph/tools"
@@ -586,6 +587,7 @@ export const GENERATED_OPENAPI_MOCKS: Record<
   "PATCH /api/v1/workspaces/{workspace_id}": {"body": {"access_mode": "CONTRIBUTOR_ACTION_REQUIRED", "access_origin": "DIRECT_TEAM", "effective_role": "PLATFORM_ADMIN", "finops_cost_usd": 0.0, "id": "id", "lifecycle_phase": "BUILD", "name": "name", "owner_org_unit_id": "owner_org_unit_id", "owner_org_unit_name": "owner_org_unit_name", "slug": "slug", "trace_id": "trace_id_x_x_x_x_x_x_x_x_x_x_x_x", "visibility_mode": "STANDARD"}, "status": 200},
   "POST /api/v1/workspaces/{workspace_id}/artifacts/external-rebase": {"body": {"artifact_uri": "artifact_uri", "chunks": [], "divergence_detected": false, "external_sha256": "external_sha256", "imported_version": 0, "previous_sha256": "previous_sha256", "previous_version": 0, "step_memlog_annotations": []}, "status": 200},
   "POST /api/v1/workspaces/{workspace_id}/artifacts/resolve-destination": {"body": {"canonical_alias_uri": "canonical_alias_uri", "cas_storage_path": "cas_storage_path", "resolved_uri": "resolved_uri", "selected_level": "1_RUN_OVERRIDE", "staged_for_gate_publication": false}, "status": 200},
+  "POST /api/v1/workspaces/{workspace_id}/assistant/turns/{turn_id}/plugin-tool-call": {"body": {"approval_proposal": {}, "audit_event_type": "ASSISTANT_TOOL_INVOKED", "audit_ledger_id": "audit_ledger_id", "deduplicated": false, "delimited_output": "delimited_output", "latency_ms": 0.0, "origin": "TIER2_WEBVIEW", "outbox_event_id": "outbox_event_id", "pack_bundle_id": "pack_bundle_id", "pii_redacted_count": 0, "plugin_id": "plugin_id", "raw_scrubbed_summary": "raw_scrubbed_summary", "tool_call_id": "tool_call_id", "tool_name": "tool_name", "trace_id": "trace_id", "verdict": "EXECUTED"}, "status": 200},
   "GET /api/v1/workspaces/{workspace_id}/autonomous-runs": {"body": {"runs": [], "trace_id": "trace_id", "workspace_id": "workspace_id"}, "status": 200},
   "POST /api/v1/workspaces/{workspace_id}/codegraph/invoke": {"body": {"provider": "provider", "result": {}, "tool_name": "tool_name", "trace_id": "trace_id", "workspace_id": "workspace_id"}, "status": 200},
   "GET /api/v1/workspaces/{workspace_id}/codegraph/tools": {"body": {"active_repositories": [], "provider": "provider", "tools": [], "trace_id": "trace_id", "workspace_id": "workspace_id"}, "status": 200},

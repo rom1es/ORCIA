@@ -290,6 +290,18 @@ PERMISSIONS_ERROR_CATALOG: dict[str, dict[SupportedLocale, LocalizedErrorCopy]] 
             "create a new team workspace if you wish to share.",
         ),
     },
+    "ERR_WORKSPACE_UUID_REQUIRED": {
+        "fr": LocalizedErrorCopy(
+            "Identifiant UUID d'Espace concret requis",
+            "Cet appel d'outil plugin Tier 2 exige un UUID d'Espace valide ; "
+            "les valeurs vides ou 'scope-global' sont refusées.",
+        ),
+        "en": LocalizedErrorCopy(
+            "Concrete workspace UUID required",
+            "This Tier 2 plugin tool call requires a concrete workspace UUID; "
+            "empty values and 'scope-global' are rejected.",
+        ),
+    },
 }
 
 __all__ = ["PERMISSIONS_ERROR_CATALOG"]

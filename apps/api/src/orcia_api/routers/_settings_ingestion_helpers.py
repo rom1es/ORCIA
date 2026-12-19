@@ -36,7 +36,7 @@ async def execute_patch_platform_setting(
     if_match: str | None,
 ) -> PlatformSettingResponse:
     """Mutate a versioned platform setting with `If-Match` and audit ledger recording."""
-    actor = auth.resolve_user(persona_key=payload.actor_persona)
+    actor = resolve_request_user(request, persona_key=payload.actor_persona)
     sec_in = (
         SecretInputSpec(
             action=payload.secret_input.action,

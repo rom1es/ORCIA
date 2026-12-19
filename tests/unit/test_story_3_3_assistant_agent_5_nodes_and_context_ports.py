@@ -156,7 +156,7 @@ def test_assistant_5_nodes_dag_and_5_layer_harness_profiles_and_constitutional_r
             "5_PROFILE_ADAPTIVE_SYNTHESIZER",
         ]
         assert len(turn.assembled_prompt.layers) == 5
-        assert turn.assembled_prompt.layers[0].layer_id == "1_CONSTITUTIONAL_IMMUTABLE"
+        assert turn.assembled_prompt.layers[0].layer_id == "1_CONSTITUTION"
         assert turn.assembled_prompt.layers[0].immutable is True
         assert CONSTITUTIONAL_LAYER_1_TEXT in turn.assembled_prompt.system_prompt
         seen_prefixes.add(spec.response_prefix_fr)
@@ -218,6 +218,7 @@ def test_arthur_uj10_conversational_workflow_composer_modify_and_save_and_launch
     )
     assert rep.workflow is not None
     service._setup.register_validated_workflow(rep.workflow)
+    assert service._engine is not None
     launcher = AssistantProcessLauncherService(setup_service=service._setup, engine=service._engine)
     launched = asyncio.run(
         launcher.launch_process_async(

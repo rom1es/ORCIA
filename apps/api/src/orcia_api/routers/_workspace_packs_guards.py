@@ -15,6 +15,10 @@ from orcia_api.dependencies._core_providers import is_pg_runtime_active
 from orcia_api.routers._agents_and_skills_helpers import sync_from_postgres18_if_enabled
 from orcia_api.routers._finops_auth_guards import enforce_observer_headers_guard
 from orcia_api.routers._finops_scope_guards import sync_evaluator_topology_from_pg
+from orcia_api.routers._tier2_plugin_guards import (
+    enforce_tier2_approval_gate,
+    extract_tier2_ui_assets_from_manifest,
+)
 from orcia_api.routers.auth import resolve_request_user
 from orcia_api.schemas._workspace_packs import (
     MissingDatasourceSlotItem,
@@ -85,6 +89,64 @@ async def enforce_workspace_packs_access(
     if require_write and access.access_mode == "READ_ONLY_OBSERVER":
         raise ObserverModeReadOnlyError(instance=path)
     return user, ws.id
+
+
+async def enforce_tier2_pack_activation_guard(
+    request: Request,
+    *,
+    user: UserIdentity,
+    svc: Any,
+    workspace_id: str,
+    pack_slug: str,
+    bundle_id: str | None = None,
+    version: str | None = None,
+    manifest_override: Mapping[str, Any] | str | None = None,
+    scope_type_override: str | None = None,
+    archive_sha256_override: str | None = None,
+) -> None:
+    """Block activation of Tier 2 UI packs without approver role, scope & allowlisted digest."""
+    path = str(request.url.path)
+    bundle_row: dict[str, Any] | None = None
+    inspect_fn = getattr(svc, "inspect_pack_for_activation", None)
+    if manifest_override is None and callable(inspect_fn):
+        bundle_row = await inspect_fn(
+            workspace_id,
+            pack_slug,
+            bundle_id=bundle_id,
+            version=version,
+            instance=path,
+        )
+    if bundle_row is None and manifest_override is None and callable(inspect_fn):
+        has_engine_fn = getattr(svc, "has_engine", None)
+        if callable(has_engine_fn) and has_engine_fn():
+            enforce_tier2_approval_gate(
+                request,
+                user=user,
+                has_tier2_assets=True,
+                digests=(),
+                scope_type=scope_type_override,
+                require_scope_check=True,
+                instance=path,
+            )
+    manifest_raw = manifest_override
+    archive_sha = archive_sha256_override
+    scope_type = scope_type_override
+    if bundle_row is not None:
+        manifest_raw = bundle_row.get("manifest_jsonb")
+        archive_sha = str(bundle_row.get("archive_sha256") or "") or None
+        scope_type = str(bundle_row.get("scope_type") or "") or None
+    has_tier2, digests = extract_tier2_ui_assets_from_manifest(
+        manifest_raw, archive_sha256=archive_sha
+    )
+    enforce_tier2_approval_gate(
+        request,
+        user=user,
+        has_tier2_assets=has_tier2,
+        digests=digests,
+        scope_type=scope_type,
+        require_scope_check=True,
+        instance=path,
+    )
 
 
 async def refresh_workspace_catalog_consistency(request: Request, workspace_id: str) -> None:
@@ -175,6 +237,7 @@ def serialize_workspace_pack(view: WorkspacePackView) -> WorkspacePackItemRespon
 
 
 __all__ = [
+    "enforce_tier2_pack_activation_guard",
     "enforce_workspace_packs_access",
     "refresh_workspace_catalog_consistency",
     "serialize_missing_datasource_slots",

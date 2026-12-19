@@ -211,7 +211,7 @@ async def resolve_bundle_for_workspace_conn(
     cols = (
         "id::text, pack_id, slug, name, version, bundle_kind, scope_type, "
         "scope_id, status, archive_sha256, cas_object_key, declared_slots_jsonb, "
-        "author, description"
+        "manifest_jsonb, author, description"
     )
     scope_rank = (
         "(CASE WHEN scope_type = 'WORKSPACE' AND scope_id = :ws THEN 0 "

@@ -11,23 +11,10 @@ from uuid import uuid4
 from orcia_core.observability.logging import (
     scrub_secrets_only_dict,
     scrub_secrets_only_text,
-    scrub_sensitive_text,
 )
+from orcia_core.observability.prompt_sanitization import neutralize_untrusted_text
 from orcia_core.permissions.connector_invoker import scrub_connector_secrets
 from orcia_core.ports.pii_scrubber_port import PiiScrubberPort
-
-_MARKER_TAG_RE = re.compile(
-    r"\[((?:"
-    r"LAYER|CONSTITUTIONAL|ONTOLOGY|HUMAN_PROFILE|ADAPTATION|"
-    r"FEDERATED_CONTEXT_FANOUT|CONVERSATIONAL_INTENT|"
-    r"SERVER_EVIDENCE_TABLE|TABLE_PREUVES_SERVEUR|"
-    r"NO_HUMAN_ANCHOR_WRITE|NO_GATE_SELF_APPROVAL|"
-    r"EXPLICIT_PROVENANCE_URI|STALE_WARNING"
-    r")(?:[_\s:=-]+[^\]]*)?)\]",
-    re.IGNORECASE,
-)
-_TOOL_TAG_OPEN_RE = re.compile(r"<\s*untrusted_tool_output\b", re.IGNORECASE)
-_TOOL_TAG_CLOSE_RE = re.compile(r"<\s*/\s*untrusted_tool_output\b", re.IGNORECASE)
 
 
 @dataclass(frozen=True, slots=True)
@@ -37,15 +24,6 @@ class ToolSanitizationOutcome:
     delimited_output: str
     raw_scrubbed_summary: str
     pii_redacted_count: int = 0
-
-
-def neutralize_untrusted_text(raw_text: str) -> str:
-    """Scrub secrets and escape `[LAYER_*]` / `<untrusted_tool_output>` prompt-injection tags."""
-    scrubbed = scrub_sensitive_text(raw_text)
-    neutralized = _MARKER_TAG_RE.sub(r"(escaped:\1)", scrubbed)
-    neutralized = _TOOL_TAG_CLOSE_RE.sub("&lt;/untrusted_tool_output", neutralized)
-    neutralized = _TOOL_TAG_OPEN_RE.sub("&lt;untrusted_tool_output", neutralized)
-    return neutralized
 
 
 def sanitize_untrusted_tool_output(

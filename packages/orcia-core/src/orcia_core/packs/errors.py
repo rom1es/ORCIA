@@ -184,6 +184,14 @@ class PackScopeEscalationForbiddenError(OrciaDomainError):
     type_slug = "pack-scope-escalation-forbidden"
 
 
+class Tier2PluginApprovalRequiredError(OrciaDomainError):
+    """Raised (`HTTP 403`) when Tier 2 UI assets lack admin/SecOps approval (`AD-26`)."""
+
+    error_code = "ERR_TIER2_PLUGIN_APPROVAL_REQUIRED"
+    http_status = 403
+    type_slug = "tier2-plugin-approval-required"
+
+
 class PackEntityCollisionError(OrciaDomainError):
     """Raised (`HTTP 409`) when strict disambiguation detects an ambiguous entity ref."""
 
@@ -233,6 +241,7 @@ PACK_DOMAIN_ERROR_CLASSES: tuple[type[OrciaDomainError], ...] = (
     PackEntityCollisionError,
     PackSystemDeleteForbiddenError,
     PackScopeEscalationForbiddenError,
+    Tier2PluginApprovalRequiredError,
 )
 
 __all__ = [
@@ -252,4 +261,5 @@ __all__ = [
     "PackSystemDeleteForbiddenError",
     "PackVersionConflictError",
     "ResourcePinnedByActiveRunsError",
+    "Tier2PluginApprovalRequiredError",
 ]

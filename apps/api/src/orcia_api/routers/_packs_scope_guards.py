@@ -10,7 +10,12 @@ from orcia_api.routers._pack_composer_helpers import (
     enforce_composer_scope_access,
 )
 from orcia_api.routers._packs_router_helpers import enforce_pack_mutation_guard
+from orcia_api.routers._tier2_plugin_guards import (
+    enforce_tier2_approval_gate,
+    extract_tier2_ui_assets_from_zip,
+)
 from orcia_api.routers._workspace_packs_guards import enforce_workspace_packs_access
+from orcia_api.routers.auth import resolve_request_user
 from orcia_core.packs import (
     ApmPackCodec,
     PackBundleNotFoundError,
@@ -72,6 +77,8 @@ async def resolve_and_authorize_import_scope(
     """Resolve effective import `(scope_type, scope_id)` and enforce write `ScopeAccessGuard`."""
     enforce_pack_mutation_guard(request, persona_key=persona_key)
     path = str(request.url.path)
+    caller = resolve_request_user(request, persona_key=persona_key)
+    has_tier2_assets, tier2_digests = extract_tier2_ui_assets_from_zip(zip_bytes)
     if req_scope_type is not None and req_scope_id and req_scope_id.strip():
         eff_scope_type = req_scope_type
         eff_scope_id = req_scope_id.strip()
@@ -88,6 +95,15 @@ async def resolve_and_authorize_import_scope(
                 detail_override="User API imports cannot target SYSTEM bundle_kind.",
                 instance=path,
             )
+    if has_tier2_assets:
+        enforce_tier2_approval_gate(
+            request,
+            user=caller,
+            has_tier2_assets=True,
+            digests=tier2_digests,
+            scope_type=eff_scope_type.value,
+            instance=path,
+        )
     if eff_scope_type == PackScopeType.GLOBAL:
         raise PackScopeEscalationForbiddenError(
             detail_override="User API imports cannot target GLOBAL scope_type.",

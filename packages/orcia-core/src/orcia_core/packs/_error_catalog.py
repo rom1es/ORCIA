@@ -195,6 +195,20 @@ PACKS_ERROR_CATALOG: dict[str, dict[SupportedLocale, LocalizedErrorCopy]] = {
             "Importing a SYSTEM pack bundle or GLOBAL scope pack via user API is forbidden.",
         ),
     },
+    "ERR_TIER2_PLUGIN_APPROVAL_REQUIRED": {
+        "fr": LocalizedErrorCopy(
+            "Approbation PLATFORM_ADMIN ou SECOPS requise pour le plugin Tier 2",
+            "Les packs contenant des composants UI Tier 2 (Webview ou MCP App) exigent "
+            "le rôle PLATFORM_ADMIN/SECOPS, une portée GLOBAL/BU et une empreinte SHA-256 "
+            "approuvée dans platform_settings.",
+        ),
+        "en": LocalizedErrorCopy(
+            "PLATFORM_ADMIN or SECOPS approval required for Tier 2 plugin",
+            "Packs containing Tier 2 UI assets (Webview or MCP App) require "
+            "PLATFORM_ADMIN/SECOPS role, GLOBAL/BU scope, and an approved SHA-256 digest "
+            "in platform_settings.",
+        ),
+    },
     "ERR_PACK_ENTITY_AMBIGUOUS": {
         "fr": LocalizedErrorCopy(
             "Référence d'entité de pack ambiguë",

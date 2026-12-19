@@ -170,6 +170,7 @@ class GovernedAssistantToolRouter(AssistantToolExecutorPort):
             turn_id=request.turn_id,
             iteration=request.iteration,
             tool_call_id=request.tool_call_id,
+            plugin_id=request.plugin_id,
         )
         cached = await self._idempotency_store.get_cached_result(idem_key)
         if cached is not None:

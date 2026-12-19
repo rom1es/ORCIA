@@ -325,6 +325,13 @@ class TriggerDuplicateKeyError(OrciaDomainError):
     http_status, type_slug = 409, "trigger-duplicate-key"
 
 
+class WorkspaceUuidRequiredError(OrciaDomainError):
+    """Raised (`HTTP 400`) when a concrete workspace UUID is required (`AD-26`, `PREREQ-26.5`)."""
+
+    error_code = "ERR_WORKSPACE_UUID_REQUIRED"
+    http_status, type_slug = 400, "workspace-uuid-required"
+
+
 __all__ = [
     "AdminLockoutPreventedError",
     "AuthenticationRequiredError",
@@ -383,4 +390,5 @@ __all__ = [
     "ValidationDomainError",
     "WeakPasswordPolicyError",
     "WebhookSignatureInvalidError",
+    "WorkspaceUuidRequiredError",
 ]

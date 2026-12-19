@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import hashlib
 import time
+from collections.abc import Sequence
 from dataclasses import dataclass
 
 from orcia_core.orchestration._assistant_conversational_prompt import (
     build_conversational_base_context,
 )
+from orcia_core.orchestration._plugin_prompt_capabilities import PluginPromptCapabilitySpec
 from orcia_core.orchestration.ai_models_errors import ModelToolsUnsupportedError
 from orcia_core.orchestration.assistant_agent_synthesis import classify_assistant_intent
 from orcia_core.orchestration.assistant_governance import AssistantFourLevelGovernanceService
@@ -99,6 +101,7 @@ async def assemble_prepared_turn_plan_async(
     instance: str = "/api/v1/assistant/turns",
     has_evidence: bool | None = None,
     pack_key: str | None = None,
+    plugin_capabilities: Sequence[PluginPromptCapabilitySpec] = (),
 ) -> PreparedTurnPlan:
     """Resolve conversational speed, verify `supports_tools`, and build clean prompt."""
     detected_speed, _ = detect_conversational_speed_mode(
@@ -160,6 +163,7 @@ async def assemble_prepared_turn_plan_async(
         locale=locale,
         has_evidence=has_evidence,
         pack_key=pack_key,
+        plugin_capabilities=plugin_capabilities,
     )
     return PreparedTurnPlan(
         intent=intent,

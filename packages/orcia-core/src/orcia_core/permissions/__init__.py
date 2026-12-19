@@ -3,6 +3,14 @@
 from __future__ import annotations
 
 from orcia_core.permissions._default_service import build_default_auth_and_org_service
+from orcia_core.permissions._tier2_allowlist import (
+    TIER2_PLUGIN_ALLOWLIST_CATEGORY,
+    TIER2_PLUGIN_ALLOWLIST_KEY,
+    TIER2_PLUGIN_ALLOWLIST_SCOPE_ID,
+    TIER2_PLUGIN_ALLOWLIST_SCOPE_LEVEL,
+    TIER2_PLUGIN_APPROVER_ROLES,
+    normalize_sha256_digest,
+)
 from orcia_core.permissions.auth_policy import (
     DEFAULT_BOOT_EPOCH,
     DEFAULT_LOGIN_CHALLENGE_MAX_ATTEMPTS,
@@ -240,6 +248,9 @@ __all__ = [
     "IamAuthSource", "OfficialIamRole", "OutboxReplayOutcome", "PermissionEffect", "PermissionVerb",
     "PlatformSettingRecord", "PlatformSettingsService", "REFRESH_TOKEN_TTL_SECONDS",
     "REGISTERED_IDEMPOTENT_OUTBOX_CONSUMERS", "ROLLUP_SUPERVISOR_ROLES", "ResourceDiscoveryOutcome",
+    "TIER2_PLUGIN_ALLOWLIST_CATEGORY", "TIER2_PLUGIN_ALLOWLIST_KEY",
+    "TIER2_PLUGIN_ALLOWLIST_SCOPE_ID", "TIER2_PLUGIN_ALLOWLIST_SCOPE_LEVEL",
+    "TIER2_PLUGIN_APPROVER_ROLES", "normalize_sha256_digest",
     "RoleMatrixDescriptor", "RolePermissionGrant", "SecretAction", "SecretInputSpec",
     "SecretStatusView", "SettingCategory", "SettingScopeLevel", "SubjectType",
     "VALID_GRANT_RESOURCE_KINDS", "VALID_IAM_ROLES", "AccessMode", "Argon2idPasswordHasher",

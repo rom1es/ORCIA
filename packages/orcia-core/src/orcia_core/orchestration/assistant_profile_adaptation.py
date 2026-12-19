@@ -13,11 +13,11 @@ from orcia_core.orchestration.assistant_prompt_locales import (
 )
 
 AssistantLayerId = Literal[
-    "1_CONSTITUTIONAL_IMMUTABLE",
-    "2_ONTOLOGY_AND_AXIOMS_L1_L4",
-    "3_HUMAN_PROFILE_ADAPTATION",
-    "4_FEDERATED_CONTEXT_FANOUT",
-    "5_CONVERSATIONAL_INTENT_AND_COMPOSER",
+    "1_CONSTITUTION",
+    "2_PACK_METIER",
+    "3_EQUIPE",
+    "4_ESPACE",
+    "5_UTILISATEUR",
 ]
 
 AssistantIntentKind = Literal[

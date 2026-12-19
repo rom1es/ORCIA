@@ -96,6 +96,7 @@ def init_runtime_secondary_services(
             key="default_routing_policy",
             value_jsonb={"default_tier": "medium", "default_effort": "balanced"},
         )
+        settings_svc.ensure_tier2_plugin_allowlist_setting()
         app.state.platform_settings_service = settings_svc
     if getattr(app.state, "cognitive_router_service", None) is None:
         app.state.cognitive_router_service = CognitiveModelRouterService(

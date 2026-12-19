@@ -24,6 +24,7 @@ ToolVerdict = Literal[
 ToolSseEventName = Literal["tool_call", "tool_result", "approval_required"]
 ToolAuditEventType = Literal["ASSISTANT_TOOL_INVOKED", "ASSISTANT_TOOL_DENIED"]
 ToolSandboxTier = Literal["NONE", "TIER_1_WASM", "TIER_2_CONTAINER"]
+ToolCallOrigin = Literal["ASSISTANT_TURN", "TIER2_WEBVIEW"]
 
 
 @dataclass(frozen=True, slots=True)
@@ -136,6 +137,10 @@ class AssistantToolExecutionRequest:
     granted_external_roles: tuple[str, ...] = ()
     delegated_permissions: frozenset[str] | None = None
     user_identity: Any | None = None
+    origin: ToolCallOrigin = "ASSISTANT_TURN"
+    plugin_id: str | None = None
+    pack_bundle_id: str | None = None
+    asset_sha256: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -211,6 +216,7 @@ __all__ = [
     "McpExposedToolSpec",
     "SkillCatalogEntry",
     "ToolAuditEventType",
+    "ToolCallOrigin",
     "ToolCategory",
     "ToolIdempotencyStorePort",
     "ToolSandboxTier",

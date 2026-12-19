@@ -16,6 +16,21 @@ from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from typing import Any, Literal
 
+from orcia_core.permissions._tier2_allowlist import (
+    TIER2_PLUGIN_ALLOWLIST_CATEGORY,
+    TIER2_PLUGIN_ALLOWLIST_COMPOSITE_KEY,
+    TIER2_PLUGIN_ALLOWLIST_KEY,
+    TIER2_PLUGIN_ALLOWLIST_SCOPE_ID,
+    TIER2_PLUGIN_ALLOWLIST_SCOPE_LEVEL,
+    TIER2_PLUGIN_APPROVER_ROLES,
+    extract_approved_digests,
+    extract_execute_approved_digests,
+    is_tier2_allowlist_key,
+    normalize_tier2_allowlist_value,
+)
+from orcia_core.permissions._tier2_allowlist import (
+    normalize_sha256_digest as normalize_sha256_digest,
+)
 from orcia_core.permissions.errors import (
     ObserverModeReadOnlyError,
     PreconditionRequiredError,
@@ -43,12 +58,7 @@ SettingScopeLevel = Literal["GLOBAL", "BU", "TEAM", "WORKSPACE"]
 SettingCategory = Literal["iam", "connectors", "ai-models", "packs", "workflows", "audit"]
 
 REGISTERED_IDEMPOTENT_OUTBOX_CONSUMERS: frozenset[str] = frozenset(
-    {
-        "notifications",
-        "audit_finops",
-        "ontology_extractor",
-        "trigger_dispatcher",
-    }
+    {"notifications", "audit_finops", "ontology_extractor", "trigger_dispatcher"}
 )
 
 
@@ -188,6 +198,32 @@ class PlatformSettingsService:
         self._settings[(scope_level, scope_id, category, key)] = rec
         return rec
 
+    def ensure_tier2_plugin_allowlist_setting(
+        self, *, actor_id: str = "system"
+    ) -> PlatformSettingRecord:
+        """Seed the GLOBAL `packs/tier2_plugin_approved_digests` allowlist if missing (`AD-26`)."""
+        existing = self._settings.get(TIER2_PLUGIN_ALLOWLIST_COMPOSITE_KEY)
+        if existing is not None:
+            return existing
+        return self.upsert_initial_setting(
+            scope_level=TIER2_PLUGIN_ALLOWLIST_SCOPE_LEVEL,
+            scope_id=TIER2_PLUGIN_ALLOWLIST_SCOPE_ID,
+            category=TIER2_PLUGIN_ALLOWLIST_CATEGORY,
+            key=TIER2_PLUGIN_ALLOWLIST_KEY,
+            value_jsonb={"approved_digests": []},
+            actor_id=actor_id,
+        )
+
+    def get_tier2_approved_digests(self) -> frozenset[str]:
+        """Return normalized approved Tier 2 plugin SHA-256 digests (fail-closed empty set)."""
+        rec = self._settings.get(TIER2_PLUGIN_ALLOWLIST_COMPOSITE_KEY)
+        return extract_approved_digests(rec.value_jsonb) if rec is not None else frozenset()
+
+    def get_tier2_execute_approved_digests(self) -> frozenset[str]:
+        """Return SecOps execute-approved Tier 2 SHA-256 digests (fail-closed empty set)."""
+        rec = self._settings.get(TIER2_PLUGIN_ALLOWLIST_COMPOSITE_KEY)
+        return extract_execute_approved_digests(rec.value_jsonb) if rec is not None else frozenset()
+
     def patch_setting(
         self,
         user: UserIdentity,
@@ -204,6 +240,20 @@ class PlatformSettingsService:
         """Mutate a versioned setting enforcing `If-Match` (`428`/`412`) and write-only secrets."""
         if user.platform_role == "OBSERVER":
             raise ObserverModeReadOnlyError(instance=instance)
+        effective_value = dict(value_jsonb)
+        if is_tier2_allowlist_key(scope_level, scope_id, category, key):
+            has_approver = user.platform_role in TIER2_PLUGIN_APPROVER_ROLES or bool(
+                TIER2_PLUGIN_APPROVER_ROLES.intersection(user.roles)
+            )
+            if not has_approver:
+                raise ScopeAccessDeniedError(
+                    detail_override=(
+                        "Only PLATFORM_ADMIN or SECOPS may modify the Tier 2 plugin "
+                        "digest allowlist."
+                    ),
+                    instance=instance,
+                )
+            effective_value = normalize_tier2_allowlist_value(effective_value, instance=instance)
         if not if_match or not if_match.strip():
             raise PreconditionRequiredError(instance=instance)
 
@@ -252,14 +302,14 @@ class PlatformSettingsService:
                 )
 
         next_version = current.version + 1
-        after_sha = compute_value_sha256(value_jsonb, sec_status.fingerprint)
+        after_sha = compute_value_sha256(effective_value, sec_status.fingerprint)
         next_etag = compute_etag(current.id, next_version, after_sha)
 
         changed_keys = sorted(
             {
                 k
-                for k in (*current.value_jsonb.keys(), *value_jsonb.keys())
-                if current.value_jsonb.get(k) != value_jsonb.get(k)
+                for k in (*current.value_jsonb.keys(), *effective_value.keys())
+                if current.value_jsonb.get(k) != effective_value.get(k)
             }
         )
         if sec_action != "keep":
@@ -267,7 +317,7 @@ class PlatformSettingsService:
 
         updated = replace(
             current,
-            value_jsonb=dict(value_jsonb),
+            value_jsonb=effective_value,
             secret_ref=sec_ref,
             secret_status=sec_status,
             version=next_version,

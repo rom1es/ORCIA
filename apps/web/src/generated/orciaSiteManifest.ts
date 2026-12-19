@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-18",
+  "lastSyncedDate": "2026-12-19",
   "stats": {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 142,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 351,
+    "techLeadReportsCount": 353,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -569,6 +569,20 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "story-phase0-tier2-rbac-tool-bridge-and-prompt-parity",
+      "reportFile": "2026-12-19-story-phase0-tier2-rbac-tool-bridge-and-prompt-parity-phase-0b-tier-2-rbac-tool-bridge-and-prompt-parity-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Close PREREQ-26.4, PREREQ-26.5, and PREREQ-26.6: lock down Tier 2 UI asset import/activation in _packs_scope_guards.py and _workspace_packs_guards.py via platform_settings digest allowlis…"
+    },
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "story-phase0-csp-headers-and-pii-scrubber-port",
+      "reportFile": "2026-12-19-story-phase0-csp-headers-and-pii-scrubber-port-phase-0a-http-csp-headers-and-piiscrubberport-wiring-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Close PREREQ-26.1, PREREQ-26.2, and PREREQ-26.3: emit enforcing CSP and baseline security headers in infra/docker/nginx.conf and apps/api/src/orcia_api/main.py; define hexagonal PiiScrubbe…"
+    },
     {
       "date": "2026-12-18",
       "phaseOrStory": "story-execution-architecture-t-d3-review-discipline-and-strategy-sync",

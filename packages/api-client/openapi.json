@@ -21728,6 +21728,189 @@
         "title": "PlatformSetupStateResponse",
         "type": "object"
       },
+      "PluginToolCallRequest": {
+        "additionalProperties": false,
+        "description": "Typed JSON-RPC-derived request body forwarded by `@orcia/ui <PluginWebviewFrame />`.",
+        "properties": {
+          "arguments": {
+            "additionalProperties": true,
+            "title": "Arguments",
+            "type": "object"
+          },
+          "asset_sha256": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Sha256"
+          },
+          "pack_bundle_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Pack Bundle Id",
+            "type": "string"
+          },
+          "plugin_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Plugin Id",
+            "type": "string"
+          },
+          "tool_call_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Call Id"
+          },
+          "tool_name": {
+            "maxLength": 160,
+            "minLength": 1,
+            "title": "Tool Name",
+            "type": "string"
+          }
+        },
+        "required": [
+          "plugin_id",
+          "pack_bundle_id",
+          "tool_name"
+        ],
+        "title": "PluginToolCallRequest",
+        "type": "object"
+      },
+      "PluginToolCallResponse": {
+        "description": "Sanitized governed execution outcome returned to trusted host UI (`AD-26`).",
+        "properties": {
+          "approval_proposal": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Approval Proposal"
+          },
+          "audit_event_type": {
+            "enum": [
+              "ASSISTANT_TOOL_INVOKED",
+              "ASSISTANT_TOOL_DENIED"
+            ],
+            "title": "Audit Event Type",
+            "type": "string"
+          },
+          "audit_ledger_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Audit Ledger Id"
+          },
+          "deduplicated": {
+            "default": false,
+            "title": "Deduplicated",
+            "type": "boolean"
+          },
+          "delimited_output": {
+            "title": "Delimited Output",
+            "type": "string"
+          },
+          "latency_ms": {
+            "default": 0.0,
+            "title": "Latency Ms",
+            "type": "number"
+          },
+          "origin": {
+            "const": "TIER2_WEBVIEW",
+            "default": "TIER2_WEBVIEW",
+            "title": "Origin",
+            "type": "string"
+          },
+          "outbox_event_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Outbox Event Id"
+          },
+          "pack_bundle_id": {
+            "title": "Pack Bundle Id",
+            "type": "string"
+          },
+          "pii_redacted_count": {
+            "default": 0,
+            "title": "Pii Redacted Count",
+            "type": "integer"
+          },
+          "plugin_id": {
+            "title": "Plugin Id",
+            "type": "string"
+          },
+          "raw_scrubbed_summary": {
+            "title": "Raw Scrubbed Summary",
+            "type": "string"
+          },
+          "tool_call_id": {
+            "title": "Tool Call Id",
+            "type": "string"
+          },
+          "tool_name": {
+            "title": "Tool Name",
+            "type": "string"
+          },
+          "trace_id": {
+            "title": "Trace Id",
+            "type": "string"
+          },
+          "verdict": {
+            "enum": [
+              "EXECUTED",
+              "DENIED",
+              "APPROVAL_REQUIRED",
+              "TIMED_OUT",
+              "DEDUPLICATED",
+              "ERROR"
+            ],
+            "title": "Verdict",
+            "type": "string"
+          }
+        },
+        "required": [
+          "tool_call_id",
+          "tool_name",
+          "verdict",
+          "delimited_output",
+          "raw_scrubbed_summary",
+          "audit_event_type",
+          "plugin_id",
+          "pack_bundle_id",
+          "trace_id"
+        ],
+        "title": "PluginToolCallResponse",
+        "type": "object"
+      },
       "PopularUsageItemResponse": {
         "description": "Single popular agent, process, skill, or tool card on `/profile`.",
         "properties": {
@@ -73151,6 +73334,155 @@
         "summary": "Resolve 4-level artifact destination cascade with local:// path confinement",
         "tags": [
           "workspaces"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/assistant/turns/{turn_id}/plugin-tool-call": {
+      "post": {
+        "description": "Execute a governed Tier 2 Webview `orcia.callTool` request through Steps A–E (`AD-26`).",
+        "operationId": "invoke_plugin_tool_call_api_v1_workspaces__workspace_id__assistant_turns__turn_id__plugin_tool_call_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "turn_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "minLength": 1,
+              "title": "Turn Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PluginToolCallRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginToolCallResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Invoke Plugin Tool Call",
+        "tags": [
+          "Assistant Plugin Tool Bridge (AD-26)"
         ]
       }
     },

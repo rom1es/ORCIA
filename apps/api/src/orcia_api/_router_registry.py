@@ -10,6 +10,7 @@ def register_all_routers(application: FastAPI) -> None:
     from orcia_api.routers._catalog_delete_routes import router as catalog_delete_router
     from orcia_api.routers.agents_and_skills import router as agents_and_skills_router
     from orcia_api.routers.ai_models_hub import router as ai_models_hub_router
+    from orcia_api.routers.assistant_plugin_tools import router as assistant_plugin_tools_router
     from orcia_api.routers.assistant_turns import router as assistant_turns_router
     from orcia_api.routers.audit_ledger import router as audit_ledger_router
     from orcia_api.routers.auth import router as auth_router
@@ -88,6 +89,7 @@ def register_all_routers(application: FastAPI) -> None:
         user_account_settings_router,
         user_profile_router,
         assistant_turns_router,
+        assistant_plugin_tools_router,
         workspace_governance_router,
         workspace_datasources_router,
         codegraph_mcp_router,

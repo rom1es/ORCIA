@@ -3,11 +3,17 @@
 from __future__ import annotations
 
 import re
+from collections.abc import Sequence
+from typing import Any
 
 from orcia_core.orchestration._assistant_conversational_locales import get_conversational_locale
 from orcia_core.orchestration._assistant_conversational_prompt import (
     format_conversational_governance_sections,
     format_conversational_system_instructions,
+)
+from orcia_core.orchestration._plugin_prompt_capabilities import (
+    PluginPromptCapabilitySpec,
+    split_plugin_capabilities_by_layer,
 )
 from orcia_core.orchestration.assistant_governance_models import (
     AssembledLayerPreviewItem,
@@ -131,6 +137,9 @@ def build_five_layers_preview_items(
     locale: str = "fr",
     workspace_display_name: str | None = None,
     user_display_name: str | None = None,
+    ontology_concepts: tuple[dict[str, Any], ...] = (),
+    ontology_axioms: tuple[dict[str, Any], ...] = (),
+    plugin_capabilities: Sequence[PluginPromptCapabilitySpec] = (),
 ) -> tuple[AssembledLayerPreviewItem, ...]:
     """Assemble Tab 3 UI 5-layer preview tuple with sanitized mutable layers and `locale`."""
     bundle = get_prompt_locale_bundle(locale)
@@ -144,10 +153,30 @@ def build_five_layers_preview_items(
     )
     user_label = resolve_human_user_label(user_id, user_display_name, locale=locale)
     resolved_pack = (pack_key or "").strip() or "core"
+    l2_plugins_block, l4_plugins_block = split_plugin_capabilities_by_layer(plugin_capabilities)
     l1_content = bundle.constitutional_layer_1
-    l2_content = (
+    l2_parts = [
         f"{cloc.active_pack_tpl.format(pack_key=resolved_pack)}\n{bundle.pack_layer_summary}"
-    )
+    ]
+    if ontology_concepts:
+        concept_lines = [
+            f"- Concept [{c.get('level', 'L3')}] "
+            f"{sanitize_layer_marker_tags(str(c.get('canonical_term', c.get('key', ''))))}: "
+            f"{sanitize_layer_marker_tags(str(c.get('definition', '')))}"
+            for c in ontology_concepts
+        ]
+        l2_parts.append(f"{bundle.concepts_header}\n" + "\n".join(concept_lines))
+    if ontology_axioms:
+        axiom_lines = [
+            f"- Axiom [IMMUTABLE={a.get('immutable', True)}] "
+            f"{sanitize_layer_marker_tags(str(a.get('axiom_key', '')))}: "
+            f"{sanitize_layer_marker_tags(str(a.get('formal_rule', '')))}"
+            for a in ontology_axioms
+        ]
+        l2_parts.append(f"{bundle.axioms_header}\n" + "\n".join(axiom_lines))
+    if l2_plugins_block:
+        l2_parts.append(l2_plugins_block)
+    l2_content = "\n".join(l2_parts)
     l3_content = (
         f"{cloc.team_hat_tpl.format(hat=human_hat)}\n"
         f"{bundle.register_label}: {reg_label}\n"
@@ -168,6 +197,8 @@ def build_five_layers_preview_items(
         l4_lines.append(
             f"{bundle.recommended_agents_label}: {', '.join(ws_settings.recommended_agents)}"
         )
+    if l4_plugins_block:
+        l4_lines.append(l4_plugins_block)
     l4_content = "\n".join(l4_lines)
     tone_txt = bundle.tone_map.get(user_prefs.response_tone, user_prefs.response_tone)
     fmt_txt = bundle.format_map.get(user_prefs.favorite_format, user_prefs.favorite_format)

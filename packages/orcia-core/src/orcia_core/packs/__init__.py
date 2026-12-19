@@ -50,6 +50,7 @@ from orcia_core.packs.errors import (
     PackSystemDeleteForbiddenError,
     PackVersionConflictError,
     ResourcePinnedByActiveRunsError,
+    Tier2PluginApprovalRequiredError,
 )
 from orcia_core.packs.import_service import (
     PackImportOutcome,
@@ -117,9 +118,13 @@ from orcia_core.packs.slot_guard import (
     is_binding_effectively_bound,
     sanitize_workflow_inputs_for_slots,
 )
-from orcia_core.packs.workspace_packs_service import WorkspacePacksService
+from orcia_core.packs.workspace_packs_service import (
+    ActivePackPluginSpec,
+    WorkspacePacksService,
+)
 
 __all__ = [
+    "ActivePackPluginSpec",
     "ApmPackCodec",
     "ClosureMissingDependency",
     "DeclarativePackLoader",
@@ -184,6 +189,7 @@ __all__ = [
     "SeaweedFsPackCasAdapter",
     "SlotBindingInput",
     "SqlPackBundleV2Repository",
+    "Tier2PluginApprovalRequiredError",
     "WorkspaceEntityCandidate",
     "WorkspacePackActivation",
     "WorkspacePackEffectiveResolution",

@@ -3270,6 +3270,32 @@ export interface components {
       workflows?: (Record<string, unknown>)[];
       workspaces?: (Record<string, unknown>)[];
     };
+    PluginToolCallRequest: {
+      arguments?: Record<string, unknown>;
+      asset_sha256?: string | null;
+      pack_bundle_id: string;
+      plugin_id: string;
+      tool_call_id?: string | null;
+      tool_name: string;
+    };
+    PluginToolCallResponse: {
+      approval_proposal?: Record<string, unknown> | null;
+      audit_event_type: "ASSISTANT_TOOL_INVOKED" | "ASSISTANT_TOOL_DENIED";
+      audit_ledger_id?: string | null;
+      deduplicated?: boolean;
+      delimited_output: string;
+      latency_ms?: number;
+      origin?: "TIER2_WEBVIEW";
+      outbox_event_id?: string | null;
+      pack_bundle_id: string;
+      pii_redacted_count?: number;
+      plugin_id: string;
+      raw_scrubbed_summary: string;
+      tool_call_id: string;
+      tool_name: string;
+      trace_id: string;
+      verdict: "EXECUTED" | "DENIED" | "APPROVAL_REQUIRED" | "TIMED_OUT" | "DEDUPLICATED" | "ERROR";
+    };
     PopularUsageItemResponse: {
       item_key: string;
       item_type: "AGENT" | "PROCESS" | "SKILL" | "TOOL";
@@ -7151,6 +7177,13 @@ export interface paths {
       };
     };
   };
+  "/api/v1/workspaces/{workspace_id}/assistant/turns/{turn_id}/plugin-tool-call": {
+    post: {
+      responses: {
+        200: components["schemas"]["PluginToolCallResponse"];
+      };
+    };
+  };
   "/api/v1/workspaces/{workspace_id}/autonomous-runs": {
     get: {
       responses: {
@@ -7763,6 +7796,8 @@ export type PlatformSettingResponse = components["schemas"]["PlatformSettingResp
 export type PlatformSetupStatePublicResponse = components["schemas"]["PlatformSetupStatePublicResponse"];
 export type PlatformSetupStatePutRequest = components["schemas"]["PlatformSetupStatePutRequest"];
 export type PlatformSetupStateResponse = components["schemas"]["PlatformSetupStateResponse"];
+export type PluginToolCallRequest = components["schemas"]["PluginToolCallRequest"];
+export type PluginToolCallResponse = components["schemas"]["PluginToolCallResponse"];
 export type PopularUsageItemResponse = components["schemas"]["PopularUsageItemResponse"];
 export type PostHocAuditSampleSchema = components["schemas"]["PostHocAuditSampleSchema"];
 export type PostHocReviewRequest = components["schemas"]["PostHocReviewRequest"];

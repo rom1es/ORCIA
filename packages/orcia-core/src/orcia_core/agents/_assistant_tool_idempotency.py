@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from typing import Any
 
 from orcia_core.ports.assistant_tool_executor_port import ToolIdempotencyStorePort
@@ -15,10 +16,14 @@ def build_tool_idempotency_key(
     tool_call_id: str,
     workspace_id: str = "",
     user_id: str = "",
+    plugin_id: str | None = None,
 ) -> str:
-    """Return canonical idempotency key `idem:{ws}:{user}:{turn_id}:{iteration}:{tool_call_id}`."""
+    """Return canonical idempotency key for assistant turns or plugin tool calls."""
     ws_part = (workspace_id or "global").strip() or "global"
     user_part = (user_id or "anon").strip() or "anon"
+    clean_plugin = re.sub(r"[^a-zA-Z0-9_.-]", "_", (plugin_id or "").strip())
+    if clean_plugin:
+        return f"idem:{ws_part}:{user_part}:{turn_id}:plugin:{clean_plugin}:{tool_call_id}"
     return f"idem:{ws_part}:{user_part}:{turn_id}:{int(iteration)}:{tool_call_id}"
 
 

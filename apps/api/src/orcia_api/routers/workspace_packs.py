@@ -13,6 +13,7 @@ from orcia_api.dependencies import (
 )
 from orcia_api.routers._workflows_pack_lock_helpers import execute_get_run_lock_handler
 from orcia_api.routers._workspace_packs_guards import (
+    enforce_tier2_pack_activation_guard,
     enforce_workspace_packs_access,
     refresh_workspace_catalog_consistency,
     serialize_missing_datasource_slots,
@@ -111,6 +112,15 @@ async def activate_workspace_pack(
         request, workspace_id, require_write=True, persona_key=persona_key
     )
     body = payload or ActivateWorkspacePackRequest()
+    await enforce_tier2_pack_activation_guard(
+        request,
+        user=user,
+        svc=svc,
+        workspace_id=resolved_ws_id,
+        pack_slug=slug,
+        bundle_id=body.bundle_id,
+        version=body.version,
+    )
     trace_id = trace_id_for(request)
     bindings = [
         SlotBindingInput(
