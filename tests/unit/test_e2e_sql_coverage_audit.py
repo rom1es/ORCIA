@@ -190,6 +190,15 @@ SPEC_ALLOWED_DOMAIN_TABLES: dict[str, frozenset[str]] = {
             "audit_ledger",
         }
     ),
+    "33-source-code-rag-uri-auth-and-codegraph.spec.ts": frozenset(
+        {
+            "workspace_datasources",
+            "kb_documents",
+            "kb_chunks",
+            "code_graph_edges",
+            "audit_ledger",
+        }
+    ),
     "shell.spec.ts": frozenset({"users", "platform_auth_settings"}),
 }
 

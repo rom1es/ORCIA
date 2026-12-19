@@ -5,7 +5,8 @@ import React from "react";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { clearPlatformSetupStorage } from "../components/platformSetupStorageHelpers";
 import { clearSavedAssistantConversationsStorage } from "../features/inbox/savedConversationsStore";
-import { resetBackgroundAssistantStreamForTests } from "../features/inbox/assistantBackgroundStreamStore";
+import { bgSnapshot, resetBackgroundAssistantStreamForTests } from "../features/inbox/assistantBackgroundStreamStore";
+import { createTurnSseProcessor } from "../features/inbox/assistantTurnSseProcessor";
 import { createOrciaQueryClient, createOrciaRouter } from "../router";
 import { useAuthSessionStore } from "../stores/authSessionStore";
 import { backendState } from "./setup/mockBackendState";
@@ -192,5 +193,54 @@ describe("Story 26.9 — Mode A UI/SDK wiring, server thread history, citations,
       expect(deepenBody.requested_speed).toBe("SPEED_2_AGENT_TOOLS");
       expect(deepenBody.parent_turn_id).toBeTruthy();
     });
+  });
+
+  it("preserves structured citation_map SSE payload when turn_completed emits a tag-keyed dict", () => {
+    const structuredMap = {
+      sources: [{ tag: "S1", index: 1, uri: "https://example.local/README.md", title: "README.md" }],
+      glossary_items: [{ tag: "G1", label: "Billing Invoice", ontology_level: "L4_GLOSSARY" }],
+      tool_outputs: [{ tag: "O1", tool_name: "codegraph_locate_symbol" }],
+    };
+    const procA = createTurnSseProcessor({
+      controller: new AbortController(),
+      isFr: false,
+      tStart: Date.now(),
+      userPrompt: "compute_invoice",
+      effectiveTier: "medium",
+      effectiveEffort: "balanced",
+      folderTitle: null,
+      useSteps: false,
+      plannedSteps: [],
+    });
+    procA.onEvent("citation_map", structuredMap);
+    procA.onEvent("turn_completed", {
+      turn_id: "t-tag-dict",
+      response_text: "Result — evidence [S1] [G1] verified.",
+      citation_map: { S1: { label: "README.md" } },
+    });
+    expect(bgSnapshot.citationMap).toEqual(structuredMap);
+
+    resetBackgroundAssistantStreamForTests();
+    const overrideMap = {
+      sources: [{ tag: "S1", index: 1, uri: "https://example.local/override.md", title: "override.md" }],
+    };
+    const procB = createTurnSseProcessor({
+      controller: new AbortController(),
+      isFr: false,
+      tStart: Date.now(),
+      userPrompt: "override check",
+      effectiveTier: "medium",
+      effectiveEffort: "balanced",
+      folderTitle: null,
+      useSteps: false,
+      plannedSteps: [],
+    });
+    procB.onEvent("citation_map", structuredMap);
+    procB.onEvent("turn_completed", {
+      turn_id: "t-structured-override",
+      response_text: "Override — evidence [S1] verified.",
+      citation_map: overrideMap,
+    });
+    expect(bgSnapshot.citationMap).toEqual(overrideMap);
   });
 });

@@ -964,6 +964,7 @@ capabilities:
     tests:
       - apps/web/e2e/17-workspace-sources-codegraph-dna-and-ontology.spec.ts
       - apps/web/e2e/32-github-connector-ssh-keys-and-git-sources.spec.ts
+      - apps/web/e2e/33-source-code-rag-uri-auth-and-codegraph.spec.ts
       - tests/unit/test_story_18_1_workspace_sources_multi_nature_and_codegraph.py
       - tests/unit/test_story_18_2_freshness_sha256_probe_and_codegraph_worker.py
       - tests/unit/test_rag_zero_embedding_and_assistant_decoupling.py
@@ -1199,6 +1200,7 @@ capabilities:
       - tests/integration/api/test_story_26_8_continue_in_process_dbos_postgres18.py
       - tests/integration/api/test_story_26_10_multi_worker_sse_stop_recovery_postgres18.py
       - apps/web/e2e/22-assistant-tool-loop-approval-and-reattach.spec.ts
+      - apps/web/e2e/33-source-code-rag-uri-auth-and-codegraph.spec.ts
     surfaces:
       api: "assistant_tool_executor_port.py, governed_tool_router.py, _assistant_tool_catalog.py, _assistant_tool_guards.py, _assistant_tool_sanitization.py, _assistant_tool_execution.py, _assistant_tool_audit.py, _assistant_tool_idempotency.py, _assistant_profile_guard.py, reflexive_runtime.py, governed_mcp_exposure.py, remote_test_bench_and_mcp_exposure.py, _mcp_assistant_ask_bridge.py, dependencies/assistant_tools.py, dependencies/_assistant_tools_helpers.py, dependencies/reflexive_execution.py, dependencies/workspace_and_packs.py, _assistant_turn_producer.py, _assistant_turn_producer_tool_loop.py, _assistant_tool_loop_rounds.py, _assistant_llm_tools_and_budget.py, assistant_turns.py, assistant_process_launcher.py, _assistant_process_wiring.py, _assistant_turn_controls_routes.py, assistant_workspace_folders.py, blackboard_and_engine.py"
       migration: "20261122_267_story_26_7_reflexive_execution_profile.py"
@@ -1282,9 +1284,10 @@ capabilities:
     kind: feature
     uj: [UJ-17, UJ-18]
     db_tables: [workspace_datasources, kb_documents, kb_chunks, code_graph_edges, tripartite_trace_edges, datasource_webhook_deliveries]
-    verification: docs
-    e2e_remediation_ref: "epic-e2e-uj-governance-remediation/story-5"
+    verification: runtime
+    verified_at: "2026-12-19"
     tests:
+      - apps/web/e2e/33-source-code-rag-uri-auth-and-codegraph.spec.ts
       - tests/unit/test_git_repo_rag_indexer_and_rrf_hygiene.py
       - tests/unit/test_polling_24h_git_sweep.py
       - tests/unit/connectors/test_codegraph_providers.py
@@ -1296,4 +1299,4 @@ capabilities:
     surfaces:
       api: "codegraph_mcp.py, sources_surgical.py, workspace_datasources.py, ontology_and_rag.py"
       route: "/workspaces/$wsId/sources, /assistant"
-    notes: "Option A tracked via e2e_remediation_ref pointing to Story 5 for dedicated Playwright E2E coverage and promotion to verification: runtime."
+    notes: "Promoted to verification: runtime via deterministic Playwright E2E spec 33 covering cross-workspace URI authorization, local fixture Git doc+AST indexing sync state, governed CodeGraph Assistant tool calls, and verified [S1]/[G1] citations across cold F5 reload."

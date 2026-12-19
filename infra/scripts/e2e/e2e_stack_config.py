@@ -81,6 +81,7 @@ def build_api_env(
             ),
         }
     )
+    env.setdefault("CODEGRAPH_PROVIDER", "pg_ast")
     if env.get("ORCIA_SQL_ECHO", "").strip().lower() not in {"1", "true", "yes"}:
         env.setdefault("LOG_LEVEL", "WARNING")
     return env

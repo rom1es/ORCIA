@@ -29,13 +29,33 @@ export function startLocalLlmCassetteServer(): Promise<{
         return;
       }
       if (url.endsWith("/embeddings")) {
-        res.end(
-          JSON.stringify({
-            object: "list",
-            model: "bge-m3:latest",
-            data: [{ object: "embedding", index: 0, embedding: Array(1024).fill(0.01) }],
-          }),
-        );
+        const bodyChunks: Buffer[] = [];
+        req.on("data", (chunk: Buffer) => bodyChunks.push(chunk));
+        req.on("end", () => {
+          let count = 1;
+          try {
+            const parsed = JSON.parse(Buffer.concat(bodyChunks).toString("utf8")) as {
+              input?: unknown;
+            };
+            if (Array.isArray(parsed.input) && parsed.input.length > 0) {
+              count = parsed.input.length;
+            }
+          } catch {
+            count = 1;
+          }
+          const vector = Array(1024).fill(0.01);
+          res.end(
+            JSON.stringify({
+              object: "list",
+              model: "bge-m3:latest",
+              data: Array.from({ length: count }, (_, index) => ({
+                object: "embedding",
+                index,
+                embedding: vector,
+              })),
+            }),
+          );
+        });
         return;
       }
       res.end(

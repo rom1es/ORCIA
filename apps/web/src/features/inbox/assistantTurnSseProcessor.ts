@@ -185,7 +185,13 @@ export function createTurnSseProcessor(cfg: {
         errorMessage: `${String(data.detail ?? data.message ?? resolveLocalizedClientError("ERR_CLIENT_AI_UNAVAILABLE", resolveLocaleForFlag(cfg.isFr), { detail: flowCopy.turnErrorContext }))}`,
       });
     } else if (eventName === "turn_completed") {
-      const cMap = (data.citation_map as Readonly<Record<string, unknown>> | undefined) ?? latestCitationMap;
+      const completedMap = data.citation_map as Readonly<Record<string, unknown>> | undefined;
+      const hasStructuredCompletedMap =
+        completedMap !== undefined &&
+        (Array.isArray(completedMap.sources) ||
+          Array.isArray(completedMap.glossary_items) ||
+          Array.isArray(completedMap.tool_outputs));
+      const cMap = hasStructuredCompletedMap ? completedMap : (latestCitationMap ?? completedMap);
       finalizeCompletedTurn({
         ...(typeof data.turn_id === "string" ? { turnId: data.turn_id } : {}),
         replyText: String(data.response_text ?? latestReply),

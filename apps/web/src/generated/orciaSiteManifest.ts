@@ -17,10 +17,10 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "techLeadReportsCount": 355,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
-    "verifiedCapabilitiesCount": 69,
+    "verifiedCapabilitiesCount": 70,
     "userJourneysCount": 21,
     "coveredUserJourneysCount": 21,
-    "e2eCoveredCapabilitiesCount": 66
+    "e2eCoveredCapabilitiesCount": 67
   },
   "activeRoutes": [
     "/",
