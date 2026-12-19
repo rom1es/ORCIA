@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 357,
+    "techLeadReportsCount": 358,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -592,6 +592,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-19-story-docs-implementation-artifacts-bmad-epic-e2e-uj-governance-remedi-e2e-coverage-for-source-code-rag-uri-authorization-and-governed-tech-lead-report.md",
       "domain": "General (feature)",
       "summary": "Create 33-source-code-rag-uri-auth-and-codegraph.spec.ts covering cross-workspace URI authorization (403), deterministic local fixture repo doc+AST indexing sync state, governed CodeGraph/RAG Ass…"
+    },
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "7",
+      "reportFile": "2026-12-19-story-7-e2e-depth-hardening-for-single-spec-user-journeys-uj2-and-uj15-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Expand 16-ai-models-reindex-connectors-and-broker.spec.ts (UJ-15) to cover JIRA, CONFLUENCE, and SMTP_MAIL write-only secret persistence alongside GitHub (32), and audit/harden 19-orches…"
     },
     {
       "date": "2026-12-19",

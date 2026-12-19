@@ -206,3 +206,57 @@ export async function registerGitLabConnectorAndAssertBadge(
   );
   return connectorId;
 }
+
+export async function registerEnterpriseConnectorViaUi(
+  page: Page,
+  opts: {
+    kind: "GITLAB" | "JIRA" | "CONFLUENCE" | "SMTP_MAIL";
+    name: string;
+    baseUrl: string;
+    authMode: "OAUTH2_PASSTHROUGH" | "PERSONAL_ACCESS_TOKEN" | "SERVICE_SECRET";
+    adminSecret: string;
+  },
+): Promise<{ id: string; fingerprint: string }> {
+  await page.getByTestId("connector-kind-select").selectOption(opts.kind);
+  if (opts.kind === "SMTP_MAIL") {
+    const authSelect = page.getByTestId("connector-auth-mode-select");
+    await expect(authSelect).toHaveValue("SERVICE_SECRET");
+    await expect(authSelect.locator("option")).toHaveCount(1);
+  }
+  await page.getByTestId("connector-name-input").fill(opts.name);
+  await page.getByTestId("connector-base-url-input").fill(opts.baseUrl);
+  await page.getByTestId("connector-auth-mode-select").selectOption(opts.authMode);
+  await page.getByTestId("connector-admin-secret-input").fill(opts.adminSecret);
+  const [createRes] = await Promise.all([
+    page.waitForResponse(
+      (res) =>
+        res.url().includes("/api/v1/settings/connectors") && res.request().method() === "POST",
+      { timeout: 15000 },
+    ),
+    page.getByTestId("register-connector-submit-btn").click(),
+  ]);
+  expect(createRes.status()).toBe(201);
+  const rawBody = await createRes.text();
+  expect(rawBody).not.toContain(opts.adminSecret);
+  const parsed = JSON.parse(rawBody) as {
+    id: string;
+    connector_kind: string;
+    admin_secret_status: { configured: boolean; fingerprint: string | null };
+  };
+  expect(parsed.id).toBeTruthy();
+  expect(parsed.connector_kind).toBe(opts.kind);
+  expect(parsed.admin_secret_status.configured).toBe(true);
+  expect(parsed.admin_secret_status.fingerprint).toBeTruthy();
+
+  const row = page.getByTestId(`enterprise-connector-row-${parsed.id}`);
+  await expect(row).toBeVisible({ timeout: 15000 });
+  await expect(row).toContainText(opts.name);
+  await expect(row).toContainText(`[${opts.kind}]`);
+  await expect(row).toContainText(opts.baseUrl);
+  await expect(page.getByTestId(`connector-secret-badge-${parsed.id}`)).toBeVisible();
+  await expect(page.getByTestId("settings-connectors-section")).not.toContainText(
+    opts.adminSecret,
+  );
+  await expect(page.getByTestId("connector-admin-secret-input")).toHaveValue("");
+  return { id: parsed.id, fingerprint: parsed.admin_secret_status.fingerprint ?? "" };
+}

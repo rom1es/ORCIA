@@ -16,6 +16,7 @@ import {
 import {
   createOllamaAiModelViaModal,
   deleteAiModelAndAssertRemoved,
+  registerEnterpriseConnectorViaUi,
   registerGitLabConnectorAndAssertBadge,
   startLocalLlmCassetteServer,
 } from "./support/localLlmCassetteServer";
@@ -297,6 +298,102 @@ test.describe("Hub modèles IA, réindexation sémantique, connecteurs et Permis
       await expect(page.getByTestId("assistant-no-chat-model-banner")).toBeVisible({ timeout: 15000 });
     } finally {
       await mockLlm.close();
+    }
+  });
+
+  test("connecteurs JIRA, CONFLUENCE et SMTP_MAIL persistent après F5 avec masquage write-only des secrets", async ({
+    page,
+  }) => {
+    await bootstrapAdminSession(page);
+    await openSettingsTabViaUi(page, "connectors");
+    await expect(page.getByTestId("settings-connectors-section")).toBeVisible({ timeout: 15000 });
+
+    const targets = [
+      {
+        kind: "JIRA" as const,
+        name: "Jira Entreprise E2E",
+        baseUrl: "https://jira.e2e.internal",
+        authMode: "PERSONAL_ACCESS_TOKEN" as const,
+        adminSecret: "e2e-jira-admin-secret-placeholder", // pragma: allowlist secret
+      },
+      {
+        kind: "CONFLUENCE" as const,
+        name: "Confluence Entreprise E2E",
+        baseUrl: "https://confluence.e2e.internal",
+        authMode: "OAUTH2_PASSTHROUGH" as const,
+        adminSecret: "e2e-confluence-admin-secret-placeholder", // pragma: allowlist secret
+      },
+      {
+        kind: "SMTP_MAIL" as const,
+        name: "SMTP Relais E2E",
+        baseUrl: "smtp://smtp.e2e.internal:587",
+        authMode: "SERVICE_SECRET" as const,
+        adminSecret: "e2e-smtp-admin-secret-placeholder", // pragma: allowlist secret
+      },
+    ];
+
+    const registered: Array<(typeof targets)[number] & { id: string; fingerprint: string }> = [];
+    for (const entry of targets) {
+      const created = await registerEnterpriseConnectorViaUi(page, entry);
+      registered.push({ ...entry, ...created });
+    }
+
+    await reloadColdFromPg(page);
+    await openSettingsTabViaUi(page, "connectors");
+    await expect(page.getByTestId("settings-connectors-section")).toBeVisible({ timeout: 15000 });
+
+    for (const item of registered) {
+      const row = page.getByTestId(`enterprise-connector-row-${item.id}`);
+      await expect(row).toBeVisible({ timeout: 15000 });
+      await expect(row).toContainText(item.name);
+      await expect(row).toContainText(`[${item.kind}]`);
+      await expect(row).toContainText(item.baseUrl);
+      await expect(page.getByTestId(`connector-secret-badge-${item.id}`)).toBeVisible();
+      await expect(page.getByTestId("settings-connectors-section")).not.toContainText(
+        item.adminSecret,
+      );
+    }
+
+    const adminToken = await getBearerTokenFromSession(page);
+    const listRes = await apiGet<unknown>(page, "/api/v1/settings/connectors", {
+      token: adminToken,
+    });
+    expect(listRes.status()).toBe(200);
+    const listBodyText = await listRes.text();
+    for (const item of registered) {
+      expect(listBodyText).not.toContain(item.adminSecret);
+    }
+    const listJson = JSON.parse(listBodyText) as {
+      items: Array<{
+        id: string;
+        connector_kind: string;
+        admin_secret_status: { configured: boolean; fingerprint: string | null };
+      }>;
+    };
+    for (const item of registered) {
+      const found = listJson.items.find((c) => c.id === item.id);
+      expect(found?.connector_kind).toBe(item.kind);
+      expect(found?.admin_secret_status.configured).toBe(true);
+      expect(found?.admin_secret_status.fingerprint).toBe(item.fingerprint);
+
+      const rows = queryDbRows<{
+        id: string;
+        name: string;
+        base_url: string;
+        auth_mode: string;
+        admin_secret_fingerprint: string | null;
+        encrypted_admin_secret: string | null;
+      }>(
+        "SELECT id::text AS id, connector_kind, name, base_url, auth_mode, enabled, admin_secret_fingerprint, encrypted_admin_secret FROM enterprise_connectors WHERE id = CAST(:id AS uuid) AND connector_kind = :kind AND enabled = TRUE",
+        { id: item.id, kind: item.kind },
+      );
+      expect(rows).toHaveLength(1);
+      expect(rows[0]?.name).toBe(item.name);
+      expect(rows[0]?.base_url).toBe(item.baseUrl);
+      expect(rows[0]?.auth_mode).toBe(item.authMode);
+      expect(rows[0]?.admin_secret_fingerprint).toBe(item.fingerprint);
+      expect(Boolean(rows[0]?.encrypted_admin_secret)).toBe(true);
+      expect(rows[0]?.encrypted_admin_secret ?? "").not.toContain(item.adminSecret);
     }
   });
 });
