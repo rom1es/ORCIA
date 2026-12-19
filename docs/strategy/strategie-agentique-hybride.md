@@ -34,7 +34,7 @@
     * 4.1 Phase 0: Preflight, AST Scout, and Intent Locking
     * 4.2 Planning, Checkpoint 1, and Implementation Delegation
     * 4.3 Post-Worker Gates, Sequential Repair, and Review
-    * 4.4 `on_complete` Closure Sequence (`close-story` 1–8 + Local Step 9)
+    * 4.4 `on_complete` Closure Sequence (11-step `close-story` pipeline + Local Step 9)
   * 5. Review Cadence (T-D3), Filtered Staging, and AD-17 Quality Requirements
     * 5.1 T-D3 Review Cadence and Lens Matrix
     * 5.2 Workspace-Local Filtered Staging (`stage-diff`)
@@ -178,7 +178,7 @@ flowchart TD
         O_GOV["[ORCIA | DET]<br/>lint_agent_governance.py"]:::orciaDET
         O_DIFF["[ORCIA | DET]<br/>agent_check.py stage-diff<br/>(stage_diff.py -> .agent_check/tmp/)"]:::orciaDET
         O_ARCH["[ORCIA | LLM]<br/>arch-orcia Lens (pro)"]:::orciaLLM
-        O_CLOSE["[ORCIA | DET]<br/>agent_check.py close-story<br/>(close_story.py — steps 1..8 fail-closed)"]:::orciaDET
+        O_CLOSE["[ORCIA | DET]<br/>agent_check.py close-story<br/>(close_story.py — 11-step fail-fast)"]:::orciaDET
         O_FULL["[ORCIA | DET]<br/>agent_check.py full & budget<br/>(coverage_gate · tier1_risk · budgets)"]:::orciaDET
         O_TOK["[ORCIA | DET]<br/>agent_token_report.py<br/>(multi---conv · xhigh · inversions)"]:::orciaDET
         O_TLR["[ORCIA | DET]<br/>generate_story_tlr.py<br/>check_implementation_docs.py<br/>pnpm site:sync / site:check"]:::orciaDET
@@ -267,7 +267,7 @@ Flow conventions in the diagram below:
 [BMAD | LLM] Parent Orchestrator (.agents/skills/bmad-build or bmad-build-auto)
      │
      ├──▶ ([BMAD↔ORCIA | DET] eng_guardrails_cli.py preflight)
-     │         └──▶ [ORCIA | DET] scripts/preflight_story_scope.py (max_story_files = 15 + plan > 1,600 tok warning, target <= 1,300)
+     │         └──▶ [ORCIA | DET] scripts/preflight_story_scope.py (max_story_files = 15, fail-closed > 1,600 tok excl. triage log, plan_conv_id + AD-17 schema)
      │
      ├──▶ ([BMAD↔ORCIA | DET] eng_guardrails_cli.py scout)
      │         └──▶ [ORCIA | DET] scripts/scout_pack.py (AST + TIER1_DOMAIN_SPECS)
@@ -312,37 +312,41 @@ Flow conventions in the diagram below:
 ================================================================================
 [BMAD | LLM] Parent Orchestrator
      ├──▶ [ORCIA | DET] scripts/agent_check.py stage-diff --base <baseline_rev>
-     │         └──▶ [ORCIA | DET] agent_check_lib/stage_diff.py ╌╌▶ .agent_check/tmp/diff-<sha>.diff
+     │         └──▶ [ORCIA | DET] agent_check_lib/stage_diff.py ╌╌▶ .agent_check/tmp/diff-<short_sha>.diff + diff-<short_sha>-signatures.md
      │
      ├──▶ parallel dispatch (read staged diff path, never raw diff in prompt):
      │         ├── [BMAD | LLM] quick (flash, <= 15)                   [always active in quick mode]
      │         ├── [BMAD | LLM] edge-case-hunter (flash, <= 20)        [thorough / T-D3 mode]
      │         ├── [BMAD | LLM] verification-gap (flash, <= 20)        [thorough / T-D3 mode]
      │         ├── [BMAD | LLM] intent-alignment (flash, <= 15)        [bmad-code-review only]
-     │         └── [ORCIA | LLM] arch-orcia (pro, <= 20)               [thorough / T-D3 mode — sole pro lens]
+     │         └── [ORCIA | LLM] arch-orcia (pro, <= 12 turns, <= 15 read_file calls) [thorough / T-D3 mode — sole pro lens]
      │
      └──▶ ↺ Parent triage in ## Review Triage Log (HALT if review_loop_iteration > 2, Q-02)
 
 ================================================================================
-5. on_complete CLOSURE (fail-closed close-story 1–8 + local Step 9) & VALIDATION
+5. on_complete CLOSURE (11-step fail-fast close-story + local Step 9) & VALIDATION
 ================================================================================
 [BMAD | LLM] Parent Orchestrator (if status in {built, done} and baseline_revision valid — short-circuited on HALT)
-     ├── 1. [ORCIA | DET] agent_check.py close-story (close_story.py — isolated turn, fail-closed on status/baseline)
-     │         ├── 1.1 [ORCIA | DET] agent_check.py full ──▶ coverage_gate.py + tier1_risk.py ╌╌▶ .agent_check/coverage.xml
-     │         ├── 1.2 [ORCIA | DET] agent_check.py gate --profile pre-merge
+     ├── 1. [ORCIA | DET] agent_check.py close-story (close_story.py — isolated turn, fail-closed on status/baseline, 11 steps)
+     │         ├── 1.1 [ORCIA | DET] ruff-check (.venv/bin/ruff check .)
+     │         ├── 1.2 [ORCIA | DET] ruff-format (.venv/bin/ruff format --check .)
+     │         ├── 1.3 [ORCIA | DET] pre-merge-fast (gate --profile pre-merge --skip-docs-site --skip-coverage)
+     │         ├── 1.4 [ORCIA | DET] budget (agent_check.py budget --no-cov, <= 1.0 s/test)
+     │         ├── 1.5 [ORCIA | DET] full (agent_check.py full --skip-docs-site -> coverage_gate.py + tier1_risk.py)
+     │         ├── 1.6 [ORCIA | DET] pre-merge (gate --profile pre-merge --reuse-fast-verdict -> .agent_check/gate_verdict.json)
      │         │         ├──▶ [ORCIA | DET] scripts/lint_tests.py & scripts/lint_spine.py (reads ARCHITECTURE-SPINE.md)
      │         │         ├──▶ [ORCIA | DET] scripts/check_agent_rules.py (reads AGENTS.md, CLAUDE.md, GEMINI.md, .agents/rules/*)
      │         │         ├──▶ [ORCIA | DET] scripts/lint_agent_governance.py (reads guardrails_config.py)
      │         │         │         └──▶ [cross-dependency] calls back [BMAD | DET] resolve_config.py --check
      │         │         │                                            & resolve_customization.py --check
-     │         │         ├──▶ [ORCIA | DET] export_openapi.py --check & generate_vitest_openapi_mocks.py --check
-     │         │         └──▶ [ORCIA | DET] coverage_gate.py (diff-cover >= 80% + Tier-1) ╌╌▶ .agent_check/gate_verdict.json
-     │         ├── 1.3 [ORCIA | DET] agent_check.py budget ──▶ budgets.py (--no-cov, <= 1.0 s/test)
-     │         ├── 1.4 [ORCIA | DET] scripts/agent_token_report.py (multi---conv Plan+Exec, *-xhigh -> deep, step_index_inversions)
+     │         │         └──▶ [ORCIA | DET] export_openapi.py --check & generate_vitest_openapi_mocks.py --check
+     │         ├── 1.7 [ORCIA | DET] token-report (agent_token_report.py --plan / --conv / --project-id, 25k cliff)
      │         │         ├──╌╌▶ [cross-dependency] reads [BMAD | CFG] .agents/skills/bmad/assets/model-catalog.toml
      │         │         └──╌╌▶ writes .agent_check/token_report.json
-     │         ├── 1.5 [ORCIA | DET] scripts/generate_story_tlr.py (deduplicated derive_tlr_filename)
-     │         │         └──╌╌▶ reads <plan>, gate_verdict.json, token_report.json ╌╌▶ generates TLR + README.md (0 tokens)
+     │         ├── 1.8 [ORCIA | DET] generate-tlr (generate_story_tlr.py --sync-index -> TLR + README.md)
+     │         ├── 1.9 [ORCIA | DET] site:sync (pnpm site:sync)
+     │         ├── 1.10 [ORCIA | DET] check_docs (auto-syncs tech-lead-reports/README.md + check_implementation_docs.py)
+     │         └── 1.11 [ORCIA | DET] site:check (pnpm site:check)
      │         ├── 1.6 [ORCIA | DET] pnpm site:sync
      │         ├── 1.7 [ORCIA | DET] scripts/check_implementation_docs.py (validates TLR, README.md + pre-merge & ### 3.4 if >= 2026-12-11)
      │         └── 1.8 [ORCIA | DET] pnpm site:check
@@ -407,7 +411,7 @@ Five rules injected via `_bmad/custom/rules.toml`, `bmad-build.toml`, `bmad-buil
 | **Tiered reviewer routing** | All review subagents must run at the same model level as the current session. | Strict compliance with `Model="flash"` and `Model="pro"` assignments: only the `arch-orcia` lens uses `pro`; `quick`, `edge-case-hunter`, `verification-gap`, and `intent-alignment` run on `flash`. |
 | **Workspace-local diff staging** | Writing diffs and claims to the system `/tmp/` directory outside the repository. | Mandatory staging under `{project-root}/.agent_check/tmp/` via `scripts/agent_check.py stage-diff --base <baseline_revision>` to guarantee reliable reads by sandboxed `research` subagents. |
 | **Review loop cap (Q-02)** | Stop after 5 iterations of a `bad_plan` loop. | Immediate stop (`HALT` + escalation) once `review_loop_iteration > 2` on the same root cause; iterations 3 to 5 are forbidden. |
-| **Tooling & code-intel hygiene (R-CORE-01, R-CORE-12, Q-07)** | Unrestricted shell calls and generic search. | `.venv/bin/*` mandatory for Python; `rg` and `&&` chaining forbidden; GitNexus MCP forbidden in favor of local 0-token scripts (`scout_pack.py`, `agent_check.py impact`, `agent_search.py`). |
+| **Tooling & code-intel hygiene (R-CORE-01, R-CORE-12, Q-07)** | Unrestricted shell calls and generic search. | `.venv/bin/*` mandatory for Python; `rg` and `&&` chaining forbidden; **GitNexus MCP tool calls inside the LLM loop are forbidden** in favor of local 0-token scripts (`scout_pack.py`, `agent_check.py impact`, `agent_search.py`). Optional **deterministic local GitNexus API** (`scripts/agent_check_lib/gitnexus_client.py`) runs fail-open at 0 tokens inside `phase0`, `scout_pack.py`, and `stage-diff` for 1-hop caller/callee signatures. |
 | **Isolated Gate Turns** | Opportunistically running checks in parallel with edits or subagents. | Every deterministic gate or closure command (`agent_check.py gate --profile <post-worker|post-fixer|pre-merge>`, `static`, `close-story`) runs in its own isolated turn, never in parallel with `invoke_subagent`, `send_message`, or file edits. |
 
 > **Key Takeaway (Part I §2):** Specify only to the blast radius of the current altitude, keep every override under `_bmad/custom/`, and never modify upstream `.agents/skills/bmad*` files.
@@ -428,7 +432,7 @@ Five rules injected via `_bmad/custom/rules.toml`, `bmad-build.toml`, `bmad-buil
 | Role / Agent | Invocation Type & Tier | Strict Caps | Scope and Prohibitions |
 | :---- | :---- | :---- | :---- |
 | **Parent Orchestrator** | Coordinator | `<= 45` turns (mandatory rotation beyond) | Planning, dispatch, triage, and closure. No direct edits under `apps/`, `packages/`, or `tests/`, and no debug loops (`R-ROUTE-01`, `R-ROUTE-06`). |
-| **Native Plan-Execute (2-Session)** | Planning `< 60k` / Exec-A + Exec-B | Exec-A stops at `post-worker`; worker cap `<= 220k` / `65` turns | Single-lot stories (`<= 12` files) plan `< 60k` with single batched `exit_plan_mode`, stop Exec-A after `gate --profile post-worker`, and run `stage-diff` / review / `close-story` in Exec-B. |
+| **Native Plan-Execute (2-Session)** | Planning `< 60k` / Exec-A + Exec-B | Exec-A stops at `post-worker`; rotate if `> 220k` tokens or `> 65` turns | Unless delegating to `bmad-dev-worker`, plan `< 60k` with single batched `exit_plan_mode`, stop Exec-A after `gate --profile post-worker`, and run `stage-diff` + `T-D3` review + Triage + `close-story` in a fresh Exec-B session. |
 | **`bmad-dev-worker`** | `TypeName="self"`, `Model="flash"` | `<= 50` turns (`<= 220k` tokens / `<= 65` turns hard cap), `<= 12` files/batch | Implements only the assigned batch and the scoped `### AD-17 Test Delta` (`R-ROUTE-02`). Must never invoke `bmad-build*` or `bmad-agent-dev`. |
 | **`bmad-architect-worker`** | `TypeName="research"`, `Model="pro"` | `<= 20` turns | **Docs-only** mode (`docs/` and `_bmad/` only). Zero code/test edits and zero `run_command` (`R-ARCH-01`). |
 | **`bmad-scout`** | `TypeName="research"`, `Model="flash"` | `<= 10` turns | Read-only; invoked only after `.venv/bin/python scripts/agent_check.py phase0 --story <story_path>` (`scout_pack.py`) if call-graph or prototype ambiguity remains. |
@@ -448,8 +452,8 @@ Switching models between the planning phase and the execution phase resets the K
 
 * **Pre-stop write hygiene at Checkpoint 1**: finalize `.agent_check/story_intent.md`, `.agent_check/tmp/scout_pack-<story_id>.md`, and `{plan_file}` **before** stopping at Checkpoint 1, and never rewrite frozen or read-only prompt artifacts mid-wave so the KV-cache prefix stays intact.
 * **Rotation at Checkpoint 1 (`Approve and stop`)**: for any story with `route="full"` or multi-batch (`W_plan > 3k` tokens, `N_threshold = 1`), the orchestrator explicitly recommends **"Approve and stop"** (not "Approve and continue") so implementation resumes in a fresh conversation without carrying planning history.
-* **Hot-cache preservation, 2-session execution split, and wave partitioning**: Keep planning `< 60k` context. In Native Plan-Execute, Exec-A implements and stops cleanly after `gate --profile post-worker` passes, and Exec-B runs `stage-diff`, review lenses, and `close-story` in a fresh session (or cap `bmad-dev-worker` at `220k` tokens / `65` turns). Do not rotate mid-execution for a story `<= 25` turns to maximize `cache_hit_rate` (hard coordinator cap `<= 45` turns). If a story exceeds `> 3` batches or `> 25` files, split it into sequential waves (`<= 6` files/batch) and stop cleanly at each wave boundary after `gate --profile post-worker` passes to resume in a fresh session.
-* **Post-Close Git Isolation (`Q-08b`)**: Never run post-close `git commit`, `git merge`, or worktree cleanup in any thread `> 200k` tokens or idle `> 5 min`; always open a fresh `<= 0.35M WtU` Git thread.
+* **Hot-cache preservation, 2-session execution split, and wave partitioning**: Keep planning `< 60k` context. In Native Plan-Execute (unless delegating to `bmad-dev-worker`), Exec-A implements and stops cleanly after `gate --profile post-worker` passes, and Exec-B runs `stage-diff`, `T-D3` review lenses, Triage, and `close-story` in a fresh session; enforce a hard rotation ceiling whenever cumulative context exceeds `220k` tokens or `65` turns. Do not rotate mid-execution for a story `<= 25` turns to maximize `cache_hit_rate` (hard coordinator cap `<= 45` turns). If a story exceeds `> 3` batches or `> 25` files, split it into sequential waves (`<= 6` files/batch) and stop cleanly at each wave boundary after `gate --profile post-worker` passes to resume in a fresh session.
+* **Post-Close Git Isolation (`Q-08b`)**: Never send post-close `git commit`, `git merge`, ticket housekeeping, or worktree cleanup into a finished Exec thread `> 200k` tokens or idle `> 5 min`; always open a fresh single-model session (no Plan->Execute handoff, `<= 0.35M WtU`) with concise operational responses (`<= 8` lines).
 * **Story and wave boundaries**: open a fresh conversation between each story, between multi-batch waves, and after idle periods; continuity flows exclusively through disk (`.agent_check/story_intent.md`, `.agent_check/tmp/scout_pack-<story_id>.md`, `<leaf-stem>-plan.md`, TLR).
 
 > **Before vs. After (`Q-08` Session Rotation):**
@@ -463,10 +467,10 @@ Switching models between the planning phase and the execution phase resets the K
 > ### Section Brief
 >
 > - **The Problem:** Ad-hoc agent builds drift toward oversized `3k–4k`-token plans, inconsistent worker handoffs, and multi-turn manual closure sequences (`on_complete` 1–8) where steps or telemetry get skipped.
-> - **Chosen Response:** A unified 4-phase lifecycle for both interactive (`bmad-build`) and autonomous (`bmad-build-auto`) builds: 0-token preflight/AST scout, compact `<= 1,300`-token planning with Checkpoint 1 rotation, isolated `flash` implementation + zero-trust gates/review, and a single fail-closed CLI command (`agent_check.py close-story`) executing steps 1–8 sequentially.
+> - **Chosen Response:** A unified 4-phase lifecycle for both interactive (`bmad-build`) and autonomous (`bmad-build-auto`) builds: 0-token preflight/AST scout, compact `<= 1,300`-token planning with Checkpoint 1 rotation, isolated `flash` implementation + zero-trust gates/review, and a single fail-closed CLI command (`agent_check.py close-story`) executing the 11-step closure pipeline sequentially.
 > - **Key Benefits:**
->   - **Small, crisp plans:** Linking `.agent_check/tmp/scout_pack-<story_id>.md` by path keeps plans within `<= 1,300` tokens (`preflight` warns above `1,600`).
->   - **Zero skipped closure checks:** `close-story` runs `full`, `pre-merge`, `budget`, telemetry, TLR, and `site:sync`/`site:check` atomically and aborts without side effects if preconditions fail.
+>   - **Small, crisp plans:** Linking `.agent_check/tmp/scout_pack-<story_id>.md` by path keeps plans within `<= 1,300` tokens (`preflight` fails closed above `1,600` excluding `## Review Triage Log`, unless `--allow-oversize --reason`).
+>   - **Zero skipped closure checks:** `close-story` runs `ruff-check`, `ruff-format`, `pre-merge-fast`, `budget`, `full`, `pre-merge`, telemetry, TLR, and `site:sync`/`check_docs`/`site:check` atomically and aborts without side effects if preconditions fail.
 >   - **Clear human ownership:** `built` → `done` transitions remain strictly human via `tickets.py`.
 
 The flow unifies interactive execution (`bmad-build`) and unattended execution (`bmad-build-auto`), both configured with `route = "full"` and `review = "quick"` by default.
@@ -476,17 +480,17 @@ The flow unifies interactive execution (`bmad-build`) and unattended execution (
 > 2. **Plan & Rotate (§4.2):** Write a `<= 1,300`-token plan, pause at Checkpoint 1 (`Approve and stop`), then dispatch `bmad-dev-worker` (`flash`) from disk contracts.
 > 3. **Gate & Repair (§4.3):** Run `gate --profile post-worker` (0 tokens); if it fails, dispatch stateless `bmad-fixer-worker` under `fixer-guard` caps.
 > 4. **Review & Triage (§4.3):** Stage the filtered diff in `.agent_check/tmp/`, run T-D3 lenses in parallel, and log triage decisions.
-> 5. **Close Fail-Closed (§4.4):** Execute `agent_check.py close-story` (steps 1–8) + selective local Step 9 commit, leaving final `done` sign-off to the human operator.
+> 5. **Close Fail-Closed (§4.4):** Execute the 11-step `agent_check.py close-story` pipeline + selective local Step 9 commit, leaving final `done` sign-off to the human operator.
 
 ### **4.1 Phase 0: Preflight, AST Scout, and Intent Locking**
 
-> 1. **Turn-1 consolidated Phase 0 (`phase0`, 0 tokens)**: `.venv/bin/python scripts/agent_check.py phase0 --story <story_path>` executes `preflight_story_scope.py` (fail-closed scope cap `max_story_files = 15` unless `--allow-oversize --reason "..."`, plus `WARN [preflight]:` above `1,600` tokens / target `<= 1,300` tokens), `scout_pack.py --story <story_path>` -> `.agent_check/tmp/scout_pack-<story_id>.md` (`TIER1_DOMAIN_SPECS` flags), and ticket lookup synchronously (parallel async `run_command` calls in Phase 0 are forbidden).
+> 1. **Turn-1 consolidated Phase 0 (`phase0`, 0 tokens)**: `.venv/bin/python scripts/agent_check.py phase0 --story <story_path>` executes `preflight_story_scope.py` (fail-closed scope cap `max_story_files = 15` and fail-closed `est_tokens > 1,600` excluding `## Review Triage Log`, target `<= 1,300` tokens, overridable only with `--allow-oversize --reason "..."`; for `*-plan.md`, also fails closed on missing/placeholder `plan_conv_id` frontmatter or invalid `### AD-17 Test Delta` schema), `scout_pack.py --story <story_path>` -> `.agent_check/tmp/scout_pack-<story_id>.md` (`TIER1_DOMAIN_SPECS` flags), and ticket lookup synchronously (parallel async `run_command` calls in Phase 0 are forbidden).
 > 2. **Residual AST scout**: A `bmad-scout` subagent (`flash`, `<= 10` turns) is launched only if residual call-graph ambiguity remains after `phase0`.
 > 3. **Intent locking & plan hygiene**: the orchestrator writes `.agent_check/story_intent.md` (`< 500` tokens, strictly read-only for workers), keeps `<leaf-stem>-plan.md` compact (`<= 1,300` tokens) by linking `.agent_check/tmp/scout_pack-<story_id>.md` by path rather than pasting the symbol inventory inline, annotates `baseline_revision:` in frontmatter with `# pragma: allowlist secret` (`detect-secrets` anti-bounce), and verifies the presence of `### AD-17 Test Delta` inside the `## Verification` section.
 
 ### **4.2 Planning, Checkpoint 1, and Implementation Delegation**
 
-> 1. **Lean Planning (`step-02-plan.md`)**: caps planning `< 60k` context and produces the target plan (`900–1300` tokens, oversized warning above `1600`) containing the frozen block (`<frozen-after-approval>` or `<intent-contract>`), the Code Map, the I/O & edge-case matrix, EARS tasks and acceptance criteria, and the `context:` list of upstream contracts (`DESIGN.md`, `EXPERIENCE.md`, `contract.yaml`), handed off via a single batched `exit_plan_mode` write.
+> 1. **Lean Planning (`step-02-plan.md`)**: caps planning `< 60k` context and produces the target plan (`900–1300` tokens, fail-closed above `1,600` excluding `## Review Triage Log` unless `--allow-oversize --reason`) containing the frozen block (`<frozen-after-approval>` or `<intent-contract>`), the Code Map, the I/O & edge-case matrix, EARS tasks and acceptance criteria, and the `context:` list of upstream contracts (`DESIGN.md`, `EXPERIENCE.md`, `contract.yaml`), handed off via a single batched `exit_plan_mode` write.
 > 2. **Checkpoint 1**: in interactive mode (`bmad-build`), human validation followed by `Approve and stop` rotation (Q-08). In autonomous mode (`bmad-build-auto`), direct pass-through if the *Ready-for-Development Gate* succeeds (or stop with `Halt after planning.` if a `plan_checkpoint` is set on the input).
 > 3. **Implementation (`step-03-implement.md` / Exec-A)**: records the Git `baseline_revision`, then runs Native Plan-Execute (single-lot) or dispatches `bmad-dev-worker` (`TypeName="self"`, `Model="flash"`, zero context, `<= 220k` tokens / `<= 65` turns cap). Execution uses `.venv/bin/python scripts/agent_check.py fmt-fix <files>` and `.venv/bin/python scripts/agent_check.py impact --files ...`, banning post-`exit_plan_mode` short-command backgrounding, serial raw `pytest` loops, `&&` chains, and confirmatory re-reads (`FIN-03`).
 
@@ -508,12 +512,12 @@ The orchestrator runs two sequential steps in isolated turns (never chained with
 >    * 1.4 `budget` — `agent_check.py budget` (raw `--no-cov` wall-clock budgets and the `<= 1.0 s` per-unit-test cap).
 >    * 1.5 `full` — `agent_check.py full --base-rev <baseline_rev> --skip-docs-site` (runs `tests/unit`, `tests/evals`, `tests/security`, `tests/contract`, impacted PG18 tests under parallel coverage, `.agent_check/coverage.xml`, `diff-cover >= 80%` + Tier-1, and full Vitest).
 >    * 1.6 `pre-merge` — `agent_check.py gate --profile pre-merge --base-rev <baseline_rev> --skip-docs-site --reuse-fast-verdict` (reuses `pre-merge-fast` checks when `compute_code_digest` matches, enforces `coverage-gate` and `diff-cover`, and writes `.agent_check/gate_verdict.json`).
->    * 1.7 `token-report` — `scripts/agent_token_report.py` (aggregates `--conv` UUIDs / `--project-id`, reports `cliff_excess_wtu`, and writes `.agent_check/token_report.json` without shell `>` redirection).
+>    * 1.7 `token-report` — `scripts/agent_token_report.py` (aggregates `--plan` `plan_conv_id` / `--conv` UUIDs / `--project-id`, reports `cliff_excess_wtu` at `25k` fresh-token cliff threshold, falls back to `~/.gemini/antigravity/brain` when `ORCIA_TRANSCRIPTS_DIR` is unset with explicit `--conv` or `--project-id`, and writes `.agent_check/token_report.json` without shell `>` redirection).
 >    * 1.8 `generate-tlr` — `scripts/generate_story_tlr.py --sync-index` (0-token *Tech Lead Report* via `derive_tlr_filename` + index update).
 >    * 1.9 `site:sync` — `pnpm site:sync` (synchronizes the web manifest, catalog, and capabilities index).
->    * 1.10 `check_docs` — `scripts/check_implementation_docs.py` (verifies TLR structural compliance, `profile=pre-merge` verdict, and `### 3.4` telemetry table for non-exempt reports `>= 2026-12-11`).
+>    * 1.10 `check_docs` — `close_story.py` auto-syncs `docs/implementation-artifacts/tech-lead-reports/README.md` via `generate_tlr_index.run()` then invokes `scripts/check_implementation_docs.py` (verifies TLR structural compliance, `profile=pre-merge` verdict, and `### 3.4` telemetry table for non-exempt reports `>= 2026-12-11`).
 >    * 1.11 `site:check` — `pnpm site:check` (checks integrity of the catalog and generated manifests).
-> 2. **Step 9 — Selective Closure Commit & `Q-08b` Git Isolation** — Per `Q-08b`, if the active thread exceeds `> 200k` tokens or was idle `> 5 min`, defer post-close `git commit` / `git merge` to a fresh `<= 0.35M WtU` Git thread. Otherwise, if the story was committed in Step 5 / `step-oneshot`, stage only the closure artifacts (`<tlr>`, `docs/implementation-artifacts/tech-lead-reports/README.md`, `apps/web/src/generated/orciaSiteManifest.ts`, `docs/site-catalog/index.html`, `docs/product/capabilities-index.md`), check `git diff --cached --quiet` (create a local `docs(tlr): ...` commit if non-empty, **without ever running `git push`**), then verify that `git status --porcelain` is empty. If the user deferred the story commit, keep the generated artifacts on disk without a closure commit.
+> 2. **Step 9 — Selective Closure Commit & `Q-08b` Git Isolation** — Per `Q-08b`, if the active thread exceeds `> 200k` tokens or was idle `> 5 min`, defer post-close `git commit`, `git merge`, and ticket housekeeping to a fresh single-model session (no Plan->Execute handoff, `<= 0.35M WtU`) with concise operational responses (`<= 8` lines). Otherwise, if the story was committed in Step 5 / `step-oneshot`, stage only the closure artifacts (`<tlr>`, `docs/implementation-artifacts/tech-lead-reports/README.md`, `apps/web/src/generated/orciaSiteManifest.ts`, `docs/site-catalog/index.html`, `docs/product/capabilities-index.md`), check `git diff --cached --quiet` (create a local `docs(tlr): ...` commit if non-empty, **without ever running `git push`**), then verify that `git status --porcelain` is empty. If the user deferred the story commit, keep the generated artifacts on disk without a closure commit.
 
 The final transition to `done` remains exclusively human via `tickets.py mark <container-dir> <ref> done`.
 
@@ -532,8 +536,8 @@ The final transition to `done` remains exclusively human via `tickets.py mark <c
 
 ### **5.1 T-D3 Review Cadence and Lens Matrix**
 
-* **Default mode (`quick`, `deep <= 7%`)**: standard stories run only the `quick` lens (`flash`, `<= 15` turns) during build, keeping `deep` share `<= 7%`, complemented by an end-of-epic `thorough` audit across the full batch (`1..N-1` + final diff).
-* **T-D3 escalation rule (`quick` → `thorough`)**: narrowed strictly to Tier-1 (`TIER1_DOMAIN_SPECS`), contract/schema/security/spine boundaries, `risk == "high"`, semantics-changing `Consolidate/Delete`, or epic closure audits.
+* **Default mode (`quick`, `deep <= 7%`)**: standard stories run `flash`-only reviews (`edge-case-hunter` + `verification-gap` or `quick`, `<= 15` turns) during build, keeping `deep` share `<= 7%`, complemented by an end-of-epic `thorough` audit across the full batch (`1..N-1` + final diff).
+* **T-D3 escalation rule (`quick` → `thorough`)**: restricted strictly to (a) Tier-1 / auth / ACL / crypto (`TIER1_DOMAIN_SPECS`), (b) cross-package contract / DB schema / security / spine boundaries, or (c) final end-of-epic cumulative audit.
 * **Disabling redundant or inflationary lenses**: `blind-hunter` (in `bmad-build*` and `bmad-code-review`) and `adversarial` (in `bmad-review`) are explicitly disabled (`instruction = ""`); `intent-alignment` is disabled in `bmad-build*` and kept on `flash` in `bmad-code-review`.
 
 | Lens | Skill(s) | Model | Cap | Specific Focus |
@@ -599,7 +603,7 @@ This state machine formalizes all deterministic transitions driven by the **Pare
 * **`review_loop_iteration`** (initialized to `0`): counter of `bad_plan` / `intent_gap` loops from review; strict **Q-02** cap at `<= 2` (any excess `> 2` triggers an immediate HALT + escalation; upstream BMAD iterations 3 to 5 are forbidden).
 * **`gate_verdict.json`** and **`last_failure.json`** (`.agent_check/state/last_failure.json`): machine verdict independent of worker claims (explicitly flagging `worker_claim_contradicted`) and state feeding the `bounce.py` bounce rule (`ONLY_FAILED_CHECK` vs. `STAGE1_STAGE2_AND_FAILED`).
 * **`story_intent.md`** (`.agent_check/story_intent.md`, `< 500` tokens): frozen intent contract, **read-only** for `bmad-dev-worker` and `bmad-fixer-worker`.
-* **Completion Guard & Baseline Revision Guard**: `close-story` (steps 1–8) and Step 9 run only if the terminal status reaches `built` (or `done`), the plan file exists on disk, and `baseline_revision` is non-empty and different from `NO_VCS`; any HALT (`blocked` / `dropped`) or invalid precondition short-circuits closure entirely.
+* **Completion Guard & Baseline Revision Guard**: `close-story` (11-step pipeline) and Step 9 run only if the terminal status reaches `built` (or `done`), the plan file exists on disk, and `baseline_revision` is non-empty and different from `NO_VCS`; any HALT (`blocked` / `dropped`) or invalid precondition short-circuits closure entirely.
 
 #### **Visual State Machine (Primary View)**
 
@@ -641,7 +645,7 @@ stateDiagram-v2
 
     HALT_OPERATOR --> [*] : status blocked|dropped (on_complete short-circuited + 3-pt diagnostic)
 
-    ON_COMPLETE --> BUILT : close-story (1..8 fail-closed) + Step 9 local commit (no git push)
+    ON_COMPLETE --> BUILT : close-story (11-step fail-fast) + Step 9 local commit (no git push)
     BUILT --> DONE : Human -> tickets.py mark done
     DONE --> [*]
 ```
@@ -657,14 +661,14 @@ stateDiagram-v2
 | `EVAL_FIX_BUDGET` | `fixer-guard --check == exit 2` (`HALT_OPERATOR_REQUIRED`) | `ESCALATION_R_ROUTE_03` | Immediate stop of automatic attempts (`consecutive_failures > 2` or `fixer_calls >= 3`). |
 | `GATE_POST_FIXER` | `passed == true` | `IN_REVIEW` | `fixer-guard --record-outcome --success` (`consecutive_failures = 0`; cumulative `fixer_calls` preserved). |
 | `GATE_POST_FIXER` | `passed == false` | `EVAL_FIX_BUDGET` | `fixer-guard --record-outcome --failure` (increment or reset to 1 on new cause); apply `bounce.py`. |
-| `TRIAGE_PARENT` | No blocking finding (`OK` / `defer` / `false`) | `ON_COMPLETE` | Transition to `built` status; run `close-story` (1–8) then local Step 9. |
+| `TRIAGE_PARENT` | No blocking finding (`OK` / `defer` / `false`) | `ON_COMPLETE` | Transition to `built` status; run 11-step `close-story` then local Step 9. |
 | `TRIAGE_PARENT` | Targeted `patch` finding | `EVAL_FIX_BUDGET` | Bounded fix within remaining `fixer_calls` budget, then `post-fixer` re-verification. |
 | `TRIAGE_PARENT` | `bad_plan` or `intent_gap` finding | `EVAL_Q02` | `review_loop_iteration += 1` (logged in `## Review Triage Log`). |
 | `EVAL_Q02` | `review_loop_iteration <= 2` | `DEV_WORKER_RUN` / `EVAL_FIX_BUDGET` | Targeted resumption after plan or implementation adjustment. |
 | `EVAL_Q02` | `review_loop_iteration > 2` (Q-02) | `ESCALATION_R_ROUTE_03` | Strict ORCIA cap (upstream BMAD iterations 3 to 5 are forbidden). |
 | `ESCALATION_R_ROUTE_03` | Design, contract, or specification ambiguity | `ARCHITECT_DIAGNOSTIC` | Route to `bmad-architect-worker` (`research`, `pro`, `<= 20` turns, docs-only under `docs/` and `_bmad/`). |
 | `ESCALATION_R_ROUTE_03` | Code, runtime, or environment block | `HALT_OPERATOR` | `status = blocked` (or `dropped`); Completion Guard skips `on_complete`; deliver 3-point diagnostic. |
-| `ON_COMPLETE` | `close-story` (1–8) green + Step 9 local commit + empty `git status --porcelain` | `DONE` (after human action) | Local `docs(tlr): ...` commit without `git push`; `built` → `done` transition only via `tickets.py`. |
+| `ON_COMPLETE` | 11-step `close-story` green + Step 9 local commit + empty `git status --porcelain` | `DONE` (after human action) | Local `docs(tlr): ...` commit without `git push`; `built` → `done` transition only via `tickets.py`. |
 
 <details>
 <summary><strong>Expand detailed plain-text / ASCII state machine diagram</strong></summary>
@@ -769,9 +773,11 @@ stateDiagram-v2
                           ▼
 ┌──────────────────────────────────────────────────────────┐
 │  ON_COMPLETE (status: built — Completion & Base Guards)  │
-│  1. close-story (1..8 fail-closed): full -> pre-merge    │
-│     -> budget -> token-report -> TLR -> site:sync        │
-│     -> check_docs -> site:check                          │
+│  1. close-story (11-step fail-fast): ruff-check ->         │
+│     ruff-format -> pre-merge-fast -> budget -> full ->     │
+│     pre-merge (--reuse-fast-verdict) -> token-report ->    │
+│     TLR -> site:sync -> check_docs (auto README sync) ->   │
+│     site:check                                             │
 │  2. Step 9: selective local commit + empty git status    │
 └─────────────────────────────┬────────────────────────────┘
                               │ exclusive human validation:
@@ -815,16 +821,16 @@ Dedicated linters executed starting in Stage 1 and in `pre-merge` prevent silent
 
 ### **7.2 Static AST Impact Selection and Fail-Closed Playwright Sharding**
 
-* **Impact selection (`impact.py`)**: builds the Python AST reverse-import graph, filters *barrel* hubs (`barrel_hub_modules`) to avoid combinatorial explosion while triggering dedicated *smoke tests* when a composition hub is touched, propagates FastAPI router prefixes, maps `infra/migrations/` to Alembic PG18 tests, includes the 5 permanent audits (`DEFAULT_ALWAYS_RUN_AUDITS`), and resolves impacted Vitest packages (`vitest related`).
+* **Impact selection (`impact.py`)**: builds the Python AST reverse-import graph, filters *barrel* hubs (`barrel_hub_modules`) to avoid combinatorial explosion while triggering dedicated *smoke tests* when a composition hub is touched, propagates FastAPI router prefixes, maps `infra/migrations/` to Alembic PG18 tests, includes the 6 permanent audits (`DEFAULT_ALWAYS_RUN_AUDITS`, including `test_story_4_1a_bimodal_sandbox_and_roles.py`), triggers the connector protocol guard (`tests/unit/connectors/test_connector_protocol_and_write_preview.py` on any `connector`-matching path), and resolves impacted Vitest packages (`vitest related`). Optional deterministic GitNexus local API calls (`scripts/agent_check_lib/gitnexus_client.py`) run fail-open at 0 tokens inside `phase0`, `scout_pack.py`, and `stage-diff` — distinct from GitNexus MCP tool calls in the LLM loop, which remain forbidden.
 * **Playwright sharding (`playwright_shards.py`)**: runs E2E specs across N isolated shards (dedicated web/API ports and state files per shard, `--retries=0`, `--reporter=json`) and fails *fail-closed* if any shard fails, times out, produces malformed JSON, or leaves expected specs unexecuted (`missing_specs`).
 
 ### **7.3 Weighted Cost Model and Transcript Auditing (`agent_token_report.py`)**
 
 Strictly a dev-only tool (never run in CI), `scripts/agent_token_report.py` aggregates JSONL transcripts of one or more root conversations and their subagents (`sender=<parent_uuid>`), then computes the normalized weighted cost (`1.0` = 1 fresh input token on a `quick` model) backed by the BMAD catalog `.agents/skills/bmad/assets/model-catalog.toml`:
 
-* **Multi-session Q-08 aggregation & `--project-id` rollup**: `--conv` accepts repeated or comma-separated UUIDs (`--conv <plan_uuid>,<exec_uuid>`, also forwarded by `close-story`) to sum Plan and Exec sessions while deduplicating shared subagents, and `--project-id` rolls up all conversations for a project.
+* **Multi-session Q-08 aggregation, `--plan`, `--project-id`, and default brain fallback**: `--conv` accepts repeated or comma-separated UUIDs (`--conv <plan_uuid>,<exec_uuid>`, also forwarded by `close-story`), `--plan` reads `plan_conv_id` from frontmatter, and `--project-id` rolls up all conversations for a project/epic (including post-close and Git maintenance threads) while deduplicating shared subagents. When `ORCIA_TRANSCRIPTS_DIR` is unset and `--conv` or `--project-id` is explicitly passed, `agent_token_report.py` falls back automatically to `~/.gemini/antigravity/brain` if that directory exists before emitting `SKIP`.
 * **Dynamic `*-xhigh` tier promotion**: `scripts/agent_check_lib/model_catalog.py` (`classify_catalog_model`) automatically classifies any `xhigh`-suffixed model (e.g., `gemini-4-hydrogen-tiered-xhigh`) in the `deep` tier (`3.0×`) without modifying upstream `.agents/skills/bmad/assets/model-catalog.toml` (1:1 parity preserved with `FALLBACK_MODEL_CATALOG`).
-* **Split-brain (`step_index_inversions`) and cache-cliff (`cliff_excess_wtu`) telemetry**: `scripts/agent_check_lib/token_parser.py` counts non-monotonic `step_index` transitions (`step_index_inversions`), and `agent_token_report.py` computes `cliff_excess_wtu` for KV-cache resets; JSON and Markdown reports expose per-conversation and overall counts, with a `> WARNING: Split-brain transcript detected` banner whenever an inversion is detected.
+* **Split-brain (`step_index_inversions`) and cache-cliff (`cliff_excess_wtu`, `25k` threshold) telemetry**: `scripts/agent_check_lib/token_parser.py` counts non-monotonic `step_index` transitions (`step_index_inversions`) and flags KV-cache cliffs starting at `KV_CLIFF_FRESH_MIN = 25_000` fresh tokens (`< 20%` cache hit rate, catching sub-50k cold handoff cliffs); `agent_token_report.py` computes and exposes `cliff_excess_wtu` in JSON and Markdown reports alongside the `> WARNING: Split-brain transcript detected` banner whenever an inversion is detected.
 
 | Cost Parameter / Tier | Default Weight | Notes |
 | :---- | :---- | :---- |
@@ -909,7 +915,7 @@ The adapter automatically resolves the repository root (`.git` or `scripts/agent
 
 | Subcommand | Target Script in Host Repository | Lifecycle Usage |
 | :---- | :---- | :---- |
-| `preflight` | `scripts/preflight_story_scope.py` | Phase 0 — `max_story_files` check and plan token budget (`> 1,600` warning / `<= 1,300` target) |
+| `preflight` | `scripts/preflight_story_scope.py` | Phase 0 — `max_story_files` check, fail-closed `> 1,600` tokens (excl. `## Review Triage Log`) unless `--allow-oversize --reason`, and `*-plan.md` `plan_conv_id` + `AD-17` schema validation |
 | `scout` | `scripts/scout_pack.py` | Phase 0 — AST pack generation and Tier-1 detection |
 | `gate` | `scripts/agent_check.py gate` | Step 3 (`post-worker`, `post-fixer`) and closure (`pre-merge`) |
 | `lint-tests` | `scripts/lint_tests.py` | Stage 1 & gate — AST anti-padding, naming, mocks, Playwright |

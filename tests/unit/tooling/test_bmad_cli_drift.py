@@ -43,7 +43,7 @@ VALID_AGENT_CHECK_SUBCOMMANDS = frozenset(
     }
 )
 
-_SCRIPT_CALL_RE = re.compile(r"scripts/([A-Za-z0-9_]+\.py)")
+_SCRIPT_CALL_RE = re.compile(r"(?<![A-Za-z0-9_./-])scripts/([A-Za-z0-9_]+\.py)")
 _SUBCMD_RE = re.compile(r"^\s*([a-z][a-z0-9-]*)(?=\s|$)")
 _FLAG_RE = re.compile(r"(?<![A-Za-z0-9_.-])(--[A-Za-z0-9][A-Za-z0-9-]*)")
 _HELP_FLAG_RE = re.compile(r"(?<![A-Za-z0-9_-])(--[A-Za-z0-9][A-Za-z0-9-]*)")
