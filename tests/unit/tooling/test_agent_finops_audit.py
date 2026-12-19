@@ -16,7 +16,11 @@ from scripts.agent_check_lib.finops_audit_forensics import (
     lookup_conversation_metadata,
     resolve_project_by_name,
 )
-from scripts.agent_check_lib.token_parser import analyze_transcript
+from scripts.agent_check_lib.finops_audit_render import format_audit_markdown
+from scripts.agent_check_lib.token_parser import (
+    analyze_transcript,
+    is_async_task_wakeup_message,
+)
 from scripts.agent_token_report import CostModelConfig, aggregate_reports
 
 from scripts import agent_finops_audit
@@ -391,3 +395,277 @@ def test_no_hardcoded_home_paths_in_new_files() -> None:
     for path in targets:
         text = path.read_text(encoding="utf-8")
         assert "/home/" not in text, f"Found hardcoded /home/ path in {path}"
+
+
+def test_async_task_wakeup_cliff_classification_and_precedence(tmp_path: Path) -> None:
+    assert is_async_task_wakeup_message(
+        {"type": "SYSTEM_MESSAGE", "content": "Done sender=conv-1/task-42 ok"}
+    )
+    assert is_async_task_wakeup_message(
+        {"type": "SYSTEM_MESSAGE", "content": "Done SENDER=abc/TASK-9 ok"}
+    )
+    assert not is_async_task_wakeup_message(
+        {
+            "type": "SYSTEM_MESSAGE",
+            "content": "sender=11111111-2222-3333-4444-555555555555 ping",
+        }
+    )
+    assert not is_async_task_wakeup_message(
+        {"type": "USER_INPUT", "content": "sender=conv-1/task-42"}
+    )
+    assert not is_async_task_wakeup_message(
+        {"type": "PLANNER_RESPONSE", "content": "sender=conv-1/task-42"}
+    )
+
+    records = [
+        _turn(1, "09:00:00", "gemini-helium-high", 10_000, 0, 100, []),
+        # 1) Task wakeup + same-model cliff (gap < 300s) -> async_task_wakeup_cold_miss
+        {"step_index": 2, "type": "SYSTEM_MESSAGE", "content": "bg sender=conv-1/task-1 done"},
+        _turn(3, "09:00:30", "gemini-helium-high", 30_000, 0, 100, []),
+        # 2) Task wakeup + model switch -> model_switch_* wins
+        {"step_index": 4, "type": "SYSTEM_MESSAGE", "content": "bg sender=conv-1/task-2 done"},
+        _turn(5, "09:00:40", "gemini-4-neon-high", 32_000, 0, 100, []),
+        # 3) Task wakeup + idle gap >= 300s -> idle_ttl_expiry wins
+        {"step_index": 6, "type": "SYSTEM_MESSAGE", "content": "bg sender=conv-1/task-3 done"},
+        _turn(7, "09:06:00", "gemini-4-neon-high", 33_000, 0, 100, []),
+        # 4) Task wakeup followed by USER_INPUT -> flag reset -> other_cold_miss
+        {"step_index": 8, "type": "SYSTEM_MESSAGE", "content": "bg sender=conv-1/task-4 done"},
+        {"step_index": 9, "type": "USER_INPUT", "content": "new question"},
+        _turn(10, "09:06:10", "gemini-4-neon-high", 34_000, 0, 100, []),
+        # 5) Task wakeup consumed by non-cliff LLM turn -> next cliff is other_cold_miss
+        {"step_index": 11, "type": "SYSTEM_MESSAGE", "content": "bg sender=conv-1/task-5 done"},
+        _turn(12, "09:06:20", "gemini-4-neon-high", 1_000, 34_000, 50, []),
+        _turn(13, "09:06:30", "gemini-4-neon-high", 35_000, 0, 100, []),
+        # 6) Plain UUID sender -> other_cold_miss
+        {
+            "step_index": 14,
+            "type": "SYSTEM_MESSAGE",
+            "content": "sender=11111111-2222-3333-4444-555555555555 msg",
+        },
+        _turn(15, "09:06:40", "gemini-4-neon-high", 36_000, 0, 100, []),
+        # 7) Non-SYSTEM_MESSAGE with task sender text -> other_cold_miss
+        {"step_index": 16, "type": "USER_INPUT", "content": "sender=conv-1/task-6"},
+        _turn(17, "09:06:50", "gemini-4-neon-high", 37_000, 0, 100, []),
+    ]
+    tp = _write_jsonl(
+        tmp_path / "conv-task-1" / ".system_generated" / "logs" / "transcript_full.jsonl",
+        records,
+    )
+    stats = analyze_transcript(tp)
+    forensics = analyze_transcript_forensics(tp, CostModelConfig())
+    assert stats.async_task_wakeup_cliff_count == 1
+    assert [c["trigger_category"] for c in forensics["cliffs"]] == [
+        "async_task_wakeup_cold_miss",
+        "model_switch_plan_review",
+        "idle_ttl_expiry",
+        "other_cold_miss",
+        "other_cold_miss",
+        "other_cold_miss",
+        "other_cold_miss",
+    ]
+
+    # Timestamp-less JSONL (gap is None) still classifies wakeup cliff
+    no_ts_records = [
+        {
+            "step_index": 1,
+            "type": "PLANNER_RESPONSE",
+            "model": "gemini-helium-high",
+            "input_tokens": 10_000,
+            "cache_read_tokens": 0,
+            "output_tokens": 50,
+        },
+        {"step_index": 2, "type": "SYSTEM_MESSAGE", "content": "bg sender=conv-2/task-9"},
+        {
+            "step_index": 3,
+            "type": "PLANNER_RESPONSE",
+            "model": "gemini-helium-high",
+            "input_tokens": 30_000,
+            "cache_read_tokens": 0,
+            "output_tokens": 50,
+        },
+    ]
+    tp_no_ts = _write_jsonl(
+        tmp_path / "conv-task-2" / ".system_generated" / "logs" / "transcript_full.jsonl",
+        no_ts_records,
+    )
+    stats_no_ts = analyze_transcript(tp_no_ts)
+    forensics_no_ts = analyze_transcript_forensics(tp_no_ts, CostModelConfig())
+    assert stats_no_ts.async_task_wakeup_cliff_count == 1
+    assert [c["trigger_category"] for c in forensics_no_ts["cliffs"]] == [
+        "async_task_wakeup_cold_miss"
+    ]
+
+    # Task wakeup within 2 turns of exit_plan_mode yields to post_exit_plan_mode_prefix
+    epm_tp = _write_jsonl(
+        tmp_path / "conv-epm-wake" / ".system_generated" / "logs" / "transcript_full.jsonl",
+        [
+            _turn(
+                1,
+                "09:00:00",
+                "gemini-helium-high",
+                10_000,
+                0,
+                100,
+                [{"name": "exit_plan_mode", "arguments": {"plan": "ok"}}],
+            ),
+            {"step_index": 2, "type": "SYSTEM_MESSAGE", "content": "bg sender=conv-1/task-1"},
+            _turn(3, "09:00:10", "gemini-helium-high", 30_000, 0, 100, []),
+        ],
+    )
+    assert [
+        c["trigger_category"]
+        for c in analyze_transcript_forensics(epm_tp, CostModelConfig())["cliffs"]
+    ] == ["post_exit_plan_mode_prefix"]
+    assert analyze_transcript(epm_tp).async_task_wakeup_cliff_count == 0
+
+
+def test_step1_anomalies_dedup_cap_and_omission(tmp_path: Path) -> None:
+    cfg = CostModelConfig()
+    clean_tp = _write_jsonl(
+        tmp_path / "conv-clean" / ".system_generated" / "logs" / "transcript_full.jsonl",
+        [_turn(1, "10:00:00", "gemini-helium-high", 10_000, 5_000, 100, [])],
+    )
+    clean_bundle = agent_finops_audit.build_audit_bundle(
+        files=[clean_tp],
+        cost_cfg=cfg,
+        scope={"reproduce_command": "audit clean"},
+        db_path=None,
+        tlr_dir=None,
+    )
+    assert clean_bundle["forensics_summary"]["anomalies"] == []
+    assert "#### Anomalies" not in format_audit_markdown(clean_bundle)
+
+    noisy_tp = _write_jsonl(
+        tmp_path / "conv-noisy123" / ".system_generated" / "logs" / "transcript_full.jsonl",
+        [
+            _turn(
+                1,
+                "10:00:00",
+                "custom-mystery-9",
+                10_000,
+                0,
+                100,
+                [_cmd("echo first")],
+            ),
+            _turn(
+                2,
+                "10:00:10",
+                "custom-mystery-9",
+                1_000,
+                10_000,
+                50,
+                [_cmd("echo dup-model")],
+            ),
+            _turn(
+                3,
+                "10:00:20",
+                "custom-mystery-9",
+                30_000,
+                0,
+                100,
+                [_cmd("echo cold-1")],
+            ),
+            {"step_index": 4, "type": "SYSTEM_MESSAGE", "content": "bg sender=x/task-7"},
+            _turn(
+                5,
+                "10:00:30",
+                "custom-mystery-9",
+                31_000,
+                0,
+                100,
+                [_cmd("echo wake-1")],
+            ),
+            _turn(
+                6,
+                "10:00:40",
+                "custom-mystery-9",
+                32_000,
+                0,
+                100,
+                [_cmd("echo cold-2")],
+            ),
+        ],
+    )
+    noisy_bundle = agent_finops_audit.build_audit_bundle(
+        files=[noisy_tp],
+        cost_cfg=cfg,
+        scope={"reproduce_command": "audit noisy"},
+        db_path=None,
+        tlr_dir=None,
+    )
+    anomalies = noisy_bundle["forensics_summary"]["anomalies"]
+    assert len(anomalies) == 3
+    assert [a["kind"] for a in anomalies] == [
+        "unrecognized_model",
+        "other_cold_miss",
+        "other_cold_miss",
+    ]
+    assert [a["step_index"] for a in anomalies] == [1, 3, 6]
+    md = format_audit_markdown(noisy_bundle)
+    assert "#### Anomalies (Max 3)" in md
+    anomaly_section = md.split("#### Anomalies (Max 3)", maxsplit=1)[1].split("#### ", maxsplit=1)[
+        0
+    ]
+    bullets = [ln for ln in anomaly_section.splitlines() if ln.startswith("- ")]
+    assert len(bullets) == 3
+    assert (
+        "`unrecognized_model` `conv-noi:S1` model=`custom-mystery-9` tools=`run_command`"
+        in (bullets[0])
+    )
+    assert (
+        "`other_cold_miss` `conv-noi:S3` model=`custom-mystery-9` tools=`run_command`"
+        in (bullets[1])
+    )
+    assert (
+        "`other_cold_miss` `conv-noi:S6` model=`custom-mystery-9` tools=`run_command`"
+        in (bullets[2])
+    )
+    assert [a["kind"] for a in analyze_transcript_forensics(noisy_tp, cfg)["anomalies"]] == [
+        "unrecognized_model",
+        "other_cold_miss",
+        "async_task_wakeup_cold_miss",
+        "other_cold_miss",
+    ]
+
+    wake_tp = _write_jsonl(
+        tmp_path / "conv-wake1234" / ".system_generated" / "logs" / "transcript_full.jsonl",
+        [
+            _turn(1, "10:00:00", "gemini-helium-high", 10_000, 0, 100, []),
+            {"step_index": 2, "type": "SYSTEM_MESSAGE", "content": "bg sender=x/task-8"},
+            _turn(3, "10:00:10", "gemini-helium-high", 30_000, 0, 100, [_cmd("echo wake")]),
+        ],
+    )
+    wake_bundle = agent_finops_audit.build_audit_bundle(
+        files=[wake_tp],
+        cost_cfg=cfg,
+        scope={"reproduce_command": "audit wake"},
+        db_path=None,
+        tlr_dir=None,
+    )
+    assert [a["kind"] for a in wake_bundle["forensics_summary"]["anomalies"]] == [
+        "async_task_wakeup_cold_miss"
+    ]
+    assert (
+        "`async_task_wakeup_cold_miss` `conv-wak:S3` model=`gemini-helium-high` tools=`run_command`"
+        in format_audit_markdown(wake_bundle)
+    )
+
+    tp_b = _write_jsonl(
+        tmp_path / "conv-bbbb" / ".system_generated" / "logs" / "transcript_full.jsonl",
+        [_turn(1, "10:00:00", "custom-mystery-9", 10_000, 0, 100, [_cmd("echo b")])],
+    )
+    tp_a = _write_jsonl(
+        tmp_path / "conv-aaaa" / ".system_generated" / "logs" / "transcript_full.jsonl",
+        [_turn(2, "10:00:00", "custom-mystery-9", 10_000, 0, 100, [_cmd("echo a")])],
+    )
+    multi_bundle = agent_finops_audit.build_audit_bundle(
+        files=[tp_b, tp_a],
+        cost_cfg=cfg,
+        scope={"reproduce_command": "audit multi"},
+        db_path=None,
+        tlr_dir=None,
+    )
+    assert [(a["conv_id"], a["model"]) for a in multi_bundle["forensics_summary"]["anomalies"]] == [
+        ("conv-aaaa", "custom-mystery-9"),
+        ("conv-bbbb", "custom-mystery-9"),
+    ]

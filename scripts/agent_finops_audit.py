@@ -43,6 +43,11 @@ _SHORTSTAT_RE = re.compile(
     r"(?:[,\s]*(?P<ins>\d+)\s+insertions?\(\+\))?"
     r"(?:[,\s]*(?P<del>\d+)\s+deletions?\(-\))?"
 )
+_ANOMALY_KIND_ORDER: dict[str, int] = {
+    "unrecognized_model": 0,
+    "other_cold_miss": 1,
+    "async_task_wakeup_cold_miss": 2,
+}
 
 
 def _extract_git_churn(git_commit: str | None, git_range: str | None) -> dict[str, int] | None:
@@ -108,6 +113,7 @@ def build_audit_bundle(
     all_lenses: set[str] = set()
     verbose_turns: list[dict[str, Any]] = []
     top_turns_pool: list[dict[str, Any]] = []
+    anomalies_pool: list[dict[str, Any]] = []
     error_count = wrong_flag_errors = multi_prompt_convs = 0
     error_previews: list[str] = []
     total_tail_wtu = 0.0
@@ -116,6 +122,7 @@ def build_audit_bundle(
         all_lenses.update(f["review_lenses"])
         verbose_turns.extend(f["verbose_output_turns"])
         top_turns_pool.extend(f["top_turns"])
+        anomalies_pool.extend(f.get("anomalies") or [])
         error_count += int(f["error_tool_count"])
         wrong_flag_errors += int(f["wrong_flag_errors"])
         total_tail_wtu += float(f["post_close_tail_wtu"])
@@ -159,6 +166,23 @@ def build_audit_bundle(
         if git_churn and git_churn.get("total_churn", 0) > 0
         else None
     )
+    seen_unrec: set[tuple[str, str]] = set()
+    dedup_anomalies: list[dict[str, Any]] = []
+    for item in sorted(
+        anomalies_pool,
+        key=lambda a: (
+            _ANOMALY_KIND_ORDER.get(str(a["kind"]), 9),
+            str(a["conv_id"]),
+            int(a["step_index"]),
+        ),
+    ):
+        if item["kind"] == "unrecognized_model":
+            key = (str(item["conv_id"]), str(item["model"]))
+            if key in seen_unrec:
+                continue
+            seen_unrec.add(key)
+        dedup_anomalies.append(item)
+
     return {
         "scope": scope_out,
         "telemetry": report,
@@ -183,6 +207,7 @@ def build_audit_bundle(
                 :10
             ],
             "top_turns": sorted(top_turns_pool, key=lambda t: -float(t["wtu"]))[:5],
+            "anomalies": dedup_anomalies[:3],
         },
         "tlr_attribution": tlr_attr,
     }

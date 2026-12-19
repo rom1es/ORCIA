@@ -34,6 +34,7 @@ from scripts.agent_check_lib.token_parser import (
     _is_llm_turn_record,
     extract_tokens,
     extract_tool_calls,
+    is_async_task_wakeup_message,
 )
 from scripts.agent_token_report import CostModelConfig, classify_model_tier
 
@@ -82,6 +83,7 @@ def _classify_cliff_trigger(
     turns_since_exit_plan: int | None,
     saw_plan_review: bool,
     idle_gap_s: float | None,
+    saw_async_task_wakeup: bool = False,
 ) -> str:
     if prev_model is not None and prev_model != model:
         if saw_plan_review:
@@ -95,6 +97,8 @@ def _classify_cliff_trigger(
         return "post_exit_plan_mode_prefix"
     if idle_gap_s is not None and idle_gap_s >= _IDLE_TTL_GAP_SECONDS:
         return "idle_ttl_expiry"
+    if saw_async_task_wakeup:
+        return "async_task_wakeup_cold_miss"
     return "other_cold_miss"
 
 
@@ -114,7 +118,7 @@ def analyze_transcript_forensics(
     turns = user_inputs = plan_turns = exec_turns = 0
     plan_peak = exec_peak = exit_plan_mode_count = max_plan_est_tokens = tail_turns = 0
     total_wtu = plan_wtu = exec_wtu = tail_wtu = 0.0
-    in_exec_phase = tail_active = saw_plan_review = saw_close_story = False
+    in_exec_phase = tail_active = saw_plan_review = saw_close_story = saw_async_task_wakeup = False
     prev_model: str | None = None
     prev_tier = "unknown"
     prev_tools: list[str] = []
@@ -122,6 +126,8 @@ def analyze_transcript_forensics(
     last_exit_plan_turn: int | None = None
 
     cliffs: list[dict[str, Any]] = []
+    anomalies: list[dict[str, Any]] = []
+    seen_unrecognized_models: set[str] = set()
     lifecycle: dict[str, int] = {k: 0 for k, _ in _LIFECYCLE_PATTERNS}
     error_count = wrong_flag_errors = 0
     error_previews: list[str] = []
@@ -142,6 +148,7 @@ def analyze_transcript_forensics(
         rec_type = rec.get("type")
         if rec_type == "USER_INPUT":
             user_inputs += 1
+            saw_async_task_wakeup = False
             is_tail = saw_close_story or (
                 turns > 5 and _HOUSEKEEPING_RE.search(str(rec.get("content") or "")) is not None
             )
@@ -151,6 +158,8 @@ def analyze_transcript_forensics(
         if rec_type == "SYSTEM_MESSAGE":
             if "[plan review]" in str(rec.get("content") or "").lower():
                 saw_plan_review = True
+            if is_async_task_wakeup_message(rec):
+                saw_async_task_wakeup = True
             continue
         if rec_type == "GENERIC" and str(rec.get("status") or "").upper() == "ERROR":
             error_count += 1
@@ -184,6 +193,7 @@ def analyze_transcript_forensics(
             and fresh >= KV_CLIFF_FRESH_MIN
             and (cached / total_in) < KV_CLIFF_MAX_HIT_RATE
         )
+        cliff_trigger: str | None = None
         if is_cliff:
             since_epm = (turns - last_exit_plan_turn) if last_exit_plan_turn is not None else None
             trigger = _classify_cliff_trigger(
@@ -195,7 +205,9 @@ def analyze_transcript_forensics(
                 turns_since_exit_plan=since_epm,
                 saw_plan_review=saw_plan_review,
                 idle_gap_s=gap_s,
+                saw_async_task_wakeup=saw_async_task_wakeup,
             )
+            cliff_trigger = trigger
             cliffs.append(
                 {
                     "conv_id": cid,
@@ -269,10 +281,32 @@ def analyze_transcript_forensics(
                 "tools": tool_names[:6],
             }
         )
+        if tier == "unknown" and model not in seen_unrecognized_models:
+            seen_unrecognized_models.add(model)
+            anomalies.append(
+                {
+                    "kind": "unrecognized_model",
+                    "conv_id": cid,
+                    "step_index": step_idx,
+                    "model": model,
+                    "tools": tool_names[:3],
+                }
+            )
+        if cliff_trigger in {"other_cold_miss", "async_task_wakeup_cold_miss"}:
+            anomalies.append(
+                {
+                    "kind": cliff_trigger,
+                    "conv_id": cid,
+                    "step_index": step_idx,
+                    "model": model,
+                    "tools": tool_names[:3],
+                }
+            )
         if turn_saw_exit:
             in_exec_phase = True
             last_exit_plan_turn = turns
-        prev_model, prev_tier, prev_tools, saw_plan_review = model, tier, tool_names, False
+        prev_model, prev_tier, prev_tools = model, tier, tool_names
+        saw_plan_review = saw_async_task_wakeup = False
 
     if exit_plan_mode_count == 0:
         plan_turns, exec_turns = 0, turns
@@ -298,6 +332,7 @@ def analyze_transcript_forensics(
         "post_close_tail_turns": tail_turns,
         "post_close_tail_wtu": round(tail_wtu, 2),
         "cliffs": cliffs,
+        "anomalies": anomalies,
         "lifecycle_counts": lifecycle,
         "error_tool_count": error_count,
         "wrong_flag_errors": wrong_flag_errors,

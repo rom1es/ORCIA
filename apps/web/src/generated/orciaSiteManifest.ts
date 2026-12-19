@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 364,
+    "techLeadReportsCount": 365,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -610,6 +610,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-19-story-phase0-csp-headers-and-pii-scrubber-port-phase-0a-http-csp-headers-and-piiscrubberport-wiring-tech-lead-report.md",
       "domain": "General (feature)",
       "summary": "Close PREREQ-26.1, PREREQ-26.2, and PREREQ-26.3: emit enforcing CSP and baseline security headers in infra/docker/nginx.conf and apps/api/src/orcia_api/main.py; define hexagonal PiiScrubbe…"
+    },
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "lot2-finops-rotation-guardrails-cliff-taxonomy",
+      "reportFile": "2026-12-19-story-lot2-finops-rotation-guardrails-cliff-taxonomy-lot-2-rotation-guardrails-async-task-wakeup-cold-miss-finops-aud-tech-lead-report.md",
+      "domain": "FinOps & Agent Governance (feature)",
+      "summary": "Lot 2: Rotation Guardrails, async_task_wakeup_cold_miss & FinOps Audit"
     },
     {
       "date": "2026-12-19",

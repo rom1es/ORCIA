@@ -577,3 +577,47 @@ def test_preflight_strips_triage_log_only_outside_fences_and_enforces_plan_schem
     plain_story.write_text("- `scripts/active_tool.py`\n", encoding="utf-8")
     assert preflight_main(["--story", str(plain_story), "--root", str(repo)]) == 0
     assert json.loads(capsys.readouterr().out)["passed"] is True
+
+
+def test_lot2_rotation_async_tlr_guardrails_and_finops_audit_skill() -> None:
+    agents_path = REPO_ROOT / "AGENTS.md"
+    assert len(agents_path.read_bytes()) <= MAX_AGENTS_BYTES
+    assert lint_agent_rules(REPO_ROOT) == []
+
+    for rel in (
+        "AGENTS.md",
+        "_bmad/custom/bmad-build.toml",
+        "_bmad/custom/rules.toml",
+        "docs/agent-playbooks/GOVERNANCE-SSOT.md",
+    ):
+        text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+        for tok in (
+            "150k",
+            "180k",
+            "45",
+            "E2E",
+            "NotificationTimeoutSeconds",
+            "600",
+            "close-story",
+            "TLR",
+            "non-docs/config",
+        ):
+            assert tok in text, f"Missing '{tok}' in {rel}"
+
+    for rel in (
+        ".agents/skills/orcia-finops-audit/SKILL.md",
+        ".agents/skills/orcia-finops-audit/references/audit-prompt-templates.md",
+    ):
+        text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+        for tok in (
+            "fast",
+            "Low-Medium",
+            "35k",
+            "75k",
+            "3-turn",
+            "verbatim",
+            "1,500",
+            "2,500",
+            "read-only",
+        ):
+            assert tok in text, f"Missing '{tok}' in {rel}"

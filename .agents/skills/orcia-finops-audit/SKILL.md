@@ -10,11 +10,12 @@ description: >-
 
 # ORCIA FinOps Audit Protocol
 
-Audit conversations, stories, epics, or projects deterministically in **2-4 turns** by delegating all transcript parsing, Wave 3 compliance checks, KV-cache cliff attribution, and TLR §3.4 gap math to `scripts/agent_finops_audit.py`.
+Audit conversations, stories, epics, or projects deterministically in a **3-turn flow** (`2–3` turns typical; `<= 4` turns hard cap) by delegating all transcript parsing, Wave 3 compliance checks, KV-cache cliff attribution, and TLR §3.4 gap math to `scripts/agent_finops_audit.py`.
 
 ## Self-FinOps Budget
 
-- **Turns:** `<= 4` turns total
+- **Recommended model profile:** `fast` (`quick` / `standard` Low-Medium effort) targeting **`35k–75k` WtU** for routine single-conversation audits
+- **Turns:** `3-turn` flow (`Turn 1` run CLI -> `Turn 2` optional bounded drill-down if `#### Anomalies (Max 3)` leaves an unexplained cliff -> `Turn 3` deliver report & clean stop; `<= 4` turns hard cap)
 - **Peak context:** `< 50k` tokens
 - **Cost ceiling:** `< 150k` WtU (single conversation) / `< 250k` WtU (project or epic)
 - **Mode:** Strictly read-only. Never call `exit_plan_mode`, edit code, run `git commit`/`merge`, or chain implementation into an audit conversation (`Q-08` / `Q-08b`).
@@ -46,7 +47,7 @@ Use `--format json --output .agent_check/tmp/finops-audit.json` only if saving m
 
 ### Step 2 — Bounded Drill-Down (Optional, Max 1-2 Commands)
 
-Run **only** when Step 1 reveals an unexplained `other_cold_miss` cliff, a `FAIL`/`P0` anomaly, or an unclear error sample that requires exact step context:
+Run **only** when Step 1 + `#### Anomalies (Max 3)` leaves an unexplained `other_cold_miss` cliff, a `FAIL`/`P0` anomaly, or an unclear error sample that requires exact step context:
 
 - Inspect only the flagged step window (e.g., 1 short Python snippet reading `step_index` in `[S-2, S+2]` from `~/.gemini/antigravity/brain/<uuid>/.system_generated/logs/transcript.jsonl`).
 - Optionally run `git log -n 5 --oneline --stat` if commit attribution is missing.
@@ -54,7 +55,7 @@ Run **only** when Step 1 reveals an unexplained `other_cold_miss` cliff, a `FAIL
 
 ### Step 3 — Deliver Reproducible Report & Clean Stop
 
-1. Format the final answer strictly using [audit-report-template.md](./references/audit-report-template.md).
+1. Format the final answer strictly using [audit-report-template.md](./references/audit-report-template.md) and **copy CLI Markdown tables verbatim** from `scripts/agent_finops_audit.py` (no recalculation or resynthesis).
 2. Enforce output budget: `<= 1,500` words for single-conversation audits, `<= 2,500` words for project/epic audits.
 3. End with copy-pasteable fresh-session remediation prompt(s) for any actionable `P0`/`P1` item, then stop cleanly.
 

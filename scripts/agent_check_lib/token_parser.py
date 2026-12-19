@@ -6,6 +6,7 @@ import ast
 import json
 import re
 from collections import defaultdict
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
 from pathlib import Path
@@ -38,6 +39,7 @@ from scripts.agent_check_lib.token_kpi import (
 from scripts.agent_check_lib.token_kpi import (  # noqa: E402
     coerce_line_int,
     extract_parent_from_text,
+    extract_record_timestamp,
     extract_send_message_recipient,
     first_val,
     is_docs_path,
@@ -64,6 +66,8 @@ R_READ_02_PATH_RE = re.compile(
 )
 KV_CLIFF_FRESH_MIN = 25_000
 KV_CLIFF_MAX_HIT_RATE = 0.20
+KV_IDLE_TTL_GAP_SECONDS = 300.0
+ASYNC_TASK_WAKEUP_SENDER_RE = re.compile(r"\bsender=[^\s/]+/task-[^\s\]>\"']+", re.IGNORECASE)
 SHELL_AND_CHAIN_RE = re.compile(r"\s&&\s")
 RAW_GREP_RG_RE = re.compile(r"(?:^|[;&]\s*)(?:(?:e|f)?grep\b|rg\b)")
 ACT_ORDER = (
@@ -100,6 +104,7 @@ class ConversationStats:
     r_read_02_full_read_count: int = 0
     read_paths: set[str] = field(default_factory=set)
     kv_cache_cliff_count: int = 0
+    async_task_wakeup_cliff_count: int = 0
     shell_and_chain_count: int = 0
     raw_grep_or_rg_count: int = 0
     peak_context_tokens: int = 0
@@ -214,6 +219,13 @@ def _classify_call(name: str, args: dict[str, Any]) -> str:
     return "code_intel" if ("gitnexus" in low or low == "call_mcp_tool") else "other_tool"
 
 
+def is_async_task_wakeup_message(rec: Mapping[str, Any]) -> bool:
+    """Return True for `SYSTEM_MESSAGE` rows with async `sender=<conv>/task-*` wakeups."""
+    if rec.get("type") != "SYSTEM_MESSAGE":
+        return False
+    return ASYNC_TASK_WAKEUP_SENDER_RE.search(str(rec.get("content") or "")) is not None
+
+
 def _is_llm_turn_record(rec: dict[str, Any]) -> bool:
     """In Antigravity transcripts only `PLANNER_RESPONSE` rows represent billed LLM turns."""
     rec_type = rec.get("type")
@@ -227,6 +239,10 @@ def analyze_transcript(jsonl_path: Path) -> ConversationStats:
     seen: dict[str, list[tuple[int | None, int | None]]] = defaultdict(list)
     mutated_paths: set[str] = set()
     last_turn_ts: datetime | None = None
+    last_llm_ts: datetime | None = None
+    prev_model: str | None = None
+    last_exit_plan_turn: int | None = None
+    saw_async_task_wakeup = False
     last_step_index: int | None = None
 
     for line_idx, raw in enumerate(jsonl_path.read_text("utf-8", "replace").splitlines()):
@@ -246,11 +262,23 @@ def analyze_transcript(jsonl_path: Path) -> ConversationStats:
             stats.parent_conv_id = extract_parent_from_text(str(rec.get("content") or ""), cid)
         last_turn_ts = record_non_llm_kpi_signals(rec, stats, last_turn_ts)
         last_step_index = record_step_index_transition(rec, stats, last_step_index)
+        if rec.get("type") == "USER_INPUT":
+            saw_async_task_wakeup = False
+        elif is_async_task_wakeup_message(rec):
+            saw_async_task_wakeup = True
         if not _is_llm_turn_record(rec):
             continue
         stats.turns += 1
         fresh, cached, output = extract_tokens(rec)
         model = str(first_val(rec, "model", "model_name", "modelVersion") or "unknown").strip()
+        ts = extract_record_timestamp(rec)
+        llm_gap_s = (
+            (ts - last_llm_ts).total_seconds()
+            if (ts is not None and last_llm_ts is not None)
+            else None
+        )
+        if ts is not None:
+            last_llm_ts = ts
         stats.peak_context_tokens = max(stats.peak_context_tokens, fresh + cached)
         if (
             stats.turns > 1
@@ -259,6 +287,16 @@ def analyze_transcript(jsonl_path: Path) -> ConversationStats:
         ):
             stats.kv_cache_cliff_count += 1
             stats.model_cliff_fresh_input_tokens[model] += fresh
+            since_epm = (
+                (stats.turns - last_exit_plan_turn) if last_exit_plan_turn is not None else None
+            )
+            if (
+                saw_async_task_wakeup
+                and (prev_model is None or prev_model == model)
+                and (since_epm is None or since_epm > 2)
+                and (llm_gap_s is None or llm_gap_s < KV_IDLE_TTL_GAP_SECONDS)
+            ):
+                stats.async_task_wakeup_cliff_count += 1
         stats.fresh_input_tokens += fresh
         stats.cached_input_tokens += cached
         stats.output_tokens += output
@@ -267,6 +305,7 @@ def analyze_transcript(jsonl_path: Path) -> ConversationStats:
         stats.model_cached_input_tokens[model] += cached
         stats.model_output_tokens[model] += output
         turn_acts: set[str] = set()
+        turn_saw_exit = False
         for name, args in extract_tool_calls(rec):
             turn_acts.add(_classify_call(name, args))
             recipient = extract_send_message_recipient(
@@ -275,6 +314,8 @@ def analyze_transcript(jsonl_path: Path) -> ConversationStats:
             if recipient:
                 stats.subagent_invocations[recipient] += 1
             low_name = name.lower()
+            if low_name == "exit_plan_mode":
+                turn_saw_exit = True
             if low_name in {"run_command", "bash", "shell"}:
                 cmd = str(first_val(args, "CommandLine", "command") or "")
                 if SHELL_AND_CHAIN_RE.search(cmd):
@@ -306,4 +347,8 @@ def analyze_transcript(jsonl_path: Path) -> ConversationStats:
         primary = next((a for a in ACT_ORDER if a in turn_acts), "no_tool_turn")
         stats.activity_turns[primary] += 1
         stats.activity_input_tokens[primary] += fresh + cached
+        if turn_saw_exit:
+            last_exit_plan_turn = stats.turns
+        prev_model = model
+        saw_async_task_wakeup = False
     return stats

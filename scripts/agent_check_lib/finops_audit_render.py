@@ -146,6 +146,16 @@ def format_audit_markdown(bundle: dict[str, Any]) -> str:
                 f"| {t['wtu']:,.0f} | `{tools}` |"
             )
 
+    anomalies = list(fs.get("anomalies") or [])[:3]
+    if anomalies:
+        lines.extend(["", "#### Anomalies (Max 3)"])
+        for item in anomalies:
+            tools = ",".join(item.get("tools") or []) or "-"
+            lines.append(
+                f"- `{item['kind']}` `{str(item['conv_id'])[:8]}:S{item['step_index']}` "
+                f"model=`{item['model']}` tools=`{tools}`"
+            )
+
     tlr = bundle["tlr_attribution"]
     lines.extend(
         [
