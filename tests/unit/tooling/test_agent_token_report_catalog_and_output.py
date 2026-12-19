@@ -268,7 +268,8 @@ def test_kv_cache_cliff_and_shell_hygiene_telemetry_in_json_and_markdown(
         [
             _planner(m, fresh=80_000, cached=0, out=100),  # Turn 1 cold start: not cliff
             _planner(m, fresh=50_000, cached=12_500, out=100),  # hit rate == 0.20: not cliff
-            _planner(m, fresh=49_999, cached=0, out=100),  # fresh < 50k: not cliff
+            _planner(m, fresh=24_999, cached=0, out=100),  # fresh < 25k: not cliff
+            _planner(m, fresh=43_393, cached=0, out=100),  # sub-50k cold handoff cliff
             p(m, 60_000, 5_000, "run_command", "pytest -q && ruff check"),  # cliff + &&
             p(m, 50_000, 0, "bash", "grep -rn foo scripts/"),  # cliff + raw grep
             p(m, 1_000, 5_000, "shell", "echo ok; rg bar app/"),
@@ -285,7 +286,7 @@ def test_kv_cache_cliff_and_shell_hygiene_telemetry_in_json_and_markdown(
         == 0
     )
     data = json.loads(capsys.readouterr().out)
-    assert data["kv_cache_cliff_count"] == 2
+    assert data["kv_cache_cliff_count"] == 3
     assert data["shell_and_chain_count"] == 2
     assert data["raw_grep_or_rg_count"] == 5
 
@@ -296,7 +297,7 @@ def test_kv_cache_cliff_and_shell_hygiene_telemetry_in_json_and_markdown(
         == 0
     )
     md = capsys.readouterr().out
-    assert "- Session Hygiene: KV-Cache cliffs `2`, `&&` chains `2`, raw `grep`/`rg` `5`" in md
+    assert "- Session Hygiene: KV-Cache cliffs `3`, `&&` chains `2`, raw `grep`/`rg` `5`" in md
 
 
 def test_kpi_telemetry_peaks_edit_failures_and_reused_workers_in_json_and_markdown(

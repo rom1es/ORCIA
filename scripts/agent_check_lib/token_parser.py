@@ -23,6 +23,9 @@ from scripts.agent_check_lib.token_discovery import (  # noqa: E402
 from scripts.agent_check_lib.token_discovery import (  # noqa: E402
     resolve_target_transcripts as resolve_target_transcripts,
 )
+from scripts.agent_check_lib.token_discovery import (  # noqa: E402
+    resolve_transcripts_dir as resolve_transcripts_dir,
+)
 from scripts.agent_check_lib.token_kpi import (
     PARENT_SENDER_RE as PARENT_SENDER_RE,
 )
@@ -59,7 +62,7 @@ R_READ_02_PATH_RE = re.compile(
     r"tech-lead-reports/README\.md$|"
     r"capabilities\.yaml$)"
 )
-KV_CLIFF_FRESH_MIN = 50_000
+KV_CLIFF_FRESH_MIN = 25_000
 KV_CLIFF_MAX_HIT_RATE = 0.20
 SHELL_AND_CHAIN_RE = re.compile(r"\s&&\s")
 RAW_GREP_RG_RE = re.compile(r"(?:^|[;&]\s*)(?:(?:e|f)?grep\b|rg\b)")

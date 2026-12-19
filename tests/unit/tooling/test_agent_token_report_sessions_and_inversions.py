@@ -136,6 +136,7 @@ def test_token_report_single_conv_and_missing_dir_skip_unchanged(
     assert single["fresh_input_tokens"] == 400
 
     monkeypatch.delenv("ORCIA_TRANSCRIPTS_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "empty-home")
     assert report_main(["--conv", f"{root_id},{other_id}"]) == 0
     cap = capsys.readouterr()
     assert cap.out == ""

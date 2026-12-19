@@ -209,6 +209,23 @@ def resolve_project_conv_ids(
     )
 
 
+DEFAULT_ANTIGRAVITY_BRAIN_REL = Path(".gemini") / "antigravity" / "brain"
+
+
+def resolve_transcripts_dir(
+    cli_dir: str | None, env_dir: str | None, *, has_explicit_target: bool
+) -> Path | None:
+    """Resolve transcripts dir from CLI/env or `~/.gemini/antigravity/brain`."""
+    raw = (cli_dir or env_dir or "").strip()
+    if raw:
+        return Path(raw).expanduser()
+    if has_explicit_target:
+        fallback = Path.home() / DEFAULT_ANTIGRAVITY_BRAIN_REL
+        if fallback.is_dir():
+            return fallback
+    return None
+
+
 def resolve_target_transcripts(
     tdir: Path,
     *,

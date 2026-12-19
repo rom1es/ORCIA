@@ -626,3 +626,42 @@ def test_close_story_fails_fast_without_exec_conv_when_transcripts_dir_exists(
     assert res.returncode == 1
     assert "Missing execution conversation ID" in res.message
     assert executed == []
+
+
+def test_close_story_syncs_tlr_readme_before_check_docs_and_exit(tmp_path: Path) -> None:
+    from scripts import generate_tlr_index
+
+    repo, plan_path, env_info = _seed_close_repo(tmp_path, status="built")
+    tlr_dir = repo / "docs" / "implementation-artifacts" / "tech-lead-reports"
+    tlr_dir.mkdir(parents=True)
+    report_name = "2026-12-19-sample-story-tech-lead-report.md"
+    (tlr_dir / report_name).write_text(
+        "---\ndate: '2026-12-19'\nstory: '1'\ndomain: 'Tooling'\nsummary: 'Sample summary'\n---\n"
+        "# Sample Report\n",
+        encoding="utf-8",
+    )
+    readme = tlr_dir / "README.md"
+    readme.write_text("# Stale Index\n", encoding="utf-8")
+
+    observed_sync_at_check_docs: list[int] = []
+
+    def _runner(cmd: list[str], _cwd: Path, _env: dict[str, str]) -> CommandResult:
+        if cmd[1:] == ["scripts/check_implementation_docs.py"]:
+            observed_sync_at_check_docs.append(
+                generate_tlr_index.run(tlr_dir, legacy_path=None, check=True)
+            )
+        return CommandResult(0, "", "")
+
+    res = run_close_story(
+        plan_path=plan_path,
+        repo_root=repo,
+        story="1",
+        conv="exec-uuid-sync",
+        transcripts_dir=str(tmp_path / "no-brain"),
+        env_info=env_info,
+        runner=_runner,
+    )
+    assert res.passed is True
+    assert observed_sync_at_check_docs == [0]
+    assert generate_tlr_index.run(tlr_dir, legacy_path=None, check=True) == 0
+    assert report_name in readme.read_text(encoding="utf-8")

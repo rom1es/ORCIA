@@ -642,3 +642,67 @@ def test_token_report_project_id_sqlite_and_jsonl_fallback(
     )
     assert rc_empty == 1
     assert "0 transcript files matched" in capsys.readouterr().out
+
+
+def test_token_report_sub50k_kv_cliff_threshold_and_excess_wtu(tmp_path: Path) -> None:
+    from scripts.agent_check_lib.token_parser import KV_CLIFF_FRESH_MIN
+
+    assert KV_CLIFF_FRESH_MIN == 25_000
+    conv_file = tmp_path / "brain" / "conv-sub50k" / "transcript.jsonl"
+    _write_jsonl(
+        conv_file,
+        [
+            _planner("gemini-helium-high", 40_000, 0, 100),  # turn 1: ignored
+            _planner("gemini-helium-high", 24_999, 0, 100),  # below 25k: ignored
+            _planner("gemini-helium-high", 25_000, 0, 100),  # exact threshold: cliff
+            _planner("gemini-helium-high", 43_393, 0, 100),  # sub-50k handoff: cliff
+        ],
+    )
+    stats = analyze_transcript(conv_file)
+    assert stats.kv_cache_cliff_count == 2
+    assert stats.model_cliff_fresh_input_tokens["gemini-helium-high"] == 68_393
+    report = aggregate_reports([stats])
+    assert report["cliff_excess_wtu"] == pytest.approx(68_393 * 0.9)
+
+
+def test_token_report_default_brain_fallback_for_explicit_conv_and_project_id(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fake_home = tmp_path / "home"
+    brain_dir = fake_home / ".gemini" / "antigravity" / "brain"
+    conv_id = "12345678-1111-2222-3333-444444444444"
+    proj_id = "87654321-aaaa-bbbb-cccc-dddddddddddd"
+    _write_jsonl(
+        brain_dir / conv_id / ".system_generated" / "logs" / "transcript.jsonl",
+        [
+            {"type": "USER_INPUT", "content": f"project_id={proj_id}"},
+            _planner("gemini-helium-high", 100, 50, 10),
+        ],
+    )
+    monkeypatch.delenv("ORCIA_TRANSCRIPTS_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: fake_home)
+
+    # No explicit --conv or --project-id still emits SKIP
+    assert report_main([]) == 0
+    assert "SKIP: ORCIA_TRANSCRIPTS_DIR not set" in capsys.readouterr().err
+
+    # Explicit --conv falls back to ~/.gemini/antigravity/brain
+    assert report_main(["--conv", conv_id, "--format", "json"]) == 0
+    conv_payload = json.loads(capsys.readouterr().out)
+    assert conv_payload["matched_conv_ids"] == [conv_id]
+
+    # Explicit --project-id falls back to ~/.gemini/antigravity/brain
+    missing_db = tmp_path / "no-summaries.db"
+    assert (
+        report_main(
+            ["--project-id", proj_id, "--summaries-db", str(missing_db), "--format", "json"]
+        )
+        == 0
+    )
+    proj_payload = json.loads(capsys.readouterr().out)
+    assert proj_payload["matched_conv_ids"] == [conv_id]
+
+    # When fallback dir does not exist, explicit --conv emits SKIP
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "missing-home")
+    assert report_main(["--conv", conv_id]) == 0
+    assert "SKIP: ORCIA_TRANSCRIPTS_DIR not set" in capsys.readouterr().err

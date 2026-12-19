@@ -24,6 +24,8 @@ from scripts.agent_check_lib.token_kpi import normalize_conv_ids
 from scripts.tlr_generator_lib.lineage import TlrValidationError
 from scripts.tlr_generator_lib.parsers import parse_plan_document
 
+from scripts import generate_tlr_index
+
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 ALLOWED_CLOSURE_STATUSES: frozenset[str] = frozenset({"built", "done"})
 CLOSE_STORY_TOTAL_STEPS: int = 11
@@ -50,6 +52,14 @@ class CloseStoryResult:
     failed_step: str | None
     returncode: int
     message: str
+
+
+def _sync_tlr_readme_if_present(repo_root: Path) -> None:
+    tlr_dir = repo_root / "docs" / "implementation-artifacts" / "tech-lead-reports"
+    if tlr_dir.is_dir() and (
+        any(tlr_dir.glob("*-tech-lead-report.md")) or (tlr_dir / "README.md").is_file()
+    ):
+        generate_tlr_index.run(tlr_dir)
 
 
 def _run_step_default(
@@ -191,20 +201,12 @@ def build_close_story_steps(
     tlr_cmd = [py, "scripts/generate_story_tlr.py", "--repo-root", str(root)]
     if explicit_story:
         tlr_cmd.extend(["--story", explicit_story])
-    tlr_cmd.extend(
-        [
-            "--plan",
-            _resolve_plan_arg(root, plan_path),
-            "--domain",
-            domain,
-            "--gate-verdict",
-            ".agent_check/gate_verdict.json",
-            "--token-report-json",
-            ".agent_check/token_report.json",
-            "--base-rev",
-            base_rev,
-        ]
-    )
+    tlr_cmd.extend([
+        "--plan", _resolve_plan_arg(root, plan_path), "--domain", domain,
+        "--gate-verdict", ".agent_check/gate_verdict.json",
+        "--token-report-json", ".agent_check/token_report.json",
+        "--base-rev", base_rev,
+    ])  # fmt: skip
     if date and date.strip():
         tlr_cmd.extend(["--date", date.strip()])
     resolved_mutmut: Path | None = mutmut_results
@@ -303,6 +305,8 @@ def run_close_story(
         if step_name == "full" and skip_full and full_digest is not None:
             print(format_skip_line("full", full_digest))
             continue
+        if step_name == "check_docs":
+            _sync_tlr_readme_if_present(resolved_root)
         executed_count += 1
         step_timeout = STEP_TIMEOUTS_S.get(step_name, DEFAULT_STEP_TIMEOUT_S)
         if runner is not None:

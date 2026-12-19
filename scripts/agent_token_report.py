@@ -37,17 +37,14 @@ from scripts.agent_check_lib.token_parser import (  # noqa: E402
     ConversationStats,
     analyze_transcript,
     resolve_target_transcripts,
+    resolve_transcripts_dir,
 )
 
 DEFAULT_CACHED_INPUT_WEIGHT: float = 0.10
 DEFAULT_OUTPUT_WEIGHT: float = 4.0
 DEFAULT_TIER_MULTIPLIERS: dict[str, float] = {
-    "router": 0.5,
-    "quick": 1.0,
-    "standard": 1.5,
-    "deep": 3.0,
-    "unknown": 1.0,
-}
+    "router": 0.5, "quick": 1.0, "standard": 1.5, "deep": 3.0, "unknown": 1.0,
+}  # fmt: skip
 
 
 @dataclass(frozen=True, slots=True)
@@ -353,10 +350,11 @@ def main(argv: list[str] | None = None) -> int:
         print(msg, file=sys.stderr)
         return rc
 
-    raw = (args.transcripts_dir or os.environ.get("ORCIA_TRANSCRIPTS_DIR", "")).strip()
-    if not raw:
+    has_target = bool(any(c.strip() for c in args.conv) or (args.project_id or "").strip())
+    env_dir = os.environ.get("ORCIA_TRANSCRIPTS_DIR")
+    tdir = resolve_transcripts_dir(args.transcripts_dir, env_dir, has_explicit_target=has_target)
+    if tdir is None:
         return _abort("SKIP: ORCIA_TRANSCRIPTS_DIR not set", 0)
-    tdir = Path(raw).expanduser()
     if not tdir.is_dir():
         return _abort(f"SKIP: transcripts directory not found: {tdir}", 0)
     project_id = (args.project_id or "").strip() or None
