@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import socket
@@ -17,6 +18,11 @@ from scripts.agent_check_lib.gitnexus_ast import (
     compute_ast_edges,
     is_source_code_file,
     sanitize_repo_rel_path,
+)
+from scripts.agent_check_lib.gitnexus_mcp_http import (
+    extract_impact_edges,
+    query_http_endpoint,
+    remaining_timeout,
 )
 from scripts.agent_check_lib.guardrails_config import is_diff_excluded
 from scripts.agent_check_lib.tier1_risk import match_tier1_domain
@@ -39,28 +45,6 @@ class BlastRadiusResult:
     fallback_reason: str | None = None
 
 
-def _extract_edge_paths(raw: object) -> set[str]:
-    if not isinstance(raw, list):
-        return set()
-    out: set[str] = set()
-    for item in raw:
-        val = (
-            item
-            if isinstance(item, str)
-            else (item.get("file") or item.get("path") if isinstance(item, dict) else None)
-        )
-        if isinstance(val, str) and (norm := sanitize_repo_rel_path(val)):
-            out.add(norm)
-    return out
-
-
-def _rem(deadline: float) -> float:
-    left = deadline - time.monotonic()
-    if left <= 0:
-        raise TimeoutError("gitnexus deadline exceeded")
-    return left
-
-
 def _query_endpoint(
     endpoint: str,
     *,
@@ -70,6 +54,30 @@ def _query_endpoint(
     deadline: float | None = None,
 ) -> tuple[set[str], set[str]]:
     eff_deadline = deadline or (time.monotonic() + min(max(timeout_ms, 1), MAX_TIMEOUT_MS) / 1000.0)
+    if endpoint.startswith("unix:"):
+        target: object = endpoint[7:] if endpoint.startswith("unix://") else endpoint[5:]
+        if not target:
+            raise ValueError("empty unix socket path")
+        family = socket.AF_UNIX
+    else:
+        u = urllib.parse.urlparse(endpoint)
+        scheme, host, port = u.scheme.lower(), u.hostname or "", u.port
+        if scheme not in {"tcp", "http"} or not host or (port is None and scheme == "tcp"):
+            raise ValueError(f"unsupported GitNexus endpoint: {endpoint}")
+        eff_port = port or 80
+        if scheme == "http":
+            path = (u.path or "/") + (f"?{u.query}" if u.query else "")
+            return query_http_endpoint(
+                host,
+                eff_port,
+                path,
+                repo_root=repo_root,
+                seed_files=seed_files,
+                deadline=eff_deadline,
+            )
+        family = socket.AF_INET
+        target = (host, eff_port)
+
     rpc = json.dumps(
         {
             "jsonrpc": "2.0",
@@ -78,74 +86,33 @@ def _query_endpoint(
             "params": {"repo_root": str(repo_root), "files": list(seed_files), "depth": 1},
         }
     ).encode("utf-8")
-
-    is_http = False
-    if endpoint.startswith("unix:"):
-        target: object = endpoint[7:] if endpoint.startswith("unix://") else endpoint[5:]
-        if not target:
-            raise ValueError("empty unix socket path")
-        family = socket.AF_UNIX
-        payload = rpc + b"\n"
-    else:
-        u = urllib.parse.urlparse(endpoint)
-        scheme, host, port = u.scheme.lower(), u.hostname or "", u.port
-        if scheme not in {"tcp", "http"} or not host or (port is None and scheme == "tcp"):
-            raise ValueError(f"unsupported GitNexus endpoint: {endpoint}")
-        eff_port = port or 80
-        family = socket.AF_INET
-        target = (host, eff_port)
-        if scheme == "http":
-            is_http = True
-            q = f"?{u.query}" if u.query else ""
-            hdr = (
-                f"POST {u.path or '/'}{q} HTTP/1.1\r\nHost: {host}:{eff_port}\r\n"
-                f"Content-Type: application/json\r\nContent-Length: {len(rpc)}\r\n"
-                "Connection: close\r\n\r\n"
-            ).encode("ascii")
-            payload = hdr + rpc
-        else:
-            payload = rpc + b"\n"
+    payload = rpc + b"\n"
 
     chunks: list[bytes] = []
     sock = socket.socket(family, socket.SOCK_STREAM)
     try:
-        sock.settimeout(_rem(eff_deadline))
+        sock.settimeout(remaining_timeout(eff_deadline))
         sock.connect(target)  # type: ignore[arg-type]
-        sock.settimeout(_rem(eff_deadline))
+        sock.settimeout(remaining_timeout(eff_deadline))
         sock.sendall(payload)
-        if not is_http:
-            with suppress(OSError):
-                sock.shutdown(socket.SHUT_WR)
+        with suppress(OSError):
+            sock.shutdown(socket.SHUT_WR)
         while True:
-            sock.settimeout(_rem(eff_deadline))
+            sock.settimeout(remaining_timeout(eff_deadline))
             chunk = sock.recv(65536)
             if not chunk:
                 break
             chunks.append(chunk)
-            if not is_http and b"\n" in chunk:
+            if b"\n" in chunk:
                 break
     finally:
         sock.close()
 
-    raw = b"".join(chunks)
-    if is_http:
-        sep = raw.find(b"\r\n\r\n")
-        if sep < 0:
-            raise ValueError("malformed HTTP response from GitNexus")
-        hdr_lines = raw[:sep].decode("latin-1").splitlines()
-        status = hdr_lines[0].split() if hdr_lines else []
-        if len(status) < 2 or not status[1].isdigit() or int(status[1]) >= 400:
-            raise ValueError(f"GitNexus HTTP error: {' '.join(status)}")
-        body = raw[sep + 4 :]
-    else:
-        body = raw.split(b"\n", 1)[0]
+    body = b"".join(chunks).split(b"\n", 1)[0]
     parsed = json.loads(body.decode("utf-8"))
-    if not isinstance(parsed, dict) or parsed.get("error") is not None:
+    if not isinstance(parsed, dict):
         raise ValueError(f"GitNexus RPC error: {parsed}")
-    res = parsed.get("result", parsed)
-    if not isinstance(res, dict):
-        return set(), set()
-    return _extract_edge_paths(res.get("callers")), _extract_edge_paths(res.get("callees"))
+    return extract_impact_edges(parsed)
 
 
 def _list_dirty_source_files(
@@ -221,7 +188,8 @@ def query_blast_radius(
 
     if active:
         try:
-            rpc_deadline = max(time.monotonic() + 0.02, total_deadline - 0.06)
+            tail_reserve_s = 0.04 if dirty else 0.01
+            rpc_deadline = max(time.monotonic() + 0.02, total_deadline - tail_reserve_s)
             callers, callees = _query_endpoint(
                 active,
                 repo_root=root,
@@ -241,7 +209,13 @@ def query_blast_radius(
                 callers |= dc
                 callees |= dl
                 source = "gitnexus+dirty_ast"
-        except (OSError, TimeoutError, ValueError, json.JSONDecodeError) as exc:
+        except (
+            OSError,
+            TimeoutError,
+            ValueError,
+            json.JSONDecodeError,
+            http.client.HTTPException,
+        ) as exc:
             reason = f"{type(exc).__name__}:{exc}"[:120]
 
     if source == "ast_fallback":

@@ -53,6 +53,12 @@ def _enforce_fast_suite_socket_hermeticity(request: pytest.FixtureRequest) -> It
         yield
 
 
+@pytest.fixture(autouse=True)
+def _isolate_gitnexus_api_url_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Ensure host `GITNEXUS_API_URL` never triggers outbound sockets during pytest."""
+    monkeypatch.delenv("GITNEXUS_API_URL", raising=False)
+
+
 @pytest.fixture(scope="session")
 def shared_readonly_fastapi_app() -> FastAPI:
     """Session-scoped read-only FastAPI app for OpenAPI schema and route-audit tests."""

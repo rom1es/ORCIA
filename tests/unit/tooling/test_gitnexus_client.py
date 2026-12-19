@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import gc
+import http.server
 import json
 import shutil
 import socket
@@ -11,6 +12,7 @@ import tempfile
 import threading
 import time
 import warnings
+from collections.abc import Callable
 from pathlib import Path
 
 import pytest
@@ -20,6 +22,10 @@ from scripts.agent_check_lib.gitnexus_client import (
     format_blast_radius_section,
     query_blast_radius,
     write_phase0_impact_json,
+)
+from scripts.agent_check_lib.gitnexus_mcp_http import (
+    _extract_mcp_content_edges,
+    extract_impact_edges,
 )
 
 
@@ -472,3 +478,409 @@ def test_gitnexus_dirty_untracked_subdir_and_path_traversal_sanitization(tmp_pat
         json.dumps({"files": ["../../outside/secret.py", "x/../src/seed.py"]}), encoding="utf-8"
     )
     assert load_impact_json(impact) == {"src/seed.py"}
+
+
+def _start_mcp_http_server(
+    handler_fn: Callable[
+        [dict[str, str], dict[str, object]], tuple[int, str, dict[str, str], bytes]
+    ],
+) -> tuple[int, http.server.ThreadingHTTPServer, threading.Thread]:
+    class _Handler(http.server.BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_POST(self) -> None:
+            length = int(self.headers.get("Content-Length", "0"))
+            raw_body = self.rfile.read(length)
+            payload = json.loads(raw_body.decode("utf-8"))
+            hdrs = {k.lower(): v for k, v in self.headers.items()}
+            status, content_type, extra_hdrs, resp_body = handler_fn(hdrs, payload)
+            self.send_response(status)
+            self.send_header("Content-Type", content_type)
+            self.send_header("Content-Length", str(len(resp_body)))
+            for k, v in extra_hdrs.items():
+                self.send_header(k, v)
+            self.end_headers()
+            self.wfile.write(resp_body)
+
+        def log_message(self, format: str, *args: object) -> None:
+            return
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), _Handler)
+    server.daemon_threads = True
+    port = int(server.server_address[1])
+    thread = threading.Thread(
+        target=server.serve_forever, kwargs={"poll_interval": 0.02}, daemon=True
+    )
+    thread.start()
+    return port, server, thread
+
+
+@pytest.mark.allow_local_socket
+def test_gitnexus_mcp_streamable_http_json_handshake_and_session(tmp_path: Path) -> None:
+    _seed_py_graph(tmp_path)
+    (tmp_path / "src" / "mcp_caller.py").write_text("X = 1\n", encoding="utf-8")
+    (tmp_path / "src" / "mcp_callee.py").write_text("Y = 2\n", encoding="utf-8")
+    lock = threading.Lock()
+    events: list[tuple[str, str | None, str | None]] = []
+
+    def _handle(
+        hdrs: dict[str, str], payload: dict[str, object]
+    ) -> tuple[int, str, dict[str, str], bytes]:
+        accept = hdrs.get("accept", "")
+        assert "application/json" in accept
+        assert "text/event-stream" in accept
+        method = str(payload.get("method", ""))
+        sid = hdrs.get("mcp-session-id")
+        with lock:
+            events.append((method, sid, accept))
+        if method == "initialize":
+            body = json.dumps(
+                {
+                    "jsonrpc": "2.0",
+                    "id": payload.get("id"),
+                    "result": {"protocolVersion": "2025-03-26"},
+                }
+            ).encode("utf-8")
+            return 200, "application/json", {"Mcp-Session-Id": "sess-json-1"}, body
+        assert method == "tools/call"
+        assert sid == "sess-json-1"
+        params = payload.get("params")
+        assert isinstance(params, dict)
+        assert params.get("name") == "impact"
+        args = params.get("arguments")
+        assert isinstance(args, dict)
+        assert args.get("depth") == 1
+        direction = args.get("direction")
+        inner = (
+            {"callers": ["src/mcp_caller.py"], "callees": []}
+            if direction == "upstream"
+            else {"callers": [], "callees": ["src/mcp_callee.py"]}
+        )
+        body = json.dumps(
+            {
+                "jsonrpc": "2.0",
+                "id": payload.get("id"),
+                "result": {"content": [{"type": "text", "text": json.dumps(inner)}]},
+            }
+        ).encode("utf-8")
+        return 200, "application/json", {}, body
+
+    port, server, thread = _start_mcp_http_server(_handle)
+    try:
+        blast = query_blast_radius(
+            tmp_path, ["src/seed.py"], endpoint=f"http://127.0.0.1:{port}/mcp"
+        )
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=1.5)
+
+    assert blast.source == "gitnexus"
+    assert blast.callers == ("src/mcp_caller.py",)
+    assert blast.callees == ("src/mcp_callee.py",)
+    assert events[0][0] == "initialize"
+    assert events[0][1] is None
+    assert sorted(m for m, _, _ in events[1:]) == ["tools/call", "tools/call"]
+
+
+@pytest.mark.allow_local_socket
+def test_gitnexus_mcp_streamable_http_sse_bydepth_with_trailing_prose(tmp_path: Path) -> None:
+    _seed_py_graph(tmp_path)
+    (tmp_path / "src" / "sse_caller.py").write_text("X = 1\n", encoding="utf-8")
+    (tmp_path / "src" / "sse_callee.py").write_text("Y = 2\n", encoding="utf-8")
+
+    def _sse(obj: dict[str, object]) -> bytes:
+        return f"event: message\ndata: {json.dumps(obj)}\n\n".encode()
+
+    def _handle(
+        hdrs: dict[str, str], payload: dict[str, object]
+    ) -> tuple[int, str, dict[str, str], bytes]:
+        method = str(payload.get("method", ""))
+        if method == "initialize":
+            return (
+                200,
+                "text/event-stream",
+                {"Mcp-Session-Id": "sess-sse-1"},
+                _sse(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": payload.get("id"),
+                        "result": {"protocolVersion": "2025-03-26"},
+                    }
+                ),
+            )
+        assert hdrs.get("mcp-session-id") == "sess-sse-1"
+        params = payload["params"]
+        assert isinstance(params, dict)
+        args = params["arguments"]
+        assert isinstance(args, dict)
+        direction = args["direction"]
+        edge_file = "src/sse_caller.py" if direction == "upstream" else "src/sse_callee.py"
+        impact_json = {
+            "direction": direction,
+            "byDepth": {
+                "1": [
+                    {"depth": 1, "filePath": edge_file, "relationType": "IMPORTS"},
+                    {"depth": 1, "filePath": "tests/test_skip.py", "relationType": "IMPORTS"},
+                ]
+            },
+        }
+        text = json.dumps(impact_json) + "\n\n---\n**Next:** Review d=1 items first."
+        return (
+            200,
+            "text/event-stream",
+            {},
+            _sse(
+                {
+                    "jsonrpc": "2.0",
+                    "id": payload.get("id"),
+                    "result": {"content": [{"type": "text", "text": text}]},
+                }
+            ),
+        )
+
+    port, server, thread = _start_mcp_http_server(_handle)
+    try:
+        blast = query_blast_radius(
+            tmp_path, ["src/seed.py"], endpoint=f"http://127.0.0.1:{port}/mcp"
+        )
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=1.5)
+
+    assert blast.source == "gitnexus"
+    assert blast.callers == ("src/sse_caller.py",)
+    assert blast.callees == ("src/sse_callee.py",)
+
+
+@pytest.mark.parametrize(
+    ("payload_obj", "trailing", "is_error", "expected_msg"),
+    [
+        (
+            {
+                "error": "Target 'scripts/agent_check.py' not found",
+                "target": {"name": "scripts/agent_check.py"},
+                "direction": "upstream",
+                "impactedCount": None,
+                "risk": "UNKNOWN",
+            },
+            "\n\n---\n**Next:** Review d=1 items first.",
+            None,
+            "Target 'scripts/agent_check.py' not found",
+        ),
+        (
+            {
+                "error": "Target 'src/missing.py' not found",
+                "risk": "UNKNOWN",
+            },
+            "",
+            False,
+            "Target 'src/missing.py' not found",
+        ),
+        (
+            {
+                "status": "ambiguous",
+                "target": {"name": "foo"},
+                "impactedCount": None,
+                "risk": "UNKNOWN",
+            },
+            "",
+            None,
+            "impactedCount=null",
+        ),
+        (
+            {
+                "status": "ambiguous",
+                "target": {"name": "foo"},
+                "impactedCount": None,
+                "risk": "UNKNOWN",
+            },
+            "",
+            False,
+            "impactedCount=null",
+        ),
+    ],
+)
+def test_extract_mcp_content_edges_raises_on_error_or_null_impacted_count(
+    payload_obj: dict[str, object],
+    trailing: str,
+    is_error: bool | None,
+    expected_msg: str,
+) -> None:
+    content: list[object] = [{"type": "text", "text": json.dumps(payload_obj) + trailing}]
+    with pytest.raises(ValueError, match=expected_msg):
+        _extract_mcp_content_edges(content, direction="upstream")
+
+    result: dict[str, object] = {"content": content}
+    if is_error is not None:
+        result["isError"] = is_error
+    parsed: dict[str, object] = {"jsonrpc": "2.0", "id": 1, "result": result}
+    with pytest.raises(ValueError, match=expected_msg):
+        extract_impact_edges(parsed, direction="upstream")
+
+
+def test_extract_mcp_content_edges_allows_zero_impacted_count() -> None:
+    content: list[object] = [
+        {
+            "type": "text",
+            "text": json.dumps({"direction": "upstream", "impactedCount": 0, "byDepth": {}}),
+        }
+    ]
+    assert _extract_mcp_content_edges(content, direction="upstream") == (set(), set())
+    assert extract_impact_edges(
+        {"jsonrpc": "2.0", "id": 1, "result": {"content": content}}, direction="upstream"
+    ) == (set(), set())
+
+
+@pytest.mark.allow_local_socket
+@pytest.mark.parametrize(
+    "mode",
+    [
+        "init_406",
+        "init_500",
+        "tool_error",
+        "empty_sse",
+        "content_not_found_error",
+        "content_null_impacted_count",
+    ],
+)
+def test_gitnexus_mcp_streamable_http_errors_fail_open(tmp_path: Path, mode: str) -> None:
+    _seed_py_graph(tmp_path)
+
+    def _handle(
+        _hdrs: dict[str, str], payload: dict[str, object]
+    ) -> tuple[int, str, dict[str, str], bytes]:
+        method = str(payload.get("method", ""))
+        if method == "initialize":
+            if mode == "init_406":
+                return 406, "application/json", {}, b'{"error":"not acceptable"}'
+            if mode == "init_500":
+                return 500, "application/json", {}, b'{"error":"boom"}'
+            return (
+                200,
+                "application/json",
+                {"Mcp-Session-Id": "sess-err"},
+                json.dumps(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": payload.get("id"),
+                        "result": {"protocolVersion": "2025-03-26"},
+                    }
+                ).encode("utf-8"),
+            )
+        if mode == "tool_error":
+            return (
+                200,
+                "application/json",
+                {},
+                json.dumps(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": payload.get("id"),
+                        "result": {"isError": True, "content": [{"type": "text", "text": "boom"}]},
+                    }
+                ).encode("utf-8"),
+            )
+        if mode == "content_not_found_error":
+            text = (
+                json.dumps(
+                    {
+                        "error": "Target 'src/seed.py' not found",
+                        "target": {"name": "src/seed.py"},
+                        "direction": "upstream",
+                        "impactedCount": None,
+                        "risk": "UNKNOWN",
+                    }
+                )
+                + "\n\n---\n**Next:** Review d=1 items first."
+            )
+            return (
+                200,
+                "application/json",
+                {},
+                json.dumps(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": payload.get("id"),
+                        "result": {"content": [{"type": "text", "text": text}]},
+                    }
+                ).encode("utf-8"),
+            )
+        if mode == "content_null_impacted_count":
+            text = json.dumps(
+                {
+                    "status": "ambiguous",
+                    "target": {"name": "src/seed.py"},
+                    "impactedCount": None,
+                    "risk": "UNKNOWN",
+                }
+            )
+            return (
+                200,
+                "application/json",
+                {},
+                json.dumps(
+                    {
+                        "jsonrpc": "2.0",
+                        "id": payload.get("id"),
+                        "result": {
+                            "isError": False,
+                            "content": [{"type": "text", "text": text}],
+                        },
+                    }
+                ).encode("utf-8"),
+            )
+        return 200, "text/event-stream", {}, b": keepalive comment only\n\n"
+
+    port, server, thread = _start_mcp_http_server(_handle)
+    try:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            blast = query_blast_radius(
+                tmp_path, ["src/seed.py"], endpoint=f"http://127.0.0.1:{port}/mcp"
+            )
+            gc.collect()
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=1.5)
+
+    assert blast.source == "ast_fallback"
+    assert blast.fallback_reason
+    if mode == "content_not_found_error":
+        assert "not found" in blast.fallback_reason
+    elif mode == "content_null_impacted_count":
+        assert "impactedCount=null" in blast.fallback_reason
+    assert blast.callers == ("src/caller.py",)
+    assert blast.callees == ("src/callee.py",)
+    assert [w for w in caught if issubclass(w.category, ResourceWarning)] == []
+
+
+@pytest.mark.allow_local_socket
+def test_gitnexus_mcp_streamable_http_stalled_times_out_under_600ms(tmp_path: Path) -> None:
+    _seed_py_graph(tmp_path)
+    stop_event = threading.Event()
+    port, thread = _start_stalled_tcp_server(stop_event)
+    try:
+        with warnings.catch_warnings(record=True) as caught:
+            warnings.simplefilter("always", ResourceWarning)
+            t0 = time.monotonic()
+            blast = query_blast_radius(
+                tmp_path,
+                ["src/seed.py"],
+                endpoint=f"http://127.0.0.1:{port}/mcp",
+                timeout_ms=250,
+            )
+            wall_s = time.monotonic() - t0
+            gc.collect()
+    finally:
+        stop_event.set()
+        thread.join(timeout=1.5)
+
+    assert wall_s < 0.6
+    assert blast.source == "ast_fallback"
+    assert blast.fallback_reason
+    assert blast.callers == ("src/caller.py",)
+    assert blast.callees == ("src/callee.py",)
+    assert [w for w in caught if issubclass(w.category, ResourceWarning)] == []

@@ -9,7 +9,7 @@ Regenerate with `.venv/bin/python scripts/generate_test_fixture_index.py`.
 
 | File | Summary | Key Symbols |
 | :--- | :--- | :--- |
-| `tests/conftest.py` | Global pytest configuration defaulting `ORCIA_ENV` to `"test"` and shared read-only app. | `_enforce_fast_suite_module_env_hermeticity [@fixture(module)]`, `_enforce_fast_suite_socket_hermeticity [@fixture]`, `_isolate_seeded_test_app_state [@fixture]`, `pytest_collection_finish()`, `pytest_collection_modifyitems()`, `seeded_test_app [@fixture(session)]`, `shared_openapi_schema [@fixture(session)]`, `shared_readonly_fastapi_app [@fixture(session)]` |
+| `tests/conftest.py` | Global pytest configuration defaulting `ORCIA_ENV` to `"test"` and shared read-only app. | `_enforce_fast_suite_module_env_hermeticity [@fixture(module)]`, `_enforce_fast_suite_socket_hermeticity [@fixture]`, `_isolate_gitnexus_api_url_env [@fixture]`, `_isolate_seeded_test_app_state [@fixture]`, `pytest_collection_finish()`, `pytest_collection_modifyitems()`, `seeded_test_app [@fixture(session)]`, `shared_openapi_schema [@fixture(session)]`, `shared_readonly_fastapi_app [@fixture(session)]` |
 | `tests/integration/conftest.py` | Session-scoped PG18 + lazy Redis + SeaweedFS fixtures with xdist worker isolation. | `isolated_worker_pg18_env [@fixture]`, `isolated_worker_redis_env [@fixture]`, `isolated_worker_s3_env [@fixture]`, `shared_integration_topology [@fixture(session)]`, `shared_pg18_topology [@fixture(session)]`, `shared_redis_service [@fixture(session)]`, `shared_seaweedfs_service [@fixture(session)]` |
 | `tests/unit/conftest.py` | Shared unit-test fixtures with env neutralization and cached `RepoSourceIndex`. | `repo_source_index [@fixture(session)]` |
 ## Unit Fakes (`tests/unit/fakes/`)
