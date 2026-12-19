@@ -67,6 +67,11 @@ from orcia_core.ports.log_sink import (
     LogSinkQueryPort,
     NoopLogSinkAdapter,
 )
+from orcia_core.ports.pii_scrubber_port import (
+    PiiScrubberPort,
+    PiiScrubResult,
+    PiiTokenVaultBackendPort,
+)
 from orcia_core.ports.reflexive_runtime_ports import (
     AgentTraceEvent,
     PendingWritePreviewSpec,
@@ -140,6 +145,9 @@ __all__ = [
     "McpExposedToolSpec",
     "NoopLogSinkAdapter",
     "PendingWritePreviewSpec",
+    "PiiScrubResult",
+    "PiiScrubberPort",
+    "PiiTokenVaultBackendPort",
     "ReflexiveActionKind",
     "ReflexiveEventStreamPort",
     "ReflexiveLlmChunk",

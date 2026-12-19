@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import os
+from typing import Any
+
 from fastapi import Request
 
 from orcia_api.dependencies._assistant_tools_codegraph import (
@@ -17,6 +20,7 @@ from orcia_api.dependencies._core_providers import (
     get_auth_service,
     get_configured_db_engine,
     get_permission_broker_service,
+    should_auto_init_infra,
 )
 from orcia_api.dependencies._rag_availability_guards import get_optional_embedding_port
 from orcia_api.dependencies._telemetry_sinks import (
@@ -29,6 +33,7 @@ from orcia_api.dependencies.workspace_and_packs import (
     get_surgical_explorer_service,
 )
 from orcia_core.agents import GovernedAssistantToolRouter, RedisToolIdempotencyStore
+from orcia_core.gates.pii_scrubber import PiiReversibleScrubber
 from orcia_core.gates.sandbox import SubprocessTier1SandboxAdapter
 from orcia_core.kernel.events import DomainEvent
 from orcia_core.observability.logging import get_logger
@@ -40,6 +45,7 @@ from orcia_core.ports.assistant_tool_executor_port import (
     SkillCatalogEntry,
 )
 from orcia_core.ports.embedding import EmbeddingPort
+from orcia_core.ports.pii_scrubber_port import PiiScrubberPort, PiiTokenVaultBackendPort
 
 logger = get_logger("orcia.api.dependencies.assistant_tools")
 
@@ -174,6 +180,77 @@ async def build_assistant_tool_catalog_context_async(
     )
 
 
+class _ResilientSyncRedisPiiVault(PiiTokenVaultBackendPort):
+    """Synchronous Redis vault wrapper that degrades gracefully to in-memory on errors."""
+
+    def __init__(self, client: Any) -> None:
+        self._client = client
+
+    def setex(self, name: str, time: int, value: str) -> Any:
+        try:
+            return self._client.setex(name, time, value)
+        except Exception as exc:
+            logger.warning(
+                "assistant_tool_pii_vault_setex_failed",
+                key=name,
+                error_type=type(exc).__name__,
+            )
+            return None
+
+    def get(self, name: str) -> str | bytes | None:
+        try:
+            val: str | bytes | None = self._client.get(name)
+            return val
+        except Exception as exc:
+            logger.warning(
+                "assistant_tool_pii_vault_get_failed",
+                key=name,
+                error_type=type(exc).__name__,
+            )
+            return None
+
+    def close(self) -> None:
+        close_fn = getattr(self._client, "close", None)
+        if callable(close_fn):
+            close_fn()
+
+
+def _resolve_pii_scrubber(request: Request) -> PiiScrubberPort:
+    """Resolve and cache `PiiReversibleScrubber` implementing `PiiScrubberPort`."""
+    existing: PiiScrubberPort | None = getattr(request.app.state, "pii_scrubber", None)
+    if existing is not None:
+        return existing
+
+    vault_backend: PiiTokenVaultBackendPort | None = getattr(
+        request.app.state, "pii_vault_backend", None
+    )
+    if vault_backend is None:
+        redis_url = os.environ.get("REDIS_URL", "").strip()
+        has_async_redis = getattr(request.app.state, "redis_client", None) is not None
+        if redis_url and (has_async_redis or should_auto_init_infra("REDIS_URL")):
+            try:
+                import redis as sync_redis
+
+                sync_client = sync_redis.Redis.from_url(
+                    redis_url,
+                    decode_responses=True,
+                    socket_connect_timeout=0.5,
+                    socket_timeout=0.5,
+                    retry_on_timeout=False,
+                )
+                vault_backend = _ResilientSyncRedisPiiVault(sync_client)
+                request.app.state.pii_vault_backend = vault_backend
+            except Exception as exc:
+                logger.warning(
+                    "assistant_tool_pii_vault_init_failed",
+                    error_type=type(exc).__name__,
+                )
+
+    scrubber: PiiScrubberPort = PiiReversibleScrubber(vault_backend=vault_backend)
+    request.app.state.pii_scrubber = scrubber
+    return scrubber
+
+
 def get_governed_assistant_tool_router(request: Request) -> AssistantToolExecutorPort:
     """FastAPI `Depends` provider returning `GovernedAssistantToolRouter` wired to PG18/Redis."""
     cached: AssistantToolExecutorPort | None = getattr(
@@ -205,6 +282,7 @@ def get_governed_assistant_tool_router(request: Request) -> AssistantToolExecuto
         sandbox_port=SubprocessTier1SandboxAdapter(),
         audit_ledger_sink=resolve_audit_ledger_sink(request),
         idempotency_store=idem_store,
+        pii_scrubber=_resolve_pii_scrubber(request),
         rag_search_fn=rag_fn,
         ontology_lookup_fn=onto_fn,
         skill_runner_fn=skill_fn,

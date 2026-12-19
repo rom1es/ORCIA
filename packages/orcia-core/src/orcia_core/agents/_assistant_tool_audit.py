@@ -40,6 +40,7 @@ async def record_tool_audit_ledger(
     latency_ms: float,
     cost_usd: float = 0.0,
     reason_code: str = "",
+    pii_redacted_count: int = 0,
 ) -> str | None:
     """Persist an immutable per-tool row into `audit_ledger` (`ASSISTANT_TOOL_INVOKED`/`DENIED`)."""
     if sink is None:
@@ -76,6 +77,7 @@ async def record_tool_audit_ledger(
             "reason_code": reason_code,
             "masked_arguments": masked_args,
             "workspace_slug": request.workspace_id,
+            "pii_redacted_count": max(0, int(pii_redacted_count)),
         },
     )
     try:

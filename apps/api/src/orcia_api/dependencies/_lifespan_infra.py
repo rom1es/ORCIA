@@ -232,6 +232,10 @@ async def shutdown_app_resources(app: FastAPI, tracer_provider: Any) -> None:
     if redis_client is not None:
         with suppress(Exception):
             await redis_client.aclose()
+    pii_vault_backend = getattr(app.state, "pii_vault_backend", None)
+    if pii_vault_backend is not None and hasattr(pii_vault_backend, "close"):
+        with suppress(Exception):
+            pii_vault_backend.close()
     close_api_dramatiq_broker(app)
     dbos_durable_engine = getattr(app.state, "dbos_durable_engine", None)
     if dbos_durable_engine is not None:

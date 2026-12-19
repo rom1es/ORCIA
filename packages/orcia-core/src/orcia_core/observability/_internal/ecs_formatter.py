@@ -62,6 +62,7 @@ _PII_CAMEL_KEY_RE = re.compile(
     r"(?:Email|Phone(?:Number)?|Iban|Ssn|Nir|CreditCard|CardNumber|Mobile|Telephone)"
     r"(?:$|(?=[A-Z_. -]))"
 )
+_PII_TOKEN_RE = re.compile(r"^\[PII_[A-Z]+_\d+\](?:[\s,;]+\[PII_[A-Z]+_\d+\])*$")
 
 _INLINE_PII_RE = re.compile(
     r"\bCANARY_PII_[A-Za-z0-9_\-]+\b|"
@@ -157,6 +158,34 @@ def _scrub_secrets_only_text(text: str) -> str:
     return redacted
 
 
+def scrub_secrets_only_text(text: str) -> str:
+    """Redact inline secrets and registered secret values while leaving PII intact."""
+    return _scrub_secrets_only_text(text)
+
+
+def _scrub_secret_only_value(val: object) -> object:
+    if isinstance(val, SecretRef):
+        return REDACTED_PLACEHOLDER
+    if isinstance(val, dict):
+        return scrub_secrets_only_dict(val)
+    if isinstance(val, (list, tuple)):
+        return [_scrub_secret_only_value(item) for item in val]
+    if isinstance(val, str):
+        return _scrub_secrets_only_text(val)
+    return val
+
+
+def scrub_secrets_only_dict(payload: dict[str, object]) -> dict[str, object]:
+    """Recursively redact sensitive keys, `SecretRef`, and inline secrets without masking PII."""
+    sanitized: dict[str, object] = {}
+    for key, val in payload.items():
+        if _SENSITIVE_KEY_RE.search(str(key)):
+            sanitized[key] = REDACTED_PLACEHOLDER
+        else:
+            sanitized[key] = _scrub_secret_only_value(val)
+    return sanitized
+
+
 def scrub_sensitive_text(text: str) -> str:
     """Replace inline credentials, JWTs, PATs, SecretRef, registered secrets, and PII."""
     redacted = _scrub_secrets_only_text(text)
@@ -186,6 +215,8 @@ def _scrub_pii_keyed_value(val: object) -> object:
         val == REDACTED_PLACEHOLDER or _scrub_secrets_only_text(val) != val
     ):
         return REDACTED_PLACEHOLDER
+    if isinstance(val, str) and _PII_TOKEN_RE.match(val.strip()):
+        return val
     return REDACTED_PII_PLACEHOLDER if val is not None else None
 
 

@@ -161,6 +161,7 @@ class AssistantToolExecutionResult:
     deduplicated: bool = False
     latency_ms: float = 0.0
     cost_usd: float = 0.0
+    pii_redacted_count: int = 0
     approval_proposal: dict[str, Any] | None = None
     sse_events: tuple[AssistantToolSseEvent, ...] = ()
 

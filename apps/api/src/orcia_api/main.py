@@ -30,6 +30,7 @@ def create_app() -> FastAPI:
     from orcia_api._router_registry import register_all_routers
     from orcia_api.dependencies.core_and_lifespan import app_lifespan, initialize_app_services
     from orcia_api.errors.registry import OrciaDomainError, resolve_domain_error_mapping
+    from orcia_api.middleware.security_headers import SecurityHeadersMiddleware
     from orcia_api.middleware.trace_and_error import (
         TraceContextMiddleware,
         build_problem_response,
@@ -130,6 +131,7 @@ def create_app() -> FastAPI:
         return await call_next(request)
 
     application.add_middleware(TraceContextMiddleware)
+    application.add_middleware(SecurityHeadersMiddleware)
     register_exception_handlers(application)
     register_all_routers(application)
     install_openapi_bearer_security(application)

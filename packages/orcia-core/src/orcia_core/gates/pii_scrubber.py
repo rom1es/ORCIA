@@ -14,8 +14,14 @@ from __future__ import annotations
 
 import json
 import re
-from dataclasses import dataclass, field
-from typing import Any, Protocol, runtime_checkable
+import time
+from typing import Any
+
+from orcia_core.ports.pii_scrubber_port import (
+    PiiScrubberPort,
+    PiiScrubResult,
+    PiiTokenVaultBackendPort,
+)
 
 _EMAIL_RE = re.compile(r"\b[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}\b")
 _IBAN_RE = re.compile(r"\b[A-Z]{2}\d{2}(?:\s?[A-Z0-9]{4}){3,7}(?:\s?[A-Z0-9]{1,3})?\b")
@@ -44,30 +50,7 @@ _COT_FIELD_KEYS: frozenset[str] = frozenset(
 )
 
 
-@runtime_checkable
-class PiiTokenVaultBackendPort(Protocol):
-    """Optional Redis-compatible key-value backend for `PiiReversibleScrubber` (`NFR-SEC-2`)."""
-
-    def setex(self, name: str, time: int, value: str) -> Any:
-        """Store JSON token map under `name` with TTL `time` seconds."""
-        ...
-
-    def get(self, name: str) -> str | bytes | None:
-        """Retrieve JSON token map stored under `name`."""
-        ...
-
-
-@dataclass(frozen=True, slots=True)
-class PiiScrubResult:
-    """Result of reversible PII scrubbing on a text or structured payload (`NFR-SEC-2`)."""
-
-    run_id: str
-    scrubbed_text: str
-    token_to_original: dict[str, str] = field(default_factory=dict)
-    redacted_count: int = 0
-
-
-class PiiReversibleScrubber:
+class PiiReversibleScrubber(PiiScrubberPort):
     """Reversible PII pseudonymizer scoped per `run_id` (`anonymize_pii_reversible: true`)."""
 
     def __init__(
@@ -79,25 +62,42 @@ class PiiReversibleScrubber:
         self._backend = vault_backend
         self.ttl_seconds = max(60, ttl_seconds)
         self._memory_vault: dict[str, dict[str, str]] = {}
+        self._memory_vault_expiry: dict[str, float] = {}
+
+    def _evict_expired_memory(self) -> None:
+        now = time.monotonic()
+        expired = [k for k, exp in self._memory_vault_expiry.items() if exp <= now]
+        for key in expired:
+            self._memory_vault.pop(key, None)
+            self._memory_vault_expiry.pop(key, None)
 
     def _redis_key(self, run_id: str) -> str:
         return f"pii:vault:run:{run_id}"
 
     def get_token_map(self, run_id: str) -> dict[str, str]:
         """Return `{token: original_value}` map for `run_id` from Redis or memory."""
+        self._evict_expired_memory()
         if self._backend is not None:
             raw = self._backend.get(self._redis_key(run_id))
             if raw is not None:
                 text = raw.decode("utf-8") if isinstance(raw, bytes) else str(raw)
-                loaded = json.loads(text)
+                try:
+                    loaded = json.loads(text)
+                except (ValueError, TypeError):
+                    loaded = None
                 if isinstance(loaded, dict):
                     mapping = {str(k): str(v) for k, v in loaded.items()}
                     self._memory_vault[run_id] = dict(mapping)
+                    self._memory_vault_expiry[run_id] = time.monotonic() + self.ttl_seconds
                     return mapping
         return dict(self._memory_vault.get(run_id, {}))
 
     def _save_token_map(self, run_id: str, token_to_original: dict[str, str]) -> None:
+        self._evict_expired_memory()
+        if not token_to_original:
+            return
         self._memory_vault[run_id] = dict(token_to_original)
+        self._memory_vault_expiry[run_id] = time.monotonic() + self.ttl_seconds
         if self._backend is not None:
             self._backend.setex(
                 self._redis_key(run_id),
@@ -114,6 +114,7 @@ class PiiReversibleScrubber:
     ) -> PiiScrubResult:
         """Replace PII and secrets in `text` with deterministic tokens scoped to `run_id`."""
         token_to_original = self.get_token_map(run_id)
+        initial_map_len = len(token_to_original)
         original_to_token: dict[str, str] = {v: k for k, v in token_to_original.items()}
         counters: dict[str, int] = {
             "EMAIL": 0,
@@ -167,7 +168,8 @@ class PiiReversibleScrubber:
 
             scrubbed = pattern.sub(_replace_match, scrubbed)
 
-        self._save_token_map(run_id, token_to_original)
+        if len(token_to_original) > initial_map_len:
+            self._save_token_map(run_id, token_to_original)
         return PiiScrubResult(
             run_id=run_id,
             scrubbed_text=scrubbed,
@@ -265,6 +267,7 @@ def purge_executor_chain_of_thought(
 __all__ = [
     "PiiReversibleScrubber",
     "PiiScrubResult",
+    "PiiScrubberPort",
     "PiiTokenVaultBackendPort",
     "purge_executor_chain_of_thought",
 ]

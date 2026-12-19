@@ -18,6 +18,8 @@ from orcia_core.observability._internal.ecs_formatter import (
     resolve_environment,
     resolve_log_level,
     resolve_version,
+    scrub_secrets_only_dict,
+    scrub_secrets_only_text,
     scrub_sensitive_dict,
     scrub_sensitive_text,
 )
@@ -209,6 +211,8 @@ __all__ = [
     "register_sensitive_secret_value",
     "resolve_log_level",
     "resolve_or_create_trace_id",
+    "scrub_secrets_only_dict",
+    "scrub_secrets_only_text",
     "scrub_sensitive_dict",
     "scrub_sensitive_text",
 ]

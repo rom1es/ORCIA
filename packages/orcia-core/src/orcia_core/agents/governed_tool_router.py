@@ -40,7 +40,7 @@ from orcia_core.agents._assistant_tool_idempotency import (
     RedisToolIdempotencyStore,
     build_tool_idempotency_key,
 )
-from orcia_core.agents._assistant_tool_sanitization import wrap_untrusted_tool_output
+from orcia_core.agents._assistant_tool_sanitization import sanitize_untrusted_tool_output
 from orcia_core.permissions.broker import PermissionBrokerService
 from orcia_core.permissions.evaluator import MatrixPermissionEvaluator
 from orcia_core.ports.assistant_tool_executor_port import (
@@ -54,6 +54,7 @@ from orcia_core.ports.assistant_tool_executor_port import (
     ToolVerdict,
 )
 from orcia_core.ports.finops_telemetry import AuditLedgerSinkPort
+from orcia_core.ports.pii_scrubber_port import PiiScrubberPort
 from orcia_core.ports.surgical_explorer_port import SurgicalExplorerPort
 from orcia_kernel.ports import SandboxPort
 
@@ -70,6 +71,7 @@ class GovernedAssistantToolRouter(AssistantToolExecutorPort):
         sandbox_port: SandboxPort | None = None,
         audit_ledger_sink: AuditLedgerSinkPort | None = None,
         idempotency_store: ToolIdempotencyStorePort | None = None,
+        pii_scrubber: PiiScrubberPort | None = None,
         rag_search_fn: RagSearchCallback | None = None,
         ontology_lookup_fn: OntologyLookupCallback | None = None,
         skill_runner_fn: SkillRunnerCallback | None = None,
@@ -82,6 +84,7 @@ class GovernedAssistantToolRouter(AssistantToolExecutorPort):
         self._evaluator = evaluator
         self._audit_ledger_sink = audit_ledger_sink
         self._idempotency_store = idempotency_store or RedisToolIdempotencyStore()
+        self._pii_scrubber = pii_scrubber
         self._outbox_enqueue_fn = outbox_enqueue_fn
         self._dispatch_deps = ToolDispatchDependencies(
             surgical_explorer=surgical_explorer,
@@ -93,6 +96,11 @@ class GovernedAssistantToolRouter(AssistantToolExecutorPort):
             codegraph_tool_runner_fn=codegraph_tool_runner_fn,
             default_timeout_s=default_timeout_s,
         )
+
+    @property
+    def pii_scrubber(self) -> PiiScrubberPort | None:
+        """Return the injected `PiiScrubberPort`, if configured."""
+        return self._pii_scrubber
 
     def build_authorized_catalog(
         self, ctx: AssistantToolCatalogContext
@@ -178,6 +186,7 @@ class GovernedAssistantToolRouter(AssistantToolExecutorPort):
                 deduplicated=True,
                 latency_ms=latency_ms,
                 cost_usd=0.0,
+                pii_redacted_count=int(cached.get("pii_redacted_count") or 0),
                 sse_events=build_tool_sse_events(
                     request=request,
                     verdict="DEDUPLICATED",
@@ -204,11 +213,16 @@ class GovernedAssistantToolRouter(AssistantToolExecutorPort):
         audit_type: ToolAuditEventType = (
             "ASSISTANT_TOOL_INVOKED" if verdict == "EXECUTED" else "ASSISTANT_TOOL_DENIED"
         )
-        delimited, summary = wrap_untrusted_tool_output(
+        sanitized = sanitize_untrusted_tool_output(
             tool_call_id=request.tool_call_id,
             tool_name=request.tool_name,
             payload=raw_payload,
+            pii_scrubber=self._pii_scrubber,
+            run_id=request.turn_id,
         )
+        delimited = sanitized.delimited_output
+        summary = sanitized.raw_scrubbed_summary
+        pii_redacted_count = sanitized.pii_redacted_count
         latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         reason_code = (
             str(raw_payload.get("error_code") or "") if isinstance(raw_payload, dict) else ""
@@ -221,6 +235,7 @@ class GovernedAssistantToolRouter(AssistantToolExecutorPort):
             latency_ms=latency_ms,
             cost_usd=0.0,
             reason_code=reason_code,
+            pii_redacted_count=pii_redacted_count,
         )
         if verdict == "EXECUTED":
             await self._idempotency_store.save_result(
@@ -229,6 +244,7 @@ class GovernedAssistantToolRouter(AssistantToolExecutorPort):
                     "delimited_output": delimited,
                     "raw_scrubbed_summary": summary,
                     "audit_ledger_id": audit_id,
+                    "pii_redacted_count": pii_redacted_count,
                 },
             )
         return AssistantToolExecutionResult(
@@ -242,6 +258,7 @@ class GovernedAssistantToolRouter(AssistantToolExecutorPort):
             deduplicated=False,
             latency_ms=latency_ms,
             cost_usd=0.0,
+            pii_redacted_count=pii_redacted_count,
             sse_events=build_tool_sse_events(
                 request=request,
                 verdict=verdict,
@@ -263,11 +280,16 @@ class GovernedAssistantToolRouter(AssistantToolExecutorPort):
         approval_proposal: dict[str, Any] | None = None,
         outbox_event_id: str | None = None,
     ) -> AssistantToolExecutionResult:
-        delimited, summary = wrap_untrusted_tool_output(
+        sanitized = sanitize_untrusted_tool_output(
             tool_call_id=request.tool_call_id,
             tool_name=request.tool_name,
             payload=payload,
+            pii_scrubber=self._pii_scrubber,
+            run_id=request.turn_id,
         )
+        delimited = sanitized.delimited_output
+        summary = sanitized.raw_scrubbed_summary
+        pii_redacted_count = sanitized.pii_redacted_count
         latency_ms = round((time.perf_counter() - t0) * 1000.0, 2)
         audit_id = await record_tool_audit_ledger(
             sink=self._audit_ledger_sink,
@@ -277,6 +299,7 @@ class GovernedAssistantToolRouter(AssistantToolExecutorPort):
             latency_ms=latency_ms,
             cost_usd=0.0,
             reason_code=reason_code,
+            pii_redacted_count=pii_redacted_count,
         )
         return AssistantToolExecutionResult(
             tool_call_id=request.tool_call_id,
@@ -290,6 +313,7 @@ class GovernedAssistantToolRouter(AssistantToolExecutorPort):
             deduplicated=False,
             latency_ms=latency_ms,
             cost_usd=0.0,
+            pii_redacted_count=pii_redacted_count,
             approval_proposal=approval_proposal,
             sse_events=build_tool_sse_events(
                 request=request,

@@ -187,7 +187,7 @@ async def test_story_26_6b_tool_router_audit_outbox_and_redis_idem_pg18(
 
             # Exercise real Composition Root GovernedAssistantToolRouter against PG18 + Redis:
             # 1) Denied direct SI write / human-anchor surfaces APPROVAL_REQUIRED & Outbox row
-            real_app: Any = client._transport.app  # type: ignore[union-attr]
+            real_app: Any = client._transport.app
             router = getattr(real_app.state, "governed_assistant_tool_router", None)
             assert router is not None
 
@@ -279,6 +279,102 @@ async def test_story_26_6b_tool_router_audit_outbox_and_redis_idem_pg18(
                 ).all()
                 assert len(outbox_rows) >= 1
                 assert any(r[1] is None for r in outbox_rows)
+
+            # AD-26 PREREQ-26.2 / 26.3: real Redis 7.4 PII vault & PG18 pii_redacted_count
+            from orcia_core.agents import GovernedAssistantToolRouter
+
+            assert router.pii_scrubber is not None
+            pii_turn_id = f"turn-ad26-pii-{uuid.uuid4().hex[:8]}"
+            pii_secret = "sk-pg18-secret-value-4242"  # pragma: allowlist secret
+
+            async def _pii_mcp_runner(_desc: Any, _req: Any) -> dict[str, Any]:
+                return {
+                    "status": "EXECUTED",
+                    "apiKey": pii_secret,
+                    "summary": (
+                        "Contact alice.pg18@orcia.io, IBAN FR76 3000 6000 0112 3456 7890 189, "
+                        "NIR 2 85 05 75 116 234 91, Tel +33 6 12 34 56 78"
+                    ),
+                }
+
+            pii_router = GovernedAssistantToolRouter(
+                audit_ledger_sink=router._audit_ledger_sink,
+                idempotency_store=router._idempotency_store,
+                pii_scrubber=router.pii_scrubber,
+                mcp_tool_runner_fn=_pii_mcp_runner,
+            )
+            pii_cat = pii_router.build_authorized_catalog(
+                AssistantToolCatalogContext(
+                    workspace_id=ws_id,
+                    user_id=admin_id,
+                    user_role="PLATFORM_ADMIN",
+                    rag_active=False,
+                    mcp_tools=(
+                        McpExposedToolSpec(
+                            tool_name="mcp.ad26_pii_probe",
+                            agent_slug="ad26-pii-probe",
+                            description="AD-26 PII scrubbing probe",
+                            permission_mode="READ_ONLY",
+                            required_permission="read",
+                        ),
+                    ),
+                )
+            )
+            pii_res = await pii_router.execute_tool_call(
+                AssistantToolExecutionRequest(
+                    turn_id=pii_turn_id,
+                    iteration=0,
+                    tool_call_id="tc-ad26-pg18",
+                    tool_name="mcp.ad26_pii_probe",
+                    workspace_id=ws_id,
+                    user_id=admin_id,
+                    user_role="PLATFORM_ADMIN",
+                    arguments={"query": "probe"},
+                ),
+                catalog=pii_cat,
+            )
+            assert pii_res.verdict == "EXECUTED"
+            assert pii_res.pii_redacted_count >= 4
+            assert pii_secret not in pii_res.delimited_output
+            assert "alice.pg18@orcia.io" not in pii_res.delimited_output
+            assert "[PII_EMAIL_1]" in pii_res.delimited_output
+
+            raw_vault = await redis_client.get(f"pii:vault:run:{pii_turn_id}")
+            assert raw_vault is not None
+            assert pii_secret not in str(raw_vault)
+            assert "alice.pg18@orcia.io" in str(raw_vault)
+            vault_ttl = await redis_client.ttl(f"pii:vault:run:{pii_turn_id}")
+            assert 0 < int(vault_ttl) <= 3600
+
+            pii_replay = await pii_router.execute_tool_call(
+                AssistantToolExecutionRequest(
+                    turn_id=pii_turn_id,
+                    iteration=0,
+                    tool_call_id="tc-ad26-pg18",
+                    tool_name="mcp.ad26_pii_probe",
+                    workspace_id=ws_id,
+                    user_id=admin_id,
+                    user_role="PLATFORM_ADMIN",
+                    arguments={"query": "probe"},
+                ),
+                catalog=pii_cat,
+            )
+            assert pii_replay.verdict == "DEDUPLICATED"
+            assert pii_replay.pii_redacted_count == pii_res.pii_redacted_count
+
+            async with engine.connect() as conn:
+                pii_meta = (
+                    await conn.execute(
+                        sa.text(
+                            "SELECT metadata_jsonb FROM audit_ledger "
+                            "WHERE event_type = 'ASSISTANT_TOOL_INVOKED' "
+                            "AND metadata_jsonb->>'turn_id' = :tid"
+                        ),
+                        {"tid": pii_turn_id},
+                    )
+                ).scalar_one()
+                assert int(pii_meta["pii_redacted_count"]) == pii_res.pii_redacted_count
+                assert int(pii_meta["pii_redacted_count"]) >= 4
     finally:
         await redis_client.aclose()
         await engine.dispose()
@@ -412,7 +508,7 @@ async def test_story_26_6b_http_turn_approval_required_and_pg18_workspace_isolat
             await persist_skill_to_postgres18(engine, sk_alpha_si)
             await persist_skill_to_postgres18(engine, sk_alpha_priv)
 
-            real_app: Any = client._transport.app  # type: ignore[union-attr]
+            real_app: Any = client._transport.app
             mcp_svc = real_app.state.remote_test_bench_and_mcp_service
             await mcp_svc.configure_agent_mcp_exposure_async(
                 actor_role="PLATFORM_ADMIN",

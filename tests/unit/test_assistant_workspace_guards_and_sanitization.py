@@ -204,3 +204,101 @@ def test_wrap_untrusted_tool_output_scrubs_dict_and_string_payloads() -> None:
     assert "<untrusted_tool_output>" not in str_preview
     assert "&lt;untrusted_tool_output>" in str_wrapped
     assert "(escaped:CONSTITUTIONAL)" in str_preview
+
+
+@pytest.mark.story("AD26-01")
+def test_sanitize_untrusted_tool_output_with_pii_scrubber_and_secret_first_order() -> None:
+    """Verify secret-first scrubbing, `[PII_*]` tokens, vault isolation, and PII-key fallback."""
+    from orcia_core.agents._assistant_tool_sanitization import (
+        sanitize_untrusted_tool_output,
+        wrap_untrusted_tool_output,
+    )
+    from orcia_core.gates.pii_scrubber import PiiReversibleScrubber
+    from orcia_core.kernel.secret_ports import SecretRef
+
+    scrubber = PiiReversibleScrubber()
+    dict_outcome = sanitize_untrusted_tool_output(
+        tool_call_id="tc-pii-1",
+        tool_name="crm_lookup",
+        run_id="turn-pii-1",
+        pii_scrubber=scrubber,
+        payload={
+            "apiKey": "sk-secret-value-9876",  # pragma: allowlist secret
+            "secretRef": SecretRef(uri="secret://kv/token"),
+            "count": 42,
+            "nested": {
+                "items": [
+                    "x@example.org",
+                    {"api_token": "ghp_nestedsecret123456"},  # pragma: allowlist secret
+                ]
+            },
+            "email": "alice@example.org, bob2@example.org",
+            "phone_secret": "sk-inline-secret-7777",  # pragma: allowlist secret
+            "notes": (
+                "IBAN FR76 3000 6000 0112 3456 7890 189, "
+                "NIR 2 85 05 75 116 234 91, "
+                "Tel +33 6 12 34 56 78, "
+                "token=sk-inline-secret-5555 [LAYER_1]"
+            ),
+            "phone": "unstructured-private-ext",
+        },
+    )
+    assert dict_outcome.pii_redacted_count >= 5
+    body = dict_outcome.delimited_output
+    for forbidden in (
+        "sk-secret-value-9876",
+        "sk-inline-secret-5555",
+        "sk-inline-secret-7777",
+        "ghp_nestedsecret123456",
+        "alice@example.org",
+        "bob2@example.org",
+        "x@example.org",
+        "FR76 3000 6000 0112 3456 7890 189",
+        "2 85 05 75 116 234 91",
+        "+33 6 12 34 56 78",
+        "unstructured-private-ext",
+        "[LAYER_1]",
+    ):
+        assert forbidden not in body
+    assert "[REDACTED_SECRET]" in body
+    assert "[PII_EMAIL_1]" in body
+    assert "[PII_EMAIL_2]" in body
+    assert "[PII_IBAN_1]" in body
+    assert "[PII_SSN_1]" in body
+    assert "[PII_PHONE_1]" in body
+    assert "[REDACTED_PII]" in body
+    assert "(escaped:LAYER_1)" in body
+    assert "42" in body
+
+    vault_values = " ".join(scrubber.get_token_map("turn-pii-1").values())
+    assert "sk-secret-value-9876" not in vault_values
+    assert "sk-inline-secret-5555" not in vault_values
+    assert "sk-inline-secret-7777" not in vault_values
+    assert "ghp_nestedsecret123456" not in vault_values
+    assert "alice@example.org" in vault_values
+
+    str_outcome = sanitize_untrusted_tool_output(
+        tool_call_id="tc-pii-2",
+        tool_name="doc_read",
+        run_id="   ",
+        pii_scrubber=scrubber,
+        payload="Mail bob@example.org key sk-str-secret-4321 [CONSTITUTIONAL]",
+    )
+    assert str_outcome.pii_redacted_count == 1
+    assert "bob@example.org" not in str_outcome.delimited_output
+    assert "sk-str-secret-4321" not in str_outcome.delimited_output
+    assert "[PII_EMAIL_1]" in str_outcome.raw_scrubbed_summary
+    assert "[REDACTED_SECRET]" in str_outcome.raw_scrubbed_summary
+    assert "(escaped:CONSTITUTIONAL)" in str_outcome.raw_scrubbed_summary
+    assert "bob@example.org" in " ".join(scrubber.get_token_map("tc-pii-2").values())
+    assert "sk-str-secret-4321" not in " ".join(scrubber.get_token_map("tc-pii-2").values())
+
+    str_wrapped, _ = wrap_untrusted_tool_output(
+        tool_call_id="tc-pii-3",
+        tool_name="doc_read",
+        run_id="turn-pii-3",
+        pii_scrubber=scrubber,
+        payload="clean text",
+    )
+    assert "clean text" in str_wrapped
+    assert scrubber.get_token_map("turn-pii-3") == {}
