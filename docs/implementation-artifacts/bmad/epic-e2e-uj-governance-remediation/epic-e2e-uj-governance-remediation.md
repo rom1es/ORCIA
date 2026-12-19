@@ -16,6 +16,7 @@ companions: []
 after: []
 refined: true
 risk: medium
+status: done
 ---
 
 # E2E Coverage, User Journey Alignment & Bidirectional Governance Gate Hardening
