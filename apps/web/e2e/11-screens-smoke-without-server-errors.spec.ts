@@ -44,6 +44,7 @@ test.describe("TEST-06 · 11 — Écrans Administration, Organisation, Glossaire
       ...PLATFORM_SCREENS,
       { route: `/spaces/${encodeURIComponent(wsId)}/assistant`, testId: "four-zone-central-workspace" },
       { route: `/spaces/${encodeURIComponent(wsId)}/processes`, testId: "four-zone-central-workspace" },
+      { route: `/spaces/${encodeURIComponent(wsId)}/deliverables`, testId: "space-deliverables-route-view" },
     ];
     for (const { route, testId } of screens) {
       await page.goto(route);

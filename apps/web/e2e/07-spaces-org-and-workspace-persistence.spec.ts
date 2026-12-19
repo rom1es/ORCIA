@@ -1,12 +1,16 @@
 /** @uj UJ-9, UJ-14, UJ-18 | @cap CAP-050, CAP-067, CAP-080 */
 import { expect, test } from "./support/e2eCaptureFixture";
 import { switchUiLocaleViaUserSettings } from "./helpers/bilingualI18nHelpers";
+import {
+  expectZeroVisibleErrorBanners,
+  watchUnexpectedPageAndApiErrors,
+} from "./support/apiErrors";
 import { getBearerTokenFromSession } from "./support/authAndOrgHelpers";
 import { expectDbRowExists } from "./support/dbAssertions";
 import { resetDay0 } from "./support/day0";
 import { createFirstAdminViaApi } from "./support/firstAdmin";
 import { createBuAndTeamViaUi, createWorkspaceViaUi } from "./support/orgAndWorkspace";
-import { apiGet, reloadColdFromPg } from "./support/typedApiRequest";
+import { apiGet, apiPut, reloadColdFromPg } from "./support/typedApiRequest";
 
 test.describe("TEST-05 · 07 — My Spaces: organization, workspace and real F5", () => {
   test.beforeEach(async ({ page }) => {
@@ -99,6 +103,159 @@ test.describe("TEST-05 · 07 — My Spaces: organization, workspace and real F5"
       "SELECT id, slug, name FROM workspaces WHERE name = :name",
       { name: "Espace E2E Comptabilité" },
       "Workspace persisted in PG18 workspaces",
+    );
+  });
+
+  test("Workspace deliverables route verifies empty state, run-scoped @v1 CAS URIs, cross-workspace isolation, and cold F5", async ({
+    page,
+  }) => {
+    const errors = watchUnexpectedPageAndApiErrors(page);
+    await createBuAndTeamViaUi(page);
+    const wsA = await createWorkspaceViaUi(
+      page,
+      "Espace Livrables Alpha",
+      "espace-livrables-alpha",
+    );
+    const wsB = await createWorkspaceViaUi(
+      page,
+      "Espace Livrables Beta",
+      "espace-livrables-beta",
+    );
+    expect(wsA.id).toBeTruthy();
+    expect(wsB.id).toBeTruthy();
+    expect(wsA.id).not.toBe(wsB.id);
+
+    // REQ-08a: Empty state on freshly created Workspace A
+    await page.goto(`/spaces/${encodeURIComponent(wsA.id)}/deliverables`);
+    await expect(page.getByTestId("space-deliverables-route-view")).toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId("space-deliverables-header")).toBeVisible();
+    await expect(page.getByTestId("space-deliverables-header-title")).toBeVisible();
+    await expect(page.getByTestId("space-deliverables-badge")).toBeVisible();
+    await expect(page.getByTestId("workspace-deliverables-panel")).toBeVisible();
+    await expect(page.getByTestId("workspace-deliverables-destination")).toContainText(
+      `orcia://workspaces/${wsA.slug}/deliverables`,
+    );
+    await expect(page.getByTestId("workspace-deliverables-empty-state")).toBeVisible();
+    await expect(page.getByTestId("workspace-deliverables-list")).toHaveCount(0);
+    await expectZeroVisibleErrorBanners(page);
+
+    // REQ-08b: Populate run-scoped @v1 deliverables via PG18 platform-setup-state (strict 11 keys)
+    const adminToken = await getBearerTokenFromSession(page);
+    const getSnapRes = await apiGet<{
+      org_units: Record<string, unknown>[];
+      rbac_grants: Record<string, unknown>[];
+      llm_tiers: Record<string, unknown>[];
+      workspaces: Record<string, unknown>[];
+      datasources: Record<string, unknown>[];
+      packs: Record<string, unknown>[];
+      workflows: Record<string, unknown>[];
+      runs: Record<string, unknown>[];
+      catalog_items: Record<string, unknown>[];
+      ontology_concepts: Record<string, unknown>[];
+      audit_events: Record<string, unknown>[];
+    }>(page, "/api/v1/bootstrap/platform-setup-state", { token: adminToken });
+    expect(getSnapRes.status()).toBe(200);
+    const snap = await getSnapRes.json();
+
+    const runAlpha = {
+      runId: "run-deliv-alpha",
+      workspaceId: wsA.id,
+      workspaceName: wsA.name,
+      title: "Dossier Architecture Alpha",
+      status: "COMPLETED",
+      currentStepKey: "wf-deliverables-alpha",
+      executionMode: "COACHING",
+      accessMode: "CONTRIBUTOR_ACTION_REQUIRED",
+      budgetConsumedUsd: 0,
+      blackboardSummary: "E2E run Alpha",
+    };
+    const runBeta = {
+      runId: "run-deliv-beta",
+      workspaceId: wsB.id,
+      workspaceName: wsB.name,
+      title: "Dossier Securite Beta",
+      status: "RUNNING",
+      currentStepKey: "wf-deliverables-beta",
+      executionMode: "COACHING",
+      accessMode: "CONTRIBUTOR_ACTION_REQUIRED",
+      budgetConsumedUsd: 0,
+      blackboardSummary: "E2E run Beta",
+    };
+
+    const putSnapRes = await apiPut(page, "/api/v1/bootstrap/platform-setup-state", {
+      token: adminToken,
+      data: {
+        org_units: snap.org_units ?? [],
+        rbac_grants: snap.rbac_grants ?? [],
+        llm_tiers: snap.llm_tiers ?? [],
+        workspaces: snap.workspaces ?? [],
+        datasources: snap.datasources ?? [],
+        packs: snap.packs ?? [],
+        workflows: snap.workflows ?? [],
+        runs: [...(snap.runs ?? []), runAlpha, runBeta],
+        catalog_items: snap.catalog_items ?? [],
+        ontology_concepts: snap.ontology_concepts ?? [],
+        audit_events: snap.audit_events ?? [],
+      },
+    });
+    expect(putSnapRes.status()).toBe(200);
+
+    // REQ-08b & REQ-08c: Cold F5 reload on Workspace A and bidirectional isolation
+    await reloadColdFromPg(page);
+    await expect(page.getByTestId("space-deliverables-route-view")).toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId("space-deliverables-header")).toBeVisible();
+    await expect(page.getByTestId("space-deliverables-badge")).toBeVisible();
+    await expect(page.getByTestId("workspace-deliverables-list")).toBeVisible({ timeout: 15000 });
+    await expect(page.getByTestId("workspace-deliverables-empty-state")).toHaveCount(0);
+
+    const alphaItem = page.getByTestId("workspace-deliverable-item-run-deliv-alpha");
+    await expect(alphaItem).toBeVisible();
+    await expect(alphaItem).toContainText("Dossier Architecture Alpha");
+    await expect(alphaItem).toContainText(
+      `orcia://workspaces/${wsA.slug}/artifacts/dossier-architecture-alpha@v1`,
+    );
+    await expect(alphaItem).toContainText("@v1");
+    await expect(alphaItem).toContainText("COMPLETED");
+    await expect(page.getByTestId("workspace-deliverable-item-run-deliv-beta")).toHaveCount(0);
+    await expect(page.getByTestId("workspace-deliverables-panel")).not.toContainText(
+      "Dossier Securite Beta",
+    );
+
+    await page.goto(`/spaces/${encodeURIComponent(wsB.id)}/deliverables`);
+    await expect(page.getByTestId("space-deliverables-route-view")).toBeVisible({ timeout: 20000 });
+    await expect(page.getByTestId("workspace-deliverables-destination")).toContainText(
+      `orcia://workspaces/${wsB.slug}/deliverables`,
+    );
+    const betaItem = page.getByTestId("workspace-deliverable-item-run-deliv-beta");
+    await expect(betaItem).toBeVisible({ timeout: 15000 });
+    await expect(betaItem).toContainText("Dossier Securite Beta");
+    await expect(betaItem).toContainText(
+      `orcia://workspaces/${wsB.slug}/artifacts/dossier-securite-beta@v1`,
+    );
+    await expect(betaItem).toContainText("@v1");
+    await expect(betaItem).toContainText("RUNNING");
+    await expect(page.getByTestId("workspace-deliverable-item-run-deliv-alpha")).toHaveCount(0);
+    await expect(page.getByTestId("workspace-deliverables-panel")).not.toContainText(
+      "Dossier Architecture Alpha",
+    );
+
+    await expectZeroVisibleErrorBanners(page);
+    expect(errors, errors.join("\n")).toEqual([]);
+
+    expectDbRowExists(
+      "SELECT key FROM platform_settings WHERE key = 'platform_setup_state_v1' AND value_jsonb::text LIKE '%run-deliv-alpha%' AND value_jsonb::text LIKE '%run-deliv-beta%'",
+      undefined,
+      "Both runs persisted in PG18 platform_settings",
+    );
+    expectDbRowExists(
+      "SELECT id, slug, name FROM workspaces WHERE name = :name",
+      { name: wsA.name },
+      "Workspace A persisted in PG18 workspaces",
+    );
+    expectDbRowExists(
+      "SELECT id, slug, name FROM workspaces WHERE name = :name",
+      { name: wsB.name },
+      "Workspace B persisted in PG18 workspaces",
     );
   });
 });
