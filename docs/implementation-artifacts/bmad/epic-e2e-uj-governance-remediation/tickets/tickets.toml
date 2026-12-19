@@ -1,0 +1,166 @@
+# E2E Coverage, User Journey Alignment & Bidirectional Governance Gate Hardening — Ordered Story Breakdown
+
+[[entry]]
+id = 1
+type = "story"
+title = "E2E Header and Capabilities Registry Parity Gate"
+description = "Enforce bidirectional `@uj`/`@cap` header <-> `capabilities.yaml` parity in `infra/scripts/uj_e2e_coverage.py`, add the missing `@uj` header on spec `22`, realign all 9 drifted E2E spec headers, and extend `test_uj_e2e_coverage_gate.py`."
+verify = "Unit tests confirm the gate catches missing headers and drift, all 29 existing specs show 0 header<->YAML mismatches, and `capabilities-index.md` plus `pnpm site:check` pass."
+covers = ["REQ-01", "REQ-02", "REQ-03"]
+okrs = ["OKR-1"]
+invariants = ["INV-2", "INV-4"]
+context = [
+  "infra/scripts/uj_e2e_coverage.py",
+  "tests/unit/test_uj_e2e_coverage_gate.py",
+  "docs/product/capabilities.yaml",
+  "docs/product/capabilities-index.md",
+  "apps/web/e2e/00-stack-smoke.spec.ts",
+  "apps/web/e2e/11-screens-smoke-without-server-errors.spec.ts",
+  "apps/web/e2e/12-epic16-reflexive-trace-and-line-inspector.spec.ts",
+  "apps/web/e2e/15-organization-iam-secops-inbox-and-observer.spec.ts",
+  "apps/web/e2e/21-assistant-citations-v5-audit-help-showcase.spec.ts",
+  "apps/web/e2e/22-assistant-tool-loop-approval-and-reattach.spec.ts",
+  "apps/web/e2e/29-epic-29-canonical-headers-bilingual.spec.ts",
+  "apps/web/e2e/30-epic-30-ux-hardening-and-lifecycle.spec.ts",
+  "apps/web/e2e/31-epic-31-declarative-apm-packs-roundtrip.spec.ts",
+]
+after = []
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "PRD Capabilities and User Journey Alignment for Epics 23 31 Git and RAG"
+description = "Add `UJ-21` and `FR-37`–`FR-40` to `prd.md`, update `EXPERIENCE.md` §9, bump `EXPECTED_UJ_NUMBERS`/`EXPECTED_FR_IDS` in `test_uj_prd_experience_consistency.py`, register `CAP-230`/`CAP-310` (`runtime`) and `CAP-320`/`CAP-330` (Option A: `docs` + `e2e_remediation_ref`), and sync spec headers `23`, `29`, and `31`."
+verify = "`test_uj_e2e_coverage_gate.py`, `test_uj_prd_experience_consistency.py`, `pnpm site:check`, and `agent_check.py gate --profile pre-merge` pass with `UJ-1`–`UJ-21`, `FR-1`–`FR-40`, and `CAP-230`/`CAP-310`/`CAP-320`/`CAP-330`."
+covers = ["REQ-04", "REQ-05", "REQ-06", "REQ-07"]
+okrs = ["OKR-2"]
+invariants = ["INV-2", "INV-3", "INV-4"]
+context = [
+  "docs/planning-artifacts/prds/prd-ORCIA-2026-10-24/prd.md",
+  "docs/planning-artifacts/ux-designs/ux-ORCIA-2026-10-24/EXPERIENCE.md",
+  "docs/product/capabilities.yaml",
+  "docs/product/capabilities-index.md",
+  "tests/unit/test_uj_prd_experience_consistency.py",
+  "apps/web/e2e/23-bilingual-fr-en-i18n-and-rfc9457.spec.ts",
+  "apps/web/e2e/29-epic-29-canonical-headers-bilingual.spec.ts",
+  "apps/web/e2e/31-epic-31-declarative-apm-packs-roundtrip.spec.ts",
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "E2E Coverage for Workspace Deliverables Route"
+description = "Add functional Playwright E2E coverage for `/spaces/$workspaceId/deliverables` covering empty state, populated run-scoped `@v1` CAS URI item, cross-workspace isolation, cold F5 reload, and smoke navigation in spec `11`."
+verify = "Playwright targeted runs pass on specs `07` (or new split spec) and `11` with zero console/5xx errors, cold F5 persistence, and parity check passing."
+covers = ["REQ-08"]
+okrs = ["OKR-3"]
+invariants = ["INV-1", "INV-2", "INV-4"]
+context = [
+  "apps/web/src/routes/SpaceSecondaryRouteViews.tsx",
+  "apps/web/src/routes/SpaceRoutesTree.tsx",
+  "apps/web/e2e/07-spaces-org-and-workspace-persistence.spec.ts",
+  "apps/web/e2e/11-screens-smoke-without-server-errors.spec.ts",
+  "docs/product/capabilities.yaml",
+]
+after = [2]
+hitl = false
+risk = "low"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "E2E Coverage for GitHub Connector SSH Deploy Keys and Guided Git Sources"
+description = "Create `32-github-connector-ssh-keys-and-git-sources.spec.ts` covering native `GITHUB` connector creation, Ed25519 deploy key generation (public-only display, write-only secret), SSRF/probe check, guided Git repo onboarding in Workspace Sources, PG18 persistence across F5, and promote `CAP-320` to `verification: runtime`."
+verify = "Targeted Playwright run on spec `32` passes deterministically at `$0` with zero secret leakage, and `CAP-320` reaches `verification: runtime` with `uj_e2e_coverage.py` passing."
+covers = ["REQ-09"]
+okrs = ["OKR-2", "OKR-3"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4"]
+context = [
+  "apps/web/e2e/32-github-connector-ssh-keys-and-git-sources.spec.ts",
+  "apps/web/e2e/support/workspaceAndCatalogHelpers.ts",
+  "packages/orcia-core/src/orcia_core/permissions/enterprise_connectors.py",
+  "apps/web/src/features/admin/connectors/EnterpriseConnectorsSettingsSection.tsx",
+  "apps/web/src/features/workspaces/sources/WorkspaceSourceAttachModal.tsx",
+  "docs/product/capabilities.yaml",
+  "docs/product/capabilities-index.md",
+]
+after = [2]
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "E2E Coverage for Source Code RAG URI Authorization and Governed CodeGraph"
+description = "Create `33-source-code-rag-uri-auth-and-codegraph.spec.ts` covering cross-workspace URI authorization (`403`), deterministic local fixture repo doc+AST indexing sync state, governed CodeGraph/RAG Assistant tool call with `$0` cassette LLM and `[S1]`/`[G1]` citations across cold F5, and promote `CAP-330` to `verification: runtime`."
+verify = "Targeted Playwright run on spec `33` passes deterministically at `$0`, cross-workspace URI access is rejected with `403`, and `CAP-330` reaches `verification: runtime`."
+covers = ["REQ-10"]
+okrs = ["OKR-2", "OKR-3"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4"]
+context = [
+  "apps/web/e2e/33-source-code-rag-uri-auth-and-codegraph.spec.ts",
+  "packages/orcia-connectors/src/orcia_connectors/codegraph/providers.py",
+  "apps/api/src/orcia_api/routers/workspace_datasources.py",
+  "apps/api/src/orcia_api/routers/codegraph_mcp.py",
+  "docs/product/capabilities.yaml",
+  "docs/product/capabilities-index.md",
+]
+after = [2]
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "E2E Hardening for OIDC SSO Policy Flow and Assistant Stream Abort"
+description = "Extend `14-auth-2fa-account-and-profile.spec.ts` with a deterministic local loopback OIDC SSO stub flow (`CAP-001`/`UJ-13`), and extend `02-assistant-streaming-and-folders.spec.ts` plus `localLlmCassetteServer.ts` with a slow-stream SSE Stop/Abort button test verifying Lock V5 release (`CAP-075`/`UJ-17`)."
+verify = "Targeted Playwright runs on specs `02` and `14` pass with zero external network calls, OIDC exclusive-mode lockout verified, and mid-stream SSE abort plus follow-up turn verified across cold F5."
+covers = ["REQ-11", "REQ-12"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-4"]
+context = [
+  "apps/web/e2e/02-assistant-streaming-and-folders.spec.ts",
+  "apps/web/e2e/14-auth-2fa-account-and-profile.spec.ts",
+  "apps/web/e2e/support/localLlmCassetteServer.ts",
+  "apps/web/e2e/support/authAndOrgHelpers.ts",
+]
+after = [1, 2]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 7
+type = "story"
+title = "E2E Depth Hardening for Single Spec User Journeys UJ2 and UJ15"
+description = "Expand `16-ai-models-reindex-connectors-and-broker.spec.ts` (`UJ-15`) to cover `JIRA`, `CONFLUENCE`, and `SMTP_MAIL` write-only secret persistence alongside GitHub (`32`), and audit/harden `19-orchestration-whatif-replay-and-gates.spec.ts` (`UJ-2`) for full UI-driven What-If challenge and targeted step-N replay."
+verify = "Targeted Playwright runs on specs `16` and `19` pass cleanly; `UJ-15` spans specs `16` and `32` with multi-provider masking verified, and `UJ-2` UI-driven replay is confirmed without redundant padding."
+covers = ["REQ-13", "REQ-14"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-4"]
+context = [
+  "apps/web/e2e/16-ai-models-reindex-connectors-and-broker.spec.ts",
+  "apps/web/e2e/19-orchestration-whatif-replay-and-gates.spec.ts",
+]
+after = [4]
+hitl = false
+risk = "low"
+refine = true
+plan_checkpoint = true
+done_checkpoint = true
