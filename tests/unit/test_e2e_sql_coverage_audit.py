@@ -183,6 +183,13 @@ SPEC_ALLOWED_DOMAIN_TABLES: dict[str, frozenset[str]] = {
             "pack_draft_memberships",
         }
     ),
+    "32-github-connector-ssh-keys-and-git-sources.spec.ts": frozenset(
+        {
+            "enterprise_connectors",
+            "workspace_datasources",
+            "audit_ledger",
+        }
+    ),
     "shell.spec.ts": frozenset({"users", "platform_auth_settings"}),
 }
 

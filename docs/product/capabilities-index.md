@@ -2,7 +2,7 @@
 
 # ORCIA Capabilities Compact Index
 
-Total: **70** capabilities (**70** live, **68** runtime) — Grep `CAP-xxx` in `docs/product/capabilities.yaml` with bounded line read when editing.
+Total: **70** capabilities (**70** live, **69** runtime) — Grep `CAP-xxx` in `docs/product/capabilities.yaml` with bounded line read when editing.
 
 | ID | Title | Kind | Status | Verification | UJs | E2E Specs |
 | :--- | :--- | :--- | :--- | :--- | :--- | ---: |
@@ -31,7 +31,7 @@ Total: **70** capabilities (**70** live, **68** runtime) — Grep `CAP-xxx` in `
 | `CAP-051` | Account directory (anti-lockout), 12-char temporary password, 6-role… | feature | live | runtime | UJ-14 | 1 |
 | `CAP-052` | Multi-provider LLM abstraction and automatic tier-based routing | feature | live | runtime | UJ-15 | 1 |
 | `CAP-053` | AI Models — authentication, connection test, SSRF guard | feature | live | runtime | UJ-15 | 1 |
-| `CAP-054` | Connector Hub (Git, Jira, Confluence, SMTP_MAIL) and secret management | feature | live | runtime | UJ-15 | 1 |
+| `CAP-054` | Connector Hub (Git, Jira, Confluence, SMTP_MAIL) and secret management | feature | live | runtime | UJ-15 | 2 |
 | `CAP-055` | Workflow studio and pack registry | feature | live | runtime | UJ-19 | 2 |
 | `CAP-056` | Business packs — backend catalog, streamlined screen, single activati… | feature | live | runtime | UJ-19 | 2 |
 | `CAP-057` | Durable initialization wizards | feature | live | runtime | UJ-19 | 1 |
@@ -65,7 +65,7 @@ Total: **70** capabilities (**70** live, **68** runtime) — Grep `CAP-xxx` in `
 | `CAP-140` | ORCIA Process Studio v2 — Interactive Value Stream Map (11-step Macro… | feature | live | runtime | UJ-10, UJ-19 | 4 |
 | `CAP-150` | Architectural Simplification of 100% Declarative Packs (packs/sdlc &… | feature | live | runtime | UJ-19 | 1 |
 | `CAP-160` | Reflexive orchestration (goal-driven My Assistant, My Agents & Proces… | feature | live | runtime | UJ-10, UJ-17 | 5 |
-| `CAP-180` | Multi-Nature Workspace Sources Redesign (/workspaces/$wsId/sources),… | feature | live | runtime | UJ-18 | 1 |
+| `CAP-180` | Multi-Nature Workspace Sources Redesign (/workspaces/$wsId/sources),… | feature | live | runtime | UJ-18 | 2 |
 | `CAP-190` | Reliable AI Models Hub, 0-Token Dynamic Discovery, Real Probe (Chat m… | feature | live | runtime | UJ-15 | 1 |
 | `CAP-200` | Immutable auditable provenance (append-only audit_ledger), consolidat… | feature | live | runtime | UJ-8 | 2 |
 | `CAP-201` | Autonomous execution under contract, idempotent event triggers, and p… | feature | live | runtime | UJ-11, UJ-12 | 2 |
@@ -74,5 +74,5 @@ Total: **70** capabilities (**70** live, **68** runtime) — Grep `CAP-xxx` in `
 | `CAP-230` | Bilingual FR/EN i18n, canonical localized screen headers, cold F5 loc… | feature | live | runtime | UJ-13, UJ-16, UJ-20 | 2 |
 | `CAP-260` | Governed Assistant Tool Router, dynamic workspace catalog (surgical,… | feature | live | runtime | UJ-17 | 1 |
 | `CAP-310` | Declarative APM Pack Composer, publish, signed .zip roundtrip, worksp… | feature | live | runtime | UJ-19, UJ-21 | 1 |
-| `CAP-320` | Native GitHub connector, Ed25519 SSH deploy keys, SSRF/probe guard, a… | feature | live | docs | UJ-15, UJ-18 | 0 |
+| `CAP-320` | Native GitHub connector, Ed25519 SSH deploy keys, SSRF/probe guard, a… | feature | live | runtime | UJ-15, UJ-18 | 1 |
 | `CAP-330` | Source Code RAG indexing (doc + AST, RRF), POLLING_24H sweep, workspa… | feature | live | docs | UJ-17, UJ-18 | 0 |

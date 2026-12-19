@@ -14,13 +14,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 353,
+    "techLeadReportsCount": 355,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
-    "verifiedCapabilitiesCount": 68,
+    "verifiedCapabilitiesCount": 69,
     "userJourneysCount": 21,
     "coveredUserJourneysCount": 21,
-    "e2eCoveredCapabilitiesCount": 65
+    "e2eCoveredCapabilitiesCount": 66
   },
   "activeRoutes": [
     "/",
@@ -578,6 +578,20 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-19-story-epic-e2e-uj-governance-remediation-story-1-e2e-header-and-capabilities-registry-parity-gate-tech-lead-report.md",
       "domain": "General (feature)",
       "summary": "Enforce bidirectional @uj/@cap header <-> capabilities.yaml parity in infra/scripts/uj_e2e_coverage.py, add the missing @uj header on spec 22, realign all 9 drifted E2E spec headers, and…"
+    },
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "story-e2e-coverage-for-workspace-deliverables-route",
+      "reportFile": "2026-12-19-story-e2e-coverage-for-workspace-deliverables-route-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Add functional Playwright E2E coverage for /spaces/$workspaceId/deliverables covering empty state, populated run-scoped @v1 CAS URI item, cross-workspace isolation, cold F5 reload, and smoke navi…"
+    },
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "4",
+      "reportFile": "2026-12-19-story-4-e2e-coverage-for-github-connector-ssh-deploy-keys-and-guided-git-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Create 32-github-connector-ssh-keys-and-git-sources.spec.ts covering native GITHUB connector creation, Ed25519 deploy key generation (public-only display, write-only secret), SSRF/probe check, gu…"
     },
     {
       "date": "2026-12-18",
