@@ -1,0 +1,125 @@
+# AD-26 Governed Assistant Plugins & Zero-Egress Webview — Story Breakdown
+
+[[entry]]
+id = 1
+type = "story"
+title = "Phase 0a HTTP CSP Headers and PiiScrubberPort Wiring"
+description = "Close `PREREQ-26.1`, `PREREQ-26.2`, and `PREREQ-26.3`: emit enforcing CSP and baseline security headers in `infra/docker/nginx.conf` and `apps/api/src/orcia_api/main.py`; define hexagonal `PiiScrubberPort` in `packages/orcia-core/src/orcia_core/ports/` wired at `apps/api/src/orcia_api/dependencies/assistant_tools.py`; and wire `PiiReversibleScrubber` into `_assistant_tool_sanitization.py` and `governed_tool_router.py` with `pii_redacted_count` recorded in `audit_ledger` metadata."
+verify = "Unit/integration tests confirm baseline CSP and security headers, `lint-imports` passes with `0` violations, `PiiReversibleScrubber` pseudonymizes emails/IBANs/SSNs/phones on tool payloads (`[PII_*]`), and `pii_redacted_count` lands in `audit_ledger` metadata."
+covers = ["REQ-01", "REQ-02", "REQ-03"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-5"]
+context = [
+  "docs/architecture/adr/AD-26-assistant-plugins-webview-governance.md",
+  "infra/docker/nginx.conf",
+  "apps/api/src/orcia_api/main.py",
+  "apps/api/src/orcia_api/dependencies/assistant_tools.py",
+  "packages/orcia-core/src/orcia_core/gates/pii_scrubber.py",
+  "packages/orcia-core/src/orcia_core/agents/_assistant_tool_sanitization.py",
+  "packages/orcia-core/src/orcia_core/agents/governed_tool_router.py",
+  "packages/orcia-core/src/orcia_core/agents/_assistant_tool_audit.py",
+]
+after = []
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Phase 0b Tier 2 RBAC Tool Bridge and Prompt Parity"
+description = "Close `PREREQ-26.4`, `PREREQ-26.5`, and `PREREQ-26.6`: lock down Tier 2 UI asset import/activation in `_packs_scope_guards.py` and `_workspace_packs_guards.py` via `platform_settings` digest allowlist (`If-Match`, `403 ERR_TIER2_PLUGIN_APPROVAL_REQUIRED`); add `POST /api/v1/workspaces/<ws_id>/assistant/turns/<turn_id>/plugin-tool-call` enforcing concrete workspace UUID (rejecting `scope-global`), `passthrough`, and `user ∩ plugin` delegation through `GovernedAssistantToolRouter` Steps A–E; and align 5-layer prompt definitions across `assistant_prompt_builder.py` and `assistant_prompt_preview.py` with sanitized `<plugin_formatting_capabilities>` slot and SHA-256 parity."
+verify = "Negative RBAC tests prove `403 ERR_TIER2_PLUGIN_APPROVAL_REQUIRED` and `If-Match` enforcement; endpoint tests verify concrete UUID rejection of `scope-global`, `passthrough`, and `audit_ledger` logging; prompt tests verify identical layer IDs, immutability flags, and SHA-256 parity."
+covers = ["REQ-04", "REQ-05", "REQ-06"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-3", "INV-4", "INV-5"]
+context = [
+  "docs/architecture/adr/AD-26-assistant-plugins-webview-governance.md",
+  "apps/api/src/orcia_api/routers/_packs_scope_guards.py",
+  "apps/api/src/orcia_api/routers/_workspace_packs_guards.py",
+  "packages/orcia-core/src/orcia_core/agents/_assistant_tool_guards.py",
+  "packages/orcia-core/src/orcia_core/agents/governed_tool_router.py",
+  "packages/orcia-core/src/orcia_core/ports/assistant_tool_executor_port.py",
+  "packages/orcia-core/src/orcia_core/orchestration/assistant_prompt_builder.py",
+  "packages/orcia-core/src/orcia_core/orchestration/assistant_prompt_preview.py",
+  "packages/orcia-core/src/orcia_core/orchestration/_assistant_turn_engine_plan.py",
+]
+after = [1]
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Phase 1 MarkdownPluginRegistry and MathML Extraction"
+description = "Introduce Tier 1 `MarkdownPluginRegistry` (`FencedBlockPlugin`, `InlineSyntaxPlugin`) in `@orcia/ui`, propagate `isStreaming` from `AssistantActiveStreamContent.tsx`, extract commit `e1a36a34`'s LaTeX MathML renderer into the first built-in Tier 1 plugin, and shrink `FormattedMarkdownContent.tsx` to `<= 250` lines with zero `dangerouslySetInnerHTML`."
+verify = "Vitest confirms `formatted-markdown-math.test.tsx` passes with zero regression, new registry and `isStreaming` tests pass, `FormattedMarkdownContent.tsx <= 250` lines, and zero `dangerouslySetInnerHTML` exists across all markdown/plugin modules."
+covers = ["REQ-07", "REQ-08", "REQ-09"]
+okrs = ["OKR-2"]
+invariants = ["INV-2", "INV-3", "INV-5"]
+context = [
+  "docs/architecture/adr/AD-26-assistant-plugins-webview-governance.md",
+  "packages/ui/src/components/FormattedMarkdownContent.tsx",
+  "packages/ui/src/components/markdownBlockParser.ts",
+  "packages/ui/src/components/latexMathRenderer.ts",
+  "packages/ui/src/primitives/AssistantActiveStreamContent.tsx",
+  "packages/ui/src/__tests__/formatted-markdown-math.test.tsx",
+  "packages/ui/src/index.ts",
+]
+after = []
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Phase 2 Zero-Egress Webview Host and Mermaid Pilot"
+description = "Hard-blocked by Phase 0 and Phase 1 (`after = [1, 2, 3]`). Build `<PluginWebviewFrame />` (`sandbox=\"allow-scripts\"`, opaque origin, zero-egress CSP without `navigate-to 'none'`, typed `postMessage` JSON-RPC bridge, `5,000 ms` watchdog, `256 KB` cap), pin `mermaid` in `ARCHITECTURE-SPINE.md` `## Stack` (`R-CORE-06`), and ship the lazy-loaded Mermaid plugin (Preview/Source toggle, Zoom/Fullscreen, host-proxied Copy/Export SVG, streaming and syntax-error fallback, Layer 2/4 prompt capability snippet, and optional read-only syntax validation tool)."
+verify = "Vitest and Playwright confirm opaque-origin iframe isolation, blocked `fetch`/`XHR`/external image egress, `5s` timeout fallback, Mermaid rendering/export/fallback, and `lint_spine.py = 0` with `mermaid` pinned."
+covers = ["REQ-10", "REQ-11", "REQ-12"]
+okrs = ["OKR-3"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5"]
+context = [
+  "docs/architecture/adr/AD-26-assistant-plugins-webview-governance.md",
+  "docs/architecture/ARCHITECTURE-SPINE.md",
+  "packages/ui/package.json",
+  "packages/ui/src/components/FormattedMarkdownContent.tsx",
+  "packages/ui/src/primitives/AssistantActiveStreamContent.tsx",
+  "packages/orcia-core/src/orcia_core/agents/_assistant_tool_catalog.py",
+  "packages/orcia-core/src/orcia_core/orchestration/assistant_prompt_builder.py",
+]
+after = [1, 2, 3]
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "Phase 3 Pack Plugin Manifest MCP Apps and Admin UI"
+description = "Add `PackDraftEntityType.ASSISTANT_PLUGIN` (`x-orcia.assistant_plugins` / `orcia-plugin.json`) in `packs/models.py` and `ApmPackCodec`; persist per-asset SeaweedFS CAS `cas/plugins/<sha256>` with digest-verified `GET /api/v1/workspaces/<ws_id>/packs/<bundle_id>/plugin-assets/<asset_sha256>` (`409 ERR_PLUGIN_INTEGRITY_MISMATCH`); render CAS-pinned MCP App `ui://` resources (`422 ERR_PLUGIN_DIGEST_UNPINNED`); record `PLUGIN_TIER2_APPROVED/REVOKED`, `PLUGIN_INTEGRITY_MISMATCH`, and `PLUGIN_SECURITY_VIOLATION` in `audit_ledger` (routine loads/render errors to `structlog`/OTel); and surface Tier badges plus approve/revoke digest controls in existing `/admin` and Space views."
+verify = "Integration (`testcontainers` PG18/SeaweedFS) and Playwright E2E tests confirm manifest round-trip, CAS SHA-256 verification (`409` on tamper), unpinned MCP App rejection (`422`), `audit_ledger` security events only, and `/admin` approve/revoke UX without new top-level menus."
+covers = ["REQ-13", "REQ-14", "REQ-15", "REQ-16"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5"]
+context = [
+  "docs/architecture/adr/AD-26-assistant-plugins-webview-governance.md",
+  "packages/orcia-core/src/orcia_core/packs/models.py",
+  "packages/orcia-core/src/orcia_core/packs/ports.py",
+  "packages/orcia-core/src/orcia_core/packs/import_service.py",
+  "packages/orcia-core/src/orcia_core/packs/workspace_packs_service.py",
+  "packages/orcia-core/src/orcia_core/orchestration/governed_mcp_exposure.py",
+  "apps/api/src/orcia_api/routers/packs.py",
+]
+after = [4]
+hitl = false
+risk = "high"
+refine = true
+plan_checkpoint = true
+done_checkpoint = true

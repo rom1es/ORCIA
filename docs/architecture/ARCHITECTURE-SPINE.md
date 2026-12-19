@@ -7,7 +7,7 @@ paradigm: 'Modular Monolith Hexagonal (Ports & Adapters) + Event-Checkpointed Du
 scope: 'ORCIA Platform MVP (FR-1..FR-30, UJ-1..UJ-12, UX Direction C + Enrichissements BMAD)'
 status: final
 created: '2026-10-24'
-updated: '2026-12-10'
+updated: '2026-12-19'
 binds: ['FR-1..FR-30']
 sources:
   - 'docs/implementation-artifacts/archive-v6/product-brief.md'
@@ -262,6 +262,13 @@ Hexagonal Modular Monolith + PG18 DBOS ([context](adr/00-spine-context.md)):
   - GovernedAssistantToolRouter->audit_ledger+outbox; ConnectorReflexiveWriteGateAdapter banned; MCP assistant.ask read-only; no /three-speed/* or prompt cache.
 - **Detail:** [adr/AD-25-unified-assistant-turn-engine-single-process.md](adr/AD-25-unified-assistant-turn-engine-single-process.md)
 
+### AD-26 — Assistant Plugins & Zero-Egress Webview [ADOPTED]
+
+- **Binds:** `FR-1`, `FR-3`, `FR-11`, `FR-13`, `FR-18`, `FR-20`, `FR-23`, `FR-24`, `FR-27`, `FR-29`, `NFR-EXT-1`, `NFR-SEC-2`, `NFR-SEC-4` (`CAP-071`, `CAP-075`, `CAP-082`, `CAP-090`, `CAP-150`, `CAP-260`)
+- **Prevents:** Parallel plugin catalogs/RBAC, unverified JS, browser egress, `postMessage` escalation, Layer 1/V5 bypass, raw PII in Webviews, `audit_ledger` flooding.
+- **Rule:** `PackDraftEntityType.ASSISTANT_PLUGIN` (`declarative_pack_bundles`, 0 dynamic Py; `entry_points` server-only, `AD-20`); CAS `cas/plugins/<sha256>` pinned in `PUBLISHED`+`run_lock_manifests` (`GET .../plugin-assets/<asset_sha256>`, `409 ERR_PLUGIN_INTEGRITY_MISMATCH`, unpinned `ui://` `422`); Tier 1 `@orcia/ui` lazy (0 `dangerouslySetInnerHTML`); Tier 2 `<iframe sandbox="allow-scripts">` zero-egress CSP (`connect-src 'none'`, nonce `script-src`, 5s/256KB cap, `AD-9`); `PLATFORM_ADMIN`/`SECOPS` digest allowlist in `platform_settings` (`If-Match`, `403 ERR_TIER2_PLUGIN_APPROVAL_REQUIRED`, `AD-14`/`AD-21`); `postMessage`->`POST .../plugin-tool-call` (`passthrough`, concrete UUID, `user∩plugin`, `GovernedAssistantToolRouter` Steps A–E, `PiiScrubberPort`/`PiiReversibleScrubber` `C2`/`C3`, `AD-6`/`AD-10`/`AD-15`/`AD-25`); `audit_ledger` security/lifecycle only (render errors->`structlog`/OTel, `AD-12`/`AD-23`); `PREREQ-26.1..6` mandatory before Tier 2.
+- **Detail:** [adr/AD-26-assistant-plugins-webview-governance.md](adr/AD-26-assistant-plugins-webview-governance.md)
+
 ## Consistency Conventions
 
 - **Naming**: Py snake/Pascal/UPPER_SNAKE; TS Pascal/use*/`use<Domain>Store.ts`; DB plural snake+UUIDv7 PKs; SSE `<domain>.<entity>.<past_verb>`.
@@ -374,7 +381,7 @@ Full tree: [adr/00-spine-context.md](adr/00-spine-context.md).
 |FR-6..11, FR-16, FR-17, FR-25..28 RAG/URI/RBAC|AD-2, AD-4..6, AD-8..10, AD-12, AD-14..16, AD-19|rag, sse, catalog, permissions, bootstrap|
 |FR-12..15, FR-23, FR-24, NFR-SEC-4/OBS-1 Ontology/Audit|AD-2, AD-6, AD-7, AD-12, AD-19, AD-23|ontology, audit_finops, observability|
 |FR-29, FR-30, PRD FR-13, NFR-EXT-1/ISO-1 Autonomy/Packs|AD-2, AD-3, AD-5, AD-6, AD-11..13, AD-18..20, AD-23|orchestration, triggers, pack-sdlc|
-|CAP-190, FR-33, CAP-070..076, CAP-260 Hub/Assistant|AD-2, AD-3, AD-8, AD-15, AD-16, AD-19, AD-21, AD-24, AD-25|rag, agents, ai_models_hub, assistant*|
+|CAP-190, FR-33, CAP-070..076, CAP-260 Hub/Assistant|AD-2, AD-3, AD-8, AD-15, AD-16, AD-19, AD-21, AD-24, AD-25, AD-26|rag, agents, ai_models_hub, assistant*, packs, ui|
 
 ## Deferred
 

@@ -12,7 +12,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "uiPrimitivesCount": 142,
     "installedPacksCount": 2,
     "alembicMigrationsCount": 65,
-    "architectureDecisionsCount": 25,
+    "architectureDecisionsCount": 26,
     "stackComponentsCount": 47,
     "techLeadReportsCount": 351,
     "capabilitiesCount": 66,
@@ -372,6 +372,10 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     {
       "code": "AD-25",
       "title": "AssistantTurnEngine & N1-N5"
+    },
+    {
+      "code": "AD-26",
+      "title": "Assistant Plugins & Zero-Egress Webview"
     }
   ],
   "stackComponents": [
