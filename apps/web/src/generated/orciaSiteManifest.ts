@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-18",
+  "lastSyncedDate": "2026-12-19",
   "stats": {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 142,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 351,
+    "techLeadReportsCount": 352,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -565,6 +565,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "epic-e2e-uj-governance-remediation/story-1",
+      "reportFile": "2026-12-19-story-epic-e2e-uj-governance-remediation-story-1-e2e-header-and-capabilities-registry-parity-gate-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Enforce bidirectional @uj/@cap header <-> capabilities.yaml parity in infra/scripts/uj_e2e_coverage.py, add the missing @uj header on spec 22, realign all 9 drifted E2E spec headers, and…"
+    },
     {
       "date": "2026-12-18",
       "phaseOrStory": "story-execution-architecture-t-d3-review-discipline-and-strategy-sync",

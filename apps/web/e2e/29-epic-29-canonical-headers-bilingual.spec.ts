@@ -1,4 +1,4 @@
-/** @uj UJ-13, UJ-16, UJ-20 | @cap CAP-001, CAP-100 */
+/** @uj UJ-13, UJ-16, UJ-20 | @cap CAP-060, CAP-064, CAP-090, CAP-100, CAP-203 */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support/e2eCaptureFixture";
 import {

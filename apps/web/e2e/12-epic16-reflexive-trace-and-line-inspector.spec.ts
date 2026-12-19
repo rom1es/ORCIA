@@ -1,4 +1,4 @@
-/** @uj UJ-10, UJ-17 | @cap CAP-160 */
+/** @uj UJ-10, UJ-17 | @cap CAP-140, CAP-160 */
 import type { Page } from "@playwright/test";
 import { expect, test } from "./support/e2eCaptureFixture";
 import { expectDbRowExists } from "./support/dbAssertions";

@@ -1,4 +1,4 @@
-/** @uj UJ-9, UJ-17, UJ-19 | @cap CAP-055, CAP-056, CAP-070, CAP-082, CAP-140, CAP-160 */
+/** @uj UJ-9, UJ-17, UJ-19 | @cap CAP-055, CAP-056, CAP-070, CAP-082, CAP-090, CAP-091, CAP-100, CAP-140, CAP-160 */
 import { expect, test } from "./support/e2eCaptureFixture";
 import { watchUnexpectedPageAndApiErrors } from "./support/apiErrors";
 import { getBearerTokenFromSession } from "./support/authAndOrgHelpers";

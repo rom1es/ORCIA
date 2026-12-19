@@ -1,4 +1,4 @@
-/** @cap CAP-071, CAP-072, CAP-075, CAP-260 */
+/** @uj UJ-1, UJ-17 | @cap CAP-022, CAP-070, CAP-071, CAP-072, CAP-260 */
 import { expect, test } from "./support/e2eCaptureFixture";
 import { watchUnexpectedPageAndApiErrors } from "./support/apiErrors";
 import { bootstrapAdminSession, getBearerTokenFromSession } from "./support/authAndOrgHelpers";
