@@ -1,0 +1,312 @@
+#!/usr/bin/env python3
+"""Deterministic single-command FinOps forensic audit bundle (dev-only, 0-token)."""
+
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import re
+import subprocess
+import sys
+from collections import Counter
+from pathlib import Path
+from typing import Any
+
+_REPO_ROOT = Path(__file__).resolve().parents[1]
+if str(_REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(_REPO_ROOT))
+
+from scripts.agent_check_lib.finops_audit_forensics import (  # noqa: E402
+    analyze_transcript_forensics,
+    compute_tlr_attribution,
+    evaluate_wave3_compliance,
+    lookup_conversation_metadata,
+    resolve_project_by_name,
+    resolve_summaries_db,
+)
+from scripts.agent_check_lib.finops_audit_render import format_audit_markdown  # noqa: E402
+from scripts.agent_check_lib.token_discovery import (  # noqa: E402
+    resolve_project_conv_ids,
+    resolve_target_transcripts,
+    resolve_transcripts_dir,
+)
+from scripts.agent_check_lib.token_parser import analyze_transcript  # noqa: E402
+from scripts.agent_token_report import (  # noqa: E402
+    CostModelConfig,
+    aggregate_reports,
+    load_cost_config,
+)
+
+_SHORTSTAT_RE = re.compile(
+    r"(?:(?P<files>\d+)\s+files?\s+changed)?"
+    r"(?:[,\s]*(?P<ins>\d+)\s+insertions?\(\+\))?"
+    r"(?:[,\s]*(?P<del>\d+)\s+deletions?\(-\))?"
+)
+
+
+def _extract_git_churn(git_commit: str | None, git_range: str | None) -> dict[str, int] | None:
+    if not git_commit and not git_range:
+        return None
+    cmd = (
+        ["git", "show", "--shortstat", "--format=", git_commit]
+        if git_commit
+        else ["git", "diff", "--shortstat", str(git_range)]
+    )
+    try:
+        out = subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL).strip()
+    except (OSError, subprocess.CalledProcessError):
+        return None
+    if not out:
+        return {"files": 0, "insertions": 0, "deletions": 0, "total_churn": 0}
+    m = _SHORTSTAT_RE.search(out)
+    if not m:
+        return None
+    ins, dele = int(m.group("ins") or 0), int(m.group("del") or 0)
+    return {
+        "files": int(m.group("files") or 0),
+        "insertions": ins,
+        "deletions": dele,
+        "total_churn": ins + dele,
+    }
+
+
+def build_audit_bundle(
+    *,
+    files: list[Path],
+    cost_cfg: CostModelConfig,
+    scope: dict[str, Any],
+    db_path: Path | None,
+    tlr_dir: Path | None,
+    stories_count: int | None = None,
+    git_churn: dict[str, int] | None = None,
+) -> dict[str, Any]:
+    """Assemble a complete JSON-serializable FinOps audit bundle."""
+    report = aggregate_reports([analyze_transcript(f) for f in files], cost_config=cost_cfg)
+    forensics = [analyze_transcript_forensics(f, cost_cfg) for f in files]
+    matched_ids = list(report.get("matched_conv_ids") or [])
+    meta, project_counts = lookup_conversation_metadata(db_path, matched_ids)
+
+    total_wtu = float(report.get("weighted_cost_units", 0.0))
+    tlr_attr = compute_tlr_attribution(tlr_dir, matched_ids, total_wtu)
+    compliance = evaluate_wave3_compliance(report, forensics, stories_count=stories_count)
+
+    cliff_events = sorted(
+        [c for f in forensics for c in f["cliffs"]],
+        key=lambda item: (-float(item["excess_wtu"]), item["conv_id"], item["step_index"]),
+    )
+    cliff_by_cat: dict[str, dict[str, Any]] = {}
+    for ev in cliff_events:
+        slot = cliff_by_cat.setdefault(
+            str(ev["trigger_category"]), {"count": 0, "fresh_input": 0, "excess_wtu": 0.0}
+        )
+        slot["count"] += 1
+        slot["fresh_input"] += int(ev["fresh_input"])
+        slot["excess_wtu"] = round(float(slot["excess_wtu"]) + float(ev["excess_wtu"]), 2)
+
+    lifecycle_totals: Counter[str] = Counter()
+    all_lenses: set[str] = set()
+    verbose_turns: list[dict[str, Any]] = []
+    top_turns_pool: list[dict[str, Any]] = []
+    error_count = wrong_flag_errors = multi_prompt_convs = 0
+    error_previews: list[str] = []
+    total_tail_wtu = 0.0
+    for f in forensics:
+        lifecycle_totals.update(f["lifecycle_counts"])
+        all_lenses.update(f["review_lenses"])
+        verbose_turns.extend(f["verbose_output_turns"])
+        top_turns_pool.extend(f["top_turns"])
+        error_count += int(f["error_tool_count"])
+        wrong_flag_errors += int(f["wrong_flag_errors"])
+        total_tail_wtu += float(f["post_close_tail_wtu"])
+        if int(f["user_input_count"]) > 1:
+            multi_prompt_convs += 1
+        for prev in f["error_previews"]:
+            if len(error_previews) < 8:
+                error_previews.append(f"{f['conv_id'][:8]}: {prev}")
+
+    peaks_by_id = {str(p["conv_id"]): p for p in (report.get("per_conversation_peaks") or [])}
+    per_conv_rows = [
+        {
+            "conv_id": str(f["conv_id"]),
+            "role": str(peaks_by_id.get(str(f["conv_id"]), {}).get("role") or "root"),
+            "title": str(meta.get(str(f["conv_id"]), {}).get("title") or ""),
+            "turns": int(f["turns"]),
+            "user_inputs": int(f["user_input_count"]),
+            "wtu": float(f["wtu"]),
+            "peak_context": int(
+                peaks_by_id.get(str(f["conv_id"]), {}).get("peak_context_tokens", 0)
+            ),
+            "plan_turns": int(f["plan_turns"]),
+            "plan_peak": int(f["plan_peak_tokens"]),
+            "max_plan_est_tokens": int(f["max_plan_est_tokens"]),
+            "cliffs": len(f["cliffs"]),
+            "post_close_tail_wtu": float(f["post_close_tail_wtu"]),
+        }
+        for f in sorted(forensics, key=lambda item: (-float(item["wtu"]), item["conv_id"]))
+    ]
+
+    ws_projects = dict(sorted(project_counts.items()))
+    scope_out = dict(scope)
+    if ws_projects:
+        first_pid = next(iter(ws_projects))
+        scope_out.setdefault("workspace_project_id", first_pid)
+        scope_out.setdefault("workspace_conversation_count", ws_projects[first_pid])
+        scope_out["workspace_projects"] = ws_projects
+
+    wtu_per_1k = (
+        round(total_wtu / (git_churn["total_churn"] / 1000.0), 2)
+        if git_churn and git_churn.get("total_churn", 0) > 0
+        else None
+    )
+    return {
+        "scope": scope_out,
+        "telemetry": report,
+        "git_churn": git_churn,
+        "wtu_per_1k_loc": wtu_per_1k,
+        "compliance": compliance,
+        "per_conversation": per_conv_rows,
+        "cliffs": {
+            "count": len(cliff_events),
+            "by_category": cliff_by_cat,
+            "events": cliff_events[:15],
+        },
+        "forensics_summary": {
+            "lifecycle_counts": dict(sorted(lifecycle_totals.items())),
+            "review_lenses": sorted(all_lenses),
+            "error_tool_count": error_count,
+            "wrong_flag_errors": wrong_flag_errors,
+            "error_previews": error_previews,
+            "multi_prompt_conversations": multi_prompt_convs,
+            "post_close_tail_wtu": round(total_tail_wtu, 2),
+            "verbose_output_turns": sorted(verbose_turns, key=lambda t: -int(t["output_tokens"]))[
+                :10
+            ],
+            "top_turns": sorted(top_turns_pool, key=lambda t: -float(t["wtu"]))[:5],
+        },
+        "tlr_attribution": tlr_attr,
+    }
+
+
+def _build_parser() -> argparse.ArgumentParser:
+    p = argparse.ArgumentParser(description="ORCIA single-command FinOps forensic audit tool.")
+    p.add_argument("--conv", action="append", default=[])
+    p.add_argument("--plan", type=Path, default=None)
+    p.add_argument("--project-id", default=None)
+    p.add_argument("--project-name", default=None)
+    p.add_argument("--story", default=None)
+    p.add_argument("--transcripts-dir", default=None)
+    p.add_argument("--summaries-db", type=Path, default=None)
+    p.add_argument(
+        "--tlr-dir",
+        type=Path,
+        default=_REPO_ROOT / "docs/implementation-artifacts/tech-lead-reports",
+    )
+    p.add_argument("--no-tlr", action="store_true")
+    p.add_argument("--git-commit", default=None)
+    p.add_argument("--git-range", default=None)
+    p.add_argument("--stories-count", type=int, default=None)
+    p.add_argument("--max-project-convs", type=int, default=40)
+    p.add_argument("--allow-large-project", action="store_true")
+    p.add_argument("--no-subagents", action="store_true")
+    p.add_argument("--cost-config", type=Path, default=None)
+    p.add_argument("--format", choices=("markdown", "json"), default="markdown")
+    p.add_argument("--output", type=Path, default=None)
+    p.add_argument("--strict", action="store_true")
+    return p
+
+
+def main(argv: list[str] | None = None) -> int:
+    """CLI entrypoint for deterministic FinOps audit bundle generation."""
+    args = _build_parser().parse_args(argv)
+    if args.project_id and args.project_name:
+        print("ERROR: Pass either --project-id or --project-name, not both.", file=sys.stderr)
+        return 2
+
+    has_target = bool(
+        any(c.strip() for c in args.conv) or args.project_id or args.project_name or args.plan
+    )
+    tdir = resolve_transcripts_dir(
+        args.transcripts_dir,
+        os.environ.get("ORCIA_TRANSCRIPTS_DIR"),
+        has_explicit_target=has_target,
+    )
+    if tdir is None or not tdir.is_dir():
+        print(f"SKIP: transcripts directory not found ({tdir})", file=sys.stderr)
+        return 0
+
+    db_path = resolve_summaries_db(args.summaries_db, tdir)
+    project_id = (args.project_id or "").strip() or None
+    matched_ws_sample = ""
+    if args.project_name:
+        resolved = resolve_project_by_name(db_path, args.project_name)
+        if resolved is None:
+            print(
+                f"ERROR: No project matched --project-name={args.project_name!r} in {db_path}",
+                file=sys.stderr,
+            )
+            return 2
+        project_id, _, matched_ws_sample = resolved
+
+    if project_id:
+        proj_convs = resolve_project_conv_ids(project_id, tdir=tdir, summaries_db=db_path)
+        if len(proj_convs) > args.max_project_convs and not args.allow_large_project:
+            print(
+                f"ERROR: Project '{project_id}' resolves {len(proj_convs)} conversations "
+                f"(exceeds --max-project-convs={args.max_project_convs}; "
+                "likely a shared workspace). Pass --conv <uuid> to target a specific "
+                "session or --allow-large-project to override.",
+                file=sys.stderr,
+            )
+            return 2
+
+    convs, files = resolve_target_transcripts(
+        tdir,
+        raw_convs=args.conv,
+        plan_path=args.plan,
+        env_conv_id=os.environ.get("ANTIGRAVITY_CONVERSATION_ID"),
+        project_id=project_id,
+        summaries_db=db_path,
+        story=args.story,
+        include_subagents=not args.no_subagents,
+    )
+    if not project_id and not convs:
+        print(
+            "ERROR: --conv, --plan, --project-id, or --project-name is required.", file=sys.stderr
+        )
+        return 2
+
+    repro_parts = [
+        ".venv/bin/python",
+        "scripts/agent_finops_audit.py",
+        *(argv if argv is not None else sys.argv[1:]),
+    ]
+    bundle = build_audit_bundle(
+        files=files,
+        cost_cfg=load_cost_config(args.cost_config),
+        scope={
+            "reproduce_command": " ".join(repro_parts),
+            "project_id": project_id,
+            "project_name": args.project_name,
+            "workspace_sample": matched_ws_sample or None,
+        },
+        db_path=db_path,
+        tlr_dir=None if args.no_tlr else args.tlr_dir,
+        stories_count=args.stories_count,
+        git_churn=_extract_git_churn(args.git_commit, args.git_range),
+    )
+    rendered = (
+        json.dumps(bundle, indent=2, sort_keys=True)
+        if args.format == "json"
+        else format_audit_markdown(bundle)
+    )
+    if args.output is not None:
+        args.output.parent.mkdir(parents=True, exist_ok=True)
+        args.output.write_text(rendered + "\n", encoding="utf-8")
+    else:
+        print(rendered)
+    return 1 if args.strict and int(bundle["telemetry"]["conversations_matched"]) == 0 else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
