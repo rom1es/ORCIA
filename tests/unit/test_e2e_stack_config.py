@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import importlib.util
+import os
 from pathlib import Path
 from typing import Any
 
@@ -155,6 +156,14 @@ def test_run_codegraph_indexer_cli_guard_and_serialization(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from types import SimpleNamespace
+
+    for _env_key in (
+        "CODEGRAPH_PROVIDER",
+        "ORCIA_PASSTHROUGH_MASTER_KEY",
+        "ORCIA_LLM_ALLOWED_PRIVATE_HOSTS",
+    ):
+        monkeypatch.setenv(_env_key, os.environ.get(_env_key, ""))
+        monkeypatch.delenv(_env_key, raising=False)
 
     indexer_path = REPO_ROOT / "infra" / "scripts" / "e2e" / "run_codegraph_indexer.py"
     spec = importlib.util.spec_from_file_location("run_codegraph_indexer", indexer_path)
