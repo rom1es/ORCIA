@@ -9,12 +9,12 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
   "lastSyncedDate": "2026-12-19",
   "stats": {
     "activeRoutesCount": 25,
-    "uiPrimitivesCount": 143,
+    "uiPrimitivesCount": 150,
     "installedPacksCount": 2,
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
-    "stackComponentsCount": 47,
-    "techLeadReportsCount": 354,
+    "stackComponentsCount": 48,
+    "techLeadReportsCount": 355,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -116,6 +116,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "InferenceTierBadge",
     "LayersInspectorPopover",
     "LoginTwoFactorStepPanel",
+    "MERMAID_PLUGIN_ID",
     "MarkdownPluginRegistry",
     "MobileCompanionView",
     "NotificationDrawerItemCard",
@@ -151,10 +152,16 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "OrciaTextarea",
     "OrciaTooltip",
     "OrciaUserPillsSelect",
+    "PLUGIN_WEBVIEW_DEFAULT_TIMEOUT_MS",
+    "PLUGIN_WEBVIEW_MAX_PAYLOAD_BYTES",
+    "PLUGIN_WEBVIEW_PERMISSIONS_POLICY",
+    "PLUGIN_WEBVIEW_REFERRER_POLICY",
+    "PLUGIN_WEBVIEW_SANDBOX_ATTR",
     "PackBuilderProcessesStudioView",
     "PermissionBrokerCard",
     "PermissionGuard",
     "PlatformAuthSettingsCard",
+    "PluginWebviewFrame",
     "PresenceClaimPill",
     "ProductLifecycleCard",
     "ProgressiveDay0AccostageBanner",
@@ -529,6 +536,10 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "version": "12.12.0"
     },
     {
+      "name": "mermaid (Tier 2 Sandboxed Diagram Renderer)",
+      "version": "13.0.0"
+    },
+    {
       "name": "TanStack Query",
       "version": "5.69.0"
     },
@@ -590,6 +601,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-19-story-phase0-csp-headers-and-pii-scrubber-port-phase-0a-http-csp-headers-and-piiscrubberport-wiring-tech-lead-report.md",
       "domain": "General (feature)",
       "summary": "Close PREREQ-26.1, PREREQ-26.2, and PREREQ-26.3: emit enforcing CSP and baseline security headers in infra/docker/nginx.conf and apps/api/src/orcia_api/main.py; define hexagonal PiiScrubbe…"
+    },
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "docs/implementation-artifacts/bmad/epic-ad26-assistant-plugins-webview/tickets/story-phase2-zero-egress-webview-host-and-mermaid-pilot.md",
+      "reportFile": "2026-12-19-story-docs-implementation-artifacts-bmad-epic-ad26-assistant-plugins-w-phase-2-zero-egress-webview-host-and-mermaid-pilot-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Hard-blocked by Phase 0 and Phase 1 (after = [1, 2, 3]). Build <PluginWebviewFrame /> (sandbox=\"allow-scripts\", opaque origin, zero-egress CSP without navigate-to 'none', typed postMessage…"
     },
     {
       "date": "2026-12-18",

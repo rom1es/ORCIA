@@ -316,6 +316,7 @@ Hexagonal Modular Monolith + PG18 DBOS ([context](adr/00-spine-context.md)):
 | **Tailwind CSS** | `4.3.0` |
 | **shadcn CLI + Radix UI Primitives** | `2.4.0 / 1.1.2` |
 | **@xyflow/react (Visual Node Workflow Editor / Graph)** | `12.12.0` |
+| **mermaid (Tier 2 Sandboxed Diagram Renderer)** | `13.0.0` |
 | **TanStack Query** | `5.69.0` |
 | **Zustand** | `5.0.3` |
 | **openapi-typescript + openapi-fetch** | `7.6.1 / 0.13.4` |
@@ -326,7 +327,6 @@ Hexagonal Modular Monolith + PG18 DBOS ([context](adr/00-spine-context.md)):
 | **pgvector** | `0.8.7` |
 | **Redis** | `7.4.2` |
 | **SeaweedFS (Apache-2.0 S3-Compatible CAS Storage)** | `3.85` |
-
 ## Structural Seed
 
 ### Core Entity-Relationship Diagram (Core ERD)

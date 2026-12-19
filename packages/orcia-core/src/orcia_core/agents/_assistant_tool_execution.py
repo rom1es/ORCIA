@@ -8,6 +8,10 @@ from collections.abc import Awaitable, Callable
 from dataclasses import dataclass
 from typing import Any, Literal
 
+from orcia_core.agents._assistant_mermaid_validator import (
+    MERMAID_VALIDATE_TOOL_NAME,
+    validate_mermaid_syntax,
+)
 from orcia_core.observability.logging import get_logger
 from orcia_core.ports.assistant_tool_executor_port import (
     AssistantToolExecutionRequest,
@@ -197,6 +201,25 @@ async def _dispatch_by_category(
             "error_code": "ERR_CODEGRAPH_UNAVAILABLE",
             "tool": descriptor.tool_name,
             "detail": "Codegraph tool runner is not configured.",
+        }
+    if descriptor.category == "plugin_validator":
+        if descriptor.tool_name == MERMAID_VALIDATE_TOOL_NAME:
+            raw_source = args.get("source")
+            if not isinstance(raw_source, str):
+                return {
+                    "tool": MERMAID_VALIDATE_TOOL_NAME,
+                    "valid": False,
+                    "diagram_type": None,
+                    "line_count": 0,
+                    "byte_length": 0,
+                    "errors": ["Parameter 'source' must be a string."],
+                }
+            return validate_mermaid_syntax(raw_source)
+        return {
+            "ok": False,
+            "status": "unsupported",
+            "error_code": "ERR_PLUGIN_VALIDATOR_UNKNOWN",
+            "tool": descriptor.tool_name,
         }
     if descriptor.category == "skill":
         return await _execute_skill_tool(descriptor, request, deps)

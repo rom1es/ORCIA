@@ -355,6 +355,49 @@ export {
   mathPlugin,
 } from "./components/plugins/mathPlugin";
 export {
+  createMermaidPlugin,
+  MERMAID_PLUGIN_ID,
+  mermaidFencedBlockPlugin,
+  mermaidPlugin,
+  type MermaidPluginLabels,
+  type MermaidPluginOptions,
+} from "./components/plugins/mermaidPlugin";
+export {
+  buildMermaidBootstrapScript,
+  loadMermaidRuntimeScript,
+} from "./components/plugins/mermaidRuntimeLoader";
+export {
+  PluginWebviewFrame,
+  type PluginWebviewFrameProps,
+} from "./components/PluginWebviewFrame";
+export {
+  buildJsonRpcError,
+  buildJsonRpcNotification,
+  buildJsonRpcSuccess,
+  buildZeroEgressSrcdoc,
+  buildZeroEgressWebviewCsp,
+  escapeInlineScriptContent,
+  generateWebviewNonce,
+  isValidSvgMarkup,
+  measureUtf8Bytes,
+  parseWebviewMessage,
+  PLUGIN_WEBVIEW_DEFAULT_TIMEOUT_MS,
+  PLUGIN_WEBVIEW_MAX_PAYLOAD_BYTES,
+  PLUGIN_WEBVIEW_PERMISSIONS_POLICY,
+  PLUGIN_WEBVIEW_REFERRER_POLICY,
+  PLUGIN_WEBVIEW_SANDBOX_ATTR,
+  sanitizeSvgExportFilename,
+  type BuildZeroEgressSrcdocOptions,
+  type JsonRpcNotification,
+  type JsonRpcResponse,
+  type ParsedWebviewMessage,
+  type PluginWebviewCspOptions,
+  type PluginWebviewFallbackReason,
+  type PluginWebviewManifest,
+  type PluginWebviewToolCallRequest,
+  type PluginWebviewToolCallResult,
+} from "./components/pluginWebviewProtocol";
+export {
   DisabledButtonAlertIndicator,
   type DisabledButtonAlertIndicatorProps,
 } from "./components/DisabledButtonAlertIndicator";

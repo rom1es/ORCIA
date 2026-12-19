@@ -11,7 +11,13 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, runtime_checkable
 
 ToolCategory = Literal[
-    "surgical_read", "kb_search", "ontology_lookup", "codegraph_read", "skill", "mcp_tool"
+    "surgical_read",
+    "kb_search",
+    "ontology_lookup",
+    "codegraph_read",
+    "plugin_validator",
+    "skill",
+    "mcp_tool",
 ]
 ToolVerdict = Literal[
     "EXECUTED",
@@ -113,6 +119,7 @@ class AssistantToolCatalogContext:
     can_use_surgical: bool = True
     can_use_ontology: bool = True
     ready_codegraph_repo_aliases: tuple[str, ...] = ()
+    mermaid_validator_enabled: bool = False
 
 
 @dataclass(frozen=True, slots=True)

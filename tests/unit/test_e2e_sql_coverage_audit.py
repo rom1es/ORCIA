@@ -183,6 +183,9 @@ SPEC_ALLOWED_DOMAIN_TABLES: dict[str, frozenset[str]] = {
             "pack_draft_memberships",
         }
     ),
+    "34-ad26-webview-zero-egress-and-mermaid.spec.ts": frozenset(
+        {"workspace_llm_tier_mappings", "audit_ledger"}
+    ),
     "shell.spec.ts": frozenset({"users", "platform_auth_settings"}),
 }
 

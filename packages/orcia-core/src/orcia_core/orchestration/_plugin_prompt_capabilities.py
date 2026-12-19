@@ -12,6 +12,13 @@ from orcia_core.orchestration.assistant_profile_adaptation import sanitize_layer
 
 MAX_PLUGIN_CAPABILITY_CHARS = 800
 MAX_TOTAL_PLUGIN_CAPABILITIES_CHARS = 2400
+MERMAID_PLUGIN_ID = "orcia.builtin.mermaid"
+MERMAID_PROMPT_CAPABILITY_SNIPPET = (
+    "You may emit fenced ```mermaid code blocks for architecture, flow, sequence, ER, or state "
+    "diagrams. Supported headers include flowchart, graph, sequenceDiagram, classDiagram, "
+    "stateDiagram-v2, erDiagram, gantt, pie, mindmap, and timeline. Keep diagrams concise, avoid "
+    "HTML/script tags, and validate complex syntax with mermaid.validate when available."
+)
 
 PluginPackKind = Literal["SYSTEM", "CUSTOM", "IMPORTED"]
 
@@ -95,11 +102,25 @@ def split_plugin_capabilities_by_layer(
     return l2_block, l4_block
 
 
+def build_mermaid_prompt_capability(
+    *, pack_kind: PluginPackKind = "CUSTOM"
+) -> PluginPromptCapabilitySpec:
+    """Return Mermaid's concise Layer 2 (`SYSTEM`) or Layer 4 (`CUSTOM`) formatting snippet."""
+    return PluginPromptCapabilitySpec(
+        plugin_id=MERMAID_PLUGIN_ID,
+        snippet=MERMAID_PROMPT_CAPABILITY_SNIPPET,
+        pack_kind=pack_kind,
+    )
+
+
 __all__ = [
     "MAX_PLUGIN_CAPABILITY_CHARS",
     "MAX_TOTAL_PLUGIN_CAPABILITIES_CHARS",
+    "MERMAID_PLUGIN_ID",
+    "MERMAID_PROMPT_CAPABILITY_SNIPPET",
     "PluginPackKind",
     "PluginPromptCapabilitySpec",
+    "build_mermaid_prompt_capability",
     "format_plugin_formatting_capabilities_block",
     "split_plugin_capabilities_by_layer",
 ]

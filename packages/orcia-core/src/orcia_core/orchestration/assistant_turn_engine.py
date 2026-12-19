@@ -26,6 +26,7 @@ from orcia_core.orchestration._assistant_turn_engine_plan import (
     assemble_prepared_turn_plan_async,
     run_n1_intent_guard,
 )
+from orcia_core.orchestration._plugin_prompt_capabilities import PluginPromptCapabilitySpec
 from orcia_core.orchestration.assistant_citations_and_v5_guard import (
     AssistantCitationAndV5GuardService,
 )
@@ -127,6 +128,7 @@ class AssistantTurnEngine:
         instance: str = "/api/v1/assistant/turns",
         has_evidence: bool | None = None,
         pack_key: str | None = None,
+        plugin_capabilities: Sequence[PluginPromptCapabilitySpec] = (),
     ) -> PreparedTurnPlan:
         """N1+N2: Validate speed & `supports_tools`, assemble conversational prompt."""
         intent = self.n1_intent_guard(user, user_prompt=user_prompt, require_write=True)
@@ -156,6 +158,7 @@ class AssistantTurnEngine:
             instance=instance,
             has_evidence=has_evidence,
             pack_key=pack_key,
+            plugin_capabilities=plugin_capabilities,
         )
 
     async def start_assistant_reflexive_session_async(

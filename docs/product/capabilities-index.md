@@ -47,11 +47,11 @@ Total: **66** capabilities (**66** live, **66** runtime) — Grep `CAP-xxx` in `
 | `CAP-068` | Documentation / FAQ — workspace ↔ org unit link | feature | live | runtime | UJ-20 | 1 |
 | `CAP-069` | User Profile page (/profile), 4 token/series KPIs, popular items, and… | feature | live | runtime | UJ-16 | 1 |
 | `CAP-070` | 3-level personalization governance (Mode A) | feature | live | runtime | UJ-17 | 4 |
-| `CAP-071` | Unified assistant turn engine (AssistantTurnEngine N1-N6), 3 speeds,… | feature | live | runtime | UJ-17 | 3 |
+| `CAP-071` | Unified assistant turn engine (AssistantTurnEngine N1-N6), 3 speeds,… | feature | live | runtime | UJ-17 | 4 |
 | `CAP-072` | Deterministic citations [S1]/[G1]/[O1], server-side pre-turn_complete… | feature | live | runtime | UJ-1, UJ-17 | 3 |
 | `CAP-073` | Topic folders, PG18 metadata, per-turn feedback, collaborative thread… | feature | live | runtime | UJ-17 | 1 |
 | `CAP-074` | Real LLM wiring and multi-provider SSE streaming ('Send to My Assista… | feature | live | runtime | UJ-17 | 1 |
-| `CAP-075` | Assistant — real streaming, Stop button, collapsible progressive reas… | feature | live | runtime | UJ-17 | 1 |
+| `CAP-075` | Assistant — real streaming, Stop button, collapsible progressive reas… | feature | live | runtime | UJ-17 | 2 |
 | `CAP-076` | Provider-agnostic async LLM refactoring and real SSE streaming; Gemin… | feature | live | runtime | UJ-17 | 1 |
 | `CAP-080` | My Workspaces 5 sub-tabs, artifact localization cascade, waivers | feature | live | runtime | UJ-9, UJ-18 | 2 |
 | `CAP-081` | DNA chain and glossary ('to validate' business rules, extraction) | feature | live | runtime | UJ-5, UJ-18 | 1 |
@@ -71,4 +71,4 @@ Total: **66** capabilities (**66** live, **66** runtime) — Grep `CAP-xxx` in `
 | `CAP-201` | Autonomous execution under contract, idempotent event triggers, and p… | feature | live | runtime | UJ-11, UJ-12 | 2 |
 | `CAP-202` | Unified 12-factor JSON stdout logging, configurable log sink (Elastic… | foundation | live | runtime | — | 0 |
 | `CAP-203` | Dedicated My Organization menu (read-only for all, strict BU/Team sub… | feature | live | runtime | UJ-14 | 2 |
-| `CAP-260` | Governed Assistant Tool Router, dynamic workspace catalog (surgical,… | feature | live | runtime | UJ-17 | 3 |
+| `CAP-260` | Governed Assistant Tool Router, dynamic workspace catalog (surgical,… | feature | live | runtime | UJ-17 | 4 |

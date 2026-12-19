@@ -14,6 +14,7 @@ import re
 from typing import Any
 
 from orcia_core.agents._assistant_codegraph_catalog import build_codegraph_descriptors
+from orcia_core.agents._assistant_mermaid_validator import build_mermaid_validator_descriptor
 from orcia_core.domain.namespacing import parse_qualified_entity_ref
 from orcia_core.ports.assistant_tool_executor_port import (
     AssistantToolCatalogContext,
@@ -265,6 +266,9 @@ def build_authorized_tool_catalog(
             ctx.ready_codegraph_repo_aliases, workspace_id=ctx.workspace_id
         ):
             _append_unique(cg_desc)
+
+    if ctx.mermaid_validator_enabled:
+        _append_unique(build_mermaid_validator_descriptor(ctx.workspace_id))
 
     if can_execute:
         slug_counts: dict[str, int] = {}

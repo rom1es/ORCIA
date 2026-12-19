@@ -1,5 +1,6 @@
 import type React from "react";
 import { mathPlugin } from "./plugins/mathPlugin";
+import { mermaidPlugin } from "./plugins/mermaidPlugin";
 
 export type MarkdownPluginTier = "tier1" | "tier2";
 
@@ -233,7 +234,7 @@ export class MarkdownPluginRegistry {
 }
 
 export function createDefaultMarkdownPluginRegistry(): MarkdownPluginRegistry {
-  return new MarkdownPluginRegistry([mathPlugin]);
+  return new MarkdownPluginRegistry([mathPlugin, mermaidPlugin]);
 }
 
 export const defaultMarkdownPluginRegistry: MarkdownPluginRegistry =
