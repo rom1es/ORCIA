@@ -34,6 +34,7 @@ from scripts.agent_check_lib.runner_exec import PYTEST_BASE_FLAGS, run_cmd
 DEFAULT_UNIT_BUDGET_S = 120.0
 DEFAULT_ESC_BUDGET_S = 45.0
 DEFAULT_MAX_UNIT_TEST_S = 1.0
+TOOLING_UNIT_TEST_PREFIX = "tests.unit.tooling."
 BUDGET_MAX_UNIT_TEST_ENV = "ORCIA_BUDGET_MAX_UNIT_TEST_S"
 
 
@@ -45,6 +46,23 @@ class BudgetConfig:
     esc_budget_s: float
     max_unit_test_s: float
     slow_unit_allowlist: frozenset[str]
+    max_tooling_unit_test_s: float | None = None
+
+
+def _validate_positive_limit(raw_val: object, *, label: str) -> float:
+    if isinstance(raw_val, bool) or not isinstance(raw_val, (int, float, str)):
+        raise ValueError(f"Invalid {label}={raw_val!r}: must be a positive finite number")
+    try:
+        val = float(raw_val)
+    except ValueError as exc:
+        raise ValueError(f"Invalid {label}={raw_val!r}: must be a positive finite number") from exc
+    if not math.isfinite(val) or val <= 0.0:
+        raise ValueError(f"Invalid {label}={raw_val!r}: must be > 0 and finite")
+    return val
+
+
+def _is_tooling_unit_test(classname: str) -> bool:
+    return classname == "tests.unit.tooling" or classname.startswith(TOOLING_UNIT_TEST_PREFIX)
 
 
 def resolve_max_unit_test_s(
@@ -113,11 +131,18 @@ def load_budget_config(
         cli_override=max_unit_test_s_override,
         env=env,
     )
+    max_tooling_s: float | None = None
+    if "max_tooling_unit_test_duration_s" in raw:
+        max_tooling_s = _validate_positive_limit(
+            raw["max_tooling_unit_test_duration_s"],
+            label="max_tooling_unit_test_duration_s",
+        )
     return BudgetConfig(
         unit_budget_s=float(suites.get("tests/unit", DEFAULT_UNIT_BUDGET_S)),
         esc_budget_s=float(suites.get("evals_security_contract", DEFAULT_ESC_BUDGET_S)),
         max_unit_test_s=max_unit_s,
         slow_unit_allowlist=frozenset(str(x) for x in raw.get("slow_unit_test_allowlist", [])),
+        max_tooling_unit_test_s=max_tooling_s,
     )
 
 
@@ -125,9 +150,19 @@ def parse_slow_unit_tests(
     xml_path: Path,
     *,
     max_duration_s: float = DEFAULT_MAX_UNIT_TEST_S,
+    tooling_max_duration_s: float | None = None,
     allowlist: frozenset[str] = frozenset(),
 ) -> list[tuple[str, float]]:
-    """Return sorted `(test_id, duration_s)` exceeding `max_duration_s` outside `allowlist`."""
+    """Return sorted `(test_id, duration_s)` exceeding effective cap outside `allowlist`."""
+    base_cap = _validate_positive_limit(max_duration_s, label="max_duration_s")
+    effective_tooling_cap = (
+        max(
+            base_cap,
+            _validate_positive_limit(tooling_max_duration_s, label="tooling_max_duration_s"),
+        )
+        if tooling_max_duration_s is not None
+        else base_cap
+    )
     if not xml_path.is_file():
         return []
     try:
@@ -148,7 +183,8 @@ def parse_slow_unit_tests(
             dur = float(testcase.attrib.get("time", "0") or 0.0)
         except ValueError:
             continue
-        if dur > max_duration_s:
+        cap = effective_tooling_cap if _is_tooling_unit_test(classname) else base_cap
+        if dur > cap:
             slow.append((test_id, dur))
     return sorted(slow, key=lambda item: (-item[1], item[0]))
 
@@ -227,6 +263,7 @@ def _run_raw_budget_suite(
             parse_slow_unit_tests(
                 xml_path,
                 max_duration_s=config.max_unit_test_s,
+                tooling_max_duration_s=config.max_tooling_unit_test_s,
                 allowlist=config.slow_unit_allowlist,
             )
             if check_slow_tests
@@ -238,11 +275,16 @@ def _run_raw_budget_suite(
             else []
         )
         if not ok_time or slow_hits or stale_ids:
-            failing_ids = [msg_time] if not ok_time else []
-            failing_ids.extend(
-                f"SLOW ({dur:.2f}s > {config.max_unit_test_s:.1f}s): {tid}"
-                for tid, dur in slow_hits
+            eff_tooling_s = (
+                max(config.max_unit_test_s, config.max_tooling_unit_test_s)
+                if config.max_tooling_unit_test_s is not None
+                else config.max_unit_test_s
             )
+            failing_ids = [msg_time] if not ok_time else []
+            for tid, dur in slow_hits:
+                cls = tid.split("::", 1)[0]
+                cap = eff_tooling_s if _is_tooling_unit_test(cls) else config.max_unit_test_s
+                failing_ids.append(f"SLOW ({dur:.2f}s > {cap:.1f}s): {tid}")
             failing_ids.extend(f"STALE_ALLOWLIST_ID: {tid}" for tid in stale_ids)
             log_path = write_stage_log(root, "budget", "\n".join(failing_ids))
             return 1, format_failure_digest(
@@ -315,6 +357,9 @@ def run_stage_budget(
         f"raw unit<={config.unit_budget_s:.0f}s, esc<={config.esc_budget_s:.0f}s, "
         f"unit_test<={config.max_unit_test_s:.1f}s"
     )
+    if config.max_tooling_unit_test_s is not None:
+        eff_tool = max(config.max_unit_test_s, config.max_tooling_unit_test_s)
+        summary += f", tooling_unit_test<={eff_tool:.1f}s"
     if digest is not None:
         write_receipt(env_info.repo_root, "budget", digest, summary=summary)
     print(format_pass_line("budget", summary, time.monotonic() - t0))

@@ -46,6 +46,7 @@ def test_token_report_graceful_skip_when_env_unset_or_missing_dir(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     monkeypatch.delenv("ORCIA_TRANSCRIPTS_DIR", raising=False)
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
     assert report_main([]) == 0
     captured = capsys.readouterr()
     assert captured.out == ""
@@ -680,6 +681,7 @@ def test_token_report_default_brain_fallback_for_explicit_conv_and_project_id(
         ],
     )
     monkeypatch.delenv("ORCIA_TRANSCRIPTS_DIR", raising=False)
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
     monkeypatch.setattr(Path, "home", lambda: fake_home)
 
     # No explicit --conv or --project-id still emits SKIP
@@ -706,3 +708,44 @@ def test_token_report_default_brain_fallback_for_explicit_conv_and_project_id(
     monkeypatch.setattr(Path, "home", lambda: tmp_path / "missing-home")
     assert report_main(["--conv", conv_id]) == 0
     assert "SKIP: ORCIA_TRANSCRIPTS_DIR not set" in capsys.readouterr().err
+
+
+def test_default_transcripts_dir_plan_and_env_conv_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    from scripts.agent_check_lib.token_discovery import (
+        default_transcripts_dir,
+        resolve_transcripts_dir,
+    )
+
+    fake_home = tmp_path / "home"
+    brain_dir = fake_home / ".gemini" / "antigravity" / "brain"
+    conv_id = "aaaaaaaa-1111-2222-3333-444444444444"
+    _write_jsonl(
+        brain_dir / conv_id / ".system_generated" / "logs" / "transcript.jsonl",
+        [_planner("gemini-helium-high", 120, 30, 15)],
+    )
+    monkeypatch.delenv("ORCIA_TRANSCRIPTS_DIR", raising=False)
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: fake_home)
+
+    assert default_transcripts_dir() == brain_dir
+    plan_md = tmp_path / "story-4-plan.md"
+    plan_md.write_text(f"---\ntitle: T\nplan_conv_id: '{conv_id}'\n---\n", encoding="utf-8")
+    assert resolve_transcripts_dir(None, None, plan_path=plan_md) == brain_dir
+    assert resolve_transcripts_dir(None, None, env_conv_id=conv_id) == brain_dir
+
+    # --plan fallback auto-resolves default brain dir
+    assert report_main(["--plan", str(plan_md), "--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["matched_conv_ids"] == [conv_id]
+
+    # ANTIGRAVITY_CONVERSATION_ID fallback auto-resolves default brain dir
+    monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", conv_id)
+    assert report_main(["--format", "json"]) == 0
+    assert json.loads(capsys.readouterr().out)["matched_conv_ids"] == [conv_id]
+
+    # Absent brain dir returns None
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "no-home")
+    assert default_transcripts_dir() is None
+    assert resolve_transcripts_dir(None, None, plan_path=plan_md) is None
+    assert resolve_transcripts_dir(None, None, env_conv_id=conv_id) is None

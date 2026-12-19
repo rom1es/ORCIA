@@ -4,14 +4,22 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
+from scripts.agent_check_lib.token_discovery import (  # noqa: E402
+    discover_transcript_files,
+    resolve_transcripts_dir,
+)
+from scripts.agent_check_lib.token_kpi import resolve_report_conv_ids  # noqa: E402
+from scripts.agent_check_lib.token_parser import analyze_transcript  # noqa: E402
 from scripts.tlr_generator_lib import (  # noqa: E402
     TlrInputs,
     TlrValidationError,
@@ -25,9 +33,14 @@ from scripts.tlr_generator_lib import (  # noqa: E402
     render_tlr_markdown,
     resolve_default_scout_pack,
     resolve_plan_and_ticket,
+    sanitize_story_slug,
 )
 
-from scripts import check_agent_rules, generate_tlr_index  # noqa: E402
+from scripts import (  # noqa: E402
+    agent_token_report,
+    check_agent_rules,
+    generate_tlr_index,
+)
 
 DEFAULT_SCOUT_PACK = Path(".agent_check/scout_pack.md")
 DEFAULT_GATE_VERDICT = Path(".agent_check/gate_verdict.json")
@@ -38,6 +51,26 @@ DEFAULT_REPORTS_DIR = Path("docs/implementation-artifacts/tech-lead-reports")
 
 def _resolve_path(repo_root: Path, raw: Path) -> Path:
     return raw if raw.is_absolute() else repo_root / raw
+
+
+def _auto_collect_token_report(plan_path: Path) -> dict[str, Any] | None:
+    convs = resolve_report_conv_ids(
+        None,
+        plan_path=plan_path,
+        env_conv_id=os.environ.get("ANTIGRAVITY_CONVERSATION_ID"),
+    )
+    if not convs:
+        return None
+    tdir = resolve_transcripts_dir(
+        None, os.environ.get("ORCIA_TRANSCRIPTS_DIR"), has_explicit_target=True
+    )
+    if tdir is None or not tdir.is_dir():
+        return None
+    files = discover_transcript_files(tdir, convs=convs, include_subagents=True)
+    cost_cfg = agent_token_report.load_cost_config(None)
+    return agent_token_report.aggregate_reports(
+        [analyze_transcript(f) for f in files], cost_config=cost_cfg
+    )
 
 
 def build_tlr_from_args(args: argparse.Namespace) -> tuple[Path, str]:
@@ -68,10 +101,10 @@ def build_tlr_from_args(args: argparse.Namespace) -> tuple[Path, str]:
         repo_root, base_rev, allow_partial=args.allow_partial, head_rev=args.head_rev
     )
     story_key = (
-        (args.story or "").strip()
-        or resolved_story
-        or args.ref
-        or str(plan_doc.frontmatter.get("ticket") or "").strip()
+        sanitize_story_slug(args.story)
+        or sanitize_story_slug(resolved_story)
+        or sanitize_story_slug(args.ref)
+        or sanitize_story_slug(str(plan_doc.frontmatter.get("ticket") or ""))
         or plan_path.stem.removesuffix("-plan")
     )
     scout_path = resolve_default_scout_pack(repo_root, story_key, args.scout_pack)
@@ -81,6 +114,8 @@ def build_tlr_from_args(args: argparse.Namespace) -> tuple[Path, str]:
     triage_path = _resolve_path(repo_root, args.triage_json) if args.triage_json else None
     triage_fallback_md = load_triage_fallback(repo_root, story_key, triage_path)
     token_report = load_optional_json(_resolve_path(repo_root, args.token_report_json))
+    if token_report is None:
+        token_report = _auto_collect_token_report(plan_path)
     rules_bytes = load_optional_json(_resolve_path(repo_root, args.rules_bytes_json))
     if rules_bytes is None and (repo_root / "AGENTS.md").is_file():
         always_on = check_agent_rules.discover_always_on_rule_files(repo_root)

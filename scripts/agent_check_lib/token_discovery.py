@@ -212,17 +212,26 @@ def resolve_project_conv_ids(
 DEFAULT_ANTIGRAVITY_BRAIN_REL = Path(".gemini") / "antigravity" / "brain"
 
 
+def default_transcripts_dir() -> Path | None:
+    """Return `~/.gemini/antigravity/brain` when it exists as a directory, else `None`."""
+    fallback = Path.home() / DEFAULT_ANTIGRAVITY_BRAIN_REL
+    return fallback if fallback.is_dir() else None
+
+
 def resolve_transcripts_dir(
-    cli_dir: str | None, env_dir: str | None, *, has_explicit_target: bool
+    cli_dir: str | None,
+    env_dir: str | None,
+    *,
+    has_explicit_target: bool = False,
+    plan_path: Path | None = None,
+    env_conv_id: str | None = None,
 ) -> Path | None:
     """Resolve transcripts dir from CLI/env or `~/.gemini/antigravity/brain`."""
     raw = (cli_dir or env_dir or "").strip()
     if raw:
         return Path(raw).expanduser()
-    if has_explicit_target:
-        fallback = Path.home() / DEFAULT_ANTIGRAVITY_BRAIN_REL
-        if fallback.is_dir():
-            return fallback
+    if has_explicit_target or plan_path is not None or bool((env_conv_id or "").strip()):
+        return default_transcripts_dir()
     return None
 
 

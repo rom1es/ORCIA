@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any
@@ -31,6 +32,7 @@ from scripts.agent_check_lib.gate_runner import run_deterministic_gates  # noqa:
 from scripts.agent_check_lib.playwright_shards import run_playwright_shards  # noqa: E402
 from scripts.agent_check_lib.stage_diff import main as stage_diff_main  # noqa: E402
 from scripts.agent_check_lib.stages import run_with_bounce  # noqa: E402
+from scripts.agent_check_lib.token_discovery import default_transcripts_dir  # noqa: E402
 from scripts.agent_search import main as agent_search_main  # noqa: E402
 from scripts.preflight_story_scope import main as preflight_main  # noqa: E402
 
@@ -213,7 +215,18 @@ def _dispatch_subcommand(argv: list[str]) -> int | None:
         rest = argv[1:]
         has_root = any(arg == "--root" or arg.startswith("--root=") for arg in rest)
         has_help = any(arg in {"-h", "--help"} for arg in rest)
+        has_tdir = any(
+            arg == "--transcripts-dir" or arg.startswith("--transcripts-dir=") for arg in rest
+        )
         cs_argv = rest if (has_root or has_help) else ["--root", str(_REPO_ROOT), *rest]
+        if (
+            not has_help
+            and not has_tdir
+            and not os.environ.get("ORCIA_TRANSCRIPTS_DIR", "").strip()
+        ):
+            default_tdir = default_transcripts_dir()
+            if default_tdir is not None:
+                cs_argv = ["--transcripts-dir", str(default_tdir), *cs_argv]
         return close_story_main(cs_argv)
     if argv[0] == "phase0":
         rest = argv[1:]

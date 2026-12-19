@@ -21,6 +21,7 @@ from scripts.tlr_generator_lib.parsers import (
     parse_plan_document,
     parse_yaml_frontmatter,
     resolve_plan_and_ticket,
+    sanitize_story_slug,
 )
 from scripts.tlr_generator_lib.renderer import (
     TlrInputs,
@@ -48,4 +49,5 @@ __all__ = [
     "resolve_default_scout_pack",
     "resolve_plan_and_ticket",
     "route_execution_tasks",
+    "sanitize_story_slug",
 ]

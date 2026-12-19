@@ -249,6 +249,18 @@ def demote_embedded_headings(text: str) -> str:
     return "\n".join(out)
 
 
+def sanitize_story_slug(raw: str | None) -> str:
+    """Strip directory prefixes, `.md`, and `-plan` suffixes from a story identifier."""
+    if raw is None or not raw.strip():
+        return ""
+    segment = raw.strip().replace("\\", "/").rstrip("/").rsplit("/", 1)[-1].strip()
+    if segment in {"", ".", ".."}:
+        return ""
+    cleaned = re.sub(r"\.md$", "", segment, flags=re.IGNORECASE)
+    cleaned = re.sub(r"-plan$", "", cleaned, flags=re.IGNORECASE).strip()
+    return "" if cleaned in {"", ".", ".."} else cleaned
+
+
 def parse_plan_document(plan_path: Path) -> PlanDocument:
     """Read and parse `<leaf-stem>-plan.md`."""
     if not plan_path.is_file():

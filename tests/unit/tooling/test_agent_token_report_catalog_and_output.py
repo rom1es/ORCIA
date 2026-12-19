@@ -56,6 +56,7 @@ def test_token_report_skip_writes_stderr_only_and_never_corrupts_output_file(
     out_file = tmp_path / ".agent_check" / "token_report.json"
 
     monkeypatch.delenv("ORCIA_TRANSCRIPTS_DIR", raising=False)
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
     rc_unset = report_main(["--format", "json", "--output", str(out_file)])
     assert rc_unset == 0
     cap_unset = capsys.readouterr()
@@ -82,6 +83,7 @@ def test_token_report_skip_deletes_stale_preexisting_output_file(
 
     out_file.write_text(stale_payload, encoding="utf-8")
     monkeypatch.delenv("ORCIA_TRANSCRIPTS_DIR", raising=False)
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
     rc_unset = report_main(["--format", "json", "--output", str(out_file)])
     assert rc_unset == 0
     cap_unset = capsys.readouterr()

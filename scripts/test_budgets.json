@@ -4,6 +4,7 @@
     "evals_security_contract": 45.0
   },
   "max_unit_test_duration_s": 1.0,
+  "max_tooling_unit_test_duration_s": 2.5,
   "slow_unit_test_allowlist": [
     "tests.unit.core.test_core_domain_isolation::test_core_domain_isolation_ast_and_regex",
     "tests.unit.packs.test_story_31_1_apm_codec_and_security::test_apm_codec_decodes_superset_zip_and_dir_deterministically",

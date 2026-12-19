@@ -367,9 +367,10 @@ def test_close_story_no_skip_propagates_to_budget_full_and_disables_fast_verdict
         runner=_rec_cmd_runner(cmds_default),
     )
     assert res_default.passed is True
-    assert cmds_default[3][1:] == ["scripts/agent_check.py", "budget"]
-    assert "--no-skip" not in cmds_default[4]
-    assert "--reuse-fast-verdict" in cmds_default[5]
+    assert cmds_default[2][1:3] == ["--strict", "packages/orcia-core"]
+    assert cmds_default[4][1:] == ["scripts/agent_check.py", "budget"]
+    assert "--no-skip" not in cmds_default[5]
+    assert "--reuse-fast-verdict" in cmds_default[6]
 
     cmds_no_skip: list[list[str]] = []
     res_no_skip = run_close_story(
@@ -384,7 +385,8 @@ def test_close_story_no_skip_propagates_to_budget_full_and_disables_fast_verdict
         runner=_rec_cmd_runner(cmds_no_skip),
     )
     assert res_no_skip.passed is True
-    assert cmds_no_skip[3][1:] == ["scripts/agent_check.py", "budget", "--no-skip"]
-    assert "--no-skip" in cmds_no_skip[4]
-    assert "--reuse-fast-verdict" not in cmds_no_skip[5]
+    assert cmds_no_skip[2][1:3] == ["--strict", "packages/orcia-core"]
+    assert cmds_no_skip[4][1:] == ["scripts/agent_check.py", "budget", "--no-skip"]
+    assert "--no-skip" in cmds_no_skip[5]
+    assert "--reuse-fast-verdict" not in cmds_no_skip[6]
     assert set(COVERAGE_GATE_NAMES) == {"coverage-gate", "diff-cover"}

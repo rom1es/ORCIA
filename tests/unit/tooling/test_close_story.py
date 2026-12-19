@@ -427,15 +427,24 @@ def test_close_story_skips_full_with_valid_fresh_receipt(
         env_info=env,
         runner=_ok,
     )
-    assert res.passed is True and res.steps_executed == 10 and res.total_steps == 11
+    assert res.passed is True and res.steps_executed == 11 and res.total_steps == 12
     assert "SKIP [full]: receipt" in capsys.readouterr().out
     assert executed[0][1:] == ["check", "."]
-    assert executed[4][1:5] == ["scripts/agent_check.py", "gate", "--profile", "pre-merge"]
+    assert executed[2][1:3] == ["--strict", "packages/sample.py"]
+    assert executed[5][1:5] == ["scripts/agent_check.py", "gate", "--profile", "pre-merge"]
 
 
 @pytest.mark.parametrize(
     "reason",
-    ["dirty_tree", "base_rev_mismatch", "missing_cov", "stale_cov", "corrupt_json", "no_skip"],
+    [
+        "dirty_tree",
+        "base_rev_mismatch",
+        "missing_cov",
+        "empty_cov",
+        "stale_cov",
+        "corrupt_json",
+        "no_skip",
+    ],
 )
 def test_close_story_reruns_full_fail_closed(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, reason: str
@@ -446,6 +455,8 @@ def test_close_story_reruns_full_fail_closed(
         (r / "packages" / "sample.py").write_text("VALUE = 3\n", encoding="utf-8")
     elif reason == "missing_cov":
         cov_xml.unlink()
+    elif reason == "empty_cov":
+        cov_xml.write_text("", encoding="utf-8")
     elif reason == "stale_cov":
         cov_xml.write_text("<coverage stale='1'/>\n", encoding="utf-8")
     elif reason == "corrupt_json":
@@ -455,6 +466,11 @@ def test_close_story_reruns_full_fail_closed(
 
     def _ok(cmd: list[str], _cwd: Path, _env: dict[str, str]) -> CommandResult:
         executed.append(cmd)
+        if cmd[1:3] == ["scripts/agent_check.py", "full"] and reason in {
+            "missing_cov",
+            "empty_cov",
+        }:
+            cov_xml.write_text("<coverage/>\n", encoding="utf-8")
         return CommandResult(returncode=0, stdout="ok\n", stderr="")
 
     if reason == "no_skip":
@@ -488,8 +504,12 @@ def test_close_story_reruns_full_fail_closed(
             env_info=e,
             runner=_ok,
         )
-        assert res.passed is True and res.steps_executed == 11
-    assert len(executed) == 11 and executed[4][1:3] == ["scripts/agent_check.py", "full"]
+        assert res.passed is True and res.steps_executed == 12
+    assert len(executed) == 12
+    assert executed[2][1:3] == ["--strict", "packages/sample.py"]
+    assert executed[5][1:3] == ["scripts/agent_check.py", "full"]
+    if reason == "missing_cov":
+        assert "--no-skip" in executed[5]
 
 
 @pytest.mark.parametrize(
@@ -562,7 +582,7 @@ def test_close_story_fails_before_full_on_ruff_failure_and_skips_full_on_doc_edi
         runner=_rec_ok(executed),
     )
     assert res_skip.passed is True
-    assert res_skip.steps_executed == 10
+    assert res_skip.steps_executed == 11
     assert not any(cmd[1:3] == ["scripts/agent_check.py", "full"] for cmd in executed)
 
 
@@ -665,3 +685,246 @@ def test_close_story_syncs_tlr_readme_before_check_docs_and_exit(tmp_path: Path)
     assert observed_sync_at_check_docs == [0]
     assert generate_tlr_index.run(tlr_dir, legacy_path=None, check=True) == 0
     assert report_name in readme.read_text(encoding="utf-8")
+
+
+def test_close_story_defaults_brain_dir_omits_when_absent_and_sanitizes_story(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    repo, plan_path, env_info = _seed_close_repo(tmp_path, status="built")
+    fake_home = tmp_path / "home"
+    brain_dir = fake_home / ".gemini" / "antigravity" / "brain"
+    brain_dir.mkdir(parents=True)
+    monkeypatch.delenv("ORCIA_TRANSCRIPTS_DIR", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: fake_home)
+
+    captured_cmds: list[list[str]] = []
+    captured_envs: list[dict[str, str]] = []
+
+    def _rec(cmd: list[str], _cwd: Path, env: dict[str, str]) -> CommandResult:
+        captured_cmds.append(cmd)
+        captured_envs.append(dict(env))
+        return CommandResult(0, "", "")
+
+    monkeypatch.setattr("scripts.agent_check_lib.close_story._default_runner", _rec)
+    monkeypatch.setattr(
+        "scripts.agent_check_lib.close_story.resolve_toolchain_env", lambda _r: env_info
+    )
+    rc = agent_check_main(
+        [
+            "close-story",
+            "--root",
+            str(repo),
+            "--plan",
+            str(plan_path),
+            "--story",
+            "docs/bmad/backlog/story-4-foo-plan.md",
+            "--conv",
+            "conv-exec-brain",
+        ]
+    )
+    assert rc == 0
+    assert captured_envs[0]["ORCIA_TRANSCRIPTS_DIR"] == str(brain_dir)
+    token_cmd = next(c for c in captured_cmds if c[1:] and c[1] == "scripts/agent_token_report.py")
+    assert ["--transcripts-dir", str(brain_dir)] == token_cmd[2:4]
+    tlr_cmd = next(c for c in captured_cmds if c[1:] and c[1] == "scripts/generate_story_tlr.py")
+    assert tlr_cmd[tlr_cmd.index("--story") + 1] == "story-4-foo"
+
+    # Absent brain dir omits --transcripts-dir flag and allows missing exec conv
+    captured_cmds.clear()
+    monkeypatch.setattr(Path, "home", lambda: tmp_path / "missing-home")
+    res = run_close_story(
+        plan_path=plan_path,
+        repo_root=repo,
+        story="..",
+        env_info=env_info,
+        runner=_rec,
+    )
+    assert res.passed is True
+    token_cmd_absent = next(c for c in captured_cmds if c[1] == "scripts/agent_token_report.py")
+    assert "--transcripts-dir" not in token_cmd_absent
+    tlr_cmd_absent = next(c for c in captured_cmds if c[1] == "scripts/generate_story_tlr.py")
+    assert "--story" not in tlr_cmd_absent
+
+
+def test_close_story_fast_prechecks_mypy_and_ts_fail_fast_before_budget_and_full(
+    tmp_path: Path,
+) -> None:
+    repo, plan_path, env, base_sha, _cov, _digest = _seed_full_receipt_repo(tmp_path)
+    for rel in ("packages/ui", "apps/web"):
+        pkg = repo / rel
+        pkg.mkdir(parents=True, exist_ok=True)
+        (pkg / "package.json").write_text('{"name": "pkg"}\n', encoding="utf-8")
+        (pkg / "index.ts").write_text("export const x = 1;\n", encoding="utf-8")
+    executed: list[list[str]] = []
+
+    def _fail_ts(cmd: list[str], _cwd: Path, _env: dict[str, str]) -> CommandResult:
+        executed.append(cmd)
+        if cmd[:3] == ["pnpm", "--filter", "@orcia/web"]:
+            return CommandResult(2, "", "TS2322 type error")
+        return CommandResult(0, "", "")
+
+    res = run_close_story(
+        plan_path=plan_path,
+        repo_root=repo,
+        story="1",
+        conv="conv-exec-ts",
+        transcripts_dir=str(tmp_path / "no-brain"),
+        base_rev=base_sha,
+        env_info=env,
+        runner=_fail_ts,
+    )
+    assert res.passed is False
+    assert res.failed_step == "ts-typecheck:@orcia/web"
+    assert executed[2] == [str(env.mypy_bin), "--strict", "packages/sample.py"]
+    assert executed[3] == ["pnpm", "--filter", "@orcia/ui", "typecheck"]
+    assert executed[4] == ["pnpm", "--filter", "@orcia/web", "typecheck"]
+    assert not any("budget" in c or "full" in c for c in executed)
+
+    executed.clear()
+
+    def _fail_mypy(cmd: list[str], _cwd: Path, _env: dict[str, str]) -> CommandResult:
+        executed.append(cmd)
+        if cmd[0] == str(env.mypy_bin):
+            return CommandResult(1, "error: Incompatible types", "")
+        return CommandResult(0, "", "")
+
+    res_mypy = run_close_story(
+        plan_path=plan_path,
+        repo_root=repo,
+        story="1",
+        conv="conv-exec-mypy",
+        transcripts_dir=str(tmp_path / "no-brain"),
+        base_rev=base_sha,
+        env_info=env,
+        runner=_fail_mypy,
+    )
+    assert res_mypy.passed is False
+    assert res_mypy.failed_step == "mypy"
+    assert not any("budget" in c or "full" in c for c in executed)
+
+
+def test_close_story_bounce_and_missing_coverage_xml_recovery(tmp_path: Path) -> None:
+    from scripts.agent_check_lib.receipts import record_failure_state
+
+    # Case 1: active bounce state forces full --no-skip
+    repo, plan_path, env, base_sha, _cov, _digest = _seed_full_receipt_repo(tmp_path / "bounce")
+    record_failure_state(repo, stage="full", failed_check="pytest:tests/unit", failed_tests=["t"])
+    executed: list[list[str]] = []
+    res = run_close_story(
+        plan_path=plan_path,
+        repo_root=repo,
+        story="1",
+        conv="conv-exec-b",
+        transcripts_dir=str(tmp_path / "no-brain"),
+        base_rev=base_sha,
+        env_info=env,
+        runner=_rec_ok(executed),
+    )
+    assert res.passed is True
+    full_cmd = next(c for c in executed if c[1:3] == ["scripts/agent_check.py", "full"])
+    assert "--no-skip" in full_cmd
+
+    # Case 2: coverage.xml disappears after full -> recovery runs full --no-skip before pre-merge
+    repo2, plan2, env2, base2, cov2, _digest2 = _seed_full_receipt_repo(tmp_path / "recover")
+    executed2: list[list[str]] = []
+
+    def _drop_cov_in_budget(cmd: list[str], _cwd: Path, _env: dict[str, str]) -> CommandResult:
+        executed2.append(cmd)
+        if cmd[1:3] == ["scripts/agent_check.py", "budget"]:
+            cov2.unlink(missing_ok=True)
+        if cmd[1:3] == ["scripts/agent_check.py", "full"]:
+            return CommandResult(1, "", "recovery boom")
+        return CommandResult(0, "", "")
+
+    res_rec_fail = run_close_story(
+        plan_path=plan2,
+        repo_root=repo2,
+        story="1",
+        conv="conv-exec-r",
+        transcripts_dir=str(tmp_path / "no-brain"),
+        base_rev=base2,
+        env_info=env2,
+        runner=_drop_cov_in_budget,
+    )
+    assert res_rec_fail.passed is False
+    assert res_rec_fail.failed_step == "full-coverage-recovery"
+    assert any(c[1:3] == ["scripts/agent_check.py", "full"] and "--no-skip" in c for c in executed2)
+    assert not any(
+        c[1:5] == ["scripts/agent_check.py", "gate", "--profile", "pre-merge"]
+        and "--skip-coverage" not in c
+        for c in executed2
+    )
+
+    # Case 2b: recovery succeeds and recreates coverage.xml -> pre-merge through site:check run
+    repo2b, plan2b, env2b, base2b, cov2b, _d2b = _seed_full_receipt_repo(tmp_path / "recover_ok")
+    executed2b: list[list[str]] = []
+
+    def _recover_cov_ok(cmd: list[str], _cwd: Path, _env: dict[str, str]) -> CommandResult:
+        executed2b.append(cmd)
+        if cmd[1:3] == ["scripts/agent_check.py", "budget"]:
+            cov2b.unlink(missing_ok=True)
+        if cmd[1:3] == ["scripts/agent_check.py", "full"]:
+            cov2b.write_text("<coverage/>\n", encoding="utf-8")
+        return CommandResult(0, "", "")
+
+    res_rec_ok = run_close_story(
+        plan_path=plan2b,
+        repo_root=repo2b,
+        story="1",
+        conv="conv-exec-rok",
+        transcripts_dir=str(tmp_path / "no-brain"),
+        base_rev=base2b,
+        env_info=env2b,
+        runner=_recover_cov_ok,
+    )
+    assert res_rec_ok.passed is True
+    assert any(
+        c[1:3] == ["scripts/agent_check.py", "full"] and "--no-skip" in c for c in executed2b
+    )
+    assert any(
+        c[1:5] == ["scripts/agent_check.py", "gate", "--profile", "pre-merge"] for c in executed2b
+    )
+    assert any(c[-1] == "site:check" for c in executed2b)
+
+    # Case 2c: recovery exits 0 without recreating coverage.xml -> still fails closed
+    repo2c, plan2c, env2c, base2c, cov2c, _d2c = _seed_full_receipt_repo(tmp_path / "recover_empty")
+    executed2c: list[list[str]] = []
+
+    def _recover_no_xml(cmd: list[str], _cwd: Path, _env: dict[str, str]) -> CommandResult:
+        executed2c.append(cmd)
+        if cmd[1:3] == ["scripts/agent_check.py", "budget"]:
+            cov2c.unlink(missing_ok=True)
+        return CommandResult(0, "", "")
+
+    res_rec_empty = run_close_story(
+        plan_path=plan2c,
+        repo_root=repo2c,
+        story="1",
+        conv="conv-exec-rempty",
+        transcripts_dir=str(tmp_path / "no-brain"),
+        base_rev=base2c,
+        env_info=env2c,
+        runner=_recover_no_xml,
+    )
+    assert res_rec_empty.passed is False
+    assert res_rec_empty.failed_step == "full-coverage-recovery"
+    assert not any(
+        c[1:5] == ["scripts/agent_check.py", "gate", "--profile", "pre-merge"]
+        and "--skip-coverage" not in c
+        for c in executed2c
+    )
+
+    # Case 3: 0 Python diff skips coverage recovery even when coverage.xml is absent
+    repo3, plan3, env3 = _seed_close_repo(tmp_path / "nopy", status="built")
+    executed3: list[list[str]] = []
+    res_nopy = run_close_story(
+        plan_path=plan3,
+        repo_root=repo3,
+        story="1",
+        conv="conv-exec-nopy",
+        transcripts_dir=str(tmp_path / "no-brain"),
+        env_info=env3,
+        runner=_rec_ok(executed3),
+    )
+    assert res_nopy.passed is True
+    assert sum(1 for c in executed3 if c[1:3] == ["scripts/agent_check.py", "full"]) == 1

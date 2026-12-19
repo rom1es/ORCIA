@@ -12,6 +12,7 @@ from scripts.tlr_generator_lib.parsers import (
     PlanDocument,
     demote_embedded_headings,
     extract_acceptance_block,
+    sanitize_story_slug,
 )
 from scripts.tlr_generator_lib.parsers import (
     route_execution_tasks as route_execution_tasks,
@@ -49,7 +50,7 @@ def derive_tlr_filename(*, date: str, story_ref: str, title: str, plan_stem: str
     """Derive canonical `{date}-story-{id}-{slug}-tech-lead-report.md` (or backlog) filename."""
     clean_stem = plan_stem.removesuffix("-plan")
     slug = _slugify(title or clean_stem)
-    ref_raw = story_ref.strip()
+    ref_raw = sanitize_story_slug(story_ref)
     is_story = bool(
         re.fullmatch(r"\d+(?:[.\-]\d+)+", ref_raw)
         or ref_raw.isdigit()
@@ -168,12 +169,15 @@ def _format_token_kpis(
     )
 
     if not token_report or int(token_report.get("conversations_matched", 0)) == 0:
+        reason = (
+            "ORCIA_TRANSCRIPTS_DIR unset" if token_report is None else "0 conversations matched"
+        )
         return [
             "| Metric | Value |",
             "| :--- | :--- |",
-            "| Billed Input / Test-Related Tokens | — (ORCIA_TRANSCRIPTS_DIR unset) |",
-            "| Cache Hit / Duplicate `read_file` Rate | — (ORCIA_TRANSCRIPTS_DIR unset) |",
-            "| `R-READ-02` Full Reads / Matched Convs | — (ORCIA_TRANSCRIPTS_DIR unset) |",
+            f"| Billed Input / Test-Related Tokens | — ({reason}) |",
+            f"| Cache Hit / Duplicate `read_file` Rate | — ({reason}) |",
+            f"| `R-READ-02` Full Reads / Matched Convs | — ({reason}) |",
             f"| Always-On Rule Bytes | {rules_val} |",
         ]
 

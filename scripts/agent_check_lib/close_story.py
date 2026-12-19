@@ -3,15 +3,26 @@
 
 from __future__ import annotations
 
-import argparse
-import os
 import sys
 from collections.abc import Callable, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from scripts.agent_check_lib.coverage_gate import build_diff_cover_patch
+from scripts.agent_check_lib.close_story_helpers import (
+    build_close_story_parser,
+    build_fast_precheck_steps,
+    build_full_step_cmd,
+    format_step_failure,
+    has_active_bounce_state,
+    has_python_diff_vs_base,
+    needs_coverage_xml_recovery,
+    needs_full_no_skip_for_coverage,
+    resolve_close_transcripts_dir,
+    resolve_exec_conv_ids,
+    resolve_plan_arg,
+    sync_tlr_readme_if_present,
+)
 from scripts.agent_check_lib.env import ToolchainEnv, resolve_toolchain_env
 from scripts.agent_check_lib.output import format_skip_line
 from scripts.agent_check_lib.receipts import (
@@ -22,9 +33,7 @@ from scripts.agent_check_lib.receipts import (
 from scripts.agent_check_lib.runner_exec import CommandResult, run_cmd
 from scripts.agent_check_lib.token_kpi import normalize_conv_ids
 from scripts.tlr_generator_lib.lineage import TlrValidationError
-from scripts.tlr_generator_lib.parsers import parse_plan_document
-
-from scripts import generate_tlr_index
+from scripts.tlr_generator_lib.parsers import parse_plan_document, sanitize_story_slug
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 ALLOWED_CLOSURE_STATUSES: frozenset[str] = frozenset({"built", "done"})
@@ -55,11 +64,7 @@ class CloseStoryResult:
 
 
 def _sync_tlr_readme_if_present(repo_root: Path) -> None:
-    tlr_dir = repo_root / "docs" / "implementation-artifacts" / "tech-lead-reports"
-    if tlr_dir.is_dir() and (
-        any(tlr_dir.glob("*-tech-lead-report.md")) or (tlr_dir / "README.md").is_file()
-    ):
-        generate_tlr_index.run(tlr_dir)
+    sync_tlr_readme_if_present(repo_root)
 
 
 def _run_step_default(
@@ -81,13 +86,8 @@ def _can_skip_full_step(
     if no_skip or not has_full_receipt_candidates(repo_root):
         return False, None
     digest = compute_code_digest(repo_root, env_info)
-    try:
-        has_py_changes = build_diff_cover_patch(
-            repo_root,
-            out_path=repo_root / ".agent_check" / "diff_cover.patch",
-            base_rev=base_rev,
-        )
-    except (OSError, ValueError):
+    has_py_changes = has_python_diff_vs_base(repo_root, base_rev=base_rev)
+    if has_py_changes and has_active_bounce_state(repo_root):
         return False, None
     if has_matching_full_receipt(
         repo_root,
@@ -132,26 +132,15 @@ def validate_close_story_preconditions(
 
 
 def _resolve_plan_arg(repo_root: Path, plan_path: Path) -> str:
-    try:
-        return plan_path.relative_to(repo_root).as_posix()
-    except ValueError:
-        return str(plan_path)
+    return resolve_plan_arg(repo_root, plan_path)
 
 
-def _resolve_transcripts_dir(transcripts_dir: str | None) -> str:
-    if transcripts_dir is not None and transcripts_dir.strip():
-        return transcripts_dir.strip()
-    env_dir = os.environ.get("ORCIA_TRANSCRIPTS_DIR", "").strip()
-    if env_dir:
-        return env_dir
-    return str(Path.home() / ".gemini" / "antigravity" / "brain")
+def _resolve_transcripts_dir(transcripts_dir: str | None) -> str | None:
+    return resolve_close_transcripts_dir(transcripts_dir)
 
 
 def _resolve_exec_conv_ids(conv: str | Sequence[str] | None) -> list[str]:
-    exec_list = [conv] if isinstance(conv, str) else list(conv or [])
-    if exec_list:
-        return normalize_conv_ids(exec_list)
-    return normalize_conv_ids(os.environ.get("ANTIGRAVITY_CONVERSATION_ID"))
+    return resolve_exec_conv_ids(conv)
 
 
 def build_close_story_steps(
@@ -173,10 +162,10 @@ def build_close_story_steps(
     pnpm = env_info.pnpm_bin
     root = env_info.repo_root
     fm = frontmatter or {}
-    explicit_story = (story or "").strip()
+    explicit_story = sanitize_story_slug(story)
     token_story = (
         explicit_story
-        or str(fm.get("ticket") or "").strip()
+        or sanitize_story_slug(str(fm.get("ticket") or ""))
         or plan_path.stem.removesuffix("-plan")
     )
     raw_plan_conv = fm.get("plan_conv_id")
@@ -188,12 +177,10 @@ def build_close_story_steps(
     exec_ids = _resolve_exec_conv_ids(conv)
     conv_ids = normalize_conv_ids([*plan_conv_ids, *exec_ids])
 
-    token_cmd = [
-        py,
-        "scripts/agent_token_report.py",
-        "--transcripts-dir",
-        _resolve_transcripts_dir(transcripts_dir),
-    ]
+    token_cmd = [py, "scripts/agent_token_report.py"]
+    resolved_tdir = _resolve_transcripts_dir(transcripts_dir)
+    if resolved_tdir is not None:
+        token_cmd.extend(["--transcripts-dir", resolved_tdir])
     for cid in conv_ids:
         token_cmd.extend(["--conv", cid])
     token_cmd.extend(["--format", "json", "--output", ".agent_check/token_report.json"])
@@ -224,14 +211,13 @@ def build_close_story_steps(
         "--base-rev", base_rev, "--skip-docs-site",
     ]  # fmt: skip
     no_skip_flag = ["--no-skip"] if no_skip else []
-    full_cmd = [
-        py, "scripts/agent_check.py", "full", "--base-rev", base_rev,
-        "--skip-docs-site", *no_skip_flag,
-    ]  # fmt: skip
+    full_cmd = build_full_step_cmd(env_info, base_rev=base_rev, no_skip=no_skip)
     step6_cmd = pre_merge_cmd if no_skip else [*pre_merge_cmd, "--reuse-fast-verdict"]
+    fast_prechecks = build_fast_precheck_steps(env_info, base_rev=base_rev)
     return [
         ("ruff-check", [ruff, "check", "."]),
         ("ruff-format", [ruff, "format", "--check", "."]),
+        *fast_prechecks,
         ("pre-merge-fast", [*pre_merge_cmd, "--skip-coverage"]),
         ("budget", [py, "scripts/agent_check.py", "budget", *no_skip_flag]),
         ("full", full_cmd),
@@ -266,8 +252,9 @@ def run_close_story(
         _, effective_base_rev, fm = validate_close_story_preconditions(
             resolved_plan, base_rev_override=base_rev
         )
-        tdir_path = Path(_resolve_transcripts_dir(transcripts_dir)).expanduser()
-        if tdir_path.is_dir() and not _resolve_exec_conv_ids(conv):
+        resolved_tdir = _resolve_transcripts_dir(transcripts_dir)
+        tdir_path = Path(resolved_tdir).expanduser() if resolved_tdir is not None else None
+        if tdir_path is not None and tdir_path.is_dir() and not _resolve_exec_conv_ids(conv):
             raise CloseStoryError(
                 "Missing execution conversation ID (--conv or ANTIGRAVITY_CONVERSATION_ID) "
                 "while transcripts directory exists; plan_conv_id alone is insufficient."
@@ -297,37 +284,78 @@ def run_close_story(
         no_skip=no_skip,
     )
     sub_env = active_env.subprocess_env()
+    if resolved_tdir is not None:
+        sub_env["ORCIA_TRANSCRIPTS_DIR"] = resolved_tdir
     skip_full, full_digest = _can_skip_full_step(
         resolved_root, active_env, base_rev=effective_base_rev, no_skip=no_skip
     )
+
+    def _exec(step_cmd: list[str], step_key: str) -> CommandResult:
+        if runner is not None:
+            return runner(step_cmd, resolved_root, sub_env)
+        if _default_runner is _run_step_default:
+            timeout_s = STEP_TIMEOUTS_S.get(step_key, DEFAULT_STEP_TIMEOUT_S)
+            return _run_step_default(step_cmd, resolved_root, sub_env, timeout_s=timeout_s)
+        return _default_runner(step_cmd, resolved_root, sub_env)
+
     executed_count = 0
+    full_ran_no_skip = False
     for idx, (step_name, cmd) in enumerate(steps, start=1):
         if step_name == "full" and skip_full and full_digest is not None:
             print(format_skip_line("full", full_digest))
             continue
+        if (
+            step_name == "full"
+            and not no_skip
+            and needs_full_no_skip_for_coverage(resolved_root, base_rev=effective_base_rev)
+        ):
+            cmd = build_full_step_cmd(active_env, base_rev=effective_base_rev, no_skip=True)
+        if step_name == "pre-merge" and needs_coverage_xml_recovery(
+            resolved_root, base_rev=effective_base_rev
+        ):
+            if not full_ran_no_skip:
+                rec_cmd = build_full_step_cmd(active_env, base_rev=effective_base_rev, no_skip=True)
+                rec_res = _exec(rec_cmd, "full")
+                full_ran_no_skip = True
+                if rec_res.returncode != 0:
+                    return CloseStoryResult(
+                        False,
+                        executed_count,
+                        len(steps),
+                        "full-coverage-recovery",
+                        rec_res.returncode or 1,
+                        format_step_failure(rec_res, "coverage recovery"),
+                    )
+            if needs_coverage_xml_recovery(resolved_root, base_rev=effective_base_rev):
+                return CloseStoryResult(
+                    False,
+                    executed_count,
+                    len(steps),
+                    "full-coverage-recovery",
+                    1,
+                    "missing or empty .agent_check/coverage.xml after full --no-skip",
+                )
         if step_name == "check_docs":
             _sync_tlr_readme_if_present(resolved_root)
         executed_count += 1
-        step_timeout = STEP_TIMEOUTS_S.get(step_name, DEFAULT_STEP_TIMEOUT_S)
-        if runner is not None:
-            res = runner(cmd, resolved_root, sub_env)
-        elif _default_runner is _run_step_default:
-            res = _run_step_default(cmd, resolved_root, sub_env, timeout_s=step_timeout)
-        else:
-            res = _default_runner(cmd, resolved_root, sub_env)
+        res = _exec(cmd, step_name)
+        if step_name == "full" and "--no-skip" in cmd:
+            full_ran_no_skip = True
         if res.returncode != 0:
-            detail = (res.stderr or res.stdout).strip().splitlines()
-            tail = f": {detail[-1]}" if detail else ""
             return CloseStoryResult(
-                passed=False,
-                steps_executed=executed_count,
-                total_steps=len(steps),
-                failed_step=step_name,
-                returncode=res.returncode or 1,
-                message=f"step {idx}/{len(steps)} ({step_name}) exited {res.returncode}{tail}",
+                False,
+                executed_count,
+                len(steps),
+                step_name,
+                res.returncode or 1,
+                format_step_failure(res, f"step {idx}/{len(steps)} ({step_name})"),
             )
 
-    label = (story or "").strip() or str(fm.get("ticket") or "").strip() or resolved_plan.stem
+    label = (
+        sanitize_story_slug(story)
+        or sanitize_story_slug(str(fm.get("ticket") or ""))
+        or resolved_plan.stem
+    )
     summary_msg = (
         f"{executed_count}/{len(steps)} steps executed (skipped full: {full_digest[:12]})"
         f" for {label}"
@@ -344,39 +372,9 @@ def run_close_story(
     )
 
 
-def _build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(
-        prog="agent_check.py close-story",
-        description="Run deterministic 11-step story closure (`ruff-check` through `site:check`).",
-    )
-    parser.add_argument("--plan", type=Path, required=True, help="Path to `<leaf-stem>-plan.md`.")
-    parser.add_argument("--story", default=None, help="Optional story ID for TLR & telemetry.")
-    parser.add_argument(
-        "--domain", default="General (feature)", help="Explicit domain label for TLR index."
-    )
-    parser.add_argument(
-        "--conv",
-        action="append",
-        default=[],
-        help="Root conversation UUID(s) for token telemetry (repeatable or comma-separated).",
-    )
-    parser.add_argument("--transcripts-dir", default=None, help="Override transcripts directory.")
-    parser.add_argument("--mutmut-results", type=Path, default=None, help="Optional mutmut JSON.")
-    parser.add_argument("--base-rev", default=None, help="Override `baseline_revision` SHA.")
-    parser.add_argument("--date", default=None, help="Override TLR date (`YYYY-MM-DD`).")
-    parser.add_argument(
-        "--no-skip",
-        action="store_true",
-        default=False,
-        help="Disable receipt and fast-verdict reuse (`budget`, `full`, and `pre-merge`).",
-    )
-    parser.add_argument("--root", type=Path, default=_REPO_ROOT, help="Repository root path.")
-    return parser
-
-
 def main(argv: list[str] | None = None) -> int:
     """CLI entrypoint for `agent_check.py close-story`."""
-    args = _build_parser().parse_args(argv)
+    args = build_close_story_parser(_REPO_ROOT).parse_args(argv)
     result = run_close_story(
         plan_path=args.plan,
         repo_root=args.root,

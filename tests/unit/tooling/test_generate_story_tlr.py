@@ -260,7 +260,11 @@ def test_generate_story_tlr_fails_closed(
     assert expected_msg in capsys.readouterr().err
 
 
-def test_generate_story_tlr_allow_partial_and_missing_token_fallback(tmp_path: Path) -> None:
+def test_generate_story_tlr_allow_partial_and_missing_token_fallback(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ORCIA_TRANSCRIPTS_DIR", raising=False)
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
     paths = _seed_story_repo(tmp_path)
     repo = paths["repo"]
     paths["verdict"].unlink()
@@ -388,3 +392,93 @@ def test_recalibrated_multilot_demotion_pragma_weighted_and_head_rev(tmp_path: P
     assert rendered.split("### 2.3")[1].split("### 2.4")[0].count("- [x]") == 1
     assert "123,456.78` units / `51.4%`" in rendered
     assert "packages/orcia-core/extra.py" not in rendered
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [
+        ("docs/implementation-artifacts/bmad/backlog/story-4-foo-plan.md", "story-4-foo"),
+        ("C:\\repo\\story-4-foo-plan.MD", "story-4-foo"),
+        ("story-4-foo-plan", "story-4-foo"),
+        (".", ""),
+        ("..", ""),
+        ("", ""),
+        (None, ""),
+    ],
+)
+def test_sanitize_story_slug_variants(raw: str | None, expected: str) -> None:
+    from scripts.tlr_generator_lib import sanitize_story_slug
+
+    assert sanitize_story_slug(raw) == expected
+
+
+def test_generate_story_tlr_sanitizes_story_path_and_distinguishes_zero_matches(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    paths = _seed_story_repo(tmp_path)
+    repo = paths["repo"]
+    fake_home = tmp_path / "home"
+    brain_dir = fake_home / ".gemini" / "antigravity" / "brain"
+    conv_id = "99999999-aaaa-bbbb-cccc-dddddddddddd"
+    tfile = brain_dir / conv_id / ".system_generated" / "logs" / "transcript.jsonl"
+    tfile.parent.mkdir(parents=True, exist_ok=True)
+    tfile.write_text(
+        json.dumps(
+            {
+                "type": "PLANNER_RESPONSE",
+                "model": "gemini-helium-high",
+                "input_tokens": 500,
+                "cache_read_tokens": 100,
+                "output_tokens": 50,
+            }
+        )
+        + "\n",
+        encoding="utf-8",
+    )
+    monkeypatch.delenv("ORCIA_TRANSCRIPTS_DIR", raising=False)
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
+    monkeypatch.setattr(Path, "home", lambda: fake_home)
+
+    plan_txt = paths["plan"].read_text(encoding="utf-8")
+    paths["plan"].write_text(
+        plan_txt.replace("risk: high\n", f"risk: high\nplan_conv_id: '{conv_id}'\n"),
+        encoding="utf-8",
+    )
+    paths["token"].unlink()
+    rc = generate_story_tlr.main(
+        _main_args(
+            repo,
+            paths["plan"],
+            "--story",
+            "docs/bmad/backlog/story-4-foo-plan.md",
+            "--date",
+            "2026-12-19",
+        )
+    )
+    assert rc == 0
+    tlr_dir = repo / "docs" / "implementation-artifacts" / "tech-lead-reports"
+    tlr_files = list(tlr_dir.glob("*-tech-lead-report.md"))
+    assert len(tlr_files) == 1
+    assert "docs" not in tlr_files[0].name
+    assert "story-4-foo" in tlr_files[0].name
+    rendered = tlr_files[0].read_text(encoding="utf-8")
+    assert conv_id in rendered
+    assert "0 conversations matched" not in rendered
+
+    # Missing conv ID in brain produces "0 conversations matched" via auto-collection (not unset)
+    paths["plan"].write_text(
+        plan_txt.replace("risk: high\n", "risk: high\nplan_conv_id: 'missing-conv-000'\n"),
+        encoding="utf-8",
+    )
+    paths["token"].unlink(missing_ok=True)
+    out_zero = tlr_dir / "zero-matches-tech-lead-report.md"
+    assert (
+        generate_story_tlr.main(
+            _main_args(repo, paths["plan"], "--story", "..", "--out", str(out_zero))
+        )
+        == 0
+    )
+    zero_md = out_zero.read_text(encoding="utf-8")
+    assert "0 conversations matched" in zero_md
+    assert "ORCIA_TRANSCRIPTS_DIR unset" not in zero_md
+    assert 'story: "35.1"' in zero_md

@@ -350,7 +350,9 @@ def main(argv: list[str] | None = None) -> int:
         print(msg, file=sys.stderr)
         return rc
 
-    has_target = bool(any(c.strip() for c in args.conv) or (args.project_id or "").strip())
+    env_conv = os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
+    has_target = bool(args.plan or (env_conv or "").strip() or (args.project_id or "").strip())
+    has_target = has_target or any(c.strip() for c in args.conv)
     env_dir = os.environ.get("ORCIA_TRANSCRIPTS_DIR")
     tdir = resolve_transcripts_dir(args.transcripts_dir, env_dir, has_explicit_target=has_target)
     if tdir is None:
@@ -364,7 +366,7 @@ def main(argv: list[str] | None = None) -> int:
         tdir,
         raw_convs=args.conv,
         plan_path=args.plan,
-        env_conv_id=os.environ.get("ANTIGRAVITY_CONVERSATION_ID"),
+        env_conv_id=env_conv,
         project_id=project_id,
         summaries_db=args.summaries_db,
         story=args.story,

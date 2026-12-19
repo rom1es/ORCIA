@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 363,
+    "techLeadReportsCount": 364,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -610,6 +610,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-19-story-phase0-csp-headers-and-pii-scrubber-port-phase-0a-http-csp-headers-and-piiscrubberport-wiring-tech-lead-report.md",
       "domain": "General (feature)",
       "summary": "Close PREREQ-26.1, PREREQ-26.2, and PREREQ-26.3: emit enforcing CSP and baseline security headers in infra/docker/nginx.conf and apps/api/src/orcia_api/main.py; define hexagonal PiiScrubbe…"
+    },
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "lot1-close-story-failfast-tlr-hardening",
+      "reportFile": "2026-12-19-story-lot1-close-story-failfast-tlr-hardening-lot-1-close-story-fail-fast-tlr-telemetry-hardening-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Lot 1: close-story Fail-Fast & TLR Telemetry Hardening"
     },
     {
       "date": "2026-12-19",
