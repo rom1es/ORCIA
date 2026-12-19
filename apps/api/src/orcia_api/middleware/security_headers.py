@@ -45,9 +45,24 @@ class SecurityHeadersMiddleware:
         await self.app(scope, receive, send_with_security_headers)
 
 
+def build_plugin_asset_csp(*, nonce: str | None = None, allow_wasm: bool = False) -> str:
+    """Build zero-egress CSP for `/plugin-assets/*` (no `navigate-to`, no `unsafe-eval`)."""
+    script_parts = [f"'nonce-{nonce}'" if nonce else "'self'"]
+    if allow_wasm:
+        script_parts.append("'wasm-unsafe-eval'")
+    script_src = " ".join(script_parts)
+    return (
+        f"default-src 'none'; script-src {script_src}; style-src 'unsafe-inline'; "
+        "img-src data: blob:; font-src data:; connect-src 'none'; frame-src 'none'; "
+        "child-src 'none'; worker-src 'none'; object-src 'none'; media-src 'none'; "
+        "form-action 'none'; base-uri 'none'; sandbox allow-scripts;"
+    )
+
+
 __all__ = [
     "DEFAULT_API_CSP",
     "DEFAULT_PERMISSIONS_POLICY",
     "DEFAULT_SECURITY_HEADERS",
     "SecurityHeadersMiddleware",
+    "build_plugin_asset_csp",
 ]

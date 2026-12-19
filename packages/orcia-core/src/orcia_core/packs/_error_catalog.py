@@ -209,6 +209,28 @@ PACKS_ERROR_CATALOG: dict[str, dict[SupportedLocale, LocalizedErrorCopy]] = {
             "in platform_settings.",
         ),
     },
+    "ERR_PLUGIN_INTEGRITY_MISMATCH": {
+        "fr": LocalizedErrorCopy(
+            "Intégrité de l'asset plugin compromise",
+            "Le contenu stocké dans le CAS ne correspond pas à l'empreinte SHA-256 épinglée.",
+        ),
+        "en": LocalizedErrorCopy(
+            "Plugin asset integrity mismatch",
+            "The CAS blob bytes do not match the pinned SHA-256 digest.",
+        ),
+    },
+    "ERR_PLUGIN_DIGEST_UNPINNED": {
+        "fr": LocalizedErrorCopy(
+            "Ressource MCP App non épinglée ou dérivée",
+            "La ressource ui:// demandée n'a aucune empreinte SHA-256 épinglée dans le CAS "
+            "ou a dérivé depuis son épinglage.",
+        ),
+        "en": LocalizedErrorCopy(
+            "MCP App resource digest unpinned or drifted",
+            "The requested ui:// resource lacks a pinned CAS SHA-256 digest or has drifted "
+            "from its pinned snapshot.",
+        ),
+    },
     "ERR_PACK_ENTITY_AMBIGUOUS": {
         "fr": LocalizedErrorCopy(
             "Référence d'entité de pack ambiguë",

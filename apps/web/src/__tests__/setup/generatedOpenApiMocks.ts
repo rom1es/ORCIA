@@ -9,6 +9,9 @@ export interface GeneratedOpenApiMockSpec<T = unknown> {
 
 export type GeneratedOpenApiOperationKey =
   | "POST /api/v1/_e2e/evict-memory-caches"
+  | "GET /api/v1/admin/mcp-apps"
+  | "POST /api/v1/admin/mcp-apps/pin"
+  | "DELETE /api/v1/admin/mcp-apps/pin"
   | "POST /api/v1/admin/outbox/replays"
   | "GET /api/v1/agents-and-skills"
   | "POST /api/v1/agents-and-skills/agents"
@@ -297,12 +300,15 @@ export type GeneratedOpenApiOperationKey =
   | "PUT /api/v1/workspaces/{workspace_id}/five-tabs"
   | "POST /api/v1/workspaces/{workspace_id}/glossary/extract-two-pass"
   | "POST /api/v1/workspaces/{workspace_id}/glossary/promote-in-flow"
+  | "POST /api/v1/workspaces/{workspace_id}/mcp-apps/resolve"
   | "POST /api/v1/workspaces/{workspace_id}/mutations/check"
   | "GET /api/v1/workspaces/{workspace_id}/packs"
   | "PUT /api/v1/workspaces/{workspace_id}/packs/reorder"
+  | "GET /api/v1/workspaces/{workspace_id}/packs/{bundle_id}/plugin-assets/{asset_sha256}"
   | "POST /api/v1/workspaces/{workspace_id}/packs/{slug}/activate"
   | "DELETE /api/v1/workspaces/{workspace_id}/packs/{slug}/deactivate"
   | "PUT /api/v1/workspaces/{workspace_id}/packs/{slug}/slots"
+  | "POST /api/v1/workspaces/{workspace_id}/plugin-security-events"
   | "POST /api/v1/workspaces/{workspace_id}/workflows/ticket-to-tech-spec"
   | "GET /api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/autonomy-contract"
   | "POST /api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/autonomy-contract"
@@ -321,6 +327,9 @@ export const GENERATED_OPENAPI_MOCKS: Record<
   GeneratedOpenApiMockSpec
 > = {
   "POST /api/v1/_e2e/evict-memory-caches": {"body": {"cleared_caches": [], "evicted": false, "trace_id": "trace_id"}, "status": 200},
+  "GET /api/v1/admin/mcp-apps": {"body": {"approved_digests": [], "etag": "etag", "execute_approved_digests": [], "items": []}, "status": 200},
+  "POST /api/v1/admin/mcp-apps/pin": {"body": {"allow_wasm": false, "asset_sha256": "asset_sha256", "cas_object_key": "cas_object_key", "declared_tools": [], "etag": "etag", "mime_type": "mime_type", "pinned_at_iso": "pinned_at_iso", "pinned_by": "pinned_by", "sri": "sri", "ui_uri": "ui_uri"}, "status": 200},
+  "DELETE /api/v1/admin/mcp-apps/pin": {"body": {}, "status": 200},
   "POST /api/v1/admin/outbox/replays": {"body": {"consumer_name": "consumer_name", "dry_run": false, "event_ids": [], "replayed_count": 0, "scanned_count": 0}, "status": 200},
   "GET /api/v1/agents-and-skills": {"body": {"agents": [], "skills": [], "trace_id": "trace_id"}, "status": 200},
   "POST /api/v1/agents-and-skills/agents": {"body": {"agent_id": "agent_id", "agent_kind": "LOCAL", "allowed_rag_sources": [], "collision_pack_slugs": [], "dialogue_mechanism": "questionnaire_prealable", "enabled_in_workspace": true, "guardrails": [], "handle": "handle", "human_partner_role": "PO_PM", "instructions": "instructions", "invocation_modes": [], "is_colliding": false, "lifecycle_status": "DRAFT", "llm_model_tier": "team_default", "max_tokens": 4096, "mcp_exposed": false, "mcp_tool_permissions": {}, "name": "name", "ontology_views": [], "output_contract_format": "markdown_structure", "pack_slug": "pack_slug", "posture": "PRODUCER", "prompt_ref": "prompt_ref", "qualified_ref": "", "remote_endpoint_url": "remote_endpoint_url", "resolution_tier": "WORKSPACE_OVERRIDE", "role_mission": "role_mission", "sha256": "", "skill_ids": [], "slug": "slug", "source_pack_key": "source_pack_key", "temperature": 0.2, "test_bench_status": "UNTESTED", "test_bench_validated": false, "thinking_level": "simple", "uri": "uri", "version": "1.0.0", "visibility_scope": "PRIVATE", "write_preview_required": true}, "status": 200}, // pragma: allowlist secret
@@ -609,12 +618,15 @@ export const GENERATED_OPENAPI_MOCKS: Record<
   "PUT /api/v1/workspaces/{workspace_id}/five-tabs": {"body": {"active_waivers": [], "default_artifact_destination_uri": "default_artifact_destination_uri", "local_root_realpath": "local_root_realpath", "pending_glossary_candidates_count": 0, "sources": [], "tabs": [], "workspace_id": "0195f000-0000-7000-8000-000000000001", "workspace_slug": "workspace_slug"}, "status": 200},
   "POST /api/v1/workspaces/{workspace_id}/glossary/extract-two-pass": {"body": {"active_queue_candidates": [], "llm_calls_count": 0, "pass_1_deterministic_executed": false, "pass_2_llm_batch_executed": false, "purged_expired_ephemeral_count": 0, "top3_in_flow_prechecked": [], "trigger_type": "git_push"}, "status": 200},
   "POST /api/v1/workspaces/{workspace_id}/glossary/promote-in-flow": {"body": {"assistant_prompt_cache_invalidated": false, "promoted_terms": [], "rejected_terms": [], "what_if_impact_warnings": [], "workspace_id": "0195f000-0000-7000-8000-000000000001"}, "status": 200},
+  "POST /api/v1/workspaces/{workspace_id}/mcp-apps/resolve": {"body": {"allow_wasm": false, "asset_sha256": "asset_sha256", "cas_object_key": "cas_object_key", "content": "content", "csp_header": "csp_header", "declared_tools": [], "mime_type": "mime_type", "sri": "sri", "ui_uri": "ui_uri"}, "status": 200},
   "POST /api/v1/workspaces/{workspace_id}/mutations/check": {"body": {"access_mode": "CONTRIBUTOR_ACTION_REQUIRED", "allowed": true, "effective_role": "PLATFORM_ADMIN", "trace_id": "trace_id_x_x_x_x_x_x_x_x_x_x_x_x", "workspace_id": "workspace_id"}, "status": 200},
   "GET /api/v1/workspaces/{workspace_id}/packs": {"body": {"packs": [], "trace_id": "trace_id", "workspace_id": "workspace_id"}, "status": 200},
   "PUT /api/v1/workspaces/{workspace_id}/packs/reorder": {"body": {"packs": [], "trace_id": "trace_id", "workspace_id": "workspace_id"}, "status": 200},
+  "GET /api/v1/workspaces/{workspace_id}/packs/{bundle_id}/plugin-assets/{asset_sha256}": {"body": {}, "status": 200},
   "POST /api/v1/workspaces/{workspace_id}/packs/{slug}/activate": {"body": {"activated_at_iso": "activated_at_iso", "activation_id": "activation_id", "is_active": true, "missing_datasource_slots": [], "missing_slots": [], "pack_bundle_id": "pack_bundle_id", "pack_slug": "pack_slug", "priority_order": 0, "readiness_ok": true, "trace_id": "trace_id", "version": "version", "workspace_id": "workspace_id"}, "status": 200},
   "DELETE /api/v1/workspaces/{workspace_id}/packs/{slug}/deactivate": {"body": {"is_active": false, "pack_bundle_id": "pack_bundle_id", "pack_slug": "pack_slug", "trace_id": "trace_id", "workspace_id": "workspace_id"}, "status": 200},
   "PUT /api/v1/workspaces/{workspace_id}/packs/{slug}/slots": {"body": {"pack_slug": "pack_slug", "slot_bindings": [], "trace_id": "trace_id", "workspace_id": "workspace_id"}, "status": 200},
+  "POST /api/v1/workspaces/{workspace_id}/plugin-security-events": {"body": {"accepted": true, "deduplicated": false, "error_fingerprint_sha256": "error_fingerprint_sha256", "event_kind": "event_kind", "recorded_in_audit_ledger": false}, "status": 202},
   "POST /api/v1/workspaces/{workspace_id}/workflows/ticket-to-tech-spec": {"body": {"destination": {"canonical_alias_uri": "canonical_alias_uri", "cas_storage_path": "cas_storage_path", "resolved_uri": "resolved_uri", "selected_level": "1_RUN_OVERRIDE", "staged_for_gate_publication": false}, "executed_steps": [], "generator_model_family": "generator_model_family", "judge_model_family": "judge_model_family", "judge_sovereignty_tier": "CLOUD_PUBLIC", "requires_human_anchor_card": false, "staged_transitions": [], "ticket_key": "ticket_key", "workflow_uri": "workflow_uri"}, "status": 200},
   "GET /api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/autonomy-contract": {"body": {"active_contract": {"allowed_read_sources": [], "allowed_write_actions": [], "criticality": "LOW_NON_CRITICAL", "id": "id", "max_cost_per_run_usd": 0.0, "post_hoc_sampling_rate": 0.0, "revoked_at_iso": "revoked_at_iso", "revoked_by_user_id": "revoked_by_user_id", "service_principal_id": "service_principal_id", "signature_sha256": "signature_sha256", "signed_at_iso": "signed_at_iso", "signed_by_role": "TEAM_LEAD", "signed_by_user_id": "signed_by_user_id", "status": "ACTIVE", "tie_break_policy": "ONTOLOGY_AXIOM_FIRST", "workflow_id": "workflow_id", "workflow_sha256": "workflow_sha256", "workflow_version": "workflow_version", "workspace_id": "workspace_id"}, "eligible_service_principals": [], "history": [], "trace_id": "trace_id", "workflow_id": "workflow_id", "workspace_id": "workspace_id"}, "status": 200},
   "POST /api/v1/workspaces/{workspace_id}/workflows/{workflow_id}/autonomy-contract": {"body": {"allowed_read_sources": [], "allowed_write_actions": [], "criticality": "LOW_NON_CRITICAL", "id": "id", "max_cost_per_run_usd": 0.0, "post_hoc_sampling_rate": 0.0, "revoked_at_iso": "revoked_at_iso", "revoked_by_user_id": "revoked_by_user_id", "service_principal_id": "service_principal_id", "signature_sha256": "signature_sha256", "signed_at_iso": "signed_at_iso", "signed_by_role": "TEAM_LEAD", "signed_by_user_id": "signed_by_user_id", "status": "ACTIVE", "tie_break_policy": "ONTOLOGY_AXIOM_FIRST", "workflow_id": "workflow_id", "workflow_sha256": "workflow_sha256", "workflow_version": "workflow_version", "workspace_id": "workspace_id"}, "status": 201},

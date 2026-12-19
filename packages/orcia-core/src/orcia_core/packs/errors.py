@@ -192,6 +192,22 @@ class Tier2PluginApprovalRequiredError(OrciaDomainError):
     type_slug = "tier2-plugin-approval-required"
 
 
+class PluginIntegrityMismatchError(OrciaDomainError):
+    """Raised (`HTTP 409`) when CAS plugin asset bytes diverge from pinned SHA-256 (`AD-26`)."""
+
+    error_code = "ERR_PLUGIN_INTEGRITY_MISMATCH"
+    http_status = 409
+    type_slug = "plugin-integrity-mismatch"
+
+
+class PluginDigestUnpinnedError(OrciaDomainError):
+    """Raised (`HTTP 422`) when an MCP App `ui://` resource lacks a pinned digest (`AD-26`)."""
+
+    error_code = "ERR_PLUGIN_DIGEST_UNPINNED"
+    http_status = 422
+    type_slug = "plugin-digest-unpinned"
+
+
 class PackEntityCollisionError(OrciaDomainError):
     """Raised (`HTTP 409`) when strict disambiguation detects an ambiguous entity ref."""
 
@@ -242,6 +258,8 @@ PACK_DOMAIN_ERROR_CLASSES: tuple[type[OrciaDomainError], ...] = (
     PackSystemDeleteForbiddenError,
     PackScopeEscalationForbiddenError,
     Tier2PluginApprovalRequiredError,
+    PluginIntegrityMismatchError,
+    PluginDigestUnpinnedError,
 )
 
 __all__ = [
@@ -260,6 +278,8 @@ __all__ = [
     "PackSlotUnboundError",
     "PackSystemDeleteForbiddenError",
     "PackVersionConflictError",
+    "PluginDigestUnpinnedError",
+    "PluginIntegrityMismatchError",
     "ResourcePinnedByActiveRunsError",
     "Tier2PluginApprovalRequiredError",
 ]

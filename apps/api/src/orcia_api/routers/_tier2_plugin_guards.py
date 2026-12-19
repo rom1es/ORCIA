@@ -27,6 +27,7 @@ _ROOT_PLUGIN_KEYS: frozenset[str] = frozenset(
     {
         "tier",
         "plugin_tier",
+        "runtime_tier",
         "ui_tier",
         "kind",
         "type",
@@ -97,7 +98,7 @@ def _record_entry_digests(
 def _entry_is_tier2(entry: Any) -> bool:
     if not isinstance(entry, Mapping):
         return False
-    for key in ("tier", "plugin_tier", "ui_tier", "kind", "type"):
+    for key in ("tier", "plugin_tier", "runtime_tier", "ui_tier", "kind", "type"):
         val = entry.get(key)
         if isinstance(val, str) and val.strip().upper() in _TIER2_PLUGIN_TIERS:
             return True

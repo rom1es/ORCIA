@@ -14,6 +14,7 @@ import type {
 import { DICTIONARIES, resolveLocaleForFlag } from "../i18n";
 import { EmbeddedCatalogExplorerSection } from "../features/catalog/EmbeddedCatalogExplorerSection";
 import { PacksRegistryPage } from "../features/settings/packs/PacksRegistryPage";
+import { Tier2PluginGovernancePanel } from "../features/settings/packs/Tier2PluginGovernancePanel";
 import { formatRfc9457ErrorToBanner } from "../lib/formatRfc9457ErrorToBanner";
 import { SettingsPacksCatalogCard } from "./SettingsPacksCatalogCard";
 
@@ -178,6 +179,8 @@ export function SettingsPacksSection({
       )}
 
       <PacksRegistryPage embedded />
+
+      <Tier2PluginGovernancePanel isFr={isFr} />
 
       <EmbeddedCatalogExplorerSection mode="admin" />
     </section>

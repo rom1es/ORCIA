@@ -8,6 +8,7 @@ import re
 import httpx
 
 from orcia_core.catalog._internal.seaweedfs_adapter import build_s3_sigv4_headers
+from orcia_core.packs.assistant_plugin_models import build_plugin_asset_cas_key
 from orcia_core.packs.ports import PackCasStoragePort
 
 _SAFE_SEG_RE = re.compile(r"[^a-zA-Z0-9._-]+")
@@ -117,5 +118,47 @@ class SeaweedFsPackCasAdapter(PackCasStoragePort):
         resp = await self._request(method="HEAD", key=cas_key)
         return resp.status_code == 200
 
+    async def put_plugin_asset(
+        self,
+        *,
+        asset_sha256: str,
+        content: bytes,
+        content_type: str = "application/octet-stream",
+    ) -> str:
+        """Persist plugin UI asset bytes under `cas/plugins/<64-hex>` verifying SHA-256."""
+        computed = hashlib.sha256(content).hexdigest()
+        expected = asset_sha256.strip().lower()
+        if expected.startswith("sha256:"):
+            expected = expected[7:].strip()
+        if computed != expected:
+            raise ValueError(
+                f"Plugin asset SHA-256 mismatch: expected {expected}, computed {computed}."
+            )
+        cas_key = build_plugin_asset_cas_key(expected)
+        headers = {"Content-Type": content_type or "application/octet-stream"}
+        resp = await self._request(
+            method="PUT", key=cas_key, payload=content, extra_headers=headers
+        )
+        if resp.status_code == 404:
+            await self._ensure_bucket()
+            resp = await self._request(
+                method="PUT", key=cas_key, payload=content, extra_headers=headers
+            )
+        resp.raise_for_status()
+        return cas_key
 
-__all__ = ["SeaweedFsPackCasAdapter", "build_pack_cas_key"]
+    async def get_plugin_asset(self, cas_key: str) -> bytes | None:
+        """Download raw plugin UI asset bytes from SeaweedFS CAS, or return `None`."""
+        resp = await self._request(method="GET", key=cas_key)
+        if resp.status_code == 404:
+            return None
+        resp.raise_for_status()
+        return resp.content
+
+    async def head_plugin_asset(self, cas_key: str) -> bool:
+        """Return `True` if plugin UI asset `cas_key` exists in SeaweedFS S3."""
+        resp = await self._request(method="HEAD", key=cas_key)
+        return resp.status_code == 200
+
+
+__all__ = ["SeaweedFsPackCasAdapter", "build_pack_cas_key", "build_plugin_asset_cas_key"]

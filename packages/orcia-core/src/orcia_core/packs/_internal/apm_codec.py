@@ -16,6 +16,7 @@ from orcia_core.packs._internal._apm_entry_router import ParsedPackEntries, inge
 from orcia_core.packs._internal._apm_manifest_parser import (
     build_lockfile_dict,
     compute_archive_sha256,
+    load_yaml_safe,
     parse_manifest,
     strip_single_root_folder,
     verify_lockfile,
@@ -31,6 +32,10 @@ from orcia_core.packs._internal._apm_security_guards import (
     assert_no_executable_magic_bytes,
     normalize_and_validate_archive_path,
     validate_zip_info_safe,
+)
+from orcia_core.packs._internal._assistant_plugin_codec import (
+    extract_declared_plugin_asset_allowlist,
+    parse_assistant_plugins_from_files,
 )
 from orcia_core.packs.errors import PackInvalidArchiveError
 from orcia_core.packs.models import (
@@ -71,7 +76,6 @@ class ApmPackCodec:
             if not item.is_file():
                 continue
             rel = normalize_and_validate_archive_path(item.relative_to(pack_dir).as_posix())
-            assert_no_executable_hooks_or_scripts(rel)
             if len(files) >= MAX_ARCHIVE_FILES:
                 raise PackInvalidArchiveError(
                     detail_override=f"Pack directory exceeds {MAX_ARCHIVE_FILES} entries limit."
@@ -86,9 +90,8 @@ class ApmPackCodec:
             total_bytes += file_size
             if total_bytes > MAX_UNCOMPRESSED_BYTES:
                 raise PackInvalidArchiveError(detail_override="Pack directory exceeds size limits.")
-            blob = item.read_bytes()
-            assert_no_executable_magic_bytes(blob, rel_path=rel)
-            files[rel] = blob
+            files[rel] = item.read_bytes()
+        self._enforce_archive_security(files)
         return self._decode_file_map(files, source_origin=source_origin)
 
     def decode_zip_bytes(
@@ -116,7 +119,6 @@ class ApmPackCodec:
                     if info.is_dir():
                         continue
                     rel = validate_zip_info_safe(info)
-                    assert_no_executable_hooks_or_scripts(rel)
                     with zf.open(info, "r") as handle:
                         blob = handle.read(MAX_SINGLE_FILE_BYTES + 1)
                     if len(blob) > MAX_SINGLE_FILE_BYTES:
@@ -135,11 +137,11 @@ class ApmPackCodec:
                         raise PackInvalidArchiveError(
                             detail_override="Total uncompressed archive size exceeds safety limit."
                         )
-                    assert_no_executable_magic_bytes(blob, rel_path=rel)
                     files[rel] = blob
         except zipfile.BadZipFile as exc:
             raise PackInvalidArchiveError(detail_override=f"Corrupted ZIP archive: {exc}") from exc
         stripped = strip_single_root_folder(files)
+        self._enforce_archive_security(stripped)
         bundle = self._decode_file_map(stripped, source_origin=source_origin)
         if not allow_system_kind and (
             bundle.manifest.bundle_kind == PackBundleKind.SYSTEM
@@ -204,6 +206,11 @@ class ApmPackCodec:
                 ) from exc
 
         dna_mechanisms = self._validate_starlark_mechanisms(acc.star_sources, acc.star_meta)
+        assistant_plugins = parse_assistant_plugins_from_files(
+            x_orcia=manifest.x_orcia,
+            files=files,
+            default_version=manifest.version,
+        )
         provisional = LoadedPackBundleV2(
             manifest=manifest,
             archive_sha256="0" * 64,
@@ -219,12 +226,47 @@ class ApmPackCodec:
             gates_specs=acc.gates_specs,
             policies=acc.policies,
             help_articles=acc.help_articles,
+            assistant_plugins=assistant_plugins,
             raw_files=files,
         )
         canonical_zip = self.encode_zip_bytes(provisional)
         return provisional.model_copy(
             update={"archive_sha256": compute_archive_sha256(canonical_zip)}
         )
+
+    def _enforce_archive_security(self, files: dict[str, bytes]) -> None:
+        """Allow declared static UI assets (WASM only if opted in); block everything else."""
+        import json as _json
+        import posixpath as _posixpath
+
+        raw_manifests: list[tuple[str, dict[str, Any]]] = []
+        for rel_path, blob in files.items():
+            base = _posixpath.basename(rel_path).lower()
+            if base in ("apm.yml", "pack.yaml"):
+                parsed = load_yaml_safe(blob, source_path=rel_path)
+                if isinstance(parsed, dict):
+                    raw_manifests.append((rel_path, parsed))
+            elif base == "orcia-plugin.json":
+                try:
+                    parsed_json = _json.loads(blob.decode("utf-8"))
+                except (UnicodeDecodeError, ValueError) as exc:
+                    raise PackInvalidArchiveError(
+                        detail_override=f"Malformed JSON in {rel_path!r}: {exc}"
+                    ) from exc
+                if isinstance(parsed_json, dict):
+                    raw_manifests.append((rel_path, parsed_json))
+        allowed_ui, wasm_allowed = extract_declared_plugin_asset_allowlist(raw_manifests)
+        for rel_path, blob in files.items():
+            assert_no_executable_hooks_or_scripts(
+                rel_path,
+                allowed_ui_assets=allowed_ui,
+                wasm_allowed_assets=wasm_allowed,
+            )
+            assert_no_executable_magic_bytes(
+                blob,
+                rel_path=rel_path,
+                allow_wasm_magic=rel_path in wasm_allowed,
+            )
 
     def _validate_starlark_mechanisms(
         self,

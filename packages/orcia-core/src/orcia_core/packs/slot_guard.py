@@ -73,6 +73,7 @@ class PinnedPackManifestEntry(BaseModel):
     archive_sha256: str
     priority_order: int
     resolved_pack_slots: list[ResolvedPackSlotEntry] = Field(default_factory=list)
+    pinned_plugin_assets: list[dict[str, str]] = Field(default_factory=list)
 
 
 class WorkspacePackView(BaseModel):

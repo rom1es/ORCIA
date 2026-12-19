@@ -11,6 +11,7 @@ import { formatI18nTemplate, resolveDictionaryForFlag, resolveLocaleForFlag } fr
 import { formatRfc9457ErrorToBanner } from "../../../lib/formatRfc9457ErrorToBanner";
 import { resolveWebApiBaseUrl } from "../../../stores/authSessionStore";
 import { normalizeAlertFeedback, type AlertFeedback } from "../../shared/alertFeedback";
+import { AdminMcpAppPinningPanel } from "./AdminMcpAppPinningPanel";
 
 export interface AdminConnectorsMcpBenchSectionProps {
   readonly isFr: boolean;
@@ -188,6 +189,8 @@ export function AdminConnectorsMcpBenchSection({
         }
         onActivateService={handleActivateService}
       />
+
+      <AdminMcpAppPinningPanel isFr={isFr} canMutate={canMutate} />
     </div>
   );
 }

@@ -60,10 +60,51 @@ def _normalize_digest_list(
     return sorted(normalized)
 
 
+def _normalize_pinned_mcp_apps(
+    raw_map: Any, *, instance: str | None = None
+) -> dict[str, dict[str, Any]]:
+    if not isinstance(raw_map, dict):
+        raise ValidationDomainError(
+            detail_override="pinned_mcp_apps must be a mapping of ui:// URI to snapshot metadata.",
+            instance=instance,
+        )
+    normalized: dict[str, dict[str, Any]] = {}
+    for raw_uri, meta in raw_map.items():
+        if not isinstance(raw_uri, str) or not raw_uri.strip().lower().startswith("ui://"):
+            raise ValidationDomainError(
+                detail_override=f"Invalid MCP App URI key (must start with ui://): {raw_uri!r}.",
+                instance=instance,
+            )
+        if not isinstance(meta, dict):
+            raise ValidationDomainError(
+                detail_override=f"Snapshot metadata for {raw_uri!r} must be an object.",
+                instance=instance,
+            )
+        norm_sha = normalize_sha256_digest(str(meta.get("asset_sha256") or ""))
+        if norm_sha is None:
+            raise ValidationDomainError(
+                detail_override=f"Invalid asset_sha256 for pinned MCP App {raw_uri!r}.",
+                instance=instance,
+            )
+        hex64 = norm_sha[7:]
+        normalized[raw_uri.strip()] = {
+            "ui_uri": raw_uri.strip(),
+            "asset_sha256": norm_sha,
+            "cas_object_key": str(meta.get("cas_object_key") or f"cas/plugins/{hex64}"),
+            "mime_type": str(meta.get("mime_type") or "text/html; charset=utf-8"),
+            "sri": str(meta.get("sri") or ""),
+            "allow_wasm": bool(meta.get("allow_wasm", False)),
+            "declared_tools": [str(t).strip() for t in (meta.get("declared_tools") or [])],
+            "pinned_by": str(meta.get("pinned_by") or "system"),
+            "pinned_at_iso": str(meta.get("pinned_at_iso") or ""),
+        }
+    return normalized
+
+
 def normalize_tier2_allowlist_value(
     value_jsonb: dict[str, Any], *, instance: str | None = None
 ) -> dict[str, Any]:
-    """Validate and canonicalize `approved_digests` and optional `execute_approved_digests`."""
+    """Validate and canonicalize approved digests, execute digests, and `pinned_mcp_apps`."""
     updated = dict(value_jsonb)
     updated["approved_digests"] = _normalize_digest_list(
         value_jsonb.get("approved_digests"), field_name="approved_digests", instance=instance
@@ -76,6 +117,10 @@ def normalize_tier2_allowlist_value(
             value_jsonb.get("execute_approved_digests"),
             field_name="execute_approved_digests",
             instance=instance,
+        )
+    if "pinned_mcp_apps" in value_jsonb and value_jsonb["pinned_mcp_apps"] is not None:
+        updated["pinned_mcp_apps"] = _normalize_pinned_mcp_apps(
+            value_jsonb.get("pinned_mcp_apps"), instance=instance
         )
     return updated
 
@@ -108,6 +153,20 @@ def extract_execute_approved_digests(value_jsonb: dict[str, Any] | None) -> froz
     return _extract_digest_field(value_jsonb, "execute_approved_digests")
 
 
+def extract_pinned_mcp_apps(value_jsonb: dict[str, Any] | None) -> dict[str, dict[str, Any]]:
+    """Return normalized `pinned_mcp_apps` map from allowlist setting (fail-closed empty)."""
+    if not isinstance(value_jsonb, dict):
+        return {}
+    raw_map = value_jsonb.get("pinned_mcp_apps")
+    if not isinstance(raw_map, dict):
+        return {}
+    result: dict[str, dict[str, Any]] = {}
+    for uri, meta in raw_map.items():
+        if isinstance(uri, str) and isinstance(meta, dict):
+            result[uri.strip()] = dict(meta)
+    return result
+
+
 __all__ = [
     "TIER2_PLUGIN_ALLOWLIST_CATEGORY",
     "TIER2_PLUGIN_ALLOWLIST_COMPOSITE_KEY",
@@ -117,6 +176,7 @@ __all__ = [
     "TIER2_PLUGIN_APPROVER_ROLES",
     "extract_approved_digests",
     "extract_execute_approved_digests",
+    "extract_pinned_mcp_apps",
     "is_tier2_allowlist_key",
     "normalize_sha256_digest",
     "normalize_tier2_allowlist_value",

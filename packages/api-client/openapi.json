@@ -590,6 +590,45 @@
         "title": "ActiveBackgroundTurnStatusResponse",
         "type": "object"
       },
+      "AdminMcpAppListResponse": {
+        "description": "List of currently snapshot-pinned MCP App `ui://` resources.",
+        "properties": {
+          "approved_digests": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Approved Digests",
+            "type": "array"
+          },
+          "etag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etag"
+          },
+          "execute_approved_digests": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Execute Approved Digests",
+            "type": "array"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PinnedMcpAppResponse"
+            },
+            "title": "Items",
+            "type": "array"
+          }
+        },
+        "title": "AdminMcpAppListResponse",
+        "type": "object"
+      },
       "AgentItemResponse": {
         "additionalProperties": false,
         "description": "Transport schema for a configured Agent (`🤖 Agent`) with 6 Governance Blocks.",
@@ -21209,6 +21248,126 @@
         "title": "PilotWorkflowRunResponse",
         "type": "object"
       },
+      "PinMcpAppRequest": {
+        "description": "Admin/SecOps request to snapshot-pin an MCP App `ui://` resource into CAS (`REQ-15`).",
+        "properties": {
+          "actor_persona": {
+            "anyOf": [
+              {
+                "maxLength": 64,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Actor Persona"
+          },
+          "allow_wasm": {
+            "default": false,
+            "title": "Allow Wasm",
+            "type": "boolean"
+          },
+          "declared_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Declared Tools",
+            "type": "array"
+          },
+          "mime_type": {
+            "default": "text/html; charset=utf-8",
+            "maxLength": 128,
+            "title": "Mime Type",
+            "type": "string"
+          },
+          "snapshot_content": {
+            "maxLength": 512000,
+            "minLength": 1,
+            "title": "Snapshot Content",
+            "type": "string"
+          },
+          "ui_uri": {
+            "maxLength": 512,
+            "minLength": 6,
+            "title": "Ui Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ui_uri",
+          "snapshot_content"
+        ],
+        "title": "PinMcpAppRequest",
+        "type": "object"
+      },
+      "PinnedMcpAppResponse": {
+        "description": "Snapshot-pinned MCP App descriptor persisted in `platform_settings` & CAS.",
+        "properties": {
+          "allow_wasm": {
+            "title": "Allow Wasm",
+            "type": "boolean"
+          },
+          "asset_sha256": {
+            "title": "Asset Sha256",
+            "type": "string"
+          },
+          "cas_object_key": {
+            "title": "Cas Object Key",
+            "type": "string"
+          },
+          "declared_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Declared Tools",
+            "type": "array"
+          },
+          "etag": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Etag"
+          },
+          "mime_type": {
+            "title": "Mime Type",
+            "type": "string"
+          },
+          "pinned_at_iso": {
+            "title": "Pinned At Iso",
+            "type": "string"
+          },
+          "pinned_by": {
+            "title": "Pinned By",
+            "type": "string"
+          },
+          "sri": {
+            "title": "Sri",
+            "type": "string"
+          },
+          "ui_uri": {
+            "title": "Ui Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ui_uri",
+          "asset_sha256",
+          "cas_object_key",
+          "mime_type",
+          "sri",
+          "allow_wasm",
+          "pinned_by",
+          "pinned_at_iso"
+        ],
+        "title": "PinnedMcpAppResponse",
+        "type": "object"
+      },
       "PinnedPackManifestSchema": {
         "description": "Pinned pack entry inside `run_lock_manifests`.",
         "properties": {
@@ -21726,6 +21885,126 @@
           "trace_id"
         ],
         "title": "PlatformSetupStateResponse",
+        "type": "object"
+      },
+      "PluginSecurityEventRequest": {
+        "description": "Client-reported Webview/plugin event (`AD-26` Rule 7, `REQ-16`).\n\nRoutine loads & benign render errors are logged strictly to `structlog`/OTel and\nNEVER written to `audit_ledger`.",
+        "properties": {
+          "asset_sha256": {
+            "anyOf": [
+              {
+                "maxLength": 71,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Asset Sha256"
+          },
+          "bundle_id": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bundle Id"
+          },
+          "detail": {
+            "default": "",
+            "maxLength": 1024,
+            "title": "Detail",
+            "type": "string"
+          },
+          "event_kind": {
+            "enum": [
+              "WEBVIEW_LOADED",
+              "RENDER_ERROR",
+              "SECURITY_VIOLATION"
+            ],
+            "title": "Event Kind",
+            "type": "string"
+          },
+          "plugin_id": {
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Plugin Id",
+            "type": "string"
+          },
+          "tool_name": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Tool Name"
+          },
+          "violation_code": {
+            "anyOf": [
+              {
+                "maxLength": 128,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Violation Code"
+          }
+        },
+        "required": [
+          "event_kind",
+          "plugin_id"
+        ],
+        "title": "PluginSecurityEventRequest",
+        "type": "object"
+      },
+      "PluginSecurityEventResponse": {
+        "description": "Outcome of plugin telemetry/security event ingestion.",
+        "properties": {
+          "accepted": {
+            "default": true,
+            "title": "Accepted",
+            "type": "boolean"
+          },
+          "deduplicated": {
+            "default": false,
+            "title": "Deduplicated",
+            "type": "boolean"
+          },
+          "error_fingerprint_sha256": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error Fingerprint Sha256"
+          },
+          "event_kind": {
+            "title": "Event Kind",
+            "type": "string"
+          },
+          "recorded_in_audit_ledger": {
+            "title": "Recorded In Audit Ledger",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "event_kind",
+          "recorded_in_audit_ledger"
+        ],
+        "title": "PluginSecurityEventResponse",
         "type": "object"
       },
       "PluginToolCallRequest": {
@@ -24327,6 +24606,90 @@
           "artifact_slug"
         ],
         "title": "ResolveArtifactDestinationRequest",
+        "type": "object"
+      },
+      "ResolveMcpAppRequest": {
+        "description": "Workspace request to resolve a CAS-pinned MCP App `ui://` resource (`REQ-15`).",
+        "properties": {
+          "ui_uri": {
+            "maxLength": 512,
+            "minLength": 6,
+            "title": "Ui Uri",
+            "type": "string"
+          },
+          "upstream_sha256": {
+            "anyOf": [
+              {
+                "maxLength": 71,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Upstream Sha256"
+          }
+        },
+        "required": [
+          "ui_uri"
+        ],
+        "title": "ResolveMcpAppRequest",
+        "type": "object"
+      },
+      "ResolveMcpAppResponse": {
+        "description": "Verified CAS-pinned MCP App payload ready for `<PluginWebviewFrame />`.",
+        "properties": {
+          "allow_wasm": {
+            "title": "Allow Wasm",
+            "type": "boolean"
+          },
+          "asset_sha256": {
+            "title": "Asset Sha256",
+            "type": "string"
+          },
+          "cas_object_key": {
+            "title": "Cas Object Key",
+            "type": "string"
+          },
+          "content": {
+            "title": "Content",
+            "type": "string"
+          },
+          "csp_header": {
+            "title": "Csp Header",
+            "type": "string"
+          },
+          "declared_tools": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Declared Tools",
+            "type": "array"
+          },
+          "mime_type": {
+            "title": "Mime Type",
+            "type": "string"
+          },
+          "sri": {
+            "title": "Sri",
+            "type": "string"
+          },
+          "ui_uri": {
+            "title": "Ui Uri",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ui_uri",
+          "asset_sha256",
+          "cas_object_key",
+          "mime_type",
+          "sri",
+          "allow_wasm",
+          "content",
+          "csp_header"
+        ],
+        "title": "ResolveMcpAppResponse",
         "type": "object"
       },
       "ResolvedArtifactDestinationResponse": {
@@ -36390,6 +36753,408 @@
         "summary": "Evict all in-memory application caches for cold PG18 reload (E2E only)",
         "tags": [
           "_e2e"
+        ]
+      }
+    },
+    "/api/v1/admin/mcp-apps": {
+      "get": {
+        "description": "List snapshot-pinned MCP App `ui://` resources and approved digests.",
+        "operationId": "list_pinned_mcp_apps_api_v1_admin_mcp_apps_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdminMcpAppListResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "List Pinned Mcp Apps",
+        "tags": [
+          "CAS-Pinned MCP Apps (AD-26)"
+        ]
+      }
+    },
+    "/api/v1/admin/mcp-apps/pin": {
+      "delete": {
+        "description": "Revoke a pinned MCP App `ui://` resource and its digest (`PLUGIN_TIER2_REVOKED`).",
+        "operationId": "revoke_pinned_mcp_app_api_v1_admin_mcp_apps_pin_delete",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "ui_uri",
+            "required": true,
+            "schema": {
+              "maxLength": 512,
+              "minLength": 6,
+              "title": "Ui Uri",
+              "type": "string"
+            }
+          },
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "title": "Response Revoke Pinned Mcp App Api V1 Admin Mcp Apps Pin Delete",
+                  "type": "object"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Revoke Pinned Mcp App",
+        "tags": [
+          "CAS-Pinned MCP Apps (AD-26)"
+        ]
+      },
+      "post": {
+        "description": "Hash snapshot, persist to CAS, update `platform_settings` (`If-Match`), and audit.",
+        "operationId": "pin_mcp_app_snapshot_api_v1_admin_mcp_apps_pin_post",
+        "parameters": [
+          {
+            "in": "header",
+            "name": "If-Match",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "If-Match"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PinMcpAppRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PinnedMcpAppResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Pin Mcp App Snapshot",
+        "tags": [
+          "CAS-Pinned MCP Apps (AD-26)"
         ]
       }
     },
@@ -76556,6 +77321,143 @@
         ]
       }
     },
+    "/api/v1/workspaces/{workspace_id}/mcp-apps/resolve": {
+      "post": {
+        "description": "Resolve a CAS-pinned MCP App `ui://` resource; fail closed `422` if unpinned or drifted.",
+        "operationId": "resolve_pinned_mcp_app_api_v1_workspaces__workspace_id__mcp_apps_resolve_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResolveMcpAppRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ResolveMcpAppResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Resolve Pinned Mcp App",
+        "tags": [
+          "CAS-Pinned MCP Apps (AD-26)"
+        ]
+      }
+    },
     "/api/v1/workspaces/{workspace_id}/mutations/check": {
       "post": {
         "description": "Verify the caller can perform mutations on `workspace_id` (`ScopeAccessGuard`).",
@@ -76968,6 +77870,151 @@
         "summary": "Reorder Workspace Packs",
         "tags": [
           "Workspace Packs & Connector Slots (Story 31.4)"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/packs/{bundle_id}/plugin-assets/{asset_sha256}": {
+      "get": {
+        "description": "Serve a digest-verified CAS plugin UI asset with zero-egress CSP, SRI & `immutable`.",
+        "operationId": "serve_pinned_plugin_asset_api_v1_workspaces__workspace_id__packs__bundle_id__plugin_assets__asset_sha256__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "bundle_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "title": "Bundle Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "asset_sha256",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "title": "Asset Sha256",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Serve Pinned Plugin Asset",
+        "tags": [
+          "Assistant Plugin Assets & Security Events (AD-26)"
         ]
       }
     },
@@ -77433,6 +78480,143 @@
         "summary": "Bind Workspace Pack Slots",
         "tags": [
           "Workspace Packs & Connector Slots (Story 31.4)"
+        ]
+      }
+    },
+    "/api/v1/workspaces/{workspace_id}/plugin-security-events": {
+      "post": {
+        "description": "Route routine/benign plugin events to `structlog` only; deduplicate security violations.",
+        "operationId": "record_plugin_security_event_api_v1_workspaces__workspace_id__plugin_security_events_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workspace_id",
+            "required": true,
+            "schema": {
+              "maxLength": 128,
+              "title": "Workspace Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PluginSecurityEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PluginSecurityEventResponse"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Bad Request"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unauthorized"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Forbidden"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Not Found"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Conflict"
+          },
+          "412": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Failed"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Unprocessable Entity"
+          },
+          "428": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProblemDetails"
+                }
+              },
+              "application/problem+json": {}
+            },
+            "description": "Precondition Required"
+          }
+        },
+        "security": [
+          {
+            "BearerAuth": []
+          }
+        ],
+        "summary": "Record Plugin Security Event",
+        "tags": [
+          "Assistant Plugin Assets & Security Events (AD-26)"
         ]
       }
     },

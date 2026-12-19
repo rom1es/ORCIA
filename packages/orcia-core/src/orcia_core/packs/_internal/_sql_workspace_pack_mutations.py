@@ -13,6 +13,7 @@ from uuid_utils import uuid7
 from orcia_core.packs._internal._sql_pack_ontology_policy_materializer import (
     append_pack_audit_event,
 )
+from orcia_core.packs._internal._sql_pack_plugin_lookup import extract_plugin_audit_metadata
 from orcia_core.packs._internal._sql_workspace_pack_queries import (
     decode_declared_slots,
     load_effective_slot_bindings_conn,
@@ -142,6 +143,19 @@ async def activate_workspace_pack_sql(
                     },
                 )
             ).first()
+            act_manifest_raw = bundle_row.get("manifest_jsonb")
+            if act_manifest_raw is None:
+                m_row = (
+                    await conn.execute(
+                        sa.text(
+                            "SELECT manifest_jsonb FROM declarative_pack_bundles "
+                            "WHERE id = CAST(:bid AS uuid) LIMIT 1"
+                        ),
+                        {"bid": bid},
+                    )
+                ).first()
+                act_manifest_raw = m_row[0] if m_row is not None else None
+            plugin_meta = extract_plugin_audit_metadata(act_manifest_raw)
             await append_pack_audit_event(
                 conn,
                 event_type="PACK_ACTIVATED",
@@ -149,7 +163,12 @@ async def activate_workspace_pack_sql(
                 scope_path=f"WORKSPACE:{ws_uuid}",
                 actor_id=actor_id,
                 actor_email=actor_email,
-                metadata={"workspace_id": ws_uuid, "pack_bundle_id": bid, "priority": eff_prio},
+                metadata={
+                    "workspace_id": ws_uuid,
+                    "pack_bundle_id": bid,
+                    "priority": eff_prio,
+                    **plugin_meta,
+                },
                 trace_id=trace_id,
             )
             assert row is not None
@@ -212,6 +231,20 @@ async def deactivate_workspace_pack_sql(
                     ),
                     instance=instance,
                 )
+            deact_manifest_row = (
+                await conn.execute(
+                    sa.text(
+                        "SELECT manifest_jsonb FROM declarative_pack_bundles "
+                        "WHERE id = CAST(:bid AS uuid) LIMIT 1"
+                    ),
+                    {"bid": str(row[1])},
+                )
+            ).first()
+            deact_plugin_meta = (
+                extract_plugin_audit_metadata(deact_manifest_row[0])
+                if deact_manifest_row is not None
+                else {}
+            )
             await append_pack_audit_event(
                 conn,
                 event_type="PACK_DEACTIVATED",
@@ -223,6 +256,7 @@ async def deactivate_workspace_pack_sql(
                     "workspace_id": ws_uuid,
                     "pack_bundle_id": str(row[1]),
                     "pack_slug": pslug,
+                    **deact_plugin_meta,
                 },
                 trace_id=trace_id,
             )

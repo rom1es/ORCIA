@@ -52,6 +52,24 @@ class PackCasStoragePort(Protocol):
         """Return `True` if `cas_key` exists in CAS storage."""
         ...
 
+    async def put_plugin_asset(
+        self,
+        *,
+        asset_sha256: str,
+        content: bytes,
+        content_type: str = "application/octet-stream",
+    ) -> str:
+        """Store static plugin UI asset bytes under `cas/plugins/<sha256>` and return key."""
+        ...
+
+    async def get_plugin_asset(self, cas_key: str) -> bytes | None:
+        """Fetch raw plugin UI asset bytes for `cas_key`, or `None` if absent."""
+        ...
+
+    async def head_plugin_asset(self, cas_key: str) -> bool:
+        """Return `True` if plugin UI asset `cas_key` exists in CAS storage."""
+        ...
+
 
 @runtime_checkable
 class PackBundleRepositoryPort(Protocol):

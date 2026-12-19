@@ -7,6 +7,10 @@ from orcia_core.packs._internal._pack_export_scrubber import (
     scan_rendered_files_for_leaks,
 )
 from orcia_core.packs._internal._sql_pack_composer_hydration import decode_json_dict
+from orcia_core.packs._internal._sql_pack_plugin_lookup import (
+    lookup_active_pack_plugin_asset_sql,
+    normalize_digest_value,
+)
 from orcia_core.packs._internal.apm_codec import (
     ApmPackCodec,
     build_lockfile_dict,
@@ -24,6 +28,15 @@ from orcia_core.packs._internal.sql_pack_ontology_resolution import (
     load_workspace_active_pack_priorities_conn,
     load_workspace_active_pack_priorities_pg,
     resolve_workspace_pack_ontology_pg,
+)
+from orcia_core.packs.assistant_plugin_models import (
+    PackAssistantPluginSpec,
+    PackPluginContributionsSpec,
+    PackPluginUiAssetSpec,
+    PluginRuntimeTier,
+    build_plugin_asset_cas_key,
+    compute_sha256_digest,
+    compute_sri_sha256,
 )
 from orcia_core.packs.composer_models import (
     ClosureMissingDependency,
@@ -49,6 +62,8 @@ from orcia_core.packs.errors import (
     PackSlotUnboundError,
     PackSystemDeleteForbiddenError,
     PackVersionConflictError,
+    PluginDigestUnpinnedError,
+    PluginIntegrityMismatchError,
     ResourcePinnedByActiveRunsError,
     Tier2PluginApprovalRequiredError,
 )
@@ -136,6 +151,7 @@ __all__ = [
     "MissingDatasourceSlot",
     "PackActivationInvalidError",
     "PackAgentSpec",
+    "PackAssistantPluginSpec",
     "PackBundleKind",
     "PackBundleNotFoundError",
     "PackBundleRepositoryPort",
@@ -163,6 +179,8 @@ __all__ = [
     "PackLockFileEntry",
     "PackLockSpec",
     "PackManifestV2",
+    "PackPluginContributionsSpec",
+    "PackPluginUiAssetSpec",
     "PackPiiOrInfraLeakError",
     "PackPolicySpec",
     "PackQuickActionSpec",
@@ -178,6 +196,9 @@ __all__ = [
     "PackSystemDeleteForbiddenError",
     "PackVersionConflictError",
     "PinnedPackManifestEntry",
+    "PluginDigestUnpinnedError",
+    "PluginIntegrityMismatchError",
+    "PluginRuntimeTier",
     "ProseLintWarning",
     "QualifiedEntityRef",
     "QuickActionSpec",
@@ -200,8 +221,11 @@ __all__ = [
     "build_missing_datasource_slots",
     "build_pack_cas_key",
     "build_pinned_run_lock_payload",
+    "build_plugin_asset_cas_key",
     "clear_pack_readiness_caches",
     "compute_archive_sha256",
+    "compute_sha256_digest",
+    "compute_sri_sha256",
     "decode_json_dict",
     "ensure_wpa_table_ready",
     "evaluate_pack_slot_readiness",
@@ -212,6 +236,8 @@ __all__ = [
     "load_tenant_infra_identifiers_conn",
     "load_workspace_active_pack_priorities_conn",
     "load_workspace_active_pack_priorities_pg",
+    "lookup_active_pack_plugin_asset_sql",
+    "normalize_digest_value",
     "parse_qualified_entity_ref",
     "resolve_workspace_entity_candidates",
     "resolve_workspace_pack_ontology_pg",

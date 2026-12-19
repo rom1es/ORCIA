@@ -1,5 +1,6 @@
 import { OrciaPageHeader, StatusBadge } from "@orcia/ui";
 import React from "react";
+import { PluginRuntimeTierBadges } from "../features/spaces/PluginRuntimeTierBadges";
 import { WorkspacePacksTabSection } from "../features/workspaces/WorkspacePacksTabSection";
 import { useI18n } from "../i18n";
 
@@ -10,7 +11,7 @@ export interface SpacePacksRouteViewProps {
 export function SpacePacksRouteView({
   workspaceId,
 }: SpacePacksRouteViewProps): React.ReactElement {
-  const { dictionary } = useI18n();
+  const { dictionary, isFr } = useI18n();
   const copy = dictionary.spacePacksHeader;
 
   return (
@@ -24,6 +25,7 @@ export function SpacePacksRouteView({
           <StatusBadge testId="space-packs-badge" label={copy.badgeLabel} tone="cobalt" />
         }
       />
+      <PluginRuntimeTierBadges isFr={isFr} testId="space-packs-plugin-tier-badges" />
       <WorkspacePacksTabSection workspaceId={workspaceId} />
     </div>
   );

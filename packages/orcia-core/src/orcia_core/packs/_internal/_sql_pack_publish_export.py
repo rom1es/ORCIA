@@ -33,6 +33,9 @@ from orcia_core.packs._internal._sql_pack_ontology_policy_materializer import (
     append_pack_audit_event,
     materialize_pack_mechanisms_and_policies,
 )
+from orcia_core.packs._internal._sql_pack_plugin_lookup import (
+    extract_plugin_audit_metadata_from_specs,
+)
 from orcia_core.packs._internal._sql_pack_workflows_materializer import (
     materialize_pack_workflows_and_vsms,
 )
@@ -161,7 +164,19 @@ async def publish_draft_pack_tx(
             bundle_row=dict(row), entities=entities, infra=infra, instance=instance
         )
         cas_key: str | None = None
+        plugin_cas_keys: list[str] = []
         if cas_storage is not None:
+            for plugin in bundle_v2.assistant_plugins:
+                for asset in plugin.ui_assets:
+                    raw_blob = files.get(asset.path)
+                    if raw_blob is not None:
+                        p_key = await cas_storage.put_plugin_asset(
+                            asset_sha256=asset.asset_sha256,
+                            content=raw_blob,
+                            content_type=asset.mime_type,
+                        )
+                        if p_key not in plugin_cas_keys:
+                            plugin_cas_keys.append(p_key)
             cas_key = await cas_storage.put_archive_zip(
                 slug=bundle_v2.manifest.slug,
                 version=bundle_v2.manifest.version,
@@ -235,6 +250,11 @@ async def publish_draft_pack_tx(
             {"bid": bid},
         )
         slug_ver = f"{mat_bundle.manifest.slug}@{mat_bundle.manifest.version}"
+        plugin_meta = extract_plugin_audit_metadata_from_specs(mat_bundle.assistant_plugins)
+        cas_refs = [cas_key] if cas_key else []
+        for pkey in plugin_cas_keys:
+            if pkey not in cas_refs:
+                cas_refs.append(pkey)
         await append_pack_audit_event(
             conn,
             event_type="PACK_DRAFT_PUBLISHED",
@@ -242,8 +262,13 @@ async def publish_draft_pack_tx(
             scope_path=f"{row['scope_type']}:{row['scope_id']}",
             actor_id=actor_id,
             actor_email=actor_email,
-            metadata={"bundle_id": bid, "archive_sha256": archive_sha, "cas_object_key": cas_key},
-            cas_references=[cas_key] if cas_key else [],
+            metadata={
+                "bundle_id": bid,
+                "archive_sha256": archive_sha,
+                "cas_object_key": cas_key,
+                **plugin_meta,
+            },
+            cas_references=cas_refs,
             trace_id=trace_id,
         )
         detail = row_to_draft_detail(updated, members)

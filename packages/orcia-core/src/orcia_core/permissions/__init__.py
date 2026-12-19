@@ -9,6 +9,10 @@ from orcia_core.permissions._tier2_allowlist import (
     TIER2_PLUGIN_ALLOWLIST_SCOPE_ID,
     TIER2_PLUGIN_ALLOWLIST_SCOPE_LEVEL,
     TIER2_PLUGIN_APPROVER_ROLES,
+    extract_approved_digests,
+    extract_execute_approved_digests,
+    extract_pinned_mcp_apps,
+    is_tier2_allowlist_key,
     normalize_sha256_digest,
 )
 from orcia_core.permissions.auth_policy import (
@@ -353,6 +357,10 @@ __all__ = [
     "assert_contract_confinement",
     "compute_contract_signature_sha256",
     "is_service_principal_scoped_to_workspace",
+    "is_tier2_allowlist_key",
+    "extract_approved_digests",
+    "extract_execute_approved_digests",
+    "extract_pinned_mcp_apps",
     "map_action_to_required_verb",
     "resolve_effective_verbs_for_roles",
     "resolve_signer_role",

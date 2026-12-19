@@ -220,6 +220,15 @@ class PackImportService:
         async def _upload_cas() -> str | None:
             if self._cas_storage is None:
                 return None
+            for plugin in bundle.assistant_plugins:
+                for asset in plugin.ui_assets:
+                    raw_blob = bundle.raw_files.get(asset.path)
+                    if raw_blob is not None:
+                        await self._cas_storage.put_plugin_asset(
+                            asset_sha256=asset.asset_sha256,
+                            content=raw_blob,
+                            content_type=asset.mime_type,
+                        )
             return await self._cas_storage.put_archive_zip(
                 slug=bundle.manifest.slug,
                 version=bundle.manifest.version,

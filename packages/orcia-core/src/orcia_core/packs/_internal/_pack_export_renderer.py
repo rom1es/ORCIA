@@ -26,6 +26,7 @@ from orcia_core.packs._internal._pack_export_workflow_scrubber import (
 from orcia_core.packs._internal._sql_pack_composer_hydration import decode_json_dict
 from orcia_core.packs._internal._sql_workspace_pack_queries import decode_declared_slots
 from orcia_core.packs._internal.apm_codec import ApmPackCodec
+from orcia_core.packs.assistant_plugin_models import PackAssistantPluginSpec
 from orcia_core.packs.composer_models import ClosureMissingDependency
 from orcia_core.packs.errors import PackClosureIncompleteError
 from orcia_core.packs.models import (
@@ -198,6 +199,10 @@ def build_and_scan_export_archive(
     ]
     qa_raw = manifest_meta.get("quick_actions") or []
     quick_actions = [PackQuickActionSpec.model_validate(q) for q in qa_raw if isinstance(q, dict)]
+    plugins_raw = manifest_meta.get("assistant_plugins") or []
+    assistant_plugins = [
+        PackAssistantPluginSpec.model_validate(p) for p in plugins_raw if isinstance(p, dict)
+    ]
     manifest = PackManifestV2(
         id=str(bundle_row.get("pack_id") or f"orcia-pack-{pack_slug}"),
         slug=pack_slug,
@@ -228,6 +233,7 @@ def build_and_scan_export_archive(
         dna_mechanisms=dna_mechs,
         policies=policies,
         help_articles=help_articles,
+        assistant_plugins=assistant_plugins,
     )
     files = synthesize_files_from_bundle(provisional)
     scan_rendered_files_for_leaks(files, infra, instance=instance)

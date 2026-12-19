@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import json
 from typing import Any
 
 import yaml  # type: ignore[import-untyped]
 
+from orcia_core.packs._internal._assistant_plugin_codec import serialize_plugin_for_manifest_json
 from orcia_core.packs.models import LoadedPackBundleV2
 
 
@@ -41,6 +43,15 @@ def synthesize_files_from_bundle(bundle: LoadedPackBundleV2) -> dict[str, bytes]
                 "status": m.status.value,
                 "connector_slots": [s.model_dump(mode="json") for s in m.declared_slots],
                 "quick_actions": [q.model_dump(mode="json") for q in m.quick_actions],
+                **(
+                    {
+                        "assistant_plugins": [
+                            serialize_plugin_for_manifest_json(p) for p in bundle.assistant_plugins
+                        ]
+                    }
+                    if bundle.assistant_plugins
+                    else {}
+                ),
             },
         }
         files["apm.yml"] = yaml.safe_dump(apm_payload, allow_unicode=True, sort_keys=True).encode(
@@ -117,6 +128,14 @@ def synthesize_files_from_bundle(bundle: LoadedPackBundleV2) -> dict[str, bytes]
             "bound_routes": art.bound_routes,
         }
         files[f"help/{art.lang}/{art.slug}.md"] = _dump_frontmatter_md(fm, art.body_markdown)
+    if bundle.assistant_plugins and "orcia-plugin.json" not in files:
+        serialized = [serialize_plugin_for_manifest_json(p) for p in bundle.assistant_plugins]
+        payload_doc: Any = (
+            serialized[0] if len(serialized) == 1 else {"assistant_plugins": serialized}
+        )
+        files["orcia-plugin.json"] = json.dumps(
+            payload_doc, ensure_ascii=False, indent=2, sort_keys=True
+        ).encode("utf-8")
     return files
 
 

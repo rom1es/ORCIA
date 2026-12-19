@@ -57,6 +57,17 @@ import {
   type InspectSourceLinesParams,
 } from "./domains/reflexiveExecution";
 import { createPacksDomainClient } from "./domains/packs";
+import {
+  buildWorkspacePackPluginAssetUrl,
+  createPluginAssetsDomainClient,
+  type AdminMcpAppListResult,
+  type PinMcpAppInput,
+  type PinnedMcpAppItem,
+  type PluginSecurityEventInput,
+  type PluginSecurityEventResult,
+  type ResolveMcpAppInput,
+  type ResolveMcpAppResult,
+} from "./domains/pluginAssets";
 import { createRequestMultipart } from "./multipartHelper";
 import {
   createWorkflowsV2DomainClient,
@@ -167,6 +178,14 @@ export {
   type OntologyPromotionDecideResponse,
   type OntologyPromotionProposalDetailItem,
   type OntologyPromotionsListResponse,
+  buildWorkspacePackPluginAssetUrl,
+  type AdminMcpAppListResult,
+  type PinMcpAppInput,
+  type PinnedMcpAppItem,
+  type PluginSecurityEventInput,
+  type PluginSecurityEventResult,
+  type ResolveMcpAppInput,
+  type ResolveMcpAppResult,
   type PackDeleteResponse,
   type PackImportRequest,
   type PackImportResponse,
@@ -217,6 +236,7 @@ export function createOrciaApiClient(options: OrciaApiClientOptions) {
   const aiModelsHubClient = createAiModelsHubDomainClient(requestJson);
   const auditFinopsClient = createAuditFinopsDomainClient(requestJson);
   const packsClient = createPacksDomainClient(requestJson, requestBinary, requestMultipart);
+  const pluginAssetsClient = createPluginAssetsDomainClient(requestJson, options.baseUrl);
   return {
     ...createAuthAndShellDomainClient(requestJson),
     ...createAutonomousSupervisionDomainClient(requestJson),
@@ -232,11 +252,13 @@ export function createOrciaApiClient(options: OrciaApiClientOptions) {
     ...createReflexiveExecutionDomainClient(requestJson, options.baseUrl),
     ...createWorkflowsV2DomainClient(requestJson, requestBinary),
     ...packsClient,
+    ...pluginAssetsClient,
     ...createWorkflowTriggersDomainClient(requestJson),
     ...createWorkspaceGovernanceDomainClient(requestJson),
     ...auditFinopsClient,
     ...aiModelsHubClient,
     packs: packsClient,
+    pluginAssets: pluginAssetsClient,
     aiModelsHub: aiModelsHubClient,
     auditFinops: auditFinopsClient,
   };

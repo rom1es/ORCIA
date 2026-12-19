@@ -10,6 +10,12 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
+from orcia_core.packs.assistant_plugin_models import (
+    PackAssistantPluginSpec,
+    PackPluginContributionsSpec,
+    PackPluginUiAssetSpec,
+    PluginRuntimeTier,
+)
 from orcia_core.workflows.schemas_v2 import ValueStreamMapSpec, WorkflowDefinitionV2
 
 
@@ -52,6 +58,7 @@ class PackDraftEntityType(StrEnum):
     DNA_MECHANISM = "DNA_MECHANISM"
     POLICY = "POLICY"
     HELP_ARTICLE = "HELP_ARTICLE"
+    ASSISTANT_PLUGIN = "ASSISTANT_PLUGIN"
 
 
 class PackSlotTargetKind(StrEnum):
@@ -206,6 +213,7 @@ class LoadedPackBundleV2(BaseModel):
     gates_specs: dict[str, Any] = Field(default_factory=dict)
     policies: list[PackPolicySpec] = Field(default_factory=list)
     help_articles: list[PackHelpArticleSpec] = Field(default_factory=list)
+    assistant_plugins: list[PackAssistantPluginSpec] = Field(default_factory=list)
     raw_files: dict[str, bytes] = Field(default_factory=dict)
 
 
@@ -255,6 +263,7 @@ class PackDraftMembership(BaseModel):
 __all__ = [
     "LoadedPackBundleV2",
     "PackAgentSpec",
+    "PackAssistantPluginSpec",
     "PackBundleKind",
     "PackBundleStatus",
     "PackDnaMechanismSpec",
@@ -265,6 +274,8 @@ __all__ = [
     "PackLockFileEntry",
     "PackLockSpec",
     "PackManifestV2",
+    "PackPluginContributionsSpec",
+    "PackPluginUiAssetSpec",
     "PackPolicySpec",
     "PackQuickActionSpec",
     "PackReadinessStatus",
@@ -273,6 +284,7 @@ __all__ = [
     "PackSlotSpec",
     "PackSlotTargetKind",
     "PackSourceOrigin",
+    "PluginRuntimeTier",
     "WorkspacePackActivation",
     "WorkspacePackSlotBinding",
 ]

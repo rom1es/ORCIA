@@ -863,6 +863,18 @@ export {
   WorkspaceTopologyPanel,
   type WorkspaceTopologyPanelProps,
 } from "./shell/WorkspaceTopologyPanel";
+export {
+  McpAppWebviewCard,
+  type McpAppWebviewCardLabels,
+  type McpAppWebviewCardProps,
+} from "./components/plugins/McpAppWebviewCard";
+export {
+  MCP_APP_MIME_PLUGIN_ID,
+  createMcpAppMimePlugin,
+  createMcpAppMimePluginBundle,
+  type McpAppMimePluginOptions,
+  type PinnedMcpAppDescriptor,
+} from "./components/plugins/mcpAppMimePlugin";
 export type {
   UiAccessMode,
   UiBootstrapOnboardingLabels,

@@ -37,6 +37,7 @@ def register_all_routers(application: FastAPI) -> None:
     from orcia_api.routers.inbox_and_leases import router as inbox_and_leases_router
     from orcia_api.routers.jira_and_mcp import router as jira_and_mcp_router
     from orcia_api.routers.mcp_and_test_bench import router as mcp_and_test_bench_router
+    from orcia_api.routers.mcp_app_resources import router as mcp_app_resources_router
     from orcia_api.routers.ontology_and_rag import router as ontology_and_rag_router
     from orcia_api.routers.ontology_promotions import router as ontology_promotions_router
     from orcia_api.routers.orchestration import router as orchestration_router
@@ -45,6 +46,7 @@ def register_all_routers(application: FastAPI) -> None:
     from orcia_api.routers.pack_composer import router as pack_composer_router
     from orcia_api.routers.packs import router as packs_router
     from orcia_api.routers.permission_broker import router as permission_broker_router
+    from orcia_api.routers.plugin_assets import router as plugin_assets_router
     from orcia_api.routers.portal_and_help import router as portal_and_help_router
     from orcia_api.routers.settings_and_studio import router as settings_and_studio_router
     from orcia_api.routers.shell import router as shell_router
@@ -96,6 +98,8 @@ def register_all_routers(application: FastAPI) -> None:
         datasource_webhooks_router,
         dna_and_glossary_router,
         mcp_and_test_bench_router,
+        mcp_app_resources_router,
+        plugin_assets_router,
         pack_builder_router,
         agents_and_skills_router,
         pack_composer_router,

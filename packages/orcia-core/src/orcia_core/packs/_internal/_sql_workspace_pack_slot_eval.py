@@ -9,6 +9,9 @@ import sqlalchemy as sa
 from sqlalchemy.engine import RowMapping
 from sqlalchemy.ext.asyncio import AsyncConnection
 
+from orcia_core.packs._internal._sql_pack_plugin_lookup import (
+    extract_pinned_plugin_assets_from_manifest,
+)
 from orcia_core.packs._internal._sql_workspace_pack_queries import decode_declared_slots
 from orcia_core.packs.errors import PackActivationInvalidError, PackSlotUnboundError
 from orcia_core.packs.models import PackSlotSpec
@@ -176,6 +179,9 @@ def evaluate_active_packs_for_run(
                 archive_sha256=str(r["archive_sha256"]).strip(),
                 priority_order=int(r["priority_order"]),
                 resolved_pack_slots=resolved_slots,
+                pinned_plugin_assets=extract_pinned_plugin_assets_from_manifest(
+                    r.get("manifest_jsonb")
+                ),
             )
         )
     pinned.sort(key=lambda entry: (entry.priority_order, entry.pack_slug))

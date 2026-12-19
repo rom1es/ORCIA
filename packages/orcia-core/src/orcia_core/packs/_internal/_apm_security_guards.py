@@ -153,7 +153,17 @@ def validate_zip_info_safe(info: zipfile.ZipInfo) -> str:
     return normalized
 
 
-def assert_no_executable_hooks_or_scripts(rel_path: str) -> None:
+ALLOWED_DECLARATIVE_UI_SUFFIXES: frozenset[str] = frozenset(
+    {".js", ".mjs", ".css", ".html", ".svg", ".json", ".png", ".woff2"}
+)
+
+
+def assert_no_executable_hooks_or_scripts(
+    rel_path: str,
+    *,
+    allowed_ui_assets: frozenset[str] = frozenset(),
+    wasm_allowed_assets: frozenset[str] = frozenset(),
+) -> None:
     """Fail-closed with `ERR_PACK_EXECUTABLE_HOOK_FORBIDDEN` on hooks dirs or executable files."""
     parts = [p.lower() for p in rel_path.split("/") if p]
     if any(part in FORBIDDEN_HOOK_DIRS for part in parts[:-1]):
@@ -161,6 +171,11 @@ def assert_no_executable_hooks_or_scripts(rel_path: str) -> None:
             detail_override=f"Executable scripts/hooks directory is forbidden: {rel_path!r}"
         )
     filename = parts[-1] if parts else ""
+    if rel_path in allowed_ui_assets:
+        if any(filename.endswith(ext) for ext in ALLOWED_DECLARATIVE_UI_SUFFIXES):
+            return
+        if filename.endswith(".wasm") and rel_path in wasm_allowed_assets:
+            return
     for suffix in FORBIDDEN_EXECUTABLE_SUFFIXES:
         if filename.endswith(suffix):
             raise PackExecutableHookForbiddenError(
@@ -170,11 +185,18 @@ def assert_no_executable_hooks_or_scripts(rel_path: str) -> None:
             )
 
 
-def assert_no_executable_magic_bytes(blob: bytes, *, rel_path: str) -> None:
+def assert_no_executable_magic_bytes(
+    blob: bytes,
+    *,
+    rel_path: str,
+    allow_wasm_magic: bool = False,
+) -> None:
     """Reject shebang (`#!`) and binary executable headers (`ELF`, `PE`, `WASM`)."""
     head = blob[:16]
     stripped_head = blob[:64].lstrip()
     for prefix in _EXECUTABLE_MAGIC_PREFIXES:
+        if prefix == b"\x00asm" and allow_wasm_magic:
+            continue
         if head.startswith(prefix) or (prefix == b"#!" and stripped_head.startswith(b"#!")):
             raise PackExecutableHookForbiddenError(
                 detail_override=(
@@ -211,6 +233,7 @@ def validate_starlark_mechanism_ast(source: str, *, mechanism_path: str) -> None
 
 
 __all__ = [
+    "ALLOWED_DECLARATIVE_UI_SUFFIXES",
     "FORBIDDEN_EXECUTABLE_SUFFIXES",
     "FORBIDDEN_HOOK_DIRS",
     "FORBIDDEN_HOOK_YAML_KEYS",

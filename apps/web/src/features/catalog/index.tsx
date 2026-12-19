@@ -23,6 +23,7 @@ import { useGuardedEntityDelete } from "../shared/useGuardedEntityDelete";
 import { useReflexiveExecutionController } from "../shared/useReflexiveExecutionController";
 import { useSourceLineInspector } from "../shared/useSourceLineInspector";
 import { SpaceNoActivePacksEmptyState } from "../spaces/SpaceNoActivePacksEmptyState";
+import { PluginRuntimeTierBadges } from "../spaces/PluginRuntimeTierBadges";
 import { filterAgentsByActiveSpacePacks, filterSkillsByActiveSpacePacks } from "../spaces/spacePackScopeHelpers";
 import { useSpaceActivePacks } from "../spaces/useSpaceActivePacks";
 import { CatalogExplorerModeSection, CatalogFeedbackBanner, CatalogSandboxTraceSlot } from "./CatalogSubcomponents";
@@ -231,13 +232,16 @@ export function CatalogFeaturePanel({ catalogMode = "agents" }: CatalogFeaturePa
           }
           connectionsContent={
             spacePacks.canManagePacks ? (
-              <SpaceGovernedMcpExposureCard
-                mcpExposed={spaceMcp.mcpExposed}
-                isSavingMcp={spaceMcp.isSavingMcp}
-                exposedToolNames={spaceMcp.exposedToolNames}
-                labels={dictionary.remoteServiceTestBench}
-                onToggleMcpExposure={spaceMcp.handleToggleMcp}
-              />
+              <div className="flex flex-col gap-3">
+                <PluginRuntimeTierBadges isFr={isFr} testId="space-agents-plugin-tier-badges" />
+                <SpaceGovernedMcpExposureCard
+                  mcpExposed={spaceMcp.mcpExposed}
+                  isSavingMcp={spaceMcp.isSavingMcp}
+                  exposedToolNames={spaceMcp.exposedToolNames}
+                  labels={dictionary.remoteServiceTestBench}
+                  onToggleMcpExposure={spaceMcp.handleToggleMcp}
+                />
+              </div>
             ) : null
           }
         />

@@ -186,6 +186,9 @@ SPEC_ALLOWED_DOMAIN_TABLES: dict[str, frozenset[str]] = {
     "34-ad26-webview-zero-egress-and-mermaid.spec.ts": frozenset(
         {"workspace_llm_tier_mappings", "audit_ledger"}
     ),
+    "35-ad26-phase3-admin-digests-and-mcp-apps.spec.ts": frozenset(
+        {"audit_ledger", "platform_settings", "declarative_pack_bundles"}
+    ),
     "shell.spec.ts": frozenset({"users", "platform_auth_settings"}),
 }
 

@@ -93,6 +93,12 @@ export interface components {
       user_prompt?: string;
       workspace_id: string;
     };
+    AdminMcpAppListResponse: {
+      approved_digests?: (string)[];
+      etag?: string | null;
+      execute_approved_digests?: (string)[];
+      items?: (components["schemas"]["PinnedMcpAppResponse"])[];
+    };
     AgentItemResponse: {
       agent_id: string;
       agent_kind?: "LOCAL" | "REMOTE_MCP_A2A";
@@ -3198,6 +3204,26 @@ export interface components {
       ticket_key: string;
       workflow_uri: string;
     };
+    PinMcpAppRequest: {
+      actor_persona?: string | null;
+      allow_wasm?: boolean;
+      declared_tools?: (string)[];
+      mime_type?: string;
+      snapshot_content: string;
+      ui_uri: string;
+    };
+    PinnedMcpAppResponse: {
+      allow_wasm: boolean;
+      asset_sha256: string;
+      cas_object_key: string;
+      declared_tools?: (string)[];
+      etag?: string | null;
+      mime_type: string;
+      pinned_at_iso: string;
+      pinned_by: string;
+      sri: string;
+      ui_uri: string;
+    };
     PinnedPackManifestSchema: {
       archive_sha256: string;
       pack_bundle_id: string;
@@ -3269,6 +3295,22 @@ export interface components {
       trace_id: string;
       workflows?: (Record<string, unknown>)[];
       workspaces?: (Record<string, unknown>)[];
+    };
+    PluginSecurityEventRequest: {
+      asset_sha256?: string | null;
+      bundle_id?: string | null;
+      detail?: string;
+      event_kind: "WEBVIEW_LOADED" | "RENDER_ERROR" | "SECURITY_VIOLATION";
+      plugin_id: string;
+      tool_name?: string | null;
+      violation_code?: string | null;
+    };
+    PluginSecurityEventResponse: {
+      accepted?: boolean;
+      deduplicated?: boolean;
+      error_fingerprint_sha256?: string | null;
+      event_kind: string;
+      recorded_in_audit_ledger: boolean;
     };
     PluginToolCallRequest: {
       arguments?: Record<string, unknown>;
@@ -3663,6 +3705,21 @@ export interface components {
       workflow_step_target_uri?: string | null;
       workspace_default_uri?: string | null;
       workspace_slug: string;
+    };
+    ResolveMcpAppRequest: {
+      ui_uri: string;
+      upstream_sha256?: string | null;
+    };
+    ResolveMcpAppResponse: {
+      allow_wasm: boolean;
+      asset_sha256: string;
+      cas_object_key: string;
+      content: string;
+      csp_header: string;
+      declared_tools?: (string)[];
+      mime_type: string;
+      sri: string;
+      ui_uri: string;
     };
     ResolvedArtifactDestinationResponse: {
       canonical_alias_uri: string;
@@ -5364,6 +5421,25 @@ export interface paths {
     post: {
       responses: {
         200: components["schemas"]["EvictMemoryCachesResponse"];
+      };
+    };
+  };
+  "/api/v1/admin/mcp-apps": {
+    get: {
+      responses: {
+        200: components["schemas"]["AdminMcpAppListResponse"];
+      };
+    };
+  };
+  "/api/v1/admin/mcp-apps/pin": {
+    delete: {
+      responses: {
+        200: Record<string, unknown>;
+      };
+    };
+    post: {
+      responses: {
+        200: components["schemas"]["PinnedMcpAppResponse"];
       };
     };
   };
@@ -7323,6 +7399,13 @@ export interface paths {
       };
     };
   };
+  "/api/v1/workspaces/{workspace_id}/mcp-apps/resolve": {
+    post: {
+      responses: {
+        200: components["schemas"]["ResolveMcpAppResponse"];
+      };
+    };
+  };
   "/api/v1/workspaces/{workspace_id}/mutations/check": {
     post: {
       responses: {
@@ -7344,6 +7427,13 @@ export interface paths {
       };
     };
   };
+  "/api/v1/workspaces/{workspace_id}/packs/{bundle_id}/plugin-assets/{asset_sha256}": {
+    get: {
+      responses: {
+        200: unknown;
+      };
+    };
+  };
   "/api/v1/workspaces/{workspace_id}/packs/{slug}/activate": {
     post: {
       responses: {
@@ -7362,6 +7452,13 @@ export interface paths {
     put: {
       responses: {
         200: components["schemas"]["BindWorkspacePackSlotsResponse"];
+      };
+    };
+  };
+  "/api/v1/workspaces/{workspace_id}/plugin-security-events": {
+    post: {
+      responses: {
+        200: unknown;
       };
     };
   };
@@ -7453,6 +7550,7 @@ export type AcquireResourceLeasesResponse = components["schemas"]["AcquireResour
 export type ActivateWorkspacePackRequest = components["schemas"]["ActivateWorkspacePackRequest"];
 export type ActivateWorkspacePackResponse = components["schemas"]["ActivateWorkspacePackResponse"];
 export type ActiveBackgroundTurnStatusResponse = components["schemas"]["ActiveBackgroundTurnStatusResponse"];
+export type AdminMcpAppListResponse = components["schemas"]["AdminMcpAppListResponse"];
 export type AgentItemResponse = components["schemas"]["AgentItemResponse"];
 export type AgentTraceEvent = components["schemas"]["AgentTraceEvent"];
 export type AgentTraceEventItem = components["schemas"]["AgentTraceEventItem"];
@@ -7790,12 +7888,16 @@ export type PermissionPolicyImportMarkdownResponse = components["schemas"]["Perm
 export type PermissionTicketActionRequest = components["schemas"]["PermissionTicketActionRequest"];
 export type PermissionTicketActionResponse = components["schemas"]["PermissionTicketActionResponse"];
 export type PilotWorkflowRunResponse = components["schemas"]["PilotWorkflowRunResponse"];
+export type PinMcpAppRequest = components["schemas"]["PinMcpAppRequest"];
+export type PinnedMcpAppResponse = components["schemas"]["PinnedMcpAppResponse"];
 export type PinnedPackManifestSchema = components["schemas"]["PinnedPackManifestSchema"];
 export type PlatformAuthSettingsResponse = components["schemas"]["PlatformAuthSettingsResponse"];
 export type PlatformSettingResponse = components["schemas"]["PlatformSettingResponse"];
 export type PlatformSetupStatePublicResponse = components["schemas"]["PlatformSetupStatePublicResponse"];
 export type PlatformSetupStatePutRequest = components["schemas"]["PlatformSetupStatePutRequest"];
 export type PlatformSetupStateResponse = components["schemas"]["PlatformSetupStateResponse"];
+export type PluginSecurityEventRequest = components["schemas"]["PluginSecurityEventRequest"];
+export type PluginSecurityEventResponse = components["schemas"]["PluginSecurityEventResponse"];
 export type PluginToolCallRequest = components["schemas"]["PluginToolCallRequest"];
 export type PluginToolCallResponse = components["schemas"]["PluginToolCallResponse"];
 export type PopularUsageItemResponse = components["schemas"]["PopularUsageItemResponse"];
@@ -7840,6 +7942,8 @@ export type ResetCircuitBreakerRequest = components["schemas"]["ResetCircuitBrea
 export type ResetCircuitBreakerResponse = components["schemas"]["ResetCircuitBreakerResponse"];
 export type ResolveAgentOrSkillResponse = components["schemas"]["ResolveAgentOrSkillResponse"];
 export type ResolveArtifactDestinationRequest = components["schemas"]["ResolveArtifactDestinationRequest"];
+export type ResolveMcpAppRequest = components["schemas"]["ResolveMcpAppRequest"];
+export type ResolveMcpAppResponse = components["schemas"]["ResolveMcpAppResponse"];
 export type ResolvedArtifactDestinationResponse = components["schemas"]["ResolvedArtifactDestinationResponse"];
 export type ResolvedPackSlotSchema = components["schemas"]["ResolvedPackSlotSchema"];
 export type ResourceDiscoveryResponse = components["schemas"]["ResourceDiscoveryResponse"];

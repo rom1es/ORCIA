@@ -12,6 +12,7 @@ import React, { useMemo, useState } from "react";
 import { usePlatformSetup } from "../components/platformSetupStore";
 import { useShellNavigation } from "../components/ShellContainer";
 import { useWorkspacePacksController } from "../features/settings/packs/useWorkspacePacksController";
+import { PluginRuntimeTierBadges } from "../features/spaces/PluginRuntimeTierBadges";
 import { WorkspaceGlossaryAndOntologyTab } from "../features/workspaces/WorkspaceGlossaryAndOntologyTab";
 import { WorkspaceMembersAndSettingsTab } from "../features/workspaces/WorkspaceMembersAndSettingsTab";
 import { WorkspaceSourcesRagTab } from "../features/workspaces/WorkspaceSourcesRagTab";
@@ -88,6 +89,8 @@ export function SpaceSourcesRouteView({ workspaceId }: { readonly workspaceId: s
         contextBadge={<StatusBadge testId="space-sources-badge" label={copy.sourcesTitle} tone="cobalt" />}
         alertSlot={<SpaceRouteAlertSlot feedback={feedback} />}
       />
+
+      <PluginRuntimeTierBadges isFr={isFr} testId="space-sources-plugin-tier-badges" />
 
       {activeWorkspace && missingPrereqLabels.length > 0 ? (
         <OrciaAlertBanner

@@ -9,12 +9,12 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
   "lastSyncedDate": "2026-12-19",
   "stats": {
     "activeRoutesCount": 25,
-    "uiPrimitivesCount": 150,
+    "uiPrimitivesCount": 152,
     "installedPacksCount": 2,
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 355,
+    "techLeadReportsCount": 356,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -116,8 +116,10 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "InferenceTierBadge",
     "LayersInspectorPopover",
     "LoginTwoFactorStepPanel",
+    "MCP_APP_MIME_PLUGIN_ID",
     "MERMAID_PLUGIN_ID",
     "MarkdownPluginRegistry",
+    "McpAppWebviewCard",
     "MobileCompanionView",
     "NotificationDrawerItemCard",
     "ORCIA_EIGHT_MENU_ICON_NAMES",
@@ -581,6 +583,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "story-phase3-pack-plugin-manifest-mcp-apps-and-admin-ui",
+      "reportFile": "2026-12-19-story-phase3-pack-plugin-manifest-mcp-apps-and-admin-ui-phase-3-pack-plugin-manifest-mcp-apps-and-admin-ui-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Add PackDraftEntityType.ASSISTANT_PLUGIN (x-orcia.assistant_plugins / orcia-plugin.json) in packs/models.py and ApmPackCodec; persist per-asset SeaweedFS CAS cas/plugins/<sha256> with dig…"
+    },
     {
       "date": "2026-12-19",
       "phaseOrStory": "story-phase1-markdown-plugin-registry-and-mathml-extraction",

@@ -200,7 +200,8 @@ async def load_active_workspace_packs_for_run_conn(
                 sa.text(
                     """
                 SELECT wpa.pack_bundle_id::text, dpb.pack_id, dpb.slug, dpb.version,
-                       dpb.archive_sha256, dpb.declared_slots_jsonb, wpa.priority_order
+                       dpb.archive_sha256, dpb.declared_slots_jsonb, dpb.manifest_jsonb,
+                       wpa.priority_order
                 FROM workspace_pack_activations wpa
                 JOIN declarative_pack_bundles dpb ON dpb.id = wpa.pack_bundle_id
                 WHERE wpa.workspace_id = CAST(:ws AS uuid) AND wpa.is_active = TRUE

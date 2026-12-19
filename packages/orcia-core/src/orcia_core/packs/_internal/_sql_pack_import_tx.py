@@ -10,6 +10,7 @@ import sqlalchemy as sa
 from sqlalchemy.ext.asyncio import AsyncEngine
 from uuid_utils import uuid7
 
+from orcia_core.packs._internal._assistant_plugin_codec import serialize_plugin_for_manifest_json
 from orcia_core.packs._internal._sql_pack_entity_materializer import (
     materialize_pack_catalog_items,
 )
@@ -19,6 +20,9 @@ from orcia_core.packs._internal._sql_pack_ontology_materializer import (
 from orcia_core.packs._internal._sql_pack_ontology_policy_materializer import (
     append_pack_audit_event,
     materialize_pack_mechanisms_and_policies,
+)
+from orcia_core.packs._internal._sql_pack_plugin_lookup import (
+    extract_plugin_audit_metadata_from_specs,
 )
 from orcia_core.packs._internal._sql_pack_workflows_materializer import (
     materialize_pack_workflows_and_vsms,
@@ -42,10 +46,20 @@ def _build_manifest_json(bundle: LoadedPackBundleV2) -> str:
             "gates": len(bundle.gates_specs),
             "policies": len(bundle.policies),
             "help_articles": len(bundle.help_articles),
+            "assistant_plugins": len(bundle.assistant_plugins),
         },
         "agents_slugs": sorted(a.slug for a in bundle.agents),
         "skills_slugs": sorted(s.slug for s in bundle.skills),
         "gates_slugs": sorted(bundle.gates_specs.keys()),
+        **(
+            {
+                "assistant_plugins": [
+                    serialize_plugin_for_manifest_json(p) for p in bundle.assistant_plugins
+                ]
+            }
+            if bundle.assistant_plugins
+            else {}
+        ),
     }
     return json.dumps(payload, ensure_ascii=False, sort_keys=True)
 
@@ -191,6 +205,11 @@ async def import_bundle_transactional(
         await materialize_pack_mechanisms_and_policies(conn, bundle_id=bundle_id, bundle=bundle)
 
         if record_audit:
+            plugin_meta = extract_plugin_audit_metadata_from_specs(bundle.assistant_plugins)
+            cas_refs = [cas_key] if cas_key else []
+            for pkey in plugin_meta.get("plugin_cas_object_keys", []):
+                if pkey not in cas_refs:
+                    cas_refs.append(pkey)
             await append_pack_audit_event(
                 conn,
                 event_type="PACK_IMPORTED",
@@ -204,8 +223,9 @@ async def import_bundle_transactional(
                     "version": m.version,
                     "archive_sha256": sha_val,
                     "idempotent_noop": idempotent_noop,
+                    **plugin_meta,
                 },
-                cas_references=[cas_key] if cas_key else [],
+                cas_references=cas_refs,
                 trace_id=trace_id,
             )
 
@@ -232,6 +252,7 @@ async def import_bundle_transactional(
             "dna_mechanisms": len(bundle.dna_mechanisms),
             "policies": len(bundle.policies),
             "help_articles": len(bundle.help_articles),
+            "assistant_plugins": len(bundle.assistant_plugins),
         },
     }
 

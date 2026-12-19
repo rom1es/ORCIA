@@ -63,7 +63,7 @@ Total: **66** capabilities (**66** live, **66** runtime) — Grep `CAP-xxx` in `
 | `CAP-092` | 'My Agents' menu — pack visibility and bridge to assistant | feature | live | runtime | UJ-19 | 1 |
 | `CAP-100` | UI/CI quality guardrails (zero dead buttons, RGAA/Escape modals, zero… | foundation | live | runtime | — | 4 |
 | `CAP-140` | ORCIA Process Studio v2 — Interactive Value Stream Map (11-step Macro… | feature | live | runtime | UJ-10, UJ-19 | 4 |
-| `CAP-150` | Architectural Simplification of 100% Declarative Packs (packs/sdlc &… | feature | live | runtime | UJ-19 | 1 |
+| `CAP-150` | Architectural Simplification of 100% Declarative Packs (packs/sdlc &… | feature | live | runtime | UJ-19 | 2 |
 | `CAP-160` | Reflexive orchestration (goal-driven My Assistant, My Agents & Proces… | feature | live | runtime | UJ-10, UJ-17 | 5 |
 | `CAP-180` | Multi-Nature Workspace Sources Redesign (/workspaces/$wsId/sources),… | feature | live | runtime | UJ-18 | 1 |
 | `CAP-190` | Reliable AI Models Hub, 0-Token Dynamic Discovery, Real Probe (Chat m… | feature | live | runtime | UJ-15 | 1 |
@@ -71,4 +71,4 @@ Total: **66** capabilities (**66** live, **66** runtime) — Grep `CAP-xxx` in `
 | `CAP-201` | Autonomous execution under contract, idempotent event triggers, and p… | feature | live | runtime | UJ-11, UJ-12 | 2 |
 | `CAP-202` | Unified 12-factor JSON stdout logging, configurable log sink (Elastic… | foundation | live | runtime | — | 0 |
 | `CAP-203` | Dedicated My Organization menu (read-only for all, strict BU/Team sub… | feature | live | runtime | UJ-14 | 2 |
-| `CAP-260` | Governed Assistant Tool Router, dynamic workspace catalog (surgical,… | feature | live | runtime | UJ-17 | 4 |
+| `CAP-260` | Governed Assistant Tool Router, dynamic workspace catalog (surgical,… | feature | live | runtime | UJ-17 | 5 |
