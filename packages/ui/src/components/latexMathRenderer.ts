@@ -364,6 +364,7 @@ class LatexParser {
   }
 }
 
+// i18n-non-user-facing
 export function renderLatexMath(latex: string, displayMode: boolean, keyPrefix = "math"): React.ReactElement {
   const trimmed = latex.trim();
   const baseProps: Record<string, unknown> = {
@@ -380,7 +381,10 @@ export function renderLatexMath(latex: string, displayMode: boolean, keyPrefix =
   try {
     const parser = new LatexParser(tokenizeLatex(trimmed), displayMode, keyPrefix);
     return React.createElement("math", baseProps, ...parser.parseRoot());
-  } catch {
+  } catch (err: unknown) {
+    if (typeof console !== "undefined") {
+      console.debug("[orcia:latex-math]", err instanceof Error ? err.message : String(err));
+    }
     return React.createElement("math", baseProps, React.createElement("mtext", null, trimmed));
   }
 }

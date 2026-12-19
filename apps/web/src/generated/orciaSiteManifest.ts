@@ -9,12 +9,12 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
   "lastSyncedDate": "2026-12-19",
   "stats": {
     "activeRoutesCount": 25,
-    "uiPrimitivesCount": 142,
+    "uiPrimitivesCount": 143,
     "installedPacksCount": 2,
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 353,
+    "techLeadReportsCount": 354,
     "capabilitiesCount": 66,
     "liveCapabilitiesCount": 66,
     "verifiedCapabilitiesCount": 66,
@@ -116,6 +116,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "InferenceTierBadge",
     "LayersInspectorPopover",
     "LoginTwoFactorStepPanel",
+    "MarkdownPluginRegistry",
     "MobileCompanionView",
     "NotificationDrawerItemCard",
     "ORCIA_EIGHT_MENU_ICON_NAMES",
@@ -569,6 +570,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "story-phase1-markdown-plugin-registry-and-mathml-extraction",
+      "reportFile": "2026-12-19-story-phase1-markdown-plugin-registry-and-mathml-extraction-phase-1-markdownpluginregistry-and-mathml-extraction-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Introduce Tier 1 MarkdownPluginRegistry (FencedBlockPlugin, InlineSyntaxPlugin) in @orcia/ui, propagate isStreaming from AssistantActiveStreamContent.tsx, extract commit e1a36a34's LaTe…"
+    },
     {
       "date": "2026-12-19",
       "phaseOrStory": "story-phase0-tier2-rbac-tool-bridge-and-prompt-parity",

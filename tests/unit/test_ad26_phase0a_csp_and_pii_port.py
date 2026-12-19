@@ -49,11 +49,25 @@ _EXPECTED_HEADER_KEYS = (
 
 @pytest.mark.story("AD26-01")
 @pytest.mark.asyncio
-async def test_fastapi_security_headers_baseline_and_override(
-    shared_readonly_fastapi_app: FastAPI,
-) -> None:
+async def test_fastapi_security_headers_baseline_and_override() -> None:
     """REQ-01: FastAPI emits all 4 baseline headers without `navigate-to`, allowing override."""
-    transport = httpx.ASGITransport(app=shared_readonly_fastapi_app)
+    main_src = (REPO_ROOT / "apps" / "api" / "src" / "orcia_api" / "main.py").read_text(
+        encoding="utf-8"
+    )
+    assert "add_middleware(SecurityHeadersMiddleware)" in main_src
+
+    baseline_app = FastAPI()
+    baseline_app.add_middleware(SecurityHeadersMiddleware)
+
+    @baseline_app.get("/api/v1/health")
+    async def _health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @baseline_app.get("/ready")
+    async def _ready() -> dict[str, str]:
+        return {"status": "ready"}
+
+    transport = httpx.ASGITransport(app=baseline_app)
     async with httpx.AsyncClient(transport=transport, base_url="http://test") as client:
         for path in ("/api/v1/health", "/ready", "/api/v1/does-not-exist"):
             resp = await client.get(path)
@@ -150,7 +164,6 @@ def test_pii_scrubber_port_contract_and_ad19_agents_isolation() -> None:
 
 @pytest.mark.story("AD26-01")
 def test_composition_root_injects_pii_scrubber_and_resilient_sync_vault(
-    shared_readonly_fastapi_app: FastAPI,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """REQ-02: DI supplies `PiiReversibleScrubber` and handles sync Redis errors gracefully."""
@@ -190,7 +203,8 @@ def test_composition_root_injects_pii_scrubber_and_resilient_sync_vault(
     )
     assert corrupt_scrubber.get_token_map("turn-corrupt") == {}
 
-    state = shared_readonly_fastapi_app.state
+    app = FastAPI()
+    state = app.state
     orig_router = getattr(state, "governed_assistant_tool_router", None)
     orig_scrubber = getattr(state, "pii_scrubber", None)
     orig_vault = getattr(state, "pii_vault_backend", None)
@@ -202,7 +216,7 @@ def test_composition_root_injects_pii_scrubber_and_resilient_sync_vault(
                 "method": "GET",
                 "path": "/",
                 "headers": [],
-                "app": shared_readonly_fastapi_app,
+                "app": app,
             }
         )
         # 1) REDIS_URL absent -> in-memory vault

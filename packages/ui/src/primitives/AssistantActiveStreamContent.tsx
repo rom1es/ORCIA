@@ -1,5 +1,6 @@
 import React from "react";
 import { FormattedMarkdownContent } from "../components/FormattedMarkdownContent";
+import type { MarkdownPluginRegistry } from "../components/markdownPluginRegistry";
 import { getOrciaIconGlyph, OrciaIcon } from "../components/icons";
 import type { UiAssistantAttachedFileItem } from "./AssistantPromptPlusAndAutocomplete";
 import {
@@ -55,6 +56,7 @@ export interface AssistantActiveStreamContentProps {
   readonly onSaveDraftFromResponse?: (content: string) => void;
   readonly onContinueInProcessFromResponse?: (content: string) => void;
   readonly onInspectCitation?: (source: UiAssistantRagCitationItem, index: number) => void;
+  readonly pluginRegistry?: MarkdownPluginRegistry;
 }
 
 export function AssistantActiveStreamContent({
@@ -88,6 +90,7 @@ export function AssistantActiveStreamContent({
   onSaveDraftFromResponse,
   onContinueInProcessFromResponse,
   onInspectCitation,
+  pluginRegistry,
 }: AssistantActiveStreamContentProps): React.JSX.Element {
   return (
     <>
@@ -167,7 +170,11 @@ export function AssistantActiveStreamContent({
         >
           {cleanStreamedText ? (
             <AssistantReplyBubble testId="assistant-reply-bubble">
-              <FormattedMarkdownContent content={cleanStreamedText} />
+              <FormattedMarkdownContent
+                content={cleanStreamedText}
+                isStreaming={isGenerating}
+                pluginRegistry={pluginRegistry}
+              />
             </AssistantReplyBubble>
           ) : null}
           {isStoppedVisible ? (

@@ -330,7 +330,30 @@ export {
   parseMarkdownBlocks,
   renderInlineMarkdownNodes,
   type FormattedMarkdownContentProps,
+  type InlineMarkdownRenderOptions,
 } from "./components/FormattedMarkdownContent";
+export type { ParsedMarkdownBlock } from "./components/markdownBlockParser";
+export {
+  createDefaultMarkdownPluginRegistry,
+  defaultMarkdownPluginRegistry,
+  isInlinePlainTextResult,
+  MarkdownPluginRegistry,
+  type FencedBlockPlugin,
+  type FencedBlockRenderContext,
+  type InlineSyntaxMatch,
+  type InlineSyntaxPlainTextResult,
+  type InlineSyntaxPlugin,
+  type InlineSyntaxRenderContext,
+  type MarkdownPlugin,
+  type MarkdownPluginBundle,
+  type MarkdownPluginRegistration,
+  type MarkdownPluginTier,
+} from "./components/markdownPluginRegistry";
+export {
+  mathFencedBlockPlugin,
+  mathInlineSyntaxPlugin,
+  mathPlugin,
+} from "./components/plugins/mathPlugin";
 export {
   DisabledButtonAlertIndicator,
   type DisabledButtonAlertIndicatorProps,

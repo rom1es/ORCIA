@@ -4,6 +4,17 @@ export interface ParsedMarkdownBlock {
   readonly language?: string;
   readonly text?: string;
   readonly items?: readonly string[];
+  readonly isIncomplete?: boolean;
+}
+
+interface IncompleteCodeBlockEntry {
+  readonly language: string;
+  readonly text: string;
+}
+
+interface NormalizedMarkdownResult {
+  readonly normalized: string;
+  readonly incompleteBlocks: readonly IncompleteCodeBlockEntry[];
 }
 
 function normalizeCodeBlockContent(rawCode: string, language: string): string {
@@ -69,7 +80,7 @@ function normalizeCodeBlockContent(rawCode: string, language: string): string {
   return trimmed;
 }
 
-function normalizeInlineMarkdownSpacing(raw: string): string {
+function normalizeInlineMarkdownSpacing(raw: string): NormalizedMarkdownResult {
   const codePlaceholders: string[] = [];
   const withPlaceholders = raw.replace(/```([a-zA-Z0-9_-]*)\s*([\s\S]*?)```/g, (_match, lang, body) => {
     const idx = codePlaceholders.length;
@@ -78,8 +89,21 @@ function normalizeInlineMarkdownSpacing(raw: string): string {
     return `\n@@ORCIA_CODE_BLOCK_${idx}@@\n`;
   });
 
+  const incompleteBlocks: IncompleteCodeBlockEntry[] = [];
+  const withIncompletePlaceholders = withPlaceholders.replace(
+    /```([a-zA-Z0-9_-]*)(?:[ \t]*\r?\n([\s\S]*)|[ \t]+([\s\S]*)|)$/,
+    (_match, lang, multilineBody, inlineBody) => {
+      const idx = incompleteBlocks.length;
+      incompleteBlocks.push({
+        language: String(lang ?? "").trim() || "code",
+        text: String(multilineBody ?? inlineBody ?? "").trimEnd(),
+      });
+      return `\n@@ORCIA_INCOMPLETE_CODE_BLOCK_${idx}@@\n`;
+    },
+  );
+
   const mathPlaceholders: string[] = [];
-  const withMathPlaceholders = withPlaceholders
+  const withMathPlaceholders = withIncompletePlaceholders
     .replace(/^[ \t]*\$\$([\s\S]*?)\$\$[ \t]*$/gm, (_match, body) => {
       const inner = String(body ?? "").trim();
       if (!inner) {
@@ -104,7 +128,7 @@ function normalizeInlineMarkdownSpacing(raw: string): string {
     .replace(/([^\n])\s+(\*\s+\*{1,2}[A-Za-zÀ-ÖØ-öø-ÿ0-9])/g, "$1\n$2")
     .replace(/([^\n])\s+(-\s+\*{1,2}[A-Za-zÀ-ÖØ-öø-ÿ0-9])/g, "$1\n$2");
 
-  return normalizedText
+  const normalized = normalizedText
     .replace(/@@ORCIA_MATH_BLOCK_(\d+)@@/g, (_m, idxStr) => {
       const idx = Number(idxStr);
       return mathPlaceholders[idx] ?? "";
@@ -113,6 +137,7 @@ function normalizeInlineMarkdownSpacing(raw: string): string {
       const idx = Number(idxStr);
       return codePlaceholders[idx] ?? "";
     });
+  return { normalized, incompleteBlocks };
 }
 
 export function parseMarkdownBlocks(rawContent: string): ParsedMarkdownBlock[] {
@@ -120,12 +145,28 @@ export function parseMarkdownBlocks(rawContent: string): ParsedMarkdownBlock[] {
     return [];
   }
 
-  const normalized = normalizeInlineMarkdownSpacing(rawContent);
-  const segments = normalized.split(/(```[a-zA-Z0-9_-]*\n[\s\S]*?\n```|\$\$\n[\s\S]*?\n\$\$)/g);
+  const { normalized, incompleteBlocks } = normalizeInlineMarkdownSpacing(rawContent);
+  const segments = normalized.split(
+    /(```[a-zA-Z0-9_-]*\n[\s\S]*?\n```|\$\$\n[\s\S]*?\n\$\$|@@ORCIA_INCOMPLETE_CODE_BLOCK_\d+@@)/g,
+  );
   const blocks: ParsedMarkdownBlock[] = [];
 
   for (const segment of segments) {
     if (!segment.trim()) {
+      continue;
+    }
+
+    const incompleteMatch = /^@@ORCIA_INCOMPLETE_CODE_BLOCK_(\d+)@@$/.exec(segment.trim());
+    if (incompleteMatch) {
+      const entry = incompleteBlocks[Number(incompleteMatch[1])];
+      if (entry) {
+        blocks.push({
+          kind: "code",
+          language: entry.language,
+          text: entry.text,
+          isIncomplete: true,
+        });
+      }
       continue;
     }
 
