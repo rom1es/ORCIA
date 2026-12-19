@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import hashlib
 import math
 import operator
+import re
 import struct
 import time
 from collections.abc import AsyncIterator, Sequence
@@ -165,6 +167,27 @@ class DeterministicCassetteEmbedding(EmbeddingPort):
         return _cassette_vector_1024(query)
 
 
+_SLOW_STREAM_MARKER = "[CASSETTE_SLOW_STREAM]"
+_SLOW_STREAM_MS_RE = re.compile(r"\[CASSETTE_SLOW_STREAM_MS:(\d+)\]")
+_SLOW_STREAM_CHUNKS = 20
+
+
+def _resolve_slow_stream_delay_s(request: LlmStreamRequest) -> float | None:
+    user_msg = next(
+        (
+            str(m.get("content") or "")
+            for m in reversed(request.messages)
+            if m.get("role") == "user"
+        ),
+        "",
+    )
+    if _SLOW_STREAM_MARKER not in user_msg:
+        return None
+    m = _SLOW_STREAM_MS_RE.search(user_msg)
+    delay_ms = int(m.group(1)) if m is not None else 350
+    return max(10, min(2000, delay_ms)) / 1000.0
+
+
 class DeterministicCassetteLlmStreamingAdapter(LlmStreamingPort):
     """Deterministic `LlmStreamingPort` adapter for CI/E2E cassette mode (`0 $` network calls)."""
 
@@ -252,6 +275,36 @@ class DeterministicCassetteLlmStreamingAdapter(LlmStreamingPort):
                 accumulated_text=content,
                 thinking_text=thinking,
                 tool_calls=t_calls,
+                latency_ms=round((time.perf_counter() - t0) * 1000.0, 2),
+                input_tokens=in_tok,
+                output_tokens=out_tok,
+                usage_source="estimated",
+            )
+            return
+
+        slow_delay_s = _resolve_slow_stream_delay_s(request)
+        if slow_delay_s is not None:
+            thinking = "Cassette slow-stream deterministic reasoning."
+            yield ReasoningDelta(
+                delta=thinking,
+                thinking_text=thinking,
+                elapsed_ms=round((time.perf_counter() - t0) * 1000.0, 2),
+            )
+            slow_acc: list[str] = []
+            for idx in range(1, _SLOW_STREAM_CHUNKS + 1):
+                chunk = f"SLOW_CHUNK_{idx:02d}: deterministic stream fragment.\n"
+                slow_acc.append(chunk)
+                yield ContentDelta(delta=chunk, accumulated_text="".join(slow_acc))
+                if idx < _SLOW_STREAM_CHUNKS:
+                    await asyncio.sleep(slow_delay_s)
+            full_reply = "".join(slow_acc)
+            in_tok = max(1, sum(len(str(m.get("content") or "")) for m in request.messages) // 4)
+            out_tok = max(1, (len(full_reply) + len(thinking)) // 4)
+            yield Usage(input_tokens=in_tok, output_tokens=out_tok, usage_source="estimated")
+            yield Finish(
+                finish_reason="stop",
+                accumulated_text=full_reply,
+                thinking_text=thinking,
                 latency_ms=round((time.perf_counter() - t0) * 1000.0, 2),
                 input_tokens=in_tok,
                 output_tokens=out_tok,

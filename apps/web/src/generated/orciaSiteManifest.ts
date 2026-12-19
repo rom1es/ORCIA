@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 25,
     "stackComponentsCount": 47,
-    "techLeadReportsCount": 355,
+    "techLeadReportsCount": 357,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -585,6 +585,20 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-19-story-e2e-coverage-for-workspace-deliverables-route-tech-lead-report.md",
       "domain": "General (feature)",
       "summary": "Add functional Playwright E2E coverage for /spaces/$workspaceId/deliverables covering empty state, populated run-scoped @v1 CAS URI item, cross-workspace isolation, cold F5 reload, and smoke navi…"
+    },
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "docs/implementation-artifacts/bmad/epic-e2e-uj-governance-remediation/tickets/story-e2e-coverage-for-source-code-rag-uri-authorization-and-governed-codegraph.md",
+      "reportFile": "2026-12-19-story-docs-implementation-artifacts-bmad-epic-e2e-uj-governance-remedi-e2e-coverage-for-source-code-rag-uri-authorization-and-governed-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Create 33-source-code-rag-uri-auth-and-codegraph.spec.ts covering cross-workspace URI authorization (403), deterministic local fixture repo doc+AST indexing sync state, governed CodeGraph/RAG Ass…"
+    },
+    {
+      "date": "2026-12-19",
+      "phaseOrStory": "6",
+      "reportFile": "2026-12-19-story-6-e2e-hardening-for-oidc-sso-policy-flow-and-assistant-stream-abor-tech-lead-report.md",
+      "domain": "General (feature)",
+      "summary": "Extend 14-auth-2fa-account-and-profile.spec.ts with a deterministic local loopback OIDC SSO stub flow (CAP-001/UJ-13), and extend 02-assistant-streaming-and-folders.spec.ts plus localLlmCass…"
     },
     {
       "date": "2026-12-19",

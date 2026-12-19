@@ -33,7 +33,14 @@ SPEC_ALLOWED_DOMAIN_TABLES: dict[str, frozenset[str]] = {
         {"users", "platform_auth_settings", "declarative_pack_bundles"}
     ),
     "02-assistant-streaming-and-folders.spec.ts": frozenset(
-        {"audit_ledger", "assistant_folders", "assistant_threads", "workspace_llm_tier_mappings"}
+        {
+            "audit_ledger",
+            "assistant_folders",
+            "assistant_threads",
+            "assistant_thread_messages",
+            "domain_events_outbox",
+            "workspace_llm_tier_mappings",
+        }
     ),
     "03-human-led-anchor-and-arbitration.spec.ts": frozenset(
         {"human_anchor_signatures", "human_arbitration_requests", "workflow_runs"}

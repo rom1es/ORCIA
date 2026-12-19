@@ -5,17 +5,68 @@ import { expect, type Page } from "@playwright/test";
 export function startLocalLlmCassetteServer(): Promise<{
   baseUrl: string;
   slowFailBaseUrl: string;
+  slowStreamBaseUrl: string;
   close: () => Promise<void>;
 }> {
+  const activeTimers = new Set<ReturnType<typeof setTimeout>>();
   return new Promise((resolve) => {
     const server = http.createServer((req, res) => {
       const url = req.url ?? "";
       if (url.startsWith("/slow-fail/")) {
-        setTimeout(() => {
+        const timer = setTimeout(() => {
+          activeTimers.delete(timer);
           res.statusCode = 500;
           res.setHeader("Content-Type", "application/json");
           res.end(JSON.stringify({ error: { message: "Simulated provider failure 500" } }));
         }, 700);
+        activeTimers.add(timer);
+        req.on("close", () => {
+          clearTimeout(timer);
+          activeTimers.delete(timer);
+        });
+        return;
+      }
+      if (url.startsWith("/slow-stream/")) {
+        res.statusCode = 200;
+        res.setHeader("Content-Type", "text/event-stream");
+        res.setHeader("Cache-Control", "no-cache");
+        res.setHeader("Connection", "keep-alive");
+        let idx = 0;
+        let closed = false;
+        let timer: ReturnType<typeof setTimeout> | null = null;
+        const cleanup = () => {
+          closed = true;
+          if (timer !== null) {
+            clearTimeout(timer);
+            activeTimers.delete(timer);
+            timer = null;
+          }
+        };
+        res.on("close", cleanup);
+        const sendNext = () => {
+          if (closed || res.writableEnded) return;
+          idx += 1;
+          const chunk = `SLOW_SSE_CHUNK_${String(idx).padStart(2, "0")}: deterministic stream fragment.\n`;
+          res.write(
+            `data: ${JSON.stringify({ id: "chatcmpl-slow", object: "chat.completion.chunk", choices: [{ index: 0, delta: { content: chunk }, finish_reason: null }] })}\n\n`,
+          );
+          if (idx >= 10) {
+            res.write(
+              `data: ${JSON.stringify({ id: "chatcmpl-slow", object: "chat.completion.chunk", choices: [{ index: 0, delta: {}, finish_reason: "stop" }] })}\n\n`,
+            );
+            res.write("data: [DONE]\n\n");
+            res.end();
+            cleanup();
+            return;
+          }
+          timer = setTimeout(() => {
+            activeTimers.delete(timer!);
+            timer = null;
+            sendNext();
+          }, 300);
+          activeTimers.add(timer);
+        };
+        sendNext();
         return;
       }
       res.setHeader("Content-Type", "application/json");
@@ -73,7 +124,13 @@ export function startLocalLlmCassetteServer(): Promise<{
       resolve({
         baseUrl: `http://127.0.0.1:${addr.port}/v1`,
         slowFailBaseUrl: `http://127.0.0.1:${addr.port}/slow-fail/v1`,
-        close: () => new Promise<void>((done) => server.close(() => done())),
+        slowStreamBaseUrl: `http://127.0.0.1:${addr.port}/slow-stream/v1`,
+        close: () => {
+          for (const t of activeTimers) clearTimeout(t);
+          activeTimers.clear();
+          server.closeAllConnections?.();
+          return new Promise<void>((done) => server.close(() => done()));
+        },
       });
     });
   });
