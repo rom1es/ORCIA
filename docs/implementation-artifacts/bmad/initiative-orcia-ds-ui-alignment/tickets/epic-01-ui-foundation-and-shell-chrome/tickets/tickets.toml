@@ -1,0 +1,133 @@
+# Epic 1 — @orcia/ui Foundation and Shell/Chrome Alignment
+
+[[entry]]
+id = 1
+type = "story"
+title = "Promote OrciaIntegratedPageHeader OrciaToastContainer Dark Tokens and Missing Icons"
+description = "Promote `OrciaIntegratedPageHeader` and `OrciaToastContainer` into `@orcia/ui`, add `ORCIA-DS` dark-mode derived tints, scrollbar tokens, and missing `OrciaIcon` glyphs (`slidersHorizontal`, `cornerDownLeft`, `menu`), and verify `export_aistudio_starter.mjs --ds-only --dry-run`."
+verify = "Unit tests confirm header/toast rendering, dark tokens contain zero raw hex, `iconRegistry.ts` includes the new glyphs, and `--ds-only --dry-run` passes without mutating `../ORCIA-DS`."
+covers = ["E01-REQ-01", "E01-REQ-02", "E01-REQ-03", "E01-REQ-04"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-5", "INV-6"]
+context = [
+  "packages/ui/src/primitives/OrciaPageHeader.tsx",
+  "packages/ui/src/styles/tokens-dark.css",
+  "packages/ui/src/styles/tokens-shell.css",
+  "packages/ui/src/components/icons/iconRegistry.ts",
+  "packages/ui/src/components/icons/iconSvgPaths.ts",
+  "packages/ui/src/index.ts",
+  "scripts/export_aistudio_starter.mjs",
+  "scripts/aistudio_starter_lib/starterApp.mjs",
+  "scripts/aistudio_starter_lib/designDoc.mjs",
+]
+after = []
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Adapt FourZoneDirectionCShell Full-Width Main Contract and Toast Provider"
+description = "Add an opt-in full-width edge-to-edge `<main>` layout mode to `FourZoneDirectionCShell` while preserving default padding for unmigrated routes, and mount a global `OrciaToastContainer` provider alongside persistent RFC 9457 banners."
+verify = "Shell unit tests verify both edge-to-edge and padded layout modes plus toast queue behavior (`aria-live=\"polite\"`, max 3, auto-dismiss)."
+covers = ["E01-REQ-05"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-4", "INV-5"]
+context = [
+  "packages/ui/src/primitives/FourZoneDirectionCShell.tsx",
+  "packages/ui/src/primitives/FourZoneShellWorkspaceBody.tsx",
+  "apps/web/src/components/ShellContainer.tsx",
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Align Contextual Sidebar Collapse Collapsed Controls and Navigation Labels"
+description = "Align `FourZoneSidebarRail` and mode panels with inline Space-mode collapse, 64px collapsed Space Switcher, `+` button, and indicator dots, adding `Mon Glossaire` and `Processus` entries and `Mon Travail` labels while keeping `SidebarAccountPopover` and real RBAC."
+verify = "Sidebar unit tests confirm expanded and collapsed controls, updated FR/EN labels, zero demo role switcher, and intact `SidebarAccountPopover` plus Day-0 disabled tooltips."
+covers = ["E01-REQ-06", "E01-REQ-07"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5"]
+context = [
+  "packages/ui/src/primitives/FourZoneSidebarRail.tsx",
+  "packages/ui/src/primitives/ContextualSidebarPlatformMode.tsx",
+  "packages/ui/src/primitives/ContextualSidebarSpaceMode.tsx",
+  "packages/ui/src/primitives/SpaceSwitcherPopover.tsx",
+  "packages/ui/src/primitives/SidebarAccountPopover.tsx",
+  "apps/web/src/components/ShellContainer.tsx",
+  "apps/web/src/i18n/locales/fr.ts",
+  "apps/web/src/i18n/locales/en.ts",
+]
+after = [1, 2]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Align TopBar Brand Mark Quick Theme Toggle Compact Search Trigger and Help Button"
+description = "Update `FourZoneTopHeaderSection` with SVG `brandLogo`, `text-sm` breadcrumbs, deduplicated `⌘K` trigger, backend-persisted theme toggle, and `OrciaButton` Help control while preserving `FourZoneNotificationsDrawer`, then run Epic 1 pre-merge and E2E gates."
+verify = "TopBar tests confirm theme toggle persistence via `useSidebarAccountSettings`, intact notifications drawer, and Epic 1 passes `gate --profile pre-merge` plus Playwright specs `00, 11, 23, 29, 30`."
+covers = ["E01-REQ-08", "E01-REQ-09", "E01-REQ-12"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5", "INV-7"]
+context = [
+  "packages/ui/src/primitives/FourZoneTopHeaderSection.tsx",
+  "packages/ui/src/primitives/FourZoneNotificationsDrawer.tsx",
+  "apps/web/src/components/ShellContainer.tsx",
+  "apps/web/src/components/useSidebarAccountSettings.ts",
+  "apps/web/src/i18n/locales/fr.ts",
+  "apps/web/src/i18n/locales/en.ts",
+]
+after = [1, 2]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "Upgrade CreateWorkspaceModal to RgaaModalDialog and Enrich Command Palette Speed 1"
+description = "Migrate `CreateWorkspaceModal` to `RgaaModalDialog` with unsaved-changes guard while preserving auto-slug, 0-team alert, and RFC 9457 handling, and wrap `ShellFederatedSearchModal` in `OrciaDialog` styling with Platform/Agent/Studio Speed 1 quick-jumps alongside Speed 2."
+verify = "Unit tests confirm RGAA unsaved-changes guard on dirty space modal and verify Speed 1 quick-jumps coexist with Speed 2 `searchFederated`, `Tab` scopes, and `⌘↵` preview."
+covers = ["E01-REQ-10", "E01-REQ-11"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5"]
+context = [
+  "apps/web/src/features/workspaces/CreateWorkspaceModal.tsx",
+  "apps/web/src/components/ShellFederatedSearchModal.tsx",
+  "packages/ui/src/primitives/TopHeaderSearchCommand.tsx",
+  "packages/ui/src/components/RgaaModalDialog.tsx",
+  "apps/web/src/i18n/locales/fr.ts",
+  "apps/web/src/i18n/locales/en.ts",
+]
+after = [1, 2]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "Establish Perennial ORCIA to ORCIA-DS Sync and Drift Guardrails"
+description = "Create deterministic SHA-256 drift checking via `.sync-manifest.json` (`--write-manifest`, `--strict-proposals`, `--json`), export English `AI_STUDIO_RULES.md` during `--ds-only` (outside `--dry-run`), document the 4-step sync workflow in English, and cover all cases with temp-dir unit tests without mutating `../ORCIA-DS`."
+verify = "Temp-dir unit tests pass for clean, tampered, stale, `--strict-proposals`, and `--json` cases; temp-dir `--ds-only` export plus drift check exits `0`; English Markdown and static gates pass without mutating `../ORCIA-DS`."
+covers = ["E01-REQ-13", "E01-REQ-14", "E01-REQ-15"]
+okrs = ["OKR-1"]
+invariants = ["INV-2", "INV-3", "INV-5", "INV-6"]
+context = [
+  "scripts/export_aistudio_starter.mjs",
+  "scripts/aistudio_starter_lib/starterApp.mjs",
+  "scripts/aistudio_starter_lib/designDoc.mjs",
+  ".agents/skills/orcia-ds-bridge/SKILL.md",
+]
+after = [1]
+hitl = false
+risk = "low"
+refine = true

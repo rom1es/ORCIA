@@ -1,0 +1,138 @@
+# Epic 4 — Platform Screens UI Alignment
+
+[[entry]]
+id = 1
+type = "story"
+title = "Add Dedicated Platform Glossary Route with Entity-Level Filters Edit Modal and Org Redirect"
+description = "Create the standalone `/glossary` Platform route with `Référentiel des termes`, `Demandes de promotion`, and tripartite audit tabs, entity `<optgroup>` and L1–L4 pill filters, quick-add bar, dense tables, and edit dialog, redirecting `/organization?tab=glossary` to `/glossary` and syncing `capabilities.yaml`."
+verify = "Unit tests confirm `/glossary` filtering, collision warnings, decision comments, tripartite audit tab, `/organization?tab=glossary` redirect, and `pnpm site:sync && pnpm site:check`."
+covers = ["E04-REQ-01", "E04-REQ-02"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5"]
+context = [
+  "apps/web/src/router.tsx",
+  "apps/web/src/routes/organization.tsx",
+  "apps/web/src/features/ontology/index.tsx",
+  "apps/web/src/features/ontology/OntologyPromotionProposalsTab.tsx",
+  "packages/ui/src/shell/OntologyTripartiteAndStaleSection.tsx",
+  "docs/product/capabilities.yaml",
+  "apps/web/src/i18n/locales/fr.ts",
+  "apps/web/src/i18n/locales/en.ts",
+]
+after = []
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Align Platform Cockpit with 3-Tab Integrated Header Search-Window Toolbar and 5-Column Tables"
+description = "Refactor `Cockpit` onto `OrciaIntegratedPageHeader` with role badge and `Vue d'ensemble`/`Décisions & Revues`/`Activité récente` tabs, unified search plus `24h`/`7j` toolbar, compact `h-1` onboarding bar, and clickable 5-column tables while keeping Tie-Break, Focus Workshop, and Upstream Challenge."
+verify = "Unit tests confirm 3-tab navigation, search and window filtering, cross-role copy-request onboarding action, intact Redis lock/Tie-Break/HumanLed governance, and `/activity` link."
+covers = ["E04-REQ-03", "E04-REQ-04"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5"]
+context = [
+  "apps/web/src/routes/cockpit.tsx",
+  "apps/web/src/features/cockpit/index.tsx",
+  "apps/web/src/features/cockpit/CockpitRunsSection.tsx",
+  "packages/ui/src/primitives/StreamlinedCockpitView.tsx",
+  "packages/ui/src/primitives/ProgressiveDay0AccostageBanner.tsx",
+  "apps/web/src/i18n/locales/fr.ts",
+  "apps/web/src/i18n/locales/en.ts",
+]
+after = []
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Align Platform Organization with Tabless Header Ancestor-Preserving Search and Icon-Action Cards"
+description = "Remove the relocated Glossary tab from `/organization`, render a tabless `OrciaIntegratedPageHeader`, add ancestor-preserving tree search, and align unit cards with `CornerDownRight` connectors and `32x32` icon actions while keeping `capabilitiesById`, `ontologyLeadUserIds`, and temporary-password invites."
+verify = "Unit tests verify ancestor preservation during tree filtering, read-only dimming on ancestor/sibling units, ontology lead badges, and intact member/invite/delete modals."
+covers = ["E04-REQ-05"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5"]
+context = [
+  "apps/web/src/routes/organization.tsx",
+  "apps/web/src/routes/SettingsOrganizationUnitsBlock.tsx",
+  "apps/web/src/routes/SettingsOrganizationUnitRow.tsx",
+  "apps/web/src/i18n/locales/fr.ts",
+  "apps/web/src/i18n/locales/en.ts",
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Align Platform FinOps Teams-Spaces Burn Bars and Modernize Activity Audit Ledger UI"
+description = "Align `FinOps` with `OrciaIntegratedPageHeader`, search toolbar, and `Par équipe`/`Par espace` burn bars (amber `>=80%`) keeping 4 real KPIs and budget modals, and restyle `/activity` with integrated header, attached filter strip, and dense audit table preserving PG18 provenance export."
+verify = "Unit tests confirm amber burn-bar threshold at `>=80%`, intact RBAC scopes and budget/quota modals on `FinOps`, and immutable ledger filters plus JSON/Markdown provenance export on `/activity`."
+covers = ["E04-REQ-06"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5"]
+context = [
+  "apps/web/src/routes/finops.tsx",
+  "apps/web/src/features/finops/index.tsx",
+  "packages/ui/src/primitives/finops/FinopsGovernanceDashboardView.tsx",
+  "apps/web/src/routes/activity.tsx",
+  "packages/ui/src/primitives/ActivityLogExplorerView.tsx",
+  "packages/ui/src/primitives/ActivityLogFiltersBar.tsx",
+  "packages/ui/src/primitives/ActivityLogEventsList.tsx",
+  "apps/web/src/i18n/locales/fr.ts",
+  "apps/web/src/i18n/locales/en.ts",
+]
+after = []
+hitl = false
+risk = "medium"
+refine = true
+
+[[entry]]
+id = 5
+type = "story"
+title = "Align Platform Administration 5-Tab Order Per-Tab Search Toolbars and Dense Tables"
+description = "Align `/settings` (`Administration`) with `OrciaIntegratedPageHeader` (`shield`, admin badge), tab order `iam`/`authentication`/`models`/`connectors`/`packs`, per-tab search toolbars, dense tables, and collapsible Packs sub-sections while keeping all RBAC, OIDC, IAM/SecOps, AI models, MCP, and Pack governance flows."
+verify = "Unit tests verify tab order, search filtering on Accounts/Connectors/Packs, intact OIDC discovery/secret rotation, SecOps bulk exceptions, AI model reindex/rotate, MCP bench, and Tier-2 SHA-256 governance."
+covers = ["E04-REQ-07"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5"]
+context = [
+  "apps/web/src/routes/settings.tsx",
+  "apps/web/src/routes/SettingsIamOrganizationSection.tsx",
+  "apps/web/src/routes/SettingsAiModelsSection.tsx",
+  "apps/web/src/routes/SettingsSecondaryTabsSection.tsx",
+  "apps/web/src/routes/SettingsPacksSection.tsx",
+  "apps/web/src/features/admin/iam/IamAccountsDirectoryCard.tsx",
+  "apps/web/src/i18n/locales/fr.ts",
+  "apps/web/src/i18n/locales/en.ts",
+]
+after = []
+hitl = false
+risk = "high"
+refine = true
+
+[[entry]]
+id = 6
+type = "story"
+title = "Align Platform Help Center with Integrated Header and Quick Reference Shortcuts Cards"
+description = "Align `/help` onto `OrciaIntegratedPageHeader` with Help drawer toggle, `⌘K`, and `/showcase` actions plus 2-column Quick Reference and `<kbd>` shortcuts cards while preserving `resolveContextualHelp`, then run Epic 4 pre-merge and E2E gates."
+verify = "Unit tests verify header actions, Quick Reference cards, intact `resolveContextualHelp`, and Epic 4 passes `gate --profile pre-merge`, `pnpm site:check`, plus Playwright specs `07, 11, 14, 15, 16, 21, 23, 29, 31`."
+covers = ["E04-REQ-08", "E04-REQ-09"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-2", "INV-3", "INV-4", "INV-5", "INV-7"]
+context = [
+  "apps/web/src/routes/help.tsx",
+  "packages/ui/src/primitives/ContextualHelpColumnAndCenter.tsx",
+  "apps/web/src/i18n/locales/fr.ts",
+  "apps/web/src/i18n/locales/en.ts",
+]
+after = []
+hitl = false
+risk = "low"
+refine = true

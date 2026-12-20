@@ -1,0 +1,51 @@
+# ORCIA-DS to ORCIA Full UI Alignment — Ordered Epic Breakdown
+
+[[epic]]
+id = 1
+slug = "epic-01-ui-foundation-and-shell-chrome"
+title = "@orcia/ui Foundation and Shell/Chrome Alignment"
+description = "Promote shared header, toast, dark-mode tokens, and icon glyphs into `@orcia/ui`, then align `FourZoneDirectionCShell`, Sidebar, TopBar, `CreateWorkspaceModal`, and Command Palette Speed 1."
+covers = ["CAP-1"]
+okrs = ["OKR-1"]
+after = []
+
+[[epic]]
+id = 2
+slug = "epic-02-space-screens-ui-alignment"
+title = "Space Screens UI Alignment"
+description = "Align all 7 Space screens (`Packs`, `Agents`, `Sources`, `Deliverables`, `Settings`, `Glossary`, `Reviews`) to integrated headers, search toolbars, dense tables/grids, and icon-only row actions without regressing production governance."
+covers = ["CAP-2"]
+okrs = ["OKR-2"]
+after = [{ epic = 1, needs = "OrciaIntegratedPageHeader, OrciaToastContainer, full-width shell main contract, icon glyphs, and Sidebar/TopBar alignment" }]
+
+[[epic]]
+id = 3
+slug = "epic-03-mon-assistant-ui-alignment"
+title = "Mon Assistant UI Alignment"
+description = "Refactor `Mon Assistant` into a full-height split with compact header, centered stream, 2x2 `@agent` empty state, in-bubble citations, interactive capability pill popover, auto-growing pill composer, and process picker handoff."
+covers = ["CAP-3"]
+okrs = ["OKR-3"]
+after = [{ epic = 1, needs = "OrciaIntegratedPageHeader compact mode and full-width shell main contract" }]
+
+[[epic]]
+id = 4
+slug = "epic-04-platform-screens-ui-alignment"
+title = "Platform Screens UI Alignment"
+description = "Promote `/glossary` as a dedicated Platform route and align `Cockpit`, `Organization`, `FinOps`, `/activity`, `Administration`, and `Help Center` to integrated headers, toolbars, and dense tables."
+covers = ["CAP-4"]
+okrs = ["OKR-4"]
+after = [{ epic = 1, needs = "OrciaIntegratedPageHeader, full-width shell main contract, and Mon Glossaire Sidebar entry" }]
+
+[[epic]]
+id = 5
+slug = "epic-05-processes-execution-and-2d-workflow-studio"
+title = "Mes Processus, Execution Detail, and 2D Workflow Studio"
+description = "Complete the bidirectional schema ADR spike, promote `WorkflowPortAnchor`, add `/spaces/$workspaceId/process-studio`, build a modular 2D canvas bridged to 5-block studio, align `ProcessesHubPage` with Launch/Cancel modals, and deliver the hybrid Execution Detail view."
+covers = ["CAP-5"]
+okrs = ["OKR-5"]
+after = [
+  { epic = 1, needs = "Shell and integrated header foundation" },
+  { epic = 2, needs = "Aligned Space screens merged to main" },
+  { epic = 3, needs = "Aligned Mon Assistant merged to main" },
+  { epic = 4, needs = "Aligned Platform screens merged to main" },
+]
