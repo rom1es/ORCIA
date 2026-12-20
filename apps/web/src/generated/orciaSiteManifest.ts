@@ -6,15 +6,15 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-19",
+  "lastSyncedDate": "2026-12-20",
   "stats": {
     "activeRoutesCount": 25,
-    "uiPrimitivesCount": 152,
+    "uiPrimitivesCount": 154,
     "installedPacksCount": 2,
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 365,
+    "techLeadReportsCount": 366,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -138,6 +138,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "OrciaDropdownMenu",
     "OrciaIcon",
     "OrciaInput",
+    "OrciaIntegratedPageHeader",
     "OrciaKnownUserCombobox",
     "OrciaModelCombobox",
     "OrciaPageHeader",
@@ -152,6 +153,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "OrciaTabBar",
     "OrciaTabStrip",
     "OrciaTextarea",
+    "OrciaToastContainer",
     "OrciaTooltip",
     "OrciaUserPillsSelect",
     "PLUGIN_WEBVIEW_DEFAULT_TIMEOUT_MS",
@@ -583,6 +585,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-20",
+      "phaseOrStory": "S1-1",
+      "reportFile": "2026-12-20-story-s1-1-promote-orciaintegratedpageheader-orciatoastcontainer-dark-token-tech-lead-report.md",
+      "domain": "UI Foundation & Shell",
+      "summary": "Promote OrciaIntegratedPageHeader and OrciaToastContainer into @orcia/ui, add ORCIA-DS dark-mode derived tints, scrollbar tokens, and missing OrciaIcon glyphs (slidersHorizontal, cornerD…"
+    },
     {
       "date": "2026-12-19",
       "phaseOrStory": "story-phase3-pack-plugin-manifest-mcp-apps-and-admin-ui",

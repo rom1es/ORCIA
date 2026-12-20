@@ -45,6 +45,8 @@ const SEED_FILES = [
   "primitives/OrciaDrawer.tsx",
   "primitives/OrciaDataCard.tsx",
   "primitives/OrciaPageHeader.tsx",
+  "primitives/OrciaIntegratedPageHeader.tsx",
+  "primitives/OrciaToastContainer.tsx",
   "primitives/OrciaTabStrip.tsx",
   "primitives/OrciaAlertBanner.tsx",
   "primitives/OrciaSearchableSelect.tsx",

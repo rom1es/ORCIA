@@ -56,6 +56,7 @@ Distilled from \`DESIGN.md\` and \`AD-22\`. Follow every rule below when generat
 
 ### Layout & Navigation
 - **\`OrciaPageHeader\`**: \`title\`, \`subtitle?\`, \`icon?\`, \`contextBadge?\`, \`secondaryActions?\`, \`primaryAction?\`, \`actions?\`, \`tabs?\`, \`scopeBar?\`, \`alertSlot?\`, \`testId?\`, \`className?\`
+- **\`OrciaIntegratedPageHeader\`**: \`title\`, \`subtitle?\`, \`icon?\`, \`contextBadge?\`, \`secondaryActions?\`, \`actions?\`, \`primaryAction?\`, \`tabs?\`, \`scopeBar?\`, \`alertSlot?\`, \`compact?\`, \`testId?\`, \`titleTestId?\`, \`subtitleTestId?\`, \`className?\`
 - **\`OrciaDataCard\`**: \`title?\`, \`subtitle?\`, \`icon?\`, \`metaBadge?\`, \`actions?\`, \`footer?\`, \`testId?\`, \`className?\`, \`children\`
 - **\`OrciaSectionCard\`**: \`title\`, \`subtitle?\`, \`helpSectionId?\`, \`helpLabel?\`, \`onOpenHelpSection?\`, \`actions?\`, \`testId?\`, \`children\`
 - **\`OrciaTabBar<T>\`**: \`tabs: { key, label, testId? }[]\`, \`activeTab\`, \`onSelectTab\`, \`ariaLabel\`, \`panels?\`, \`testIdPrefix?\`
@@ -79,6 +80,7 @@ Distilled from \`DESIGN.md\` and \`AD-22\`. Follow every rule below when generat
 ### Feedback, Governance & Utilities
 - **\`StatusBadge\`**: \`label\`, \`tone?: "cobalt" | "amber" | "emerald" | "cyan" | "crimson" | "neutral"\`, \`monospace?\`, \`pill?\`
 - **\`OrciaAlertBanner\`**: accessible \`[role="alert"]\` / status banner
+- **\`OrciaToastContainer\`**: \`toasts\`, \`onDismiss\`, \`dismissLabel?\`, \`maxVisible?\` (\`3\`), \`autoDismissMs?\` (\`5000\`), \`testId?\`, \`className?\`
 - **\`OrciaSpinner\`**: \`size?\`, \`label?\`, \`testId?\`
 - **\`SecretField\`**: \`status: UiSecretStatus\`, \`labels: SecretFieldLabels\`, \`readOnly?\`, \`onSecretAction\`
 - **\`HumanLedAnchorCard\`**: *exclusive owner of \`--color-human-led-violet\`* (\`sectionKey\`, \`sectionTitle\`, \`authorName\`, \`value\`, \`labels\`, \`onSignAnchor?\`)

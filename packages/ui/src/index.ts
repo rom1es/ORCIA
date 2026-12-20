@@ -460,6 +460,16 @@ export {
   type OrciaPageHeaderProps,
 } from "./primitives/OrciaPageHeader";
 export {
+  OrciaIntegratedPageHeader,
+  type OrciaIntegratedPageHeaderProps,
+} from "./primitives/OrciaIntegratedPageHeader";
+export {
+  OrciaToastContainer,
+  type OrciaToastContainerProps,
+  type OrciaToastItem,
+  type OrciaToastTone,
+} from "./primitives/OrciaToastContainer";
+export {
   OrciaTabStrip,
   type OrciaTabStripItem,
   type OrciaTabStripProps,

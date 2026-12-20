@@ -310,3 +310,72 @@
   padding-top: 12px;
   border-top: 1px solid var(--orcia-border-subtle);
 }
+
+/* Canonical Integrated Page Header (<OrciaIntegratedPageHeader />) */
+.orcia-ds-integrated-page-header-region {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.orcia-ds-integrated-page-header {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  padding: 20px 24px 16px;
+  background-color: var(--color-surface-card);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.orcia-ds-integrated-page-header--with-tabs {
+  padding-bottom: 0;
+}
+
+.orcia-ds-integrated-page-header--compact {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+
+.orcia-ds-integrated-page-header--compact.orcia-ds-integrated-page-header--with-tabs {
+  padding-bottom: 0;
+}
+
+.orcia-ds-integrated-page-header-tier2 {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 16px;
+}
+
+.orcia-ds-integrated-page-header--compact .orcia-ds-integrated-page-header-tier2 {
+  margin-top: 10px;
+}
+
+.orcia-ds-integrated-page-header--with-tabs .orcia-ds-integrated-page-header-tier2 {
+  margin-bottom: -1px;
+}
+
+.orcia-ds-integrated-page-header-tabs {
+  min-width: 0;
+}
+
+.orcia-ds-integrated-page-header-scope {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.orcia-ds-integrated-page-header--with-tabs .orcia-ds-integrated-page-header-scope {
+  padding-bottom: 6px;
+}
+
+.orcia-ds-integrated-page-header-alert-slot {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 24px 0;
+}

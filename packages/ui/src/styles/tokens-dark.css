@@ -56,4 +56,21 @@
   --color-autonomous-badge-bg: rgba(2, 132, 199, 0.18);
   --color-autonomous-badge-fg: #38BDF8;
   --color-autonomous-badge-border: rgba(56, 189, 248, 0.38);
+
+  /* ORCIA-DS Dark-Mode Derived Tints */
+  color-scheme: dark;
+  --color-human-led-bg: color-mix(in srgb, var(--color-human-led-violet) 22%, var(--color-surface-card));
+  --color-ontology-bg: color-mix(in srgb, var(--color-ontology-cyan) 18%, var(--color-surface-card));
+}
+
+[data-theme="dark"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+[data-theme="dark"] textarea,
+[data-theme="dark"] select {
+  background-color: var(--color-surface-card);
+  color: var(--color-foreground);
+}
+
+[data-theme="dark"] form textarea.bg-transparent,
+[data-theme="dark"] textarea.bg-transparent {
+  background-color: transparent;
 }
