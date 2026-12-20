@@ -147,8 +147,8 @@ describe("Direction C 8-Item Shell, Mobile Companion (< 768px), Accostage & Dyna
 
     const sidebar = await screen.findByTestId("four-zone-sidebar");
     const menuItems = sidebar.querySelectorAll('[data-testid^="platform-nav-item-"]');
-    expect(menuItems).toHaveLength(5);
-    for (const expectedKey of ["cockpit", "organization", "finops", "admin", "help"]) {
+    expect(menuItems).toHaveLength(6);
+    for (const expectedKey of ["cockpit", "organization", "glossary", "finops", "admin", "help"]) {
       expect(screen.getByTestId(`platform-nav-item-${expectedKey}`)).toBeDefined();
     }
     expect(screen.queryByTestId("sidebar-brand-logo")).toBeNull();

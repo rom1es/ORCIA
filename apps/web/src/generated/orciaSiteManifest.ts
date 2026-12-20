@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 367,
+    "techLeadReportsCount": 368,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -585,6 +585,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-20",
+      "phaseOrStory": "S1-3",
+      "reportFile": "2026-12-20-story-s1-3-align-contextual-sidebar-collapse-collapsed-controls-and-navigat-tech-lead-report.md",
+      "domain": "UI Foundation & Shell",
+      "summary": "Align FourZoneSidebarRail and mode panels with inline Space-mode collapse, 64px collapsed Space Switcher, + button, and indicator dots, adding Mon Glossaire and Processus entries and Mon Tra…"
+    },
     {
       "date": "2026-12-20",
       "phaseOrStory": "S1-2",

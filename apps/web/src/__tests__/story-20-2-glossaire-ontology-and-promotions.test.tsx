@@ -77,7 +77,7 @@ describe("Story 20.2 — Menu Glossaire (/ontology), Séparation /help, ONTOLOGY
 
     const helpBtn = screen.getByTestId("platform-nav-item-help");
     expect(helpBtn.textContent).toContain("Aide");
-    expect(screen.queryByTestId("platform-nav-item-glossary")).toBeNull();
+    expect(screen.getByTestId("platform-nav-item-glossary").textContent).toContain("Mon Glossaire");
 
     fireEvent.click(await screen.findByTestId("sidebar-space-item-ws-compta"));
     await waitFor(() => {

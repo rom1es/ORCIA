@@ -58,6 +58,7 @@ export {
 const PLATFORM_SECTION_ROUTES: Record<PlatformSectionKey, string> = {
   cockpit: "/cockpit",
   organization: "/organization",
+  glossary: "/organization?tab=glossary",
   finops: "/finops",
   admin: "/admin",
   help: "/help",
@@ -136,7 +137,8 @@ function InnerShellContainer({
   };
   const handleSelectSpaceSection = (section: SpaceSectionKey): void => {
     if (!state.activeScopeId) return;
-    dispatchNavigation(`/spaces/${encodeURIComponent(state.activeScopeId)}/${section}`);
+    const targetSection = section === "process-studio" ? "processes" : section;
+    dispatchNavigation(`/spaces/${encodeURIComponent(state.activeScopeId)}/${targetSection}`);
   };
 
   if (!isShowcaseStandalone && (auth.isHydrating || (isInitialLoading && !auth.isAuthenticated))) {

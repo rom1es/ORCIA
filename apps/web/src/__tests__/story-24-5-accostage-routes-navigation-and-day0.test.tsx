@@ -218,7 +218,7 @@ describe("Story 24.5 — Accostage Identity, Route Targets (USER24-BUG-2), Zone 
     expect(scopedReviewsBreadcrumb.map((b) => b.label)).toEqual([
       "Équipe Paiement",
       "Espace Paiement Core",
-      "Revues",
+      "Mes Revues",
     ]);
 
     const enShowcaseBreadcrumb = buildShellBreadcrumbItems({

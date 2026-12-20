@@ -81,6 +81,7 @@ function buildFallbackContextualLabels(
     platformSections: {
       cockpit: labels.menuEntries.cockpit,
       organization: orgLabel,
+      glossary: labels.helpColumnTitle,
       finops: labels.menuEntries.finops,
       admin: labels.menuEntries.configuration,
       help: labels.menuEntries.help,
@@ -91,6 +92,7 @@ function buildFallbackContextualLabels(
       reviews: labels.notificationsButtonLabel,
       deliverables: labels.menuEntries.spaces,
       sources: labels.workspacePrefix,
+      "process-studio": labels.menuEntries.processes,
       agents: labels.menuEntries.agents,
       glossary: labels.helpColumnTitle,
       packs: labels.packSelectorLabel,
@@ -161,7 +163,7 @@ export function FourZoneSidebarRail({
       }}
     >
       <nav className="flex flex-col gap-1">
-        {!isDrawerVariant && onToggleRailCollapsed && (
+        {!isDrawerVariant && onToggleRailCollapsed && shellMode !== "space" && (
           <div
             className="mb-1 flex flex-col gap-1 border-b pb-1.5"
             style={{ borderColor: "var(--color-border-subtle)" }}
@@ -199,7 +201,7 @@ export function FourZoneSidebarRail({
             activePlatformSection={activePlatformSection}
             spaces={spaces}
             showAdminNav={showAdminNav}
-            disabledSections={disabledMenuKeys ? { organization: disabledMenuKeys.organization, finops: disabledMenuKeys.finops, admin: disabledMenuKeys.configuration, help: disabledMenuKeys.help, new_space: disabledMenuKeys.spaces } : undefined}
+            disabledSections={disabledMenuKeys ? { organization: disabledMenuKeys.organization, glossary: disabledMenuKeys.organization, finops: disabledMenuKeys.finops, admin: disabledMenuKeys.configuration, help: disabledMenuKeys.help, new_space: disabledMenuKeys.spaces } : undefined}
             labels={contextualLabels}
             onNavigatePlatform={(sec) => onNavigatePlatform?.(sec)}
             onEnterSpace={(wsId) => onEnterSpace?.(wsId, "assistant")}
@@ -214,6 +216,10 @@ export function FourZoneSidebarRail({
             activeSpaceSection={activeSpaceSection}
             spaces={spaces}
             labels={contextualLabels}
+            collapseLabel={cleanCollapseLabel}
+            expandLabel={cleanExpandLabel}
+            isDrawerVariant={isDrawerVariant}
+            onToggleRailCollapsed={onToggleRailCollapsed}
             onBackToPlatform={() => onNavigatePlatform?.("cockpit")}
             onEnterSpace={(wsId, sec) => onEnterSpace?.(wsId, sec)}
             onSelectSpaceSection={(sec) => onSelectSpaceSection?.(sec)}

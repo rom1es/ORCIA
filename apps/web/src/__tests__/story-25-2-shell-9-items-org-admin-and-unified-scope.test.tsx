@@ -167,13 +167,14 @@ describe("Story 25.2 — 9-Item Shell, Mon Organisation, Administration 5 Tabs, 
     const expectedPlatformEntries: Array<[string, string]> = [
       ["cockpit", "Cockpit"],
       ["organization", "Mon Organisation"],
+      ["glossary", "Mon Glossaire"],
       ["finops", "FinOps"],
       ["admin", "Administration"],
       ["help", "Aide"],
     ];
 
     const platformItems = sidebar.querySelectorAll('[data-testid^="platform-nav-item-"]');
-    expect(platformItems).toHaveLength(5);
+    expect(platformItems).toHaveLength(6);
     for (const [idx, [key, label]] of expectedPlatformEntries.entries()) {
       expect(platformItems[idx]?.getAttribute("data-testid")).toBe(`platform-nav-item-${key}`);
       expect(platformItems[idx]?.textContent).toContain(label);
