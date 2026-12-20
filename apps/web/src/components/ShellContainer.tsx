@@ -10,6 +10,7 @@ import { useI18n } from "../i18n";
 import { useAuthSessionStore } from "../stores/authSessionStore";
 import { writeAssistantPrefillPrompt } from "./agentsAndSkillsBridgeStore";
 import { useOrciaNavigation } from "./navigationAdapter";
+import { OrciaToastProvider } from "./OrciaToastProvider";
 import { PlatformSetupProvider, usePlatformSetup } from "./platformSetupStore";
 import {
   clearLastVisitedWorkspaceId,
@@ -62,7 +63,15 @@ const PLATFORM_SECTION_ROUTES: Record<PlatformSectionKey, string> = {
   help: "/help",
 };
 
-function InnerShellContainer({ children, onNavigate }: { children: React.ReactNode; onNavigate?: (href: string) => void }) {
+function InnerShellContainer({
+  children,
+  onNavigate,
+  integratedLayout = false,
+}: {
+  children: React.ReactNode;
+  onNavigate?: (href: string) => void;
+  integratedLayout?: boolean;
+}) {
   const { locale, isFr, dictionary, setLocale } = useI18n();
   const { pathname, navigateTo } = useOrciaNavigation();
   const setup = usePlatformSetup();
@@ -243,10 +252,12 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
           hasOnNavigateProp: Boolean(onNavigate), onSelectModuleAndNavigate: selectModuleAndNavigate,
           onDispatchNavigation: dispatchNavigation,
         })}
+        integratedLayout={integratedLayout}
       >
         <ShellCentralWorkspaceBody
           lastSyncError={setup.lastSyncError} mustChangePassword={auth.mustChangePassword} isFr={isFr}
           onOpenAccountSecurity={() => auth.openUserSettingsModalAtTab("ACCOUNT_SECURITY")}
+          integratedLayout={integratedLayout}
         >
           {children}
         </ShellCentralWorkspaceBody>
@@ -288,6 +299,22 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
   );
 }
 
-export function ShellContainer({ children, onNavigate }: { children: React.ReactNode; onNavigate?: (href: string) => void }) {
-  return <PlatformSetupProvider><InnerShellContainer onNavigate={onNavigate}>{children}</InnerShellContainer></PlatformSetupProvider>;
+export function ShellContainer({
+  children,
+  onNavigate,
+  integratedLayout = false,
+}: {
+  children: React.ReactNode;
+  onNavigate?: (href: string) => void;
+  integratedLayout?: boolean;
+}) {
+  return (
+    <OrciaToastProvider>
+      <PlatformSetupProvider>
+        <InnerShellContainer onNavigate={onNavigate} integratedLayout={integratedLayout}>
+          {children}
+        </InnerShellContainer>
+      </PlatformSetupProvider>
+    </OrciaToastProvider>
+  );
 }

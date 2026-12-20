@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 366,
+    "techLeadReportsCount": 367,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -585,6 +585,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-20",
+      "phaseOrStory": "S1-2",
+      "reportFile": "2026-12-20-story-s1-2-adapt-fourzonedirectioncshell-full-width-main-contract-and-toast-tech-lead-report.md",
+      "domain": "UI Foundation & Shell",
+      "summary": "Add an opt-in full-width edge-to-edge <main> layout mode to FourZoneDirectionCShell while preserving default padding for unmigrated routes, and mount a global OrciaToastContainer provider along…"
+    },
     {
       "date": "2026-12-20",
       "phaseOrStory": "S1-1",

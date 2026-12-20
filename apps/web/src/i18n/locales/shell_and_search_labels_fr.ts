@@ -57,6 +57,7 @@ export const SHELL_AND_SEARCH_FR_LABELS: ShellAndSearchDictionarySection = {
     },
     mobileDesktopRecommendedText:
       "Affichage optimisé pour ordinateur : tous les réglages restent accessibles ci-dessous.",
+    toastDismissLabel: "Fermer la notification",
     contextual: CONTEXTUAL_SHELL_FR_LABELS,
   },
   sidebarFooter: {

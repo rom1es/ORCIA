@@ -95,6 +95,7 @@ export function FourZoneDirectionCShell(props: FourZoneDirectionCShellProps): Re
     onEnterSpace,
     onSelectSpaceSection,
     onOpenNewSpaceModal,
+    integratedLayout = false,
     children,
   } = props;
 
@@ -271,6 +272,7 @@ export function FourZoneDirectionCShell(props: FourZoneDirectionCShellProps): Re
         helpColumnOpen={helpColumnOpen}
         helpColumnContent={helpColumnContent}
         onCloseHelpColumn={() => updateHelpColumnOpen(false)}
+        integratedLayout={integratedLayout}
       >
         {children}
       </FourZoneShellWorkspaceBody>

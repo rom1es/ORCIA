@@ -57,6 +57,7 @@ export const SHELL_AND_SEARCH_EN_LABELS: ShellAndSearchDictionarySection = {
     },
     mobileDesktopRecommendedText:
       "Optimized for desktop view: all controls remain accessible below.",
+    toastDismissLabel: "Dismiss notification",
     contextual: CONTEXTUAL_SHELL_EN_LABELS,
   },
   sidebarFooter: {

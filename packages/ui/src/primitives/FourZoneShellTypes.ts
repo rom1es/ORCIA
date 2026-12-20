@@ -195,6 +195,7 @@ export interface FourZoneDirectionCShellLabels {
   readonly mobileDesktopRecommendedText?: string;
   readonly contextual?: ContextualShellLabels;
   readonly presenceClaimLabels?: PresenceClaimPillLabels;
+  readonly toastDismissLabel?: string;
 }
 
 export interface WorkspaceSwitcherOption {
@@ -265,5 +266,7 @@ export interface FourZoneDirectionCShellProps {
   readonly onEnterSpace?: (workspaceId: string, section?: SpaceSectionKey) => void;
   readonly onSelectSpaceSection?: (section: SpaceSectionKey) => void;
   readonly onOpenNewSpaceModal?: () => void;
+  /** Opt-in edge-to-edge `<main>` layout dropping default `p-6` so child owns inner scrolling. */
+  readonly integratedLayout?: boolean;
   readonly children: React.ReactNode;
 }
