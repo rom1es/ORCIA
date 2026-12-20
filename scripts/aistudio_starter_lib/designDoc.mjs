@@ -9,7 +9,7 @@ Distilled from \`DESIGN.md\` and \`AD-22\`. Follow every rule below when generat
 
 ## 1. Non-Negotiable Rules
 
-1. **Always import UI primitives from \`./design-system\`.** Never re-implement buttons, tabs, dialogs, selects, badges, or cards from scratch, and never import \`@radix-ui/*\` directly in app code.
+1. **Treat \`src/design-system/\` as read-only and reuse \`./design-system\` first.** Never edit files inside \`src/design-system/\` — that folder and \`DESIGN.md\` are overwritten whenever ORCIA syncs updates via \`--ds-only\`. Always reuse primitives from \`./design-system\` and \`var(--color-*)\` tokens first; never re-implement buttons, tabs, dialogs, selects, badges, or cards from scratch, and never import \`@radix-ui/*\` directly in app code. If a new experimental primitive or missing icon is needed, create it inside \`src/proposals/\` (e.g. \`src/proposals/primitives/\` or \`src/proposals/icons/\`) so it stays safe across syncs and easy to promote back to \`@orcia/ui\`.
 2. **Keep \`./design-system/styles/orcia-tokens.css\` imported once in \`src/main.tsx\`.** It is the single flattened source of truth for all CSS variables and \`.orcia-ds-*\` classes.
 3. **Zero raw hex colors outside \`orcia-tokens.css\`.** Use semantic CSS variables (\`var(--color-*)\`, \`var(--radius-*)\`, \`var(--shadow-*)\`, \`var(--font-*)\`) everywhere in \`.ts\` / \`.tsx\` / custom CSS.
 4. **Preserve the unified blue tab hierarchy.** Every \`OrciaTabBar\` / \`.orcia-ds-tab\` / \`[role="tab"]\` uses:

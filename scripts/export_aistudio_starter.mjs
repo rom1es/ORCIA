@@ -4,7 +4,7 @@
  * as a standalone private GitHub starter template for Google AI Studio Build.
  *
  * Usage:
- *   node scripts/export_aistudio_starter.mjs [--out <dir>] [--dry-run] [--help]
+ *   node scripts/export_aistudio_starter.mjs [--out <dir>] [--ds-only] [--dry-run] [--help]
  */
 
 import fs from "node:fs";
@@ -89,14 +89,17 @@ function fail(message) {
 function parseArgs(argv) {
   let outDir = DEFAULT_OUT_DIR;
   let dryRun = false;
+  let dsOnly = false;
 
   for (let i = 0; i < argv.length; i += 1) {
     const arg = argv[i];
     if (arg === "--help" || arg === "-h") {
-      console.log("Usage: node scripts/export_aistudio_starter.mjs [--out <dir>] [--dry-run] [--help]");
+      console.log("Usage: node scripts/export_aistudio_starter.mjs [--out <dir>] [--ds-only] [--dry-run] [--help]");
       process.exit(0);
     } else if (arg === "--dry-run") {
       dryRun = true;
+    } else if (arg === "--ds-only") {
+      dsOnly = true;
     } else if (arg === "--out") {
       const next = argv[i + 1];
       if (!next || next.startsWith("-")) throw new Error("Missing directory argument for --out");
@@ -111,7 +114,7 @@ function parseArgs(argv) {
     }
   }
 
-  return { outDir, dryRun };
+  return { outDir, dryRun, dsOnly };
 }
 
 function toPackageName(specifier) {
@@ -189,9 +192,8 @@ function extractThemeBootstrapScript() {
 }
 
 function main() {
-  const { outDir, dryRun } = parseArgs(process.argv.slice(2));
-  const uiPkg = JSON.parse(fs.readFileSync(path.join(UI_PKG_ROOT, "package.json"), "utf8"));
-  const webPkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "apps", "web", "package.json"), "utf8"));
+  const { outDir, dryRun, dsOnly } = parseArgs(process.argv.slice(2));
+  const modeLabel = dsOnly ? "ds-only (DESIGN.md + src/design-system/)" : "full-starter";
 
   const { files: dsFiles, discoveredExternals } = collectDesignSystemClosure();
   const { css: flattenedCss, inlinedFiles } = flattenCssEntry(
@@ -200,20 +202,26 @@ function main() {
     EXPECTED_CSS_PARTIAL_COUNT,
     fail,
   );
-  const themeScript = extractThemeBootstrapScript();
 
   const outputEntries = new Map([
-    [".gitignore", buildStarterGitignore()],
     ["DESIGN.md", buildAiStudioDesignMd()],
-    ["index.html", buildIndexHtml(themeScript)],
-    ["package.json", buildStarterPackageJson({ uiPkg, webPkg })],
-    ["src/App.tsx", buildStarterAppTsx()],
     ["src/design-system/index.ts", buildDesignSystemBarrel()],
     ["src/design-system/styles/orcia-tokens.css", flattenedCss],
-    ["src/main.tsx", buildMainTsx()],
-    ["tsconfig.json", buildTsConfigJson()],
-    ["vite.config.ts", buildViteConfigTs()],
   ]);
+
+  if (!dsOnly) {
+    const uiPkg = JSON.parse(fs.readFileSync(path.join(UI_PKG_ROOT, "package.json"), "utf8"));
+    const webPkg = JSON.parse(fs.readFileSync(path.join(REPO_ROOT, "apps", "web", "package.json"), "utf8"));
+    const themeScript = extractThemeBootstrapScript();
+
+    outputEntries.set(".gitignore", buildStarterGitignore());
+    outputEntries.set("index.html", buildIndexHtml(themeScript));
+    outputEntries.set("package.json", buildStarterPackageJson({ uiPkg, webPkg }));
+    outputEntries.set("src/App.tsx", buildStarterAppTsx());
+    outputEntries.set("src/main.tsx", buildMainTsx());
+    outputEntries.set("tsconfig.json", buildTsConfigJson());
+    outputEntries.set("vite.config.ts", buildViteConfigTs());
+  }
 
   for (const [relPath, content] of [...dsFiles.entries()].sort(([a], [b]) => a.localeCompare(b))) {
     outputEntries.set(`src/design-system/${relPath}`, content);
@@ -226,6 +234,7 @@ function main() {
   );
 
   if (dryRun) {
+    console.log(`[dry-run] Mode: ${modeLabel}`);
     console.log(`[dry-run] Target: ${outDir}`);
     console.log(`[dry-run] Managed files: ${sortedPaths.length} (${totalBytes} bytes)`);
     console.log(`[dry-run] Core DS closure: ${dsFiles.size} files`);
@@ -250,6 +259,7 @@ function main() {
 
   const prunedCount = pruneStaleFiles(path.join(outDir, "src", "design-system"), expectedDsAbsPaths);
 
+  console.log(`[export_aistudio_starter] Mode: ${modeLabel}`);
   console.log(`[export_aistudio_starter] Exported ${sortedPaths.length} files (${totalBytes} bytes) to ${outDir}`);
   console.log(`[export_aistudio_starter] Written/updated: ${writtenCount}, pruned stale in src/design-system/: ${prunedCount}`);
   console.log(`[export_aistudio_starter] Core DS closure: ${dsFiles.size} files | Inlined CSS partials: ${inlinedFiles.length}`);
