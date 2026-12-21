@@ -260,7 +260,7 @@ describe("Anti-False-Positive Lock 4 — RouterProvider Real Mount Audit, AST Si
         expect((banner.textContent ?? "").trim().length).toBeGreaterThan(0);
       });
       expect(screen.getByRole("alert").textContent?.trim().length).toBeGreaterThan(0);
-      fireEvent.click(screen.getByTestId("create-workspace-modal-close-btn"));
+      fireEvent.click(screen.getByTestId("create-space-cancel-btn"));
     } finally {
       globalThis.fetch = originalFetch;
       view.unmount();

@@ -293,6 +293,8 @@ function InnerShellContainer({
       <ShellContainerModals
         isFr={isFr} isAdminModalOpen={isAdminModalOpen} searchModalOpen={state.searchModalOpen}
         newSpaceModalOpen={state.newSpaceModalOpen} pathname={pathname} activeScopeId={state.activeScopeId}
+        isPlatformAdmin={derived.showConfigurationMenu}
+        primaryWorkflowKey={setup.workflows[0]?.workflowKey}
         orgUnits={orgUnits} workspaces={workspaces} catalogItems={catalogItems} ontologyConcepts={ontologyConcepts}
         labels={dictionary.topHeaderSearch} disabledMenuKeys={derived.disabledMenuKeys}
         onDismissAdminModal={() => state.setAdminModalDismissed(true)}

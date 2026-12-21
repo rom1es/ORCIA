@@ -1,13 +1,13 @@
 import {
   OrciaAlertBanner,
   OrciaButton,
-  OrciaDialog,
   OrciaInput,
   OrciaSelect,
+  RgaaModalDialog,
   type ProductLifecyclePhaseType,
   type WorkspaceVisibilityMode,
 } from "@orcia/ui";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type { ConfiguredOrgUnit } from "../../components/platformSetupStore";
 import { clearTransientSpaceState } from "../../components/sessionLastVisitedSpace";
 import { useI18n } from "../../i18n";
@@ -63,9 +63,13 @@ export function CreateWorkspaceModal({
   const [nameError, setNameError] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const isSubmittingRef = useRef<boolean>(false);
+  const isOpenRef = useRef<boolean>(open);
+  isOpenRef.current = open;
 
   useEffect(() => {
     if (!open) {
+      isSubmittingRef.current = false;
       setName("");
       setNameError(null);
       setSubmitError(null);
@@ -77,10 +81,13 @@ export function CreateWorkspaceModal({
     );
   }, [open, teamUnits]);
 
-  const handleSubmit = async (e: React.FormEvent): Promise<void> => {
-    e.preventDefault();
-    const trimmed = name.trim();
-    if (!trimmed) {
+  const trimmedName = name.trim();
+
+  const submitWorkspace = async (): Promise<void> => {
+    if (isSubmittingRef.current) {
+      return;
+    }
+    if (!trimmedName) {
       setNameError(copy.nameRequiredError);
       return;
     }
@@ -90,34 +97,63 @@ export function CreateWorkspaceModal({
     }
     setNameError(null);
     setSubmitError(null);
+    isSubmittingRef.current = true;
     setIsSubmitting(true);
     try {
       const created = await onCreateWorkspace({
-        name: trimmed,
-        slug: toWorkspaceSlug(trimmed),
+        name: trimmedName,
+        slug: toWorkspaceSlug(trimmedName),
         visibilityMode: "STANDARD",
         lifecyclePhase: "BUILD",
         ownerOrgUnitId,
       });
+      if (!isOpenRef.current) return;
       clearTransientSpaceState();
       onOpenChange(false);
       onNavigateToSpace(created.workspaceId);
     } catch (err: unknown) {
+      if (!isOpenRef.current) return;
       setSubmitError(
         formatRfc9457ErrorToBanner(err, locale, copy.errorContext).fullText,
       );
     } finally {
-      setIsSubmitting(false);
+      isSubmittingRef.current = false;
+      if (isOpenRef.current) {
+        setIsSubmitting(false);
+      }
     }
   };
 
+  const handleSubmit = (e: React.FormEvent): void => {
+    e.preventDefault();
+    void submitWorkspace();
+  };
+
   return (
-    <OrciaDialog
-      open={open}
-      onOpenChange={onOpenChange}
-      title={copy.title}
+    <RgaaModalDialog
       testId="create-workspace-modal"
-      closeLabel={copy.closeLabel}
+      testIdPrefix="create-space"
+      isOpen={open}
+      title={copy.title}
+      isDirty={trimmedName.length > 0}
+      isSubmitting={isSubmitting}
+      submitDisabled={isSubmitting || teamUnits.length === 0}
+      disabledReason={teamUnits.length === 0 ? copy.noBillingTeamHint : undefined}
+      labels={{
+        ...dictionary.rgaaModal,
+        cancelButtonLabel: copy.cancelCta,
+        cancelCta: copy.cancelCta,
+        submitButtonLabel: isSubmitting ? copy.submittingCta : copy.submitCta,
+        submitCta: isSubmitting ? copy.submittingCta : copy.submitCta,
+        closeButtonLabel: copy.closeLabel,
+      }}
+      onClose={() => onOpenChange(false)}
+      onDiscardChanges={() => {
+        setName("");
+        setNameError(null);
+        setSubmitError(null);
+      }}
+      onSubmit={() => void submitWorkspace()}
     >
       <form
         data-testid="create-space-modal-form"
@@ -126,8 +162,8 @@ export function CreateWorkspaceModal({
         data-1p-ignore="true"
         data-bwignore="true"
         data-form-type="other"
-        onSubmit={(e) => void handleSubmit(e)}
-        className="flex flex-col gap-4 p-4"
+        onSubmit={handleSubmit}
+        className="flex flex-col gap-4"
       >
         {submitError && (
           <OrciaAlertBanner tone="crimson" role="alert" testId="create-space-error-banner">
@@ -135,10 +171,11 @@ export function CreateWorkspaceModal({
           </OrciaAlertBanner>
         )}
 
-        <label className="flex flex-col gap-1 text-xs font-medium">
+        <label className="flex flex-col gap-1 text-xs font-medium" htmlFor="space-name-input">
           <span>{copy.nameLabel}</span>
           <OrciaInput
             id="space-name-input"
+            autoFocus
             testId="create-space-name-input"
             value={name}
             placeholder={copy.namePlaceholder}
@@ -159,7 +196,7 @@ export function CreateWorkspaceModal({
           )}
         </label>
 
-        <label className="flex flex-col gap-1 text-xs font-medium">
+        <label className="flex flex-col gap-1 text-xs font-medium" htmlFor="space-billing-team">
           <span>{copy.billingTeamLabel}</span>
           {teamUnits.length > 0 ? (
             <OrciaSelect
@@ -205,28 +242,7 @@ export function CreateWorkspaceModal({
         <p className="m-0 text-xs" style={{ color: "var(--color-text-secondary)" }}>
           {copy.zeroPacksHint}
         </p>
-
-        <div className="flex items-center justify-end gap-2">
-          <OrciaButton
-            variant="secondary"
-            size="sm"
-            testId="create-space-cancel-btn"
-            onClick={() => onOpenChange(false)}
-          >
-            {copy.cancelCta}
-          </OrciaButton>
-          <OrciaButton
-            type="submit"
-            variant="primary"
-            size="sm"
-            testId="create-space-submit-btn"
-            disabled={isSubmitting || teamUnits.length === 0}
-            disabledReason={teamUnits.length === 0 ? copy.noBillingTeamHint : undefined}
-          >
-            {isSubmitting ? copy.submittingCta : copy.submitCta}
-          </OrciaButton>
-        </div>
       </form>
-    </OrciaDialog>
+    </RgaaModalDialog>
   );
 }

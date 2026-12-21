@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 369,
+    "techLeadReportsCount": 370,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -585,6 +585,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-21",
+      "phaseOrStory": "S1-5",
+      "reportFile": "2026-12-21-story-s1-5-upgrade-createworkspacemodal-to-rgaamodaldialog-and-enrich-comma-tech-lead-report.md",
+      "domain": "UI Foundation & Shell",
+      "summary": "Migrate CreateWorkspaceModal to RgaaModalDialog with unsaved-changes guard while preserving auto-slug, 0-team alert, and RFC 9457 handling, and wrap ShellFederatedSearchModal in OrciaDialog s…"
+    },
     {
       "date": "2026-12-21",
       "phaseOrStory": "S1-4",

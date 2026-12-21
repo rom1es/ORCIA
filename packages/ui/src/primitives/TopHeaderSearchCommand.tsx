@@ -98,6 +98,7 @@ export function TopHeaderSearchCommand({
 
   const handleScopeSelect = (nextScope: TopSearchScopeMode): void => {
     setScope(nextScope);
+    setSelectedIndex(0);
     onScopeChange?.(nextScope);
     onQueryChange?.(query, nextScope);
   };
@@ -156,6 +157,11 @@ export function TopHeaderSearchCommand({
       }}
     >
       <DialogPrimitive.Portal>
+        <div
+          aria-hidden="true"
+          className="orcia-ds-dialog-overlay"
+          onClick={requestClose}
+        />
         <DialogPrimitive.Content
           asChild
           aria-describedby={undefined}
@@ -167,10 +173,29 @@ export function TopHeaderSearchCommand({
             aria-label={labels.modalTitle}
             data-testid="top-header-search-command"
             onKeyDown={handleKeyDown}
-            style={{ zIndex: "var(--z-dialog)" }}
-            className="fixed left-1/2 top-[12vh] -translate-x-1/2 w-[680px] max-w-[95vw] max-h-[480px] flex flex-col rounded-xl border border-surface-border bg-surface-elevated text-text-primary shadow-xl overflow-hidden"
+            style={{
+              zIndex: "var(--z-dialog)",
+              width: "680px",
+              maxWidth: "95vw",
+              maxHeight: "min(480px, 85vh)",
+              padding: 0,
+              gap: 0,
+            }}
+            className="orcia-ds-dialog-content w-[680px] max-w-[95vw] max-h-[480px] flex flex-col text-text-primary overflow-hidden"
           >
-            <DialogPrimitive.Title className="sr-only">{labels.modalTitle}</DialogPrimitive.Title>
+            <div className="orcia-ds-header px-3 py-2 border-b border-surface-border flex-shrink-0">
+              <DialogPrimitive.Title className="orcia-ds-dialog-title text-sm font-semibold">
+                {labels.modalTitle}
+              </DialogPrimitive.Title>
+              <button
+                type="button"
+                data-testid="cmdk-cancel-btn"
+                onClick={requestClose}
+                className="orcia-ds-btn orcia-ds-btn-secondary px-2 py-1 text-xs"
+              >
+                {resolvedRgaaLabels.cancelCta ?? resolvedRgaaLabels.cancelButtonLabel ?? ""}
+              </button>
+            </div>
       {/* Top Search Input + Scope Pills (SCREEN | WORKSPACE | ALL_WORKSPACES) */}
       <div className="p-3 border-b border-surface-border flex flex-col gap-2">
         <div className="flex items-center gap-2">
@@ -186,6 +211,7 @@ export function TopHeaderSearchCommand({
             onChange={(e) => {
               const nextQ = e.target.value;
               setQuery(nextQ);
+              setSelectedIndex(0);
               onQueryChange?.(nextQ, scope);
             }}
             placeholder={labels.inputPlaceholder}
@@ -196,17 +222,9 @@ export function TopHeaderSearchCommand({
             type="button"
             data-testid="cmdk-trigger-speed2-btn"
             onClick={() => onTriggerSpeed2Now?.(query, scope)}
-            className="px-2 py-1 rounded text-xs border border-surface-border bg-surface-secondary text-text-secondary"
+            className="orcia-ds-btn orcia-ds-btn-secondary px-2 py-1 text-xs shrink-0"
           >
             <OrciaIcon name="sparkles" /> {labels.deepSearchCtaLabel ?? ""}
-          </button>
-          <button
-            type="button"
-            data-testid="cmdk-cancel-btn"
-            onClick={requestClose}
-            className="px-2 py-1 rounded text-xs border border-surface-border bg-surface-secondary text-text-secondary"
-          >
-            {resolvedRgaaLabels.cancelCta ?? resolvedRgaaLabels.cancelButtonLabel ?? ""}
           </button>
         </div>
 

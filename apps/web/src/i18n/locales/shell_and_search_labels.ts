@@ -27,6 +27,24 @@ export interface FirstBootAdminModalLabels {
   readonly day0DisabledAdminMissingReason: string;
 }
 
+export interface ShellSearchQuickJumpLabels {
+  readonly cockpitSubtitle: string;
+  readonly organizationSubtitle: string;
+  readonly glossaryLabel: string;
+  readonly glossarySubtitle: string;
+  readonly finopsSubtitle: string;
+  readonly adminSubtitle: string;
+  readonly helpSubtitle: string;
+  readonly activitySubtitle: string;
+  readonly spaceAgentsLabel: string;
+  readonly spaceAgentsSubtitleTemplate: string;
+  readonly spaceProcessesLabel: string;
+  readonly spaceProcessesSubtitleTemplate: string;
+  readonly processStudioLabel: string;
+  readonly processStudioSubtitle: string;
+  readonly workspaceAssistantSubtitleTemplate: string;
+}
+
 export interface ShellAndSearchDictionarySection {
   readonly fourZoneShell: FourZoneDirectionCShellLabels;
   readonly sidebarFooter: {
@@ -37,6 +55,7 @@ export interface ShellAndSearchDictionarySection {
   readonly streamlinedCockpit: StreamlinedCockpitLabels;
   readonly progressiveAccostage: ProgressiveDay0AccostageLabels;
   readonly topHeaderSearch: TopHeaderSearchCommandLabels;
+  readonly shellSearchQuickJumps: ShellSearchQuickJumpLabels;
   readonly userAccountAndSettings: UserAccountDropdownAndSettingsLabels;
   readonly contextualHelpHybrid: ContextualHelpColumnAndCenterLabels;
 }
