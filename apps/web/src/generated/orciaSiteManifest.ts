@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-20",
+  "lastSyncedDate": "2026-12-21",
   "stats": {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 154,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 368,
+    "techLeadReportsCount": 369,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -585,6 +585,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-21",
+      "phaseOrStory": "S1-4",
+      "reportFile": "2026-12-21-story-s1-4-align-topbar-brand-mark-quick-theme-toggle-compact-search-trigge-tech-lead-report.md",
+      "domain": "UI Foundation & Shell",
+      "summary": "Update FourZoneTopHeaderSection with SVG brandLogo, text-sm breadcrumbs, deduplicated ⌘K trigger, backend-persisted theme toggle, and OrciaButton Help control while preserving FourZoneNoti…"
+    },
     {
       "date": "2026-12-20",
       "phaseOrStory": "S1-3",

@@ -4,8 +4,9 @@ import {
   type PlatformSectionKey,
   type SpaceSectionKey,
   type UiModuleKey,
+  type UiUserSettingsTabKey,
 } from "@orcia/ui";
-import React, { useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import { useI18n } from "../i18n";
 import { useAuthSessionStore } from "../stores/authSessionStore";
 import { writeAssistantPrefillPrompt } from "./agentsAndSkillsBridgeStore";
@@ -48,6 +49,7 @@ import {
   useShellAuthRedirects,
   useShellContainerState,
 } from "./useShellContainerState";
+import { useSidebarAccountSettings } from "./useSidebarAccountSettings";
 
 export {
   DEFAULT_SHELL_MODULES, EMPTY_DEFAULT_SCOPES, evaluateScopeModuleVisibility,
@@ -82,6 +84,27 @@ function InnerShellContainer({
     accostageCounts,
   } = setup;
   const auth = useAuthSessionStore();
+  const [userSettingsActiveTab, setUserSettingsActiveTab] = useState<UiUserSettingsTabKey>("GENERAL");
+  const accountSettings = useSidebarAccountSettings({
+    locale,
+    modalOpen: auth.userSettingsModalOpen,
+    activeTab: userSettingsActiveTab,
+    labels: dictionary.userAccountAndSettings,
+    onLocaleChange: setLocale,
+  });
+  const { theme: currentTheme, handleUpdatePreferences } = accountSettings;
+  const handleToggleTheme = useCallback(() => {
+    const resolvedTheme =
+      currentTheme === "dark" ||
+      (currentTheme === "system" &&
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-color-scheme: dark)").matches)
+        ? "dark"
+        : "light";
+    void handleUpdatePreferences({
+      theme: resolvedTheme === "light" ? "dark" : "light",
+    });
+  }, [currentTheme, handleUpdatePreferences]);
 
   const state = useShellContainerState(runs.length, pathname, {
     isAuthenticated: auth.isAuthenticated,
@@ -232,6 +255,8 @@ function InnerShellContainer({
         }}
         onSelectActivityMenu={(route) => selectModuleAndNavigate("finops", "finops", route)}
         onOpenSearchCommand={() => state.setSearchModalOpen(true)}
+        theme={accountSettings.theme}
+        onToggleTheme={auth.isAuthenticated ? handleToggleTheme : undefined}
         renderSidebarFooter={renderShellSidebarFooter({
           hasAuthenticatedIdentity: derived.hasAuthenticatedIdentity, hideSidebarShowcaseBtn, pathname,
           effectiveDisplayName: derived.effectiveDisplayName, effectiveEmail: derived.effectiveEmail,
@@ -287,6 +312,7 @@ function InnerShellContainer({
         <ShellUserSettingsModal
           userEmail={derived.effectiveEmail} userRole={auth.roles[0] ?? "CONTRIBUTOR"} locale={locale}
           labels={dictionary.userAccountAndSettings} onLocaleChange={setLocale}
+          settings={accountSettings} activeTab={userSettingsActiveTab} onSelectTab={setUserSettingsActiveTab}
           onNavigate={(href) => {
             if (href === "/assistant") {
               const targetWsId = state.activeScopeId || workspaces[0]?.workspaceId;

@@ -9,6 +9,8 @@ import type { TranslationDictionary } from "../i18n/types";
 import { useAuthSessionStore } from "../stores/authSessionStore";
 import { useSidebarAccountSettings } from "./useSidebarAccountSettings";
 
+export type SidebarAccountSettingsController = ReturnType<typeof useSidebarAccountSettings>;
+
 export interface ShellUserSettingsModalProps {
   readonly userEmail: string;
   readonly userRole: string;
@@ -16,43 +18,42 @@ export interface ShellUserSettingsModalProps {
   readonly labels?: TranslationDictionary["userAccountAndSettings"];
   readonly onLocaleChange: (locale: UiLocalePreference) => void;
   readonly onNavigate: (href: string) => void;
+  readonly settings?: SidebarAccountSettingsController;
+  readonly activeTab?: UiUserSettingsTabKey;
+  readonly onSelectTab?: (tab: UiUserSettingsTabKey) => void;
 }
 
-export function ShellUserSettingsModal({
+function ShellUserSettingsModalView({
   userEmail,
   userRole,
   locale,
   labels = frDictionary.userAccountAndSettings,
-  onLocaleChange,
   onNavigate,
-}: ShellUserSettingsModalProps): React.ReactElement {
+  settings,
+  activeTab,
+  onSelectTab,
+}: ShellUserSettingsModalProps & {
+  readonly settings: SidebarAccountSettingsController;
+  readonly activeTab: UiUserSettingsTabKey;
+  readonly onSelectTab: (tab: UiUserSettingsTabKey) => void;
+}): React.ReactElement {
   const modalOpen = useAuthSessionStore((s) => s.userSettingsModalOpen);
   const modalInitialTab = useAuthSessionStore((s) => s.userSettingsModalInitialTab);
   const setModalOpen = useAuthSessionStore((s) => s.setUserSettingsModalOpen);
   const mustChangePassword = useAuthSessionStore((s) => s.mustChangePassword);
 
-  const [activeTab, setActiveTab] = useState<UiUserSettingsTabKey>("GENERAL");
-
   useEffect(() => {
     if (modalInitialTab) {
-      setActiveTab(modalInitialTab);
+      onSelectTab(modalInitialTab);
     }
-  }, [modalInitialTab]);
-
-  const settings = useSidebarAccountSettings({
-    locale,
-    modalOpen,
-    activeTab,
-    labels,
-    onLocaleChange,
-  });
+  }, [modalInitialTab, onSelectTab]);
 
   return (
     <UserSettingsModalDialog
       open={modalOpen}
       onOpenChange={setModalOpen}
       activeTab={activeTab}
-      onSelectTab={setActiveTab}
+      onSelectTab={onSelectTab}
       userEmail={userEmail}
       userRole={userRole}
       theme={settings.theme}
@@ -86,4 +87,42 @@ export function ShellUserSettingsModal({
       onRevokeMcpToken={settings.handleRevokeMcpToken}
     />
   );
+}
+
+function ShellUserSettingsModalStandalone(
+  props: ShellUserSettingsModalProps,
+): React.ReactElement {
+  const { locale, labels = frDictionary.userAccountAndSettings, onLocaleChange } = props;
+  const modalOpen = useAuthSessionStore((s) => s.userSettingsModalOpen);
+  const [activeTab, setActiveTab] = useState<UiUserSettingsTabKey>("GENERAL");
+  const settings = useSidebarAccountSettings({
+    locale,
+    modalOpen,
+    activeTab,
+    labels,
+    onLocaleChange,
+  });
+
+  return (
+    <ShellUserSettingsModalView
+      {...props}
+      settings={settings}
+      activeTab={activeTab}
+      onSelectTab={setActiveTab}
+    />
+  );
+}
+
+export function ShellUserSettingsModal(props: ShellUserSettingsModalProps): React.ReactElement {
+  if (props.settings && props.activeTab && props.onSelectTab) {
+    return (
+      <ShellUserSettingsModalView
+        {...props}
+        settings={props.settings}
+        activeTab={props.activeTab}
+        onSelectTab={props.onSelectTab}
+      />
+    );
+  }
+  return <ShellUserSettingsModalStandalone {...props} />;
 }

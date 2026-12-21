@@ -7,7 +7,7 @@ export const SHELL_AND_SEARCH_FR_LABELS: ShellAndSearchDictionarySection = {
     brandName: "ORCIA",
     breadcrumbAriaLabel: "Fil d'Ariane",
     workspacePrefix: "Espace",
-    searchTriggerPlaceholder: "Rechercher… (⌘K)",
+    searchTriggerPlaceholder: "Rechercher…",
     contextualHelpButtonLabel: "Aide",
     notificationsButtonLabel: "Notifications",
     notificationsDrawerTitle: "Centre de Notifications",
@@ -58,6 +58,9 @@ export const SHELL_AND_SEARCH_FR_LABELS: ShellAndSearchDictionarySection = {
     mobileDesktopRecommendedText:
       "Affichage optimisé pour ordinateur : tous les réglages restent accessibles ci-dessous.",
     toastDismissLabel: "Fermer la notification",
+    themeSwitchToDarkLabel: "Activer le thème sombre",
+    themeSwitchToLightLabel: "Activer le thème clair",
+    backToCockpitTitle: "Retour au Cockpit Plateforme",
     contextual: CONTEXTUAL_SHELL_FR_LABELS,
   },
   sidebarFooter: {

@@ -96,6 +96,8 @@ export function FourZoneDirectionCShell(props: FourZoneDirectionCShellProps): Re
     onSelectSpaceSection,
     onOpenNewSpaceModal,
     integratedLayout = false,
+    theme,
+    onToggleTheme,
     children,
   } = props;
 
@@ -230,6 +232,8 @@ export function FourZoneDirectionCShell(props: FourZoneDirectionCShellProps): Re
         onOpenWorkspaceSwitcher={onOpenWorkspaceSwitcher}
         onSelectWorkspace={onSelectWorkspace}
         onOpenSearchCommand={onOpenSearchCommand}
+        theme={theme}
+        onToggleTheme={onToggleTheme}
         helpColumnOpen={helpColumnOpen}
         helpColumnToggleDisabled={helpColumnToggleDisabled}
         onToggleHelpColumn={() => {

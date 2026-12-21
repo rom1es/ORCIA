@@ -202,6 +202,9 @@ export interface FourZoneDirectionCShellLabels {
   readonly contextual?: ContextualShellLabels;
   readonly presenceClaimLabels?: PresenceClaimPillLabels;
   readonly toastDismissLabel?: string;
+  readonly themeSwitchToDarkLabel?: string;
+  readonly themeSwitchToLightLabel?: string;
+  readonly backToCockpitTitle?: string;
 }
 
 export interface WorkspaceSwitcherOption {
@@ -274,5 +277,7 @@ export interface FourZoneDirectionCShellProps {
   readonly onOpenNewSpaceModal?: () => void;
   /** Opt-in edge-to-edge `<main>` layout dropping default `p-6` so child owns inner scrolling. */
   readonly integratedLayout?: boolean;
+  readonly theme?: "light" | "dark" | "system";
+  readonly onToggleTheme?: () => void;
   readonly children: React.ReactNode;
 }
