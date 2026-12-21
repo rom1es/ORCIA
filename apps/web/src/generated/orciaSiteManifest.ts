@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 370,
+    "techLeadReportsCount": 371,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -585,6 +585,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-21",
+      "phaseOrStory": "S1-6",
+      "reportFile": "2026-12-21-story-s1-6-establish-perennial-orcia-to-orcia-ds-sync-and-drift-guardrails-tech-lead-report.md",
+      "domain": "UI Foundation & Shell",
+      "summary": "Create deterministic SHA-256 drift checking via .sync-manifest.json (--write-manifest, --strict-proposals, --json), export English AI_STUDIO_RULES.md during --ds-only (outside --dry-run…"
+    },
     {
       "date": "2026-12-21",
       "phaseOrStory": "S1-5",

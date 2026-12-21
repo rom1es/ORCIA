@@ -11,6 +11,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
+  AI_STUDIO_RULES_REL_PATH,
+  SYNC_MANIFEST_REL_PATH,
+  buildAiStudioRulesMd,
+  buildSyncManifest,
+  resolveOrciaCommit,
+} from "./aistudio_starter_lib/aiStudioRules.mjs";
+import {
   applyDecouplingTransform,
   flattenCssEntry,
   pruneStaleFiles,
@@ -30,7 +37,7 @@ import {
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const REPO_ROOT = path.resolve(__dirname, "..");
+export const REPO_ROOT = path.resolve(__dirname, "..");
 const UI_PKG_ROOT = path.join(REPO_ROOT, "packages", "ui");
 const UI_SRC_DIR = path.join(UI_PKG_ROOT, "src");
 const UI_STYLES_DIR = path.join(UI_SRC_DIR, "styles");
@@ -193,10 +200,7 @@ function extractThemeBootstrapScript() {
   return themeScript;
 }
 
-function main() {
-  const { outDir, dryRun, dsOnly } = parseArgs(process.argv.slice(2));
-  const modeLabel = dsOnly ? "ds-only (DESIGN.md + src/design-system/)" : "full-starter";
-
+export function collectDsExportEntries() {
   const { files: dsFiles, discoveredExternals } = collectDesignSystemClosure();
   const { css: flattenedCss, inlinedFiles } = flattenCssEntry(
     UI_STYLES_ENTRY,
@@ -206,10 +210,27 @@ function main() {
   );
 
   const outputEntries = new Map([
+    [AI_STUDIO_RULES_REL_PATH, buildAiStudioRulesMd()],
     ["DESIGN.md", buildAiStudioDesignMd()],
     ["src/design-system/index.ts", buildDesignSystemBarrel()],
     ["src/design-system/styles/orcia-tokens.css", flattenedCss],
   ]);
+
+  for (const [relPath, content] of [...dsFiles.entries()].sort(([a], [b]) => a.localeCompare(b))) {
+    outputEntries.set(`src/design-system/${relPath}`, content);
+  }
+
+  return { outputEntries, dsFiles, inlinedFiles, discoveredExternals };
+}
+
+function main() {
+  const { outDir, dryRun, dsOnly } = parseArgs(process.argv.slice(2));
+  const modeLabel = dsOnly ? "ds-only (DESIGN.md + AI_STUDIO_RULES.md + src/design-system/)" : "full-starter";
+
+  const { outputEntries: dsEntries, dsFiles, inlinedFiles, discoveredExternals } = collectDsExportEntries();
+  const outputEntries = new Map(dsEntries);
+  const manifestJson = buildSyncManifest(dsEntries, resolveOrciaCommit(REPO_ROOT));
+  outputEntries.set(SYNC_MANIFEST_REL_PATH, manifestJson);
 
   if (!dsOnly) {
     const uiPkg = JSON.parse(fs.readFileSync(path.join(UI_PKG_ROOT, "package.json"), "utf8"));
@@ -223,10 +244,6 @@ function main() {
     outputEntries.set("src/main.tsx", buildMainTsx());
     outputEntries.set("tsconfig.json", buildTsConfigJson());
     outputEntries.set("vite.config.ts", buildViteConfigTs());
-  }
-
-  for (const [relPath, content] of [...dsFiles.entries()].sort(([a], [b]) => a.localeCompare(b))) {
-    outputEntries.set(`src/design-system/${relPath}`, content);
   }
 
   const sortedPaths = [...outputEntries.keys()].sort((a, b) => a.localeCompare(b));
@@ -268,8 +285,13 @@ function main() {
   console.log(`[export_aistudio_starter] External runtime deps: ${discoveredExternals.join(", ")}`);
 }
 
-try {
-  main();
-} catch (err) {
-  fail(err instanceof Error ? err.message : String(err));
+const isDirectRun =
+  typeof process.argv[1] === "string" && path.resolve(process.argv[1]) === __filename;
+
+if (isDirectRun) {
+  try {
+    main();
+  } catch (err) {
+    fail(err instanceof Error ? err.message : String(err));
+  }
 }
