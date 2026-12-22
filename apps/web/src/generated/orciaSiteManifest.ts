@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 373,
+    "techLeadReportsCount": 374,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -591,6 +591,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-22-story-wire-ts-typecheck-and-ui-audits-in-post-worker-gate-wire-ts-typecheck-and-fast-ui-audits-in-post-worker-gate-tech-lead-report.md",
       "domain": "tooling",
       "summary": "Fix 1 (P0): Reuse resolve_ts_packages in scripts/agent_check_lib/gate_runner.py to run pnpm --filter <pkg> typecheck (plus transitive @orcia/web consumer expansion) and shell-free *-audit.te…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "story-enforce-plan-conv-id-and-orchestrator-cost-attribution",
+      "reportFile": "2026-12-22-story-enforce-plan-conv-id-and-orchestrator-cost-attribution-enforce-plan-conv-id-in-close-story-and-attribute-cost-tech-lead-report.md",
+      "domain": "Tooling & Governance (feature)",
+      "summary": "Fix 3 (P2): Extract shared plan_conv_id and exec_conv_ids validation helpers into scripts/agent_check_lib/token_kpi.py (with merging helpers in close_story_helpers.py), enforce non-placeholde…"
     },
     {
       "date": "2026-12-22",
