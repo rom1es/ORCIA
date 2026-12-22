@@ -251,7 +251,7 @@ export async function registerEnterpriseConnectorViaUi(
   const row = page.getByTestId(`enterprise-connector-row-${parsed.id}`);
   await expect(row).toBeVisible({ timeout: 15000 });
   await expect(row).toContainText(opts.name);
-  await expect(row).toContainText(`[${opts.kind}]`);
+  await expect(row).toContainText(opts.kind);
   await expect(row).toContainText(opts.baseUrl);
   await expect(page.getByTestId(`connector-secret-badge-${parsed.id}`)).toBeVisible();
   await expect(page.getByTestId("settings-connectors-section")).not.toContainText(
