@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 372,
+    "techLeadReportsCount": 373,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -585,6 +585,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S2.2",
+      "reportFile": "2026-12-22-story-s2-2-align-space-agents-with-3-column-cards-list-views-pack-filter-an-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Align AgentsAndSkillsManagerView to OrciaIntegratedPageHeader (retaining Agents/Compétences/Connexions tabs and Gérer les packs), add pack filters, search, and 3-column Cartes/Liste t…"
+    },
     {
       "date": "2026-12-22",
       "phaseOrStory": "S2.1",

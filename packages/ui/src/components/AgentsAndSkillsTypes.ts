@@ -207,6 +207,8 @@ export interface AgentsAndSkillsManagerViewProps {
   ) => void;
   readonly onUseSkillInAssistant?: (skill: UiManagedSkillItem) => void;
   readonly onLoadPackTemplates?: () => void;
+  readonly onManagePacks?: () => void;
+  readonly availablePacks?: readonly { readonly key: string; readonly label: string }[];
   readonly onOpenMcpTestBench?: () => void;
   readonly pinnedAssistantMcpExposed?: boolean;
   readonly onTogglePinnedAssistantMcp?: (nextExposed: boolean) => void;

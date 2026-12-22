@@ -181,7 +181,7 @@ describe("Story 29.5 — Header & Layout Convergence Across Assistant, Processes
     expect(manager.className).not.toContain("p-4");
 
     const header = screen.getByTestId("agents-page-header");
-    expect(header.className).toContain("orcia-ds-page-header");
+    expect(header.className).toContain("orcia-ds-integrated-page-header");
     expect(screen.getByTestId("agents-page-header-title").textContent).toBe("Mes Agents & Compétences");
     expect(screen.getByTestId("agents-tab-strip").className).toContain("orcia-ds-tab-strip");
     expect(screen.getByTestId("agents-subview-tab-agents").textContent).not.toMatch(/🤖/);

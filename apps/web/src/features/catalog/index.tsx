@@ -155,8 +155,27 @@ export function CatalogFeaturePanel({ catalogMode = "agents" }: CatalogFeaturePa
     />
   );
 
+  const availablePacks = useMemo(
+    () =>
+      spacePacks.activePacks
+        .filter((p) => p.isActive)
+        .map((p) => ({ key: p.slug, label: p.name })),
+    [spacePacks.activePacks],
+  );
+
+  const handleManagePacks =
+    spacePacks.canManagePacks && activeWorkspaceId
+      ? () => navigateToRoute(`/spaces/${encodeURIComponent(activeWorkspaceId)}/packs`)
+      : undefined;
+
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+    <div
+      className={
+        catalogMode === "agents"
+          ? "flex h-full min-h-0 flex-1 flex-col"
+          : "flex flex-col gap-4"
+      }
+    >
       {catalogMode === "catalog" ? feedbackBanner : null}
 
       {catalogMode === "catalog" ? (
@@ -172,7 +191,9 @@ export function CatalogFeaturePanel({ catalogMode = "agents" }: CatalogFeaturePa
           agents={scopedAgents}
           skills={scopedSkills}
           labels={dictionary.agentsAndSkillsManager}
-          alertSlot={feedbackBanner}
+          alertSlot={catalogProblemError || catalogActionFeedback ? feedbackBanner : undefined}
+          availablePacks={availablePacks}
+          onManagePacks={handleManagePacks}
           agentModalError={agentModalError}
           onClearAgentModalError={() => setAgentModalError(null)}
           onCreateAgent={managed.handleCreateAgent}

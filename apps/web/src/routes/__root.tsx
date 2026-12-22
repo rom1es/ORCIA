@@ -10,7 +10,7 @@ import { ShellContainer } from "../components/ShellContainer";
 import { I18nProvider } from "../i18n";
 import { type OrciaRouterContext, validateOrciaRouteSearch } from "./searchSchema";
 
-const INTEGRATED_LAYOUT_ROUTE_RE = /^\/spaces\/[^/]+\/packs\/?$/;
+const INTEGRATED_LAYOUT_ROUTE_RE = /^\/spaces\/[^/]+\/(?:packs|agents)\/?$/;
 
 function RootLayoutComponent() {
   const location = useLocation();
