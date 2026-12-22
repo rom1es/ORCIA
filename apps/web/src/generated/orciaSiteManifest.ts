@@ -9,12 +9,12 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
   "lastSyncedDate": "2026-12-22",
   "stats": {
     "activeRoutesCount": 25,
-    "uiPrimitivesCount": 160,
+    "uiPrimitivesCount": 161,
     "installedPacksCount": 2,
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 388,
+    "techLeadReportsCount": 389,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -108,6 +108,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "FinopsKpiStrip",
     "FinopsProcessAndTiersTab",
     "FinopsRemoteMcpServicesTab",
+    "FinopsTeamsAndSpacesTab",
     "FormattedMarkdownContent",
     "FourZoneAutonomousNotificationsGroup",
     "FourZoneDirectionCShell",
@@ -597,6 +598,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-22-story-wire-ts-typecheck-and-ui-audits-in-post-worker-gate-wire-ts-typecheck-and-fast-ui-audits-in-post-worker-gate-tech-lead-report.md",
       "domain": "tooling",
       "summary": "Fix 1 (P0): Reuse resolve_ts_packages in scripts/agent_check_lib/gate_runner.py to run pnpm --filter <pkg> typecheck (plus transitive @orcia/web consumer expansion) and shell-free *-audit.te…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S4.4",
+      "reportFile": "2026-12-22-story-s4-4-align-platform-finops-teams-spaces-burn-bars-and-modernize-activ-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Align Platform FinOps Teams-Spaces Burn Bars and Modernize Activity Audit Ledger UI"
     },
     {
       "date": "2026-12-22",

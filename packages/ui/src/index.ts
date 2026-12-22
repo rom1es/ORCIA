@@ -798,7 +798,10 @@ export {
 } from "./primitives/finops/FinopsGovernanceDashboardView";
 export type {
   FinopsDashboardLabels,
+  FinopsSpaceRowData,
   FinopsTabKey,
+  FinopsTeamRowData,
+  FinopsTeamsSpacesLabels,
   RemoteServiceRowData,
   RemoteServicesModalLabels,
   RemoteServicesTabLabels,
@@ -806,6 +809,10 @@ export type {
   UiValuationMode,
   UpdateConnectorQuotaInput,
 } from "./primitives/finops/FinopsDashboardTypes";
+export {
+  FinopsTeamsAndSpacesTab,
+  type FinopsTeamsAndSpacesTabProps,
+} from "./primitives/finops/FinopsTeamsAndSpacesTab";
 export {
   FinopsConnectorQuotaModal,
   type FinopsConnectorQuotaModalProps,

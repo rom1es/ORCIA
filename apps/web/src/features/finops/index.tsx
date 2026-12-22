@@ -60,6 +60,8 @@ export function FinopsFeaturePanel() {
         pausedRunsCount={overview?.paused_runs_count}
         processes={ctrl.mappedProcesses}
         tiers={ctrl.mappedTiers}
+        teams={ctrl.mappedTeams}
+        spaces={ctrl.mappedSpaces}
         remoteServices={ctrl.mappedRemoteServices}
         labels={dictionary.finops}
         cognitiveData={ctrl.mappedCognitiveProps}
