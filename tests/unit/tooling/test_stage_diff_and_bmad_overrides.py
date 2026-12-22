@@ -4,6 +4,8 @@ from __future__ import annotations
 
 import fnmatch
 import importlib.util
+import json
+import sqlite3
 import subprocess
 import tomllib
 from functools import lru_cache
@@ -18,6 +20,12 @@ from scripts.agent_check_lib.stage_diff import (
     build_exclude_pathspecs,
     stage_filtered_diff,
 )
+from scripts.agent_check_lib.token_discovery import (
+    resolve_target_transcripts,
+    resolve_target_transcripts_with_workflow,
+)
+
+from scripts import agent_token_report
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 CONFIG_UTILS_PATH = REPO_ROOT / "_bmad" / "scripts" / "config_utils.py"
@@ -673,3 +681,193 @@ def test_epic_run_workflow_template_and_bmad_agent_dev_hardening() -> None:
     ):
         for tok in required_tokens:
             assert tok in text, f"Missing '{tok}' in {name}"
+
+
+def test_orcia_run_epic_skill_and_story_scoped_telemetry_contract() -> None:
+    template_md = (
+        REPO_ROOT / "docs" / "agent-playbooks" / "epic-run-workflow-template.md"
+    ).read_text(encoding="utf-8")
+    skill_path = REPO_ROOT / ".agents" / "skills" / "orcia-run-epic" / "SKILL.md"
+    assert skill_path.is_file()
+    skill_md = skill_path.read_text(encoding="utf-8")
+    agent_dev_toml = (REPO_ROOT / "_bmad" / "custom" / "bmad-agent-dev.toml").read_text(
+        encoding="utf-8"
+    )
+    assert len(skill_md.splitlines()) <= 60
+    assert "name: orcia-run-epic" in skill_md
+    assert "STORY_SCHEMA =" not in skill_md
+    for tok in (
+        "docs/agent-playbooks/epic-run-workflow-template.md",
+        "R-CORE-12",
+        "run_quick_hotfix",
+        "100k",
+        "after:",
+        "plan_conv_id",
+        "baseline_revision",
+        "--conv",
+        "agent_finops_audit.py",
+        "--git-range",
+    ):
+        assert tok in skill_md, f"Missing '{tok}' in orcia-run-epic SKILL.md"
+
+    shared_tokens = (
+        "plan_conv_id",
+        "exec_conv_ids",
+        "close-story",
+        "orchestrator",
+        "agent_finops_audit.py --conv",
+        "60k",
+        "idle_ttl_expiry",
+        "bookkeeping",
+    )
+    for name, text in (
+        ("epic-run-workflow-template.md", template_md),
+        ("orcia-run-epic/SKILL.md", skill_md),
+        ("bmad-agent-dev.toml", agent_dev_toml),
+    ):
+        assert "/home/" not in text, f"Unexpected /home/ path in {name}"
+        for tok in shared_tokens:
+            assert tok in text, f"Missing '{tok}' in {name}"
+
+
+def _write_transcript_rows(brain: Path, conv_id: str, rows: list[dict[str, Any]]) -> Path:
+    tpath = brain / conv_id / ".system_generated" / "logs" / "transcript.jsonl"
+    tpath.parent.mkdir(parents=True, exist_ok=True)
+    tpath.write_text("\n".join(json.dumps(r) for r in rows) + "\n", encoding="utf-8")
+    return tpath
+
+
+def _planner_row(ts: str) -> dict[str, Any]:
+    return {
+        "type": "PLANNER_RESPONSE",
+        "created_at": ts,
+        "model": "gemini-helium-high",
+        "input_tokens": 100,
+        "cache_read_tokens": 50,
+        "output_tokens": 20,
+    }
+
+
+def test_close_story_token_report_does_not_sweep_sibling_run_workflow_workers(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    brain = tmp_path / "brain"
+    orch_id = "11111111-1111-1111-1111-111111111111"
+    s1_worker = "22222222-2222-2222-2222-222222222222"
+    s1_research = "33333333-3333-3333-3333-333333333333"
+    s1_closure = "44444444-4444-4444-4444-444444444444"
+    s2_worker = "55555555-5555-5555-5555-555555555555"
+    s2_research = "66666666-6666-6666-6666-666666666666"
+
+    _write_transcript_rows(
+        brain,
+        orch_id,
+        [
+            {
+                **_planner_row("2026-12-22T10:00:00Z"),
+                "tool_calls": [{"name": "run_workflow", "args": {}}],
+            },
+            {
+                "type": "SYSTEM_MESSAGE",
+                "created_at": "2026-12-22T10:30:00Z",
+                "content": "workflow finished",
+            },
+        ],
+    )
+    _write_transcript_rows(brain, s1_worker, [_planner_row("2026-12-22T10:05:00Z")])
+    _write_transcript_rows(
+        brain,
+        s1_research,
+        [
+            {
+                "type": "SYSTEM_MESSAGE",
+                "step_index": 0,
+                "created_at": "2026-12-22T10:06:00Z",
+                "content": f"From sender={s1_worker} inspect diff",
+            },
+            _planner_row("2026-12-22T10:06:05Z"),
+        ],
+    )
+    _write_transcript_rows(brain, s1_closure, [_planner_row("2026-12-22T10:12:00Z")])
+    _write_transcript_rows(brain, s2_worker, [_planner_row("2026-12-22T10:15:00Z")])
+    _write_transcript_rows(
+        brain,
+        s2_research,
+        [
+            {
+                "type": "SYSTEM_MESSAGE",
+                "step_index": 0,
+                "created_at": "2026-12-22T10:16:00Z",
+                "content": f"From sender={s2_worker} inspect diff",
+            },
+            _planner_row("2026-12-22T10:16:05Z"),
+        ],
+    )
+
+    db = tmp_path / "conversation_summaries.db"
+    conn = sqlite3.connect(db)
+    try:
+        conn.execute(
+            "CREATE TABLE conversation_summaries ("
+            "conversation_id TEXT, project_id TEXT, agent_name TEXT, "
+            "last_user_input_time TEXT, last_modified_time TEXT)"
+        )
+        conn.executemany(
+            "INSERT INTO conversation_summaries VALUES (?, ?, ?, ?, ?)",
+            [
+                (orch_id, "proj-epic", "self", "2026-12-22T10:00:00Z", "2026-12-22T10:30:00Z"),
+                (s1_worker, "proj-epic", "self", "2026-12-22T10:05:00Z", "2026-12-22T10:10:00Z"),
+                (s1_closure, "proj-epic", "self", "2026-12-22T10:12:00Z", "2026-12-22T10:14:00Z"),
+                (s2_worker, "proj-epic", "self", "2026-12-22T10:15:00Z", "2026-12-22T10:20:00Z"),
+            ],
+        )
+        conn.commit()
+    finally:
+        conn.close()
+
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
+    monkeypatch.delenv("ORCIA_TRANSCRIPTS_DIR", raising=False)
+
+    expected_story_ids = {s1_worker, s1_closure, s1_research}
+    convs, files = resolve_target_transcripts(
+        brain,
+        raw_convs=[s1_worker, s1_closure],
+        plan_path=None,
+        env_conv_id=None,
+        summaries_db=db,
+        include_subagents=True,
+    )
+    assert set(convs) == {s1_worker, s1_closure}
+    matched_ids = {p.parents[2].name for p in files}
+    assert matched_ids == expected_story_ids
+
+    out_json = tmp_path / "story_token_report.json"
+    rc = agent_token_report.main(
+        [
+            "--transcripts-dir",
+            str(brain),
+            "--summaries-db",
+            str(db),
+            "--conv",
+            s1_worker,
+            "--conv",
+            s1_closure,
+            "--format",
+            "json",
+            "--output",
+            str(out_json),
+        ]
+    )
+    assert rc == 0
+    payload = json.loads(out_json.read_text(encoding="utf-8"))
+    assert payload["conversations_matched"] == 3
+    assert set(payload["matched_conv_ids"]) == expected_story_ids
+
+    _, _, wf_children = resolve_target_transcripts_with_workflow(
+        brain,
+        raw_convs=[orch_id],
+        plan_path=None,
+        env_conv_id=None,
+        summaries_db=db,
+    )
+    assert set(wf_children) == {s1_worker, s1_closure, s2_worker}

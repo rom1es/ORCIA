@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 from pathlib import Path
 
 import pytest
@@ -224,3 +225,45 @@ def test_budget_scoped_tooling_unit_test_cap_and_validation(
         "</testsuite>"
     )
     assert run_stage_budget(env_info) == 1
+
+
+def test_run_stage_budget_strips_max_unit_test_env_from_subprocess_env(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _init_budget_repo(tmp_path)
+    monkeypatch.setenv(BUDGET_MAX_UNIT_TEST_ENV, "2.5")
+    monkeypatch.setenv("ORCIA_BUDGET_TEST_KEEP", "1")
+    captured_envs: list[dict[str, str]] = []
+
+    def _fake_run_cmd(
+        cmd: list[str], cwd: Path, env: dict[str, str], *, timeout_s: float = 300.0
+    ) -> CommandResult:
+        _ = cwd, timeout_s
+        captured_envs.append(dict(env))
+        for arg in cmd:
+            if arg.startswith("--junitxml="):
+                Path(arg.split("=", 1)[1]).write_text(
+                    '<testsuite><testcase classname="tests.unit.a" '
+                    'name="test_slow" time="1.80"/></testsuite>',
+                    encoding="utf-8",
+                )
+        return CommandResult(returncode=0, stdout="", stderr="")
+
+    monkeypatch.setattr(budgets, "run_cmd", _fake_run_cmd)
+    env_info = ToolchainEnv(
+        repo_root=tmp_path,
+        venv_dir=tmp_path / ".venv",
+        python_bin=tmp_path / ".venv" / "bin" / "python",
+        ruff_bin=tmp_path / ".venv" / "bin" / "ruff",
+        mypy_bin=tmp_path / ".venv" / "bin" / "mypy",
+        lint_imports_bin=tmp_path / ".venv" / "bin" / "lint-imports",
+        pnpm_bin="pnpm",
+        node_bin="node",
+        pythonpath=str(tmp_path),
+    )
+    rc = run_stage_budget(env_info)
+    assert rc == 0
+    assert len(captured_envs) == 2
+    assert all(BUDGET_MAX_UNIT_TEST_ENV not in env for env in captured_envs)
+    assert all(env.get("ORCIA_BUDGET_TEST_KEEP") == "1" for env in captured_envs)
+    assert os.environ.get(BUDGET_MAX_UNIT_TEST_ENV) == "2.5"
