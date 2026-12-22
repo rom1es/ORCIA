@@ -15,6 +15,7 @@ companions: []
 after: []
 refined: true
 risk: medium
+status: done
 ---
 
 # @orcia/ui Foundation and Shell/Chrome Alignment
