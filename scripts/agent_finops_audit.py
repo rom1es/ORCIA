@@ -62,10 +62,12 @@ _ANOMALY_KIND_ORDER: dict[str, int] = {
 def _extract_git_churn(git_commit: str | None, git_range: str | None) -> dict[str, int] | None:
     if not git_commit and not git_range:
         return None
+    is_range = bool(git_commit and ".." in git_commit) or (not git_commit and bool(git_range))
+    target = str(git_commit or git_range)
     cmd = (
-        ["git", "show", "--shortstat", "--format=", git_commit]
-        if git_commit
-        else ["git", "diff", "--shortstat", str(git_range)]
+        ["git", "diff", "--numstat", target]
+        if is_range
+        else ["git", "show", "--shortstat", "--format=", target]
     )
     try:
         out = subprocess.check_output(cmd, text=True, stderr=subprocess.DEVNULL).strip()
@@ -73,6 +75,13 @@ def _extract_git_churn(git_commit: str | None, git_range: str | None) -> dict[st
         return None
     if not out:
         return {"files": 0, "insertions": 0, "deletions": 0, "total_churn": 0}
+    if is_range:
+        rows = [ln.split("\t") for ln in out.splitlines() if ln.count("\t") >= 2]
+        if not rows:
+            return None
+        ins = sum(int(r[0]) for r in rows if r[0].isdigit())
+        dele = sum(int(r[1]) for r in rows if r[1].isdigit())
+        return {"files": len(rows), "insertions": ins, "deletions": dele, "total_churn": ins + dele}
     m = _SHORTSTAT_RE.search(out)
     if not m:
         return None

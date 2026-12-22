@@ -1,0 +1,19 @@
+# ORCIA bmad-agent-dev customization (unattended & Epic run_workflow hardening; see docs/agent-playbooks/epic-run-workflow-template.md)
+
+[workflow]
+unattended_before = """
+Follow `docs/agent-playbooks/epic-run-workflow-template.md` for all multi-story UI epics and unattended loops:
+- **R-CORE-12 Hygiene:** Zero `&&` chains in `run_command`; use `.venv/bin/python scripts/agent_search.py` instead of raw `grep`/`rg`; run `.venv/bin/python scripts/agent_check.py gate --profile post-worker --auto-format --story-id <story_id>` / `.venv/bin/python scripts/agent_check.py static` before `close-story`.
+- **Capped `quick` Review (`<= 15–20` turns):** Stage diff via `scripts/agent_check.py stage-diff --base <baseline_sha>` and anchor `quick` flash review strictly on `.agent_check/tmp/diff-*.diff` (inspection-only).
+- **Pre-Closure Handoff (`100k–120k` tokens / `40–45` turns):** When a story worker exceeds `100k–120k` tokens or `40–45` turns, hand off `close-story` and Step 9 (`9a`–`9d` separate git commands, never chained with `&&`, never `git push`) to a fresh closure worker passing only `{plan_file}` and `.agent_check/gate_verdict.json`.
+- **Fail-Fast Hotfix Delegation (`Q-08` / `Q-08b`):** Never edit source or test files inside a paused orchestrator thread; delegate any fail-fast hotfix to a fresh `quick` worker (`model="flash"`, `workspace="inherit"`).
+"""
+
+unattended_worker = """
+A worker is a separate clean agent session (`workspace="inherit"`) that can launch subagents of its own. Start one worker at a time and follow `docs/agent-playbooks/epic-run-workflow-template.md`:
+- Enforce `R-CORE-12`: zero `&&` chains, use `.venv/bin/python scripts/agent_search.py` instead of raw `grep`/`rg`, and run `.venv/bin/python scripts/agent_check.py gate --profile post-worker --auto-format --story-id <story_id>` / `.venv/bin/python scripts/agent_check.py static` before `close-story`.
+- Cap `quick` review subagents (`TypeName="research"`, `Model="flash"`) at `<= 15–20` turns anchored strictly on `.agent_check/tmp/diff-*.diff`.
+- When context exceeds `100k–120k` tokens or `40–45` turns, stop cleanly after `post-worker` / `static` and `quick` review pass and hand off `close-story` plus Step 9 (`9a`–`9d` as four separate `run_command` calls, never `&&`, never `git push`) to a fresh closure worker receiving only `{plan_file}` and `.agent_check/gate_verdict.json`.
+- Delegate any fail-fast hotfix to a fresh `quick` worker (`model="flash"`, `workspace="inherit"`) instead of editing inside the paused orchestrator thread (`Q-08` / `Q-08b`).
+Where the host offers no separate session, invoke `bmad-build-auto` one ticket per invocation.
+"""
