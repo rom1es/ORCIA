@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+import contextlib
 import os
 import sys
 from datetime import UTC, datetime
@@ -97,15 +98,44 @@ def build_tlr_from_args(args: argparse.Namespace) -> tuple[Path, str]:
     if errors:
         raise TlrValidationError("\n".join(errors))
 
-    lineage = collect_git_lineage(
-        repo_root, base_rev, allow_partial=args.allow_partial, head_rev=args.head_rev
-    )
     story_key = (
         sanitize_story_slug(args.story)
         or sanitize_story_slug(resolved_story)
         or sanitize_story_slug(args.ref)
         or sanitize_story_slug(str(plan_doc.frontmatter.get("ticket") or ""))
         or plan_path.stem.removesuffix("-plan")
+    )
+    title = str(
+        ticket_entry.get("title")
+        or plan_doc.frontmatter.get("title")
+        or plan_path.stem.removesuffix("-plan")
+    )
+    if args.out is not None:
+        out_path = _resolve_path(repo_root, args.out)
+    else:
+        fname = derive_tlr_filename(
+            date=args.date,
+            story_ref=story_key,
+            title=title,
+            plan_stem=plan_path.stem,
+        )
+        out_path = repo_root / DEFAULT_REPORTS_DIR / fname
+
+    exclude_paths: list[str] = []
+    with contextlib.suppress(ValueError):
+        exclude_paths.append(out_path.resolve().relative_to(repo_root).as_posix())
+    if args.sync_index or out_path.parent.resolve() == (repo_root / DEFAULT_REPORTS_DIR).resolve():
+        with contextlib.suppress(ValueError):
+            exclude_paths.append(
+                (out_path.parent / "README.md").resolve().relative_to(repo_root).as_posix()
+            )
+
+    lineage = collect_git_lineage(
+        repo_root,
+        base_rev,
+        allow_partial=args.allow_partial,
+        head_rev=args.head_rev,
+        exclude_paths=exclude_paths,
     )
     scout_path = resolve_default_scout_pack(repo_root, story_key, args.scout_pack)
     scout_text = scout_path.read_text(encoding="utf-8") if scout_path.is_file() else None
@@ -125,22 +155,6 @@ def build_tlr_from_args(args: argparse.Namespace) -> tuple[Path, str]:
                 always_on, repo_root
             ),
         }
-
-    title = str(
-        ticket_entry.get("title")
-        or plan_doc.frontmatter.get("title")
-        or plan_path.stem.removesuffix("-plan")
-    )
-    if args.out is not None:
-        out_path = _resolve_path(repo_root, args.out)
-    else:
-        fname = derive_tlr_filename(
-            date=args.date,
-            story_ref=story_key,
-            title=title,
-            plan_stem=plan_path.stem,
-        )
-        out_path = repo_root / DEFAULT_REPORTS_DIR / fname
 
     inputs = TlrInputs(
         date=args.date,

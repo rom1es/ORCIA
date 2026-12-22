@@ -4,9 +4,12 @@ from __future__ import annotations
 
 import json
 import subprocess
+from collections.abc import Collection
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
+
+_TEST_PREFIXES: tuple[str, ...] = ("tests/", "apps/web/e2e/")
 
 
 class TlrValidationError(ValueError):
@@ -78,10 +81,68 @@ def _run_git(repo_root: Path, args: list[str]) -> str:
     return proc.stdout if proc.returncode == 0 else ""
 
 
+def _normalize_rel_path(path: str) -> str:
+    norm = path.strip().replace("\\", "/")
+    while norm.startswith("./") or norm.startswith("/"):
+        norm = norm[2:] if norm.startswith("./") else norm.lstrip("/")
+    return norm
+
+
+def _is_excluded(rel_path: str, excluded: frozenset[str]) -> bool:
+    return rel_path in excluded or rel_path.startswith(".agent_check/")
+
+
+def _count_untracked_lines(path: Path) -> int:
+    if not path.is_file():
+        return 0
+    raw = path.read_bytes()
+    if b"\x00" in raw:
+        return 0
+    return len(raw.splitlines())
+
+
+def _list_untracked_files(repo_root: Path, excluded: frozenset[str]) -> list[str]:
+    out = _run_git(
+        repo_root, ["-c", "core.quotepath=false", "ls-files", "--others", "--exclude-standard"]
+    )
+    found = {
+        norm
+        for ln in out.splitlines()
+        if (norm := _normalize_rel_path(ln)) and not _is_excluded(norm, excluded)
+    }
+    return sorted(found)
+
+
+def _has_uncommitted_changes(
+    repo_root: Path, excluded: frozenset[str], untracked: list[str]
+) -> bool:
+    if untracked:
+        return True
+    for args in (
+        ["-c", "core.quotepath=false", "diff", "--name-only", "HEAD"],
+        ["-c", "core.quotepath=false", "diff", "--cached", "--name-only"],
+    ):
+        for ln in _run_git(repo_root, args).splitlines():
+            norm = _normalize_rel_path(ln)
+            if norm and not _is_excluded(norm, excluded):
+                return True
+    return False
+
+
 def collect_git_lineage(
-    repo_root: Path, base_rev: str, *, allow_partial: bool, head_rev: str = "HEAD"
+    repo_root: Path,
+    base_rev: str,
+    *,
+    allow_partial: bool,
+    head_rev: str = "HEAD",
+    exclude_paths: Collection[str] = (),
 ) -> GitLineage:
-    """Collect commits and file change stats between `base_rev` and `head_rev`."""
+    """Collect commits and file change stats between `base_rev` and `head_rev`.
+
+    When `head_rev == "HEAD"` and uncommitted (staged, unstaged, or untracked non-ignored)
+    changes exist outside `exclude_paths` and `.agent_check/`, file stats and test deltas are
+    computed against `base_rev` including working-tree changes and untracked files.
+    """
     rev = base_rev.strip()
     head = head_rev.strip() or "HEAD"
     if not rev or rev.upper() == "NO_VCS":
@@ -102,36 +163,77 @@ def collect_git_lineage(
         for ln in _run_git(repo_root, ["log", "--format=%h", rev_range]).splitlines()
         if ln.strip()
     )
+    excluded = frozenset(norm for p in exclude_paths if (norm := _normalize_rel_path(p)))
+    untracked: list[str] = []
+    use_worktree = False
+    if head == "HEAD":
+        untracked = _list_untracked_files(repo_root, excluded)
+        use_worktree = _has_uncommitted_changes(repo_root, excluded, untracked)
+
+    diff_target = rev if use_worktree else rev_range
     numstat: dict[str, tuple[int, int]] = {}
-    for ln in _run_git(repo_root, ["diff", "--numstat", rev_range]).splitlines():
+    for ln in _run_git(
+        repo_root, ["-c", "core.quotepath=false", "diff", "--numstat", diff_target]
+    ).splitlines():
         parts = ln.split("\t")
         if len(parts) >= 3:
             add_n = int(parts[0]) if parts[0].isdigit() else 0
             del_n = int(parts[1]) if parts[1].isdigit() else 0
-            numstat[parts[-1]] = (add_n, del_n)
+            numstat[_normalize_rel_path(parts[-1])] = (add_n, del_n)
 
     action_map = {"A": "Created", "M": "Modified", "D": "Deleted"}
     files: list[FileChange] = []
+    seen_paths: set[str] = set()
     added_tests = 0
     removed_tests = 0
-    for ln in _run_git(repo_root, ["diff", "--name-status", rev_range]).splitlines():
+    for ln in _run_git(
+        repo_root, ["-c", "core.quotepath=false", "diff", "--name-status", diff_target]
+    ).splitlines():
         parts = ln.split("\t")
         if len(parts) < 2:
             continue
         code = parts[0].strip()
-        fpath = parts[-1].strip()
+        fpath = _normalize_rel_path(parts[-1])
+        if use_worktree and _is_excluded(fpath, excluded):
+            continue
         action = "Refactored" if code.startswith("R") else action_map.get(code[:1], "Modified")
         add_n, del_n = numstat.get(fpath, (0, 0))
         files.append(FileChange(path=fpath, action=action, added=add_n, deleted=del_n))
-        if fpath.startswith(("tests/", "apps/web/e2e/")):
+        seen_paths.add(fpath)
+        if fpath.startswith(_TEST_PREFIXES):
             if code == "A":
                 added_tests += 1
             elif code == "D":
                 removed_tests += 1
 
+    untracked_test_lines: list[str] = []
+    if use_worktree:
+        for rel in untracked:
+            if rel in seen_paths:
+                continue
+            line_count = _count_untracked_lines(repo_root / rel)
+            files.append(FileChange(path=rel, action="Created", added=line_count, deleted=0))
+            if rel.startswith(_TEST_PREFIXES):
+                added_tests += 1
+                bars = "+" * min(line_count, 20)
+                untracked_test_lines.append(f" {rel} | {line_count} {bars}".rstrip())
+        files.sort(key=lambda fc: fc.path)
+
     test_stat = _run_git(
-        repo_root, ["diff", "--stat", rev_range, "--", "tests/", "apps/web/e2e/"]
+        repo_root,
+        [
+            "-c",
+            "core.quotepath=false",
+            "diff",
+            "--stat",
+            diff_target,
+            "--",
+            "tests/",
+            "apps/web/e2e/",
+        ],
     ).strip()
+    if use_worktree and untracked_test_lines:
+        test_stat = "\n".join(part for part in (test_stat, *untracked_test_lines) if part)
     return GitLineage(
         commits=commits,
         files=tuple(files),
