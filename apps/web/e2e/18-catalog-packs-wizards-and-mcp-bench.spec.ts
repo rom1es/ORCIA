@@ -151,6 +151,7 @@ test.describe("Catalogue fédéré RBAC, packs déclaratifs, parcours guidés et
   }) => {
     await bootstrapAdminSession(page);
     await openSettingsTabViaUi(page, "connectors");
+    await page.getByTestId("admin-mcp-endpoint-url-input").fill("https://mcp.corp.test/sse");
 
     await page.getByTestId("run-test-bench-btn").click();
     await expect(page.getByTestId("test-bench-status-1")).toHaveText("PASS", { timeout: 15000 });

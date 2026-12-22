@@ -68,6 +68,7 @@ describe("S1.1 — OrciaIntegratedPageHeader, OrciaToastContainer, Dark Tokens &
     const header = screen.getByTestId("int-hdr");
     expect(region.contains(header)).toBe(true);
     expect(header.tagName).toBe("HEADER");
+    expect(header.className).toContain("orcia-ds-page-header");
     expect(header.className).toContain("orcia-ds-integrated-page-header");
     expect(header.className).toContain("orcia-ds-integrated-page-header--with-tabs");
     expect(header.className).not.toContain("orcia-bento-card");

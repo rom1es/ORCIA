@@ -18,6 +18,7 @@ import {
 const PUBLIC_DAY0_PLATFORM_SECTIONS = [
   "cockpit",
   "organization",
+  "glossary",
   "finops",
   "help",
 ] as const;
@@ -73,7 +74,7 @@ test.describe("Shell 4 zones Direction C — structure et état Jour 0 (UX-DR1, 
     await expect(page.getByTestId("platform-nav-item-admin")).toHaveCount(0);
 
     if (!isMobile) {
-      await expect(page.locator('[data-testid^="platform-nav-item-"]')).toHaveCount(4);
+      await expect(page.locator('[data-testid^="platform-nav-item-"]')).toHaveCount(5);
       const disabledReasons: string[] = [];
       for (const key of PUBLIC_DAY0_PLATFORM_SECTIONS) {
         const entry = page.getByTestId(`platform-nav-item-${key}`);
@@ -145,7 +146,7 @@ test.describe("Shell 4 zones Direction C — structure et état Jour 0 (UX-DR1, 
       await expect(page.getByTestId("sidebar-new-space-btn")).toBeVisible();
       await expect(page.getByTestId("topbar-orcia-home-link")).toBeVisible();
       await expect(page.getByTestId("platform-nav-item-admin")).toContainText("Administration");
-      await expect(page.locator('[data-testid^="platform-nav-item-"]')).toHaveCount(5);
+      await expect(page.locator('[data-testid^="platform-nav-item-"]')).toHaveCount(6);
 
       await page.getByTestId("platform-nav-item-admin").click();
       await expect(page.getByTestId("settings-hub-page")).toBeVisible({ timeout: 15000 });
