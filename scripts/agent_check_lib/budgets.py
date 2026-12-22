@@ -235,6 +235,7 @@ def _run_raw_budget_suite(
 ) -> tuple[int, str]:
     root = env_info.repo_root
     sub_env = env_info.subprocess_env()
+    sub_env.pop(BUDGET_MAX_UNIT_TEST_ENV, None)
     t0 = time.monotonic()
     with tempfile.NamedTemporaryFile(suffix=".xml", delete=False) as tmp_xml:
         xml_path = Path(tmp_xml.name)
