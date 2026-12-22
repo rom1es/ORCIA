@@ -11,7 +11,9 @@ export interface ShellNavigationContextValue {
   readonly activeSpaceSourcesCount?: number;
   readonly setActiveSpaceSourcesCount?: (workspaceId: string, count: number | undefined) => void;
   readonly openNewSpaceModal?: () => void;
+  readonly openCommandPalette?: () => void;
   readonly helpColumnOpen: boolean;
+  readonly toggleHelpColumn?: () => void;
   readonly activeHelpSectionId: string | null;
   readonly disabledMenuKeys?: Partial<Record<EightFixedMenuKey, string>>;
   readonly navigateToRoute: (href: string) => void;
@@ -28,7 +30,9 @@ export const ShellNavigationContext = createContext<ShellNavigationContextValue>
   activeSpaceSourcesCount: undefined,
   setActiveSpaceSourcesCount: () => undefined,
   openNewSpaceModal: () => undefined,
+  openCommandPalette: () => undefined,
   helpColumnOpen: true,
+  toggleHelpColumn: () => undefined,
   activeHelpSectionId: null,
   navigateToRoute: () => undefined,
   openHelpSection: () => undefined,

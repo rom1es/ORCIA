@@ -107,8 +107,9 @@ def test_guardrails_config_defaults_and_layer_precedence(tmp_path: Path) -> None
 
 
 def test_guardrails_config_wired_into_preflight_budget_and_coverage_gate(
-    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    monkeypatch.delenv("ORCIA_BUDGET_MAX_UNIT_TEST_S", raising=False)
     (tmp_path / "_bmad" / "custom").mkdir(parents=True)
     (tmp_path / "_bmad" / "custom" / "eng-guardrails.toml").write_text(
         "max_story_files = 3\n"
@@ -347,7 +348,10 @@ def test_bmod_eng_guardrails_customize_toml_and_orcia_adapter_contract(tmp_path:
     assert sd_cmd[-3:] == ["stage-diff", "--base", "HEAD"]
 
 
-def test_unit_test_budget_key_alias_precedence_no_silent_masking(tmp_path: Path) -> None:
+def test_unit_test_budget_key_alias_precedence_no_silent_masking(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ORCIA_BUDGET_MAX_UNIT_TEST_S", raising=False)
     (tmp_path / "_bmad" / "custom").mkdir(parents=True)
     (tmp_path / "scripts").mkdir(parents=True)
     (tmp_path / "scripts" / "test_budgets.json").write_text(

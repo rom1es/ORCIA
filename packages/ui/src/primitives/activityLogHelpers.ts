@@ -65,6 +65,14 @@ export interface ActivityLogExplorerLabels {
   readonly scopePrefix: string;
   readonly runPrefix?: string;
   readonly timestampPrefix: string;
+  readonly eventColLabel?: string;
+  readonly actorColLabel?: string;
+  readonly scopeColLabel?: string;
+  readonly timestampColLabel?: string;
+  readonly actionsColLabel?: string;
+  readonly inspectRowAriaLabel?: string;
+  readonly exportJsonRowAriaLabel?: string;
+  readonly exportMdRowAriaLabel?: string;
   readonly provenanceLabels?: ActivityLogProvenanceLabels;
 }
 

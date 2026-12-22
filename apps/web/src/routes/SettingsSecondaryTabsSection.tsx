@@ -15,6 +15,8 @@ import { resolveSettingsAccess, useAuthSessionStore } from "../stores/authSessio
 export interface SettingsSecondaryTabsSectionProps {
   readonly isFr: boolean;
   readonly copy: TranslationDictionary["settingsHub"];
+  readonly searchQuery?: string;
+  readonly onVisibleConnectorsCountChange?: (count: number) => void;
   readonly workspaces?: readonly ControlCenterWorkspaceGovItem[];
   readonly datasources?: readonly ControlCenterDatasourceItem[];
   readonly openHelpSection: (sectionId: string) => void;
@@ -25,6 +27,8 @@ export interface SettingsSecondaryTabsSectionProps {
 export function SettingsSecondaryTabsSection({
   isFr,
   copy,
+  searchQuery = "",
+  onVisibleConnectorsCountChange,
   workspaces = [],
   datasources = [],
   openHelpSection,
@@ -47,6 +51,8 @@ export function SettingsSecondaryTabsSection({
       <EnterpriseConnectorsSettingsSection
         isFr={isFr}
         copy={copy}
+        searchQuery={searchQuery}
+        onVisibleCountChange={onVisibleConnectorsCountChange}
         openHelpSection={openHelpSection}
         canMutate={effectiveCanMutate}
       />

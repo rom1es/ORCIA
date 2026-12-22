@@ -7,33 +7,13 @@ import {
 } from "@orcia/ui";
 import React from "react";
 import type { OntologyGlossaryCopy } from "../../i18n/locales/ontology_glossary_labels";
-
-export const ONTOLOGY_PROFILE_KEYS = [
-  "EXECUTIVE",
-  "PM_BUSINESS",
-  "ARCHITECT",
-  "TECH_LEAD",
-  "DEVELOPER",
-  "SECOPS",
-] as const;
+export {
+  ONTOLOGY_PROFILE_KEYS,
+  mergeProfileTranslationsOnEdit,
+} from "../../lib/ontologyProfileTranslations";
 
 export function isWorkspaceTierLevel(level: UiOntologyLevel): boolean {
   return level === "4_WORKSPACE" || level === "3_WORKSPACE" || level === "4_RUN_EPHEMERAL";
-}
-
-export function mergeProfileTranslationsOnEdit(
-  existing: Readonly<Record<string, string>> | undefined,
-  previousDefinition: string,
-  nextDefinition: string,
-): Record<string, string> {
-  const prevTrimmed = previousDefinition.trim();
-  const merged: Record<string, string> = {};
-  for (const key of ONTOLOGY_PROFILE_KEYS) {
-    const current = existing?.[key]?.trim() ?? "";
-    const isCustomized = current.length > 0 && current !== prevTrimmed;
-    merged[key] = isCustomized ? current : nextDefinition;
-  }
-  return merged;
 }
 
 export function filterWorkspaceL4Concepts(

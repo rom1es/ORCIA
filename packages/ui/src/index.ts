@@ -455,6 +455,7 @@ export {
   type OrciaTextareaProps,
   type OrciaTooltipProps,
 } from "./primitives/DesignSystemControls";
+export { DialogPrimitive } from "./primitives/OrciaDialog";
 export {
   OrciaPageHeader,
   type OrciaPageHeaderProps,
@@ -768,6 +769,11 @@ export {
   type OntologyAndKbExplorerPanelProps,
 } from "./shell/OntologyAndKbExplorerPanel";
 export {
+  OntologyTripartiteAndStaleSection,
+  type OntologyTripartiteAndStaleSectionProps,
+  type TripartiteAuditDraft,
+} from "./shell/OntologyTripartiteAndStaleSection";
+export {
   PermissionBrokerCard,
   type PermissionBrokerCardProps,
 } from "./shell/PermissionBrokerCard";
@@ -792,7 +798,10 @@ export {
 } from "./primitives/finops/FinopsGovernanceDashboardView";
 export type {
   FinopsDashboardLabels,
+  FinopsSpaceRowData,
   FinopsTabKey,
+  FinopsTeamRowData,
+  FinopsTeamsSpacesLabels,
   RemoteServiceRowData,
   RemoteServicesModalLabels,
   RemoteServicesTabLabels,
@@ -800,6 +809,10 @@ export type {
   UiValuationMode,
   UpdateConnectorQuotaInput,
 } from "./primitives/finops/FinopsDashboardTypes";
+export {
+  FinopsTeamsAndSpacesTab,
+  type FinopsTeamsAndSpacesTabProps,
+} from "./primitives/finops/FinopsTeamsAndSpacesTab";
 export {
   FinopsConnectorQuotaModal,
   type FinopsConnectorQuotaModalProps,

@@ -7,6 +7,8 @@ Follow `docs/agent-playbooks/epic-run-workflow-template.md` for all multi-story 
 - **Capped `quick` Review (`<= 15–20` turns):** Stage diff via `scripts/agent_check.py stage-diff --base <baseline_sha>` and anchor `quick` flash review strictly on `.agent_check/tmp/diff-*.diff` (inspection-only).
 - **Pre-Closure Handoff (`100k–120k` tokens / `40–45` turns):** When a story worker exceeds `100k–120k` tokens or `40–45` turns, hand off `close-story` and Step 9 (`9a`–`9d` separate git commands, never chained with `&&`, never `git push`) to a fresh closure worker passing only `{plan_file}` and `.agent_check/gate_verdict.json`.
 - **Fail-Fast Hotfix Delegation (`Q-08` / `Q-08b`):** Never edit source or test files inside a paused orchestrator thread; delegate any fail-fast hotfix to a fresh `quick` worker (`model="flash"`, `workspace="inherit"`).
+- **Story-Scoped Telemetry Attribution:** Story and closure workers record only their own story-scoped worker/planner/closure UUIDs in `plan_conv_id`, `exec_conv_ids`, and `close-story --conv` — never pass the shared epic orchestrator UUID into per-story `close-story` invocations (attributed once at epic level via `agent_finops_audit.py --conv <orchestrator_uuid>`).
+- **In-Workflow Epic-Done Bookkeeping:** Run final epic-done bookkeeping inside the `run_workflow` script itself so the parent orchestrator stays thin (`<= 60k` context) and avoids `> 5 min` `idle_ttl_expiry` wakeups.
 """
 
 unattended_worker = """
@@ -15,5 +17,7 @@ A worker is a separate clean agent session (`workspace="inherit"`) that can laun
 - Cap `quick` review subagents (`TypeName="research"`, `Model="flash"`) at `<= 15–20` turns anchored strictly on `.agent_check/tmp/diff-*.diff`.
 - When context exceeds `100k–120k` tokens or `40–45` turns, stop cleanly after `post-worker` / `static` and `quick` review pass and hand off `close-story` plus Step 9 (`9a`–`9d` as four separate `run_command` calls, never `&&`, never `git push`) to a fresh closure worker receiving only `{plan_file}` and `.agent_check/gate_verdict.json`.
 - Delegate any fail-fast hotfix to a fresh `quick` worker (`model="flash"`, `workspace="inherit"`) instead of editing inside the paused orchestrator thread (`Q-08` / `Q-08b`).
+- Record only story-scoped worker/planner/closure UUIDs in `plan_conv_id`, `exec_conv_ids`, and `close-story --conv` — never pass the shared epic orchestrator UUID into per-story `close-story` invocations (attributed once at epic level via `agent_finops_audit.py --conv <orchestrator_uuid>`).
+- Run final epic-done bookkeeping inside the `run_workflow` script itself so the parent orchestrator stays thin (`<= 60k` context) and avoids `> 5 min` `idle_ttl_expiry` wakeups.
 Where the host offers no separate session, invoke `bmad-build-auto` one ticket per invocation.
 """

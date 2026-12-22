@@ -9,12 +9,12 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
   "lastSyncedDate": "2026-12-22",
   "stats": {
     "activeRoutesCount": 25,
-    "uiPrimitivesCount": 158,
+    "uiPrimitivesCount": 161,
     "installedPacksCount": 2,
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 385,
+    "techLeadReportsCount": 391,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -93,6 +93,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "ContextualInfoTriggerButton",
     "DeliverablePreviewDialog",
     "DeliverablesTabPanel",
+    "DialogPrimitive",
     "DisabledButtonAlertIndicator",
     "DnaStarlarkCompilerAndGlossaryLifecycleView",
     "DurableWizardRunnerView",
@@ -107,6 +108,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "FinopsKpiStrip",
     "FinopsProcessAndTiersTab",
     "FinopsRemoteMcpServicesTab",
+    "FinopsTeamsAndSpacesTab",
     "FormattedMarkdownContent",
     "FourZoneAutonomousNotificationsGroup",
     "FourZoneDirectionCShell",
@@ -134,6 +136,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "ORCIA_SCOPE_LEVEL_ICON_NAMES",
     "ORCIA_SPACE_MENU_ICON_NAMES",
     "OntologyAndKbExplorerPanel",
+    "OntologyTripartiteAndStaleSection",
     "OrciaAlertBanner",
     "OrciaButton",
     "OrciaDataCard",
@@ -595,6 +598,48 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-22-story-wire-ts-typecheck-and-ui-audits-in-post-worker-gate-wire-ts-typecheck-and-fast-ui-audits-in-post-worker-gate-tech-lead-report.md",
       "domain": "tooling",
       "summary": "Fix 1 (P0): Reuse resolve_ts_packages in scripts/agent_check_lib/gate_runner.py to run pnpm --filter <pkg> typecheck (plus transitive @orcia/web consumer expansion) and shell-free *-audit.te…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S4.6",
+      "reportFile": "2026-12-22-story-s4-6-align-platform-help-center-with-integrated-header-and-quick-refe-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Align Platform Help Center with Integrated Header and Quick Reference Shortcuts Cards"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S4.5",
+      "reportFile": "2026-12-22-story-s4-5-align-platform-administration-5-tab-order-per-tab-search-toolbar-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Align Platform Administration 5-Tab Order Per-Tab Search Toolbars and Dense Tables"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S4.4",
+      "reportFile": "2026-12-22-story-s4-4-align-platform-finops-teams-spaces-burn-bars-and-modernize-activ-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Align Platform FinOps Teams-Spaces Burn Bars and Modernize Activity Audit Ledger UI"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S4.3",
+      "reportFile": "2026-12-22-story-s4-3-align-platform-organization-with-tabless-header-ancestor-preserv-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Align Platform Organization with Tabless Header Ancestor-Preserving Search and Icon-Action Cards"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S4.2",
+      "reportFile": "2026-12-22-story-s4-2-align-platform-cockpit-with-3-tab-integrated-header-search-windo-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Align Platform Cockpit with 3-Tab Integrated Header Search-Window Toolbar and 5-Column Tables"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S4.1",
+      "reportFile": "2026-12-22-story-s4-1-dedicated-platform-glossary-route-with-entity-level-filters-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "S4.1 — Dedicated Platform Glossary Route with Entity-Level Filters, Edit Modal, and Org Redirect"
     },
     {
       "date": "2026-12-22",

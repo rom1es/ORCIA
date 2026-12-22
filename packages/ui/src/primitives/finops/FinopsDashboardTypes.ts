@@ -1,7 +1,60 @@
 import type { HumanMasteryLabels } from "./FinopsHumanMasteryTab";
 import type { FinopsKpiStripLabels } from "./FinopsKpiStrip";
 
-export type FinopsTabKey = "processes" | "tiers" | "externalServices" | "cognitiveGovernance";
+export type FinopsTabKey =
+  | "processes"
+  | "tiers"
+  | "teams"
+  | "spaces"
+  | "externalServices"
+  | "cognitiveGovernance";
+
+export interface FinopsTeamRowData {
+  readonly id: string;
+  readonly name: string;
+  readonly level: "BU" | "TEAM";
+  readonly leadName?: string | null;
+  readonly monthlySpendEur: number;
+  readonly monthlyBudgetEur: number | null;
+  readonly warningThresholdPct?: number;
+  readonly spacesCount?: number;
+}
+
+export interface FinopsSpaceRowData {
+  readonly workspaceId: string;
+  readonly name: string;
+  readonly billingTeamName?: string | null;
+  readonly datasourcesCount?: number | null;
+  readonly monthlySpendEur: number;
+  readonly monthlyBudgetEur: number | null;
+  readonly warningThresholdPct?: number;
+}
+
+export interface FinopsTeamsSpacesLabels {
+  readonly teamsTabLabel: string;
+  readonly spacesTabLabel: string;
+  readonly searchTeamsPlaceholder: string;
+  readonly searchSpacesPlaceholder: string;
+  readonly searchProcessesPlaceholder: string;
+  readonly searchTiersPlaceholder: string;
+  readonly searchExternalPlaceholder: string;
+  readonly clearSearchAriaLabel: string;
+  readonly rowsDisplayedSingular: string;
+  readonly rowsDisplayedPlural: string;
+  readonly teamsEmptyState: string;
+  readonly spacesEmptyState: string;
+  readonly teamCol: string;
+  readonly leadPrefix: string;
+  readonly consumptionCol: string;
+  readonly spendCol: string;
+  readonly ceilingCol: string;
+  readonly rateCol: string;
+  readonly noBudgetLabel: string;
+  readonly spaceCol: string;
+  readonly billingTeamCol: string;
+  readonly sourcesCol: string;
+  readonly estimatedCostCol: string;
+}
 
 export type UiValuationMode = "NATIVE_TELEMETRY" | "FIXED_SCALE" | "VOLUMETRIC_ONLY";
 export type UiCircuitState = "CLOSED" | "CIRCUIT_OPEN" | "HALF_OPEN";
@@ -166,4 +219,5 @@ export interface FinopsDashboardLabels {
   };
   remoteServices?: RemoteServicesTabLabels;
   humanMastery?: HumanMasteryLabels;
+  teamsSpaces?: FinopsTeamsSpacesLabels;
 }

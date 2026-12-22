@@ -53,6 +53,37 @@ export interface FeatureCockpitGatesDictionary {
       readonly statusConfigured: string;
       readonly statusToConfigure: string;
     };
+    readonly dashboard: {
+      readonly greetingTemplate: string;
+      readonly tabsAriaLabel: string;
+      readonly tabOverview: string;
+      readonly tabReviews: string;
+      readonly tabActivity: string;
+      readonly searchPlaceholder: string;
+      readonly searchAriaLabel: string;
+      readonly searchClearLabel: string;
+      readonly timeframeGroupAriaLabel: string;
+      readonly reviewsCountSingularTemplate: string;
+      readonly reviewsCountPluralTemplate: string;
+      readonly runsCountSingularTemplate: string;
+      readonly runsCountPluralTemplate: string;
+      readonly decisionsSectionTitle: string;
+      readonly decisionsSectionSubtitle: string;
+      readonly activitySectionSubtitle: string;
+      readonly openActivityLogCta: string;
+      readonly tableColReviewAndImpact: string;
+      readonly tableColProcess: string;
+      readonly tableColSpace: string;
+      readonly tableColType: string;
+      readonly tableColStep: string;
+      readonly tableColStatus: string;
+      readonly tableColTimestamp: string;
+      readonly tableColAction: string;
+      readonly emptyFilteredDecisions: string;
+      readonly emptyFilteredRuns: string;
+      readonly inspectReviewTooltip: string;
+      readonly openProcessTooltip: string;
+    };
   };
   readonly gates: {
     readonly panel: {

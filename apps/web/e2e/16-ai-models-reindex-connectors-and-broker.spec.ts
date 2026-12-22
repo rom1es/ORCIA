@@ -346,7 +346,7 @@ test.describe("Hub modèles IA, réindexation sémantique, connecteurs et Permis
       const row = page.getByTestId(`enterprise-connector-row-${item.id}`);
       await expect(row).toBeVisible({ timeout: 15000 });
       await expect(row).toContainText(item.name);
-      await expect(row).toContainText(`[${item.kind}]`);
+      await expect(row).toContainText(item.kind);
       await expect(row).toContainText(item.baseUrl);
       await expect(page.getByTestId(`connector-secret-badge-${item.id}`)).toBeVisible();
       await expect(page.getByTestId("settings-connectors-section")).not.toContainText(

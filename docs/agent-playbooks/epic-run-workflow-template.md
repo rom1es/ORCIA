@@ -8,6 +8,8 @@ Canonical template for multi-story UI epic execution via `run_workflow` (Epics 4
 2. **Explicit `R-CORE-12` Tool Hygiene:** Zero `&&` chains in `run_command`; use `.venv/bin/python scripts/agent_search.py` instead of raw `grep`/`rg`; run `.venv/bin/python scripts/agent_check.py gate --profile post-worker --auto-format --story-id <story_id>` / `.venv/bin/python scripts/agent_check.py static` before `close-story`.
 3. **Capped `quick` Review Subagent (`<= 15–20` turns):** Stage the diff via `.venv/bin/python scripts/agent_check.py stage-diff --base <baseline_sha>` and invoke `TypeName="research"`, `Model="flash"` capped at `<= 15–20` turns, anchored strictly on `.agent_check/tmp/diff-*.diff` (inspection-only; no `static`, `pytest`, `ruff`, `mypy`, or full-file re-reads).
 4. **Fail-Fast Hotfix Delegation (`Q-08` / `Q-08b`):** Never edit source or test files directly inside the paused orchestrator thread on a story or Phase 2 failure. Delegate any fail-fast hotfix to a fresh `quick` worker (`model="flash"`, `workspace="inherit"`) with only the failing diagnostic and target file paths.
+5. **Story-Scoped Telemetry Attribution (Zero Orchestrator Double-Counting):** Story workers and closure workers MUST record **only their own story-scoped worker/planner/closure UUIDs** in `plan_conv_id`, `exec_conv_ids`, and `close-story --conv` — **never** pass the shared epic orchestrator UUID into per-story `close-story` invocations (the shared orchestrator is already attributed once at epic level via `agent_finops_audit.py --conv <orchestrator_uuid>`).
+6. **In-Workflow Epic-Done Bookkeeping (Thin Orchestrator `<= 60k` Context):** Run final epic-done bookkeeping (marking `epic-*.md` `status: done`, committing cleanly, verifying `git status --porcelain` is empty) inside the `run_workflow` script itself via a fresh worker so the parent orchestrator stays thin (`<= 60k` context) and avoids `> 5 min` `idle_ttl_expiry` wakeups.
 
 ## Parameterized `run_workflow` Python Template
 
@@ -85,10 +87,10 @@ def build_story_prompt(story_id: str, story_path: str, plan_path: str) -> str:
 ### Steps
 1. Read `{EPIC_MD}` and `{story_path}`; run `.venv/bin/python scripts/agent_check.py preflight --story {story_path}`.
 2. Capture `baseline_sha` with `git rev-parse HEAD` and confirm `git status --porcelain` is clean.
-3. Author `{plan_path}` with frontmatter (`baseline_revision`, `plan_conv_id`, `status: in-progress`) and `### AD-17 Test Delta`.
+3. Author `{plan_path}` with frontmatter (`baseline_revision`, `plan_conv_id`, optional `exec_conv_ids`, `status: in-progress`) and `### AD-17 Test Delta`. Record **only** story-scoped worker/planner/closure UUIDs — **never** the shared epic orchestrator UUID.
 4. Implement in TDD within `<= 400 L` per file and all project design-system/i18n/RGAA invariants.
 5. Run targeted tests, `.venv/bin/python scripts/agent_check.py gate --profile post-worker --auto-format --story-id {story_id}`, `.venv/bin/python scripts/agent_check.py stage-diff --base <baseline_sha>`, and capped `quick` flash review (`<= 15–20` turns on `.agent_check/tmp/diff-*.diff`).
-6. If context is still `< 100k` tokens and `< 40` turns, run `close-story` (omit `NotificationTimeoutSeconds` or set `>= 600`) and Step 9 (`9a`–`9d` as four separate `run_command` calls, never `&&`, never `git push`). Otherwise return `needs_closure_handoff: true`.
+6. If context is still `< 100k` tokens and `< 40` turns, run `close-story` passing **only** story-scoped worker/planner/closure UUIDs in `--conv` (never the shared epic orchestrator UUID; omit `NotificationTimeoutSeconds` or set `>= 600`) and Step 9 (`9a`–`9d` as four separate `run_command` calls, never `&&`, never `git push`). Otherwise return `needs_closure_handoff: true`.
 """
 
 
@@ -102,7 +104,7 @@ Inputs ONLY:
 
 Execute sequentially as separate `run_command` calls (NEVER chain with `&&`, NEVER run `git push`):
 1. Read `{plan_file}` and `.agent_check/gate_verdict.json` once; verify `post-worker` / `static` passed.
-2. Run `.venv/bin/python scripts/agent_check.py close-story --plan {plan_file} --story {story_id} --domain {domain} --base-rev {baseline_sha}` (omit `NotificationTimeoutSeconds` or set `>= 600`; never poll).
+2. Run `.venv/bin/python scripts/agent_check.py close-story --plan {plan_file} --story {story_id} --domain {domain} --base-rev {baseline_sha} --conv <story_scoped_uuids>` (record ONLY story-scoped worker/planner/closure UUIDs in `plan_conv_id`, `exec_conv_ids`, and `--conv` — NEVER pass the shared epic orchestrator UUID; omit `NotificationTimeoutSeconds` or set `>= 600`; never poll).
 3. Step 9 (`9a`–`9d` four separate `run_command` calls):
    - `9a`: `git add` generated TLR, `docs/implementation-artifacts/tech-lead-reports/README.md`, and modified story/catalog files.
    - `9b`: `git diff --cached --quiet` (exit `0` skips `9c`; exit `1` runs `9c`).
@@ -130,6 +132,16 @@ Rules (`R-CORE-12`): zero `&&` chains; use `.venv/bin/python scripts/agent_searc
     )
 
 
+def build_epic_bookkeeping_prompt(epic_md: str) -> str:
+    return f"""Fresh epic-done bookkeeping worker (keep parent orchestrator `<= 60k` context, avoiding `> 5 min` `idle_ttl_expiry` wakeups).
+
+Rules (`R-CORE-12`): zero `&&` chains; never run `git push`.
+1. Update `{epic_md}` frontmatter to `status: done` (only after Phase 2 `gate --profile pre-merge` passes).
+2. Stage and commit `{epic_md}` as separate `run_command` calls (`git add`, `git commit -m "chore(bmad): mark epic done"`).
+3. Verify `git status --porcelain` is empty and return status.
+"""
+
+
 # Example Phase 1 execution pattern:
 # worker = agent(role=f"Story {sid}", workspace="inherit")
 # res = await worker(build_story_prompt(sid, story_path, plan_path), STORY_SCHEMA)
@@ -150,3 +162,4 @@ Rules (`R-CORE-12`): zero `&&` chains; use `.venv/bin/python scripts/agent_searc
 
 - After all stories pass with clean commits, spawn a fresh Phase 2 worker to run `.venv/bin/python scripts/agent_check.py gate --profile pre-merge` and stop (`R-CORE-12`).
 - If Phase 2 fails, delegate remediation via `run_quick_hotfix(...)` rather than editing inside the orchestrator thread.
+- Run final epic-done bookkeeping (`build_epic_bookkeeping_prompt(EPIC_MD)`) **inside the `run_workflow` script itself** after Phase 2 passes so the parent orchestrator stays thin (`<= 60k` context) and avoids `> 5 min` `idle_ttl_expiry` wakeups; the orchestrator only prints `.venv/bin/python scripts/agent_finops_audit.py --conv <orchestrator_uuid> --stories-count <N> --git-range <base>..<head> --format markdown` and stops.

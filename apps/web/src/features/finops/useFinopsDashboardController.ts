@@ -261,6 +261,59 @@ export function useFinopsDashboardController(activeScopeId: string) {
   const mappedProcesses = useMemo(() => mapProcessesRows(dashboardData), [dashboardData]);
   const mappedTiers = useMemo(() => mapTiersRows(dashboardData), [dashboardData]);
   const mappedRemoteServices = useMemo(() => mapRemoteServicesRows(remoteData), [remoteData]);
+  const mappedTeams = useMemo(() => {
+    const budgets = dashboardData?.scope_budgets ?? [];
+    const teamWorkspaces = workspaces.filter(
+      (w) => !w.isPersonal && w.visibilityMode !== "PRIVATE_USER",
+    );
+    return orgUnits
+      .filter((u) => u.billingEnabled !== false)
+      .map((u) => {
+        const directWs = teamWorkspaces.filter((w) => w.ownerOrgUnitId === u.id);
+        const childTeamIds = new Set(
+          orgUnits.filter((c) => c.parentId === u.id).map((c) => c.id),
+        );
+        const ownedWs =
+          u.level === "BU"
+            ? teamWorkspaces.filter(
+                (w) => w.ownerOrgUnitId === u.id || (w.ownerOrgUnitId && childTeamIds.has(w.ownerOrgUnitId)),
+              )
+            : directWs;
+        const spendEur = ownedWs.reduce((acc, w) => acc + (w.finopsCostUsd ?? 0), 0);
+        const budget = budgets.find(
+          (b) => b.scope_type === u.level && b.scope_id === u.id,
+        );
+        return {
+          id: u.id,
+          name: u.name,
+          level: u.level,
+          leadName: u.leadUserId && !isValidUuid(u.leadUserId) ? u.leadUserId : null,
+          monthlySpendEur: spendEur,
+          monthlyBudgetEur: budget && budget.monthly_budget_usd > 0 ? budget.monthly_budget_usd : null,
+          warningThresholdPct: budget?.warning_threshold_pct ?? 80,
+          spacesCount: ownedWs.length,
+        };
+      });
+  }, [dashboardData?.scope_budgets, orgUnits, workspaces]);
+  const mappedSpaces = useMemo(() => {
+    const budgets = dashboardData?.scope_budgets ?? [];
+    return workspaces
+      .filter((w) => !w.isPersonal && w.visibilityMode !== "PRIVATE_USER")
+      .map((w) => {
+        const budget = budgets.find(
+          (b) => b.scope_type === "WORKSPACE" && b.scope_id === w.workspaceId,
+        );
+        return {
+          workspaceId: w.workspaceId,
+          name: w.name,
+          billingTeamName: w.ownerOrgUnitName ?? null,
+          datasourcesCount: typeof w.datasourcesCount === "number" ? w.datasourcesCount : null,
+          monthlySpendEur: w.finopsCostUsd ?? 0,
+          monthlyBudgetEur: budget && budget.monthly_budget_usd > 0 ? budget.monthly_budget_usd : null,
+          warningThresholdPct: budget?.warning_threshold_pct ?? 80,
+        };
+      });
+  }, [dashboardData?.scope_budgets, workspaces]);
   const mappedCognitiveProps = useMemo(
     () => mapCognitiveTabProps(cognitiveData, dictionary.finops.humanMastery, dictionary.autonomousSupervision.finops),
     [cognitiveData, dictionary.autonomousSupervision.finops, dictionary.finops.humanMastery],
@@ -278,6 +331,8 @@ export function useFinopsDashboardController(activeScopeId: string) {
     openCircuitsCount: remoteData?.open_circuits_count,
     mappedProcesses,
     mappedTiers,
+    mappedTeams,
+    mappedSpaces,
     mappedRemoteServices,
     mappedCognitiveProps,
     errorMessage,

@@ -13,6 +13,7 @@ export interface CockpitPendingDecisionItem {
   readonly kind: CockpitDecisionKind;
   readonly runId: string;
   readonly workspaceId?: string | null;
+  readonly workspaceName?: string | null;
   readonly stepExecutionId: string;
   readonly title: string;
   readonly summary: string;
@@ -53,6 +54,13 @@ export interface StreamlinedCockpitLabels {
   readonly focusWorkshopCloseCta: string;
   readonly redisLockAcquiredPrefix: string;
   readonly runNumberPrefix?: string;
+  readonly tableColReviewAndImpact?: string;
+  readonly tableColSpace?: string;
+  readonly tableColType?: string;
+  readonly tableColStep?: string;
+  readonly tableColAction?: string;
+  readonly emptyFilteredDecisionsMessage?: string;
+  readonly inspectActionTooltip?: string;
 }
 
 export interface StreamlinedCockpitViewProps {

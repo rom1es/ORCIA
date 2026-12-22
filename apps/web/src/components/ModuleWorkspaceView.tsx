@@ -49,16 +49,18 @@ export function ModuleWorkspaceView({
     : pageCopy.description;
 
   const isFullCanvas =
+    currentModule === "cockpit" ||
     (currentModule === "inbox" && !isInboxNotifications) ||
     (currentModule === "catalog" && catalogMode === "agents");
-  const isAssistantFullSplit = currentModule === "inbox" && !isInboxNotifications;
+  const isFlushSplitCanvas =
+    currentModule === "cockpit" || (currentModule === "inbox" && !isInboxNotifications);
 
   return (
     <div
       data-testid={`module-view-${currentModule}`}
       className={
         isFullCanvas
-          ? `flex h-full min-h-0 flex-1 flex-col ${isAssistantFullSplit ? "gap-0" : "gap-3"}`
+          ? `flex h-full min-h-0 flex-1 flex-col ${isFlushSplitCanvas ? "gap-0" : "gap-3"}`
           : undefined
       }
       style={

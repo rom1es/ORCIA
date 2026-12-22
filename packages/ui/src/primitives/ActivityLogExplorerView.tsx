@@ -3,7 +3,7 @@ import { OrciaIcon } from "../components/icons";
 import { ActivityLogEventsList } from "./ActivityLogEventsList";
 import { ActivityLogFiltersBar } from "./ActivityLogFiltersBar";
 import { OrciaDataCard } from "./OrciaDataCard";
-import { OrciaPageHeader } from "./OrciaPageHeader";
+import { OrciaIntegratedPageHeader } from "./OrciaIntegratedPageHeader";
 import {
   matchesScopeSelection,
   matchesTimeWindow,
@@ -109,8 +109,11 @@ export function ActivityLogExplorerView({
   const isScopeBroadened = selectedScopeId !== activeObservationScopeId;
 
   return (
-    <div data-testid="activity-log-explorer-page" className="orcia-ds-page">
-      <OrciaPageHeader
+    <div
+      data-testid="activity-log-explorer-page"
+      className="flex h-full min-h-0 flex-1 flex-col bg-[var(--color-surface-bg)]"
+    >
+      <OrciaIntegratedPageHeader
         testId="activity-page-header"
         icon="activity"
         title={labels.pageTitle}
@@ -118,29 +121,17 @@ export function ActivityLogExplorerView({
         contextBadge={
           <div
             data-testid="activity-observation-scope-banner"
-            style={{ display: "inline-flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}
+            className="inline-flex flex-wrap items-center gap-2"
           >
             <div
               data-testid="activity-observation-scope-badge"
-              style={{ display: "inline-flex", alignItems: "center", gap: "6px", fontSize: "12px" }}
+              className="inline-flex items-center gap-1.5 text-xs"
             >
-              <span style={{ color: "var(--color-muted-foreground)" }}>
+              <span className="text-[var(--color-muted-foreground)]">
                 {labels.observationScopeBannerPrefix}
               </span>
-              <span
-                style={{
-                  display: "inline-flex",
-                  alignItems: "center",
-                  gap: "4px",
-                  padding: "2px 8px",
-                  borderRadius: "var(--radius-sm)",
-                  backgroundColor: "var(--color-action-primary-subtle)",
-                  color: "var(--color-primary-cobalt)",
-                  fontWeight: 600,
-                  fontSize: "12px",
-                }}
-              >
-                <OrciaIcon name="spaces" />
+              <span className="inline-flex items-center gap-1 rounded-[var(--radius-sm)] bg-[var(--color-action-primary-subtle)] px-2 py-0.5 text-xs font-semibold text-[var(--color-primary-cobalt)]">
+                <OrciaIcon name="spaces" size={12} />
                 {activeObservationScopeLabel}
               </span>
             </div>
@@ -160,18 +151,9 @@ export function ActivityLogExplorerView({
         }
       />
 
-      <OrciaDataCard
-        testId="activity-filters-card"
-        footer={
-          <div style={{ display: "flex", justifyContent: "flex-end" }}>
-            <span
-              data-testid="activity-results-counter"
-              style={{ fontSize: "12px", fontWeight: 600, color: "var(--color-muted-foreground)" }}
-            >
-              {labels.resultsCounterPrefix} {visibleEvents.length} / {matchingEvents.length}
-            </span>
-          </div>
-        }
+      <div
+        data-testid="activity-filters-card"
+        className="flex shrink-0 flex-col gap-2.5 border-b border-[var(--color-border)] bg-[var(--color-surface-base)] px-6 py-3"
       >
         <ActivityLogFiltersBar
           labels={labels}
@@ -193,26 +175,41 @@ export function ActivityLogExplorerView({
           dateTo={dateTo}
           onDateToChange={setDateTo}
         />
-      </OrciaDataCard>
+        <div className="flex justify-end">
+          <span
+            data-testid="activity-results-counter"
+            className="text-xs font-semibold tabular-nums text-[var(--color-muted-foreground)]"
+          >
+            {labels.resultsCounterPrefix} {visibleEvents.length} / {matchingEvents.length}
+          </span>
+        </div>
+      </div>
 
-      {selectedRunId && (
-        <ActivityLogProvenanceExportBar
-          selectedRunId={selectedRunId}
-          onInspectProvenance={onInspectProvenance}
-          onExportProvenance={onExportProvenance}
-          isExporting={isExporting}
-          labels={provenanceLabels ?? labels.provenanceLabels}
-        />
-      )}
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+        <div className="mx-auto flex max-w-7xl flex-col gap-4">
+          {selectedRunId && (
+            <ActivityLogProvenanceExportBar
+              selectedRunId={selectedRunId}
+              onInspectProvenance={onInspectProvenance}
+              onExportProvenance={onExportProvenance}
+              isExporting={isExporting}
+              labels={provenanceLabels ?? labels.provenanceLabels}
+            />
+          )}
 
-      <OrciaDataCard testId="activity-events-card">
-        <ActivityLogEventsList
-          visibleEvents={visibleEvents}
-          selectedRunId={selectedRunId}
-          labels={labels}
-          onSelectRunId={onSelectRunId}
-        />
-      </OrciaDataCard>
+          <OrciaDataCard testId="activity-events-card" className="overflow-hidden">
+            <ActivityLogEventsList
+              visibleEvents={visibleEvents}
+              selectedRunId={selectedRunId}
+              labels={labels}
+              onSelectRunId={onSelectRunId}
+              onInspectProvenance={onInspectProvenance}
+              onExportProvenance={onExportProvenance}
+              isExporting={isExporting}
+            />
+          </OrciaDataCard>
+        </div>
+      </div>
     </div>
   );
 }

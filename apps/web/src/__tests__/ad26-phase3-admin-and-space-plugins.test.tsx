@@ -23,8 +23,8 @@ describe("AD-26 Phase 3 Admin & Space plugin governance UI (REQ-15, REQ-16)", ()
       "iam",
       "authentication",
       "models",
-      "packs",
       "connectors",
+      "packs",
     ]);
   });
 

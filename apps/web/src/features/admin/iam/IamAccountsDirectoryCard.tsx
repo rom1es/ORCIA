@@ -1,12 +1,17 @@
 import type { IamAccountResponse } from "@orcia/api-client";
-import { OrciaAlertBanner, OrciaButton, OrciaIcon, StatusBadge } from "@orcia/ui";
-import React from "react";
+import { OrciaAlertBanner, OrciaButton, OrciaIcon, OrciaTooltip, StatusBadge } from "@orcia/ui";
+import React, { useEffect, useMemo } from "react";
 import type { ConfiguredOrgUnit } from "../../../components/platformSetupStorageHelpers";
+import { resolveDictionaryForFlag } from "../../../i18n";
 import type { IamTabDictionarySection } from "../../../i18n/locales/iam_accounts_labels";
+import { resolveAccountTopology } from "./iamAccountTopology";
 import type { OfficialIamRoleKey } from "./iamApiBridge";
 
 export interface IamAccountsDirectoryCardProps {
+  readonly isFr?: boolean;
   readonly canMutate: boolean;
+  readonly searchQuery?: string;
+  readonly onVisibleCountChange?: (count: number) => void;
   readonly accounts: readonly IamAccountResponse[];
   readonly orgUnits: readonly ConfiguredOrgUnit[];
   readonly labels: IamTabDictionarySection;
@@ -20,7 +25,10 @@ export interface IamAccountsDirectoryCardProps {
 }
 
 export function IamAccountsDirectoryCard({
+  isFr,
   canMutate,
+  searchQuery = "",
+  onVisibleCountChange,
   accounts,
   orgUnits,
   labels,
@@ -33,6 +41,8 @@ export function IamAccountsDirectoryCard({
   onResetTemporaryPassword,
 }: IamAccountsDirectoryCardProps): React.ReactElement {
   const dir = labels.directory;
+  const effectiveIsFr = isFr ?? dir.statusActive === "Actif";
+  const extra = resolveDictionaryForFlag(effectiveIsFr).routesAndWizards.settingsHubExtra;
 
   const formatStatus = (
     status: IamAccountResponse["status"],
@@ -42,82 +52,51 @@ export function IamAccountsDirectoryCard({
     return { label: dir.statusDisabled, tone: "crimson" };
   };
 
-  const resolveAccountTopology = (acc: IamAccountResponse) => {
-    const principalLower = acc.principal_id.toLowerCase().trim();
-    const emailLower = acc.email ? acc.email.toLowerCase().trim() : null;
+  const rows = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return accounts
+      .map((acc) => ({ acc, topology: resolveAccountTopology(acc, orgUnits) }))
+      .filter(({ acc, topology }) => {
+        if (!q) return true;
+        const unitNames = [
+          ...topology.ledBus,
+          ...topology.ontologyLedBus,
+          ...topology.ledTeams,
+          ...topology.memberTeams,
+        ].map((u) => u.name.toLowerCase());
+        const roleLabels = acc.roles.map((r) =>
+          (labels.roles[r as OfficialIamRoleKey] ?? r).toLowerCase(),
+        );
+        return (
+          acc.display_name.toLowerCase().includes(q) ||
+          (acc.email ?? "").toLowerCase().includes(q) ||
+          acc.principal_id.toLowerCase().includes(q) ||
+          acc.roles.some((r) => r.toLowerCase().includes(q)) ||
+          roleLabels.some((lbl) => lbl.includes(q)) ||
+          unitNames.some((n) => n.includes(q))
+        );
+      });
+  }, [accounts, orgUnits, searchQuery, labels.roles]);
 
-    const isMatchUser = (idOrEmail?: string | null) => {
-      if (!idOrEmail) return false;
-      const lower = idOrEmail.toLowerCase().trim();
-      return lower === principalLower || (emailLower !== null && lower === emailLower);
-    };
-
-    const ledBus: ConfiguredOrgUnit[] = [];
-    const ontologyLedBus: ConfiguredOrgUnit[] = [];
-    const ledTeams: ConfiguredOrgUnit[] = [];
-    const memberTeams: ConfiguredOrgUnit[] = [];
-
-    for (const unit of orgUnits) {
-      const isLead =
-        (unit.level === "BU" && acc.led_bu_ids?.includes(unit.id)) ||
-        (unit.level === "TEAM" && acc.led_team_ids?.includes(unit.id)) ||
-        (Array.isArray(unit.leadUserIds) && unit.leadUserIds.some(isMatchUser)) ||
-        isMatchUser(unit.leadUserId);
-      const isOntoLead =
-        unit.level === "BU" &&
-        (Boolean(acc.ontology_led_bu_ids?.includes(unit.id)) ||
-          (Array.isArray(unit.ontologyLeadUserIds) &&
-            unit.ontologyLeadUserIds.some(isMatchUser)));
-
-      if (unit.level === "BU") {
-        if (isLead && !ledBus.some((b) => b.id === unit.id)) {
-          ledBus.push(unit);
-        }
-        if (isOntoLead && !ontologyLedBus.some((b) => b.id === unit.id)) {
-          ontologyLedBus.push(unit);
-        }
-      } else if (unit.level === "TEAM") {
-        if (isLead) {
-          if (!ledTeams.some((t) => t.id === unit.id)) {
-            ledTeams.push(unit);
-          }
-        } else {
-          const isMember =
-            acc.team_ids?.includes(unit.id) ||
-            acc.team_ids?.includes(unit.slug) ||
-            (Array.isArray(unit.memberUserIds) && unit.memberUserIds.some(isMatchUser));
-          if (isMember && !memberTeams.some((t) => t.id === unit.id)) {
-            memberTeams.push(unit);
-          }
-        }
-      }
-    }
-
-    return { ledBus, ontologyLedBus, ledTeams, memberTeams };
-  };
+  useEffect(() => {
+    onVisibleCountChange?.(rows.length);
+  }, [rows.length, onVisibleCountChange]);
 
   return (
     <section
       data-testid="iam-accounts-directory-card"
-      className="orcia-bento-card"
-      style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+      className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-card)] shadow-[var(--shadow-card)]"
     >
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "space-between",
-          alignItems: "flex-start",
-          flexWrap: "wrap",
-          gap: "10px",
-        }}
-      >
-        <div style={{ display: "flex", flexDirection: "column", gap: "4px" }}>
-          <h2 style={{ margin: 0, fontSize: "15px" }}>{dir.sectionTitle}</h2>
-          <p style={{ margin: 0, fontSize: "12.5px", color: "var(--color-muted-foreground)" }}>
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-[var(--color-border)] bg-[var(--color-surface-base)] px-5 py-3.5">
+        <div className="flex flex-col gap-0.5">
+          <h2 className="m-0 text-sm font-semibold text-[var(--color-foreground)]">
+            {dir.sectionTitle}
+          </h2>
+          <p className="m-0 text-[11px] text-[var(--color-muted-foreground)]">
             {dir.sectionSubtitle}
           </p>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
+        <div className="flex flex-wrap items-center gap-2">
           <OrciaButton
             variant="secondary"
             size="sm"
@@ -132,241 +111,251 @@ export function IamAccountsDirectoryCard({
             data-testid="iam-open-create-account-btn"
             disabled={!canMutate}
             onClick={onOpenCreateModal}
-            className="orcia-ds-btn orcia-ds-btn-primary"
+            className="orcia-ds-btn orcia-ds-btn-primary orcia-ds-btn-sm"
           >
-            <OrciaIcon name="user" size={14} />
+            <OrciaIcon name="userPlus" size={14} />
             <span>{dir.createAccountCta}</span>
           </button>
         </div>
       </div>
 
       {errorMessage ? (
-        <OrciaAlertBanner tone="crimson" testId="iam-accounts-error-banner">
-          {errorMessage}
-        </OrciaAlertBanner>
+        <div className="px-5 pt-3">
+          <OrciaAlertBanner tone="crimson" testId="iam-accounts-error-banner">
+            {errorMessage}
+          </OrciaAlertBanner>
+        </div>
       ) : null}
 
       {accounts.length === 0 ? (
         <p
           data-testid="iam-accounts-empty-state"
-          style={{ margin: 0, fontSize: "13px", color: "var(--color-muted-foreground)" }}
+          className="m-0 px-6 py-10 text-center text-sm text-[var(--color-muted-foreground)]"
         >
           {dir.emptyText}
         </p>
+      ) : rows.length === 0 ? (
+        <p
+          data-testid="iam-accounts-no-search-results"
+          className="m-0 px-6 py-10 text-center text-sm text-[var(--color-muted-foreground)]"
+        >
+          {extra.accountsNoSearchResults}
+        </p>
       ) : (
-        <div style={{ display: "grid", gap: "8px" }}>
-          {accounts.map((acc) => {
-            const statusInfo = formatStatus(acc.status);
-            const { ledBus, ontologyLedBus, ledTeams, memberTeams } = resolveAccountTopology(acc);
-            const hasBuLeadRole = acc.roles.includes("BU_LEAD");
-            const hasTeamLeadRole = acc.roles.includes("TEAM_LEAD");
-            const hasOntologyLeadRole = acc.roles.includes("ONTOLOGY_LEAD");
-            const showFallbackNoTeams =
-              acc.account_kind === "HUMAN" &&
-              ledBus.length === 0 &&
-              ontologyLedBus.length === 0 &&
-              ledTeams.length === 0 &&
-              memberTeams.length === 0 &&
-              !hasBuLeadRole &&
-              !hasTeamLeadRole &&
-              !hasOntologyLeadRole &&
-              acc.roles.some((r) => r !== "PLATFORM_ADMIN" && r !== "SECOPS");
+        <div className="overflow-x-auto">
+          <table
+            data-testid="iam-accounts-table"
+            className="w-full border-collapse text-left"
+          >
+            <thead>
+              <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-base)] text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted-foreground)]">
+                <th scope="col" className="px-4 py-3">{extra.accountsTableColAccount}</th>
+                <th scope="col" className="whitespace-nowrap px-3 py-3">{extra.accountsTableColStatus}</th>
+                <th scope="col" className="px-4 py-3">{extra.accountsTableColRolesAndScope}</th>
+                <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">
+                  {extra.accountsTableColActions}
+                </th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-[var(--color-border)] text-xs">
+              {rows.map(({ acc, topology }) => {
+                const statusInfo = formatStatus(acc.status);
+                const { ledBus, ontologyLedBus, ledTeams, memberTeams } = topology;
+                const hasBuLeadRole = acc.roles.includes("BU_LEAD");
+                const hasTeamLeadRole = acc.roles.includes("TEAM_LEAD");
+                const hasOntologyLeadRole = acc.roles.includes("ONTOLOGY_LEAD");
+                const showFallbackNoTeams =
+                  acc.account_kind === "HUMAN" &&
+                  ledBus.length === 0 &&
+                  ontologyLedBus.length === 0 &&
+                  ledTeams.length === 0 &&
+                  memberTeams.length === 0 &&
+                  !hasBuLeadRole &&
+                  !hasTeamLeadRole &&
+                  !hasOntologyLeadRole &&
+                  acc.roles.some((r) => r !== "PLATFORM_ADMIN" && r !== "SECOPS");
 
-            return (
-              <div
-                key={acc.id}
-                data-testid={`iam-account-row-${acc.id}`}
-                data-principal-id={acc.principal_id}
-                style={{
-                  padding: "10px 12px",
-                  borderRadius: "var(--radius-sm)",
-                  border: "1px solid var(--color-border)",
-                  backgroundColor: "var(--color-surface-card)",
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  flexWrap: "wrap",
-                  gap: "10px",
-                }}
-              >
-                <div style={{ display: "flex", flexDirection: "column", gap: "6px", flex: 1, minWidth: "240px" }}>
-                  <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "8px" }}>
-                    <strong style={{ fontSize: "13.5px" }}>{acc.display_name}</strong>
-                    <code
-                      style={{
-                        fontSize: "11.5px",
-                        fontFamily: "var(--font-mono)",
-                        color: "var(--color-muted-foreground)",
-                        padding: "1px 6px",
-                        borderRadius: "var(--radius-sm)",
-                        backgroundColor: "var(--color-surface-muted)",
-                      }}
-                    >
-                      {acc.email ?? acc.principal_id}
-                    </code>
-                    {acc.account_kind === "SERVICE_PRINCIPAL" ? (
-                      <StatusBadge label={dir.servicePrincipalBadge} tone="neutral" />
-                    ) : null}
-                    <StatusBadge label={statusInfo.label} tone={statusInfo.tone} />
-                  </div>
-
-                  <div style={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: "6px" }}>
-                    {acc.roles.map((roleKey) => (
-                      <StatusBadge
-                        key={roleKey}
-                        label={labels.roles[roleKey as OfficialIamRoleKey] ?? roleKey}
-                        tone={
-                          roleKey === "PLATFORM_ADMIN" || roleKey === "SECOPS"
-                            ? "cobalt"
-                            : "emerald"
-                        }
-                      />
-                    ))}
-
-                    {ledBus.length > 0 ? (
-                      <span
-                        data-testid={`iam-account-led-bus-${acc.id}`}
-                        style={{
-                          fontSize: "12px",
-                          color: "var(--color-foreground)",
-                          fontWeight: 600,
-                          marginLeft: "4px",
-                        }}
-                      >
-                        · {ledBus.length > 1 ? dir.ledBusPluralPrefix : dir.ledBusPrefix} {ledBus.map((u) => u.name).join(", ")}
-                      </span>
-                    ) : hasBuLeadRole ? (
-                      <span
-                        data-testid={`iam-account-led-bus-unassigned-${acc.id}`}
-                        style={{
-                          fontSize: "12px",
-                          color: "var(--color-arbitration-amber)",
-                          fontWeight: 500,
-                          marginLeft: "4px",
-                        }}
-                      >
-                        · {dir.ledBusPrefix} {dir.noLedBusAssigned}
-                      </span>
-                    ) : null}
-
-                    {ontologyLedBus.length > 0 ? (
-                      <span
-                        data-testid={`iam-account-ontology-led-bus-${acc.id}`}
-                        style={{
-                          fontSize: "12px",
-                          color: "var(--color-foreground)",
-                          fontWeight: 600,
-                          marginLeft: "4px",
-                        }}
-                      >
-                        · {ontologyLedBus.length > 1 ? dir.ontologyLedBusPluralPrefix : dir.ontologyLedBusPrefix} {ontologyLedBus.map((u) => u.name).join(", ")}
-                      </span>
-                    ) : hasOntologyLeadRole ? (
-                      <span
-                        data-testid={`iam-account-ontology-led-bus-unassigned-${acc.id}`}
-                        style={{
-                          fontSize: "12px",
-                          color: "var(--color-arbitration-amber)",
-                          fontWeight: 500,
-                          marginLeft: "4px",
-                        }}
-                      >
-                        · {dir.ontologyLedBusPrefix} {dir.noOntologyLedBusAssigned}
-                      </span>
-                    ) : null}
-
-                    {ledTeams.length > 0 ? (
-                      <span
-                        data-testid={`iam-account-led-teams-${acc.id}`}
-                        style={{
-                          fontSize: "12px",
-                          color: "var(--color-foreground)",
-                          fontWeight: 600,
-                          marginLeft: "4px",
-                        }}
-                      >
-                        · {ledTeams.length > 1 ? dir.ledTeamsPluralPrefix : dir.ledTeamSingularPrefix} {ledTeams.map((u) => u.name).join(", ")}
-                      </span>
-                    ) : hasTeamLeadRole ? (
-                      <span
-                        data-testid={`iam-account-led-teams-unassigned-${acc.id}`}
-                        style={{
-                          fontSize: "12px",
-                          color: "var(--color-arbitration-amber)",
-                          fontWeight: 500,
-                          marginLeft: "4px",
-                        }}
-                      >
-                        · {dir.ledTeamSingularPrefix} {dir.noLedTeamsAssigned}
-                      </span>
-                    ) : null}
-
-                    {memberTeams.length > 0 ? (
-                      <span
-                        data-testid={`iam-account-member-teams-${acc.id}`}
-                        style={{
-                          fontSize: "12px",
-                          color: "var(--color-foreground)",
-                          fontWeight: 600,
-                          marginLeft: "4px",
-                        }}
-                      >
-                        · {memberTeams.length > 1 ? dir.memberTeamsPluralPrefix : dir.memberTeamSingularPrefix} {memberTeams.map((u) => u.name).join(", ")}
-                      </span>
-                    ) : null}
-
-                    {showFallbackNoTeams ? (
-                      <span
-                        data-testid={`iam-account-no-teams-${acc.id}`}
-                        style={{
-                          fontSize: "12px",
-                          color: "var(--color-muted-foreground)",
-                          marginLeft: "4px",
-                        }}
-                      >
-                        · {dir.noTeamsAssigned}
-                      </span>
-                    ) : null}
-                  </div>
-                </div>
-
-                <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-                  {acc.account_kind === "HUMAN" && authMode !== "SSO" && onResetTemporaryPassword ? (
-                    <button
-                      type="button"
-                      data-testid={`iam-reset-password-account-btn-${acc.id}`}
-                      disabled={!canMutate}
-                      onClick={() => onResetTemporaryPassword(acc)}
-                      className="orcia-ds-btn orcia-ds-btn-secondary"
-                      style={{ padding: "5px 10px", fontSize: "12px" }}
-                    >
-                      {dir.resetPasswordButton}
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    data-testid={`iam-edit-account-btn-${acc.id}`}
-                    disabled={!canMutate}
-                    onClick={() => onOpenEditModal(acc)}
-                    className="orcia-ds-btn orcia-ds-btn-secondary"
-                    style={{ padding: "5px 10px", fontSize: "12px" }}
+                return (
+                  <tr
+                    key={acc.id}
+                    data-testid={`iam-account-row-${acc.id}`}
+                    data-principal-id={acc.principal_id}
+                    className="transition-colors hover:bg-[var(--color-surface-hover)]"
                   >
-                    {dir.editButton}
-                  </button>
-                  <button
-                    type="button"
-                    data-testid={`iam-delete-account-btn-${acc.id}`}
-                    disabled={!canMutate}
-                    onClick={() => onDeleteAccount(acc)}
-                    className="orcia-ds-btn orcia-ds-btn-danger"
-                    style={{ padding: "5px 10px", fontSize: "12px" }}
-                  >
-                    {dir.deleteButton}
-                  </button>
-                </div>
-              </div>
-            );
-          })}
+                    <td className="px-4 py-3 align-top">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="font-semibold text-[var(--color-foreground)]">
+                          {acc.display_name}
+                        </span>
+                        <StatusBadge
+                          label={acc.email ?? acc.principal_id}
+                          tone="neutral"
+                          monospace
+                        />
+                        {acc.account_kind === "SERVICE_PRINCIPAL" ? (
+                          <StatusBadge label={dir.servicePrincipalBadge} tone="neutral" />
+                        ) : null}
+                      </div>
+                    </td>
+
+                    <td className="whitespace-nowrap px-3 py-3 align-top">
+                      <StatusBadge label={statusInfo.label} tone={statusInfo.tone} />
+                    </td>
+
+                    <td className="px-4 py-3 align-top">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {acc.roles.map((roleKey) => (
+                          <StatusBadge
+                            key={roleKey}
+                            label={labels.roles[roleKey as OfficialIamRoleKey] ?? roleKey}
+                            tone={
+                              roleKey === "PLATFORM_ADMIN" || roleKey === "SECOPS"
+                                ? "cobalt"
+                                : "emerald"
+                            }
+                          />
+                        ))}
+
+                        {ledBus.length > 0 ? (
+                          <span
+                            data-testid={`iam-account-led-bus-${acc.id}`}
+                            className="ml-1 text-[11px]"
+                            style={{ color: "var(--color-foreground)", fontWeight: 600 }}
+                          >
+                            · {ledBus.length > 1 ? dir.ledBusPluralPrefix : dir.ledBusPrefix}{" "}
+                            {ledBus.map((u) => u.name).join(", ")}
+                          </span>
+                        ) : hasBuLeadRole ? (
+                          <span
+                            data-testid={`iam-account-led-bus-unassigned-${acc.id}`}
+                            className="ml-1 text-[11px] font-medium"
+                            style={{ color: "var(--color-arbitration-amber)" }}
+                          >
+                            · {dir.ledBusPrefix} {dir.noLedBusAssigned}
+                          </span>
+                        ) : null}
+
+                        {ontologyLedBus.length > 0 ? (
+                          <span
+                            data-testid={`iam-account-ontology-led-bus-${acc.id}`}
+                            className="ml-1 text-[11px]"
+                            style={{ color: "var(--color-foreground)", fontWeight: 600 }}
+                          >
+                            ·{" "}
+                            {ontologyLedBus.length > 1
+                              ? dir.ontologyLedBusPluralPrefix
+                              : dir.ontologyLedBusPrefix}{" "}
+                            {ontologyLedBus.map((u) => u.name).join(", ")}
+                          </span>
+                        ) : hasOntologyLeadRole ? (
+                          <span
+                            data-testid={`iam-account-ontology-led-bus-unassigned-${acc.id}`}
+                            className="ml-1 text-[11px] font-medium"
+                            style={{ color: "var(--color-arbitration-amber)" }}
+                          >
+                            · {dir.ontologyLedBusPrefix} {dir.noOntologyLedBusAssigned}
+                          </span>
+                        ) : null}
+
+                        {ledTeams.length > 0 ? (
+                          <span
+                            data-testid={`iam-account-led-teams-${acc.id}`}
+                            className="ml-1 text-[11px]"
+                            style={{ color: "var(--color-foreground)", fontWeight: 600 }}
+                          >
+                            ·{" "}
+                            {ledTeams.length > 1
+                              ? dir.ledTeamsPluralPrefix
+                              : dir.ledTeamSingularPrefix}{" "}
+                            {ledTeams.map((u) => u.name).join(", ")}
+                          </span>
+                        ) : hasTeamLeadRole ? (
+                          <span
+                            data-testid={`iam-account-led-teams-unassigned-${acc.id}`}
+                            className="ml-1 text-[11px] font-medium"
+                            style={{ color: "var(--color-arbitration-amber)" }}
+                          >
+                            · {dir.ledTeamSingularPrefix} {dir.noLedTeamsAssigned}
+                          </span>
+                        ) : null}
+
+                        {memberTeams.length > 0 ? (
+                          <span
+                            data-testid={`iam-account-member-teams-${acc.id}`}
+                            className="ml-1 text-[11px]"
+                            style={{ color: "var(--color-foreground)", fontWeight: 600 }}
+                          >
+                            ·{" "}
+                            {memberTeams.length > 1
+                              ? dir.memberTeamsPluralPrefix
+                              : dir.memberTeamSingularPrefix}{" "}
+                            {memberTeams.map((u) => u.name).join(", ")}
+                          </span>
+                        ) : null}
+
+                        {showFallbackNoTeams ? (
+                          <span
+                            data-testid={`iam-account-no-teams-${acc.id}`}
+                            className="ml-1 text-[11px] text-[var(--color-muted-foreground)]"
+                          >
+                            · {dir.noTeamsAssigned}
+                          </span>
+                        ) : null}
+                      </div>
+                    </td>
+
+                    <td className="whitespace-nowrap px-4 py-3 text-right align-top">
+                      <div className="inline-flex items-center justify-end gap-1">
+                        {acc.account_kind === "HUMAN" &&
+                        authMode !== "SSO" &&
+                        onResetTemporaryPassword ? (
+                          <OrciaTooltip content={dir.resetPasswordButton}>
+                            <button
+                              type="button"
+                              data-testid={`iam-reset-password-account-btn-${acc.id}`}
+                              aria-label={`${dir.resetPasswordButton} — ${acc.display_name}`}
+                              title={dir.resetPasswordButton}
+                              disabled={!canMutate}
+                              onClick={() => onResetTemporaryPassword(acc)}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-base)] text-[var(--color-muted-foreground)] transition-colors hover:border-[var(--color-primary-cobalt)] hover:text-[var(--color-primary-cobalt)] disabled:opacity-50"
+                            >
+                              <OrciaIcon name="keyLock" size={14} />
+                            </button>
+                          </OrciaTooltip>
+                        ) : null}
+                        <OrciaTooltip content={dir.editButton}>
+                          <button
+                            type="button"
+                            data-testid={`iam-edit-account-btn-${acc.id}`}
+                            aria-label={`${dir.editButton} — ${acc.display_name}`}
+                            title={dir.editButton}
+                            disabled={!canMutate}
+                            onClick={() => onOpenEditModal(acc)}
+                            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-base)] text-[var(--color-muted-foreground)] transition-colors hover:border-[var(--color-border-focus)] hover:text-[var(--color-foreground)] disabled:opacity-50"
+                          >
+                            <OrciaIcon name="pen" size={14} />
+                          </button>
+                        </OrciaTooltip>
+                        <OrciaTooltip content={dir.deleteButton}>
+                          <button
+                            type="button"
+                            data-testid={`iam-delete-account-btn-${acc.id}`}
+                            aria-label={`${dir.deleteButton} — ${acc.display_name}`}
+                            title={dir.deleteButton}
+                            disabled={!canMutate}
+                            onClick={() => onDeleteAccount(acc)}
+                            className="orcia-ds-btn-danger inline-flex h-8 w-8 items-center justify-center rounded-lg transition-colors disabled:opacity-50"
+                          >
+                            <OrciaIcon name="trash" size={14} />
+                          </button>
+                        </OrciaTooltip>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       )}
     </section>

@@ -11,7 +11,11 @@
  * - No raw latency or database names in user-facing French text
  */
 
-import type { HumanMasteryLabels, RemoteServicesTabLabels } from "@orcia/ui";
+import type {
+  FinopsTeamsSpacesLabels,
+  HumanMasteryLabels,
+  RemoteServicesTabLabels,
+} from "@orcia/ui";
 
 export interface FinopsDictionarySection {
   finops: {
@@ -97,6 +101,7 @@ export interface FinopsDictionarySection {
     };
     remoteServices: RemoteServicesTabLabels;
     humanMastery: HumanMasteryLabels;
+    teamsSpaces: FinopsTeamsSpacesLabels;
   };
 }
 
