@@ -10,6 +10,7 @@ import { Route as activityRoute } from "./routes/activity";
 import { Route as bootstrapRoute } from "./routes/bootstrap";
 import { Route as cockpitRoute } from "./routes/cockpit";
 import { Route as finopsRoute } from "./routes/finops";
+import { Route as glossaryRoute } from "./routes/glossary";
 import { Route as helpRoute } from "./routes/help";
 import { Route as indexRoute } from "./routes/index";
 import { Route as loginRoute } from "./routes/login";
@@ -92,6 +93,7 @@ export const routeTree = rootRoute.addChildren([
   loginRoute,
   cockpitRoute,
   organizationRoute,
+  glossaryRoute,
   finopsRoute,
   adminRoute,
   helpRoute,

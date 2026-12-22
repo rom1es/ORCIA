@@ -1,5 +1,5 @@
 import { OrciaAlertBanner, OrciaPageHeader, OrciaTabStrip } from "@orcia/ui";
-import { createRoute, useNavigate } from "@tanstack/react-router";
+import { createRoute, redirect, useNavigate } from "@tanstack/react-router";
 import React, { useEffect, useState } from "react";
 import { usePlatformSetup } from "../components/platformSetupStore";
 import { useShellNavigation } from "../components/ShellContainer";
@@ -143,5 +143,10 @@ export const Route = createRoute({
   getParentRoute: () => rootRoute,
   path: "/organization",
   validateSearch: validateOrciaRouteSearch,
+  beforeLoad: ({ search }) => {
+    if (search.tab === "glossary") {
+      throw redirect({ to: "/glossary", replace: true });
+    }
+  },
   component: OrganizationRouteComponent,
 });

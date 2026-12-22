@@ -77,7 +77,7 @@ describe("Story 33.2b Lot 2 — /organization Glossary, /inbox Drawer Claims & /
 
     const { router } = await mountAt("/organization?tab=glossary");
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/organization");
+      expect(router.state.location.pathname).toBe("/glossary");
     });
     expect(await screen.findByTestId("organization-glossary-tab-panel")).toBeDefined();
     expect(screen.queryByTestId("organization-readonly-access-banner")).toBeNull();
@@ -85,7 +85,7 @@ describe("Story 33.2b Lot 2 — /organization Glossary, /inbox Drawer Claims & /
     expect(screen.getByTestId("ontology-tab-proposals")).toBeDefined();
     expect(document.querySelectorAll("h1").length).toBe(1);
 
-    fireEvent.click(screen.getByTestId("organization-tab-structure"));
+    await router.navigate({ to: "/organization" });
     expect(await screen.findByTestId("organization-readonly-access-banner")).toBeDefined();
     expect(document.querySelectorAll("h1").length).toBe(1);
   });

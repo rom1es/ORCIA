@@ -9,12 +9,12 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
   "lastSyncedDate": "2026-12-22",
   "stats": {
     "activeRoutesCount": 25,
-    "uiPrimitivesCount": 158,
+    "uiPrimitivesCount": 160,
     "installedPacksCount": 2,
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 385,
+    "techLeadReportsCount": 386,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -93,6 +93,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "ContextualInfoTriggerButton",
     "DeliverablePreviewDialog",
     "DeliverablesTabPanel",
+    "DialogPrimitive",
     "DisabledButtonAlertIndicator",
     "DnaStarlarkCompilerAndGlossaryLifecycleView",
     "DurableWizardRunnerView",
@@ -134,6 +135,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "ORCIA_SCOPE_LEVEL_ICON_NAMES",
     "ORCIA_SPACE_MENU_ICON_NAMES",
     "OntologyAndKbExplorerPanel",
+    "OntologyTripartiteAndStaleSection",
     "OrciaAlertBanner",
     "OrciaButton",
     "OrciaDataCard",
@@ -595,6 +597,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-22-story-wire-ts-typecheck-and-ui-audits-in-post-worker-gate-wire-ts-typecheck-and-fast-ui-audits-in-post-worker-gate-tech-lead-report.md",
       "domain": "tooling",
       "summary": "Fix 1 (P0): Reuse resolve_ts_packages in scripts/agent_check_lib/gate_runner.py to run pnpm --filter <pkg> typecheck (plus transitive @orcia/web consumer expansion) and shell-free *-audit.te…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S4.1",
+      "reportFile": "2026-12-22-story-s4-1-dedicated-platform-glossary-route-with-entity-level-filters-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "S4.1 — Dedicated Platform Glossary Route with Entity-Level Filters, Edit Modal, and Org Redirect"
     },
     {
       "date": "2026-12-22",

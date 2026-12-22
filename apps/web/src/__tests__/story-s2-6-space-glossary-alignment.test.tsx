@@ -290,11 +290,11 @@ describe("S2.6 — SpaceGlossaryRouteView integrated header, tabs, search, edit 
     expect(screen.getByTestId("glossary-fifo-queue-panel").textContent).toContain("/15)");
     expect(screen.getByTestId("in-flow-top3-panel")).toBeDefined();
 
-    // Platform Glossary link navigates to /organization?tab=glossary
+    // Platform Glossary link redirects /organization?tab=glossary -> /glossary
     fireEvent.click(screen.getByTestId("space-glossary-platform-link-btn"));
     await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/organization");
-      expect(router.state.location.searchStr).toContain("tab=glossary");
+      expect(router.state.location.pathname).toBe("/glossary");
+      expect(router.state.location.searchStr).toBe("");
     });
   });
 

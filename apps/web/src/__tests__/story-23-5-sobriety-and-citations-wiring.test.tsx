@@ -142,9 +142,9 @@ describe("Story 23.5 — Cockpit sobriety, ModuleWorkspaceView inbox headerless,
     expect(screen.queryByTestId("module-uri-badge-inbox")).toBeNull();
 
     await router.navigate({ to: "/organization", search: { tab: "glossary" } });
-    expect(await screen.findByTestId("organization-page")).toBeTruthy();
+    expect(await screen.findByTestId("platform-glossary-view")).toBeTruthy();
     expect(screen.getByTestId("organization-glossary-tab-panel")).toBeTruthy();
-    expect(router.state.location.pathname).toBe("/organization");
+    expect(router.state.location.pathname).toBe("/glossary");
 
     await router.navigate({ to: "/spaces/$workspaceId/reviews", params: { workspaceId: WS_ID } });
     expect(await screen.findByTestId("space-reviews-route-view")).toBeTruthy();

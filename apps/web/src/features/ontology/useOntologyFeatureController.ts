@@ -19,14 +19,21 @@ import {
   type WritableScopeOptionItem,
 } from "../../components/ontologyApiBridge";
 import type { OntologyGlossaryCopy } from "../../i18n/locales/ontology_glossary_labels";
+import { formatI18nTemplate } from "../../i18n";
 import { formatRfc9457ErrorToBanner } from "../../lib/formatRfc9457ErrorToBanner";
+import { mergeProfileTranslationsOnEdit } from "../../lib/ontologyProfileTranslations";
+import { normalizeOntologyTier } from "./platformGlossaryHelpers";
+
+export type PlatformGlossaryTabKey = "EXPLORER" | "PROPOSALS" | "TRIPARTITE";
+
+const TIER_SORT_ORDER = { L1: 1, L2: 2, L3: 3, L4: 4 } as const;
 
 export function useOntologyFeatureController(
   typedLocale: "fr" | "en",
   copy: OntologyGlossaryCopy,
 ) {
   const { activeScopeId } = useShellNavigation();
-  const [activeTab, setActiveTab] = useState<"EXPLORER" | "PROPOSALS">("EXPLORER");
+  const [activeTab, setActiveTab] = useState<PlatformGlossaryTabKey>("EXPLORER");
   const [concepts, setConcepts] = useState<UiOntologyConceptView[]>([]);
   const [writableScopes, setWritableScopes] = useState<WritableScopeOptionItem[]>([]);
   const [proposals, setProposals] = useState<OntologyPromotionProposalDetailItem[]>([]);
@@ -37,6 +44,7 @@ export function useOntologyFeatureController(
   const [conceptDef, setConceptDef] = useState("");
   const [selectedScopeIdx, setSelectedScopeIdx] = useState<number>(0);
   const [isSaving, setIsSaving] = useState(false);
+  const [isUpdating, setIsUpdating] = useState(false);
   const [isAuditingTripartite, setIsAuditingTripartite] = useState(false);
   const [busyProposalId, setBusyProposalId] = useState<string | null>(null);
   const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
@@ -50,7 +58,10 @@ export function useOntologyFeatureController(
         fetchOntologyRagStateFromApi(typedLocale),
       ]);
       setConcepts(conceptsRes.concepts);
-      setWritableScopes(conceptsRes.writableScopes);
+      const sortedScopes = [...conceptsRes.writableScopes].sort(
+        (a, b) => TIER_SORT_ORDER[normalizeOntologyTier(a.level)] - TIER_SORT_ORDER[normalizeOntologyTier(b.level)],
+      );
+      setWritableScopes(sortedScopes);
       setProposals(promosRes.proposals);
       setPendingCount(promosRes.pendingCount);
       setTripartiteEdges(ragStateRes.tripartiteEdges);
@@ -170,11 +181,47 @@ export function useOntologyFeatureController(
     }
   };
 
+  const handleUpdateConcept = async (
+    concept: UiOntologyConceptView,
+    updates: { readonly canonicalTerm: string; readonly definitionText: string },
+  ): Promise<boolean> => {
+    setIsUpdating(true);
+    setErrorBanner(null);
+    setFeedbackBanner(null);
+    try {
+      await upsertOntologyConceptToApi(typedLocale, {
+        conceptKey: concept.conceptKey,
+        canonicalTerm: updates.canonicalTerm,
+        level: concept.level,
+        scopeId: concept.scopeId,
+        definitionText: updates.definitionText,
+        synonyms: concept.synonyms,
+        profileTranslations: mergeProfileTranslationsOnEdit(
+          concept.profileTranslations,
+          concept.definitionText,
+          updates.definitionText,
+        ),
+      });
+      setFeedbackBanner(
+        formatI18nTemplate(copy.workspaceGlossaryUpdatedTemplate, { term: updates.canonicalTerm }),
+      );
+      await loadOntologyData();
+      return true;
+    } catch (err: unknown) {
+      setErrorBanner(
+        formatRfc9457ErrorToBanner(err, typedLocale, copy.glossaryTermResourceLabel).fullText,
+      );
+      return false;
+    } finally {
+      setIsUpdating(false);
+    }
+  };
+
   return {
     activeTab, setActiveTab, concepts, writableScopes, proposals, pendingCount,
     tripartiteEdges, staleAlerts, conceptName, setConceptName, conceptDef, setConceptDef,
-    selectedScopeIdx, setSelectedScopeIdx, isSaving, isAuditingTripartite, busyProposalId,
-    feedbackBanner, errorBanner, handleAddConcept, handleAuditDocVsCode,
+    selectedScopeIdx, setSelectedScopeIdx, isSaving, isUpdating, isAuditingTripartite, busyProposalId,
+    feedbackBanner, errorBanner, handleAddConcept, handleUpdateConcept, handleAuditDocVsCode,
     handleProposePromotion, handleDecideProposal,
   };
 }

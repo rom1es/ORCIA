@@ -1,13 +1,34 @@
 import {
-  OntologyAndKbExplorerPanel,
+  GlossaryTermEditDialog,
+  OntologyTripartiteAndStaleSection,
   OrciaAlertBanner,
-  OrciaIcon,
-  type UiOntologyLevel,
+  OrciaIntegratedPageHeader,
+  OrciaTabStrip,
+  type UiOntologyConceptView,
 } from "@orcia/ui";
-import React from "react";
-import { formatI18nTemplate, useI18n } from "../../i18n";
+import React, { useMemo, useState } from "react";
+import { usePlatformSetup } from "../../components/platformSetupStore";
+import { formatI18nTemplate, normalizeWebLocale, useI18n } from "../../i18n";
+import { getPlatformGlossaryCopy } from "../../i18n/locales/platform_glossary_labels";
 import { OntologyPromotionProposalsTab } from "./OntologyPromotionProposalsTab";
-import { useOntologyFeatureController } from "./useOntologyFeatureController";
+import {
+  buildConceptSiblingsMap,
+  buildGlossaryEntityOptions,
+  countConceptsByEntity,
+  countConceptsByTier,
+  filterPlatformGlossaryConcepts,
+  filterPlatformGlossaryProposals,
+  formatConceptBadgeLabel,
+  type GlossaryLevelFilter,
+} from "./platformGlossaryHelpers";
+import {
+  PlatformGlossaryTermsSection,
+  PlatformGlossaryToolbar,
+} from "./PlatformGlossaryTermsSection";
+import {
+  useOntologyFeatureController,
+  type PlatformGlossaryTabKey,
+} from "./useOntologyFeatureController";
 
 export interface OntologyFeaturePanelProps {
   readonly embeddedInOrganization?: boolean;
@@ -15,192 +36,297 @@ export interface OntologyFeaturePanelProps {
 
 export function OntologyFeaturePanel({
   embeddedInOrganization = false,
-}: OntologyFeaturePanelProps = {}) {
+}: OntologyFeaturePanelProps = {}): React.ReactElement {
   const { dictionary, locale } = useI18n();
+  const typedLocale = normalizeWebLocale(locale);
   const copy = dictionary.ontologyGlossary;
+  const pCopy = getPlatformGlossaryCopy(typedLocale);
   const lot2Copy = dictionary.spaceScopedCapabilities.lot2;
+  const { orgUnits, workspaces } = usePlatformSetup();
+
   const {
     activeTab, setActiveTab, concepts, writableScopes, proposals, pendingCount,
     tripartiteEdges, staleAlerts, conceptName, setConceptName, conceptDef, setConceptDef,
-    selectedScopeIdx, setSelectedScopeIdx, isSaving, isAuditingTripartite, busyProposalId,
-    feedbackBanner, errorBanner, handleAddConcept, handleAuditDocVsCode,
-    handleProposePromotion, handleDecideProposal,
-  } = useOntologyFeatureController(locale, copy);
+    selectedScopeIdx, setSelectedScopeIdx, isSaving, isUpdating, isAuditingTripartite,
+    busyProposalId, feedbackBanner, errorBanner, handleAddConcept, handleUpdateConcept,
+    handleAuditDocVsCode, handleProposePromotion, handleDecideProposal,
+  } = useOntologyFeatureController(typedLocale, copy);
 
-  return (
-    <div style={{ display: "flex", flexDirection: "column", gap: "16px" }}>
+  const [searchQuery, setSearchQuery] = useState("");
+  const [levelFilter, setLevelFilter] = useState<GlossaryLevelFilter>("all");
+  const [entityFilter, setEntityFilter] = useState("all");
+  const [ragQuery, setRagQuery] = useState("");
+  const [tripartiteStatus, setTripartiteStatus] = useState<string | null>(null);
+  const [editingConcept, setEditingConcept] = useState<UiOntologyConceptView | null>(null);
+
+  const entityOptions = useMemo(
+    () => buildGlossaryEntityOptions({ orgUnits, workspaces, concepts, writableScopes, copy: pCopy }),
+    [orgUnits, workspaces, concepts, writableScopes, pCopy],
+  );
+  const entityByKey = useMemo(
+    () => new Map(entityOptions.map((o) => [o.key, o])),
+    [entityOptions],
+  );
+  const countsByEntity = useMemo(() => countConceptsByEntity(concepts), [concepts]);
+  const countsByTier = useMemo(() => countConceptsByTier(concepts), [concepts]);
+  const siblingsByTerm = useMemo(() => buildConceptSiblingsMap(concepts), [concepts]);
+  const pendingConceptKeys = useMemo(
+    () =>
+      new Set(
+        proposals.filter((p) => p.status === "PENDING_REVIEW").map((p) => p.concept_key),
+      ),
+    [proposals],
+  );
+
+  const filteredConcepts = useMemo(
+    () =>
+      filterPlatformGlossaryConcepts({
+        concepts,
+        levelFilter,
+        entityFilter,
+        searchQuery,
+        entityByKey,
+      }),
+    [concepts, levelFilter, entityFilter, searchQuery, entityByKey],
+  );
+
+  const filteredProposals = useMemo(
+    () => filterPlatformGlossaryProposals(proposals, searchQuery),
+    [proposals, searchQuery],
+  );
+
+  const normalizedRagQuery = ragQuery.trim().toLowerCase();
+  const filteredEdges = useMemo(
+    () =>
+      normalizedRagQuery
+        ? tripartiteEdges.filter(
+            (e) =>
+              e.sourceUri.toLowerCase().includes(normalizedRagQuery) ||
+              e.targetUri.toLowerCase().includes(normalizedRagQuery) ||
+              e.relationType.toLowerCase().includes(normalizedRagQuery),
+          )
+        : tripartiteEdges,
+    [tripartiteEdges, normalizedRagQuery],
+  );
+
+  const handleSelectLevel = (nextLevel: GlossaryLevelFilter) => {
+    setLevelFilter(nextLevel);
+    if (
+      nextLevel !== "all" &&
+      entityFilter !== "all" &&
+      entityByKey.get(entityFilter)?.tier !== nextLevel
+    ) {
+      setEntityFilter("all");
+    }
+  };
+
+  const handleSelectEntity = (nextKey: string) => {
+    setEntityFilter(nextKey);
+    if (nextKey === "all") return;
+    const entity = entityByKey.get(nextKey);
+    if (entity && levelFilter !== "all" && levelFilter !== entity.tier) {
+      setLevelFilter(entity.tier);
+    }
+  };
+
+  const proposalsTabLabel =
+    pendingCount > 0
+      ? `${copy.tabProposalsPrefix} (${pendingCount})`
+      : copy.tabProposalsPrefix;
+
+  const hasAlerts = Boolean(embeddedInOrganization || errorBanner || feedbackBanner || tripartiteStatus);
+  const alertSlot = hasAlerts ? (
+    <div className="flex flex-col gap-2">
       {embeddedInOrganization ? (
-        <OrciaAlertBanner
-          tone="cobalt"
-          role="status"
-          testId="organization-glossary-role-banner"
-        >
+        <OrciaAlertBanner tone="cobalt" role="status" testId="organization-glossary-role-banner">
           {formatI18nTemplate(lot2Copy.orgGlossaryRoleSummaryTemplate, {
             role: dictionary.roleDisplayLabels.ontologyLead,
           })}
         </OrciaAlertBanner>
       ) : null}
-      <nav role="tablist" className="orcia-ds-tabs">
-        <button
-          type="button"
-          role="tab"
-          data-testid="ontology-tab-explorer"
-          aria-selected={activeTab === "EXPLORER"}
-          onClick={() => setActiveTab("EXPLORER")}
-          className="orcia-ds-tab"
-        >
-          <OrciaIcon name="bookOpen" /> <span>{copy.tabExplorer}</span>
-        </button>
-        <button
-          type="button"
-          role="tab"
-          data-testid="ontology-tab-proposals"
-          aria-selected={activeTab === "PROPOSALS"}
-          onClick={() => setActiveTab("PROPOSALS")}
-          className="orcia-ds-tab"
-        >
-          <OrciaIcon name="promoteUp" />{" "}
-          <span>
-            {pendingCount > 0 ? `${copy.tabProposalsPrefix} (${pendingCount})` : copy.tabProposalsPrefix}
-          </span>
-        </button>
-      </nav>
-
-      {errorBanner && (
+      {errorBanner ? (
         <OrciaAlertBanner tone="crimson" role="alert" testId="ontology-error-banner">
           {errorBanner}
         </OrciaAlertBanner>
-      )}
-      {feedbackBanner && (
+      ) : null}
+      {feedbackBanner ? (
         <OrciaAlertBanner tone="emerald" testId="ontology-feedback-banner">
           {feedbackBanner}
         </OrciaAlertBanner>
-      )}
+      ) : null}
+      {tripartiteStatus ? (
+        <OrciaAlertBanner tone="cobalt" testId="ontology-action-banner">
+          {tripartiteStatus}
+        </OrciaAlertBanner>
+      ) : null}
+    </div>
+  ) : undefined;
 
-      {activeTab === "EXPLORER" ? (
-        <>
-          <section
-            data-testid="ontology-create-concept-card"
-            className="orcia-bento-card"
-            style={{ display: "flex", flexDirection: "column", gap: "10px" }}
-          >
-            <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-              <strong>{copy.addSectionTitle}</strong>
-            </div>
+  return (
+    <div
+      data-testid="platform-glossary-view"
+      className="flex h-full min-h-0 flex-1 flex-col bg-[var(--color-surface-bg)]"
+    >
+      <OrciaIntegratedPageHeader
+        testId="platform-glossary-header"
+        icon="vocabulary"
+        title={pCopy.pageTitle}
+        subtitle={pCopy.pageSubtitle}
+        tabs={
+          <OrciaTabStrip<PlatformGlossaryTabKey>
+            ariaLabel={pCopy.tabsAriaLabel}
+            variant="underline"
+            activeTabId={activeTab}
+            onSelectTab={(tab) => {
+              setActiveTab(tab);
+              setSearchQuery("");
+              setTripartiteStatus(null);
+            }}
+            testId="platform-glossary-tabs"
+            tabs={[
+              {
+                key: "EXPLORER",
+                label: pCopy.tabTerms,
+                icon: "vocabulary",
+                count: concepts.length,
+                testId: "ontology-tab-explorer",
+              },
+              {
+                key: "PROPOSALS",
+                label: proposalsTabLabel,
+                icon: "promoteUp",
+                testId: "ontology-tab-proposals",
+              },
+              {
+                key: "TRIPARTITE",
+                label: pCopy.tabTripartite,
+                icon: "dna",
+                count: staleAlerts.length || undefined,
+                testId: "ontology-tab-tripartite",
+              },
+            ]}
+          />
+        }
+        alertSlot={alertSlot}
+      />
 
-            {writableScopes.length === 0 ? (
-              <p
-                data-testid="ontology-readonly-notice"
-                style={{ margin: 0, fontSize: "12px", color: "var(--color-muted-foreground)" }}
-              >
-                {copy.noWritableLevelBanner}
-              </p>
-            ) : (
-              <form
-                data-testid="ontology-create-concept-form"
-                autoComplete="off"
-                data-lpignore="true"
-                data-form-type="other"
-                onSubmit={handleAddConcept}
-                style={{ display: "flex", flexWrap: "wrap", gap: "8px" }}
-              >
-                <select
-                  data-testid="ontology-level-select"
-                  value={String(selectedScopeIdx)}
-                  onChange={(e) => setSelectedScopeIdx(Number(e.target.value))}
-                  style={{
-                    padding: "7px 10px",
-                    borderRadius: "var(--radius-sm)",
-                    border: "1px solid var(--color-border)",
-                    backgroundColor: "var(--color-surface-card)",
-                    color: "var(--color-foreground)",
-                  }}
-                >
-                  {writableScopes.map((opt, idx) => {
-                    const levelLabel = copy.levelLabels[opt.level as UiOntologyLevel] ?? opt.level;
-                    const displayLabel =
-                      opt.label.trim().toLowerCase() === levelLabel.trim().toLowerCase()
-                        ? levelLabel
-                        : `${levelLabel} · ${opt.label}`;
-                    return (
-                      <option key={`${opt.level}:${opt.scope_id}`} value={String(idx)}>
-                        {displayLabel}
-                      </option>
-                    );
-                  })}
-                </select>
-                <input
-                  type="text"
-                  autoComplete="off"
-                  data-lpignore="true"
-                  data-1p-ignore="true"
-                  data-bwignore="true"
-                  data-form-type="other"
-                  data-testid="ontology-concept-name-input"
-                  value={conceptName}
-                  onChange={(e) => setConceptName(e.target.value)}
-                  placeholder={copy.termPlaceholder}
-                  style={{
-                    flex: 1,
-                    minWidth: "180px",
-                    padding: "7px 10px",
-                    borderRadius: "var(--radius-sm)",
-                    border: "1px solid var(--color-border)",
-                  }}
-                />
-                <input
-                  type="text"
-                  autoComplete="off"
-                  data-lpignore="true"
-                  data-1p-ignore="true"
-                  data-bwignore="true"
-                  data-form-type="other"
-                  data-testid="ontology-concept-def-input"
-                  value={conceptDef}
-                  onChange={(e) => setConceptDef(e.target.value)}
-                  placeholder={copy.defPlaceholder}
-                  style={{
-                    flex: 2,
-                    minWidth: "220px",
-                    padding: "7px 10px",
-                    borderRadius: "var(--radius-sm)",
-                    border: "1px solid var(--color-border)",
-                  }}
-                />
-                <button
-                  type="submit"
-                  disabled={isSaving || !conceptName.trim()}
-                  data-testid="ontology-create-concept-btn"
-                  className="orcia-ds-btn orcia-ds-btn-primary"
-                >
-                  {isSaving ? copy.addingLabel : copy.addButtonLabel}
-                </button>
-              </form>
-            )}
-          </section>
+      <PlatformGlossaryToolbar
+        activeTab={activeTab}
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
+        entityFilter={entityFilter}
+        onSelectEntity={handleSelectEntity}
+        levelFilter={levelFilter}
+        onSelectLevel={handleSelectLevel}
+        onResetFilters={() => {
+          setEntityFilter("all");
+          setLevelFilter("all");
+        }}
+        entityOptions={entityOptions}
+        totalAccessibleCount={concepts.length}
+        countsByEntity={countsByEntity}
+        countsByTier={countsByTier}
+        displayedCount={activeTab === "EXPLORER" ? filteredConcepts.length : filteredProposals.length}
+        pCopy={pCopy}
+        copy={copy}
+      />
 
-          <div className="orcia-bento-card">
-            <OntologyAndKbExplorerPanel
-              concepts={concepts}
-              tripartiteEdges={tripartiteEdges}
-              staleAlerts={staleAlerts}
-              labels={dictionary.ontologyExplorer}
-              auditing={isAuditingTripartite}
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+        <div className="mx-auto max-w-7xl space-y-4">
+          {activeTab === "EXPLORER" ? (
+            <PlatformGlossaryTermsSection
+              writableScopes={writableScopes}
+              selectedScopeIdx={selectedScopeIdx}
+              onSelectScopeIdx={setSelectedScopeIdx}
+              conceptName={conceptName}
+              onConceptNameChange={setConceptName}
+              conceptDef={conceptDef}
+              onConceptDefChange={setConceptDef}
+              isSaving={isSaving}
+              onAddConcept={handleAddConcept}
+              concepts={filteredConcepts}
+              siblingsByTerm={siblingsByTerm}
+              entityByKey={entityByKey}
+              pendingConceptKeys={pendingConceptKeys}
+              onEditConcept={setEditingConcept}
               onProposePromotion={(c) => void handleProposePromotion(c)}
-              onAuditDocVsCode={handleAuditDocVsCode}
+              copy={copy}
+              pCopy={pCopy}
             />
-          </div>
-        </>
-      ) : (
-        <OntologyPromotionProposalsTab
-          proposals={proposals}
-          copy={copy}
-          busyProposalId={busyProposalId}
-          onDecideProposal={(id, decision, comment) =>
-            void handleDecideProposal(id, decision, comment)
-          }
-        />
-      )}
+          ) : activeTab === "PROPOSALS" ? (
+            <OntologyPromotionProposalsTab
+              proposals={filteredProposals}
+              copy={copy}
+              pCopy={pCopy}
+              hasSearchQuery={searchQuery.trim().length > 0}
+              busyProposalId={busyProposalId}
+              onDecideProposal={(id, decision, comment) =>
+                void handleDecideProposal(id, decision, comment)
+              }
+            />
+          ) : (
+            <section
+              data-testid="ontology-tripartite-tab-panel"
+              className="space-y-4 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 shadow-[var(--shadow-card)]"
+            >
+              <div>
+                <h2 className="m-0 text-sm font-semibold text-[var(--color-foreground)]">
+                  {pCopy.tripartiteTabTitle}
+                </h2>
+                <p className="mt-1 text-xs text-[var(--color-muted-foreground)]">
+                  {pCopy.tripartiteTabSubtitle}
+                </p>
+              </div>
+              <OntologyTripartiteAndStaleSection
+                ragQuery={ragQuery}
+                onRagQueryChange={setRagQuery}
+                filteredEdges={filteredEdges}
+                staleAlerts={staleAlerts}
+                labels={dictionary.ontologyExplorer}
+                auditing={isAuditingTripartite}
+                onAuditDocVsCode={(draft) => {
+                  setTripartiteStatus(null);
+                  return handleAuditDocVsCode(draft);
+                }}
+                onReplayAlert={(alert) =>
+                  setTripartiteStatus(
+                    `${dictionary.ontologyExplorer.docObsoleteBadgeLabel} -> ${alert.sourceUri}`,
+                  )
+                }
+              />
+            </section>
+          )}
+        </div>
+      </div>
+
+      <GlossaryTermEditDialog
+        open={editingConcept !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditingConcept(null);
+        }}
+        concept={editingConcept}
+        scopeLabel={
+          editingConcept ? formatConceptBadgeLabel(editingConcept, entityByKey, pCopy) : ""
+        }
+        submitting={isUpdating}
+        labels={{
+          title: copy.editDialogTitle,
+          descriptionPrefix: copy.editDialogDescriptionPrefix,
+          closeLabel: copy.editDialogCloseLabel,
+          termLabel: copy.editDialogTermLabel,
+          termPlaceholder: copy.termPlaceholder,
+          definitionLabel: copy.editDialogDefLabel,
+          definitionPlaceholder: copy.defPlaceholder,
+          cancelLabel: copy.editDialogCancelLabel,
+          saveLabel: copy.editDialogSaveLabel,
+          savingLabel: copy.editDialogSavingLabel,
+        }}
+        onSubmit={(concept, updates) => {
+          void handleUpdateConcept(concept, updates).then((ok) => {
+            if (ok) setEditingConcept(null);
+          });
+        }}
+      />
     </div>
   );
 }
