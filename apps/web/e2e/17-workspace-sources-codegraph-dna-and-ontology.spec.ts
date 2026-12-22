@@ -233,13 +233,12 @@ test.describe("Sources d'espace multi-nature, graphe de code, glossaire, ontolog
       slug: "ws-dna-tripartite",
     });
 
-    // 1. Attach and sync a real code source -> PG18 `kb_documents` (`AD-24.7`)
+    // 1. Attach and sync a real code source -> PG18 `workspace_datasources` (CodeGraph job, skips `kb_documents`)
     await openWorkspaceSourcesPage(page, ws.uiWorkspaceId);
     await page.getByTestId("open-attach-source-modal-btn").click();
     await expect(page.getByTestId("workspace-source-attach-modal")).toBeVisible({ timeout: 10000 });
     await page.getByTestId("modal-source-nature-select").selectOption("SOURCE_CODE");
     await page.getByTestId("modal-source-alias-input").fill("core-dna-repo");
-    await page.getByTestId("modal-source-scheme-input").fill("git");
     await page
       .getByTestId("modal-source-uri-input")
       .fill("https://git.internal.orcia/claims/core.git");
@@ -265,6 +264,16 @@ test.describe("Sources d'espace multi-nature, graphe de code, glossaire, ontolog
       page.getByTestId(`sync-datasource-btn-${kbDsId}`).click(),
     ]);
     expect(syncRes.status()).toBe(200);
+    const syncBody = (await syncRes.json()) as {
+      datasource?: {
+        id?: string;
+        source_nature?: string;
+        freshness_status?: string;
+        codegraph_status?: string;
+      };
+    };
+    expect(syncBody.datasource?.id).toBe(kbDsId);
+    expect(syncBody.datasource?.source_nature).toBe("SOURCE_CODE");
 
     // 2. DNA Starlark chain (strictly inside /spaces/$wsId/glossary) + PG18 F5 survival
     await page.goto(`/spaces/${encodeURIComponent(ws.uiWorkspaceId)}/settings`);
@@ -321,12 +330,15 @@ test.describe("Sources d'espace multi-nature, graphe de code, glossaire, ontolog
     await page.getByTestId("tripartite-graph-section").scrollIntoViewIfNeeded();
     await captureMilestoneScreenshot(page, testInfo, "ontology-tripartite-waivers");
 
-    expectDbRowCount(
-      "SELECT COUNT(*)::int AS count FROM kb_documents WHERE workspace_id = :ws_id",
-      { ws_id: ws.pgWorkspaceId },
-      1,
-      "Documents indexés présents dans kb_documents",
+    const syncedDsRow = expectDbRowExists(
+      "SELECT id::text AS id, alias, source_nature, freshness_status, codegraph_status FROM workspace_datasources WHERE id = :ds_id AND workspace_id = :ws_id AND source_nature = 'SOURCE_CODE'",
+      { ds_id: kbDsId, ws_id: ws.pgWorkspaceId },
+      "Source SOURCE_CODE persistée et synchronisée dans workspace_datasources",
     );
+    expect(syncedDsRow.alias).toBe("core-dna-repo");
+    expect(syncedDsRow.source_nature).toBe("SOURCE_CODE");
+    expect(syncedDsRow.freshness_status).toBe(syncBody.datasource?.freshness_status);
+    expect(syncedDsRow.codegraph_status).toBe(syncBody.datasource?.codegraph_status);
     expectDbRowCount(
       "SELECT COUNT(*)::int AS count FROM tripartite_trace_edges WHERE workspace_id = :ws_id",
       { ws_id: ws.pgWorkspaceId },
