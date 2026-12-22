@@ -364,9 +364,10 @@ def test_always_on_tooling_in_agents_md_and_vitest_debug_print_limit() -> None:
 
 def test_wave3_req06_req09_contracts_in_bmad_tomls_and_ssot() -> None:
     build_text = (BMAD_CUSTOM_DIR / "bmad-build.toml").read_text(encoding="utf-8")
+    auto_text = (BMAD_CUSTOM_DIR / "bmad-build-auto.toml").read_text(encoding="utf-8")
     rules_text = (BMAD_CUSTOM_DIR / "rules.toml").read_text(encoding="utf-8")
     ssot_text = SSOT_PATH.read_text(encoding="utf-8")
-    for doc in (build_text, ssot_text):
+    for doc in (build_text, auto_text, ssot_text):
         assert "Exec-A" in doc and "Exec-B" in doc
         assert "220k tokens" in doc or "220k` tokens" in doc
         assert "65 turns" in doc or "65` turns" in doc
@@ -376,3 +377,24 @@ def test_wave3_req06_req09_contracts_in_bmad_tomls_and_ssot() -> None:
     assert "<= 12` turns, `<= 15` `read_file` calls" in ssot_text
     for doc in (build_text, rules_text, ssot_text):
         assert all(tok in doc for tok in ("deep <= 7%", "diff-<short_sha>-signatures.md"))
+
+    for forbidden in ("Approve and stop", "Tiered Reviewer Model Routing", "R-READ-05"):
+        assert forbidden not in auto_text
+    auto_wf = _resolve_workflow("bmad-build-auto")
+    auto_facts = [str(x) for x in auto_wf["persistent_facts"]]
+    assert len(auto_facts) == len(set(auto_facts))
+    auto_merged = "\n".join(auto_facts) + "\n" + str(auto_wf["on_complete"])
+    for tok in (
+        "Exec-A",
+        "Exec-B",
+        "FIN-01",
+        "Q-08b",
+        "> 200k",
+        "idle > 5 min",
+        "0.35M WtU",
+        "<plan_uuid>,<exec_a_uuid>,<exec_b_uuid>",
+        "NotificationTimeoutSeconds",
+        "600",
+        "150k",
+    ):
+        assert tok in auto_merged, f"Missing '{tok}' in merged bmad-build-auto"

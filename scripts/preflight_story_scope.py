@@ -19,6 +19,10 @@ from scripts.agent_check_lib.guardrails_config import (  # noqa: E402
     is_diff_excluded,
     load_guardrails_config,
 )
+from scripts.agent_check_lib.token_kpi import (  # noqa: E402
+    extract_conv_ids_field,
+    validate_conv_id_list,
+)
 from scripts.tlr_generator_lib.parsers import (  # noqa: E402
     parse_and_validate_ad17_table,
     parse_yaml_frontmatter,
@@ -156,22 +160,6 @@ MAX_PLAN_ESTIMATED_TOKENS = 1600
 TARGET_PLAN_TOKENS = 1300
 _TRIAGE_H2_RE = re.compile(r"^##\s+Review\s+Triage\s+Log\b", re.IGNORECASE)
 _FENCE_RE = re.compile(r"^\s*(`{3,}|~{3,})(.*)$")
-_PLACEHOLDER_CONV_IDS = frozenset(
-    {
-        "",
-        "tbd",
-        "todo",
-        "none",
-        "null",
-        "n/a",
-        "na",
-        "unknown",
-        "placeholder",
-        "replace_me",
-        "changeme",
-        "xxx",
-    }
-)
 
 
 def _strip_review_triage_log(text: str) -> str:
@@ -199,16 +187,20 @@ def _strip_review_triage_log(text: str) -> str:
 def _validate_plan_schema(story_text: str) -> list[str]:
     fm, body = parse_yaml_frontmatter(story_text)
     errors: list[str] = []
-    raw_conv_id = fm.get("plan_conv_id")
-    if isinstance(raw_conv_id, list):
-        conv_vals = [str(v).strip() for v in raw_conv_id if str(v).strip()]
-    else:
-        single = str(raw_conv_id).strip() if raw_conv_id is not None else ""
-        conv_vals = [single] if single else []
-    if not conv_vals or any(
-        v.lower() in _PLACEHOLDER_CONV_IDS or "<" in v or ">" in v for v in conv_vals
-    ):
-        errors.append("Missing or placeholder `plan_conv_id` in YAML frontmatter.")
+    errors.extend(
+        validate_conv_id_list(
+            extract_conv_ids_field(fm, "plan_conv_id"),
+            field_name="plan_conv_id",
+            required=True,
+        )
+    )
+    errors.extend(
+        validate_conv_id_list(
+            extract_conv_ids_field(fm, "exec_conv_ids"),
+            field_name="exec_conv_ids",
+            required=False,
+        )
+    )
     table_md, ad17_errors = parse_and_validate_ad17_table(body)
     errors.extend(ad17_errors)
     if table_md and any(

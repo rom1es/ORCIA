@@ -16,6 +16,8 @@ SPINE_SCRIPT_REL = "scripts/lint_spine.py"
 SPINE_WORKSPACE_REL = "docs/architecture"
 MAX_EXCERPT_CHARS = 800
 FULL_MYPY_PKGS = ("packages/orcia-core", "packages/orcia-connectors", "apps/api", "apps/worker")
+TS_CODE_EXTS: tuple[str, ...] = (".ts", ".tsx", ".js", ".mjs", ".json", ".css")
+_UI_AUDIT_TEST_SUFFIXES: tuple[str, ...] = ("-audit.test.ts", "-audit.test.tsx")
 PRE_MERGE_OPTIONAL_SCRIPTS: tuple[tuple[str, str, tuple[str, ...]], ...] = (
     ("rules-lint", "scripts/check_agent_rules.py", ()),
     ("governance-lint", "scripts/lint_agent_governance.py", ()),
@@ -175,3 +177,36 @@ def format_gate_excerpt(stdout: str | bytes | None, stderr: str | bytes | None) 
         if c
     ]
     return "\n".join(raw).strip()[:MAX_EXCERPT_CHARS]
+
+
+def expand_ts_consumer_packages(repo_root: Path, selected: list[str]) -> list[str]:
+    """Deduplicate selected TS packages and append transitive `@orcia/web` consumer if present."""
+    expanded = list(dict.fromkeys(selected))
+    if (
+        "@orcia/web" not in expanded
+        and any(pkg in {"@orcia/ui", "@orcia/api-client"} for pkg in expanded)
+        and (repo_root / "apps" / "web" / "package.json").is_file()
+    ):
+        expanded.append("@orcia/web")
+    return expanded
+
+
+def resolve_ui_audit_test_files(repo_root: Path, touched_files: list[str]) -> list[str]:
+    """Return sorted web-relative POSIX paths for UI audit tests when UI code is touched."""
+    web_root = repo_root / "apps" / "web"
+    if not (web_root / "package.json").is_file():
+        return []
+    has_ui_touch = any(
+        rel.startswith(("packages/ui/", "apps/web/")) and rel.endswith(TS_CODE_EXTS)
+        for rel in (_norm_rel(raw) for raw in touched_files)
+    )
+    if not has_ui_touch:
+        return []
+    tests_dir = web_root / "src" / "__tests__"
+    if not tests_dir.is_dir():
+        return []
+    return sorted(
+        p.relative_to(web_root).as_posix()
+        for p in tests_dir.rglob("*")
+        if p.is_file() and p.name.endswith(_UI_AUDIT_TEST_SUFFIXES)
+    )

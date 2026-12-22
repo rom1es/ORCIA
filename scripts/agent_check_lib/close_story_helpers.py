@@ -4,8 +4,9 @@ from __future__ import annotations
 
 import argparse
 import os
-from collections.abc import Sequence
+from collections.abc import Mapping, Sequence
 from pathlib import Path
+from typing import Any
 
 from scripts.agent_check_lib.coverage_gate import (
     _resolve_branch_touched_files,
@@ -17,7 +18,11 @@ from scripts.agent_check_lib.receipts import BounceDecision, evaluate_bounce_rul
 from scripts.agent_check_lib.runner_exec import CommandResult
 from scripts.agent_check_lib.static_gates import resolve_ts_packages
 from scripts.agent_check_lib.token_discovery import default_transcripts_dir
-from scripts.agent_check_lib.token_kpi import normalize_conv_ids
+from scripts.agent_check_lib.token_kpi import (
+    extract_conv_ids_field,
+    normalize_conv_ids,
+    validate_conv_id_list,
+)
 
 
 def sync_tlr_readme_if_present(repo_root: Path) -> None:
@@ -42,12 +47,58 @@ def resolve_close_transcripts_dir(transcripts_dir: str | None) -> str | None:
     return str(default_dir) if default_dir is not None else None
 
 
-def resolve_exec_conv_ids(conv: str | Sequence[str] | None) -> list[str]:
-    """Resolve execution conversation IDs from `--conv` or `ANTIGRAVITY_CONVERSATION_ID`."""
+def resolve_exec_conv_ids(
+    conv: str | Sequence[str] | None,
+    *,
+    frontmatter: Mapping[str, Any] | None = None,
+) -> list[str]:
+    """Resolve execution conv IDs from frontmatter `exec_conv_ids`, `--conv`, or env."""
+    fm_exec = extract_conv_ids_field(frontmatter, "exec_conv_ids") if frontmatter else []
     exec_list = [conv] if isinstance(conv, str) else list(conv or [])
-    if exec_list:
-        return normalize_conv_ids(exec_list)
-    return normalize_conv_ids(os.environ.get("ANTIGRAVITY_CONVERSATION_ID"))
+    cli_or_env = (
+        normalize_conv_ids(exec_list)
+        if exec_list
+        else normalize_conv_ids(os.environ.get("ANTIGRAVITY_CONVERSATION_ID"))
+    )
+    return normalize_conv_ids([*fm_exec, *cli_or_env])
+
+
+def validate_frontmatter_conv_ids(
+    frontmatter: Mapping[str, Any],
+    *,
+    require_plan_conv_id: bool,
+) -> list[str]:
+    """Validate `plan_conv_id` (when required) and optional `exec_conv_ids` frontmatter."""
+    errors: list[str] = []
+    if require_plan_conv_id:
+        errors.extend(
+            validate_conv_id_list(
+                extract_conv_ids_field(frontmatter, "plan_conv_id"),
+                field_name="plan_conv_id",
+                required=True,
+            )
+        )
+    errors.extend(
+        validate_conv_id_list(
+            extract_conv_ids_field(frontmatter, "exec_conv_ids"),
+            field_name="exec_conv_ids",
+            required=False,
+        )
+    )
+    return errors
+
+
+def merge_close_conv_ids(
+    frontmatter: Mapping[str, Any],
+    conv: str | Sequence[str] | None,
+) -> list[str]:
+    """Merge deduplicated `plan_conv_id`, `exec_conv_ids`, and CLI/env conv IDs."""
+    return normalize_conv_ids(
+        [
+            *extract_conv_ids_field(frontmatter, "plan_conv_id"),
+            *resolve_exec_conv_ids(conv, frontmatter=frontmatter),
+        ]
+    )
 
 
 def resolve_plan_arg(repo_root: Path, plan_path: Path) -> str:

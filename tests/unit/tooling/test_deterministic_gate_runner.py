@@ -421,3 +421,217 @@ def test_gate_auto_format_and_skip_coverage_flags(tmp_path: Path) -> None:
     assert seen_cmds[1] == [str(env_info.ruff_bin), "format", "packages/orcia-core/src/mod.py"]
     assert seen_cmds[2] == [str(env_info.ruff_bin), "check", "."]
     assert not any(c.name in {"coverage-gate", "diff-cover"} for c in verdict.checks)
+
+
+def _add_ts_workspace(
+    repo: Path, *, with_web: bool = True, audit_files: tuple[str, ...] = ()
+) -> None:
+    pkgs = ["packages/api-client", "packages/ui"]
+    if with_web:
+        pkgs.append("apps/web")
+    for pkg_dir in pkgs:
+        manifest = repo / pkg_dir / "package.json"
+        manifest.parent.mkdir(parents=True, exist_ok=True)
+        manifest.write_text("{}", encoding="utf-8")
+    for rel in audit_files:
+        target = repo / "apps" / "web" / "src" / "__tests__" / rel
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("// audit\n", encoding="utf-8")
+
+
+@pytest.mark.parametrize("profile", ["post-worker", "post-fixer"])
+@pytest.mark.parametrize(
+    "touched",
+    [
+        ["apps/web/src/App.tsx"],
+        ["./apps/web/src/App.tsx"],
+        [r"apps\web\src\App.tsx"],
+    ],
+)
+def test_post_worker_and_fixer_schedule_web_typecheck_with_normalized_paths(
+    tmp_path: Path, profile: str, touched: list[str]
+) -> None:
+    repo, env_info = _make_gate_repo(tmp_path)
+    _add_ts_workspace(repo, with_web=True, audit_files=())
+    specs = {
+        s.name: s.command for s in build_gate_plan(env_info, profile=profile, touched_files=touched)
+    }
+    assert specs["ts-typecheck:@orcia/web"] == ["pnpm", "--filter", "@orcia/web", "typecheck"]
+    assert "ui-vitest-audits" not in specs
+
+
+@pytest.mark.parametrize(
+    ("touched", "with_web", "expected_pkgs", "expect_audits"),
+    [
+        (["packages/ui/src/Button.tsx"], True, ["@orcia/ui", "@orcia/web"], True),
+        (["packages/api-client/src/client.ts"], True, ["@orcia/api-client", "@orcia/web"], False),
+        (
+            ["packages/ui/src/Button.tsx", "apps/web/src/App.tsx"],
+            True,
+            ["@orcia/ui", "@orcia/web"],
+            True,
+        ),
+        (["packages/ui/src/Button.tsx"], False, ["@orcia/ui"], False),
+        (["packages/api-client/src/client.ts"], False, ["@orcia/api-client"], False),
+        (["package.json"], True, ["@orcia/api-client", "@orcia/ui", "@orcia/web"], False),
+        (["pnpm-lock.yaml"], True, ["@orcia/api-client", "@orcia/ui", "@orcia/web"], False),
+        (["turbo.json"], True, ["@orcia/api-client", "@orcia/ui", "@orcia/web"], False),
+        (["apps/web/README.md"], True, [], False),
+        (["packages/ui/README.md"], True, [], False),
+    ],
+)
+def test_ts_consumer_expansion_and_audit_trigger_matrix(
+    tmp_path: Path,
+    touched: list[str],
+    with_web: bool,
+    expected_pkgs: list[str],
+    expect_audits: bool,
+) -> None:
+    repo, env_info = _make_gate_repo(tmp_path)
+    audits = (
+        "b-audit.test.tsx",
+        "a-audit.test.ts",
+        "nested/c-audit.test.ts",
+        "ignore.test.tsx",
+    )
+    _add_ts_workspace(repo, with_web=with_web, audit_files=audits if with_web else ())
+    specs = build_gate_plan(env_info, profile="post-worker", touched_files=touched)
+    ts_names = [s.name for s in specs if s.name.startswith("ts-typecheck:")]
+    assert ts_names == [f"ts-typecheck:{pkg}" for pkg in expected_pkgs]
+    by_name = {s.name: s.command for s in specs}
+    if expect_audits:
+        assert by_name["ui-vitest-audits"] == [
+            "pnpm",
+            "--filter",
+            "@orcia/web",
+            "exec",
+            "vitest",
+            "run",
+            "src/__tests__/a-audit.test.ts",
+            "src/__tests__/b-audit.test.tsx",
+            "src/__tests__/nested/c-audit.test.ts",
+        ]
+        assert not any("*" in arg for arg in by_name["ui-vitest-audits"])
+    else:
+        assert "ui-vitest-audits" not in by_name
+
+
+@pytest.mark.parametrize("ext", [".ts", ".tsx", ".js", ".mjs", ".json", ".css"])
+@pytest.mark.parametrize("pkg_prefix", ["packages/ui", "apps/web"])
+def test_ui_vitest_audits_triggers_on_all_ts_code_exts(
+    tmp_path: Path, ext: str, pkg_prefix: str
+) -> None:
+    repo, env_info = _make_gate_repo(tmp_path)
+    _add_ts_workspace(repo, with_web=True, audit_files=("smoke-audit.test.ts",))
+    specs = build_gate_plan(
+        env_info, profile="post-fixer", touched_files=[f"{pkg_prefix}/src/file{ext}"]
+    )
+    by_name = {s.name: s.command for s in specs}
+    assert by_name["ui-vitest-audits"] == [
+        "pnpm",
+        "--filter",
+        "@orcia/web",
+        "exec",
+        "vitest",
+        "run",
+        "src/__tests__/smoke-audit.test.ts",
+    ]
+
+
+def test_ui_vitest_audits_skips_when_tests_dir_missing(tmp_path: Path) -> None:
+    repo, env_info = _make_gate_repo(tmp_path)
+    _add_ts_workspace(repo, with_web=True, audit_files=())
+    specs = build_gate_plan(env_info, profile="post-worker", touched_files=["apps/web/src/App.tsx"])
+    assert "ui-vitest-audits" not in {s.name for s in specs}
+
+
+def test_pre_merge_excludes_ts_typecheck_and_ui_vitest_audits(tmp_path: Path) -> None:
+    repo, env_info = _make_gate_repo(tmp_path)
+    _add_ts_workspace(repo, with_web=True, audit_files=("a-audit.test.ts",))
+    specs = build_gate_plan(
+        env_info,
+        profile="pre-merge",
+        touched_files=["packages/ui/src/Button.tsx", "apps/web/src/App.tsx"],
+    )
+    names = {s.name for s in specs}
+    assert not any(n.startswith("ts-typecheck:") for n in names)
+    assert "ui-vitest-audits" not in names
+
+
+@pytest.mark.parametrize(
+    ("failing_gate", "timeout_mode"),
+    [
+        ("ts-typecheck:@orcia/web", False),
+        ("ts-typecheck:@orcia/web", True),
+        ("ui-vitest-audits", False),
+        ("ui-vitest-audits", True),
+    ],
+)
+def test_zero_trust_rejects_worker_claim_on_ts_typecheck_or_ui_audit_failure(
+    tmp_path: Path, failing_gate: str, timeout_mode: bool
+) -> None:
+    repo, env_info = _make_gate_repo(tmp_path)
+    _add_ts_workspace(repo, with_web=True, audit_files=("a-audit.test.ts",))
+
+    def fake_runner(
+        cmd: list[str], _cwd: Path, _env: dict[str, str], timeout_s: int
+    ) -> CommandResult:
+        is_typecheck = cmd == ["pnpm", "--filter", "@orcia/web", "typecheck"]
+        is_audit = "vitest" in cmd
+        matched = (failing_gate == "ts-typecheck:@orcia/web" and is_typecheck) or (
+            failing_gate == "ui-vitest-audits" and is_audit
+        )
+        if matched:
+            if timeout_mode:
+                raise subprocess.TimeoutExpired(cmd, timeout_s, output="partial", stderr="late")
+            return CommandResult(returncode=1, stdout="ts fail", stderr="err")
+        return _ok_gate_result(cmd)
+
+    verdict = run_deterministic_gates(
+        env_info,
+        profile="post-worker",
+        touched_files=["apps/web/src/App.tsx"],
+        worker_finish={"passed": True},
+        verdict_path=tmp_path / "v_ts.json",
+        runner=fake_runner,
+    )
+    assert verdict.passed is False
+    assert verdict.worker_claim_passed is True
+    assert verdict.worker_claim_contradicted is True
+    rec = next(c for c in verdict.checks if c.name == failing_gate)
+    assert rec.passed is False
+    assert rec.timed_out is timeout_mode
+    assert rec.exit_code == (124 if timeout_mode else 1)
+
+
+@pytest.mark.parametrize(("env_val", "expected"), [(None, "1000"), ("250", "250")])
+def test_debug_print_limit_default_and_override(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    env_val: str | None,
+    expected: str,
+) -> None:
+    repo, env_info = _make_gate_repo(tmp_path)
+    _add_ts_workspace(repo, with_web=True, audit_files=("a-audit.test.ts",))
+    if env_val is None:
+        monkeypatch.delenv("DEBUG_PRINT_LIMIT", raising=False)
+    else:
+        monkeypatch.setenv("DEBUG_PRINT_LIMIT", env_val)
+    seen_limits: list[str | None] = []
+
+    def fake_runner(
+        cmd: list[str], _cwd: Path, env: dict[str, str], _timeout_s: int
+    ) -> CommandResult:
+        seen_limits.append(env.get("DEBUG_PRINT_LIMIT"))
+        return _ok_gate_result(cmd)
+
+    verdict = run_deterministic_gates(
+        env_info,
+        profile="post-worker",
+        touched_files=["apps/web/src/App.tsx"],
+        verdict_path=tmp_path / "v_env.json",
+        runner=fake_runner,
+    )
+    assert verdict.passed is True
+    assert seen_limits
+    assert all(val == expected for val in seen_limits)

@@ -28,6 +28,7 @@ from scripts.agent_check_lib.gate_fast_verdict import (
 from scripts.agent_check_lib.guardrails_config import load_guardrails_config
 from scripts.agent_check_lib.receipts import compute_worktree_digest
 from scripts.agent_check_lib.runner_exec import CommandResult
+from scripts.agent_check_lib.static_gates import resolve_ts_packages
 
 SPINE_SCRIPT_REL = _gate_contracts.SPINE_SCRIPT_REL
 SPINE_WORKSPACE_REL = _gate_contracts.SPINE_WORKSPACE_REL
@@ -133,6 +134,17 @@ def _build_gate_plan_impl(
     if not skip_docs_site and (profile == "pre-merge" or should_trigger_site_check(touched_files)):
         items.append(("site-check", [env_info.pnpm_bin, "site:check"], None))
     has_py_changes, effective_cov_xml = False, coverage_xml_path
+    if profile in {"post-worker", "post-fixer"}:
+        pnpm = env_info.pnpm_bin
+        norm_touched = [_norm_rel(raw) for raw in touched_files]
+        ts_pkgs = _gate_contracts.expand_ts_consumer_packages(
+            root, resolve_ts_packages(root, norm_touched, force_all=False)
+        )
+        for pkg in ts_pkgs:
+            items.append((f"ts-typecheck:{pkg}", [pnpm, "--filter", pkg, "typecheck"], None))
+        if ui_audits := _gate_contracts.resolve_ui_audit_test_files(root, norm_touched):
+            cmd = [pnpm, "--filter", "@orcia/web", "exec", "vitest", "run", *ui_audits]
+            items.append(("ui-vitest-audits", cmd, None))
     if profile == "pre-merge":
         items.append(("lint-imports", [str(env_info.lint_imports_bin)], env_info.lint_imports_bin))
         if (root / SPINE_SCRIPT_REL).is_file() and (root / SPINE_WORKSPACE_REL).is_dir():
@@ -278,6 +290,7 @@ def run_deterministic_gates(
     else:
         files = detect_changed_files(root)
     sub_env, active_runner = env_info.subprocess_env(), runner or _run_subprocess_with_timeout
+    sub_env.setdefault("DEBUG_PRINT_LIMIT", "1000")
     if auto_format:
         run_auto_format(env_info.ruff_bin, root, sub_env, files, active_runner, timeout_s)
     specs, has_py_changes, effective_cov_xml = _build_gate_plan_impl(

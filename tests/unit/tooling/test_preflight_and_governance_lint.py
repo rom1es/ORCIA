@@ -519,8 +519,10 @@ def test_preflight_strips_triage_log_only_outside_fences_and_enforces_plan_schem
     # Missing or placeholder plan_conv_id fails closed even with --allow-oversize --reason
     for bad_header in (
         "---\ntitle: No Conv\n---\n\n",
+        _valid_plan_header(""),
         _valid_plan_header("TBD"),
         _valid_plan_header("<uuid>"),
+        _valid_plan_header("none"),
     ):
         bad_conv = repo / "bad-conv-plan.md"
         bad_conv.write_text(
@@ -578,6 +580,45 @@ def test_preflight_strips_triage_log_only_outside_fences_and_enforces_plan_schem
     assert preflight_main(["--story", str(plain_story), "--root", str(repo)]) == 0
     assert json.loads(capsys.readouterr().out)["passed"] is True
 
+    # exec_conv_ids accepts valid list/CSV and rejects placeholders
+    for valid_exec in (
+        "exec_conv_ids: ['exec-a', 'exec-b']\n",
+        "exec_conv_ids: 'exec-a, exec-b'\n",
+    ):
+        ok_exec = repo / "ok-exec-plan.md"
+        ok_exec.write_text(
+            _valid_plan_header().replace("---\n\n", f"{valid_exec}---\n\n")
+            + "- `scripts/active_tool.py`\n\n"
+            + _VALID_AD17_TABLE,
+            encoding="utf-8",
+        )
+        assert preflight_main(["--story", str(ok_exec), "--root", str(repo)]) == 0
+        assert json.loads(capsys.readouterr().out)["passed"] is True
+
+    for bad_exec in (
+        "exec_conv_ids: 'TBD'\n",
+        "exec_conv_ids: ['exec-a', '<exec_a_uuid>']\n",
+        "exec_conv_ids: 'none'\n",
+    ):
+        bad_exec_plan = repo / "bad-exec-plan.md"
+        bad_exec_plan.write_text(
+            _valid_plan_header().replace("---\n\n", f"{bad_exec}---\n\n")
+            + "- `scripts/active_tool.py`\n\n"
+            + _VALID_AD17_TABLE,
+            encoding="utf-8",
+        )
+        assert preflight_main(["--story", str(bad_exec_plan), "--root", str(repo)]) == 1
+        bad_exec_payload = json.loads(capsys.readouterr().out)
+        assert bad_exec_payload["passed"] is False
+        assert "exec_conv_ids" in bad_exec_payload["reason"]
+
+    # rules.toml and GOVERNANCE-SSOT.md mandate plan_conv_id and document exec_conv_ids
+    for rel in ("_bmad/custom/rules.toml", "docs/agent-playbooks/GOVERNANCE-SSOT.md"):
+        doc_text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+        assert "plan_conv_id" in doc_text
+        assert "exec_conv_ids" in doc_text
+    assert lint_agent_rules(REPO_ROOT) == []
+
 
 def test_lot2_rotation_async_tlr_guardrails_and_finops_audit_skill() -> None:
     agents_path = REPO_ROOT / "AGENTS.md"
@@ -587,22 +628,29 @@ def test_lot2_rotation_async_tlr_guardrails_and_finops_audit_skill() -> None:
     for rel in (
         "AGENTS.md",
         "_bmad/custom/bmad-build.toml",
+        "_bmad/custom/bmad-build-auto.toml",
         "_bmad/custom/rules.toml",
         "docs/agent-playbooks/GOVERNANCE-SSOT.md",
+        "docs/strategy/strategie-agentique-hybride.md",
     ):
         text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+        assert "180k" not in text, f"Unexpected stale '180k' in {rel}"
         for tok in (
+            "100k",
             "150k",
-            "180k",
+            "220k",
             "45",
-            "E2E",
+            "65",
+            "{plan_file}",
+            "gate_verdict.json",
             "NotificationTimeoutSeconds",
             "600",
             "close-story",
-            "TLR",
-            "non-docs/config",
         ):
             assert tok in text, f"Missing '{tok}' in {rel}"
+        if rel != "docs/strategy/strategie-agentique-hybride.md":
+            for tok in ("E2E", "TLR", "non-docs/config"):
+                assert tok in text, f"Missing '{tok}' in {rel}"
 
     for rel in (
         ".agents/skills/orcia-finops-audit/SKILL.md",
@@ -619,5 +667,11 @@ def test_lot2_rotation_async_tlr_guardrails_and_finops_audit_skill() -> None:
             "1,500",
             "2,500",
             "read-only",
+            "--current-worktree",
+            "--list-projects",
+            "audit-report-template.md",
+            "--help",
+            "sqlite3",
+            "grep",
         ):
             assert tok in text, f"Missing '{tok}' in {rel}"

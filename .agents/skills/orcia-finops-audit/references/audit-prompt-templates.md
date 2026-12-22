@@ -32,14 +32,15 @@ Deliver the reproducible report following `audit-report-template.md`, copying th
 
 ---
 
-## C. Project / Epic Audit (`--project-name` or `--project-id`)
+## C. Project / Epic Audit (`--current-worktree` Default)
 
 ```text
-Use the `orcia-finops-audit` skill to run a FinOps audit of project/epic `<PROJECT_NAME>` (`<STORIES_COUNT>` stories) and evaluate hybrid BMAD + ORCIA efficiency against Wave 3 baselines.
+Use the `orcia-finops-audit` skill to run a FinOps audit of the current worktree/epic (`<STORIES_COUNT>` stories) and evaluate hybrid BMAD + ORCIA efficiency against Wave 3 baselines.
 
-Run:
-.venv/bin/python scripts/agent_finops_audit.py --project-name <PROJECT_NAME> --stories-count <STORIES_COUNT> --format markdown
+On Turn 1, read `audit-report-template.md` in parallel with running:
+.venv/bin/python scripts/agent_finops_audit.py --current-worktree --stories-count <STORIES_COUNT> --format markdown
 
+Do NOT run `agent_finops_audit.py --help`, raw `grep`/`rg`, or ad-hoc `sqlite3` queries against `conversation_summaries.db`. If `--current-worktree` finds no match, run `--list-projects --format markdown` (and only fall back to `--project-name`/`--project-id` if needed).
 If the workspace guard triggers because the project shares `conversation_summaries.db` with unrelated sessions, stop and report the exact conversation count instead of forcing `--allow-large-project`.
-Deliver the reproducible report following `audit-report-template.md` (`<= 2,500` words), copying the CLI Markdown tables verbatim and skipping Step 2 if Step 1 + `#### Anomalies (Max 3)` explains all cliffs, with ranked `P0`/`P1`/`P2` optimization axes and fresh-session handoff prompts. Do not modify files in this session.
+Deliver the reproducible report following `audit-report-template.md` (`<= 2,500` tokens / words max), copying the CLI Markdown tables verbatim and skipping Step 2 if Step 1 + `#### Anomalies (Max 3)` explains all cliffs, with ranked `P0`/`P1`/`P2` optimization axes and fresh-session handoff prompts. Do not modify files in this session.
 ```

@@ -235,6 +235,40 @@ def resolve_transcripts_dir(
     return None
 
 
+def exclude_active_conversation(
+    conv_ids: Sequence[str],
+    *,
+    active_conv_id: str | None,
+    tdir: Path | None = None,
+) -> tuple[list[str], str | None]:
+    """Exclude `active_conv_id` and its spawned subagent IDs from `conv_ids`."""
+    ids = list(conv_ids)
+    active = (active_conv_id or "").strip()
+    if not active or not ids:
+        return ids, None
+    excluded = {active}
+    id_set = set(ids)
+    if tdir is not None and tdir.is_dir():
+        parent_by_id: dict[str, str] = {}
+        for path in _canonical_transcripts(tdir):
+            cid = _conv_id_from_path(path)
+            if cid in id_set and cid not in excluded:
+                parent = _extract_parent_from_head(path)
+                if parent:
+                    parent_by_id[cid] = parent
+        changed = True
+        while changed:
+            changed = False
+            for cid, parent in parent_by_id.items():
+                if cid in excluded:
+                    continue
+                if any(ex == parent or ex in parent for ex in excluded):
+                    excluded.add(cid)
+                    changed = True
+    filtered = [cid for cid in ids if cid not in excluded]
+    return filtered, (active if len(filtered) < len(ids) else None)
+
+
 def resolve_target_transcripts(
     tdir: Path,
     *,

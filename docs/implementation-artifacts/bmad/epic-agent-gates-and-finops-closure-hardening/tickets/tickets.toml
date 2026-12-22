@@ -1,0 +1,114 @@
+# Agent Gates and FinOps Closure Hardening — Story Breakdown
+
+[[entry]]
+id = 1
+type = "story"
+title = "Wire TS Typecheck and Fast UI Audits in Post-Worker Gate"
+description = "Fix 1 (P0): Reuse `resolve_ts_packages` in `scripts/agent_check_lib/gate_runner.py` to run `pnpm --filter <pkg> typecheck` (plus transitive `@orcia/web` consumer expansion) and shell-free `*-audit.test.ts(x)` Vitest guardrails exclusively in `post-worker` and `post-fixer` profiles, placing pure helpers in `scripts/agent_check_lib/gate_contracts.py` to keep `gate_runner.py <= 400 L` and avoid `pre-merge` duplication."
+verify = "Unit tests in `tests/unit/tooling/test_deterministic_gate_runner.py` and `tests/unit/tooling/test_budget_receipts_and_fast_verdict_reuse.py` confirm TS typecheck, transitive `@orcia/web` expansion, shell-free UI audit discovery, `pre-merge` isolation, and zero-trust contradiction handling; `.venv/bin/python scripts/agent_check.py static` passes."
+covers = ["REQ-01", "REQ-02", "REQ-03"]
+okrs = ["OKR-1"]
+invariants = ["INV-1", "INV-2", "INV-5"]
+context = [
+  "scripts/agent_check_lib/gate_runner.py",
+  "scripts/agent_check_lib/gate_contracts.py",
+  "scripts/agent_check_lib/static_gates.py",
+  "scripts/agent_check.py",
+  "apps/web/package.json",
+  "packages/ui/package.json",
+  "packages/api-client/package.json",
+  "apps/web/vitest.config.ts",
+  "tests/unit/tooling/test_deterministic_gate_runner.py",
+  "tests/unit/tooling/test_budget_receipts_and_fast_verdict_reuse.py",
+]
+after = []
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 2
+type = "story"
+title = "Align bmad-build-auto 100k Rotation and Step 9 Hygiene"
+description = "Fix 2 (P1): Align `_bmad/custom/bmad-build-auto.toml`, `_bmad/custom/bmad-build.toml`, `_bmad/custom/rules.toml`, `AGENTS.md` (`<= 4096 B`), `docs/agent-playbooks/GOVERNANCE-SSOT.md`, and `docs/strategy/strategie-agentique-hybride.md` with `FIN-01` 2-session split, `Q-08b` Git isolation, lowered `> 100k` tokens / `> 45` turns pre-`close-story` rotation (preserving `> 150k` async timeout guard), and explicit separate Step 9 `run_command` sub-steps banning `&&`."
+verify = "`.venv/bin/python scripts/lint_agent_governance.py`, `.venv/bin/python scripts/check_agent_rules.py`, and targeted governance unit tests pass with `AGENTS.md <= 4096 B` and zero duplicate or forbidden tokens in `bmad-build-auto.toml`."
+covers = ["REQ-04", "REQ-05", "REQ-06"]
+okrs = ["OKR-2"]
+invariants = ["INV-3", "INV-4", "INV-5"]
+context = [
+  "_bmad/custom/bmad-build-auto.toml",
+  "_bmad/custom/bmad-build.toml",
+  "_bmad/custom/rules.toml",
+  "AGENTS.md",
+  "docs/agent-playbooks/GOVERNANCE-SSOT.md",
+  "docs/strategy/strategie-agentique-hybride.md",
+  "scripts/lint_agent_governance.py",
+  "scripts/check_agent_rules.py",
+  "tests/unit/tooling/test_preflight_and_governance_lint.py",
+  "tests/unit/tooling/test_bmad_cli_drift.py",
+  "tests/unit/tooling/test_bmad_tickets_layout.py",
+  "tests/unit/tooling/test_stage_diff_and_bmad_overrides.py",
+  "tests/unit/tooling/test_guardrails_ssot_and_p2_hardening.py",
+]
+after = [1]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 3
+type = "story"
+title = "Enforce plan_conv_id in close_story and Attribute Cost"
+description = "Fix 3 (P2): Extract shared `plan_conv_id` and `exec_conv_ids` validation helpers into `scripts/agent_check_lib/token_kpi.py` (with merging helpers in `close_story_helpers.py`), enforce non-placeholder `plan_conv_id` in `close_story.py` when a transcripts directory exists, support optional `exec_conv_ids` frontmatter, and strengthen `_bmad/custom/rules.toml` plus `GOVERNANCE-SSOT.md` without editing virgin `.agents/skills/` templates."
+verify = "Updated unit tests in `tests/unit/tooling/test_close_story.py`, `tests/unit/tooling/test_agent_token_report.py`, and `tests/unit/tooling/test_preflight_and_governance_lint.py` pass alongside `.venv/bin/python scripts/agent_check.py static` with all modules `<= 400 L`."
+covers = ["REQ-07", "REQ-08", "REQ-09"]
+okrs = ["OKR-3"]
+invariants = ["INV-1", "INV-4", "INV-5"]
+context = [
+  "scripts/agent_check_lib/close_story.py",
+  "scripts/agent_check_lib/close_story_helpers.py",
+  "scripts/agent_check_lib/token_kpi.py",
+  "scripts/preflight_story_scope.py",
+  "scripts/agent_token_report.py",
+  "scripts/agent_check.py",
+  "_bmad/custom/rules.toml",
+  "docs/agent-playbooks/GOVERNANCE-SSOT.md",
+  "tests/unit/tooling/test_close_story.py",
+  "tests/unit/tooling/test_agent_token_report.py",
+  "tests/unit/tooling/test_preflight_and_governance_lint.py",
+]
+after = [2]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+
+[[entry]]
+id = 4
+type = "story"
+title = "Harden orcia-finops-audit CLI and Skill Self-FinOps"
+description = "Fix 4 (Skill orcia-finops-audit): Add `--current-worktree` (exact-path / exact-basename URI matching excluding active `ANTIGRAVITY_CONVERSATION_ID` and subagents) and `--list-projects` to `scripts/agent_finops_audit.py` via `finops_audit_meta.py` and `finops_audit_render.py`, and harden `.agents/skills/orcia-finops-audit/SKILL.md` plus `references/audit-prompt-templates.md` for Turn-1 batched template read, strict tool bans, `<= 2,500` output tokens, and `fast` / Low-Medium effort guidance to cut epic audits to `<= 3` turns / `38k–55k` WtU."
+verify = "Unit tests in `tests/unit/tooling/test_agent_finops_audit.py` and `tests/unit/tooling/test_preflight_and_governance_lint.py` verify `--current-worktree`, `--list-projects`, exact-basename collision protection, active-conv exclusion, mutual exclusivity, zero hardcoded home paths across 7 files, and required skill tokens; `scripts/agent_check.py static` and `agent_finops_audit.py --current-worktree --format markdown` run cleanly."
+covers = ["REQ-10", "REQ-11", "REQ-12"]
+okrs = ["OKR-4"]
+invariants = ["INV-1", "INV-5"]
+context = [
+  "scripts/agent_finops_audit.py",
+  "scripts/agent_check_lib/finops_audit_meta.py",
+  "scripts/agent_check_lib/finops_audit_render.py",
+  "scripts/agent_check_lib/finops_audit_forensics.py",
+  "scripts/agent_check_lib/token_discovery.py",
+  ".agents/skills/orcia-finops-audit/SKILL.md",
+  ".agents/skills/orcia-finops-audit/references/audit-report-template.md",
+  ".agents/skills/orcia-finops-audit/references/audit-prompt-templates.md",
+  "tests/unit/tooling/test_agent_finops_audit.py",
+  "tests/unit/tooling/test_preflight_and_governance_lint.py",
+]
+after = [3]
+hitl = false
+risk = "medium"
+refine = true
+plan_checkpoint = true
+done_checkpoint = true

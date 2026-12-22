@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-21",
+  "lastSyncedDate": "2026-12-22",
   "stats": {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 154,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 371,
+    "techLeadReportsCount": 375,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -585,6 +585,34 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "story-wire-ts-typecheck-and-ui-audits-in-post-worker-gate",
+      "reportFile": "2026-12-22-story-wire-ts-typecheck-and-ui-audits-in-post-worker-gate-wire-ts-typecheck-and-fast-ui-audits-in-post-worker-gate-tech-lead-report.md",
+      "domain": "tooling",
+      "summary": "Fix 1 (P0): Reuse resolve_ts_packages in scripts/agent_check_lib/gate_runner.py to run pnpm --filter <pkg> typecheck (plus transitive @orcia/web consumer expansion) and shell-free *-audit.te…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "story-harden-orcia-finops-audit-cli-and-skill-self-finops",
+      "reportFile": "2026-12-22-story-harden-orcia-finops-audit-cli-and-skill-self-finops-tech-lead-report.md",
+      "domain": "Tooling (feature)",
+      "summary": "Fix 4 (Skill orcia-finops-audit): Add --current-worktree (exact-path / exact-basename URI matching excluding active ANTIGRAVITY_CONVERSATION_ID and subagents) and --list-projects to scripts/ag…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "story-enforce-plan-conv-id-and-orchestrator-cost-attribution",
+      "reportFile": "2026-12-22-story-enforce-plan-conv-id-and-orchestrator-cost-attribution-enforce-plan-conv-id-in-close-story-and-attribute-cost-tech-lead-report.md",
+      "domain": "Tooling & Governance (feature)",
+      "summary": "Fix 3 (P2): Extract shared plan_conv_id and exec_conv_ids validation helpers into scripts/agent_check_lib/token_kpi.py (with merging helpers in close_story_helpers.py), enforce non-placeholde…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "story-align-bmad-build-auto-100k-rotation-and-step9-hygiene",
+      "reportFile": "2026-12-22-story-align-bmad-build-auto-100k-rotation-and-step9-hygiene-align-bmad-build-auto-100k-rotation-and-step-9-hygiene-tech-lead-report.md",
+      "domain": "Governance (chore)",
+      "summary": "Fix 2 (P1): Align _bmad/custom/bmad-build-auto.toml, _bmad/custom/bmad-build.toml, _bmad/custom/rules.toml, AGENTS.md (<= 4096 B), docs/agent-playbooks/GOVERNANCE-SSOT.md, and docs/strat…"
+    },
     {
       "date": "2026-12-21",
       "phaseOrStory": "S1-6",
