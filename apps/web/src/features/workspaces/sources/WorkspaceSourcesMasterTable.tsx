@@ -1,25 +1,30 @@
 import { OrciaIcon, StatusBadge } from "@orcia/ui";
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import type {
   EnterpriseConnectorItemResponse,
   WorkspaceDatasourceItemResponse,
 } from "@orcia/api-client";
 import { useI18n } from "../../../i18n";
 import { resolveUnifiedSourceHealth } from "./sourceHealthHelpers";
+import {
+  filterWorkspaceDatasources,
+  type SourcesNatureFilter,
+  WorkspaceSourcesSearchToolbar,
+} from "./WorkspaceSourcesHeaderAndToolbar";
 import { WorkspaceSourcesMasterRow } from "./WorkspaceSourcesMasterRow";
 
-export type SourcesNatureFilter =
-  | "ALL"
-  | "DOCUMENT_KB"
-  | "WORK_TRACKER"
-  | "SOURCE_CODE"
-  | "RELATIONAL_SCHEMA";
+export type { SourcesNatureFilter };
 
 export interface WorkspaceSourcesMasterTableProps {
   readonly datasources: readonly WorkspaceDatasourceItemResponse[];
   readonly connectors: readonly EnterpriseConnectorItemResponse[];
   readonly isWorkspaceLead: boolean;
   readonly isReadOnlyObserver: boolean;
+  readonly natureFilter?: SourcesNatureFilter;
+  readonly onNatureFilterChange?: (nature: SourcesNatureFilter) => void;
+  readonly searchQuery?: string;
+  readonly onSearchQueryChange?: (value: string) => void;
+  readonly hideInlineControls?: boolean;
   readonly onTriggerSync: (datasourceId: string) => Promise<void>;
   readonly onOpenAttachModal: () => void;
   readonly onEditDatasource: (datasource: WorkspaceDatasourceItemResponse) => void;
@@ -32,13 +37,16 @@ export interface WorkspaceSourcesMasterTableProps {
   readonly onReconcileStaleness?: () => Promise<void>;
 }
 
-const tdStyle: React.CSSProperties = { padding: "8px" };
-
 export function WorkspaceSourcesMasterTable({
   datasources,
   connectors,
   isWorkspaceLead,
   isReadOnlyObserver,
+  natureFilter: controlledNature,
+  onNatureFilterChange,
+  searchQuery: controlledSearch,
+  onSearchQueryChange,
+  hideInlineControls = false,
   onTriggerSync,
   onOpenAttachModal,
   onEditDatasource,
@@ -50,21 +58,33 @@ export function WorkspaceSourcesMasterTable({
   const { dictionary } = useI18n();
   const copy = dictionary.epic18Sources;
   const sourcesCopy = dictionary.featureWorkspaces.sources;
-  const [natureFilter, setNatureFilter] = useState<SourcesNatureFilter>("ALL");
+  const [internalNature, setInternalNature] = useState<SourcesNatureFilter>("ALL");
+  const [internalSearch, setInternalSearch] = useState("");
   const [syncingDsId, setSyncingDsId] = useState<string | null>(null);
   const [isReconciling, setIsReconciling] = useState(false);
 
-  const connectorMap = new Map(connectors.map((c) => [c.id, c.name]));
+  const natureFilter = controlledNature ?? internalNature;
+  const searchQuery = controlledSearch ?? internalSearch;
+  const setNatureFilter = onNatureFilterChange ?? setInternalNature;
+  const setSearchQuery = onSearchQueryChange ?? setInternalSearch;
+
+  const connectorMap = useMemo(
+    () => new Map(connectors.map((c) => [c.id, c.name])),
+    [connectors],
+  );
   const showFilterPills = datasources.length > 0 || natureFilter !== "ALL";
-  const filtered = datasources.filter(
-    (ds) => natureFilter === "ALL" || ds.source_nature === natureFilter,
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+
+  const filtered = useMemo(
+    () => filterWorkspaceDatasources(datasources, connectorMap, copy, natureFilter, searchQuery),
+    [datasources, connectorMap, copy, natureFilter, searchQuery],
   );
 
   const getNatureIcon = (nature: string) => {
-    if (nature === "WORK_TRACKER") return <OrciaIcon name="target" />;
-    if (nature === "SOURCE_CODE") return <OrciaIcon name="tools" />;
-    if (nature === "RELATIONAL_SCHEMA") return <OrciaIcon name="dna" />;
-    return <OrciaIcon name="books" />;
+    if (nature === "WORK_TRACKER") return <OrciaIcon name="target" size={14} />;
+    if (nature === "SOURCE_CODE") return <OrciaIcon name="tools" size={14} />;
+    if (nature === "RELATIONAL_SCHEMA") return <OrciaIcon name="dna" size={14} />;
+    return <OrciaIcon name="books" size={14} />;
   };
 
   const getFreshnessBadge = (ds: WorkspaceDatasourceItemResponse) => {
@@ -74,11 +94,11 @@ export function WorkspaceSourcesMasterTable({
     return (
       <div
         data-testid={`source-unified-health-badge-${ds.id}`}
-        style={{ display: "flex", flexDirection: "column", gap: "2px" }}
+        className="flex flex-col gap-0.5"
       >
         <StatusBadge label={`${unified.label}${shortHash}`} tone={unified.tone} monospace />
         {ds.last_sync_at_iso ? (
-          <span style={{ fontSize: "11px", color: "var(--color-muted-foreground)" }}>
+          <span className="text-[10px] tabular-nums text-[var(--color-muted-foreground)]">
             {new Date(ds.last_sync_at_iso).toLocaleString()}
           </span>
         ) : null}
@@ -104,122 +124,160 @@ export function WorkspaceSourcesMasterTable({
   };
 
   return (
-    <div data-testid="workspace-sources-master-table-root" style={{ display: "flex", flexDirection: "column", gap: "12px" }}>
-      <div
-        style={{
-          display: "flex",
-          justifyContent: showFilterPills ? "space-between" : "flex-end",
-          alignItems: "center",
-          flexWrap: "wrap",
-          gap: "8px",
-        }}
-      >
-        {showFilterPills ? (
-          <div role="radiogroup" aria-label={copy.columns.nature} style={{ display: "flex", gap: "6px", flexWrap: "wrap" }}>
-            {filterTabs.map((item) => {
-              const active = natureFilter === item.key;
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  data-testid={`sources-filter-pill-${item.key.toLowerCase()}`}
-                  onClick={() => setNatureFilter(item.key)}
-                  className="orcia-ds-btn orcia-ds-btn-secondary"
-                  style={{
-                    fontSize: "12px",
-                    padding: "4px 10px",
-                    fontWeight: active ? 700 : 500,
-                    backgroundColor: active ? "var(--color-action-primary-subtle)" : "var(--color-bg-elevated)",
-                    color: active ? "var(--color-action-primary)" : "var(--color-text-primary)",
-                    borderColor: active ? "var(--color-action-primary)" : "var(--color-border)",
-                  }}
-                >
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
-        ) : null}
-
-        <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
-          {onReconcileStaleness ? (
-            <button
-              type="button"
-              data-testid="workspace-sources-reconcile-btn"
-              disabled={isReadOnlyObserver || isReconciling}
-              onClick={async () => {
-                setIsReconciling(true);
-                try {
-                  await onReconcileStaleness();
-                } finally {
-                  setIsReconciling(false);
-                }
-              }}
-              className="orcia-ds-btn orcia-ds-btn-secondary"
-            >
-              {isReconciling ? copy.actions.reconciling : copy.actions.reconcileBtn}
-            </button>
-          ) : null}
-          <button
-            type="button"
-            data-testid="open-attach-source-modal-btn"
-            disabled={isReadOnlyObserver}
-            onClick={onOpenAttachModal}
-            className="orcia-ds-btn orcia-ds-btn-primary"
+    <div data-testid="workspace-sources-master-table-root" className="flex flex-col gap-3">
+      {!hideInlineControls ? (
+        <>
+          <div
+            className={`flex flex-wrap items-center gap-2 ${showFilterPills ? "justify-between" : "justify-end"}`}
           >
-            {copy.actions.attachSourceBtn}
-          </button>
-        </div>
-      </div>
+            {showFilterPills ? (
+              <div
+                role="radiogroup"
+                aria-label={copy.columns.nature}
+                className="flex flex-wrap gap-1.5"
+              >
+                {filterTabs.map((item) => {
+                  const active = natureFilter === item.key;
+                  return (
+                    <button
+                      key={item.key}
+                      type="button"
+                      data-testid={`sources-filter-pill-${item.key.toLowerCase()}`}
+                      onClick={() => setNatureFilter(item.key)}
+                      className={`orcia-ds-btn orcia-ds-btn-secondary px-2.5 py-1 text-xs ${
+                        active
+                          ? "border-[var(--color-action-primary)] bg-[var(--color-action-primary-subtle)] font-bold text-[var(--color-action-primary)]"
+                          : "font-medium"
+                      }`}
+                    >
+                      {item.label}
+                    </button>
+                  );
+                })}
+              </div>
+            ) : null}
 
-      {filtered.length === 0 ? (
-        <div data-testid="workspace-sources-empty-state" className="orcia-bento-card" style={{ textAlign: "center", padding: "28px" }}>
-          <p style={{ margin: 0, color: "var(--color-muted-foreground)" }}>
-            {datasources.length === 0 && natureFilter === "ALL"
+            <div className="flex items-center gap-2">
+              {onReconcileStaleness ? (
+                <button
+                  type="button"
+                  data-testid="workspace-sources-reconcile-btn"
+                  disabled={isReadOnlyObserver || isReconciling}
+                  onClick={async () => {
+                    setIsReconciling(true);
+                    try {
+                      await onReconcileStaleness();
+                    } finally {
+                      setIsReconciling(false);
+                    }
+                  }}
+                  className="orcia-ds-btn orcia-ds-btn-secondary orcia-ds-btn-sm inline-flex items-center gap-1.5"
+                >
+                  <OrciaIcon
+                    name="regenerate"
+                    size={14}
+                    className={isReconciling ? "animate-spin" : undefined}
+                  />
+                  <span>{isReconciling ? copy.actions.reconciling : copy.actions.reconcileBtn}</span>
+                </button>
+              ) : null}
+              <button
+                type="button"
+                data-testid="open-attach-source-modal-btn"
+                disabled={isReadOnlyObserver}
+                onClick={onOpenAttachModal}
+                className="orcia-ds-btn orcia-ds-btn-primary orcia-ds-btn-sm inline-flex items-center gap-1.5"
+              >
+                <OrciaIcon name="plus" size={14} />
+                <span>{copy.actions.attachSourceBtn}</span>
+              </button>
+            </div>
+          </div>
+
+          {datasources.length > 0 ? (
+            <WorkspaceSourcesSearchToolbar
+              searchQuery={searchQuery}
+              filteredCount={filtered.length}
+              copy={copy}
+              onSearchChange={setSearchQuery}
+            />
+          ) : null}
+        </>
+      ) : null}
+
+      <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-card)]">
+        {filtered.length === 0 ? (
+          <div
+            data-testid="workspace-sources-empty-state"
+            className="px-6 py-10 text-center text-sm text-[var(--color-muted-foreground)]"
+          >
+            {datasources.length === 0 && natureFilter === "ALL" && !normalizedQuery
               ? sourcesCopy.emptyWorkspaceMessage
               : sourcesCopy.emptyFilterMessage}
-          </p>
-        </div>
-      ) : (
-        <div style={{ overflowX: "auto" }}>
-          <table data-testid="workspace-sources-table" style={{ width: "100%", borderCollapse: "collapse", fontSize: "12px" }}>
-            <thead>
-              <tr style={{ borderBottom: "1px solid var(--color-border-subtle)", textAlign: "left", color: "var(--color-muted-foreground)" }}>
-                <th style={tdStyle}>{copy.columns.nature}</th>
-                <th style={tdStyle}>{copy.columns.alias}</th>
-                <th style={tdStyle}>{copy.columns.connector}</th>
-                <th style={tdStyle}>{copy.columns.target}</th>
-                <th style={tdStyle}>{copy.columns.mode}</th>
-                <th style={tdStyle}>{copy.columns.freshness}</th>
-                <th style={tdStyle}>{copy.columns.gitnexus}</th>
-                <th style={{ ...tdStyle, textAlign: "right" }}>{copy.columns.actions}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filtered.map((ds) => (
-                <WorkspaceSourcesMasterRow
-                  key={ds.id}
-                  ds={ds}
-                  connName={ds.connector_id ? connectorMap.get(ds.connector_id) || ds.connector_id.slice(0, 8) : "—"}
-                  isWorkspaceLead={isWorkspaceLead}
-                  isReadOnlyObserver={isReadOnlyObserver}
-                  isSyncing={syncingDsId === ds.id}
-                  copy={copy}
-                  sourcesCopy={sourcesCopy}
-                  tdStyle={tdStyle}
-                  getNatureIcon={getNatureIcon}
-                  getFreshnessBadge={getFreshnessBadge}
-                  onSync={handleSyncRow}
-                  onEditDatasource={onEditDatasource}
-                  onDeleteDatasource={onDeleteDatasource}
-                  onToggleGitNexus={onToggleGitNexus}
-                  {...(onRenewReferent ? { onRenewReferent } : {})}
-                />
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table
+              data-testid="workspace-sources-table"
+              className="w-full border-collapse text-left"
+            >
+              <thead>
+                <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-base)] text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted-foreground)]">
+                  <th scope="col" className="whitespace-nowrap px-4 py-3">
+                    {copy.columns.nature}
+                  </th>
+                  <th scope="col" className="min-w-[220px] px-4 py-3">
+                    {copy.columns.alias}
+                  </th>
+                  <th scope="col" className="whitespace-nowrap px-3 py-3">
+                    {copy.columns.connector}
+                  </th>
+                  <th scope="col" className="whitespace-nowrap px-3 py-3">
+                    {copy.columns.target}
+                  </th>
+                  <th scope="col" className="whitespace-nowrap px-3 py-3">
+                    {copy.columns.mode}
+                  </th>
+                  <th scope="col" className="whitespace-nowrap px-3 py-3">
+                    {copy.columns.freshness}
+                  </th>
+                  <th scope="col" className="whitespace-nowrap px-3 py-3">
+                    {copy.columns.gitnexus}
+                  </th>
+                  <th scope="col" className="whitespace-nowrap px-4 py-3 text-right">
+                    {copy.columns.actions}
+                  </th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--color-border)] text-xs">
+                {filtered.map((ds) => (
+                  <WorkspaceSourcesMasterRow
+                    key={ds.id}
+                    ds={ds}
+                    connName={
+                      ds.connector_id
+                        ? connectorMap.get(ds.connector_id) || ds.connector_id.slice(0, 8)
+                        : "—"
+                    }
+                    isWorkspaceLead={isWorkspaceLead}
+                    isReadOnlyObserver={isReadOnlyObserver}
+                    isSyncing={syncingDsId === ds.id}
+                    copy={copy}
+                    sourcesCopy={sourcesCopy}
+                    getNatureIcon={getNatureIcon}
+                    getFreshnessBadge={getFreshnessBadge}
+                    onSync={handleSyncRow}
+                    onEditDatasource={onEditDatasource}
+                    onDeleteDatasource={onDeleteDatasource}
+                    onToggleGitNexus={onToggleGitNexus}
+                    {...(onRenewReferent ? { onRenewReferent } : {})}
+                  />
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
     </div>
   );
 }

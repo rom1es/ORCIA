@@ -3,6 +3,7 @@ import {
   DnaStarlarkCompilerAndGlossaryLifecycleView,
   OrciaAlertBanner,
   OrciaDataCard,
+  OrciaIntegratedPageHeader,
   OrciaPageHeader,
   StatusBadge,
   type ControlCenterWorkspaceGovItem,
@@ -79,58 +80,77 @@ export function SpaceSourcesRouteView({ workspaceId }: { readonly workspaceId: s
     return Array.from(labels);
   }, [wsPacks.packs]);
 
+  const alertSlot = feedback ? <SpaceRouteAlertSlot feedback={feedback} /> : undefined;
+
+  if (!activeWorkspace) {
+    return (
+      <div
+        data-testid="space-sources-route-view"
+        className="flex h-full min-h-0 flex-1 flex-col bg-[var(--color-surface-bg)]"
+      >
+        <OrciaIntegratedPageHeader
+          testId="space-sources-header"
+          icon="books"
+          title={copy.sourcesTitle}
+          subtitle={copy.sourcesSubtitle}
+          alertSlot={alertSlot}
+        />
+        <div className="px-6 py-5">
+          <PluginRuntimeTierBadges isFr={isFr} testId="space-sources-plugin-tier-badges" />
+        </div>
+      </div>
+    );
+  }
+
   return (
-    <div data-testid="space-sources-route-view" className="flex flex-col gap-5">
-      <OrciaPageHeader
-        testId="space-sources-header"
-        icon="document"
-        title={copy.sourcesTitle}
-        subtitle={copy.sourcesSubtitle}
-        contextBadge={<StatusBadge testId="space-sources-badge" label={copy.sourcesTitle} tone="cobalt" />}
-        alertSlot={<SpaceRouteAlertSlot feedback={feedback} />}
+    <div
+      data-testid="space-sources-route-view"
+      className="flex h-full min-h-0 flex-1 flex-col"
+    >
+      <WorkspaceSourcesRagTab
+        isFr={isFr}
+        layoutMode="integrated"
+        headerTitle={copy.sourcesTitle}
+        headerSubtitle={copy.sourcesSubtitle}
+        headerTestId="space-sources-header"
+        headerAlertSlot={alertSlot}
+        contentTopSlot={
+          <>
+            <PluginRuntimeTierBadges isFr={isFr} testId="space-sources-plugin-tier-badges" />
+            {missingPrereqLabels.length > 0 ? (
+              <OrciaAlertBanner
+                tone="amber"
+                role="status"
+                testId="space-sources-missing-pack-slots-banner"
+                action={
+                  <button
+                    type="button"
+                    data-testid="space-sources-open-packs-btn"
+                    onClick={() => navigateToRoute(`/spaces/${encodeURIComponent(workspaceId)}/packs`)}
+                    className="orcia-ds-btn orcia-ds-btn-secondary orcia-ds-btn-sm whitespace-nowrap"
+                  >
+                    {copy.sourcesViewPacksCta}
+                  </button>
+                }
+              >
+                <span className="text-xs">
+                  <strong>{copy.sourcesMissingPackPrereqPrefix}</strong>{" "}
+                  <span className="font-semibold">{missingPrereqLabels.join(", ")}</span>{" "}
+                  {copy.sourcesMissingPackPrereqSuffix}
+                </span>
+              </OrciaAlertBanner>
+            ) : null}
+          </>
+        }
+        activeWorkspace={activeWorkspace}
+        openHelpSection={openHelpSection}
+        onSourcesChanged={(items) =>
+          setActiveSpaceSourcesCount?.(activeWorkspace.workspaceId, items.length)
+        }
+        onFeedback={(next: WorkspaceFeedbackInput) =>
+          setFeedback(normalizeWorkspaceFeedback(next))
+        }
       />
-
-      <PluginRuntimeTierBadges isFr={isFr} testId="space-sources-plugin-tier-badges" />
-
-      {activeWorkspace && missingPrereqLabels.length > 0 ? (
-        <OrciaAlertBanner
-          tone="amber"
-          role="status"
-          testId="space-sources-missing-pack-slots-banner"
-          action={
-            <button
-              type="button"
-              data-testid="space-sources-open-packs-btn"
-              onClick={() => navigateToRoute(`/spaces/${encodeURIComponent(workspaceId)}/packs`)}
-              className="orcia-ds-btn orcia-ds-btn-secondary orcia-ds-btn-sm whitespace-nowrap"
-            >
-              {copy.sourcesViewPacksCta}
-            </button>
-          }
-        >
-          <span className="text-xs">
-            <strong>{copy.sourcesMissingPackPrereqPrefix}</strong>{" "}
-            <span className="font-semibold">{missingPrereqLabels.join(", ")}</span>{" "}
-            {copy.sourcesMissingPackPrereqSuffix}
-          </span>
-        </OrciaAlertBanner>
-      ) : null}
-
-      {activeWorkspace ? (
-        <OrciaDataCard>
-          <WorkspaceSourcesRagTab
-            isFr={isFr}
-            activeWorkspace={activeWorkspace}
-            openHelpSection={openHelpSection}
-            onSourcesChanged={(items) =>
-              setActiveSpaceSourcesCount?.(activeWorkspace.workspaceId, items.length)
-            }
-            onFeedback={(next: WorkspaceFeedbackInput) =>
-              setFeedback(normalizeWorkspaceFeedback(next))
-            }
-          />
-        </OrciaDataCard>
-      ) : null}
     </div>
   );
 }

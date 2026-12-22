@@ -11,6 +11,13 @@ export interface Epic18SourcesLabels {
     tracker: string;
     code: string;
     schema: string;
+    natureAriaLabel: string;
+    searchPlaceholder: string;
+    searchAriaLabel: string;
+    clearSearchAriaLabel: string;
+    filteredCountZero: string;
+    filteredCountSingular: string;
+    filteredCountPlural: string;
   };
   columns: {
     nature: string;
@@ -49,10 +56,13 @@ export interface Epic18SourcesLabels {
   };
   actions: {
     syncBtn: string;
+    syncAriaTemplate: string;
     syncTriggered: string;
     attachSourceBtn: string;
     editSourceBtn: string;
+    editAriaTemplate: string;
     deleteSourceBtn: string;
+    deleteAriaTemplate: string;
     deleteConfirmTitle: string;
     deleteConfirmDesc: string;
     cancelBtn: string;

@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 373,
+    "techLeadReportsCount": 374,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -585,6 +585,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S2.3",
+      "reportFile": "2026-12-22-story-s2-3-align-space-sources-with-nature-tabs-header-ctas-search-toolbar-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Move refresh and attach CTAs plus counted nature tabs into OrciaIntegratedPageHeader on SpaceSourcesRouteView, add search toolbar, replace hardcoded rgba() banner styling, and switch table row…"
+    },
     {
       "date": "2026-12-22",
       "phaseOrStory": "S2.2",
