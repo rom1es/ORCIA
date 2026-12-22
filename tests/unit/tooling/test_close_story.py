@@ -30,6 +30,7 @@ def _seed_close_repo(
     ad17_status: str = "Extend",
     include_l5: bool = True,
     plan_conv_id: str | None = None,
+    exec_conv_ids: str | list[str] | None = None,
 ) -> tuple[Path, Path, ToolchainEnv]:
     repo = tmp_path / "repo"
     (repo / ".venv" / "bin").mkdir(parents=True)
@@ -39,10 +40,17 @@ def _seed_close_repo(
     plan_dir.mkdir(parents=True)
     plan_path = plan_dir / "story-1-sample-plan.md"
     l5_row = "| L5 | N/A | none | No UI E2E flow changed |\n" if include_l5 else ""
-    conv_line = f"plan_conv_id: '{plan_conv_id}'\n" if plan_conv_id else ""
+    conv_line = f"plan_conv_id: '{plan_conv_id}'\n" if plan_conv_id is not None else ""
+    if isinstance(exec_conv_ids, list):
+        exec_items = ", ".join(f"'{item}'" for item in exec_conv_ids)
+        exec_line = f"exec_conv_ids: [{exec_items}]\n"
+    elif exec_conv_ids is not None:
+        exec_line = f"exec_conv_ids: '{exec_conv_ids}'\n"
+    else:
+        exec_line = ""
     plan_path.write_text(
         f"---\ntitle: 'Sample Story'\nticket: '1'\nstatus: {status}\n"
-        f"{conv_line}"
+        f"{conv_line}{exec_line}"
         f"baseline_revision: '{baseline_revision}'\n---\n\n# Plan\n\n"
         "## Verification\n\n### AD-17 Test Delta\n\n"
         "| Layer | Action | Targets | Justification |\n"
@@ -522,7 +530,12 @@ def test_close_story_reruns_full_fail_closed(
 def test_close_story_fails_before_full_on_invalid_ad17_plan(
     tmp_path: Path, kwargs: dict[str, object], expected_err: str
 ) -> None:
-    repo, plan_path, env_info = _seed_close_repo(tmp_path, status="built", **kwargs)  # type: ignore[arg-type]
+    repo, plan_path, env_info = _seed_close_repo(
+        tmp_path,
+        status="built",
+        plan_conv_id="plan-uuid-ad17",
+        **kwargs,  # type: ignore[arg-type]
+    )
     executed: list[list[str]] = []
     res = run_close_story(
         plan_path=plan_path,
@@ -621,8 +634,8 @@ def test_close_story_forwards_plan_conv_id_and_never_falls_back_to_story(
     assert "--story" not in token_cmd
 
 
-@pytest.mark.parametrize("plan_conv_id", [None, "plan-uuid-only"])
-def test_close_story_fails_fast_without_exec_conv_when_transcripts_dir_exists(
+@pytest.mark.parametrize("plan_conv_id", [None, "", "TBD", "<uuid>", "none"])
+def test_close_story_rejects_bad_plan_conv_id_when_transcripts_dir_exists(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, plan_conv_id: str | None
 ) -> None:
     monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
@@ -630,6 +643,33 @@ def test_close_story_fails_fast_without_exec_conv_when_transcripts_dir_exists(
     tdir.mkdir()
     repo, plan_path, env_info = _seed_close_repo(
         tmp_path, status="built", plan_conv_id=plan_conv_id
+    )
+    executed: list[list[str]] = []
+    res = run_close_story(
+        plan_path=plan_path,
+        repo_root=repo,
+        story="1",
+        conv="exec-uuid-1",
+        transcripts_dir=str(tdir),
+        env_info=env_info,
+        runner=_rec_ok(executed),
+    )
+    assert res.passed is False
+    assert res.steps_executed == 0
+    assert res.failed_step == "preconditions"
+    assert res.returncode == 1
+    assert "plan_conv_id" in res.message
+    assert executed == []
+
+
+def test_close_story_fails_fast_without_exec_conv_when_transcripts_dir_exists(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
+    tdir = tmp_path / "brain"
+    tdir.mkdir()
+    repo, plan_path, env_info = _seed_close_repo(
+        tmp_path, status="built", plan_conv_id="plan-uuid-only"
     )
     executed: list[list[str]] = []
     res = run_close_story(
@@ -645,6 +685,88 @@ def test_close_story_fails_fast_without_exec_conv_when_transcripts_dir_exists(
     assert res.failed_step == "preconditions"
     assert res.returncode == 1
     assert "Missing execution conversation ID" in res.message
+    assert executed == []
+
+
+@pytest.mark.parametrize(
+    ("exec_conv_ids", "cli_conv", "expected_convs"),
+    [
+        (
+            ["exec-a", "exec-b"],
+            None,
+            ["plan-uuid-001", "exec-a", "exec-b"],
+        ),
+        (
+            "exec-a, exec-b",
+            "exec-b,exec-c",
+            ["plan-uuid-001", "exec-a", "exec-b", "exec-c"],
+        ),
+    ],
+)
+def test_close_story_merges_frontmatter_exec_conv_ids_and_cli_deduplicated(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    exec_conv_ids: str | list[str],
+    cli_conv: str | None,
+    expected_convs: list[str],
+) -> None:
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
+    tdir = tmp_path / "brain"
+    tdir.mkdir()
+    repo, plan_path, env_info = _seed_close_repo(
+        tmp_path,
+        status="built",
+        plan_conv_id="plan-uuid-001",
+        exec_conv_ids=exec_conv_ids,
+    )
+    executed: list[list[str]] = []
+    res = run_close_story(
+        plan_path=plan_path,
+        repo_root=repo,
+        story="1",
+        conv=cli_conv,
+        transcripts_dir=str(tdir),
+        env_info=env_info,
+        runner=_rec_ok(executed),
+    )
+    assert res.passed is True
+    token_cmd = executed[6]
+    forwarded = [token_cmd[i + 1] for i, tok in enumerate(token_cmd) if tok == "--conv"]
+    assert forwarded == expected_convs
+
+
+@pytest.mark.parametrize("bad_exec", [["valid-exec", "TBD"], "<exec_a_uuid>", "none"])
+@pytest.mark.parametrize("with_tdir", [True, False])
+def test_close_story_rejects_placeholder_exec_conv_ids(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    bad_exec: str | list[str],
+    with_tdir: bool,
+) -> None:
+    monkeypatch.delenv("ANTIGRAVITY_CONVERSATION_ID", raising=False)
+    tdir = tmp_path / "brain"
+    if with_tdir:
+        tdir.mkdir()
+    repo, plan_path, env_info = _seed_close_repo(
+        tmp_path,
+        status="built",
+        plan_conv_id="plan-uuid-001",
+        exec_conv_ids=bad_exec,
+    )
+    executed: list[list[str]] = []
+    res = run_close_story(
+        plan_path=plan_path,
+        repo_root=repo,
+        story="1",
+        conv="exec-cli-ok",
+        transcripts_dir=str(tdir),
+        env_info=env_info,
+        runner=_rec_ok(executed),
+    )
+    assert res.passed is False
+    assert res.steps_executed == 0
+    assert res.failed_step == "preconditions"
+    assert "exec_conv_ids" in res.message
     assert executed == []
 
 
@@ -690,7 +812,9 @@ def test_close_story_syncs_tlr_readme_before_check_docs_and_exit(tmp_path: Path)
 def test_close_story_defaults_brain_dir_omits_when_absent_and_sanitizes_story(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    repo, plan_path, env_info = _seed_close_repo(tmp_path, status="built")
+    repo, plan_path, env_info = _seed_close_repo(
+        tmp_path, status="built", plan_conv_id="plan-uuid-brain"
+    )
     fake_home = tmp_path / "home"
     brain_dir = fake_home / ".gemini" / "antigravity" / "brain"
     brain_dir.mkdir(parents=True)

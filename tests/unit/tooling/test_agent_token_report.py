@@ -749,3 +749,62 @@ def test_default_transcripts_dir_plan_and_env_conv_fallback(
     assert default_transcripts_dir() is None
     assert resolve_transcripts_dir(None, None, plan_path=plan_md) is None
     assert resolve_transcripts_dir(None, None, env_conv_id=conv_id) is None
+
+
+def test_token_kpi_shared_conv_helpers_and_exec_conv_ids_merge(tmp_path: Path) -> None:
+    from scripts.agent_check_lib.token_kpi import (
+        PLACEHOLDER_CONV_IDS,
+        extract_conv_ids_field,
+        extract_exec_conv_ids,
+        resolve_report_conv_ids,
+        validate_conv_id_list,
+    )
+
+    for token in ("", "tbd", "none", "null", "n/a", "unknown"):
+        assert token in PLACEHOLDER_CONV_IDS
+
+    assert extract_conv_ids_field({"plan_conv_id": ["p1", "p2, p1"]}, "plan_conv_id") == [
+        "p1",
+        "p2",
+    ]
+    assert extract_conv_ids_field({"exec_conv_ids": "e1, e2, e1"}, "exec_conv_ids") == [
+        "e1",
+        "e2",
+    ]
+    assert extract_conv_ids_field({}, "exec_conv_ids") == []
+
+    assert validate_conv_id_list([], field_name="plan_conv_id", required=True) == [
+        "Missing or placeholder `plan_conv_id` in YAML frontmatter."
+    ]
+    assert validate_conv_id_list([], field_name="exec_conv_ids", required=False) == []
+    for bad in ("", "TBD", "<uuid>", "none"):
+        assert validate_conv_id_list([bad], field_name="plan_conv_id", required=True) == [
+            "Missing or placeholder `plan_conv_id` in YAML frontmatter."
+        ]
+        assert validate_conv_id_list(
+            ["valid", bad], field_name="exec_conv_ids", required=False
+        ) == ["Placeholder `exec_conv_ids` in YAML frontmatter."]
+    assert validate_conv_id_list(["uuid-1", "uuid-2"], field_name="plan_conv_id") == []
+
+    list_plan = tmp_path / "list-plan.md"
+    list_plan.write_text(
+        "---\nplan_conv_id: 'plan-1'\nexec_conv_ids: ['exec-a', 'exec-b']\n---\n",
+        encoding="utf-8",
+    )
+    assert extract_exec_conv_ids(list_plan) == ["exec-a", "exec-b"]
+    assert resolve_report_conv_ids(
+        ["exec-b,exec-c"], plan_path=list_plan, env_conv_id="env-ignored"
+    ) == ["plan-1", "exec-a", "exec-b", "exec-c"]
+
+    csv_plan = tmp_path / "csv-plan.md"
+    csv_plan.write_text(
+        "---\nplan_conv_id: 'plan-1'\nexec_conv_ids: 'exec-a, exec-b'\n---\n",
+        encoding="utf-8",
+    )
+    assert extract_exec_conv_ids(csv_plan) == ["exec-a", "exec-b"]
+    assert resolve_report_conv_ids(None, plan_path=csv_plan, env_conv_id="exec-b,env-1") == [
+        "plan-1",
+        "exec-a",
+        "exec-b",
+        "env-1",
+    ]

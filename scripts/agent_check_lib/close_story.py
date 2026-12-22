@@ -16,12 +16,14 @@ from scripts.agent_check_lib.close_story_helpers import (
     format_step_failure,
     has_active_bounce_state,
     has_python_diff_vs_base,
+    merge_close_conv_ids,
     needs_coverage_xml_recovery,
     needs_full_no_skip_for_coverage,
     resolve_close_transcripts_dir,
     resolve_exec_conv_ids,
     resolve_plan_arg,
     sync_tlr_readme_if_present,
+    validate_frontmatter_conv_ids,
 )
 from scripts.agent_check_lib.env import ToolchainEnv, resolve_toolchain_env
 from scripts.agent_check_lib.output import format_skip_line
@@ -31,7 +33,6 @@ from scripts.agent_check_lib.receipts import (
     has_matching_full_receipt,
 )
 from scripts.agent_check_lib.runner_exec import CommandResult, run_cmd
-from scripts.agent_check_lib.token_kpi import normalize_conv_ids
 from scripts.tlr_generator_lib.lineage import TlrValidationError
 from scripts.tlr_generator_lib.parsers import parse_plan_document, sanitize_story_slug
 
@@ -104,8 +105,9 @@ def validate_close_story_preconditions(
     plan_path: Path,
     *,
     base_rev_override: str | None = None,
+    require_plan_conv_id: bool = False,
 ) -> tuple[str, str, dict[str, Any]]:
-    """Verify plan existence, terminal status, valid `baseline_revision`, and AD-17 table."""
+    """Verify plan existence, terminal status, `baseline_revision`, conv IDs, and AD-17 table."""
     if not plan_path.is_file():
         raise CloseStoryError(f"Missing plan file: {plan_path}")
     try:
@@ -126,21 +128,14 @@ def validate_close_story_preconditions(
     effective_base_rev = raw_base_rev.strip()
     if not effective_base_rev or effective_base_rev.upper() == "NO_VCS":
         raise CloseStoryError(f"Missing, empty, or NO_VCS baseline_revision in {plan_path}")
+    conv_errors = validate_frontmatter_conv_ids(
+        frontmatter, require_plan_conv_id=require_plan_conv_id
+    )
+    if conv_errors:
+        raise CloseStoryError(f"{'; '.join(conv_errors)} ({plan_path})")
     if plan_doc.ad17_errors:
         raise CloseStoryError(f"{'; '.join(plan_doc.ad17_errors)} ({plan_path})")
     return status, effective_base_rev, frontmatter
-
-
-def _resolve_plan_arg(repo_root: Path, plan_path: Path) -> str:
-    return resolve_plan_arg(repo_root, plan_path)
-
-
-def _resolve_transcripts_dir(transcripts_dir: str | None) -> str | None:
-    return resolve_close_transcripts_dir(transcripts_dir)
-
-
-def _resolve_exec_conv_ids(conv: str | Sequence[str] | None) -> list[str]:
-    return resolve_exec_conv_ids(conv)
 
 
 def build_close_story_steps(
@@ -168,17 +163,10 @@ def build_close_story_steps(
         or sanitize_story_slug(str(fm.get("ticket") or ""))
         or plan_path.stem.removesuffix("-plan")
     )
-    raw_plan_conv = fm.get("plan_conv_id")
-    plan_conv_ids = normalize_conv_ids(
-        [str(x) for x in raw_plan_conv]
-        if isinstance(raw_plan_conv, Sequence) and not isinstance(raw_plan_conv, str)
-        else (str(raw_plan_conv) if raw_plan_conv is not None else None)
-    )
-    exec_ids = _resolve_exec_conv_ids(conv)
-    conv_ids = normalize_conv_ids([*plan_conv_ids, *exec_ids])
+    conv_ids = merge_close_conv_ids(fm, conv)
 
     token_cmd = [py, "scripts/agent_token_report.py"]
-    resolved_tdir = _resolve_transcripts_dir(transcripts_dir)
+    resolved_tdir = resolve_close_transcripts_dir(transcripts_dir)
     if resolved_tdir is not None:
         token_cmd.extend(["--transcripts-dir", resolved_tdir])
     for cid in conv_ids:
@@ -189,7 +177,7 @@ def build_close_story_steps(
     if explicit_story:
         tlr_cmd.extend(["--story", explicit_story])
     tlr_cmd.extend([
-        "--plan", _resolve_plan_arg(root, plan_path), "--domain", domain,
+        "--plan", resolve_plan_arg(root, plan_path), "--domain", domain,
         "--gate-verdict", ".agent_check/gate_verdict.json",
         "--token-report-json", ".agent_check/token_report.json",
         "--base-rev", base_rev,
@@ -249,15 +237,17 @@ def run_close_story(
     resolved_root = repo_root.resolve()
     resolved_plan = plan_path if plan_path.is_absolute() else (resolved_root / plan_path)
     try:
-        _, effective_base_rev, fm = validate_close_story_preconditions(
-            resolved_plan, base_rev_override=base_rev
-        )
-        resolved_tdir = _resolve_transcripts_dir(transcripts_dir)
+        resolved_tdir = resolve_close_transcripts_dir(transcripts_dir)
         tdir_path = Path(resolved_tdir).expanduser() if resolved_tdir is not None else None
-        if tdir_path is not None and tdir_path.is_dir() and not _resolve_exec_conv_ids(conv):
+        has_transcripts_dir = tdir_path is not None and tdir_path.is_dir()
+        _, effective_base_rev, fm = validate_close_story_preconditions(
+            resolved_plan, base_rev_override=base_rev, require_plan_conv_id=has_transcripts_dir
+        )
+        if has_transcripts_dir and not resolve_exec_conv_ids(conv, frontmatter=fm):
             raise CloseStoryError(
-                "Missing execution conversation ID (--conv or ANTIGRAVITY_CONVERSATION_ID) "
-                "while transcripts directory exists; plan_conv_id alone is insufficient."
+                "Missing execution conversation ID (--conv, exec_conv_ids, or "
+                "ANTIGRAVITY_CONVERSATION_ID) while transcripts directory exists; "
+                "plan_conv_id alone is insufficient."
             )
         active_env = env_info if env_info is not None else resolve_toolchain_env(resolved_root)
     except (CloseStoryError, RuntimeError) as exc:

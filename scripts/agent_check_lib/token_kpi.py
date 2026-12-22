@@ -25,6 +25,22 @@ WRITE_TOOLS = frozenset(
     }
 )
 READ_TOOLS = frozenset({"read_file", "view_file"})
+PLACEHOLDER_CONV_IDS = frozenset(
+    {
+        "",
+        "tbd",
+        "todo",
+        "none",
+        "null",
+        "n/a",
+        "na",
+        "unknown",
+        "placeholder",
+        "replace_me",
+        "changeme",
+        "xxx",
+    }
+)
 
 
 class KpiStatsLike(Protocol):
@@ -247,15 +263,48 @@ def record_step_index_transition(
     return curr
 
 
-def extract_plan_conv_ids(plan_path: Path | None) -> list[str]:
-    """Extract optional `plan_conv_id` UUID(s) from `<leaf-stem>-plan.md` frontmatter."""
-    if plan_path is None or not plan_path.is_file():
+def extract_conv_ids_field(frontmatter: Mapping[str, Any], field: str) -> list[str]:
+    """Extract normalized conversation ID(s) from a YAML frontmatter field."""
+    raw = frontmatter.get(field)
+    if raw is None:
         return []
-    fm, _ = parse_yaml_frontmatter(plan_path.read_text(encoding="utf-8"))
-    raw = fm.get("plan_conv_id")
     if isinstance(raw, Sequence) and not isinstance(raw, str):
         return normalize_conv_ids([str(item) for item in raw])
-    return normalize_conv_ids(str(raw) if raw is not None else None)
+    return normalize_conv_ids(str(raw))
+
+
+def validate_conv_id_list(
+    values: Sequence[str],
+    *,
+    field_name: str,
+    required: bool = True,
+) -> list[str]:
+    """Validate conversation IDs against empty/placeholder values."""
+    if not values:
+        return [f"Missing or placeholder `{field_name}` in YAML frontmatter."] if required else []
+    for raw in values:
+        clean = raw.strip()
+        if not clean or clean.lower() in PLACEHOLDER_CONV_IDS or "<" in clean or ">" in clean:
+            prefix = "Missing or placeholder" if required else "Placeholder"
+            return [f"{prefix} `{field_name}` in YAML frontmatter."]
+    return []
+
+
+def _read_plan_frontmatter(plan_path: Path | None) -> Mapping[str, Any]:
+    if plan_path is None or not plan_path.is_file():
+        return {}
+    fm, _ = parse_yaml_frontmatter(plan_path.read_text(encoding="utf-8"))
+    return fm
+
+
+def extract_plan_conv_ids(plan_path: Path | None) -> list[str]:
+    """Extract optional `plan_conv_id` UUID(s) from `<leaf-stem>-plan.md` frontmatter."""
+    return extract_conv_ids_field(_read_plan_frontmatter(plan_path), "plan_conv_id")
+
+
+def extract_exec_conv_ids(plan_path: Path | None) -> list[str]:
+    """Extract optional `exec_conv_ids` UUID(s) from `<leaf-stem>-plan.md` frontmatter."""
+    return extract_conv_ids_field(_read_plan_frontmatter(plan_path), "exec_conv_ids")
 
 
 def resolve_report_conv_ids(
@@ -264,9 +313,11 @@ def resolve_report_conv_ids(
     plan_path: Path | None = None,
     env_conv_id: str | None = None,
 ) -> list[str]:
-    """Resolve explicit `--conv`, plan `plan_conv_id`, or `$ANTIGRAVITY_CONVERSATION_ID`."""
+    """Resolve explicit `--conv`, plan `plan_conv_id`/`exec_conv_ids`, or env conv ID."""
     explicit_arg = bool(raw_convs)
     cli_convs = normalize_conv_ids(raw_convs)
     base_convs = cli_convs if explicit_arg else normalize_conv_ids(env_conv_id)
-    plan_convs = extract_plan_conv_ids(plan_path)
-    return normalize_conv_ids([*plan_convs, *base_convs])
+    fm = _read_plan_frontmatter(plan_path)
+    plan_convs = extract_conv_ids_field(fm, "plan_conv_id")
+    exec_convs = extract_conv_ids_field(fm, "exec_conv_ids")
+    return normalize_conv_ids([*plan_convs, *exec_convs, *base_convs])
