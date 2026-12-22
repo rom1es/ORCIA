@@ -1,5 +1,5 @@
-import { OrciaIcon, OrciaSpinner } from "@orcia/ui";
-import React, { useEffect, useRef, useState } from "react";
+import { DialogPrimitive, OrciaIcon, OrciaSpinner } from "@orcia/ui";
+import React, { useLayoutEffect, useRef, useState } from "react";
 import { formatI18nTemplate, useI18n } from "../../i18n";
 import type { TranslationDictionary } from "../../i18n/types";
 
@@ -44,8 +44,9 @@ export function InboxDisabledBanner({
   const capCopy = dictionary.assistantCapabilityPill;
   const [popoverOpen, setPopoverOpen] = useState<boolean>(false);
   const [copiedSource, setCopiedSource] = useState<"inline" | "popover" | null>(null);
-  const wrapperRef = useRef<HTMLDivElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
+  const [popoverPos, setPopoverPos] = useState<{ bottom: number; left: number }>({ bottom: 72, left: 16 });
 
   const closePopover = (restoreFocus: boolean) => {
     setPopoverOpen(false);
@@ -55,25 +56,14 @@ export function InboxDisabledBanner({
     }
   };
 
-  useEffect(() => {
-    if (!popoverOpen) return;
-    const handleMouseDown = (event: MouseEvent) => {
-      if (wrapperRef.current && !wrapperRef.current.contains(event.target as Node)) {
-        closePopover(false);
-      }
-    };
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") {
-        const shouldRestore = Boolean(wrapperRef.current?.contains(document.activeElement));
-        closePopover(shouldRestore);
-      }
-    };
-    document.addEventListener("mousedown", handleMouseDown);
-    document.addEventListener("keydown", handleKeyDown);
-    return () => {
-      document.removeEventListener("mousedown", handleMouseDown);
-      document.removeEventListener("keydown", handleKeyDown);
-    };
+  useLayoutEffect(() => {
+    if (!popoverOpen || !triggerRef.current || typeof window === "undefined") return;
+    const rect = triggerRef.current.getBoundingClientRect();
+    const maxLeft = Math.max(16, window.innerWidth - 400);
+    setPopoverPos({
+      bottom: Math.max(16, window.innerHeight - rect.top + 8),
+      left: Math.min(Math.max(16, rect.left), maxLeft),
+    });
   }, [popoverOpen]);
 
   const handleCopyRequest = (source: "inline" | "popover") => {
@@ -134,7 +124,7 @@ export function InboxDisabledBanner({
             : capCopy.popoverTitle);
 
   return (
-    <div ref={wrapperRef} className="relative inline-flex max-w-full flex-wrap items-center gap-2">
+    <div className="relative inline-flex max-w-full flex-wrap items-center gap-2">
       <span
         role={!hasActiveChatModel ? "alert" : "status"}
         data-testid={statusTestId}
@@ -251,18 +241,35 @@ export function InboxDisabledBanner({
         )
       ) : null}
 
-      {popoverOpen ? (
-        <div
-          id="assistant-capability-popover"
-          role="dialog"
-          aria-label={capCopy.popoverTitle}
-          data-testid="assistant-capability-popover"
-          className="absolute bottom-full left-0 z-30 mb-2 w-80 max-w-[calc(100vw-2rem)] space-y-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 text-xs shadow-xl sm:w-96"
-        >
-          <div className="flex items-center justify-between gap-2">
-            <span className="text-xs font-semibold text-[var(--color-foreground)]">
-              {capCopy.popoverTitle}
-            </span>
+      <DialogPrimitive.Root open={popoverOpen} modal={false} onOpenChange={(next) => { if (!next) closePopover(false); }}>
+        <DialogPrimitive.Portal>
+          <DialogPrimitive.Content
+            ref={popoverRef}
+            id="assistant-capability-popover"
+            aria-label={capCopy.popoverTitle}
+            aria-describedby={undefined}
+            data-testid="assistant-capability-popover"
+            onOpenAutoFocus={(event) => event.preventDefault()}
+            onCloseAutoFocus={(event) => event.preventDefault()}
+            onEscapeKeyDown={(event) => {
+              event.preventDefault();
+              const shouldRestore = Boolean(popoverRef.current?.contains(document.activeElement));
+              closePopover(shouldRestore);
+            }}
+            onInteractOutside={(event) => {
+              if (triggerRef.current?.contains(event.target as Node)) {
+                event.preventDefault();
+                return;
+              }
+              closePopover(false);
+            }}
+            style={popoverPos}
+            className="fixed z-50 w-80 max-w-[calc(100vw-2rem)] space-y-3 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 text-xs shadow-xl sm:w-96"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <DialogPrimitive.Title className="text-xs font-semibold text-[var(--color-foreground)]">
+                {capCopy.popoverTitle}
+              </DialogPrimitive.Title>
             <button
               type="button"
               data-testid="assistant-capability-popover-close-btn"
@@ -276,17 +283,11 @@ export function InboxDisabledBanner({
 
           <div className="space-y-2 text-xs">
             <div className="flex items-center justify-between gap-2 border-b border-[var(--color-border)] py-1">
-              <span className="text-[var(--color-muted-foreground)]">
-                {capCopy.popoverModelLabel}
-              </span>
-              <span className="truncate font-medium text-[var(--color-foreground)]">
-                {modelLabel}
-              </span>
+              <span className="text-[var(--color-muted-foreground)]">{capCopy.popoverModelLabel}</span>
+              <span className="truncate font-medium text-[var(--color-foreground)]">{modelLabel}</span>
             </div>
             <div className="flex items-center justify-between gap-2 border-b border-[var(--color-border)] py-1">
-              <span className="text-[var(--color-muted-foreground)]">
-                {capCopy.popoverToolsLabel}
-              </span>
+              <span className="text-[var(--color-muted-foreground)]">{capCopy.popoverToolsLabel}</span>
               <span
                 className={`font-medium ${
                   supportsTools
@@ -325,9 +326,7 @@ export function InboxDisabledBanner({
                 <button
                   type="button"
                   data-testid="assistant-capability-popover-relaunch-btn"
-                  onClick={() => {
-                    onRelaunchReindex();
-                  }}
+                  onClick={onRelaunchReindex}
                   className="flex w-full items-center justify-between rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-base)] px-3 py-2 text-xs font-medium text-[var(--color-foreground)] transition-colors hover:bg-[var(--color-surface-hover)]"
                 >
                   <span>{ragNoticeLabels.relaunchReindexCta}</span>
@@ -376,8 +375,9 @@ export function InboxDisabledBanner({
               )}
             </div>
           ) : null}
-        </div>
-      ) : null}
+          </DialogPrimitive.Content>
+        </DialogPrimitive.Portal>
+      </DialogPrimitive.Root>
     </div>
   );
 }

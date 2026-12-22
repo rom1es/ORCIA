@@ -1,6 +1,8 @@
 import * as DialogPrimitive from "@radix-ui/react-dialog";
 import React from "react";
 
+export { DialogPrimitive };
+
 export interface OrciaDialogProps {
   readonly open: boolean;
   readonly onOpenChange: (open: boolean) => void;

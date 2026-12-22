@@ -455,6 +455,7 @@ export {
   type OrciaTextareaProps,
   type OrciaTooltipProps,
 } from "./primitives/DesignSystemControls";
+export { DialogPrimitive } from "./primitives/OrciaDialog";
 export {
   OrciaPageHeader,
   type OrciaPageHeaderProps,
@@ -767,6 +768,11 @@ export {
   OntologyAndKbExplorerPanel,
   type OntologyAndKbExplorerPanelProps,
 } from "./shell/OntologyAndKbExplorerPanel";
+export {
+  OntologyTripartiteAndStaleSection,
+  type OntologyTripartiteAndStaleSectionProps,
+  type TripartiteAuditDraft,
+} from "./shell/OntologyTripartiteAndStaleSection";
 export {
   PermissionBrokerCard,
   type PermissionBrokerCardProps,
