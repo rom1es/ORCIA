@@ -51,9 +51,9 @@ export function WorkspacePackCard({
   return (
     <article
       data-testid={`workspace-pack-row-${pack.slug}`}
-      className="flex flex-col justify-between gap-4 rounded-xl border p-4 shadow-sm transition-colors"
+      className="flex flex-col justify-between gap-4 rounded-xl border p-5 shadow-[var(--shadow-card)] transition-colors"
       style={{
-        borderColor: pack.isActive ? "var(--color-badge-cobalt-border)" : "var(--color-border-subtle)",
+        borderColor: pack.isActive ? "var(--color-badge-cobalt-border)" : "var(--color-border)",
         backgroundColor: "var(--color-surface-card)",
       }}
     >

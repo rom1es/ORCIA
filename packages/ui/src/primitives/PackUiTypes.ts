@@ -232,4 +232,24 @@ export interface WorkspacePacksPanelLabels {
   readonly requiredSourcesLabel: string;
   readonly noRequiredSourcesLabel: string;
   readonly toConnectTag: string;
+  readonly tabsAriaLabel: string;
+  readonly tabAllLabel: string;
+  readonly tabActiveLabel: string;
+  readonly tabAvailableLabel: string;
+  readonly searchPlaceholder: string;
+  readonly searchAriaLabel: string;
+  readonly clearSearchAriaLabel: string;
+  readonly viewModeAriaLabel: string;
+  readonly cardsViewLabel: string;
+  readonly listViewLabel: string;
+  readonly cardsViewTooltip: string;
+  readonly listViewTooltip: string;
+  readonly emptyFilteredMessage: string;
+  readonly tableColPack: string;
+  readonly tableColContent: string;
+  readonly tableColSources: string;
+  readonly tableColStatus: string;
+  readonly tableColActions: string;
+  readonly expandCatalogLabel: string;
+  readonly collapseCatalogLabel: string;
 }

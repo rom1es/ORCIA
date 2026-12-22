@@ -10,9 +10,12 @@ import { ShellContainer } from "../components/ShellContainer";
 import { I18nProvider } from "../i18n";
 import { type OrciaRouterContext, validateOrciaRouteSearch } from "./searchSchema";
 
+const INTEGRATED_LAYOUT_ROUTE_RE = /^\/spaces\/[^/]+\/packs\/?$/;
+
 function RootLayoutComponent() {
   const location = useLocation();
   const router = useRouter();
+  const integratedLayout = INTEGRATED_LAYOUT_ROUTE_RE.test(location.pathname);
 
   return (
     <I18nProvider initialLocale="fr">
@@ -24,7 +27,7 @@ function RootLayoutComponent() {
           },
         }}
       >
-        <ShellContainer>
+        <ShellContainer integratedLayout={integratedLayout}>
           <Outlet />
         </ShellContainer>
       </OrciaNavigationProvider>

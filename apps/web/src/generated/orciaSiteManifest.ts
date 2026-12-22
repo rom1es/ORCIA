@@ -6,7 +6,7 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-21",
+  "lastSyncedDate": "2026-12-22",
   "stats": {
     "activeRoutesCount": 25,
     "uiPrimitivesCount": 154,
@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 371,
+    "techLeadReportsCount": 372,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -585,6 +585,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S2.1",
+      "reportFile": "2026-12-22-story-s2-1-align-space-packs-with-status-tabs-search-cards-list-switcher-an-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Refactor SpacePacksRouteView and WorkspacePacksPanel onto OrciaIntegratedPageHeader with Tous/Actifs/Disponibles tabs, search toolbar, Cartes/Liste switcher, and DS collapsible catalo…"
+    },
     {
       "date": "2026-12-21",
       "phaseOrStory": "S1-6",
