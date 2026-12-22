@@ -102,6 +102,7 @@ function AssistantInboxFeatureContent() {
       hasActiveEmbeddingModel={hasActiveEmbeddingModel}
       supportsTools={supportsTools}
       activeModelName={activeModelName}
+      ragSourceCount={orciaDocuments.length}
       isReindexing={ragReindex.isReindexing}
       isReindexFailed={ragReindex.isReindexFailed}
       progressPercentage={ragReindex.progressPercentage}

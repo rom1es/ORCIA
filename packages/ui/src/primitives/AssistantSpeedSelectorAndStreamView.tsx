@@ -58,7 +58,7 @@ export function AssistantSpeedSelectorAndStreamView(props: AssistantSpeedSelecto
   } = props;
   const modelOptions = providedModelOptions ?? labels.defaultModelOptions;
   const resolvedWelcomeTitle = welcomeTitle ?? labels.defaultWelcomeTitle;
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const { isMobile } = useResponsiveBreakpoint();
   const st = useAssistantSpeedViewState({
     initialSpeed, initialDeepAudit, supportsTools, initialTier, initialEffort, hideLegacySpeedPills, prefillPrompt, onPrefillConsumed, resetSignal, errorMessage, inputRef,
@@ -137,12 +137,12 @@ export function AssistantSpeedSelectorAndStreamView(props: AssistantSpeedSelecto
     });
   };
 
-  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     if (disabled) {
       e.preventDefault();
       return;
     }
-    if (e.key === "Enter") {
+    if (e.key === "Enter" && !e.shiftKey) {
       if (effectiveAutocompleteTrigger !== null) {
         const topMatch = findTopAutocompleteMatch(
           effectiveAutocompleteTrigger.kind,

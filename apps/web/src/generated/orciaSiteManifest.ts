@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 384,
+    "techLeadReportsCount": 385,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -595,6 +595,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-22-story-wire-ts-typecheck-and-ui-audits-in-post-worker-gate-wire-ts-typecheck-and-fast-ui-audits-in-post-worker-gate-tech-lead-report.md",
       "domain": "tooling",
       "summary": "Fix 1 (P0): Reuse resolve_ts_packages in scripts/agent_check_lib/gate_runner.py to run pnpm --filter <pkg> typecheck (plus transitive @orcia/web consumer expansion) and shell-free *-audit.te…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S3.3",
+      "reportFile": "2026-12-22-story-s3-3-add-capability-pill-popover-and-auto-growing-pill-textarea-compo-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Upgrade InboxDisabledBanner to an interactive capability pill popover and convert AssistantStickyPromptFooter to a rounded-full auto-growing <textarea> (Enter send, Shift+Enter newline) w…"
     },
     {
       "date": "2026-12-22",

@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import { OrciaSpinner } from "../primitives/OrciaSpinner";
 import { DisabledButtonAlertIndicator } from "./DisabledButtonAlertIndicator";
 import type { RgaaModalDialogLabels, RgaaModalGuardLabels } from "./RgaaModalGuardLabels";
@@ -47,6 +47,10 @@ export function useUnsavedChangesDialogGuard({
   onDiscardUnsavedChanges,
 }: UseUnsavedChangesDialogGuardOptions): UseUnsavedChangesDialogGuardResult {
   const [showUnsavedAlert, setShowUnsavedAlert] = useState<boolean>(false);
+  const isDirtyRef = useRef<boolean>(isDirty);
+  const onCloseRef = useRef<(() => void) | undefined>(onClose);
+  isDirtyRef.current = isDirty;
+  onCloseRef.current = onClose;
 
   useEffect(() => {
     if (!isOpen || !isDirty) {
@@ -92,17 +96,17 @@ export function useUnsavedChangesDialogGuard({
     const handleWindowKeyDown = (event: KeyboardEvent): void => {
       if (event.key === "Escape") {
         event.preventDefault();
-        if (isDirty) {
+        if (isDirtyRef.current) {
           setShowUnsavedAlert(true);
         } else {
           setShowUnsavedAlert(false);
-          onClose?.();
+          onCloseRef.current?.();
         }
       }
     };
     window.addEventListener("keydown", handleWindowKeyDown);
     return () => window.removeEventListener("keydown", handleWindowKeyDown);
-  }, [isOpen, isDirty, onClose]);
+  }, [isOpen]);
 
   return {
     showUnsavedAlert,
