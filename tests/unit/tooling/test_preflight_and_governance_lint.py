@@ -587,22 +587,29 @@ def test_lot2_rotation_async_tlr_guardrails_and_finops_audit_skill() -> None:
     for rel in (
         "AGENTS.md",
         "_bmad/custom/bmad-build.toml",
+        "_bmad/custom/bmad-build-auto.toml",
         "_bmad/custom/rules.toml",
         "docs/agent-playbooks/GOVERNANCE-SSOT.md",
+        "docs/strategy/strategie-agentique-hybride.md",
     ):
         text = (REPO_ROOT / rel).read_text(encoding="utf-8")
+        assert "180k" not in text, f"Unexpected stale '180k' in {rel}"
         for tok in (
+            "100k",
             "150k",
-            "180k",
+            "220k",
             "45",
-            "E2E",
+            "65",
+            "{plan_file}",
+            "gate_verdict.json",
             "NotificationTimeoutSeconds",
             "600",
             "close-story",
-            "TLR",
-            "non-docs/config",
         ):
             assert tok in text, f"Missing '{tok}' in {rel}"
+        if rel != "docs/strategy/strategie-agentique-hybride.md":
+            for tok in ("E2E", "TLR", "non-docs/config"):
+                assert tok in text, f"Missing '{tok}' in {rel}"
 
     for rel in (
         ".agents/skills/orcia-finops-audit/SKILL.md",

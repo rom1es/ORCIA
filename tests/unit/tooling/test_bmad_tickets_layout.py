@@ -143,17 +143,42 @@ def test_bmad_custom_contracts_p0_1_and_p0_2() -> None:
         assert "git push" in on_complete
         assert "docs/implementation-artifacts/tickets" not in on_complete
 
-    build_toml = tomllib.loads(
-        (REPO_ROOT / "_bmad" / "custom" / "bmad-build.toml").read_text(encoding="utf-8")
-    )["workflow"]
-    build_on_complete = str(build_toml["on_complete"])
-    build_facts = "\n".join(str(x) for x in build_toml["persistent_facts"])
+    step9_tokens = (
+        "9a",
+        "9b",
+        "9c",
+        "9d",
+        "git add",
+        "git diff --cached --quiet",
+        "git commit",
+        "git status --porcelain",
+        "&&",
+        "git push",
+    )
+    q08b_fact_tokens = ("Q-08b", "> 200k", "idle > 5 min", "0.35M WtU")
+    q08b_md_tokens = ("Q-08b", "> 200k", "idle `> 5 min`", "0.35M WtU")
+    for filename in ("bmad-build.toml", "bmad-build-auto.toml"):
+        wf = tomllib.loads((REPO_ROOT / "_bmad" / "custom" / filename).read_text(encoding="utf-8"))[
+            "workflow"
+        ]
+        wf_on_complete = str(wf["on_complete"])
+        wf_facts = "\n".join(str(x) for x in wf["persistent_facts"])
+        assert all(tok in wf_facts for tok in q08b_fact_tokens), (
+            f"Q-08b facts missing in {filename}"
+        )
+        assert all(tok in wf_on_complete for tok in q08b_md_tokens), (
+            f"Q-08b on_complete missing in {filename}"
+        )
+        assert all(tok in wf_on_complete for tok in step9_tokens), (
+            f"Step 9 sub-steps missing in {filename}"
+        )
+
     strat_txt = (REPO_ROOT / "docs" / "strategy" / "strategie-agentique-hybride.md").read_text(
         encoding="utf-8"
     )
-    q08b_tokens = ("Q-08b", "> 200k", "idle > 5 min", "0.35M WtU")
-    assert all(tok in build_facts for tok in q08b_tokens)
+    assert all(tok in strat_txt for tok in q08b_md_tokens)
+    assert all(tok in strat_txt for tok in step9_tokens)
     assert all(
-        tok in build_on_complete for tok in ("Q-08b", "> 200k", "idle `> 5 min`", "0.35M WtU")
+        tok in strat_txt
+        for tok in ("ts-typecheck", "ui-vitest-audits", "<plan_uuid>,<exec_a_uuid>,<exec_b_uuid>")
     )
-    assert all(tok in strat_txt for tok in ("Q-08b", "> 200k", "idle `> 5 min`", "0.35M WtU"))
