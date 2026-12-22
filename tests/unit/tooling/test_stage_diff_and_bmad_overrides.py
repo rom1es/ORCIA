@@ -673,3 +673,26 @@ def test_epic_run_workflow_template_and_bmad_agent_dev_hardening() -> None:
     ):
         for tok in required_tokens:
             assert tok in text, f"Missing '{tok}' in {name}"
+
+
+def test_orcia_run_epic_skill_contract() -> None:
+    skill_path = REPO_ROOT / ".agents" / "skills" / "orcia-run-epic" / "SKILL.md"
+    assert skill_path.is_file()
+    text = skill_path.read_text(encoding="utf-8")
+    assert len(text.splitlines()) <= 60
+    assert "name: orcia-run-epic" in text
+    for tok in (
+        "docs/agent-playbooks/epic-run-workflow-template.md",
+        "R-CORE-12",
+        "run_quick_hotfix",
+        "100k",
+        "after:",
+        "plan_conv_id",
+        "baseline_revision",
+        "--conv",
+        "agent_finops_audit.py",
+        "--git-range",
+    ):
+        assert tok in text, f"Missing '{tok}' in orcia-run-epic SKILL.md"
+    assert "/home/" not in text
+    assert "STORY_SCHEMA =" not in text
