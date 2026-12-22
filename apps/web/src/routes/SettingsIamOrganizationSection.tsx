@@ -1,6 +1,6 @@
 import { createOrciaApiClient, type IamAccountResponse, type RoleMatrixEntryResponse } from "@orcia/api-client";
 import { TemporaryPasswordInvitationModal, type ControlCenterWorkspaceGovItem } from "@orcia/ui";
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import type { ConfiguredOrgUnit, ConfiguredRbacGrant } from "../components/platformSetupStore";
 import { IamAccountModal } from "../features/admin/iam/IamAccountModal";
 import { IamAccountsDirectoryCard } from "../features/admin/iam/IamAccountsDirectoryCard";
@@ -105,6 +105,9 @@ export function SettingsIamOrganizationSection({
     syncRbacGrantsFromServer,
   });
 
+  const syncRbacGrantsRef = useRef(syncRbacGrantsFromServer);
+  syncRbacGrantsRef.current = syncRbacGrantsFromServer;
+
   const refreshAccountsAndGrants = useCallback(async () => {
     const client = createOrciaApiClient({ baseUrl: "", locale });
     const [accRes, matRes, grantsRes, authCfgRes] = await Promise.allSettled([
@@ -122,12 +125,12 @@ export function SettingsIamOrganizationSection({
       setRoleMatrix(matRes.value.roles);
     }
     if (grantsRes.status === "fulfilled" && grantsRes.value.ok) {
-      syncRbacGrantsFromServer(grantsRes.value.grants);
+      syncRbacGrantsRef.current(grantsRes.value.grants);
     }
     if (authCfgRes.status === "fulfilled" && authCfgRes.value?.auth_mode) {
       setAuthMode(authCfgRes.value.auth_mode);
     }
-  }, [locale, syncRbacGrantsFromServer]);
+  }, [locale]);
 
   useEffect(() => {
     if (isHydrating || !isAuthenticated) return;

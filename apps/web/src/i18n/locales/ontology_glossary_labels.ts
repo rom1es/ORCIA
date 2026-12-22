@@ -35,6 +35,19 @@ export interface OntologyGlossaryCopy {
   readonly helpCenterShowcaseBtnLabel: string;
   readonly helpCenterPageTitle: string;
   readonly helpCenterPageSubtitle: string;
+  readonly helpCenterToggleDrawerBtnLabel: string;
+  readonly helpCenterCommandPaletteBtnLabel: string;
+  readonly helpCenterDrawerToggledOpenMsg: string;
+  readonly helpCenterDrawerToggledClosedMsg: string;
+  readonly helpCenterSidebarCardTitle: string;
+  readonly helpCenterSidebarCardBodyBefore: string;
+  readonly helpCenterSidebarCardPlatformTerm: string;
+  readonly helpCenterSidebarCardBodyMid: string;
+  readonly helpCenterSidebarCardSpaceTerm: string;
+  readonly helpCenterSidebarCardBodyAfter: string;
+  readonly helpCenterShortcutsCardTitle: string;
+  readonly helpCenterShortcutSidebarLabel: string;
+  readonly helpCenterShortcutSearchLabel: string;
   readonly helpCenterOverviewTitle: string;
   readonly helpCenterOverviewSummary: string;
   readonly helpCenterStep1: string;
@@ -143,6 +156,21 @@ export const ONTOLOGY_GLOSSARY_FR: OntologyGlossaryCopy = {
   helpCenterPageTitle: "Centre d'Aide",
   helpCenterPageSubtitle:
     "Guides pratiques par intention, documentation produit et repères d'utilisation.",
+  helpCenterToggleDrawerBtnLabel: "Basculer le tiroir d'aide",
+  helpCenterCommandPaletteBtnLabel: "Recherche rapide ⌘K",
+  helpCenterDrawerToggledOpenMsg: "Tiroir d'aide activé pour vos autres écrans.",
+  helpCenterDrawerToggledClosedMsg: "Tiroir d'aide masqué pour vos autres écrans.",
+  helpCenterSidebarCardTitle: "Barre latérale contextuelle unique",
+  helpCenterSidebarCardBodyBefore: "La barre gauche de 240 px s’adapte au contexte : en mode ",
+  helpCenterSidebarCardPlatformTerm: "Plateforme",
+  helpCenterSidebarCardBodyMid:
+    ", elle affiche vos surfaces transverses et la liste de vos espaces. En entrant dans un ",
+  helpCenterSidebarCardSpaceTerm: "Espace",
+  helpCenterSidebarCardBodyAfter:
+    ", elle bascule proprement vers ses outils (Mon Travail & Configuration) avec un sélecteur d’espace rapide en en-tête.",
+  helpCenterShortcutsCardTitle: "Raccourcis clavier",
+  helpCenterShortcutSidebarLabel: "Replier / déplier le menu latéral",
+  helpCenterShortcutSearchLabel: "Ouvrir la recherche rapide (espaces, agents, processus)",
   helpCenterOverviewTitle: "Centre d'Aide Contextuelle & Guides Pratiques",
   helpCenterOverviewSummary:
     "Ce centre rassemble les guides pratiques et explications rattachés à vos écrans et à vos Packs métiers.",
@@ -258,6 +286,21 @@ export const ONTOLOGY_GLOSSARY_EN: OntologyGlossaryCopy = {
   helpCenterPageTitle: "Help Center",
   helpCenterPageSubtitle:
     "Practical guides by intent, product documentation, and usage tips.",
+  helpCenterToggleDrawerBtnLabel: "Toggle help drawer",
+  helpCenterCommandPaletteBtnLabel: "Quick search ⌘K",
+  helpCenterDrawerToggledOpenMsg: "Help drawer enabled for your other screens.",
+  helpCenterDrawerToggledClosedMsg: "Help drawer hidden for your other screens.",
+  helpCenterSidebarCardTitle: "Unified contextual sidebar",
+  helpCenterSidebarCardBodyBefore: "The 240 px left sidebar adapts to your context: in ",
+  helpCenterSidebarCardPlatformTerm: "Platform",
+  helpCenterSidebarCardBodyMid:
+    " mode, it lists cross-cutting surfaces and your spaces. When entering a ",
+  helpCenterSidebarCardSpaceTerm: "Space",
+  helpCenterSidebarCardBodyAfter:
+    ", it switches cleanly to its workspace tools (My Work & Configuration) with a quick space switcher in the header.",
+  helpCenterShortcutsCardTitle: "Keyboard shortcuts",
+  helpCenterShortcutSidebarLabel: "Collapse / expand sidebar",
+  helpCenterShortcutSearchLabel: "Open quick search (spaces, agents, processes)",
   helpCenterOverviewTitle: "Contextual Help Center & Practical Guides",
   helpCenterOverviewSummary:
     "This center gathers practical guides and explanations bound to your screens and Business Packs.",

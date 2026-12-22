@@ -3,12 +3,13 @@ import {
   ContextualHelpColumnAndCenter,
   OrciaDataCard,
   OrciaIcon,
-  OrciaPageHeader,
+  OrciaIntegratedPageHeader,
   type UiContextualHelpArticleView,
   type UiHelpArticleLayer,
 } from "@orcia/ui";
 import { createRoute } from "@tanstack/react-router";
 import React, { useEffect, useMemo, useState } from "react";
+import { useOrciaToast } from "../components/OrciaToastProvider";
 import { useShellNavigation } from "../components/ShellContainer";
 import { useI18n } from "../i18n";
 import { useAuthSessionStore } from "../stores/authSessionStore";
@@ -17,7 +18,13 @@ import { validateOrciaRouteSearch } from "./searchSchema";
 
 export function HelpCenterRouteView(): React.ReactElement {
   const { dictionary, locale } = useI18n();
-  const { navigateToRoute } = useShellNavigation();
+  const {
+    navigateToRoute,
+    helpColumnOpen,
+    toggleHelpColumn,
+    openCommandPalette,
+  } = useShellNavigation();
+  const { showToast } = useOrciaToast();
   const isAuthenticated = useAuthSessionStore((s) => s.isAuthenticated);
   const roles = useAuthSessionStore((s) => s.roles);
   const readOnlyObserver = useAuthSessionStore((s) => s.readOnlyObserver);
@@ -114,49 +121,150 @@ export function HelpCenterRouteView(): React.ReactElement {
     };
   }, [apiClient, fallbackArticle, isAuthenticated, locale]);
 
+  const handleToggleHelpDrawer = (): void => {
+    const nextOpen = !helpColumnOpen;
+    toggleHelpColumn?.();
+    showToast(
+      nextOpen ? copy.helpCenterDrawerToggledOpenMsg : copy.helpCenterDrawerToggledClosedMsg,
+      "info",
+    );
+  };
+
   return (
-    <div data-testid="help-menu-center-view" className="orcia-ds-page w-full">
-      <OrciaPageHeader
+    <div
+      data-testid="help-menu-center-view"
+      className="flex h-full min-h-0 flex-1 flex-col bg-[var(--color-surface-bg)]"
+    >
+      <OrciaIntegratedPageHeader
         testId="help-page-header"
         icon="help"
         title={copy.helpCenterPageTitle}
         subtitle={copy.helpCenterPageSubtitle}
         secondaryActions={
+          <>
+            <button
+              type="button"
+              data-testid="open-orcia-showcase-site-btn"
+              onClick={() => navigateToRoute("/showcase")}
+              className="orcia-ds-btn orcia-ds-btn-secondary orcia-ds-btn-sm"
+            >
+              <OrciaIcon name="globe" size={14} />
+              <span>{copy.helpCenterShowcaseBtnLabel}</span>
+            </button>
+            <button
+              type="button"
+              data-testid="help-toggle-drawer-btn"
+              aria-pressed={helpColumnOpen}
+              onClick={handleToggleHelpDrawer}
+              className="orcia-ds-btn orcia-ds-btn-secondary orcia-ds-btn-sm"
+            >
+              <OrciaIcon name="help" size={14} />
+              <span>{copy.helpCenterToggleDrawerBtnLabel}</span>
+            </button>
+          </>
+        }
+        primaryAction={
           <button
             type="button"
-            data-testid="open-orcia-showcase-site-btn"
-            onClick={() => navigateToRoute("/showcase")}
-            className="orcia-ds-btn orcia-ds-btn-secondary orcia-ds-btn-sm"
+            data-testid="help-open-command-palette-btn"
+            onClick={() => openCommandPalette?.()}
+            className="orcia-ds-btn orcia-ds-btn-primary orcia-ds-btn-sm"
           >
-            <OrciaIcon name="globe" size={14} />
-            <span>{copy.helpCenterShowcaseBtnLabel}</span>
+            <OrciaIcon name="search" size={14} />
+            <span>{copy.helpCenterCommandPaletteBtnLabel}</span>
           </button>
         }
       />
 
-      <ContextualHelpColumnAndCenter
-        mode="HELP_MENU_CENTER"
-        route="/help"
-        pack="core"
-        redisCacheKey={resolvedCacheKey}
-        mergedLayers={resolvedLayers}
-        article={resolvedArticle ?? fallbackArticle}
-        rollbackAvailable={rollbackAvailable}
-        isAdmin={isAdmin}
-        showTechnicalMetadata={showTechnicalMetadata}
-        askAssistantPrefill={resolvedPrefill ?? undefined}
-        labels={dictionary.contextualHelpHybrid}
-      />
+      <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5">
+        <div className="mx-auto max-w-7xl space-y-5">
+          <div
+            data-testid="help-quick-reference-grid"
+            className="grid grid-cols-1 gap-4 md:grid-cols-2"
+          >
+            <section
+              data-testid="help-quick-reference-card"
+              className="space-y-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-card)] p-5 shadow-[var(--shadow-card)]"
+            >
+              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-foreground)]">
+                <OrciaIcon name="help" size={16} className="text-[var(--color-primary-cobalt)]" />
+                <h2>{copy.helpCenterSidebarCardTitle}</h2>
+              </div>
+              <p className="text-xs leading-relaxed text-[var(--color-muted-foreground)]">
+                {copy.helpCenterSidebarCardBodyBefore}
+                <strong>{copy.helpCenterSidebarCardPlatformTerm}</strong>
+                {copy.helpCenterSidebarCardBodyMid}
+                <strong>{copy.helpCenterSidebarCardSpaceTerm}</strong>
+                {copy.helpCenterSidebarCardBodyAfter}
+              </p>
+            </section>
 
-      <OrciaDataCard
-        testId="help-showcase-site-banner"
-        icon="globe"
-        title={copy.helpCenterShowcaseTitle}
-      >
-        <p style={{ margin: 0, fontSize: "13px", color: "var(--color-muted-foreground)" }}>
-          {copy.helpCenterShowcaseDesc}
-        </p>
-      </OrciaDataCard>
+            <section
+              data-testid="help-keyboard-shortcuts-card"
+              className="space-y-2.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-card)] p-5 shadow-[var(--shadow-card)]"
+            >
+              <div className="flex items-center gap-2 text-sm font-semibold text-[var(--color-foreground)]">
+                <OrciaIcon
+                  name="cmdkShortcut"
+                  size={16}
+                  className="text-[var(--color-primary-cobalt)]"
+                />
+                <h2>{copy.helpCenterShortcutsCardTitle}</h2>
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <tbody className="divide-y divide-[var(--color-border)]">
+                    <tr>
+                      <td className="py-2 text-[var(--color-muted-foreground)]">
+                        {copy.helpCenterShortcutSidebarLabel}
+                      </td>
+                      <td className="py-2 text-right">
+                        <kbd className="rounded border border-[var(--color-border)] bg-[var(--color-surface-base)] px-2 py-0.5 font-mono text-[11px]">
+                          [
+                        </kbd>
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="py-2 text-[var(--color-muted-foreground)]">
+                        {copy.helpCenterShortcutSearchLabel}
+                      </td>
+                      <td className="py-2 text-right">
+                        <kbd className="rounded border border-[var(--color-border)] bg-[var(--color-surface-base)] px-2 py-0.5 font-mono text-[11px]">
+                          ⌘K
+                        </kbd>
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+            </section>
+          </div>
+
+          <ContextualHelpColumnAndCenter
+            mode="HELP_MENU_CENTER"
+            route="/help"
+            pack="core"
+            redisCacheKey={resolvedCacheKey}
+            mergedLayers={resolvedLayers}
+            article={resolvedArticle ?? fallbackArticle}
+            rollbackAvailable={rollbackAvailable}
+            isAdmin={isAdmin}
+            showTechnicalMetadata={showTechnicalMetadata}
+            askAssistantPrefill={resolvedPrefill ?? undefined}
+            labels={dictionary.contextualHelpHybrid}
+          />
+
+          <OrciaDataCard
+            testId="help-showcase-site-banner"
+            icon="globe"
+            title={copy.helpCenterShowcaseTitle}
+          >
+            <p className="m-0 text-[13px] text-[var(--color-muted-foreground)]">
+              {copy.helpCenterShowcaseDesc}
+            </p>
+          </OrciaDataCard>
+        </div>
+      </div>
     </div>
   );
 }

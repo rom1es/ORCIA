@@ -189,7 +189,10 @@ function InnerShellContainer({
         activeSpaceSourcesCount: derived.activeSpace?.connectedSourcesCount,
         setActiveSpaceSourcesCount: state.setActiveSpaceSourcesCount,
         openNewSpaceModal: () => state.setNewSpaceModalOpen(true),
-        helpColumnOpen: state.helpColumnOpen, activeHelpSectionId: state.activeHelpSectionId,
+        openCommandPalette: () => state.setSearchModalOpen(true),
+        helpColumnOpen: state.helpColumnOpen,
+        toggleHelpColumn: () => state.setHelpColumnOpen((prev) => !prev),
+        activeHelpSectionId: state.activeHelpSectionId,
         disabledMenuKeys: derived.disabledMenuKeys, navigateToRoute: dispatchNavigation,
         openHelpSection: (sectionId) => { state.setHelpColumnOpen(true); state.setActiveHelpSectionId(sectionId); },
       }}
