@@ -65,6 +65,7 @@ describe("@orcia/web Mon Assistant, Mes Agents, Mes Processus, and Help", () => 
     const { router } = await renderOrciaRoute(`/spaces/${WS_ALPHA_ID}/glossary`);
 
     expect(screen.queryByTestId("workspace-five-tabs-view")).toBeNull();
+    fireEvent.click(await screen.findByTestId("space-glossary-tab-dna"));
     expect(await screen.findByTestId("dna-starlark-glossary-view")).toBeDefined();
     expect(screen.getByTestId("space-glossary-route-view")).toBeDefined();
 

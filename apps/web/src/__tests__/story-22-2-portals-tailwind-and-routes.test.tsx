@@ -333,6 +333,7 @@ describe("Story 22.2 — Portals OrciaDialog, Tailwind v4 Compilation, Display:N
     });
     expect(screen.queryByTestId("register-waiver-btn-workspace-default")).toBeNull();
     fireEvent.click(screen.getByTestId("space-nav-item-glossary"));
+    fireEvent.click(await screen.findByTestId("space-glossary-tab-dna"));
     fireEvent.click(await screen.findByTestId("compile-starlark-btn"));
     expect(await screen.findByTestId("starlark-compiler-panel")).toBeDefined();
 
@@ -353,6 +354,7 @@ describe("Story 22.2 — Portals OrciaDialog, Tailwind v4 Compilation, Display:N
     );
 
     fireEvent.click(await screen.findByTestId("space-nav-item-glossary"));
+    fireEvent.click(await screen.findByTestId("space-glossary-tab-dna"));
     await waitFor(() => {
       expect(screen.getByTestId("starlark-compiler-panel")).toBeDefined();
       expect(screen.queryByTestId("register-waiver-btn-workspace-default")).toBeNull();

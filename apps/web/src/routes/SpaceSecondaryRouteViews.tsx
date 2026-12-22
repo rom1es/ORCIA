@@ -5,9 +5,8 @@ import {
   DeliverablesTabPanel,
   DnaStarlarkCompilerAndGlossaryLifecycleView,
   OrciaAlertBanner,
-  OrciaDataCard,
+  OrciaIcon,
   OrciaIntegratedPageHeader,
-  OrciaPageHeader,
   OrciaTabStrip,
   StatusBadge,
   type ControlCenterWorkspaceGovItem,
@@ -257,72 +256,56 @@ export function SpaceDeliverablesRouteView({ workspaceId }: { readonly workspace
 export function SpaceGlossaryRouteView({ workspaceId }: { readonly workspaceId: string }) {
   const { dictionary, isFr } = useI18n();
   const copy = dictionary.spaceSecondaryViews;
+  const gCopy = dictionary.ontologyGlossary;
   const tabsCopy = dictionary.featureWorkspaces.detailTabs;
-  const { openHelpSection } = useShellNavigation();
-  const { orgUnits, ontologyConcepts, addOntologyConcept, promoteOntologyConcept } =
-    usePlatformSetup();
+  const { navigateToRoute, openHelpSection } = useShellNavigation();
+  const { orgUnits, ontologyConcepts, addOntologyConcept, promoteOntologyConcept } = usePlatformSetup();
   const activeWorkspace = useResolvedSpace(workspaceId);
+  const resolvedId = activeWorkspace?.workspaceId ?? workspaceId;
   const [feedback, setFeedback] = useState<WorkspaceAlertFeedback | null>(null);
   const [glossaryRefreshNonce, setGlossaryRefreshNonce] = useState(0);
+  const [activeTab, setActiveTab] = useState<"l4" | "cascade" | "dna">("l4");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [counts, setCounts] = useState({ l4: 0, cascade: 0 });
+  useEffect(() => { setActiveTab("l4"); setSearchQuery(""); setFeedback(null); setCounts({ l4: 0, cascade: 0 }); }, [resolvedId]);
 
-  const onFeedback = (next: WorkspaceFeedbackInput) =>
-    setFeedback(normalizeWorkspaceFeedback(next));
-
-  const dna = useWorkspaceDnaAndWaivers({
-    isFr,
-    targetWorkspace: activeWorkspace,
-    onFeedback,
-    onGlossaryMutated: () => setGlossaryRefreshNonce((n) => n + 1),
-  });
+  const onFeedback = (next: WorkspaceFeedbackInput) => setFeedback(normalizeWorkspaceFeedback(next));
+  const dna = useWorkspaceDnaAndWaivers({ isFr, targetWorkspace: activeWorkspace, onFeedback, onGlossaryMutated: () => setGlossaryRefreshNonce((n) => n + 1) });
+  const tabItems = [
+    { key: "l4" as const, label: gCopy.spaceGlossaryTabL4, icon: "vocabulary" as const, count: counts.l4 || undefined },
+    { key: "cascade" as const, label: gCopy.spaceGlossaryTabCascade, icon: "organizationBu" as const, count: counts.cascade || undefined },
+    { key: "dna" as const, label: gCopy.spaceGlossaryTabDna, icon: "dna" as const, count: dna.glossaryCandidates.length || undefined },
+  ];
 
   return (
-    <div data-testid="space-glossary-route-view" className="flex flex-col gap-5">
-      <OrciaPageHeader
+    <div data-testid="space-glossary-route-view" className="flex h-full min-h-0 flex-1 flex-col bg-[var(--color-surface-bg)]">
+      <OrciaIntegratedPageHeader
         testId="space-glossary-header"
         icon="vocabulary"
         title={copy.glossaryTitle}
         subtitle={copy.glossarySubtitle}
-        contextBadge={
-          <StatusBadge testId="space-glossary-badge" label={copy.glossaryTitle} tone="cobalt" />
+        contextBadge={<StatusBadge testId="space-glossary-badge" label={copy.glossaryTitle} tone="cobalt" />}
+        secondaryActions={
+          <button type="button" data-testid="space-glossary-platform-link-btn" onClick={() => navigateToRoute("/organization?tab=glossary")} className="orcia-ds-btn orcia-ds-btn-secondary inline-flex items-center gap-1.5">
+            <OrciaIcon name="vocabulary" size={14} /><span>{gCopy.spaceGlossaryPlatformLinkCta}</span>
+          </button>
         }
-        alertSlot={<SpaceRouteAlertSlot feedback={feedback} />}
+        tabs={<OrciaTabStrip<"l4" | "cascade" | "dna"> ariaLabel={gCopy.spaceGlossaryTabsAriaLabel} variant="underline" activeTabId={activeTab} onSelectTab={setActiveTab} testId="space-glossary-tabs" testIdPrefix="space-glossary-tab" tabs={tabItems} />}
+        alertSlot={feedback ? <SpaceRouteAlertSlot feedback={feedback} /> : undefined}
       />
-      {activeWorkspace ? (
-        <>
-          <OrciaDataCard>
-            <WorkspaceGlossaryAndOntologyTab
-              isFr={isFr}
-              selectedWorkspace={activeWorkspace}
-              orgUnits={orgUnits}
-              ontologyConcepts={ontologyConcepts}
-              refreshNonce={glossaryRefreshNonce}
-              openHelpSection={openHelpSection}
-              onAddConcept={(concept) => {
-                addOntologyConcept(concept);
-                onFeedback(
-                  formatI18nTemplate(tabsCopy.termAddedTemplate, { term: concept.canonicalTerm }),
-                );
-              }}
-              onPromoteConcept={(conceptKey, targetLevel, targetScopeId) => {
-                promoteOntologyConcept(conceptKey, targetLevel, targetScopeId);
-                onFeedback(tabsCopy.termPromoted);
-              }}
-              onPromotionsChanged={() => void dna.reloadGovernanceState()}
-              onFeedback={onFeedback}
-            />
-          </OrciaDataCard>
-          <DnaStarlarkCompilerAndGlossaryLifecycleView
-            mechanism={dna.compiledMechanism}
-            pendingQueueCandidates={dna.glossaryCandidates}
-            top3PrecheckedCandidates={dna.glossaryCandidates.slice(0, 3)}
-            labels={dictionary.dnaStarlarkGlossary}
-            submitting={dna.submitting}
-            onCompileFromNorm={(ruleId) => void dna.handleCompileFromNorm(ruleId)}
-            onSignAndActivate={(mechanismId) => void dna.handleSignAndActivate(mechanismId)}
-            onPromoteInFlow={(candidateIds) => void dna.handlePromoteInFlow(candidateIds)}
-            onRejectCandidate={(candidateId) => void dna.handleRejectCandidate(candidateId)}
-          />
-        </>
+      {activeWorkspace ? activeTab === "dna" ? (
+        <div className="min-h-0 flex-1 overflow-y-auto px-6 py-5"><div className="mx-auto max-w-7xl">
+          <DnaStarlarkCompilerAndGlossaryLifecycleView mechanism={dna.compiledMechanism} pendingQueueCandidates={dna.glossaryCandidates} top3PrecheckedCandidates={dna.glossaryCandidates.slice(0, 3)} labels={dictionary.dnaStarlarkGlossary} submitting={dna.submitting} onCompileFromNorm={(ruleId) => void dna.handleCompileFromNorm(ruleId)} onSignAndActivate={(mechanismId) => void dna.handleSignAndActivate(mechanismId)} onPromoteInFlow={(candidateIds) => void dna.handlePromoteInFlow(candidateIds)} onRejectCandidate={(candidateId) => void dna.handleRejectCandidate(candidateId)} />
+        </div></div>
+      ) : (
+        <WorkspaceGlossaryAndOntologyTab
+          key={resolvedId}
+          isFr={isFr} layoutMode="integrated" activeTab={activeTab} searchQuery={searchQuery} onSearchQueryChange={setSearchQuery} onCountsChange={setCounts}
+          selectedWorkspace={activeWorkspace} orgUnits={orgUnits} ontologyConcepts={ontologyConcepts} refreshNonce={glossaryRefreshNonce} openHelpSection={openHelpSection}
+          onAddConcept={(concept) => { addOntologyConcept(concept); onFeedback(formatI18nTemplate(tabsCopy.termAddedTemplate, { term: concept.canonicalTerm })); }}
+          onPromoteConcept={(conceptKey, targetLevel, targetScopeId) => { promoteOntologyConcept(conceptKey, targetLevel, targetScopeId); onFeedback(tabsCopy.termPromoted); }}
+          onPromotionsChanged={() => void dna.reloadGovernanceState()} onFeedback={onFeedback}
+        />
       ) : null}
     </div>
   );

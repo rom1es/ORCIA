@@ -9,12 +9,12 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
   "lastSyncedDate": "2026-12-22",
   "stats": {
     "activeRoutesCount": 25,
-    "uiPrimitivesCount": 155,
+    "uiPrimitivesCount": 156,
     "installedPacksCount": 2,
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 376,
+    "techLeadReportsCount": 377,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -110,6 +110,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "FourZoneDirectionCShell",
     "FourZoneNotificationsDrawer",
     "GlobalSidebar",
+    "GlossaryTermEditDialog",
     "GuidanceDrawer",
     "HelpArticleGeneratorAndValidatorView",
     "HelpCenterCatalogView",
@@ -586,6 +587,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S2.6",
+      "reportFile": "2026-12-22-story-s2-6-align-space-glossary-with-tabbed-l4-table-cascade-l1-l4-dna-gove-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Align SpaceGlossaryRouteView and WorkspaceGlossaryAndOntologyTab with OrciaIntegratedPageHeader, Platform Glossary link, Termes L4/Cascade L1-L4/Validation & Règles DNA tabs, quick-add ba…"
+    },
     {
       "date": "2026-12-22",
       "phaseOrStory": "S2.5",

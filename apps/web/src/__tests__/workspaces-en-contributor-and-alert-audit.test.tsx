@@ -83,6 +83,7 @@ describe("Workspaces EN Localization, Contributor Non-Escalation & Single Alert 
     await createOrciaApiClient({ baseUrl: "" }).updateUserPreferences({ locale: "en" });
 
     const enView = await mountWorkspaces("en", "glossary");
+    fireEvent.click(await screen.findByTestId("space-glossary-tab-dna"));
     await screen.findByTestId("dna-starlark-glossary-view");
     fireEvent.click(screen.getByTestId("compile-starlark-btn"));
     await screen.findByTestId("starlark-compiler-panel");

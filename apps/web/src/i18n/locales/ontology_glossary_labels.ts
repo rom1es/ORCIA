@@ -68,6 +68,33 @@ export interface OntologyGlossaryCopy {
   readonly glossaryTermResourceLabel: string;
   readonly tripartiteGraphResourceLabel: string;
   readonly promotionProposalResourceLabel: string;
+  readonly spaceGlossaryPlatformLinkCta: string;
+  readonly spaceGlossaryTabsAriaLabel: string;
+  readonly spaceGlossaryTabL4: string;
+  readonly spaceGlossaryTabCascade: string;
+  readonly spaceGlossaryTabDna: string;
+  readonly spaceGlossarySearchPlaceholder: string;
+  readonly spaceGlossarySearchClearLabel: string;
+  readonly spaceGlossaryCountSingular: string;
+  readonly spaceGlossaryCountPlural: string;
+  readonly spaceGlossaryTableTermColumn: string;
+  readonly spaceGlossaryTableScopeColumn: string;
+  readonly spaceGlossaryTableActionsColumn: string;
+  readonly spaceGlossaryTableEmpty: string;
+  readonly spaceGlossaryTableNoMatch: string;
+  readonly spaceGlossaryAlsoInLabel: string;
+  readonly spaceGlossaryEditTooltip: string;
+  readonly spaceGlossaryEditAriaPrefix: string;
+  readonly spaceGlossaryNoActionsDash: string;
+  readonly workspaceGlossaryUpdatedTemplate: string;
+  readonly editDialogTitle: string;
+  readonly editDialogDescriptionPrefix: string;
+  readonly editDialogCloseLabel: string;
+  readonly editDialogTermLabel: string;
+  readonly editDialogDefLabel: string;
+  readonly editDialogCancelLabel: string;
+  readonly editDialogSaveLabel: string;
+  readonly editDialogSavingLabel: string;
 }
 
 export const ONTOLOGY_GLOSSARY_FR: OntologyGlossaryCopy = {
@@ -156,6 +183,33 @@ export const ONTOLOGY_GLOSSARY_FR: OntologyGlossaryCopy = {
   glossaryTermResourceLabel: "Terme du glossaire",
   tripartiteGraphResourceLabel: "Graphe tripartite",
   promotionProposalResourceLabel: "Proposition de promotion",
+  spaceGlossaryPlatformLinkCta: "Mon Glossaire (Plateforme) →",
+  spaceGlossaryTabsAriaLabel: "Vues du glossaire de l'espace",
+  spaceGlossaryTabL4: "Termes L4",
+  spaceGlossaryTabCascade: "Cascade L1-L4",
+  spaceGlossaryTabDna: "Validation & Règles DNA",
+  spaceGlossarySearchPlaceholder: "Rechercher un terme ou une règle métier de cet espace…",
+  spaceGlossarySearchClearLabel: "Effacer la recherche",
+  spaceGlossaryCountSingular: "terme dans cet espace",
+  spaceGlossaryCountPlural: "termes dans cet espace",
+  spaceGlossaryTableTermColumn: "Terme & Règle métier",
+  spaceGlossaryTableScopeColumn: "Rattachement",
+  spaceGlossaryTableActionsColumn: "Actions",
+  spaceGlossaryTableEmpty: "Aucun terme propre à cet espace pour le moment.",
+  spaceGlossaryTableNoMatch: "Aucun terme de cet espace ne correspond à votre recherche.",
+  spaceGlossaryAlsoInLabel: "Également rattaché à :",
+  spaceGlossaryEditTooltip: "Modifier ce terme",
+  spaceGlossaryEditAriaPrefix: "Modifier",
+  spaceGlossaryNoActionsDash: "—",
+  workspaceGlossaryUpdatedTemplate: "Terme « {term} » mis à jour dans le glossaire.",
+  editDialogTitle: "Modifier le terme du glossaire",
+  editDialogDescriptionPrefix: "Rattachement :",
+  editDialogCloseLabel: "Fermer",
+  editDialogTermLabel: "Terme ou règle métier",
+  editDialogDefLabel: "Définition ou consigne à respecter",
+  editDialogCancelLabel: "Annuler",
+  editDialogSaveLabel: "Enregistrer",
+  editDialogSavingLabel: "Enregistrement...",
 };
 
 export const ONTOLOGY_GLOSSARY_EN: OntologyGlossaryCopy = {
@@ -243,4 +297,31 @@ export const ONTOLOGY_GLOSSARY_EN: OntologyGlossaryCopy = {
   glossaryTermResourceLabel: "Glossary term",
   tripartiteGraphResourceLabel: "Tripartite graph",
   promotionProposalResourceLabel: "Promotion proposal",
+  spaceGlossaryPlatformLinkCta: "My Glossary (Platform) →",
+  spaceGlossaryTabsAriaLabel: "Space glossary views",
+  spaceGlossaryTabL4: "L4 Terms",
+  spaceGlossaryTabCascade: "L1-L4 Cascade",
+  spaceGlossaryTabDna: "Validation & DNA Rules",
+  spaceGlossarySearchPlaceholder: "Search a term or business rule in this space…",
+  spaceGlossarySearchClearLabel: "Clear search",
+  spaceGlossaryCountSingular: "term in this space",
+  spaceGlossaryCountPlural: "terms in this space",
+  spaceGlossaryTableTermColumn: "Term & Business rule",
+  spaceGlossaryTableScopeColumn: "Scope",
+  spaceGlossaryTableActionsColumn: "Actions",
+  spaceGlossaryTableEmpty: "No space-specific term defined yet.",
+  spaceGlossaryTableNoMatch: "No term in this space matches your search.",
+  spaceGlossaryAlsoInLabel: "Also defined at:",
+  spaceGlossaryEditTooltip: "Edit this term",
+  spaceGlossaryEditAriaPrefix: "Edit",
+  spaceGlossaryNoActionsDash: "—",
+  workspaceGlossaryUpdatedTemplate: 'Term "{term}" updated in the glossary.',
+  editDialogTitle: "Edit glossary term",
+  editDialogDescriptionPrefix: "Scope:",
+  editDialogCloseLabel: "Close",
+  editDialogTermLabel: "Term or business rule",
+  editDialogDefLabel: "Definition or rule for agents",
+  editDialogCancelLabel: "Cancel",
+  editDialogSaveLabel: "Save",
+  editDialogSavingLabel: "Saving...",
 };

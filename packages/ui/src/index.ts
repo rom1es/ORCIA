@@ -616,6 +616,11 @@ export {
   type UiGlossaryCandidateItem,
 } from "./primitives/DnaStarlarkCompilerAndGlossaryLifecycleView";
 export {
+  GlossaryTermEditDialog,
+  type GlossaryTermEditDialogLabels,
+  type GlossaryTermEditDialogProps,
+} from "./primitives/GlossaryTermEditDialog";
+export {
   AdminMcpTestBenchCard,
   type AdminMcpTestBenchCardProps,
   type AdminMcpTestBenchLabels,
