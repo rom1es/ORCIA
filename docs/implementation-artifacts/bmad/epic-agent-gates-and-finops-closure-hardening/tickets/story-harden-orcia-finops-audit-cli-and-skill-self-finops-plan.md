@@ -3,7 +3,7 @@ title: 'Harden orcia-finops-audit CLI and Skill Self-FinOps'
 type: feature
 ticket: '4'
 created: '2026-12-22'
-status: built
+status: done
 plan_conv_id: '5800916a-f971-42e2-8ef2-ebc1c0879dee'
 exec_conv_ids: ['1c27352b-9070-4cb2-94ba-c32488e548c7']
 baseline_revision: '5c93dee7b828a2a71292dd949be2f381ac201cae' # pragma: allowlist secret
