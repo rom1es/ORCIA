@@ -667,5 +667,11 @@ def test_lot2_rotation_async_tlr_guardrails_and_finops_audit_skill() -> None:
             "1,500",
             "2,500",
             "read-only",
+            "--current-worktree",
+            "--list-projects",
+            "audit-report-template.md",
+            "--help",
+            "sqlite3",
+            "grep",
         ):
             assert tok in text, f"Missing '{tok}' in {rel}"

@@ -19,14 +19,23 @@ if str(_REPO_ROOT) not in sys.path:
 
 from scripts.agent_check_lib.finops_audit_forensics import (  # noqa: E402
     analyze_transcript_forensics,
+)
+from scripts.agent_check_lib.finops_audit_meta import (  # noqa: E402
     compute_tlr_attribution,
     evaluate_wave3_compliance,
+    list_projects,
     lookup_conversation_metadata,
+    resolve_current_worktree_root,
     resolve_project_by_name,
+    resolve_project_by_worktree,
     resolve_summaries_db,
 )
-from scripts.agent_check_lib.finops_audit_render import format_audit_markdown  # noqa: E402
+from scripts.agent_check_lib.finops_audit_render import (  # noqa: E402
+    format_audit_markdown,
+    format_projects_markdown,
+)
 from scripts.agent_check_lib.token_discovery import (  # noqa: E402
+    exclude_active_conversation,
     resolve_project_conv_ids,
     resolve_target_transcripts,
     resolve_transcripts_dir,
@@ -213,12 +222,27 @@ def build_audit_bundle(
     }
 
 
+def _err(msg: str) -> int:
+    print(f"ERROR: {msg}", file=sys.stderr)
+    return 2
+
+
+def _write_output(rendered: str, output: Path | None) -> None:
+    if output is not None:
+        output.parent.mkdir(parents=True, exist_ok=True)
+        output.write_text(rendered + "\n", encoding="utf-8")
+    else:
+        print(rendered)
+
+
 def _build_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(description="ORCIA single-command FinOps forensic audit tool.")
     p.add_argument("--conv", action="append", default=[])
     p.add_argument("--plan", type=Path, default=None)
     p.add_argument("--project-id", default=None)
     p.add_argument("--project-name", default=None)
+    p.add_argument("--current-worktree", action="store_true")
+    p.add_argument("--list-projects", action="store_true")
     p.add_argument("--story", default=None)
     p.add_argument("--transcripts-dir", default=None)
     p.add_argument("--summaries-db", type=Path, default=None)
@@ -244,13 +268,28 @@ def _build_parser() -> argparse.ArgumentParser:
 def main(argv: list[str] | None = None) -> int:
     """CLI entrypoint for deterministic FinOps audit bundle generation."""
     args = _build_parser().parse_args(argv)
-    if args.project_id and args.project_name:
-        print("ERROR: Pass either --project-id or --project-name, not both.", file=sys.stderr)
-        return 2
+    proj_flags = (args.project_id, args.project_name, args.current_worktree)
+    if args.list_projects and any((args.conv, args.plan, args.story, *proj_flags)):
+        return _err("--list-projects cannot be combined with target flags.")
+    if sum(bool(x) for x in proj_flags) > 1:
+        return _err("Pass only one of --project-id, --project-name, or --current-worktree.")
+    if args.list_projects:
+        tdir = resolve_transcripts_dir(
+            args.transcripts_dir, os.environ.get("ORCIA_TRANSCRIPTS_DIR"), has_explicit_target=True
+        )
+        db = args.summaries_db if args.summaries_db else resolve_summaries_db(None, tdir)
+        if db is None or not db.is_file():
+            return _err(f"conversation_summaries.db not found ({db}).")
+        projs = list_projects(db)
+        out = (
+            json.dumps(projs, indent=2, sort_keys=True)
+            if args.format == "json"
+            else format_projects_markdown(projs)
+        )
+        _write_output(out, args.output)
+        return 0
 
-    has_target = bool(
-        any(c.strip() for c in args.conv) or args.project_id or args.project_name or args.plan
-    )
+    has_target = bool(any(c.strip() for c in args.conv) or args.plan or any(proj_flags))
     tdir = resolve_transcripts_dir(
         args.transcripts_dir,
         os.environ.get("ORCIA_TRANSCRIPTS_DIR"),
@@ -262,44 +301,51 @@ def main(argv: list[str] | None = None) -> int:
 
     db_path = resolve_summaries_db(args.summaries_db, tdir)
     project_id = (args.project_id or "").strip() or None
+    worktree_root: Path | None = None
     matched_ws_sample = ""
-    if args.project_name:
+    excluded_active_conv_id: str | None = None
+    if args.current_worktree:
+        worktree_root = resolve_current_worktree_root()
+        resolved = resolve_project_by_worktree(db_path, worktree_root)
+        if resolved is None:
+            return _err(f"No project matched '{worktree_root}' in {db_path}. Try --list-projects.")
+        project_id, _, matched_ws_sample = resolved
+    elif args.project_name:
         resolved = resolve_project_by_name(db_path, args.project_name)
         if resolved is None:
-            print(
-                f"ERROR: No project matched --project-name={args.project_name!r} in {db_path}",
-                file=sys.stderr,
-            )
-            return 2
+            return _err(f"No project matched --project-name={args.project_name!r} in {db_path}")
         project_id, _, matched_ws_sample = resolved
 
+    raw_convs = list(args.conv)
+    env_conv_id = os.environ.get("ANTIGRAVITY_CONVERSATION_ID")
     if project_id:
         proj_convs = resolve_project_conv_ids(project_id, tdir=tdir, summaries_db=db_path)
-        if len(proj_convs) > args.max_project_convs and not args.allow_large_project:
-            print(
-                f"ERROR: Project '{project_id}' resolves {len(proj_convs)} conversations "
-                f"(exceeds --max-project-convs={args.max_project_convs}; "
-                "likely a shared workspace). Pass --conv <uuid> to target a specific "
-                "session or --allow-large-project to override.",
-                file=sys.stderr,
+        active_env = (env_conv_id or "").strip() or None
+        explicit = {c.strip() for raw in args.conv for c in raw.split(",") if c.strip()}
+        if active_env and active_env not in explicit:
+            proj_convs, excluded_active_conv_id = exclude_active_conversation(
+                proj_convs, active_conv_id=active_env, tdir=tdir
             )
-            return 2
-
+        if len(proj_convs) > args.max_project_convs and not args.allow_large_project:
+            return _err(
+                f"Project '{project_id}' resolves {len(proj_convs)} conversations "
+                f"(exceeds --max-project-convs={args.max_project_convs}). "
+                "Pass --conv <uuid> or --allow-large-project."
+            )
+        raw_convs = [*proj_convs, *args.conv]
+        env_conv_id = None
     convs, files = resolve_target_transcripts(
         tdir,
-        raw_convs=args.conv,
+        raw_convs=raw_convs,
         plan_path=args.plan,
-        env_conv_id=os.environ.get("ANTIGRAVITY_CONVERSATION_ID"),
-        project_id=project_id,
+        env_conv_id=env_conv_id,
+        project_id=None,
         summaries_db=db_path,
         story=args.story,
         include_subagents=not args.no_subagents,
     )
     if not project_id and not convs:
-        print(
-            "ERROR: --conv, --plan, --project-id, or --project-name is required.", file=sys.stderr
-        )
-        return 2
+        return _err("--conv, --plan, --project-id, --project-name, or --current-worktree required.")
 
     repro_parts = [
         ".venv/bin/python",
@@ -313,7 +359,9 @@ def main(argv: list[str] | None = None) -> int:
             "reproduce_command": " ".join(repro_parts),
             "project_id": project_id,
             "project_name": args.project_name,
+            "worktree_root": str(worktree_root) if worktree_root is not None else None,
             "workspace_sample": matched_ws_sample or None,
+            "excluded_active_conv_id": excluded_active_conv_id,
         },
         db_path=db_path,
         tlr_dir=None if args.no_tlr else args.tlr_dir,
@@ -325,11 +373,7 @@ def main(argv: list[str] | None = None) -> int:
         if args.format == "json"
         else format_audit_markdown(bundle)
     )
-    if args.output is not None:
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(rendered + "\n", encoding="utf-8")
-    else:
-        print(rendered)
+    _write_output(rendered, args.output)
     return 1 if args.strict and int(bundle["telemetry"]["conversations_matched"]) == 0 else 0
 
 

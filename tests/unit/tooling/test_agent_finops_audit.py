@@ -16,7 +16,18 @@ from scripts.agent_check_lib.finops_audit_forensics import (
     lookup_conversation_metadata,
     resolve_project_by_name,
 )
-from scripts.agent_check_lib.finops_audit_render import format_audit_markdown
+from scripts.agent_check_lib.finops_audit_meta import (
+    _normalize_uri_path,
+    _parse_workspace_uris,
+    list_projects,
+    resolve_current_worktree_root,
+    resolve_project_by_worktree,
+)
+from scripts.agent_check_lib.finops_audit_render import (
+    format_audit_markdown,
+    format_projects_markdown,
+)
+from scripts.agent_check_lib.token_discovery import exclude_active_conversation
 from scripts.agent_check_lib.token_parser import (
     analyze_transcript,
     is_async_task_wakeup_message,
@@ -669,3 +680,273 @@ def test_step1_anomalies_dedup_cap_and_omission(tmp_path: Path) -> None:
         ("conv-aaaa", "custom-mystery-9"),
         ("conv-bbbb", "custom-mystery-9"),
     ]
+
+
+def test_parse_and_normalize_workspace_uris_and_worktree_root(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert _parse_workspace_uris("") == []
+    assert _parse_workspace_uris('["file:///work/ORCIA", "file:///work/other"]') == [
+        "file:///work/ORCIA",
+        "file:///work/other",
+    ]
+    assert _parse_workspace_uris("[invalid-json") == ["[invalid-json"]
+    assert _parse_workspace_uris("file:///work/ORCIA") == ["file:///work/ORCIA"]
+    assert _normalize_uri_path("") == ""
+    assert _normalize_uri_path("file:///work/My%20Repo/") == "/work/My Repo"
+    assert _normalize_uri_path("file:///") == "/"
+    assert _normalize_uri_path("/work/ORCIA/") == "/work/ORCIA"
+
+    repo_dir = tmp_path / "ORCIA"
+    repo_dir.mkdir()
+    monkeypatch.setattr(subprocess, "check_output", lambda *a, **kw: f"{repo_dir}\n")
+    assert resolve_current_worktree_root(tmp_path) == repo_dir.resolve()
+
+    def _boom(*_a: Any, **_kw: Any) -> str:
+        raise subprocess.CalledProcessError(128, "git")
+
+    monkeypatch.setattr(subprocess, "check_output", _boom)
+    assert resolve_current_worktree_root(repo_dir) == repo_dir.resolve()
+
+
+def test_resolve_project_by_worktree_exact_match_and_no_substring_collision(
+    tmp_path: Path,
+) -> None:
+    db = _make_summaries_db(
+        tmp_path / "conversation_summaries.db",
+        [
+            (
+                "c1",
+                "rag-1",
+                "proj-rag",
+                '["file:///alt/ORCIA-source-code-rag"]',
+                5,
+                "2026-12-20T01:00:00Z",
+            ),
+            (
+                "c2",
+                "rag-2",
+                "proj-rag",
+                "file:///alt/ORCIA-source-code-rag/",
+                6,
+                "2026-12-20T02:00:00Z",
+            ),
+            (
+                "c3",
+                "rag-3",
+                "proj-rag",
+                "file:///alt/ORCIA-source-code-rag",
+                7,
+                "2026-12-20T03:00:00Z",
+            ),
+            ("c4", "orcia-base", "proj-orcia-base", "file:///elsewhere/ORCIA/", 4, "2026-12-21"),
+            (
+                "c5",
+                "orcia-exact-1",
+                "proj-orcia-exact",
+                '["file:///work/ORCIA"]',
+                3,
+                "2026-12-22T01:00:00Z",
+            ),
+            (
+                "c6",
+                "orcia-base-2",
+                "proj-orcia-base",
+                '["file:///elsewhere/ORCIA"]',
+                3,
+                "2026-12-22T02:00:00Z",
+            ),
+        ],
+    )
+    # Pass 1 exact path beats higher-count Pass 2 basename match.
+    assert resolve_project_by_worktree(db, Path("/work/ORCIA")) == (
+        "proj-orcia-exact",
+        1,
+        '["file:///work/ORCIA"]',
+    )
+    # Pass 2 exact basename matches ORCIA and never collides with ORCIA-source-code-rag.
+    assert resolve_project_by_worktree(db, Path("/other/ORCIA")) == (
+        "proj-orcia-base",
+        2,
+        "file:///elsewhere/ORCIA/",
+    )
+    # Exact basename works for sibling repo name too.
+    assert resolve_project_by_worktree(db, Path("/other/ORCIA-source-code-rag")) == (
+        "proj-rag",
+        3,
+        '["file:///alt/ORCIA-source-code-rag"]',
+    )
+    # Unmatched worktree returns None (no substring match).
+    assert resolve_project_by_worktree(db, Path("/work/ORC")) is None
+
+
+def test_exclude_active_conversation_and_cli_current_worktree(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tdir = tmp_path / "brain"
+    active = "11111111-1111-1111-1111-111111111111"
+    sub = "22222222-2222-2222-2222-222222222222"
+    target = "33333333-3333-3333-3333-333333333333"
+    _write_jsonl(
+        tdir / active / ".system_generated" / "logs" / "transcript_full.jsonl",
+        [_turn(1, "10:00:00", "gemini-helium-high", 10_000, 0, 100, [])],
+    )
+    _write_jsonl(
+        tdir / sub / ".system_generated" / "logs" / "transcript_full.jsonl",
+        [
+            {
+                "step_index": 0,
+                "type": "SYSTEM_MESSAGE",
+                "content": f"sender={active} subagent start",
+            },
+            _turn(1, "10:01:00", "gemini-helium-high", 5_000, 0, 50, []),
+        ],
+    )
+    _write_jsonl(
+        tdir / target / ".system_generated" / "logs" / "transcript_full.jsonl",
+        [_turn(1, "10:02:00", "gemini-helium-high", 12_000, 0, 120, [])],
+    )
+
+    filtered, excluded = exclude_active_conversation(
+        [active, sub, target], active_conv_id=active, tdir=tdir
+    )
+    assert filtered == [target]
+    assert excluded == active
+    assert exclude_active_conversation([target], active_conv_id=None, tdir=tdir) == ([target], None)
+
+    db = _make_summaries_db(
+        tmp_path / "conversation_summaries.db",
+        [
+            (active, "audit", "proj-epic", '["file:///repo/ORCIA"]', 2, "2026-12-22T10:00:00Z"),
+            (sub, "sub", "proj-epic", '["file:///repo/ORCIA"]', 2, "2026-12-22T10:01:00Z"),
+            (target, "story-4", "proj-epic", '["file:///repo/ORCIA"]', 2, "2026-12-22T10:02:00Z"),
+            ("other", "rag", "proj-rag", '["file:///repo/ORCIA-source-code-rag"]', 2, "2026-12-22"),
+        ],
+    )
+    monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", active)
+    monkeypatch.setattr(
+        agent_finops_audit, "resolve_current_worktree_root", lambda: Path("/repo/ORCIA")
+    )
+
+    # Cap of 1 passes because active + subagent are excluded BEFORE --max-project-convs.
+    out_json = tmp_path / "audit.json"
+    rc = agent_finops_audit.main(
+        [
+            "--current-worktree",
+            "--transcripts-dir",
+            str(tdir),
+            "--summaries-db",
+            str(db),
+            "--max-project-convs",
+            "1",
+            "--no-tlr",
+            "--format",
+            "json",
+            "--output",
+            str(out_json),
+        ]
+    )
+    assert rc == 0
+    bundle = json.loads(out_json.read_text(encoding="utf-8"))
+    assert bundle["scope"]["project_id"] == "proj-epic"
+    assert bundle["scope"]["excluded_active_conv_id"] == active
+    assert bundle["telemetry"]["matched_conv_ids"] == [target]
+    assert f"- **Excluded Active Conv:** `{active}`" in format_audit_markdown(bundle)
+
+    # Unmatched worktree exits 2 and suggests --list-projects.
+    monkeypatch.setattr(
+        agent_finops_audit, "resolve_current_worktree_root", lambda: Path("/repo/MISSING")
+    )
+    rc_miss = agent_finops_audit.main(
+        ["--current-worktree", "--transcripts-dir", str(tdir), "--summaries-db", str(db)]
+    )
+    assert rc_miss == 2
+    assert "--list-projects" in capsys.readouterr().err
+
+
+def test_list_projects_and_flag_conflicts(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tdir = tmp_path / "brain"
+    tdir.mkdir()
+    db = _make_summaries_db(
+        tmp_path / "conversation_summaries.db",
+        [
+            ("a1", "t", "proj-b", '["file:///repo/b"]', 2, "2026-12-20T01:00:00Z"),
+            ("a2", "t", "proj-a", "file:///repo/a", 2, "2026-12-21T01:00:00Z"),
+            ("a3", "t", "proj-c", "file:///repo/c|alt", 2, "2026-12-19T01:00:00Z"),
+            ("a4", "t", "proj-c", "file:///repo/c|alt", 2, "2026-12-22T01:00:00Z"),
+        ],
+    )
+    projects = list_projects(db)
+    assert [p["project_id"] for p in projects] == ["proj-c", "proj-a", "proj-b"]
+    assert projects[0]["last_modified_time"] == "2026-12-22T01:00:00Z"
+    assert "### Antigravity Projects (`3` total)" in format_projects_markdown(projects)
+    assert "file:///repo/c/alt" in format_projects_markdown(projects)
+    assert "No projects found" in format_projects_markdown([])
+
+    out_md = tmp_path / "projects.md"
+    assert (
+        agent_finops_audit.main(
+            [
+                "--list-projects",
+                "--transcripts-dir",
+                str(tdir),
+                "--summaries-db",
+                str(db),
+                "--format",
+                "markdown",
+                "--output",
+                str(out_md),
+            ]
+        )
+        == 0
+    )
+    assert "`proj-c` | 2 |" in out_md.read_text(encoding="utf-8")
+
+    out_json = tmp_path / "projects.json"
+    assert (
+        agent_finops_audit.main(
+            [
+                "--list-projects",
+                "--transcripts-dir",
+                str(tdir),
+                "--summaries-db",
+                str(db),
+                "--format",
+                "json",
+                "--output",
+                str(out_json),
+            ]
+        )
+        == 0
+    )
+    assert [p["project_id"] for p in json.loads(out_json.read_text(encoding="utf-8"))] == [
+        "proj-c",
+        "proj-a",
+        "proj-b",
+    ]
+
+    # Missing DB -> exit 2.
+    assert (
+        agent_finops_audit.main(
+            [
+                "--list-projects",
+                "--transcripts-dir",
+                str(tdir),
+                "--summaries-db",
+                str(tmp_path / "missing.db"),
+            ]
+        )
+        == 2
+    )
+    capsys.readouterr()
+
+    for bad_args in (
+        ["--current-worktree", "--project-id", "p1"],
+        ["--current-worktree", "--project-name", "ORCIA"],
+        ["--list-projects", "--current-worktree"],
+        ["--list-projects", "--conv", "abc"],
+        ["--list-projects", "--project-id", "p1"],
+    ):
+        assert agent_finops_audit.main(bad_args) == 2

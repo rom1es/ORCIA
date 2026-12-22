@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping, Sequence
 from typing import Any
 
 
@@ -28,6 +29,8 @@ def format_audit_markdown(bundle: dict[str, Any]) -> str:
             f"- **Workspace Project:** `{sc['workspace_project_id']}` "
             f"(`{sc.get('workspace_conversation_count', 0)}` total convs in DB)"
         )
+    if sc.get("excluded_active_conv_id"):
+        lines.append(f"- **Excluded Active Conv:** `{sc['excluded_active_conv_id']}`")
     if bundle.get("wtu_per_1k_loc") is not None and bundle.get("git_churn"):
         ch = bundle["git_churn"]
         lines.append(
@@ -167,4 +170,23 @@ def format_audit_markdown(bundle: dict[str, Any]) -> str:
             f"Gap: **`{tlr['gap_wtu']:,.2f}` WtU (`{tlr['gap_pct']:.1f}%`)**",
         ]
     )
+    return "\n".join(lines)
+
+
+def format_projects_markdown(projects: Sequence[Mapping[str, Any]]) -> str:
+    """Render distinct `conversation_summaries.db` projects as a Markdown table."""
+    if not projects:
+        return "### Antigravity Projects\n> No projects found in conversation_summaries.db."
+    lines = [
+        f"### Antigravity Projects (`{len(projects)}` total)",
+        "| Project ID | Conversations | Workspace URIs | Last Modified |",
+        "| :--- | ---: | :--- | :--- |",
+    ]
+    for row in projects:
+        uris = ", ".join(str(u) for u in (row.get("workspace_uris") or ())) or "-"
+        safe_uris = uris.replace("|", "/")
+        mtime = str(row.get("last_modified_time") or "-")
+        lines.append(
+            f"| `{row['project_id']}` | {int(row['conversation_count'])} | {safe_uris} | {mtime} |"
+        )
     return "\n".join(lines)

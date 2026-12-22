@@ -3,11 +3,14 @@
 from __future__ import annotations
 
 import contextlib
+import json
 import re
 import sqlite3
+import subprocess
 from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote, urlparse
 
 WAVE3_BASELINES: dict[str, float | int] = {
     "wtu_per_story_target": 3_790_000.0,
@@ -81,20 +84,62 @@ def lookup_conversation_metadata(
     return meta, project_counts
 
 
-def resolve_project_by_name(db_path: Path | None, name: str) -> tuple[str, int, str] | None:
-    """Resolve a project name/substring against `project_id` or `workspace_uris`."""
-    query = name.strip().lower()
-    if db_path is None or not db_path.is_file() or not query:
+def _parse_workspace_uris(raw: str) -> list[str]:
+    text = raw.strip()
+    if not text:
+        return []
+    if text.startswith("["):
+        try:
+            parsed = json.loads(text)
+        except json.JSONDecodeError:
+            parsed = None
+        if isinstance(parsed, list):
+            return [str(x).strip() for x in parsed if str(x).strip()]
+    return [text]
+
+
+def _normalize_uri_path(uri: str) -> str:
+    text = uri.strip()
+    if not text:
+        return ""
+    path = unquote(urlparse(text).path) if "://" in text else unquote(text)
+    stripped = path.rstrip("/")
+    return stripped or ("/" if path.startswith("/") else "")
+
+
+def resolve_current_worktree_root(cwd: Path | None = None) -> Path:
+    """Resolve current Git worktree top-level directory, falling back to `cwd`."""
+    try:
+        out = subprocess.check_output(
+            ["git", "rev-parse", "--show-toplevel"],
+            cwd=str(cwd) if cwd is not None else None,
+            text=True,
+            stderr=subprocess.DEVNULL,
+        ).strip()
+    except (OSError, subprocess.CalledProcessError):
+        out = ""
+    return Path(out).resolve() if out else (cwd or Path.cwd()).resolve()
+
+
+def _query_project_rows(db_path: Path | None, columns: str) -> list[tuple[Any, ...]] | None:
+    if db_path is None or not db_path.is_file():
         return None
     uri = f"{db_path.resolve().as_uri()}?mode=ro"
     with contextlib.closing(sqlite3.connect(uri, uri=True)) as conn:
         try:
-            rows = conn.execute(
-                "SELECT project_id, workspace_uris FROM conversation_summaries "
-                "WHERE project_id != ''"
+            return conn.execute(
+                f"SELECT {columns} FROM conversation_summaries WHERE project_id != ''"
             ).fetchall()
         except sqlite3.Error:
             return None
+
+
+def resolve_project_by_name(db_path: Path | None, name: str) -> tuple[str, int, str] | None:
+    """Resolve a project name/substring against `project_id` or `workspace_uris`."""
+    query = name.strip().lower()
+    rows = _query_project_rows(db_path, "project_id, workspace_uris") if query else None
+    if not rows:
+        return None
     counts: dict[str, int] = {}
     samples: dict[str, str] = {}
     for raw_pid, raw_uri in rows:
@@ -107,6 +152,74 @@ def resolve_project_by_name(db_path: Path | None, name: str) -> tuple[str, int, 
         return None
     best_pid = max(sorted(counts), key=lambda k: counts[k])
     return best_pid, counts[best_pid], samples[best_pid]
+
+
+def resolve_project_by_worktree(
+    db_path: Path | None, worktree_root: Path
+) -> tuple[str, int, str] | None:
+    """Resolve project by exact normalized URI path, then exact URI basename (no substring)."""
+    rows = _query_project_rows(db_path, "project_id, workspace_uris")
+    if not rows:
+        return None
+    target_path = worktree_root.resolve().as_posix().rstrip("/").lower()
+    target_base = target_path.rsplit("/", 1)[-1]
+    totals: dict[str, int] = {}
+    path_counts: dict[str, int] = {}
+    path_samples: dict[str, str] = {}
+    base_counts: dict[str, int] = {}
+    base_samples: dict[str, str] = {}
+    for raw_pid, raw_uri in rows:
+        pid = str(raw_pid or "").strip()
+        ws_raw = str(raw_uri or "").strip()
+        if not pid:
+            continue
+        totals[pid] = totals.get(pid, 0) + 1
+        norms = [_normalize_uri_path(u) for u in _parse_workspace_uris(ws_raw)]
+        norms = [n for n in norms if n]
+        if any(n.lower() == target_path for n in norms):
+            path_counts[pid] = path_counts.get(pid, 0) + 1
+            path_samples.setdefault(pid, ws_raw)
+        elif target_base and any(n.rsplit("/", 1)[-1].lower() == target_base for n in norms):
+            base_counts[pid] = base_counts.get(pid, 0) + 1
+            base_samples.setdefault(pid, ws_raw)
+    if path_counts:
+        best = max(sorted(path_counts), key=lambda k: path_counts[k])
+        return best, totals[best], path_samples[best]
+    if base_counts:
+        best = max(sorted(base_counts), key=lambda k: base_counts[k])
+        return best, totals[best], base_samples[best]
+    return None
+
+
+def list_projects(db_path: Path | None) -> list[dict[str, Any]]:
+    """List distinct projects from SQLite sorted by `(-conversation_count, project_id)`."""
+    rows = _query_project_rows(db_path, "project_id, workspace_uris, last_modified_time")
+    if not rows:
+        return []
+    agg: dict[str, dict[str, Any]] = {}
+    for raw_pid, raw_uri, raw_mtime in rows:
+        pid = str(raw_pid or "").strip()
+        if not pid:
+            continue
+        entry = agg.setdefault(
+            pid,
+            {"project_id": pid, "conversation_count": 0, "uris": set(), "last_modified_time": ""},
+        )
+        entry["conversation_count"] += 1
+        entry["uris"].update(_parse_workspace_uris(str(raw_uri or "")))
+        mtime = str(raw_mtime or "").strip()
+        if mtime > entry["last_modified_time"]:
+            entry["last_modified_time"] = mtime
+    items = [
+        {
+            "project_id": v["project_id"],
+            "conversation_count": int(v["conversation_count"]),
+            "workspace_uris": sorted(v["uris"]),
+            "last_modified_time": v["last_modified_time"],
+        }
+        for v in agg.values()
+    ]
+    return sorted(items, key=lambda item: (-item["conversation_count"], item["project_id"]))
 
 
 def compute_tlr_attribution(
