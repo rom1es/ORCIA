@@ -9,12 +9,12 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
   "lastSyncedDate": "2026-12-22",
   "stats": {
     "activeRoutesCount": 25,
-    "uiPrimitivesCount": 154,
+    "uiPrimitivesCount": 156,
     "installedPacksCount": 2,
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 375,
+    "techLeadReportsCount": 382,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -89,6 +89,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "ContextualHelpColumnAndCenter",
     "ContextualHelpColumnView",
     "ContextualInfoTriggerButton",
+    "DeliverablePreviewDialog",
     "DeliverablesTabPanel",
     "DisabledButtonAlertIndicator",
     "DnaStarlarkCompilerAndGlossaryLifecycleView",
@@ -109,6 +110,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "FourZoneDirectionCShell",
     "FourZoneNotificationsDrawer",
     "GlobalSidebar",
+    "GlossaryTermEditDialog",
     "GuidanceDrawer",
     "HelpArticleGeneratorAndValidatorView",
     "HelpCenterCatalogView",
@@ -591,6 +593,55 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-22-story-wire-ts-typecheck-and-ui-audits-in-post-worker-gate-wire-ts-typecheck-and-fast-ui-audits-in-post-worker-gate-tech-lead-report.md",
       "domain": "tooling",
       "summary": "Fix 1 (P0): Reuse resolve_ts_packages in scripts/agent_check_lib/gate_runner.py to run pnpm --filter <pkg> typecheck (plus transitive @orcia/web consumer expansion) and shell-free *-audit.te…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S2.7",
+      "reportFile": "2026-12-22-story-s2-7-align-space-reviews-with-status-tabs-search-and-master-table-fro-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Refactor SpaceReviewsRouteView and GatesFeaturePanel onto OrciaIntegratedPageHeader with En attente/Traitées/Toutes tabs, search toolbar, and 5-column master table opening the adaptive re…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S2.6",
+      "reportFile": "2026-12-22-story-s2-6-align-space-glossary-with-tabbed-l4-table-cascade-l1-l4-dna-gove-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Align SpaceGlossaryRouteView and WorkspaceGlossaryAndOntologyTab with OrciaIntegratedPageHeader, Platform Glossary link, Termes L4/Cascade L1-L4/Validation & Règles DNA tabs, quick-add ba…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S2.5",
+      "reportFile": "2026-12-22-story-s2-5-align-space-settings-with-general-members-tabs-member-search-and-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Align SpaceSettingsRouteView and WorkspaceMembersAndSettingsTab with OrciaIntegratedPageHeader, semantic space-type badge, Général/Membres tabs, member search toolbar, and 3-column initials…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S2.4",
+      "reportFile": "2026-12-22-story-s2-4-align-space-deliverables-with-status-tabs-search-6-column-table-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Upgrade SpaceDeliverablesRouteView and DeliverablesTabPanel to OrciaIntegratedPageHeader with 4 status tabs, search toolbar, 6-column table, and OrciaDialog preview while preserving sanitized…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S2.3",
+      "reportFile": "2026-12-22-story-s2-3-align-space-sources-with-nature-tabs-header-ctas-search-toolbar-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Move refresh and attach CTAs plus counted nature tabs into OrciaIntegratedPageHeader on SpaceSourcesRouteView, add search toolbar, replace hardcoded rgba() banner styling, and switch table row…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S2.2",
+      "reportFile": "2026-12-22-story-s2-2-align-space-agents-with-3-column-cards-list-views-pack-filter-an-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Align AgentsAndSkillsManagerView to OrciaIntegratedPageHeader (retaining Agents/Compétences/Connexions tabs and Gérer les packs), add pack filters, search, and 3-column Cartes/Liste t…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S2.1",
+      "reportFile": "2026-12-22-story-s2-1-align-space-packs-with-status-tabs-search-cards-list-switcher-an-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Refactor SpacePacksRouteView and WorkspacePacksPanel onto OrciaIntegratedPageHeader with Tous/Actifs/Disponibles tabs, search toolbar, Cartes/Liste switcher, and DS collapsible catalo…"
     },
     {
       "date": "2026-12-22",

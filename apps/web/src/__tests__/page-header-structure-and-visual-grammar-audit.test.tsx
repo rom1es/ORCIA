@@ -182,11 +182,12 @@ describe("Story 29.7 — Page Header Structure, Monochrome Icons & Zone 4 Visual
         await mountAuditedRoute(routePath, locale);
 
         const workspace = await screen.findByTestId("four-zone-central-workspace");
+        const headerSelector = "header.orcia-ds-page-header, header.orcia-ds-integrated-page-header";
         await waitFor(() => {
-          expect(workspace.querySelectorAll("header.orcia-ds-page-header").length).toBe(1);
+          expect(workspace.querySelectorAll(headerSelector).length).toBe(1);
         });
 
-        const header = workspace.querySelector("header.orcia-ds-page-header") as HTMLElement;
+        const header = workspace.querySelector(headerSelector) as HTMLElement;
         expect(workspace.querySelectorAll("h1").length).toBe(1);
         expect(header.querySelectorAll(".orcia-ds-btn-primary").length).toBeLessThanOrEqual(1);
         const legacyStrongHeaders = Array.from(header.querySelectorAll("strong")).filter(

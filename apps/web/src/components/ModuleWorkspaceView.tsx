@@ -48,14 +48,16 @@ export function ModuleWorkspaceView({
     ? dictionary.shellChrome.inboxNotificationsDescription
     : pageCopy.description;
 
-  const isAssistantFullCanvas = currentModule === "inbox" && !isInboxNotifications;
+  const isFullCanvas =
+    (currentModule === "inbox" && !isInboxNotifications) ||
+    (currentModule === "catalog" && catalogMode === "agents");
 
   return (
     <div
       data-testid={`module-view-${currentModule}`}
-      className={isAssistantFullCanvas ? "flex h-full min-h-0 flex-1 flex-col gap-3" : undefined}
+      className={isFullCanvas ? "flex h-full min-h-0 flex-1 flex-col gap-3" : undefined}
       style={
-        isAssistantFullCanvas
+        isFullCanvas
           ? undefined
           : {
               display: "flex",

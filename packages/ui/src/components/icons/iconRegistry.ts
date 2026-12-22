@@ -121,7 +121,11 @@ export type OrciaIconName =
   | "trash"
   | "slidersHorizontal"
   | "cornerDownLeft"
-  | "menu";
+  | "menu"
+  | "layoutGrid"
+  | "list"
+  | "power"
+  | "powerOff";
 
 export interface OrciaIconDefinition {
   glyph: string;
@@ -246,6 +250,10 @@ export const ORCIA_ICONS: Record<OrciaIconName, OrciaIconDefinition> = {
   slidersHorizontal: { glyph: "≡", category: "action", description: "Filtres et réglages" },
   cornerDownLeft: { glyph: "↵", category: "action", description: "Valider ou exécuter" },
   menu: { glyph: "☰", category: "navigation", description: "Ouvrir le menu" },
+  layoutGrid: { glyph: "⊞", category: "action", description: "Vue cartes" },
+  list: { glyph: "≡", category: "action", description: "Vue liste" },
+  power: { glyph: "⏻", category: "action", description: "Activer" },
+  powerOff: { glyph: "⏼", category: "action", description: "Désactiver" },
 };
 
 const INITIAL_ORCIA_ICON_GLYPHS: Readonly<Record<OrciaIconName, string>> = Object.freeze(

@@ -165,6 +165,7 @@ test.describe("Sources d'espace multi-nature, graphe de code, glossaire, ontolog
       .fill("Revenu net diminué des coûts directs de production.");
     await page.getByTestId("workspace-glossary-scope-select").selectOption("WORKSPACE");
     await page.getByTestId("workspace-glossary-submit-btn").click();
+    await page.getByTestId("space-glossary-tab-cascade").click();
 
     const wsTier = page.getByTestId("workspace-glossary-tier-workspace");
     const conceptCard = wsTier.locator('[data-testid^="glossary-concept-card-"]', { hasText: term });
@@ -281,12 +282,14 @@ test.describe("Sources d'espace multi-nature, graphe de code, glossaire, ontolog
     await expect(page.getByTestId("dna-starlark-glossary-view")).toHaveCount(0);
 
     await openWorkspaceGlossaryTab(page);
+    await page.getByTestId("space-glossary-tab-dna").click();
     await expect(page.getByTestId("dna-starlark-glossary-view")).toBeVisible({ timeout: 10000 });
     await page.getByTestId("compile-starlark-btn").click();
     await expect(page.getByTestId("starlark-compiler-panel")).toBeVisible({ timeout: 10000 });
     await page.getByTestId("sign-activate-starlark-btn").click();
 
     await reloadColdFromPg(page);
+    await page.getByTestId("space-glossary-tab-dna").click();
     await expect(page.getByTestId("dna-starlark-glossary-view")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("starlark-compiler-panel")).toBeVisible({ timeout: 15000 });
 

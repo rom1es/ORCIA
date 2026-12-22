@@ -178,8 +178,10 @@ describe("Gates pending queue hydration, run_id Jira pairing & mutation race/err
     await waitFor(() => {
       expect(screen.queryByTestId("gates-empty-state-panel")).toBeNull();
       expect(screen.queryByTestId("gates-open-human-review-btn")).toBeNull();
-      const queueSelect = screen.getByTestId("gates-pending-review-queue") as HTMLSelectElement;
-      expect(queueSelect.value).toBe(RUN_A);
+      const queueTable = screen.getByTestId("gates-pending-review-queue");
+      expect(queueTable.tagName).not.toBe("SELECT");
+      expect(screen.getByTestId("review-row-eval-pending-a").getAttribute("data-selected")).toBe("true");
+      expect(screen.getByTestId("review-row-eval-pending-a").getAttribute("data-run-id")).toBe(RUN_A);
       expect(screen.getByTestId("gates-human-evaluation-status-badge").getAttribute("data-status")).toBe(
         "PENDING_HUMAN_REVIEW",
       );
@@ -427,7 +429,7 @@ describe("Gates pending queue hydration, run_id Jira pairing & mutation race/err
     });
   });
 
-  it("switches displayed evaluation, briefing, and run_id-paired Jira badge via gates-pending-review-queue select change and keeps finalized PASS pinned while another pending run exists", async () => {
+  it("switches displayed evaluation, briefing, and run_id-paired Jira badge via master table row selection and keeps finalized PASS pinned while another pending run exists", async () => {
     resetVitestApiBackend();
     seedVitestPlatformSetupState({
       workspaces: [
@@ -555,17 +557,21 @@ describe("Gates pending queue hydration, run_id Jira pairing & mutation race/err
       </I18nProvider>,
     );
 
-    const queueSelect = (await screen.findByTestId("gates-pending-review-queue")) as HTMLSelectElement;
-    expect(queueSelect.value).toBe(RUN_A);
+    const queueTable = await screen.findByTestId("gates-pending-review-queue");
+    expect(queueTable.tagName).not.toBe("SELECT");
+    const rowA = screen.getByTestId("review-row-eval-pending-a");
+    const rowB = screen.getByTestId("review-row-eval-pending-b");
+    expect(rowA.getAttribute("data-selected")).toBe("true");
+    expect(rowA.getAttribute("data-run-id")).toBe(RUN_A);
     expect(screen.getByTestId("gates-human-evaluation-status-badge").getAttribute("data-status")).toBe("PENDING_HUMAN_REVIEW");
     expect(screen.getByTestId("review-briefing-grid").textContent).toContain("Briefing Run A");
     expect(screen.getByTestId("gates-staged-jira-status-badge").textContent).toContain("ORCIA-42");
     expect(screen.getByTestId("gates-staged-jira-status-badge").textContent).not.toContain("ORCIA-99");
 
-    // Select RUN_B via DOM <select> change and verify evaluation briefing + Jira badge switch to ORCIA-99
-    fireEvent.change(queueSelect, { target: { value: RUN_B } });
+    // Select RUN_B via master table row click and verify evaluation briefing + Jira badge switch to ORCIA-99
+    fireEvent.click(rowB);
     await waitFor(() => {
-      expect(queueSelect.value).toBe(RUN_B);
+      expect(screen.getByTestId("review-row-eval-pending-b").getAttribute("data-selected")).toBe("true");
       expect(screen.getByTestId("gates-human-evaluation-status-badge").getAttribute("data-status")).toBe("PENDING_HUMAN_REVIEW");
       expect(screen.getByTestId("review-briefing-grid").textContent).toContain("Briefing Run B");
       const jiraBadge = screen.getByTestId("gates-staged-jira-status-badge");
@@ -574,7 +580,7 @@ describe("Gates pending queue hydration, run_id Jira pairing & mutation race/err
     });
 
     // Switch back to RUN_A and finalize while Jira commit fails -> PASS + STAGED ORCIA-42 stays pinned and read-only even though RUN_B is still pending
-    fireEvent.change(queueSelect, { target: { value: RUN_A } });
+    fireEvent.click(screen.getByTestId("review-row-eval-pending-a"));
     await waitFor(() => {
       expect(screen.getByTestId("review-briefing-grid").textContent).toContain("Briefing Run A");
     });

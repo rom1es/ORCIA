@@ -102,6 +102,18 @@ export interface FeatureWorkspacesDictionary {
     readonly membersLeadsLabel: string;
     readonly membersListLabel: string;
     readonly membersEmptyHint: string;
+    readonly membersLeadRoleLabel: string;
+    readonly membersMemberRoleLabel: string;
+    readonly membersColMember: string;
+    readonly membersColEmail: string;
+    readonly membersColRole: string;
+    readonly membersSearchPlaceholder: string;
+    readonly membersSearchAriaLabel: string;
+    readonly membersClearSearchAriaLabel: string;
+    readonly membersFilteredCountZero: string;
+    readonly membersFilteredCountSingular: string;
+    readonly membersFilteredCountPlural: string;
+    readonly membersNoMatchHint: string;
     readonly workspaceSettingsTitle: string;
     readonly workspaceSettingsPhaseLabel: string;
     readonly workspaceSettingsVisibilityLabel: string;

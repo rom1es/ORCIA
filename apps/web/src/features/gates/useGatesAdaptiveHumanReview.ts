@@ -13,6 +13,7 @@ import {
   resolveGatesCanOperate,
   resolveGatesReadOnlyObserver,
 } from "./gatesObserverHelper";
+import { resolvePairedStagedJira } from "./GatesReviewsMasterTable";
 
 export type HumanGateEvaluationItem = components["schemas"]["HumanGateEvaluationSchemaItem"];
 export type StagedJiraActionItem = components["schemas"]["StagedJiraActionItemSchema"];
@@ -134,6 +135,8 @@ export function useGatesAdaptiveHumanReview({
 
   const selectEvaluation = useCallback((nextIdOrRunId: string | null) => {
     setPinnedEvaluationId(null);
+    setChallengeModalOpenState(false);
+    setChallengedRunId(null);
     setSelection(nextIdOrRunId);
   }, []);
 
@@ -151,18 +154,13 @@ export function useGatesAdaptiveHumanReview({
         return pinned;
       }
     }
-    if (pendingQueue.length > 0) {
-      if (selection) {
-        const matched = pendingQueue.find(
-          (e) => e.id === selection || e.run_id === selection,
-        );
-        if (matched) {
-          return matched;
-        }
-      }
-      return pendingQueue[0] ?? null;
-    }
     if (selection) {
+      const matchedPending = pendingQueue.find(
+        (e) => e.id === selection || e.run_id === selection,
+      );
+      if (matchedPending) {
+        return matchedPending;
+      }
       for (let i = evaluations.length - 1; i >= 0; i -= 1) {
         const candidate = evaluations[i];
         if (candidate && (candidate.id === selection || candidate.run_id === selection)) {
@@ -170,26 +168,19 @@ export function useGatesAdaptiveHumanReview({
         }
       }
     }
+    if (pendingQueue.length > 0) {
+      return pendingQueue[0] ?? null;
+    }
     return evaluations[evaluations.length - 1] ?? null;
   }, [pinnedEvaluationId, pendingQueue, evaluations, selection]);
 
   const activeRunId = evaluation?.run_id ?? null;
   const activeEvaluationId = evaluation?.id ?? null;
 
-  const stagedJira = useMemo<StagedJiraActionItem | null>(() => {
-    if (!evaluation) {
-      return null;
-    }
-    const runMatching = stagedActions.filter((a) => a.run_id === evaluation.run_id);
-    if (runMatching.length === 0) {
-      return null;
-    }
-    const stepMatching = runMatching.filter(
-      (a) => a.step_execution_id === evaluation.step_execution_id,
-    );
-    const candidates = stepMatching.length > 0 ? stepMatching : runMatching;
-    return candidates.find((a) => a.status === "STAGED") ?? candidates[candidates.length - 1] ?? null;
-  }, [stagedActions, evaluation]);
+  const stagedJira = useMemo<StagedJiraActionItem | null>(
+    () => resolvePairedStagedJira(evaluation, stagedActions),
+    [stagedActions, evaluation],
+  );
 
   const upsertEvaluation = (updated: HumanGateEvaluationItem) => {
     setEvaluations((prev) =>
@@ -333,6 +324,8 @@ export function useGatesAdaptiveHumanReview({
   };
 
   return {
+    evaluations,
+    stagedActions,
     evaluation,
     stagedJira,
     pendingQueue,

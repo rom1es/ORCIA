@@ -44,6 +44,45 @@ export interface GlossaryCascadeTierView {
   readonly items: readonly UiOntologyConceptView[];
 }
 
+export interface WorkspaceGlossaryCascadeSummaryBarProps {
+  readonly wsName: string;
+  readonly domainText: string;
+  readonly teamText: string;
+  readonly wsText: string;
+  readonly hasTeamTier: boolean;
+  readonly copy: OntologyGlossaryCopy;
+}
+
+export function WorkspaceGlossaryCascadeSummaryBar({
+  wsName,
+  domainText,
+  teamText,
+  wsText,
+  hasTeamTier,
+  copy,
+}: WorkspaceGlossaryCascadeSummaryBarProps): React.ReactElement {
+  return (
+    <div
+      data-testid="glossary-inheritance-cascade-bar"
+      className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-card)] px-4 py-3"
+    >
+      <strong className="inline-flex items-center gap-1.5 text-sm text-[var(--color-foreground)]">
+        <OrciaIcon name="bookOpen" />
+        <span>{`${copy.workspaceGlossaryTitlePrefix} « ${wsName} »`}</span>
+      </strong>
+      <span
+        data-testid="workspace-glossary-cascade-summary"
+        className="inline-flex flex-wrap items-center gap-1.5 rounded-md border border-[var(--color-border-subtle)] bg-[var(--color-bg-elevated)] px-2 py-1 text-[11px] text-[var(--color-text-secondary)]"
+      >
+        <OrciaIcon name="organizationBu" size={12} /><span>{copy.workspaceGlossaryEnterpriseTitle}</span><span>{"->"}</span>
+        <OrciaIcon name="divisionLandmark" size={12} /><span>{domainText}</span><span>{"->"}</span>
+        {hasTeamTier ? (<><OrciaIcon name="team" size={12} /><span>{teamText}</span><span>{"->"}</span></>) : null}
+        <OrciaIcon name="workspaceFolder" size={12} /><span>{wsText}</span>
+      </span>
+    </div>
+  );
+}
+
 export interface WorkspaceGlossaryCascadeGridProps {
   readonly cascadeTiers: readonly GlossaryCascadeTierView[];
   readonly pendingConceptKeys: readonly string[];
@@ -51,6 +90,8 @@ export interface WorkspaceGlossaryCascadeGridProps {
   readonly isPersonal?: boolean;
   readonly copy: OntologyGlossaryCopy;
   readonly getLevelBadgeLabel: (level: UiOntologyLevel) => string;
+  readonly canEditConcept?: (concept: UiOntologyConceptView) => boolean;
+  readonly onEdit?: (concept: UiOntologyConceptView) => void;
   readonly onPromote: (concept: UiOntologyConceptView) => void;
 }
 
@@ -61,6 +102,8 @@ export function WorkspaceGlossaryCascadeGrid({
   isPersonal = false,
   copy,
   getLevelBadgeLabel,
+  canEditConcept,
+  onEdit,
   onPromote,
 }: WorkspaceGlossaryCascadeGridProps): React.ReactElement {
   return (
@@ -108,6 +151,7 @@ export function WorkspaceGlossaryCascadeGrid({
                 const isWorkspaceTier =
                   concept.level === "4_WORKSPACE" || concept.level === "3_WORKSPACE";
                 const canPromote =
+                  !isPending &&
                   concept.level !== "1_ENTERPRISE" &&
                   !(isPersonal && isWorkspaceTier) &&
                   (concept.canProposePromotion ?? true);
@@ -161,6 +205,18 @@ export function WorkspaceGlossaryCascadeGrid({
                           <OrciaIcon name="hourglass" /> {copy.workspaceGlossaryProposedBadge}
                         </span>
                       )}
+                      {onEdit && (canEditConcept ? canEditConcept(concept) : concept.canEdit !== false) ? (
+                        <button
+                          type="button"
+                          data-testid={`edit-glossary-cascade-btn-${concept.conceptKey}`}
+                          onClick={() => onEdit(concept)}
+                          title={copy.spaceGlossaryEditTooltip}
+                          aria-label={`${copy.spaceGlossaryEditAriaPrefix} ${concept.canonicalTerm}`}
+                          className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-card)] text-[var(--color-muted-foreground)] transition-colors hover:border-[var(--color-border-focus)] hover:text-[var(--color-foreground)]"
+                        >
+                          <OrciaIcon name="pen" size={14} />
+                        </button>
+                      ) : null}
                       {canPromote && (
                         <button
                           type="button"

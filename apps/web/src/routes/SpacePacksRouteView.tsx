@@ -1,6 +1,4 @@
-import { OrciaPageHeader, StatusBadge } from "@orcia/ui";
 import React from "react";
-import { PluginRuntimeTierBadges } from "../features/spaces/PluginRuntimeTierBadges";
 import { WorkspacePacksTabSection } from "../features/workspaces/WorkspacePacksTabSection";
 import { useI18n } from "../i18n";
 
@@ -15,18 +13,17 @@ export function SpacePacksRouteView({
   const copy = dictionary.spacePacksHeader;
 
   return (
-    <div data-testid="space-packs-route-view" className="flex flex-col gap-5">
-      <OrciaPageHeader
-        testId="space-packs-header"
-        icon="pack"
-        title={copy.title}
-        subtitle={copy.subtitle}
-        contextBadge={
-          <StatusBadge testId="space-packs-badge" label={copy.badgeLabel} tone="cobalt" />
-        }
+    <div
+      data-testid="space-packs-route-view"
+      className="flex h-full min-h-0 flex-1 flex-col"
+    >
+      <WorkspacePacksTabSection
+        workspaceId={workspaceId}
+        layoutMode="integrated"
+        headerTitle={copy.title}
+        headerSubtitle={copy.subtitle}
+        isFr={isFr}
       />
-      <PluginRuntimeTierBadges isFr={isFr} testId="space-packs-plugin-tier-badges" />
-      <WorkspacePacksTabSection workspaceId={workspaceId} />
     </div>
   );
 }

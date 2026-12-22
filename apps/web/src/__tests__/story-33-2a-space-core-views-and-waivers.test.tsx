@@ -222,16 +222,19 @@ describe("Story 33.2a — Dedicated Space Core Views, Personal Cleanup & Waiver 
     seedSpaceViewsFixture();
 
     await mountSpaceRoute(`/spaces/${PERSONAL_WS_ID}/glossary`, "fr");
+    expect(screen.queryByTestId("workspace-five-tabs-strip")).toBeNull();
+    const scopeSelect = await screen.findByTestId("workspace-glossary-scope-select");
+    expect(scopeSelect.textContent).not.toContain("Équipe (");
+    fireEvent.click(screen.getByTestId("space-glossary-tab-cascade"));
     const summary = await screen.findByTestId("workspace-glossary-cascade-summary");
     expect(summary.textContent).not.toContain("Équipe (");
     expect(screen.queryByTestId("workspace-glossary-tier-team")).toBeNull();
-    expect(screen.queryByTestId("workspace-five-tabs-strip")).toBeNull();
-    const scopeSelect = screen.getByTestId("workspace-glossary-scope-select");
-    expect(scopeSelect.textContent).not.toContain("Équipe (");
     cleanup();
 
     await mountSpaceRoute(`/spaces/${TEAM_WS_ID}/glossary`, "fr");
+    fireEvent.click(await screen.findByTestId("space-glossary-tab-cascade"));
     expect(await screen.findByTestId("workspace-glossary-tier-team")).toBeDefined();
+    fireEvent.click(screen.getByTestId("space-glossary-tab-l4"));
     fireEvent.change(screen.getByTestId("workspace-glossary-term-input"), {
       target: { value: "Règle Taux" },
     });

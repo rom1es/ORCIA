@@ -48,6 +48,11 @@ export interface SpaceSecondaryViewsLabels {
   readonly glossarySubtitle: string;
   readonly settingsTitle: string;
   readonly settingsSubtitle: string;
+  readonly settingsBadgeTeam: string;
+  readonly settingsBadgePersonal: string;
+  readonly settingsTabsAriaLabel: string;
+  readonly settingsTabGeneral: string;
+  readonly settingsTabMembers: string;
 }
 
 export interface PackSlotUnboundAlertLabels {

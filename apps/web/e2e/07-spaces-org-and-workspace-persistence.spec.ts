@@ -80,6 +80,7 @@ test.describe("TEST-05 · 07 — My Spaces: organization, workspace and real F5"
     await expect(page.getByTestId("space-glossary-route-view")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("space-glossary-header")).toBeVisible();
     await expect(page.getByTestId("space-glossary-badge")).toBeVisible();
+    await page.getByTestId("space-glossary-tab-dna").click();
     await expect(page.getByTestId("dna-starlark-glossary-view")).toBeVisible({ timeout: 15000 });
 
     // Bilingual English (en) verification on /spaces/$wsId/settings & glossary, then restore French (fr)

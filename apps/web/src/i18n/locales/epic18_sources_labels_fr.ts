@@ -7,6 +7,13 @@ export const EPIC18_SOURCES_LABELS_FR: Epic18SourcesLabels = {
     tracker: "Backlog & Tickets",
     code: "Code & Contrats",
     schema: "Schémas SQL",
+    natureAriaLabel: "Nature des sources",
+    searchPlaceholder: "Rechercher une source, un connecteur, une cible…",
+    searchAriaLabel: "Rechercher une source",
+    clearSearchAriaLabel: "Effacer la recherche",
+    filteredCountZero: "0 source affichée",
+    filteredCountSingular: "{count} source affichée",
+    filteredCountPlural: "{count} sources affichées",
   },
   columns: {
     nature: "Nature",
@@ -46,10 +53,13 @@ export const EPIC18_SOURCES_LABELS_FR: Epic18SourcesLabels = {
   },
   actions: {
     syncBtn: "Synchroniser",
+    syncAriaTemplate: "Synchroniser {alias}",
     syncTriggered: "Synchronisation déclenchée avec succès",
-    attachSourceBtn: "+ Rattacher une Source",
+    attachSourceBtn: "Rattacher une Source",
     editSourceBtn: "Modifier",
+    editAriaTemplate: "Modifier {alias}",
     deleteSourceBtn: "Supprimer",
+    deleteAriaTemplate: "Supprimer {alias}",
     deleteConfirmTitle: "Détacher la source",
     deleteConfirmDesc:
       "Êtes-vous sûr de vouloir détacher cette source de l'espace ? Les index associés seront désactivés.",

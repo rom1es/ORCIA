@@ -96,9 +96,10 @@ describe("Story 24.2 (Couche 1b) — /spaces Day-0, 5 Tabs (USER24-BUG-6), DNA/W
     expect(screen.queryByTestId("workspace-five-tabs-view")).toBeNull();
     expect(screen.queryByTestId("register-waiver-btn-workspace-default")).toBeNull();
     expect(screen.queryByTestId("workspace-overview-kpi-waivers")).toBeNull();
+    expect(screen.getByTestId("workspace-settings-summary-card")).toBeDefined();
+    fireEvent.click(screen.getByTestId("space-settings-tab-members"));
     expect(screen.getByTestId("workspace-members-roster-card")).toBeDefined();
     expect(screen.getByTestId("workspace-members-roster-card").textContent).toContain("Direction Produit");
-    expect(screen.getByTestId("workspace-settings-summary-card")).toBeDefined();
 
     fireEvent.click(screen.getByTestId("space-nav-item-deliverables"));
     expect(await screen.findByTestId("workspace-deliverables-panel")).toBeDefined();
@@ -114,6 +115,7 @@ describe("Story 24.2 (Couche 1b) — /spaces Day-0, 5 Tabs (USER24-BUG-6), DNA/W
 
     // 2. Navigate to Glossary to compile & activate Starlark mechanism
     fireEvent.click(screen.getByTestId("space-nav-item-glossary"));
+    fireEvent.click(await screen.findByTestId("space-glossary-tab-dna"));
     expect(await screen.findByTestId("dna-starlark-glossary-view")).toBeDefined();
     fireEvent.click(screen.getByTestId("compile-starlark-btn"));
     expect(await screen.findByTestId("starlark-compiler-panel")).toBeDefined();
@@ -145,6 +147,7 @@ describe("Story 24.2 (Couche 1b) — /spaces Day-0, 5 Tabs (USER24-BUG-6), DNA/W
     expect(screen.queryByTestId("dna-starlark-glossary-view")).toBeNull();
 
     fireEvent.click(screen.getByTestId("space-nav-item-glossary"));
+    fireEvent.click(await screen.findByTestId("space-glossary-tab-dna"));
     await waitFor(() => {
       expect(screen.getByTestId("starlark-compiler-panel")).toBeDefined();
     });

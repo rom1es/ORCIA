@@ -255,6 +255,7 @@ describe("Story 28.3 — Scoped PG18 Tab 2 Sources, Tab 3 Deliverables & Tab 5 M
     expect((await screen.findByTestId("workspace-instructions-save-btn")).textContent).toContain(
       "Save instructions",
     );
+    fireEvent.click(screen.getByTestId("space-settings-tab-members"));
     expect(screen.getByTestId("workspace-member-lead-alice.lead@orcia.fr")).toBeDefined();
     expect(screen.getByTestId("workspace-member-item-bob.dev@orcia.fr")).toBeDefined();
     enView.unmount();

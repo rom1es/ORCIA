@@ -595,6 +595,16 @@ export {
   type WorkspaceSubTabKey,
 } from "./primitives/WorkspaceFiveTabsAndExternalRebaseView";
 export {
+  buildDeliverableStatusTabs,
+  computeDeliverableStatusCounts,
+  DeliverablePreviewDialog,
+  filterWorkspaceDeliverables,
+  resolveDeliverableStatusCategory,
+  resolveDeliverableStatusTone,
+  type DeliverablePreviewDialogProps,
+  type DeliverableStatusFilter,
+} from "./primitives/DeliverablePreviewDialog";
+export {
   DeliverablesTabPanel,
   type DeliverablesTabPanelProps,
 } from "./primitives/WorkspaceFiveTabsDeliverablesAndMembersPanels";
@@ -605,6 +615,11 @@ export {
   type UiCompiledStarlarkMechanism,
   type UiGlossaryCandidateItem,
 } from "./primitives/DnaStarlarkCompilerAndGlossaryLifecycleView";
+export {
+  GlossaryTermEditDialog,
+  type GlossaryTermEditDialogLabels,
+  type GlossaryTermEditDialogProps,
+} from "./primitives/GlossaryTermEditDialog";
 export {
   AdminMcpTestBenchCard,
   type AdminMcpTestBenchCardProps,

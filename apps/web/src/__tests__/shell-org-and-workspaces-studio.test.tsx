@@ -205,6 +205,7 @@ describe("@orcia/web Organization hierarchy, Workspaces studio, and F5 survival"
     });
 
     fireEvent.click(screen.getByTestId("space-nav-item-glossary"));
+    fireEvent.click(await screen.findByTestId("space-glossary-tab-cascade"));
     const cascadeBar = await screen.findByTestId("glossary-inheritance-cascade-bar");
     expect(cascadeBar.querySelectorAll("svg").length).toBeGreaterThanOrEqual(1);
     expect(cascadeBar.textContent).toContain("Entreprise (Global)");
@@ -214,6 +215,7 @@ describe("@orcia/web Organization hierarchy, Workspaces studio, and F5 survival"
     expect(cascadeBar.textContent).not.toContain("1_ENTERPRISE");
     expect(cascadeBar.textContent).not.toContain("3_WORKSPACE");
 
+    fireEvent.click(screen.getByTestId("space-glossary-tab-l4"));
     fireEvent.change(screen.getByTestId("workspace-glossary-term-input"), { target: { value: "Marge Brute Récurrente" } });
     fireEvent.change(screen.getByTestId("workspace-glossary-definition-input"), { target: { value: "Revenu récurrent mensuel diminué des coûts directs d'infrastructure IA." } });
     fireEvent.click(screen.getByTestId("workspace-glossary-submit-btn"));

@@ -1,7 +1,4 @@
-import type {
-  ControlCenterDatasourceItem,
-  ControlCenterWorkspaceGovItem,
-} from "@orcia/ui";
+import type { ControlCenterDatasourceItem, ControlCenterWorkspaceGovItem } from "@orcia/ui";
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   createOrciaApiClient,
@@ -15,6 +12,13 @@ import { useAuthSessionStore } from "../../stores/authSessionStore";
 import { useI18n } from "../../i18n";
 import { formatRfc9457ErrorToBanner } from "../../lib/formatRfc9457ErrorToBanner";
 import { useActiveEmbeddingModelStatus } from "../shared/useActiveEmbeddingModelStatus";
+import {
+  computeSourcesHeaderStats,
+  resolveWorkspaceSourcesAccess,
+  type SourcesNatureFilter,
+  WorkspaceSourcesFeedbackBanners,
+  WorkspaceSourcesIntegratedShell,
+} from "./sources/WorkspaceSourcesHeaderAndToolbar";
 import { WorkspaceSourcesMasterTable } from "./sources/WorkspaceSourcesMasterTable";
 import { WorkspaceSourceAttachModal } from "./sources/WorkspaceSourceAttachModal";
 import { mapFallbackWorkspaceDatasources } from "./sources/WorkspaceSourcesFallbackHelper";
@@ -28,6 +32,12 @@ export interface WorkspaceSourcesRagTabProps {
   readonly activeWorkspace: ControlCenterWorkspaceGovItem;
   readonly initialDatasources?: readonly WorkspaceDatasourceItemResponse[];
   readonly fallbackDatasources?: readonly ControlCenterDatasourceItem[];
+  readonly layoutMode?: "embedded" | "integrated";
+  readonly headerTitle?: string;
+  readonly headerSubtitle?: string;
+  readonly headerTestId?: string;
+  readonly headerAlertSlot?: React.ReactNode;
+  readonly contentTopSlot?: React.ReactNode;
   readonly openHelpSection?: (sectionId: string) => void;
   readonly onSourcesChanged?: (items: readonly WorkspaceDatasourceItemResponse[]) => void;
   readonly onFeedback?: (feedback: WorkspaceFeedbackInput) => void;
@@ -35,17 +45,23 @@ export interface WorkspaceSourcesRagTabProps {
 
 const EMPTY_FALLBACK_DATASOURCES: readonly ControlCenterDatasourceItem[] = [];
 const EMPTY_INITIAL_DATASOURCES: readonly WorkspaceDatasourceItemResponse[] = [];
-const LEAD_ROLES = new Set(["TEAM_LEAD", "BU_LEAD", "PLATFORM_ADMIN", "SECOPS"]);
 
 export function WorkspaceSourcesRagTab({
   activeWorkspace,
   initialDatasources = EMPTY_INITIAL_DATASOURCES,
   fallbackDatasources = EMPTY_FALLBACK_DATASOURCES,
+  layoutMode = "embedded",
+  headerTitle,
+  headerSubtitle,
+  headerTestId = "space-sources-header",
+  headerAlertSlot,
+  contentTopSlot,
   onSourcesChanged,
   onFeedback,
 }: WorkspaceSourcesRagTabProps): React.ReactElement {
   const { dictionary, locale } = useI18n();
   const sourcesCopy = dictionary.categoryAControllers.workspaceSources;
+  const epic18Copy = dictionary.epic18Sources;
   const openUserSettingsModalAtTab = useAuthSessionStore((s) => s.openUserSettingsModalAtTab);
   const sessionRoles = useAuthSessionStore((s) => s.roles);
   const sessionActiveHat = useAuthSessionStore((s) => s.activeHat);
@@ -73,23 +89,18 @@ export function WorkspaceSourcesRagTab({
   const [newReferentInput, setNewReferentInput] = useState<string>("");
   const [feedbackBanner, setFeedbackBanner] = useState<string | null>(null);
   const [errorBanner, setErrorBanner] = useState<string | null>(null);
+  const [natureFilter, setNatureFilter] = useState<SourcesNatureFilter>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [isReconciling, setIsReconciling] = useState(false);
 
   const client = useMemo(() => createOrciaApiClient({ baseUrl: "", locale }), [locale]);
-  const wsEffectiveRole = (activeWorkspace as { effectiveRole?: string }).effectiveRole;
-  const normalizedRoles = sessionRoles.map((r) => String(r).toUpperCase());
-  const effectiveRole =
-    wsEffectiveRole ||
-    (sessionActiveHat ? String(sessionActiveHat).toUpperCase() : "") ||
-    normalizedRoles[0] ||
-    "CONTRIBUTOR";
-  const isWorkspaceLead =
-    LEAD_ROLES.has(effectiveRole) ||
-    (!wsEffectiveRole && normalizedRoles.some((r) => LEAD_ROLES.has(r)));
-  const isReadOnlyObserver =
-    activeWorkspace.accessMode === "READ_ONLY_OBSERVER" ||
-    sessionReadOnlyObserver ||
-    effectiveRole === "OBSERVER" ||
-    effectiveRole === "READ_ONLY_OBSERVER";
+  const { isWorkspaceLead, isReadOnlyObserver } = resolveWorkspaceSourcesAccess({
+    accessMode: activeWorkspace.accessMode,
+    effectiveRole: (activeWorkspace as { effectiveRole?: string }).effectiveRole,
+    sessionRoles,
+    sessionActiveHat,
+    sessionReadOnlyObserver,
+  });
 
   const showFeedback = (msg: string) => {
     setErrorBanner(null);
@@ -138,6 +149,8 @@ export function WorkspaceSourcesRagTab({
   useEffect(() => {
     if (prevWsIdRef.current !== wsId) {
       prevWsIdRef.current = wsId;
+      setNatureFilter("ALL");
+      setSearchQuery("");
       setDatasources(mapFallbackWorkspaceDatasources(fallbackRef.current, activeWorkspace.name, wsId));
     }
     void loadData();
@@ -242,6 +255,7 @@ export function WorkspaceSourcesRagTab({
 
   const handleReconcileStaleness = async () => {
     if (!wsId) return;
+    setIsReconciling(true);
     try {
       const res = await client.reconcileWorkspaceStaleness(wsId);
       showFeedback(
@@ -252,8 +266,16 @@ export function WorkspaceSourcesRagTab({
       await loadData();
     } catch (err: unknown) {
       showApiError(err);
+    } finally {
+      setIsReconciling(false);
     }
   };
+
+  const { counts: natureCounts, filteredCount } = useMemo(
+    () => computeSourcesHeaderStats(datasources, connectors, epic18Copy, natureFilter, searchQuery),
+    [datasources, connectors, epic18Copy, natureFilter, searchQuery],
+  );
+  const openAttachModal = () => { setEditingDatasource(null); setIsAttachModalOpen(true); };
 
   const delegationBannerText = useMemo(
     () =>
@@ -264,29 +286,24 @@ export function WorkspaceSourcesRagTab({
     [connectors, datasources, sourcesCopy.coldStartBanner, sourcesCopy.coldStartBannerWithProviders],
   );
 
-  return (
-    <div data-testid="workspace-detail-sources-content" style={{ display: "flex", flexDirection: "column", gap: "14px" }}>
+  const isIntegrated = layoutMode === "integrated";
+  const bodyContent = (
+    <>
       <WorkspaceSourcesColdStartBanner
         bannerText={delegationBannerText}
         ctaLabel={sourcesCopy.myAccountCta}
         onOpenMyAccount={() => openUserSettingsModalAtTab("PASSTHROUGH_SOURCES")}
       />
 
-      {!onFeedback && errorBanner ? (
-        <div role="alert" data-testid="sources-error-alert" className="rounded-lg border border-status-danger/40 bg-status-danger/10 px-3 py-2 text-xs text-status-danger">
-          {errorBanner}
-        </div>
+      {contentTopSlot}
+
+      {!onFeedback ? (
+        <WorkspaceSourcesFeedbackBanners errorBanner={errorBanner} feedbackBanner={feedbackBanner} />
       ) : null}
 
-      {!onFeedback && feedbackBanner ? (
-        <div data-testid="sources-feedback-banner" style={{ padding: "8px 12px", borderRadius: "var(--radius-sm)", backgroundColor: "var(--color-bg-elevated)", border: "1px solid var(--color-border)", fontSize: "12px" }}>
-          {feedbackBanner}
-        </div>
+      {!isIntegrated ? (
+        <strong className="text-sm">{sourcesCopy.sourcesTitle.replace("{name}", activeWorkspace.name)}</strong>
       ) : null}
-
-      <strong style={{ fontSize: "14px" }}>
-        {sourcesCopy.sourcesTitle.replace("{name}", activeWorkspace.name)}
-      </strong>
 
       {renewingDsId ? (
         <WorkspaceSourcesRenewReferentForm
@@ -306,8 +323,13 @@ export function WorkspaceSourcesRagTab({
         connectors={connectors}
         isWorkspaceLead={isWorkspaceLead}
         isReadOnlyObserver={isReadOnlyObserver}
+        natureFilter={natureFilter}
+        onNatureFilterChange={setNatureFilter}
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
+        hideInlineControls={isIntegrated}
         onTriggerSync={handleTriggerSync}
-        onOpenAttachModal={() => { setEditingDatasource(null); setIsAttachModalOpen(true); }}
+        onOpenAttachModal={openAttachModal}
         onEditDatasource={(ds) => { setEditingDatasource(ds); setIsAttachModalOpen(true); }}
         onDeleteDatasource={handleDeleteDatasource}
         onToggleGitNexus={handleToggleGitNexus}
@@ -337,6 +359,37 @@ export function WorkspaceSourcesRagTab({
           })
         }
       />
+    </>
+  );
+
+  if (isIntegrated) {
+    return (
+      <WorkspaceSourcesIntegratedShell
+        title={headerTitle ?? sourcesCopy.sourcesTitle.replace("{name}", activeWorkspace.name)}
+        subtitle={headerSubtitle}
+        testId={headerTestId}
+        alertSlot={headerAlertSlot}
+        copy={epic18Copy}
+        natureFilter={natureFilter}
+        counts={natureCounts}
+        showNatureTabs={datasources.length > 0 || natureFilter !== "ALL"}
+        isReadOnlyObserver={isReadOnlyObserver}
+        isReconciling={isReconciling}
+        searchQuery={searchQuery}
+        filteredCount={filteredCount}
+        onSearchChange={setSearchQuery}
+        onSelectNature={setNatureFilter}
+        onReconcileStaleness={() => void handleReconcileStaleness()}
+        onOpenAttachModal={openAttachModal}
+      >
+        {bodyContent}
+      </WorkspaceSourcesIntegratedShell>
+    );
+  }
+
+  return (
+    <div data-testid="workspace-detail-sources-content" className="flex flex-col gap-3.5">
+      {bodyContent}
     </div>
   );
 }

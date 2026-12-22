@@ -93,10 +93,11 @@ export const AgentStudioCardItem: React.FC<AgentStudioCardItemProps> = ({
   };
 
   return (
-    <div
+    <article
       data-testid={`agent-card-${agent.agentId}`}
-      className="orcia-bento-card space-y-2.5 p-4 text-xs"
+      className="flex flex-col justify-between gap-3.5 rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-card)] p-4 text-xs shadow-[var(--shadow-card)] transition-colors hover:border-[var(--color-badge-cobalt-border)]"
     >
+      <div className="space-y-2.5">
       <AgentStudioCardBadgesRow
         agent={agent}
         labels={labels}
@@ -118,8 +119,10 @@ export const AgentStudioCardItem: React.FC<AgentStudioCardItemProps> = ({
         }}
       />
 
-      <div className="space-y-1.5">
-        <p className="text-[var(--orcia-text-secondary)]">{agent.roleMission}</p>
+      <div className="space-y-2">
+        <p className="m-0 line-clamp-2 leading-relaxed text-[var(--color-muted-foreground)]">
+          {agent.roleMission}
+        </p>
 
         <AgentStudioGovernancePassport
           agent={agent}
@@ -129,20 +132,20 @@ export const AgentStudioCardItem: React.FC<AgentStudioCardItemProps> = ({
         />
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="font-medium text-[var(--orcia-text-secondary)]">
+          <span className="font-medium text-[var(--color-muted-foreground)]">
             {labels.attachedSkillsLabel} :
           </span>
           {attachedSkills.length === 0 ? (
-            <span className="text-[11px] text-[var(--orcia-text-secondary)]">
+            <span className="text-[11px] text-[var(--color-muted-foreground)]">
               {studio.noAttachedSkillsLabel}
             </span>
           ) : (
             attachedSkills.map((sk) => (
               <span
                 key={sk.skillId}
-                className="inline-flex items-center gap-1 rounded-full border border-[var(--orcia-border-subtle)] bg-[var(--orcia-surface-primary)] px-2.5 py-0.5 text-[11px]"
+                className="inline-flex items-center gap-1 rounded-full border border-[var(--color-border)] bg-[var(--color-surface-base)] px-2 py-0.5 text-[11px]"
               >
-                <OrciaIcon name="tools" /> {sk.name} (
+                <OrciaIcon name="tools" size={11} /> {sk.name} (
                 <code className="font-mono text-[10px]">{sk.commandHandle}</code>)
               </span>
             ))
@@ -150,14 +153,15 @@ export const AgentStudioCardItem: React.FC<AgentStudioCardItemProps> = ({
           <button
             type="button"
             onClick={() => onOpenDetailModal?.(agent)}
-            className="rounded border border-[var(--orcia-border-subtle)] bg-[var(--orcia-surface-primary)] px-2 py-0.5 text-[11px] font-medium"
+            className="rounded border border-[var(--color-border)] bg-[var(--color-surface-base)] px-2 py-0.5 text-[11px] font-medium text-[var(--color-foreground)] transition-colors hover:border-[var(--color-badge-cobalt-border)]"
           >
             {studio.manageBlocksButton}
           </button>
         </div>
       </div>
+      </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--color-border)] pt-3">
         <div className="flex flex-wrap items-center gap-2">
           {!isPack && isDraft && onUpdateAgentLifecycle && (
             <button
@@ -257,7 +261,7 @@ export const AgentStudioCardItem: React.FC<AgentStudioCardItemProps> = ({
       {agent.lastExecutionOutput && (
         <div
           data-testid={`agent-execution-output-${agent.agentId}`}
-          className="rounded border border-[var(--orcia-border-subtle)] bg-[var(--orcia-surface-primary)] p-2.5"
+          className="rounded border border-[var(--color-border)] bg-[var(--color-surface-base)] p-2.5"
         >
           <FormattedMarkdownContent
             content={agent.lastExecutionOutput}
@@ -266,6 +270,6 @@ export const AgentStudioCardItem: React.FC<AgentStudioCardItemProps> = ({
           />
         </div>
       )}
-    </div>
+    </article>
   );
 };

@@ -61,6 +61,7 @@ export function OrciaIntegratedPageHeader({
   const hasTier2 = Boolean(tabs || scopeBar);
 
   const headerClassName = [
+    "orcia-ds-page-header",
     "orcia-ds-integrated-page-header",
     compact ? "orcia-ds-integrated-page-header--compact" : "",
     hasTabs ? "orcia-ds-integrated-page-header--with-tabs" : "",

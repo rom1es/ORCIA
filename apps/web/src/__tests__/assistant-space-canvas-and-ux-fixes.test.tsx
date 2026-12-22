@@ -354,11 +354,11 @@ describe("Mon Assistant — Full-Height Canvas, 240px History Drawer, Single Rep
       { message_id: "m2", thread_id: "thread-alpha-2", workspace_id: WS_ALPHA, turn_id: "t2", role: "user", content: "Q2", created_at: "2026-12-01T10:01:00Z" },
     ];
 
-    // REQ-04: Non-assistant space route keeps <main> overflow-y-auto without height-locking module-view
+    // S2.2: /agents now uses integratedLayout with an internal scrollable body instead of <main> scrolling
     const agentsMount = await mountAppAt(`/spaces/${WS_ALPHA}/agents`);
     const agentsView = await screen.findByTestId("module-view-catalog");
-    expect(agentsView.className).not.toContain("h-full");
-    expect(screen.getByTestId("four-zone-central-workspace").className).toContain("overflow-y-auto");
+    expect(agentsView.className).toContain("h-full");
+    expect(screen.getByTestId("four-zone-central-workspace").getAttribute("data-integrated-layout")).toBe("true");
     agentsMount.unmount();
 
     // REQ-10 (web integration): Thread switch in Historique resets pinned state after manual scroll-up
