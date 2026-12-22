@@ -1,4 +1,7 @@
 import React from "react";
+import { OrciaIcon } from "../components/icons";
+import { OrciaTooltip } from "./RadixDesignSystemPrimitives";
+import { StatusBadge } from "./StatusBadge";
 import type {
   CockpitPendingDecisionItem,
   FocusReviewWorkshopLeaseInfo,
@@ -148,76 +151,117 @@ export function CockpitDecisionsCard({
         ))}
       </div>
 
-      <div className="flex flex-col gap-3">
-        {filteredDecisions.map((item) => {
-          const isShortTieBreak = item.kind === "TIE_BREAK";
-          const resolvedChoice = resolvedTieBreaks[item.decisionId];
-          return (
-            <article
-              key={item.decisionId}
-              data-testid={`cockpit-decision-card-${item.decisionId}`}
-              className="flex flex-col gap-2 rounded border p-4"
-              style={{
-                backgroundColor: "var(--color-bg-surface)",
-                borderColor: "var(--color-border-subtle)",
-              }}
+      <div className="overflow-hidden rounded-xl border border-[var(--color-border)] bg-[var(--color-surface-card)] shadow-[var(--shadow-card)]">
+        {filteredDecisions.length === 0 ? (
+          <div
+            data-testid="cockpit-decisions-filtered-empty"
+            className="px-6 py-8 text-center text-xs text-[var(--color-muted-foreground)]"
+          >
+            {labels.emptyFilteredDecisionsMessage ?? labels.noPendingDecisionsEmptyState ?? ""}
+          </div>
+        ) : (
+          <div className="overflow-x-auto">
+            <table
+              data-testid="cockpit-decisions-table"
+              className="w-full border-collapse text-left"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold">{item.title}</span>
-                <span className="font-mono text-[11px]">
-                  {isShortTieBreak ? labels.tieBreakInlineBadge : labels.heavyActionBadge}
-                </span>
-              </div>
-              <p className="text-xs" style={{ color: "var(--color-text-secondary)" }}>
-                {item.summary}
-              </p>
-
-              {isShortTieBreak ? (
-                <div className="mt-1 flex flex-wrap items-center gap-2">
-                  {(item.options ?? []).map((opt, idx) => (
-                    <button
-                      key={opt}
-                      type="button"
-                      data-testid={`cockpit-tiebreak-option-${item.decisionId}-${idx}`}
-                      onClick={() => onResolveTieBreakOption(item.decisionId, opt)}
-                      className="rounded border px-2.5 py-1 text-xs font-medium"
-                      style={{
-                        backgroundColor: "var(--color-bg-elevated)",
-                        borderColor: "var(--color-border-subtle)",
-                      }}
+              <thead>
+                <tr className="border-b border-[var(--color-border)] bg-[var(--color-surface-base)] text-[11px] font-semibold uppercase tracking-wider text-[var(--color-muted-foreground)]">
+                  <th className="px-4 py-3">{labels.tableColReviewAndImpact ?? labels.kpiReviewsLabel}</th>
+                  <th className="whitespace-nowrap px-3 py-3">{labels.tableColSpace ?? labels.orientationSpacesTitle}</th>
+                  <th className="whitespace-nowrap px-3 py-3">{labels.tableColType ?? labels.kpiArbitrationsLabel}</th>
+                  <th className="whitespace-nowrap px-3 py-3">{labels.tableColStep ?? labels.kpiAnchorsLabel}</th>
+                  <th className="whitespace-nowrap px-4 py-3 text-right">{labels.tableColAction ?? labels.openFocusReviewCta}</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-[var(--color-border)] text-xs">
+                {filteredDecisions.map((item) => {
+                  const isShortTieBreak = item.kind === "TIE_BREAK";
+                  const resolvedChoice = resolvedTieBreaks[item.decisionId];
+                  return (
+                    <tr
+                      key={item.decisionId}
+                      data-testid={`cockpit-decision-card-${item.decisionId}`}
+                      onClick={isShortTieBreak ? undefined : () => onOpenFocusWorkshop(item)}
+                      className={
+                        isShortTieBreak
+                          ? "transition-colors hover:bg-[var(--color-surface-hover)]"
+                          : "group cursor-pointer transition-colors hover:bg-[var(--color-surface-hover)]"
+                      }
                     >
-                      {opt}
-                    </button>
-                  ))}
-                  {resolvedChoice !== undefined && (
-                    <span
-                      data-testid={`cockpit-tiebreak-resolved-${item.decisionId}`}
-                      className="text-xs font-semibold"
-                      style={{ color: "var(--color-state-verified)" }}
-                    >
-                      {labels.tieBreakResolvedPrefix} {resolvedChoice}
-                    </span>
-                  )}
-                </div>
-              ) : (
-                <div className="mt-1 flex justify-end">
-                  <button
-                    type="button"
-                    data-testid={`cockpit-open-focus-review-btn-${item.decisionId}`}
-                    onClick={() => onOpenFocusWorkshop(item)}
-                    className="rounded px-3 py-1.5 text-xs font-semibold"
-                    style={{
-                      backgroundColor: "var(--color-action-primary)",
-                      color: "var(--color-bg-surface)",
-                    }}
-                  >
-                    {labels.openFocusReviewCta}
-                  </button>
-                </div>
-              )}
-            </article>
-          );
-        })}
+                      <td className="px-4 py-3">
+                        <div className="font-semibold text-[var(--color-foreground)] transition-colors group-hover:text-[var(--color-primary-cobalt)]">
+                          {item.title}
+                        </div>
+                        <div className="mt-0.5 line-clamp-1 text-[11px] text-[var(--color-muted-foreground)]">
+                          {item.summary}
+                        </div>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-[var(--color-foreground)]">
+                          <OrciaIcon name="workspaceFolder" size={13} className="shrink-0 text-[var(--color-primary-cobalt)]" />
+                          <span>{item.workspaceName || "—"}</span>
+                        </span>
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3">
+                        <StatusBadge
+                          label={isShortTieBreak ? labels.tieBreakInlineBadge : labels.heavyActionBadge}
+                          tone={isShortTieBreak ? "amber" : "cobalt"}
+                        />
+                      </td>
+                      <td className="whitespace-nowrap px-3 py-3 font-mono text-[11px] text-[var(--color-muted-foreground)]">
+                        {item.stepExecutionId}
+                      </td>
+                      <td className="whitespace-nowrap px-4 py-3 text-right">
+                        {isShortTieBreak ? (
+                          <div
+                            className="inline-flex flex-wrap items-center justify-end gap-1.5"
+                            onClick={(e) => e.stopPropagation()}
+                          >
+                            {(item.options ?? []).map((opt, idx) => (
+                              <button
+                                key={opt}
+                                type="button"
+                                data-testid={`cockpit-tiebreak-option-${item.decisionId}-${idx}`}
+                                onClick={() => onResolveTieBreakOption(item.decisionId, opt)}
+                                className="orcia-ds-btn orcia-ds-btn-secondary orcia-ds-btn-sm"
+                              >
+                                {opt}
+                              </button>
+                            ))}
+                            {resolvedChoice !== undefined && (
+                              <span
+                                data-testid={`cockpit-tiebreak-resolved-${item.decisionId}`}
+                                className="text-xs font-semibold text-[var(--color-gate-pass)]"
+                              >
+                                {labels.tieBreakResolvedPrefix} {resolvedChoice}
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          <OrciaTooltip content={labels.inspectActionTooltip ?? labels.openFocusReviewCta}>
+                            <button
+                              type="button"
+                              data-testid={`cockpit-open-focus-review-btn-${item.decisionId}`}
+                              aria-label={`${labels.openFocusReviewCta} — ${item.title}`}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                onOpenFocusWorkshop(item);
+                              }}
+                              className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-[var(--color-border)] bg-[var(--color-surface-base)] text-[var(--color-foreground)] transition-colors hover:border-[var(--color-primary-cobalt)] hover:text-[var(--color-primary-cobalt)]"
+                            >
+                              <OrciaIcon name="eye" size={14} />
+                            </button>
+                          </OrciaTooltip>
+                        )}
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
       </div>
     </div>
   );

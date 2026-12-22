@@ -125,6 +125,11 @@ export function ProgressiveDay0AccostageBanner({
         .replace("{total}", String(totalCount))
     : `${labels.progressLabelPrefix ?? ""} ${effectiveCompletedCount}/${totalCount}`.trim();
 
+  const progressPercent =
+    effectiveTotalCount === 0
+      ? 100
+      : Math.round((effectiveCompletedCount / effectiveTotalCount) * 100);
+
   return (
     <section
       data-testid="progressive-day0-accostage-banner"
@@ -231,6 +236,21 @@ export function ProgressiveDay0AccostageBanner({
         </div>
       </div>
 
+      <div
+        data-testid="accostage-progress-bar"
+        role="progressbar"
+        aria-label={`${labels.bannerTitle}: ${progressText}`}
+        aria-valuemin={0}
+        aria-valuemax={effectiveTotalCount}
+        aria-valuenow={effectiveCompletedCount}
+        className="h-1 w-full overflow-hidden rounded-full bg-[var(--color-surface-muted)]"
+      >
+        <div
+          className="h-full bg-[var(--color-primary-cobalt)] transition-all duration-300"
+          style={{ width: `${progressPercent}%` }}
+        />
+      </div>
+
       {!effectiveCompact && milestones.length > 0 && (
         <div
           data-testid="accostage-milestones-list"
@@ -311,7 +331,8 @@ export function ProgressiveDay0AccostageBanner({
                   onClick={() => handleCopyBlockedRequest(item)}
                   className="orcia-ds-btn orcia-ds-btn-secondary orcia-ds-btn-sm"
                 >
-                  {labels.copyRequestCta ?? ""}
+                  <OrciaIcon name="copy" size={13} />
+                  <span>{labels.copyRequestCta ?? ""}</span>
                 </button>
                 {copiedPrereqKey === item.key && (
                   <span
