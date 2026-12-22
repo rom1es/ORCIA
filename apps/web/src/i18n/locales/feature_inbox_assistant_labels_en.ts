@@ -121,4 +121,18 @@ export const FEATURE_INBOX_ASSISTANT_EN: FeatureInboxAssistantDictionary = {
     defaultDraftTitle: "Draft",
     defaultResponseDraftTitle: "Response Draft",
   },
+  processPicker: {
+    title: "Continue in a Process",
+    description:
+      "Select an active process to open while carrying over the context from this reply.",
+    closeLabel: "Close",
+    loadingLabel: "Loading active processes...",
+    emptyNoPacksBody:
+      "No process is available because no pack is enabled on this space.",
+    emptyNoProcessesBody:
+      "No active process is configured yet for this space's packs.",
+    activatePacksCta: "Activate packs →",
+    humanGateLabel: "Human gate",
+    errorContext: "Process picker",
+  },
 };

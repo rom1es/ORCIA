@@ -103,4 +103,15 @@ export interface FeatureInboxAssistantDictionary {
     readonly defaultDraftTitle: string;
     readonly defaultResponseDraftTitle: string;
   };
+  readonly processPicker: {
+    readonly title: string;
+    readonly description: string;
+    readonly closeLabel: string;
+    readonly loadingLabel: string;
+    readonly emptyNoPacksBody: string;
+    readonly emptyNoProcessesBody: string;
+    readonly activatePacksCta: string;
+    readonly humanGateLabel: string;
+    readonly errorContext: string;
+  };
 }

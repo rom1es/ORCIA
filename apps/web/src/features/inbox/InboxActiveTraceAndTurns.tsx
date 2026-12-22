@@ -14,6 +14,10 @@ import {
 } from "@orcia/ui";
 import React from "react";
 import type { TranslationDictionary } from "../../i18n/types";
+import {
+  AssistantProcessHandoffModal,
+  type AssistantProcessHandoffModalProps,
+} from "./AssistantProcessHandoffModal";
 import { buildAssistantCitationCardPreview } from "./inboxCitationHelpers";
 import { InboxAuxiliaryPanels, type InboxAuxiliaryPanelsProps } from "./InboxAuxiliaryPanels";
 import {
@@ -115,7 +119,7 @@ export function buildInboxStreamSlots(params: {
   readonly onSendTurn: (payload: SendAssistantTurnPayload) => void;
   readonly onDeepenTurn: (turn: SavedConversationTurnItem) => void;
   readonly onSaveDraft?: (content: string) => void;
-  readonly onContinueInProcess: () => void;
+  readonly onContinueInProcess: (content: string) => void;
   readonly onFeedbackTurn: (turnId: string, feedback: "LIKE" | "DISLIKE" | null) => void;
 }): {
   readonly activeReflexiveNode: React.ReactNode;
@@ -198,14 +202,19 @@ export function InboxBottomPanelsAndInspector({
   auxiliaryProps,
   inspector,
   labels,
+  processPickerProps,
 }: {
   readonly auxiliaryProps: InboxAuxiliaryPanelsProps;
   readonly inspector: ReturnType<typeof useSourceLineInspector>;
   readonly labels: TranslationDictionary["sourceLineInspector"];
+  readonly processPickerProps?: AssistantProcessHandoffModalProps;
 }): React.JSX.Element {
   return (
     <>
       <InboxAuxiliaryPanels {...auxiliaryProps} />
+      {processPickerProps ? (
+        <AssistantProcessHandoffModal {...processPickerProps} />
+      ) : null}
       <SourceLineInspectorDrawer
         open={inspector.inspectorState.open}
         onOpenChange={inspector.setInspectorOpen}

@@ -4,11 +4,13 @@ import type { MarkdownPluginRegistry } from "../components/markdownPluginRegistr
 import { getOrciaIconGlyph, OrciaIcon } from "../components/icons";
 import type { UiAssistantAttachedFileItem } from "./AssistantPromptPlusAndAutocomplete";
 import {
+  AssistantInBubbleCitations,
   AssistantReplyBubble,
   AssistantResponseFooterActionsAndCitations,
   type AssistantResponseFooterLabels,
   AssistantThinkingSliderIndicator,
   AssistantUserQuestionBubble,
+  extractMentionedAgentSlug,
   type UiAssistantRagCitationItem,
 } from "./AssistantResponseFooterActionsAndCitations";
 import type {
@@ -169,7 +171,19 @@ export function AssistantActiveStreamContent({
           className="rounded-lg bg-surface-primary py-2 text-xs leading-relaxed space-y-2"
         >
           {cleanStreamedText ? (
-            <AssistantReplyBubble testId="assistant-reply-bubble">
+            <AssistantReplyBubble
+              testId="assistant-reply-bubble"
+              agentSlug={extractMentionedAgentSlug(shownUserQuestion)}
+              citationsSlot={
+                !isGenerating && mergedRagCitations.length > 0 ? (
+                  <AssistantInBubbleCitations
+                    citations={mergedRagCitations}
+                    heading={labels.responseFooter.consultedSourcesHeading}
+                    onInspectCitation={onInspectCitation}
+                  />
+                ) : null
+              }
+            >
               <FormattedMarkdownContent
                 content={cleanStreamedText}
                 isStreaming={isGenerating}
@@ -192,6 +206,7 @@ export function AssistantActiveStreamContent({
               modelLabel={displayModelBadge}
               effortLabel={effortTitle}
               ragCitations={mergedRagCitations}
+              hideCitations={true}
               initialFeedback={currentTurnFeedback}
               canDeepen={canDeepen}
               lowEvidence={lowEvidence}

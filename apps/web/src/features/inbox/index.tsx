@@ -1,11 +1,14 @@
 import { AssistantSpeedSelectorAndStreamView } from "@orcia/ui";
-import React, { useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import { isPackSlotUnboundError, PackSlotUnboundInlineAlert } from "../../components/PackSlotUnboundInlineAlert";
 import { useOptionalPlatformSetup } from "../../components/platformSetupStore";
 import { useShellNavigation } from "../../components/ShellContainer";
 import { useAuthSessionStore } from "../../stores/authSessionStore";
 import { resolveCanManageWorkspacePacks } from "../settings/packs/packMappers";
-import { getSpacePacksProbeCache } from "../spaces/spacePacksProbeCache";
+import { ignoreBenignStorageError } from "../../utils/benignBrowserError";
+import { buildProcessRouteWithWorkspace } from "../spaces/spacePackScopeHelpers";
+import { useSpaceActivePacks } from "../spaces/useSpaceActivePacks";
+import { ASSISTANT_PROCESS_HANDOFF_CONTEXT_KEY } from "./AssistantProcessHandoffModal";
 import { AssistantEmptyStateCards } from "./AssistantEmptyStateCards";
 import {
   buildInboxStreamSlots,
@@ -55,6 +58,7 @@ function AssistantInboxFeatureContent() {
     handleDeepenTurn, handleStopAll, handleDeleteConversation, handleSaveDraft,
   } = ctrl;
 
+  const [processPickerContext, setProcessPickerContext] = useState<string | null>(null);
   const broker = usePermissionBrokerTickets({
     workspaceId: activeWorkspaceId,
     isFr,
@@ -67,11 +71,10 @@ function AssistantInboxFeatureContent() {
   const packsRoute = activeWorkspaceId
     ? `/spaces/${encodeURIComponent(activeWorkspaceId)}/packs`
     : "/settings/packs";
-  const cachedSpacePacks = activeWorkspaceId ? getSpacePacksProbeCache(activeWorkspaceId) : undefined;
-  const effectiveActivePacksCount =
-    cachedSpacePacks !== undefined
-      ? cachedSpacePacks.filter((p) => p.isActive).length
-      : activeSpacePacksCount;
+  const spacePacks = useSpaceActivePacks(activeWorkspaceId);
+  const effectiveActivePacksCount = spacePacks.isLoading
+    ? activeSpacePacksCount
+    : spacePacks.activeCount;
   const activeWorkspaceRecord =
     setupCtx?.workspaces.find((ws) => ws.workspaceId === activeWorkspaceId) ?? null;
   const canManagePacks = resolveCanManageWorkspacePacks({
@@ -156,7 +159,7 @@ function AssistantInboxFeatureContent() {
     onSendTurn: handleSendTurnWithReflexive,
     onDeepenTurn: handleDeepenTurn,
     onSaveDraft: handleSaveDraft,
-    onContinueInProcess: () => navigateToRoute(processesRoute),
+    onContinueInProcess: (content) => setProcessPickerContext(content),
     onFeedbackTurn: handleFeedbackTurn,
   });
 
@@ -311,7 +314,7 @@ function AssistantInboxFeatureContent() {
             capabilityPillSlot={capabilityPillNode}
             onStopGeneration={handleStopAll}
             onSaveDraftFromResponse={handleSaveDraft}
-            onContinueInProcessFromResponse={() => navigateToRoute(processesRoute)}
+            onContinueInProcessFromResponse={(content) => setProcessPickerContext(content)}
             onInspectCitation={(src) => inspector.openInspectCitationUri(src.uri, src.title)}
             onSendTurn={(payload) => {
               if (assistantInputBlocked) return;
@@ -325,6 +328,35 @@ function AssistantInboxFeatureContent() {
       <InboxBottomPanelsAndInspector
         inspector={inspector}
         labels={dictionary.sourceLineInspector}
+        processPickerProps={{
+          open: processPickerContext !== null,
+          onOpenChange: (nextOpen) => {
+            if (!nextOpen) setProcessPickerContext(null);
+          },
+          workspaceId: activeWorkspaceId,
+          contextText: processPickerContext ?? "",
+          ...(effectiveActivePacksCount !== undefined ? { activePacksCount: effectiveActivePacksCount } : {}),
+          canManagePacks,
+          onSelectProcess: (proc, ctxSnippet) => {
+            if (typeof window !== "undefined" && ctxSnippet) {
+              try {
+                window.sessionStorage.setItem(
+                  ASSISTANT_PROCESS_HANDOFF_CONTEXT_KEY,
+                  JSON.stringify({ workspaceId: activeWorkspaceId, processId: proc.id, snippet: ctxSnippet }),
+                );
+              } catch (err: unknown) {
+                ignoreBenignStorageError("assistant.processHandoffContext", err);
+              }
+            }
+            navigateToRoute(
+              buildProcessRouteWithWorkspace(
+                `/processes/studio/${encodeURIComponent(proc.id)}`,
+                activeWorkspaceId,
+              ),
+            );
+          },
+          onNavigatePacks: () => navigateToRoute(packsRoute),
+        }}
         auxiliaryProps={{
           activeWorkspaceId,
           governanceOpen,

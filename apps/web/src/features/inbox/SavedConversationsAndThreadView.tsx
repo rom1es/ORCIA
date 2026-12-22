@@ -1,10 +1,12 @@
 import {
   AgentExecutionTrace,
+  AssistantInBubbleCitations,
   AssistantReplyBubble,
   AssistantResponseFooterActionsAndCitations,
   AssistantThinkingSubWindow,
   AssistantToolCallTrace,
   AssistantUserQuestionBubble,
+  extractMentionedAgentSlug,
   FormattedMarkdownContent,
   OrciaDataCard,
   OrciaIcon,
@@ -17,6 +19,7 @@ import {
 } from "@orcia/ui";
 import React from "react";
 import { formatI18nTemplate, useI18n } from "../../i18n";
+import { citationMapToRagItems } from "./inboxCitationHelpers";
 import type { SavedAssistantConversation, SavedConversationTurnItem } from "./savedConversationsStore";
 
 export { AssistantTopToolbar, type AssistantTopToolbarProps } from "./AssistantTopToolbar";
@@ -246,7 +249,9 @@ export function ActiveConversationMessagesView({
     <section data-testid="assistant-conversation-messages-list" className="space-y-4">
       {conversation.turns.map((turn, idx) => {
         const cleanReply = sanitizeAssistantDisplayReply(turn.assistantReply);
-        const turnCitations = turn.usedSources ?? [];
+        const mappedCitations = turn.citationMap ? citationMapToRagItems(turn.citationMap) : [];
+        const turnCitations = mappedCitations.length > 0 ? mappedCitations : (turn.usedSources ?? []);
+        const agentSlug = extractMentionedAgentSlug(turn.userPrompt);
         const turnSteps = turn.stepProgress ?? [];
         const turnSeconds = turn.thinkingElapsedSeconds ?? (turnSteps.length > 0 ? 3 : 1);
         const isLastSavedTurn = idx === conversation.turns.length - 1;
@@ -306,29 +311,38 @@ export function ActiveConversationMessagesView({
                     ? "assistant-reply-bubble"
                     : `assistant-reply-bubble-${idx + 1}`
                 }
+                agentSlug={agentSlug}
+                citationsSlot={
+                  turnCitations.length > 0 ? (
+                    <AssistantInBubbleCitations
+                      citations={turnCitations}
+                      heading={dictionary.assistantSpeedStream.responseFooter.consultedSourcesHeading}
+                      onInspectCitation={onInspectCitation}
+                    />
+                  ) : null
+                }
               >
                 <FormattedMarkdownContent content={cleanReply} testId={`assistant-turn-markdown-${idx + 1}`} />
               </AssistantReplyBubble>
-              {isLastSavedTurn && !isGenerating && (
-                <AssistantResponseFooterActionsAndCitations
-                  responseText={cleanReply}
-                  labels={dictionary.assistantSpeedStream.responseFooter}
-                  modelLabel={turn.modelLabel}
-                  effortLabel={turn.effortLabel}
-                  ragCitations={turnCitations}
-                  initialFeedback={turn.userFeedback ?? null}
-                  canDeepen={Boolean(supportsTools && onDeepenTurn)}
-                  lowEvidence={Boolean(turn.lowEvidence)}
-                  {...(deepenLabel ? { deepenLabel } : {})}
-                  {...(deepenLowEvidenceLabel ? { deepenLowEvidenceLabel } : {})}
-                  onDeepen={onDeepenTurn ? () => onDeepenTurn(turn) : undefined}
-                  onFeedbackChange={(fb) => onFeedbackTurn?.(turn.turnId, fb)}
-                  onRegenerate={() => onRegenerateTurn?.(turn.userPrompt)}
-                  onSaveDraft={onSaveDraft}
-                  onContinueInProcess={onContinueInProcess}
-                  onInspectCitation={onInspectCitation}
-                />
-              )}
+              <AssistantResponseFooterActionsAndCitations
+                responseText={cleanReply}
+                labels={dictionary.assistantSpeedStream.responseFooter}
+                modelLabel={turn.modelLabel}
+                effortLabel={turn.effortLabel}
+                ragCitations={turnCitations}
+                hideCitations={true}
+                initialFeedback={turn.userFeedback ?? null}
+                canDeepen={Boolean(supportsTools && onDeepenTurn)}
+                lowEvidence={Boolean(turn.lowEvidence)}
+                {...(deepenLabel ? { deepenLabel } : {})}
+                {...(deepenLowEvidenceLabel ? { deepenLowEvidenceLabel } : {})}
+                onDeepen={onDeepenTurn ? () => onDeepenTurn(turn) : undefined}
+                onFeedbackChange={(fb) => onFeedbackTurn?.(turn.turnId, fb)}
+                onRegenerate={() => onRegenerateTurn?.(turn.userPrompt)}
+                onSaveDraft={onSaveDraft}
+                onContinueInProcess={onContinueInProcess}
+                onInspectCitation={onInspectCitation}
+              />
             </div>
           </div>
         );

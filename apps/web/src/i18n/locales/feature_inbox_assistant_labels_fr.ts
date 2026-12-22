@@ -122,4 +122,18 @@ export const FEATURE_INBOX_ASSISTANT_FR: FeatureInboxAssistantDictionary = {
     defaultDraftTitle: "Synthèse",
     defaultResponseDraftTitle: "Synthèse de réponse",
   },
+  processPicker: {
+    title: "Poursuivre dans un Processus",
+    description:
+      "Sélectionnez un processus actif à ouvrir en reprenant le contexte de cette réponse.",
+    closeLabel: "Fermer",
+    loadingLabel: "Chargement des processus actifs...",
+    emptyNoPacksBody:
+      "Aucun processus n'est disponible car aucun pack n'est activé sur cet espace.",
+    emptyNoProcessesBody:
+      "Aucun processus actif n'est encore configuré pour les packs de cet espace.",
+    activatePacksCta: "Activer des packs →",
+    humanGateLabel: "Jalon humain",
+    errorContext: "Sélection de processus",
+  },
 };

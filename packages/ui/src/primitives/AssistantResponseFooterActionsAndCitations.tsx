@@ -1,9 +1,13 @@
 import React, { useEffect, useState } from "react";
 import { OrciaIcon } from "../components/icons";
+import { OrciaTooltip } from "./RadixDesignSystemPrimitives";
 export {
+  AssistantInBubbleCitations,
   AssistantReplyBubble,
   AssistantUserQuestionBubble,
+  extractMentionedAgentSlug,
   sanitizeAssistantDisplayReply,
+  type AssistantInBubbleCitationsProps,
   type AssistantReplyBubbleProps,
   type AssistantUserQuestionBubbleProps,
 } from "./AssistantQuestionBubbleAndSanitizer";
@@ -12,6 +16,9 @@ export interface UiAssistantRagCitationItem {
   readonly title: string;
   readonly uri: string;
   readonly snippet?: string | null;
+  readonly kind?: "source" | "glossary" | "tool";
+  readonly detail?: string | null;
+  readonly tag?: string;
 }
 
 const THINKING_DOT_BASE_STYLE: React.CSSProperties = {
@@ -117,6 +124,7 @@ export interface AssistantResponseFooterActionsAndCitationsProps {
   readonly modelLabel?: string;
   readonly effortLabel?: string;
   readonly ragCitations?: readonly UiAssistantRagCitationItem[];
+  readonly hideCitations?: boolean;
   readonly initialFeedback?: "LIKE" | "DISLIKE" | null;
   readonly canDeepen?: boolean;
   readonly lowEvidence?: boolean;
@@ -136,6 +144,7 @@ export function AssistantResponseFooterActionsAndCitations({
   modelLabel,
   effortLabel,
   ragCitations = [],
+  hideCitations = false,
   initialFeedback = null,
   canDeepen = false,
   lowEvidence = false,
@@ -205,8 +214,8 @@ export function AssistantResponseFooterActionsAndCitations({
   const activeFeedbackStyle: React.CSSProperties = { backgroundColor: "var(--color-action-primary)", color: "var(--color-primary-foreground)" };
 
   return (
-    <div className="space-y-2 pt-2">
-      {ragCitations.length > 0 && (
+    <div className="space-y-2 pt-1.5">
+      {!hideCitations && ragCitations.length > 0 && (
         <div className="space-y-1.5">
           <button
             type="button"
@@ -247,12 +256,12 @@ export function AssistantResponseFooterActionsAndCitations({
       )}
 
       <div data-testid="assistant-response-actions-bar" role="toolbar" aria-label={labels.actionsToolbarAriaLabel} className="flex flex-wrap items-center gap-1">
-        <button type="button" data-testid="assistant-action-like-btn" aria-label={likeLabel} title={likeLabel} aria-pressed={feedback === "LIKE"} onClick={handleToggleLike} style={feedback === "LIKE" ? activeFeedbackStyle : undefined} className={iconBtnClass}><OrciaIcon name="like" /></button>
-        <button type="button" data-testid="assistant-action-dislike-btn" aria-label={dislikeLabel} title={dislikeLabel} aria-pressed={feedback === "DISLIKE"} onClick={handleToggleDislike} style={feedback === "DISLIKE" ? activeFeedbackStyle : undefined} className={iconBtnClass}><OrciaIcon name="dislike" /></button>
-        <button type="button" data-testid="assistant-action-copy-btn" aria-label={copyLabel} title={copyLabel} onClick={handleCopy} className={iconBtnClass}><OrciaIcon name={copied ? "check" : "copy"} /></button>
-        <button type="button" data-testid="assistant-action-regenerate-btn" aria-label={regenerateLabel} title={regenerateLabel} onClick={() => onRegenerate?.()} className={iconBtnClass}><OrciaIcon name="regenerate" /></button>
+        <OrciaTooltip content={likeLabel}><button type="button" data-testid="assistant-action-like-btn" aria-label={likeLabel} title={likeLabel} aria-pressed={feedback === "LIKE"} onClick={handleToggleLike} style={feedback === "LIKE" ? activeFeedbackStyle : undefined} className={iconBtnClass}><OrciaIcon name="like" size={14} /></button></OrciaTooltip>
+        <OrciaTooltip content={dislikeLabel}><button type="button" data-testid="assistant-action-dislike-btn" aria-label={dislikeLabel} title={dislikeLabel} aria-pressed={feedback === "DISLIKE"} onClick={handleToggleDislike} style={feedback === "DISLIKE" ? activeFeedbackStyle : undefined} className={iconBtnClass}><OrciaIcon name="dislike" size={14} /></button></OrciaTooltip>
+        <OrciaTooltip content={copyLabel}><button type="button" data-testid="assistant-action-copy-btn" aria-label={copyLabel} title={copyLabel} onClick={handleCopy} className={iconBtnClass}><OrciaIcon name={copied ? "check" : "copy"} size={14} /></button></OrciaTooltip>
+        <OrciaTooltip content={regenerateLabel}><button type="button" data-testid="assistant-action-regenerate-btn" aria-label={regenerateLabel} title={regenerateLabel} onClick={() => onRegenerate?.()} className={iconBtnClass}><OrciaIcon name="regenerate" size={14} /></button></OrciaTooltip>
         {onSaveDraft ? (
-          <button type="button" data-testid="assistant-action-save-draft-btn" aria-label={saveDraftLabel} title={saveDraftLabel} onClick={handleSaveDraft} className={iconBtnClass}><OrciaIcon name={draftSaved ? "check" : "document"} /></button>
+          <OrciaTooltip content={saveDraftLabel}><button type="button" data-testid="assistant-action-save-draft-btn" aria-label={saveDraftLabel} title={saveDraftLabel} onClick={handleSaveDraft} className={iconBtnClass}><OrciaIcon name={draftSaved ? "check" : "document"} size={14} /></button></OrciaTooltip>
         ) : null}
         <button
           type="button"
@@ -260,12 +269,17 @@ export function AssistantResponseFooterActionsAndCitations({
           aria-label={continueProcessLabel}
           title={continueProcessLabel}
           onClick={() => onContinueInProcess?.(responseText)}
-          className="ml-1 inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-secondary px-2.5 py-1 text-[11px] font-medium text-action-primary hover:bg-surface-elevated"
+          style={{
+            backgroundColor: "var(--color-badge-cobalt-bg)",
+            borderColor: "var(--color-badge-cobalt-border)",
+            color: "var(--color-badge-cobalt-fg)",
+          }}
+          className="ml-1 inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-[11px] font-medium whitespace-nowrap transition-opacity hover:opacity-90"
         >
-          <OrciaIcon name="processes" />
+          <OrciaIcon name="processes" size={12} />
           <span>{continueProcessLabel}</span>
         </button>
-        <button type="button" data-testid="assistant-action-details-btn" aria-label={detailsLabel} title={detailsLabel} aria-expanded={detailsOpen} onClick={() => setDetailsOpen((prev) => !prev)} className={iconBtnClass}><OrciaIcon name="moreHorizontal" /></button>
+        <OrciaTooltip content={detailsLabel}><button type="button" data-testid="assistant-action-details-btn" aria-label={detailsLabel} title={detailsLabel} aria-expanded={detailsOpen} onClick={() => setDetailsOpen((prev) => !prev)} className={iconBtnClass}><OrciaIcon name="moreHorizontal" size={14} /></button></OrciaTooltip>
         {canDeepen && onDeepen ? (
           <button
             type="button"
@@ -282,11 +296,11 @@ export function AssistantResponseFooterActionsAndCitations({
             }
             className={
               lowEvidence
-                ? "ml-1 inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-[11px] font-semibold transition-opacity hover:opacity-95"
-                : "ml-1 inline-flex items-center gap-1 rounded-full border border-border-subtle bg-surface-secondary px-2.5 py-1 text-[11px] font-medium text-text-primary hover:bg-surface-elevated"
+                ? "ml-1 inline-flex items-center gap-1 rounded-lg px-2.5 py-1 text-[11px] font-semibold transition-opacity hover:opacity-95 whitespace-nowrap"
+                : "ml-1 inline-flex items-center gap-1 rounded-lg border border-border-subtle bg-surface-card px-2.5 py-1 text-[11px] font-medium text-text-primary hover:bg-[var(--color-surface-hover)] whitespace-nowrap"
             }
           >
-            <OrciaIcon name="search" />
+            <OrciaIcon name="search" size={12} />
             <span>
               {lowEvidence && deepenLowEvidenceLabel
                 ? deepenLowEvidenceLabel
