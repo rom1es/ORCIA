@@ -24,6 +24,11 @@ def format_audit_markdown(bundle: dict[str, Any]) -> str:
         f"(root `{tel['root_conversations']}`, subagents `{tel['subagent_conversations']}`), "
         f"Turns: `{tel['turns']}`",
     ]
+    if sc.get("workflow_children_discovered"):
+        lines.append(
+            f"- **Workflow Children:** `{sc['workflow_children_discovered']}` "
+            "`self` workers discovered via `run_workflow` window"
+        )
     if sc.get("workspace_project_id"):
         lines.append(
             f"- **Workspace Project:** `{sc['workspace_project_id']}` "

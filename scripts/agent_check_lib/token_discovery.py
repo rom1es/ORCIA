@@ -15,6 +15,7 @@ from scripts.agent_check_lib.token_kpi import (
     normalize_conv_ids,
     resolve_report_conv_ids,
 )
+from scripts.agent_check_lib.workflow_discovery import discover_workflow_children
 
 
 def _conv_id_from_path(jsonl_path: Path) -> str:
@@ -300,3 +301,65 @@ def resolve_target_transcripts(
     return convs, discover_transcript_files(
         tdir, story=story, convs=convs, include_subagents=include_subagents
     )
+
+
+def resolve_target_transcripts_with_workflow(
+    tdir: Path,
+    *,
+    raw_convs: Sequence[str] | None,
+    plan_path: Path | None,
+    env_conv_id: str | None,
+    project_id: str | None = None,
+    summaries_db: Path | None = None,
+    story: str | None = None,
+    include_subagents: bool = True,
+    include_workflow_children: bool = True,
+) -> tuple[list[str], list[Path], list[str]]:
+    """Resolve target transcripts plus orphan `run_workflow` `self` children when present."""
+    if project_id:
+        convs, files = resolve_target_transcripts(
+            tdir,
+            raw_convs=raw_convs,
+            plan_path=plan_path,
+            env_conv_id=env_conv_id,
+            project_id=project_id,
+            summaries_db=summaries_db,
+            story=story,
+            include_subagents=include_subagents,
+        )
+        return convs, files, []
+    explicit_convs = resolve_report_conv_ids(raw_convs, plan_path=plan_path, env_conv_id=None)
+    seed_convs = resolve_report_conv_ids(raw_convs, plan_path=plan_path, env_conv_id=env_conv_id)
+    if not seed_convs:
+        return [], [], []
+    active_id = (env_conv_id or "").strip()
+    exclude_active = (
+        active_id
+        if (active_id and explicit_convs and active_id not in set(explicit_convs))
+        else None
+    )
+    wf_children: list[str] = []
+    if include_workflow_children:
+        seed_files = discover_transcript_files(
+            tdir, story=story, convs=seed_convs, include_subagents=False
+        )
+        db_candidates = (
+            [summaries_db]
+            if summaries_db is not None
+            else [tdir / "conversation_summaries.db", tdir.parent / "conversation_summaries.db"]
+        )
+        db_path = next((c for c in db_candidates if c.is_file()), None)
+        exclude_ids = [*seed_convs, *([exclude_active] if exclude_active else [])]
+        wf_children = discover_workflow_children(
+            seed_files, db_path=db_path, exclude_conv_ids=exclude_ids
+        )
+    merged_convs = normalize_conv_ids([*seed_convs, *wf_children])
+    files = discover_transcript_files(
+        tdir, story=story, convs=merged_convs, include_subagents=include_subagents
+    )
+    if exclude_active and files:
+        active_tree = set(
+            discover_transcript_files(tdir, convs=[exclude_active], include_subagents=True)
+        )
+        files = [p for p in files if p not in active_tree]
+    return merged_convs, files, wf_children

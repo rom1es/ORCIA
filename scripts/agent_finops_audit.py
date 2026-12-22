@@ -37,7 +37,7 @@ from scripts.agent_check_lib.finops_audit_render import (  # noqa: E402
 from scripts.agent_check_lib.token_discovery import (  # noqa: E402
     exclude_active_conversation,
     resolve_project_conv_ids,
-    resolve_target_transcripts,
+    resolve_target_transcripts_with_workflow,
     resolve_transcripts_dir,
 )
 from scripts.agent_check_lib.token_parser import analyze_transcript  # noqa: E402
@@ -258,6 +258,7 @@ def _build_parser() -> argparse.ArgumentParser:
     p.add_argument("--max-project-convs", type=int, default=40)
     p.add_argument("--allow-large-project", action="store_true")
     p.add_argument("--no-subagents", action="store_true")
+    p.add_argument("--no-workflow-children", action="store_true")
     p.add_argument("--cost-config", type=Path, default=None)
     p.add_argument("--format", choices=("markdown", "json"), default="markdown")
     p.add_argument("--output", type=Path, default=None)
@@ -334,7 +335,7 @@ def main(argv: list[str] | None = None) -> int:
             )
         raw_convs = [*proj_convs, *args.conv]
         env_conv_id = None
-    convs, files = resolve_target_transcripts(
+    convs, files, workflow_children = resolve_target_transcripts_with_workflow(
         tdir,
         raw_convs=raw_convs,
         plan_path=args.plan,
@@ -343,6 +344,7 @@ def main(argv: list[str] | None = None) -> int:
         summaries_db=db_path,
         story=args.story,
         include_subagents=not args.no_subagents,
+        include_workflow_children=not args.no_workflow_children and project_id is None,
     )
     if not project_id and not convs:
         return _err("--conv, --plan, --project-id, --project-name, or --current-worktree required.")
@@ -362,6 +364,8 @@ def main(argv: list[str] | None = None) -> int:
             "worktree_root": str(worktree_root) if worktree_root is not None else None,
             "workspace_sample": matched_ws_sample or None,
             "excluded_active_conv_id": excluded_active_conv_id,
+            "workflow_children_discovered": len(workflow_children),
+            "workflow_child_conv_ids": workflow_children,
         },
         db_path=db_path,
         tlr_dir=None if args.no_tlr else args.tlr_dir,
