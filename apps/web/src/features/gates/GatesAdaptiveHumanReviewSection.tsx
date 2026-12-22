@@ -10,33 +10,24 @@ import { GatesAdaptiveReviewHeaderCard } from "./GatesAdaptiveReviewHeaderCard";
 import { GatesChallengeModalSection } from "./GatesChallengeModalSection";
 import { useGatesAdaptiveHumanReview } from "./useGatesAdaptiveHumanReview";
 
-export interface GatesAdaptiveHumanReviewSectionProps {
-  activeWorkspaceId?: string;
-  accessMode?: string;
-  isWorkspaceHydrating?: boolean;
-  isFr: boolean;
-  onFeedback: (message: AlertFeedbackInput) => void;
-  onPendingCountChange?: (count: number) => void;
+export type GatesAdaptiveHumanReviewState = ReturnType<typeof useGatesAdaptiveHumanReview>;
+
+export interface GatesAdaptiveHumanReviewContentProps {
+  readonly state: GatesAdaptiveHumanReviewState;
+  readonly isFr: boolean;
+  readonly onFeedback: (message: AlertFeedbackInput) => void;
 }
 
-export function GatesAdaptiveHumanReviewSection({
-  activeWorkspaceId,
-  accessMode,
-  isWorkspaceHydrating = false,
+export function GatesAdaptiveHumanReviewContent({
+  state,
   isFr,
   onFeedback,
-  onPendingCountChange,
-}: GatesAdaptiveHumanReviewSectionProps) {
+}: GatesAdaptiveHumanReviewContentProps): React.ReactElement {
   const { dictionary } = useI18n();
   const reviewCopy = dictionary.featureCockpitGates.gates.humanReview;
   const {
     evaluation,
     stagedJira,
-    pendingQueue,
-    selectedRunId,
-    setSelectedRunId,
-    selectedEvaluationId,
-    loading,
     isReadOnlyObserver,
     challengeModalOpen,
     challengedSectionKey,
@@ -45,28 +36,14 @@ export function GatesAdaptiveHumanReviewSection({
     handleInspectHypotheses,
     handleDecideChunk,
     handleFinalizeGate,
-  } = useGatesAdaptiveHumanReview({
-    activeWorkspaceId,
-    accessMode,
-    isWorkspaceHydrating,
-    isFr,
-    onFeedback,
-  });
-
-  const onPendingCountChangeRef = useRef(onPendingCountChange);
-  onPendingCountChangeRef.current = onPendingCountChange;
-
-  useEffect(() => {
-    onPendingCountChangeRef.current?.(pendingQueue.length);
-  }, [pendingQueue.length]);
+  } = state;
 
   const briefingJson = (evaluation?.briefing_4blocks_jsonb ?? {}) as Record<
     string,
     Record<string, unknown>
   >;
   const executiveSummary = String(
-    briefingJson.block_1_executive_summary?.summary ??
-      reviewCopy.defaultExecutiveSummary,
+    briefingJson.block_1_executive_summary?.summary ?? reviewCopy.defaultExecutiveSummary,
   );
   const decisionsTaken = Array.isArray(briefingJson.block_3_decisions_taken?.decisions)
     ? (briefingJson.block_3_decisions_taken?.decisions as string[])
@@ -85,26 +62,22 @@ export function GatesAdaptiveHumanReviewSection({
     humanAnchorSha256: c.human_anchor_sha256 ?? null,
   }));
 
+  const isEvaluationReadOnly =
+    isReadOnlyObserver || (evaluation ? evaluation.status !== "PENDING_HUMAN_REVIEW" : false);
+
   return (
     <section
       data-testid="gates-adaptive-human-review-section"
-      style={{ display: "flex", flexDirection: "column", gap: "12px" }}
+      className="flex flex-col gap-3"
     >
       <GatesAdaptiveReviewHeaderCard
         isFr={isFr}
-        loading={loading}
         evaluation={evaluation}
         stagedJira={stagedJira}
-        pendingQueue={pendingQueue}
-        selectedRunId={selectedRunId}
-        selectedEvaluationId={selectedEvaluationId}
-        onSelectRun={(runId) => setSelectedRunId(runId)}
+        readOnly={isEvaluationReadOnly}
       />
 
-      {evaluation ? (() => {
-        const isEvaluationReadOnly =
-          isReadOnlyObserver || evaluation.status !== "PENDING_HUMAN_REVIEW";
-        return (
+      {evaluation ? (
         <>
           <CognitiveReviewBriefingGrid
             executiveSummary={executiveSummary}
@@ -150,8 +123,48 @@ export function GatesAdaptiveHumanReviewSection({
             onFeedback={onFeedback}
           />
         </>
-        );
-      })() : null}
+      ) : null}
     </section>
+  );
+}
+
+export interface GatesAdaptiveHumanReviewSectionProps {
+  activeWorkspaceId?: string;
+  accessMode?: string;
+  isWorkspaceHydrating?: boolean;
+  isFr: boolean;
+  onFeedback: (message: AlertFeedbackInput) => void;
+  onPendingCountChange?: (count: number) => void;
+}
+
+export function GatesAdaptiveHumanReviewSection({
+  activeWorkspaceId,
+  accessMode,
+  isWorkspaceHydrating = false,
+  isFr,
+  onFeedback,
+  onPendingCountChange,
+}: GatesAdaptiveHumanReviewSectionProps) {
+  const state = useGatesAdaptiveHumanReview({
+    activeWorkspaceId,
+    accessMode,
+    isWorkspaceHydrating,
+    isFr,
+    onFeedback,
+  });
+
+  const onPendingCountChangeRef = useRef(onPendingCountChange);
+  onPendingCountChangeRef.current = onPendingCountChange;
+
+  useEffect(() => {
+    onPendingCountChangeRef.current?.(state.pendingQueue.length);
+  }, [state.pendingQueue.length]);
+
+  return (
+    <GatesAdaptiveHumanReviewContent
+      state={state}
+      isFr={isFr}
+      onFeedback={onFeedback}
+    />
   );
 }

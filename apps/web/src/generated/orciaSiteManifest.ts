@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 377,
+    "techLeadReportsCount": 378,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -587,6 +587,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S2.7",
+      "reportFile": "2026-12-22-story-s2-7-align-space-reviews-with-status-tabs-search-and-master-table-fro-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Refactor SpaceReviewsRouteView and GatesFeaturePanel onto OrciaIntegratedPageHeader with En attente/Traitées/Toutes tabs, search toolbar, and 5-column master table opening the adaptive re…"
+    },
     {
       "date": "2026-12-22",
       "phaseOrStory": "S2.6",

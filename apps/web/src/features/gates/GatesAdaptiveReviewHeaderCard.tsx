@@ -1,3 +1,4 @@
+import { StatusBadge } from "@orcia/ui";
 import React from "react";
 import { resolveDictionaryForFlag } from "../../i18n";
 import type {
@@ -7,58 +8,29 @@ import type {
 
 export interface GatesAdaptiveReviewHeaderCardProps {
   readonly isFr: boolean;
-  readonly loading: boolean;
   readonly evaluation: HumanGateEvaluationItem | null;
   readonly stagedJira: StagedJiraActionItem | null;
-  readonly pendingQueue?: readonly HumanGateEvaluationItem[];
-  readonly selectedRunId?: string | null;
-  readonly selectedEvaluationId?: string | null;
-  readonly onSelectRun?: (runId: string) => void;
+  readonly readOnly?: boolean;
 }
 
 export function GatesAdaptiveReviewHeaderCard({
   isFr,
-  loading,
   evaluation,
   stagedJira,
-  pendingQueue = [],
-  selectedRunId = null,
-  selectedEvaluationId = null,
-  onSelectRun,
+  readOnly = false,
 }: GatesAdaptiveReviewHeaderCardProps): React.ReactElement {
   const hdrCopy = resolveDictionaryForFlag(isFr).featureCockpitGates.gates.headerCard;
-  const seenRunIds = new Set<string>();
-  let hasDuplicateRunId = false;
-  for (const item of pendingQueue) {
-    if (seenRunIds.has(item.run_id)) {
-      hasDuplicateRunId = true;
-      break;
-    }
-    seenRunIds.add(item.run_id);
-  }
-  const activeInQueue = evaluation
-    ? pendingQueue.some((item) => item.id === evaluation.id)
-    : false;
-  const selectValue = activeInQueue
-    ? hasDuplicateRunId
-      ? (selectedEvaluationId ?? evaluation?.id ?? pendingQueue[0]?.id ?? "")
-      : (selectedRunId ?? evaluation?.run_id ?? pendingQueue[0]?.run_id ?? "")
-    : "";
+
   return (
     <div
-      className="orcia-bento-card"
-      style={{
-        display: "flex",
-        justifyContent: "space-between",
-        alignItems: "center",
-        flexWrap: "wrap",
-        gap: "12px",
-      }}
+      data-testid="gates-adaptive-review-header-card"
+      data-readonly={readOnly ? "true" : "false"}
+      className="orcia-bento-card flex flex-wrap items-center justify-between gap-3"
     >
       <div>
         <strong>{hdrCopy.title}</strong>
-        {evaluation || stagedJira ? (
-          <div style={{ display: "flex", gap: "8px", marginTop: "6px", flexWrap: "wrap" }}>
+        {evaluation || stagedJira || readOnly ? (
+          <div className="mt-1.5 flex flex-wrap items-center gap-2">
             {evaluation ? (
               <span
                 data-testid="gates-human-evaluation-status-badge"
@@ -70,7 +42,9 @@ export function GatesAdaptiveReviewHeaderCard({
                   ? hdrCopy.statusPendingReview
                   : evaluation.status === "PASS"
                     ? hdrCopy.statusPassed
-                    : evaluation.status}
+                    : evaluation.status === "FAIL"
+                      ? hdrCopy.statusFailed
+                      : evaluation.status}
               </span>
             ) : null}
             {stagedJira ? (
@@ -87,41 +61,19 @@ export function GatesAdaptiveReviewHeaderCard({
                     : stagedJira.status}
               </span>
             ) : null}
+            {readOnly ? (
+              <StatusBadge
+                testId="gates-review-readonly-badge"
+                label={hdrCopy.readOnlyBadge}
+                tone="neutral"
+              />
+            ) : null}
           </div>
         ) : null}
       </div>
-      {pendingQueue.length > 0 ? (
-        <div style={{ display: "flex", alignItems: "center", gap: "8px", flexWrap: "wrap" }}>
-          <label
-            htmlFor="gates-pending-review-queue-select"
-            style={{
-              fontSize: "12px",
-              fontWeight: 600,
-              color: "var(--color-text-secondary)",
-            }}
-          >
-            {hdrCopy.pendingQueueLabel} ({pendingQueue.length})
-          </label>
-          <select
-            id="gates-pending-review-queue-select"
-            data-testid="gates-pending-review-queue"
-            aria-label={hdrCopy.pendingQueueLabel}
-            className="orcia-ds-select"
-            disabled={loading}
-            value={selectValue}
-            onChange={(e) => onSelectRun?.(e.target.value)}
-          >
-            {!activeInQueue ? (
-              <option value="" disabled>
-                {`${hdrCopy.pendingQueueLabel} (${pendingQueue.length})`}
-              </option>
-            ) : null}
-            {pendingQueue.map((item) => (
-              <option key={item.id} value={hasDuplicateRunId ? item.id : item.run_id}>
-                {`${item.step_key} · ${item.run_id.slice(0, 8)}…${item.run_id.slice(-4)}`}
-              </option>
-            ))}
-          </select>
+      {evaluation ? (
+        <div className="font-mono text-xs text-[var(--color-muted-foreground)]">
+          {`${evaluation.step_key} · ${evaluation.run_id.slice(0, 8)}…${evaluation.run_id.slice(-4)}`}
         </div>
       ) : null}
     </div>
