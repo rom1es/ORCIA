@@ -1054,3 +1054,57 @@ def test_workflow_child_dedup_and_opt_out(tmp_path: Path, monkeypatch: pytest.Mo
     assert off["scope"]["workflow_children_discovered"] == 0
     assert off["scope"]["workflow_child_conv_ids"] == []
     assert off["telemetry"]["matched_conv_ids"] == [fx["root_id"]]
+
+
+def test_extract_git_churn_git_commit_range_uses_numstat(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    calls: list[list[str]] = []
+
+    def fake_check_output(cmd: list[str], **_kw: object) -> str:
+        calls.append(cmd)
+        if cmd[:3] == ["git", "diff", "--numstat"]:
+            return "120\t10\tapps/web/a.tsx\n30\t5\tapps/web/b.tsx\n-\t-\tapps/web/logo.png\n"
+        return " 2 files changed, 15 insertions(+), 3 deletions(-)\n"
+
+    monkeypatch.setattr(subprocess, "check_output", fake_check_output)
+
+    range_via_commit = agent_finops_audit._extract_git_churn("d479d7a3..9b43550f", None)
+    assert calls[-1] == ["git", "diff", "--numstat", "d479d7a3..9b43550f"]
+    assert range_via_commit == {"files": 3, "insertions": 150, "deletions": 15, "total_churn": 165}
+
+    range_via_flag = agent_finops_audit._extract_git_churn(None, "A..B")
+    assert calls[-1] == ["git", "diff", "--numstat", "A..B"]
+    assert range_via_flag == {"files": 3, "insertions": 150, "deletions": 15, "total_churn": 165}
+
+    single_commit = agent_finops_audit._extract_git_churn("abc1234", None)
+    assert calls[-1] == ["git", "show", "--shortstat", "--format=", "abc1234"]
+    assert single_commit == {"files": 2, "insertions": 15, "deletions": 3, "total_churn": 18}
+
+    tdir = tmp_path / "brain"
+    _write_jsonl(
+        tdir / "conv-rng" / ".system_generated" / "logs" / "transcript_full.jsonl",
+        _sample_records(),
+    )
+    db = _make_summaries_db(
+        tmp_path / "conversation_summaries.db",
+        [("conv-rng", "Range Churn", "ws-1", "file:///repo/ORCIA", 10, "2026-12-22")],
+    )
+    rc = agent_finops_audit.main(
+        [
+            "--conv",
+            "conv-rng",
+            "--transcripts-dir",
+            str(tdir),
+            "--summaries-db",
+            str(db),
+            "--git-commit",
+            "d479d7a3..9b43550f",
+            "--no-tlr",
+            "--format",
+            "markdown",
+        ]
+    )
+    assert rc == 0
+    md = capsys.readouterr().out
+    assert "`3` files (`+150/-15`, `165` LOC)" in md

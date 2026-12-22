@@ -495,7 +495,13 @@ def _resolve_skill(skill: str, *, check: bool = False) -> dict[str, object]:
     return {str(k): v for k, v in parsed.items()}
 
 
-_CHECKED_SKILLS = ("bmad-build", "bmad-build-auto", "bmad-code-review", "bmad-review")
+_CHECKED_SKILLS = (
+    "bmad-build",
+    "bmad-build-auto",
+    "bmad-code-review",
+    "bmad-review",
+    "bmad-agent-dev",
+)
 
 
 @pytest.mark.parametrize("skill", _CHECKED_SKILLS)
@@ -627,3 +633,43 @@ def test_bmad_review_lenses_enforce_blind_json_and_diff_scoped_guardrails(skill:
         )
     if lenses["intent-alignment"]:
         assert all(tok in lenses["intent-alignment"] for tok in guardrails)
+
+
+def test_epic_run_workflow_template_and_bmad_agent_dev_hardening() -> None:
+    template_md = (
+        REPO_ROOT / "docs" / "agent-playbooks" / "epic-run-workflow-template.md"
+    ).read_text(encoding="utf-8")
+    agent_dev_toml = (REPO_ROOT / "_bmad" / "custom" / "bmad-agent-dev.toml").read_text(
+        encoding="utf-8"
+    )
+    build_auto_toml = (REPO_ROOT / "_bmad" / "custom" / "bmad-build-auto.toml").read_text(
+        encoding="utf-8"
+    )
+    ssot_md = (REPO_ROOT / "docs" / "agent-playbooks" / "GOVERNANCE-SSOT.md").read_text(
+        encoding="utf-8"
+    )
+    required_tokens = (
+        "100k–120k",
+        "40–45",
+        "{plan_file}",
+        ".agent_check/gate_verdict.json",
+        "close-story",
+        "9a",
+        "9d",
+        "R-CORE-12",
+        "&&",
+        "scripts/agent_search.py",
+        "gate --profile post-worker",
+        "15–20",
+        ".agent_check/tmp/diff-*.diff",
+        "quick",
+        "Q-08b",
+    )
+    for name, text in (
+        ("epic-run-workflow-template.md", template_md),
+        ("bmad-agent-dev.toml", agent_dev_toml),
+        ("bmad-build-auto.toml", build_auto_toml),
+        ("GOVERNANCE-SSOT.md", ssot_md),
+    ):
+        for tok in required_tokens:
+            assert tok in text, f"Missing '{tok}' in {name}"
