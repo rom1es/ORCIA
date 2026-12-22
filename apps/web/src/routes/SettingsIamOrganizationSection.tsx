@@ -21,6 +21,8 @@ import { useSecopsGrantsHandlers } from "./useSecopsGrantsHandlers";
 export interface SettingsIamOrganizationSectionProps {
   readonly isFr: boolean;
   readonly canMutate?: boolean;
+  readonly searchQuery?: string;
+  readonly onVisibleAccountsCountChange?: (count: number) => void;
   readonly iamLabels: IamTabDictionarySection;
   readonly orgUnits: readonly ConfiguredOrgUnit[];
   readonly workspaces: readonly ControlCenterWorkspaceGovItem[];
@@ -49,6 +51,8 @@ export interface SettingsIamOrganizationSectionProps {
 export function SettingsIamOrganizationSection({
   isFr,
   canMutate = true,
+  searchQuery = "",
+  onVisibleAccountsCountChange,
   iamLabels,
   orgUnits,
   workspaces,
@@ -137,7 +141,10 @@ export function SettingsIamOrganizationSection({
       style={{ display: "flex", flexDirection: "column", gap: "16px" }}
     >
       <IamAccountsDirectoryCard
+        isFr={isFr}
         canMutate={canMutate && !readOnlyObserver}
+        searchQuery={searchQuery}
+        onVisibleCountChange={onVisibleAccountsCountChange}
         accounts={accounts}
         orgUnits={orgUnits}
         labels={iamLabels}

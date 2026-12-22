@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 389,
+    "techLeadReportsCount": 390,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -598,6 +598,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-22-story-wire-ts-typecheck-and-ui-audits-in-post-worker-gate-wire-ts-typecheck-and-fast-ui-audits-in-post-worker-gate-tech-lead-report.md",
       "domain": "tooling",
       "summary": "Fix 1 (P0): Reuse resolve_ts_packages in scripts/agent_check_lib/gate_runner.py to run pnpm --filter <pkg> typecheck (plus transitive @orcia/web consumer expansion) and shell-free *-audit.te…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S4.5",
+      "reportFile": "2026-12-22-story-s4-5-align-platform-administration-5-tab-order-per-tab-search-toolbar-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Align Platform Administration 5-Tab Order Per-Tab Search Toolbars and Dense Tables"
     },
     {
       "date": "2026-12-22",
