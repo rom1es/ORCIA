@@ -15,11 +15,16 @@ import {
 } from "@orcia/ui";
 import React, { useEffect, useMemo, useState } from "react";
 import { usePlatformSetup } from "../components/platformSetupStore";
+import { isPersonalSpace } from "../components/sessionLastVisitedSpace";
 import { useShellNavigation } from "../components/ShellContainer";
 import { useWorkspacePacksController } from "../features/settings/packs/useWorkspacePacksController";
 import { PluginRuntimeTierBadges } from "../features/spaces/PluginRuntimeTierBadges";
 import { WorkspaceGlossaryAndOntologyTab } from "../features/workspaces/WorkspaceGlossaryAndOntologyTab";
 import { WorkspaceMembersAndSettingsTab } from "../features/workspaces/WorkspaceMembersAndSettingsTab";
+import {
+  countWorkspaceRosterMembers,
+  type SpaceSettingsTab,
+} from "../features/workspaces/WorkspaceMembersRosterTable";
 import { WorkspaceSourcesRagTab } from "../features/workspaces/WorkspaceSourcesRagTab";
 import { useWorkspaceDnaAndWaivers } from "../features/workspaces/useWorkspaceDnaAndWaivers";
 import {
@@ -329,29 +334,49 @@ export function SpaceSettingsRouteView({ workspaceId }: { readonly workspaceId: 
   const { orgUnits, updateWorkspaceVisibility } = usePlatformSetup();
   const activeWorkspace = useResolvedSpace(workspaceId);
   const [feedback, setFeedback] = useState<WorkspaceAlertFeedback | null>(null);
+  const [activeTab, setActiveTab] = useState<SpaceSettingsTab>("general");
+  const [memberSearch, setMemberSearch] = useState("");
+  const resolvedId = activeWorkspace?.workspaceId ?? workspaceId;
+
+  useEffect(() => {
+    setActiveTab("general");
+    setMemberSearch("");
+    setFeedback(null);
+  }, [resolvedId]);
+
+  const isPersonal = activeWorkspace ? isPersonalSpace(activeWorkspace) : false;
+  const rosterCount = useMemo(
+    () => (isPersonal ? 0 : countWorkspaceRosterMembers(activeWorkspace, orgUnits)),
+    [isPersonal, activeWorkspace, orgUnits],
+  );
+  const tabItems = [
+    { key: "general" as const, label: copy.settingsTabGeneral, icon: "configuration" as const },
+    { key: "members" as const, label: copy.settingsTabMembers, icon: "team" as const, count: isPersonal ? undefined : rosterCount },
+  ];
 
   return (
-    <div data-testid="space-settings-route-view" className="flex flex-col gap-5">
-      <OrciaPageHeader
+    <div data-testid="space-settings-route-view" className="flex h-full min-h-0 flex-1 flex-col bg-[var(--color-surface-bg)]">
+      <OrciaIntegratedPageHeader
         testId="space-settings-header"
         icon="configuration"
         title={copy.settingsTitle}
         subtitle={copy.settingsSubtitle}
-        contextBadge={
-          <StatusBadge testId="space-settings-badge" label={copy.settingsTitle} tone="cobalt" />
-        }
-        alertSlot={<SpaceRouteAlertSlot feedback={feedback} />}
+        contextBadge={<StatusBadge testId="space-settings-badge" label={isPersonal ? copy.settingsBadgePersonal : copy.settingsBadgeTeam} tone={isPersonal ? "neutral" : "cobalt"} />}
+        tabs={<OrciaTabStrip<SpaceSettingsTab> ariaLabel={copy.settingsTabsAriaLabel} variant="underline" activeTabId={activeTab} onSelectTab={setActiveTab} testId="space-settings-tabs" testIdPrefix="space-settings-tab" tabs={tabItems} />}
+        alertSlot={feedback ? <SpaceRouteAlertSlot feedback={feedback} /> : undefined}
       />
       {activeWorkspace ? (
         <WorkspaceMembersAndSettingsTab
           isFr={isFr}
+          layoutMode="integrated"
+          activeTab={activeTab}
+          memberSearch={memberSearch}
+          onMemberSearchChange={setMemberSearch}
           activeWorkspace={activeWorkspace}
           orgUnits={orgUnits}
           hidePacksSection={true}
           onUpdateWorkspaceVisibility={updateWorkspaceVisibility}
-          onFeedback={(next: WorkspaceFeedbackInput) =>
-            setFeedback(normalizeWorkspaceFeedback(next))
-          }
+          onFeedback={(next: WorkspaceFeedbackInput) => setFeedback(normalizeWorkspaceFeedback(next))}
         />
       ) : null}
     </div>

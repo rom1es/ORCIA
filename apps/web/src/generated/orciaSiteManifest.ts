@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 375,
+    "techLeadReportsCount": 376,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -586,6 +586,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S2.5",
+      "reportFile": "2026-12-22-story-s2-5-align-space-settings-with-general-members-tabs-member-search-and-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Align SpaceSettingsRouteView and WorkspaceMembersAndSettingsTab with OrciaIntegratedPageHeader, semantic space-type badge, Général/Membres tabs, member search toolbar, and 3-column initials…"
+    },
     {
       "date": "2026-12-22",
       "phaseOrStory": "S2.4",

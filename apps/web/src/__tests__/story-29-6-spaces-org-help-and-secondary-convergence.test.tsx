@@ -194,7 +194,7 @@ describe("Story 29.6 — Spaces, Organization, Help & Secondary Routes Convergen
     setLastVisitedWorkspaceId(WS_PERSONAL_ID);
     await mountAt(`/spaces/${WS_PERSONAL_ID}/settings`, "fr");
     const header = await screen.findByTestId("space-settings-header");
-    expect(header.className).toContain("orcia-ds-page-header");
+    expect(header.className).toContain("orcia-ds-integrated-page-header");
     expect(screen.getByTestId("space-settings-header-title").tagName.toLowerCase()).toBe("h1");
     expect(screen.getByTestId("space-settings-header-title").textContent).toBe("Paramètres");
     expect(screen.queryByTestId("workspaces-active-switcher-select")).toBeNull();

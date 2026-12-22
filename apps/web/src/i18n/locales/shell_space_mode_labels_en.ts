@@ -93,6 +93,11 @@ export const SPACE_SECONDARY_VIEWS_EN_LABELS: SpaceSecondaryViewsLabels = {
   glossarySubtitle: "Inherited definitions and business vocabulary specific to this space.",
   settingsTitle: "Settings",
   settingsSubtitle: "Identity, visibility, instructions, and governance for this space.",
+  settingsBadgeTeam: "Team space",
+  settingsBadgePersonal: "Personal space",
+  settingsTabsAriaLabel: "Settings sections",
+  settingsTabGeneral: "General",
+  settingsTabMembers: "Members",
 };
 
 export const PACK_SLOT_UNBOUND_ALERT_EN_LABELS: PackSlotUnboundAlertLabels = {
