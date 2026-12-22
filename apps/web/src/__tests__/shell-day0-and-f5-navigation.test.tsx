@@ -26,10 +26,12 @@ describe("@orcia/web Day-0 empty-start, RGAA first-boot modal, and F5 navigation
 
     expect((screen.getByTestId("platform-nav-item-cockpit") as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByTestId("platform-nav-item-organization") as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByTestId("platform-nav-item-glossary") as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByTestId("platform-nav-item-finops") as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByTestId("platform-nav-item-help") as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByTestId("platform-nav-item-admin") as HTMLButtonElement).disabled).toBe(true);
     expect((screen.getByTestId("sidebar-new-space-btn") as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByTestId("platform-nav-item-glossary").textContent).toContain("Mon Glossaire");
     expect(screen.queryByTestId("eight-menu-item-cockpit")).toBeNull();
     expect(screen.queryByTestId("sidebar-workspace-selector")).toBeNull();
 
@@ -154,6 +156,7 @@ describe("@orcia/web Day-0 empty-start, RGAA first-boot modal, and F5 navigation
     expect((screen.getByTestId("space-nav-item-reviews") as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByTestId("space-nav-item-deliverables") as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByTestId("space-nav-item-sources") as HTMLButtonElement).disabled).toBe(false);
+    expect((screen.getByTestId("space-nav-item-process-studio") as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByTestId("space-nav-item-glossary") as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByTestId("space-nav-item-packs") as HTMLButtonElement).disabled).toBe(false);
     expect((screen.getByTestId("space-nav-item-settings") as HTMLButtonElement).disabled).toBe(false);
@@ -211,6 +214,7 @@ describe("@orcia/web Day-0 empty-start, RGAA first-boot modal, and F5 navigation
     expect(screen.getByTestId("accostage-progress-pill").textContent).toBe("0 of 6 completed");
     expect(screen.getByTestId("platform-nav-item-cockpit").textContent).toContain("Cockpit");
     expect(screen.getByTestId("platform-nav-item-organization").textContent).toContain("My Organization");
+    expect(screen.getByTestId("platform-nav-item-glossary").textContent).toContain("My Glossary");
     expect(screen.getByTestId("platform-nav-item-finops").textContent).toContain("FinOps");
     expect(screen.getByTestId("platform-nav-item-help").textContent).toContain("Help");
     expect(screen.getByTestId("sidebar-platform-mode").textContent).toContain("My Spaces");
@@ -234,5 +238,19 @@ describe("@orcia/web Day-0 empty-start, RGAA first-boot modal, and F5 navigation
     expect((screen.getByTestId("first-boot-admin-submit-btn") as HTMLButtonElement).disabled).toBe(true);
     fireEvent.change(screen.getByTestId("first-boot-admin-email-input"), { target: { value: "claire@orcia.fr" } });
     expect((screen.getByTestId("first-boot-admin-submit-btn") as HTMLButtonElement).disabled).toBe(false);
+  });
+
+  it("exposes aligned S1.3 FR and EN contextual sidebar labels without demo role switchers", () => {
+    expect(frDictionary.fourZoneShell.contextual?.platformSections.glossary).toBe("Mon Glossaire");
+    expect(frDictionary.fourZoneShell.contextual?.spaceWorkGroupLabel).toBe("MON TRAVAIL");
+    expect(frDictionary.fourZoneShell.contextual?.spaceSections.assistant).toBe("Mon Assistant");
+    expect(frDictionary.fourZoneShell.contextual?.spaceSections.processes).toBe("Mes Processus");
+    expect(frDictionary.fourZoneShell.contextual?.spaceSections["process-studio"]).toBe("Processus");
+
+    expect(enDictionary.fourZoneShell.contextual?.platformSections.glossary).toBe("My Glossary");
+    expect(enDictionary.fourZoneShell.contextual?.spaceWorkGroupLabel).toBe("MY WORK");
+    expect(enDictionary.fourZoneShell.contextual?.spaceSections.assistant).toBe("My Assistant");
+    expect(enDictionary.fourZoneShell.contextual?.spaceSections.processes).toBe("My Processes");
+    expect(enDictionary.fourZoneShell.contextual?.spaceSections["process-studio"]).toBe("Processes");
   });
 });

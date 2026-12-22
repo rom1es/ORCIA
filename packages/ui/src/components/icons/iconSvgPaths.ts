@@ -123,4 +123,7 @@ export const ORCIA_ICON_SVG_PATHS: Readonly<Record<OrciaIconName, readonly strin
   "settings.connectors": ["M10 13a5 5 0 0 0 7.5.5l3-3a5 5 0 0 0-7.1-7.1l-1.7 1.7", "M14 11a5 5 0 0 0-7.5-.5l-3 3a5 5 0 0 0 7.1 7.1l1.7-1.7"],
   "settings.packs": ["M12 2l8 4.5v11L12 22l-8-4.5v-11z", "M12 22V11", "M20 6.5 12 11 4 6.5"],
   trash: ["M3 6h18", "M8 6V4a1 1 0 0 1 1-1h6a1 1 0 0 1 1 1v2", "M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6", "M10 11v6", "M14 11v6"],
+  slidersHorizontal: ["M21 4h-7", "M10 4H3", "M21 12h-9", "M8 12H3", "M21 20h-5", "M12 20H3", "M14 2v4", "M8 10v4", "M16 18v4"],
+  cornerDownLeft: ["M9 10l-5 5 5 5", "M20 4v7a4 4 0 0 1-4 4H4"],
+  menu: ["M4 6h16", "M4 12h16", "M4 18h16"],
 };

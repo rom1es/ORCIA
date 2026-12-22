@@ -14,6 +14,10 @@ export interface ContextualSidebarSpaceModeProps {
   readonly activeSpaceSection: SpaceSectionKey | null;
   readonly spaces: readonly ShellSpaceSummaryItem[];
   readonly labels: ContextualShellLabels;
+  readonly collapseLabel?: string;
+  readonly expandLabel?: string;
+  readonly isDrawerVariant?: boolean;
+  readonly onToggleRailCollapsed?: () => void;
   readonly onBackToPlatform: () => void;
   readonly onEnterSpace: (workspaceId: string, section?: SpaceSectionKey) => void;
   readonly onSelectSpaceSection: (section: SpaceSectionKey) => void;
@@ -29,6 +33,7 @@ const SPACE_WORK_SECTIONS: readonly SpaceSectionKey[] = [
 ];
 
 const SPACE_CONFIG_SECTIONS: readonly SpaceSectionKey[] = [
+  "process-studio",
   "agents",
   "glossary",
   "packs",
@@ -41,6 +46,10 @@ export function ContextualSidebarSpaceMode({
   activeSpaceSection,
   spaces,
   labels,
+  collapseLabel,
+  expandLabel,
+  isDrawerVariant = false,
+  onToggleRailCollapsed,
   onBackToPlatform,
   onEnterSpace,
   onSelectSpaceSection,
@@ -49,11 +58,17 @@ export function ContextualSidebarSpaceMode({
   const [switcherOpen, setSwitcherOpen] = useState(false);
   const [switcherQuery, setSwitcherQuery] = useState("");
   const switcherRef = useRef<HTMLDivElement | null>(null);
+  const popoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
     if (!switcherOpen) return undefined;
     const handleOutside = (event: MouseEvent): void => {
-      if (switcherRef.current && !switcherRef.current.contains(event.target as Node)) {
+      const target = event.target as Node;
+      if (
+        switcherRef.current &&
+        !switcherRef.current.contains(target) &&
+        (!popoverRef.current || !popoverRef.current.contains(target))
+      ) {
         setSwitcherOpen(false);
       }
     };
@@ -87,6 +102,36 @@ export function ContextualSidebarSpaceMode({
 
   const renderSpaceSectionBadge = (section: SpaceSectionKey): React.ReactNode => {
     if (!activeSpace || railCollapsed) return null;
+    if (
+      section === "processes" &&
+      (activeSpace.hasUnreadProcessStateChange || (activeSpace.pendingProcessesCount ?? 0) > 0)
+    ) {
+      return (
+        <span className="flex shrink-0 items-center gap-1.5">
+          {activeSpace.hasUnreadProcessStateChange && (
+            <span
+              data-testid="space-nav-dot-processes-unread"
+              className="h-2 w-2 shrink-0 rounded-full"
+              style={{ backgroundColor: "var(--color-primary-cobalt)" }}
+            />
+          )}
+          {(activeSpace.pendingProcessesCount ?? 0) > 0 && (
+            <span
+              data-testid="space-nav-badge-processes"
+              className="tabular-nums inline-flex items-center justify-center rounded-full border px-1.5 py-0.5 text-[10px] font-semibold"
+              style={{
+                backgroundColor: "var(--color-arbitration-bg)",
+                borderColor: "var(--color-arbitration-amber)",
+                color: "var(--color-arbitration-amber)",
+                lineHeight: 1,
+              }}
+            >
+              {activeSpace.pendingProcessesCount}
+            </span>
+          )}
+        </span>
+      );
+    }
     if (section === "reviews" && (activeSpace.pendingReviewsCount ?? 0) > 0) {
       return (
         <span
@@ -149,6 +194,22 @@ export function ContextualSidebarSpaceMode({
       {items.map((section) => {
         const label = labels.spaceSections[section];
         const isActive = activeSpaceSection === section;
+        const hasUnreadProcess =
+          section === "processes" && Boolean(activeSpace?.hasUnreadProcessStateChange);
+        const pendingProcessCount =
+          section === "processes" ? (activeSpace?.pendingProcessesCount ?? 0) : 0;
+        const pendingReviewCount =
+          section === "reviews" ? (activeSpace?.pendingReviewsCount ?? 0) : 0;
+        const collapsedTitle = railCollapsed
+          ? [
+              label,
+              pendingProcessCount > 0 ? `(${pendingProcessCount})` : null,
+              pendingReviewCount > 0 ? `(${pendingReviewCount})` : null,
+              hasUnreadProcess ? "•" : null,
+            ]
+              .filter(Boolean)
+              .join(" ")
+          : undefined;
         return (
           <button
             key={section}
@@ -156,65 +217,130 @@ export function ContextualSidebarSpaceMode({
             data-testid={`space-nav-item-${section}`}
             data-active={isActive ? "true" : "false"}
             aria-current={isActive ? "page" : undefined}
-            aria-label={railCollapsed ? label : undefined}
-            title={railCollapsed ? label : undefined}
+            aria-label={railCollapsed ? collapsedTitle : undefined}
+            title={collapsedTitle}
             onClick={() => onSelectSpaceSection(section)}
-            className={`orcia-sidebar-nav-btn ${
+            className={`orcia-sidebar-nav-btn relative ${
               railCollapsed ? "justify-center px-0 py-1.5" : "gap-2.5 px-2.5 py-1.5"
             }`}
           >
             <OrciaIcon name={ORCIA_SPACE_MENU_ICON_NAMES[section]} size={15} />
             {!railCollapsed && <span className="flex-1 truncate">{label}</span>}
             {renderSpaceSectionBadge(section)}
+            {railCollapsed && hasUnreadProcess && (
+              <span
+                data-testid="space-nav-dot-processes-unread"
+                className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: "var(--color-primary-cobalt)" }}
+              />
+            )}
+            {railCollapsed && pendingProcessCount > 0 && (
+              <span
+                data-testid="space-nav-dot-processes-pending"
+                className={`absolute right-1 h-1.5 w-1.5 rounded-full ${
+                  hasUnreadProcess ? "bottom-1" : "top-1"
+                }`}
+                style={{ backgroundColor: "var(--color-arbitration-amber)" }}
+              />
+            )}
+            {railCollapsed && pendingReviewCount > 0 && (
+              <span
+                data-testid="space-nav-dot-reviews-pending"
+                className="absolute right-1 top-1 h-1.5 w-1.5 rounded-full"
+                style={{ backgroundColor: "var(--color-arbitration-amber)" }}
+              />
+            )}
           </button>
         );
       })}
     </div>
   );
 
+  const showInlineCollapse = !isDrawerVariant && Boolean(onToggleRailCollapsed);
+  const collapseAria = collapseLabel ? `${collapseLabel} ([)` : undefined;
+  const expandAria = expandLabel ? `${expandLabel} ([)` : undefined;
+
   return (
     <div data-testid="sidebar-space-mode" className="flex flex-col gap-2">
-      <button
-        type="button"
-        data-testid="sidebar-back-to-platform-btn"
-        aria-label={railCollapsed ? labels.backToPlatformLabel : undefined}
-        title={railCollapsed ? labels.backToPlatformLabel : undefined}
-        onClick={onBackToPlatform}
-        className={`orcia-sidebar-nav-btn ${
-          railCollapsed ? "justify-center px-0 py-1.5" : "gap-2 px-2.5 py-1.5"
-        }`}
-        style={{ color: "var(--color-text-secondary)" }}
-      >
-        <OrciaIcon name="arrowLeft" size={14} />
-        {!railCollapsed && <span className="truncate">{labels.backToPlatformLabel}</span>}
-      </button>
+      <div className="flex flex-col gap-1">
+        <div
+          className={`flex items-center ${
+            railCollapsed ? "justify-center" : "justify-between gap-1"
+          }`}
+        >
+          <button
+            type="button"
+            data-testid="sidebar-back-to-platform-btn"
+            aria-label={railCollapsed ? labels.backToPlatformLabel : undefined}
+            title={railCollapsed ? labels.backToPlatformLabel : undefined}
+            onClick={onBackToPlatform}
+            className={`orcia-sidebar-nav-btn ${
+              railCollapsed ? "justify-center px-2 py-1.5" : "min-w-0 flex-1 gap-2 px-2 py-1.5"
+            }`}
+            style={{ color: "var(--color-text-secondary)" }}
+          >
+            <OrciaIcon name="arrowLeft" size={14} />
+            {!railCollapsed && <span className="truncate">{labels.backToPlatformLabel}</span>}
+          </button>
 
-      {!railCollapsed && (
-        <SpaceSwitcherPopover
-          switcherRef={switcherRef}
-          switcherOpen={switcherOpen}
-          onToggleOpen={() => setSwitcherOpen((prev) => !prev)}
-          switcherQuery={switcherQuery}
-          onQueryChange={setSwitcherQuery}
-          activeSpace={activeSpace}
-          activeSpaceSection={activeSpaceSection}
-          filteredSpaces={filteredSpaces}
-          labels={labels}
-          onSelectSpace={(wsId, sec) => {
-            setSwitcherOpen(false);
-            setSwitcherQuery("");
-            onEnterSpace(wsId, sec);
-          }}
-          onOpenNewSpaceModal={
-            onOpenNewSpaceModal
-              ? () => {
-                  setSwitcherOpen(false);
-                  onOpenNewSpaceModal();
-                }
-              : undefined
-          }
-        />
-      )}
+          {showInlineCollapse && !railCollapsed && (
+            <button
+              type="button"
+              data-testid="sidebar-rail-toggle-btn"
+              aria-label={collapseAria}
+              title={collapseAria}
+              onClick={onToggleRailCollapsed}
+              className="orcia-sidebar-rail-header shrink-0 justify-center p-1.5"
+              style={{ width: "auto" }}
+            >
+              <OrciaIcon name="nav.collapse" size={14} />
+            </button>
+          )}
+        </div>
+
+        {showInlineCollapse && railCollapsed && (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              data-testid="sidebar-rail-toggle-btn"
+              aria-label={expandAria}
+              title={expandAria}
+              onClick={onToggleRailCollapsed}
+              className="orcia-sidebar-rail-header justify-center p-1.5"
+              style={{ width: "auto" }}
+            >
+              <OrciaIcon name="nav.expand" size={14} />
+            </button>
+          </div>
+        )}
+      </div>
+
+      <SpaceSwitcherPopover
+        railCollapsed={railCollapsed}
+        switcherRef={switcherRef}
+        popoverRef={popoverRef}
+        switcherOpen={switcherOpen}
+        onToggleOpen={() => setSwitcherOpen((prev) => !prev)}
+        switcherQuery={switcherQuery}
+        onQueryChange={setSwitcherQuery}
+        activeSpace={activeSpace}
+        activeSpaceSection={activeSpaceSection}
+        filteredSpaces={filteredSpaces}
+        labels={labels}
+        onSelectSpace={(wsId, sec) => {
+          setSwitcherOpen(false);
+          setSwitcherQuery("");
+          onEnterSpace(wsId, sec);
+        }}
+        onOpenNewSpaceModal={
+          onOpenNewSpaceModal
+            ? () => {
+                setSwitcherOpen(false);
+                onOpenNewSpaceModal();
+              }
+            : undefined
+        }
+      />
 
       <div className="border-t pt-1.5" style={{ borderColor: "var(--color-border-subtle)" }}>
         {renderGroup(labels.spaceWorkGroupLabel, SPACE_WORK_SECTIONS)}

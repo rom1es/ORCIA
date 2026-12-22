@@ -4,12 +4,14 @@ import {
   type PlatformSectionKey,
   type SpaceSectionKey,
   type UiModuleKey,
+  type UiUserSettingsTabKey,
 } from "@orcia/ui";
-import React, { useCallback } from "react";
+import React, { useCallback, useState } from "react";
 import { useI18n } from "../i18n";
 import { useAuthSessionStore } from "../stores/authSessionStore";
 import { writeAssistantPrefillPrompt } from "./agentsAndSkillsBridgeStore";
 import { useOrciaNavigation } from "./navigationAdapter";
+import { OrciaToastProvider } from "./OrciaToastProvider";
 import { PlatformSetupProvider, usePlatformSetup } from "./platformSetupStore";
 import {
   clearLastVisitedWorkspaceId,
@@ -47,6 +49,7 @@ import {
   useShellAuthRedirects,
   useShellContainerState,
 } from "./useShellContainerState";
+import { useSidebarAccountSettings } from "./useSidebarAccountSettings";
 
 export {
   DEFAULT_SHELL_MODULES, EMPTY_DEFAULT_SCOPES, evaluateScopeModuleVisibility,
@@ -57,12 +60,21 @@ export {
 const PLATFORM_SECTION_ROUTES: Record<PlatformSectionKey, string> = {
   cockpit: "/cockpit",
   organization: "/organization",
+  glossary: "/organization?tab=glossary",
   finops: "/finops",
   admin: "/admin",
   help: "/help",
 };
 
-function InnerShellContainer({ children, onNavigate }: { children: React.ReactNode; onNavigate?: (href: string) => void }) {
+function InnerShellContainer({
+  children,
+  onNavigate,
+  integratedLayout = false,
+}: {
+  children: React.ReactNode;
+  onNavigate?: (href: string) => void;
+  integratedLayout?: boolean;
+}) {
   const { locale, isFr, dictionary, setLocale } = useI18n();
   const { pathname, navigateTo } = useOrciaNavigation();
   const setup = usePlatformSetup();
@@ -72,6 +84,27 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
     accostageCounts,
   } = setup;
   const auth = useAuthSessionStore();
+  const [userSettingsActiveTab, setUserSettingsActiveTab] = useState<UiUserSettingsTabKey>("GENERAL");
+  const accountSettings = useSidebarAccountSettings({
+    locale,
+    modalOpen: auth.userSettingsModalOpen,
+    activeTab: userSettingsActiveTab,
+    labels: dictionary.userAccountAndSettings,
+    onLocaleChange: setLocale,
+  });
+  const { theme: currentTheme, handleUpdatePreferences } = accountSettings;
+  const handleToggleTheme = useCallback(() => {
+    const resolvedTheme =
+      currentTheme === "dark" ||
+      (currentTheme === "system" &&
+        typeof window !== "undefined" &&
+        window.matchMedia?.("(prefers-color-scheme: dark)").matches)
+        ? "dark"
+        : "light";
+    void handleUpdatePreferences({
+      theme: resolvedTheme === "light" ? "dark" : "light",
+    });
+  }, [currentTheme, handleUpdatePreferences]);
 
   const state = useShellContainerState(runs.length, pathname, {
     isAuthenticated: auth.isAuthenticated,
@@ -127,7 +160,8 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
   };
   const handleSelectSpaceSection = (section: SpaceSectionKey): void => {
     if (!state.activeScopeId) return;
-    dispatchNavigation(`/spaces/${encodeURIComponent(state.activeScopeId)}/${section}`);
+    const targetSection = section === "process-studio" ? "processes" : section;
+    dispatchNavigation(`/spaces/${encodeURIComponent(state.activeScopeId)}/${targetSection}`);
   };
 
   if (!isShowcaseStandalone && (auth.isHydrating || (isInitialLoading && !auth.isAuthenticated))) {
@@ -221,6 +255,8 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
         }}
         onSelectActivityMenu={(route) => selectModuleAndNavigate("finops", "finops", route)}
         onOpenSearchCommand={() => state.setSearchModalOpen(true)}
+        theme={accountSettings.theme}
+        onToggleTheme={auth.isAuthenticated ? handleToggleTheme : undefined}
         renderSidebarFooter={renderShellSidebarFooter({
           hasAuthenticatedIdentity: derived.hasAuthenticatedIdentity, hideSidebarShowcaseBtn, pathname,
           effectiveDisplayName: derived.effectiveDisplayName, effectiveEmail: derived.effectiveEmail,
@@ -243,10 +279,12 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
           hasOnNavigateProp: Boolean(onNavigate), onSelectModuleAndNavigate: selectModuleAndNavigate,
           onDispatchNavigation: dispatchNavigation,
         })}
+        integratedLayout={integratedLayout}
       >
         <ShellCentralWorkspaceBody
           lastSyncError={setup.lastSyncError} mustChangePassword={auth.mustChangePassword} isFr={isFr}
           onOpenAccountSecurity={() => auth.openUserSettingsModalAtTab("ACCOUNT_SECURITY")}
+          integratedLayout={integratedLayout}
         >
           {children}
         </ShellCentralWorkspaceBody>
@@ -255,6 +293,8 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
       <ShellContainerModals
         isFr={isFr} isAdminModalOpen={isAdminModalOpen} searchModalOpen={state.searchModalOpen}
         newSpaceModalOpen={state.newSpaceModalOpen} pathname={pathname} activeScopeId={state.activeScopeId}
+        isPlatformAdmin={derived.showConfigurationMenu}
+        primaryWorkflowKey={setup.workflows[0]?.workflowKey}
         orgUnits={orgUnits} workspaces={workspaces} catalogItems={catalogItems} ontologyConcepts={ontologyConcepts}
         labels={dictionary.topHeaderSearch} disabledMenuKeys={derived.disabledMenuKeys}
         onDismissAdminModal={() => state.setAdminModalDismissed(true)}
@@ -274,6 +314,7 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
         <ShellUserSettingsModal
           userEmail={derived.effectiveEmail} userRole={auth.roles[0] ?? "CONTRIBUTOR"} locale={locale}
           labels={dictionary.userAccountAndSettings} onLocaleChange={setLocale}
+          settings={accountSettings} activeTab={userSettingsActiveTab} onSelectTab={setUserSettingsActiveTab}
           onNavigate={(href) => {
             if (href === "/assistant") {
               const targetWsId = state.activeScopeId || workspaces[0]?.workspaceId;
@@ -288,6 +329,22 @@ function InnerShellContainer({ children, onNavigate }: { children: React.ReactNo
   );
 }
 
-export function ShellContainer({ children, onNavigate }: { children: React.ReactNode; onNavigate?: (href: string) => void }) {
-  return <PlatformSetupProvider><InnerShellContainer onNavigate={onNavigate}>{children}</InnerShellContainer></PlatformSetupProvider>;
+export function ShellContainer({
+  children,
+  onNavigate,
+  integratedLayout = false,
+}: {
+  children: React.ReactNode;
+  onNavigate?: (href: string) => void;
+  integratedLayout?: boolean;
+}) {
+  return (
+    <OrciaToastProvider>
+      <PlatformSetupProvider>
+        <InnerShellContainer onNavigate={onNavigate} integratedLayout={integratedLayout}>
+          {children}
+        </InnerShellContainer>
+      </PlatformSetupProvider>
+    </OrciaToastProvider>
+  );
 }

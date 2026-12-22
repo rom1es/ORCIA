@@ -33,6 +33,7 @@ export function resolvePlatformSectionFromPathname(
 ): PlatformSectionKey | null {
   if (!pathname || pathname === "/" || pathname.startsWith("/cockpit")) return "cockpit";
   if (pathname.startsWith("/organization")) return "organization";
+  if (pathname.startsWith("/glossary") || pathname.startsWith("/ontology")) return "glossary";
   if (pathname.startsWith("/finops") || pathname.startsWith("/activity")) return "finops";
   if (
     pathname.startsWith("/admin") ||
@@ -84,6 +85,7 @@ export function resolveModuleFromPathname(pathname: string | null): UiModuleKey 
       case "assistant":
         return "inbox";
       case "processes":
+      case "process-studio":
       case "reviews":
         return "gates";
       case "agents":
@@ -138,6 +140,7 @@ export function resolveEightMenuKeyFromModule(
       case "assistant":
         return "assistant";
       case "processes":
+      case "process-studio":
       case "reviews":
         return "processes";
       case "agents":

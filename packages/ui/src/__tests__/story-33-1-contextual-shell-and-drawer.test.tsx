@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   ContextualHelpColumnAndCenter,
   FourZoneDirectionCShell,
+  SidebarAccountPopover,
   type FourZoneDirectionCShellLabels,
   type PlatformSectionKey,
   type ShellSpaceSummaryItem,
@@ -48,22 +49,24 @@ const LABELS: FourZoneDirectionCShellLabels = {
     newSpaceLabel: "Nouvel espace",
     filterSpacesPlaceholder: "Filtrer les espaces…",
     noSpacesMatchLabel: "Aucun espace",
-    spaceWorkGroupLabel: "TRAVAIL",
+    spaceWorkGroupLabel: "MON TRAVAIL",
     spaceConfigGroupLabel: "CONFIGURATION",
     switchSpaceAriaLabel: "Changer d'espace",
     platformSections: {
       cockpit: "Cockpit",
       organization: "Mon Organisation",
+      glossary: "Mon Glossaire",
       finops: "FinOps",
       admin: "Administration",
       help: "Aide",
     },
     spaceSections: {
-      assistant: "Assistant",
-      processes: "Processus",
-      reviews: "Revues",
-      deliverables: "Livrables",
-      sources: "Sources",
+      assistant: "Mon Assistant",
+      processes: "Mes Processus",
+      reviews: "Mes Revues",
+      deliverables: "Mes Livrables",
+      sources: "Mes Sources",
+      "process-studio": "Processus",
       agents: "Agents",
       glossary: "Glossaire",
       packs: "Packs",
@@ -288,5 +291,96 @@ describe("Story 33.1 — Contextual Shell Alternative A & OrciaDrawer (@orcia/ui
     const mobileDrawer = screen.getByTestId("mobile-navigation-drawer");
     expect(mobileDrawer.className).toContain("w-[260px]");
     expect(mobileDrawer.className).toContain("max-w-[85vw]");
+  });
+
+  it("aligns S1.3 inline Space collapse, 64px collapsed controls, indicator dots, and SidebarAccountPopover guard", () => {
+    const richSpace: ShellSpaceSummaryItem = {
+      ...SPACES[0]!,
+      pendingProcessesCount: 2,
+      hasUnreadProcessStateChange: true,
+    };
+
+    const { rerender } = render(
+      <FourZoneDirectionCShell
+        shellMode="space"
+        activeSpaceSection="processes"
+        activeSpace={richSpace}
+        spaces={[richSpace, ...SPACES.slice(1)]}
+        showAdminNav
+        onOpenNewSpaceModal={vi.fn()}
+        activeMenuKey="processes"
+        activeWorkspaceName={richSpace.name}
+        activePackKey=""
+        availablePacks={[]}
+        pendingDecisionsTotal={3}
+        viewportWidth={1440}
+        labels={LABELS}
+        onSelectMenu={vi.fn()}
+        renderSidebarFooter={(collapsed) => (
+          <SidebarAccountPopover
+            railCollapsed={collapsed}
+            userDisplayName="Camille Laurent"
+            userEmail="camille@orcia.fr"
+            userRoleLabel="Responsable d'Équipe"
+            labels={{
+              triggerAriaLabel: "Mon compte",
+              personalizationLabel: "Personnalisation",
+              profileLabel: "Profil",
+              helpMenuLabel: "Aide",
+              helpCenterLabel: "Centre d'aide",
+              showcaseLabel: "Présentation",
+              logoutLabel: "Déconnexion",
+            }}
+            onOpenSettingsTab={vi.fn()}
+            onNavigateProfile={vi.fn()}
+            onNavigateHelp={vi.fn()}
+            onNavigateShowcase={vi.fn()}
+            onLogout={vi.fn()}
+          />
+        )}
+      >
+        <div>Space Body</div>
+      </FourZoneDirectionCShell>,
+    );
+
+    expect(screen.getByTestId("sidebar-back-to-platform-btn").parentElement?.contains(screen.getByTestId("sidebar-rail-toggle-btn"))).toBe(true);
+    expect(screen.getByTestId("sidebar-rail-toggle-btn").style.width).toBe("auto");
+    expect(screen.getByTestId("space-nav-item-process-studio").textContent).toContain("Processus");
+    expect(screen.getByTestId("space-nav-badge-processes").textContent).toBe("2");
+    expect(screen.getByTestId("sidebar-space-mode").textContent).toContain("MON TRAVAIL");
+
+    fireEvent.click(screen.getByTestId("sidebar-rail-toggle-btn"));
+    expect(screen.getByTestId("four-zone-sidebar").getAttribute("data-rail-collapsed")).toBe("true");
+    expect(screen.getByTestId("sidebar-space-switcher-trigger")).toBeDefined();
+    expect(screen.getByTestId("space-nav-dot-processes-unread")).toBeDefined();
+    expect(screen.getByTestId("space-nav-dot-processes-pending")).toBeDefined();
+    expect(screen.getByTestId("space-nav-dot-reviews-pending")).toBeDefined();
+    fireEvent.click(screen.getByTestId("sidebar-space-switcher-trigger"));
+    const collapsedPopover = screen.getByTestId("sidebar-space-switcher-popover");
+    expect(collapsedPopover.className).toContain("w-64");
+    expect(collapsedPopover.parentElement).toBe(document.body);
+
+    fireEvent.keyDown(document, { key: "Escape" });
+    fireEvent.click(screen.getByTestId("sidebar-rail-toggle-btn"));
+    const accountBtn = screen.getByTestId("sidebar-open-my-account-btn");
+    expect(accountBtn.textContent).toContain("Camille Laurent");
+    fireEvent.keyDown(accountBtn, { key: "Enter" });
+    const popoverText = document.body.textContent ?? "";
+    expect(popoverText).not.toContain("Aperçu par rôle");
+    expect(popoverText).not.toContain("Changer de rôle de démonstration");
+
+    rerender(
+      <FourZoneDirectionCShell
+        shellMode="platform" activePlatformSection="glossary" spaces={[richSpace]}
+        showAdminNav onOpenNewSpaceModal={vi.fn()} activeMenuKey="cockpit"
+        activeWorkspaceName="ORCIA" activePackKey="" availablePacks={[]}
+        pendingDecisionsTotal={0} viewportWidth={1440} labels={LABELS} onSelectMenu={vi.fn()}
+      >
+        <div>Platform Body</div>
+      </FourZoneDirectionCShell>,
+    );
+    expect(screen.getByTestId("platform-nav-item-glossary").textContent).toContain("Mon Glossaire");
+    fireEvent.click(screen.getByTestId("sidebar-rail-toggle-btn"));
+    expect(screen.getByTestId("sidebar-new-space-btn")).toBeDefined();
   });
 });

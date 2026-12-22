@@ -68,25 +68,28 @@ export function ShellCentralWorkspaceBody({
   mustChangePassword,
   isFr,
   onOpenAccountSecurity,
+  integratedLayout = false,
   children,
 }: {
   readonly lastSyncError: string | null;
   readonly mustChangePassword: boolean;
   readonly isFr: boolean;
   readonly onOpenAccountSecurity: () => void;
+  readonly integratedLayout?: boolean;
   readonly children: React.ReactNode;
 }) {
+  const bannerWrapperClass = integratedLayout ? "px-6 pt-3" : "pb-3";
   return (
-    <div className="flex h-full flex-col">
+    <div className="flex h-full min-h-0 flex-col">
       {lastSyncError && (
-        <div className="pb-3">
+        <div className={bannerWrapperClass}>
           <OrciaAlertBanner tone="crimson" role="alert" testId="platform-sync-error-banner">
             {lastSyncError}
           </OrciaAlertBanner>
         </div>
       )}
       {mustChangePassword && (
-        <div className="pb-3">
+        <div className={bannerWrapperClass}>
           <TemporaryPasswordWarningBanner isFr={isFr} onOpenSettings={onOpenAccountSecurity} />
         </div>
       )}

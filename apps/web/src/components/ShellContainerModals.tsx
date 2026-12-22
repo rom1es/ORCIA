@@ -19,6 +19,8 @@ export interface ShellContainerModalsProps {
   readonly newSpaceModalOpen: boolean;
   readonly pathname?: string;
   readonly activeScopeId: string;
+  readonly isPlatformAdmin?: boolean;
+  readonly primaryWorkflowKey?: string;
   readonly orgUnits: readonly ConfiguredOrgUnit[];
   readonly workspaces: readonly ControlCenterWorkspaceGovItem[];
   readonly catalogItems: readonly UiCatalogExplorerItemView[];
@@ -51,6 +53,8 @@ export function ShellContainerModals({
   newSpaceModalOpen,
   pathname,
   activeScopeId,
+  isPlatformAdmin = false,
+  primaryWorkflowKey,
   orgUnits,
   workspaces,
   catalogItems,
@@ -92,6 +96,8 @@ export function ShellContainerModals({
         isFr={isFr}
         pathname={pathname}
         activeScopeId={activeScopeId}
+        isPlatformAdmin={isPlatformAdmin}
+        primaryWorkflowKey={primaryWorkflowKey}
         workspaces={workspaces}
         catalogItems={catalogItems}
         ontologyConcepts={ontologyConcepts}

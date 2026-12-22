@@ -52,6 +52,7 @@ export interface FourZoneShellWorkspaceBodyProps {
   readonly helpColumnOpen: boolean;
   readonly helpColumnContent?: React.ReactNode;
   readonly onCloseHelpColumn: () => void;
+  readonly integratedLayout?: boolean;
   readonly children: React.ReactNode;
 }
 
@@ -93,13 +94,25 @@ export function FourZoneShellWorkspaceBody({
   helpColumnOpen,
   helpColumnContent,
   onCloseHelpColumn,
+  integratedLayout = false,
   children,
 }: FourZoneShellWorkspaceBodyProps): React.ReactElement {
   const recommendedMsg =
     mobileDesktopRecommendedText ?? labels.mobileDesktopRecommendedText ?? "";
-  const mobilePaddingClass = shellMode
-    ? "min-h-0 min-w-0 flex-1 overflow-x-hidden p-3"
-    : "min-h-0 min-w-0 flex-1 p-3 pb-20";
+  const mobilePaddingClass = integratedLayout
+    ? shellMode
+      ? "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+      : "flex min-h-0 min-w-0 flex-1 flex-col overflow-x-hidden pb-20"
+    : shellMode
+      ? "min-h-0 min-w-0 flex-1 overflow-x-hidden p-3"
+      : "min-h-0 min-w-0 flex-1 p-3 pb-20";
+  const desktopMainClass = integratedLayout
+    ? "relative flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden"
+    : "relative h-full min-h-0 min-w-0 flex-1 overflow-y-auto p-6";
+  const desktopOverflowY = integratedLayout ? "hidden" : "auto";
+  const mobileBannerClass = integratedLayout
+    ? "mx-3 mt-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium"
+    : "mb-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium";
   return (
     <div className={isMobile ? "flex min-h-0 flex-1 overflow-x-hidden" : "flex min-h-0 flex-1 overflow-hidden"}>
       {!isMobile && (
@@ -140,13 +153,10 @@ export function FourZoneShellWorkspaceBody({
 
       <main
         data-testid="four-zone-central-workspace"
-        className={
-          isMobile
-            ? mobilePaddingClass
-            : "relative h-full min-h-0 min-w-0 flex-1 overflow-y-auto p-6"
-        }
+        data-integrated-layout={integratedLayout ? "true" : "false"}
+        className={isMobile ? mobilePaddingClass : desktopMainClass}
         style={{
-          overflowY: isMobile ? undefined : "auto",
+          overflowY: isMobile ? undefined : desktopOverflowY,
           backgroundColor: "var(--color-bg-canvas)",
         }}
       >
@@ -154,7 +164,7 @@ export function FourZoneShellWorkspaceBody({
           <div
             role="status"
             data-testid="mobile-desktop-recommended-banner"
-            className="mb-3 flex items-center gap-2 rounded-lg border px-3 py-2 text-xs font-medium"
+            className={mobileBannerClass}
             style={{
               backgroundColor: "var(--color-bg-elevated)",
               borderColor: "var(--color-state-warning, var(--color-border-subtle))",

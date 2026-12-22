@@ -118,7 +118,10 @@ export type OrciaIconName =
   | "settings.models"
   | "settings.connectors"
   | "settings.packs"
-  | "trash";
+  | "trash"
+  | "slidersHorizontal"
+  | "cornerDownLeft"
+  | "menu";
 
 export interface OrciaIconDefinition {
   glyph: string;
@@ -240,6 +243,9 @@ export const ORCIA_ICONS: Record<OrciaIconName, OrciaIconDefinition> = {
   "settings.connectors": { glyph: "⊶", category: "governance", description: "Connecteurs" },
   "settings.packs": { glyph: "▣", category: "governance", description: "Packs Métiers" },
   trash: { glyph: "×", category: "action", description: "Supprimer" },
+  slidersHorizontal: { glyph: "≡", category: "action", description: "Filtres et réglages" },
+  cornerDownLeft: { glyph: "↵", category: "action", description: "Valider ou exécuter" },
+  menu: { glyph: "☰", category: "navigation", description: "Ouvrir le menu" },
 };
 
 const INITIAL_ORCIA_ICON_GLYPHS: Readonly<Record<OrciaIconName, string>> = Object.freeze(

@@ -11,6 +11,7 @@ export type ShellContextMode = "platform" | "space";
 export type PlatformSectionKey =
   | "cockpit"
   | "organization"
+  | "glossary"
   | "finops"
   | "admin"
   | "help";
@@ -21,6 +22,7 @@ export type SpaceSectionKey =
   | "reviews"
   | "deliverables"
   | "sources"
+  | "process-studio"
   | "agents"
   | "glossary"
   | "packs"
@@ -33,6 +35,8 @@ export interface ShellSpaceSummaryItem {
   readonly isPersonal: boolean;
   readonly billingTeamName?: string;
   readonly pendingReviewsCount?: number;
+  readonly pendingProcessesCount?: number;
+  readonly hasUnreadProcessStateChange?: boolean;
   readonly connectedSourcesCount?: number;
   readonly activePacksCount?: number;
 }
@@ -55,6 +59,7 @@ export interface ContextualShellLabels {
 export const ORCIA_PLATFORM_MENU_ICON_NAMES: Record<PlatformSectionKey, OrciaIconName> = {
   cockpit: "cockpit",
   organization: "organizationBu",
+  glossary: "bookOpen",
   finops: "finops",
   admin: "configuration",
   help: "help",
@@ -66,6 +71,7 @@ export const ORCIA_SPACE_MENU_ICON_NAMES: Record<SpaceSectionKey, OrciaIconName>
   reviews: "shield",
   deliverables: "document",
   sources: "plug",
+  "process-studio": "slidersHorizontal",
   agents: "agents",
   glossary: "bookOpen",
   packs: "pack",
@@ -195,6 +201,10 @@ export interface FourZoneDirectionCShellLabels {
   readonly mobileDesktopRecommendedText?: string;
   readonly contextual?: ContextualShellLabels;
   readonly presenceClaimLabels?: PresenceClaimPillLabels;
+  readonly toastDismissLabel?: string;
+  readonly themeSwitchToDarkLabel?: string;
+  readonly themeSwitchToLightLabel?: string;
+  readonly backToCockpitTitle?: string;
 }
 
 export interface WorkspaceSwitcherOption {
@@ -265,5 +275,9 @@ export interface FourZoneDirectionCShellProps {
   readonly onEnterSpace?: (workspaceId: string, section?: SpaceSectionKey) => void;
   readonly onSelectSpaceSection?: (section: SpaceSectionKey) => void;
   readonly onOpenNewSpaceModal?: () => void;
+  /** Opt-in edge-to-edge `<main>` layout dropping default `p-6` so child owns inner scrolling. */
+  readonly integratedLayout?: boolean;
+  readonly theme?: "light" | "dark" | "system";
+  readonly onToggleTheme?: () => void;
   readonly children: React.ReactNode;
 }

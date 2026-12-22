@@ -10,7 +10,7 @@ import type {
   UiUserSettingsTabKey,
   UserAccountPreferencesPatch,
 } from "@orcia/ui";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   readSavedAssistantGovernancePrefs,
   writeSavedAssistantGovernancePrefs,
@@ -55,6 +55,7 @@ export function useSidebarAccountSettings(options: {
   const [prefsSavedMsg, setPrefsSavedMsg] = useState<string | null>(null);
   const [isSubmittingMcp, setIsSubmittingMcp] = useState<boolean>(false);
   const [mcpError, setMcpError] = useState<string | null>(null);
+  const prefsRequestSeqRef = useRef<number>(0);
 
   const client = useMemo(
     () =>
@@ -102,11 +103,9 @@ export function useSidebarAccountSettings(options: {
       if (typeof prefs.notifications_enabled === "boolean") {
         setNotificationsEnabled(prefs.notifications_enabled);
       }
-      if (validLocale) {
-        applyZeroMsDomPreferences(validTheme, validLocale);
-        if (validLocale !== locale) {
-          onLocaleChange(validLocale);
-        }
+      applyZeroMsDomPreferences(validTheme, validLocale ?? locale);
+      if (validLocale && validLocale !== locale) {
+        onLocaleChange(validLocale);
       }
       const currentAst = readSavedAssistantGovernancePrefs();
       writeSavedAssistantGovernancePrefs({
@@ -163,9 +162,15 @@ export function useSidebarAccountSettings(options: {
   }, [modalOpen, isHydrating, isAuthenticated, loadPreferences, loadModalDetails]);
 
   const handleUpdatePreferences = async (patch: UserAccountPreferencesPatch): Promise<void> => {
+    const requestSeq = ++prefsRequestSeqRef.current;
+    const previousTheme = theme;
     setIsSavingPrefs(true);
     setPrefsError(null);
     setPrefsSavedMsg(null);
+    if (patch.theme) {
+      setTheme(patch.theme);
+      applyZeroMsDomPreferences(patch.theme, patch.locale ?? locale);
+    }
     try {
       const updated = await client.updateUserPreferences({
         theme: patch.theme,
@@ -177,6 +182,7 @@ export function useSidebarAccountSettings(options: {
         auto_open_contextual_help: patch.autoOpenContextualHelp,
         notifications_enabled: patch.notificationsEnabled,
       });
+      if (requestSeq !== prefsRequestSeqRef.current) return;
       setTheme(updated.theme);
       setDefaultAssistantHat(updated.default_assistant_hat);
       setAssistantTone(updated.assistant_tone);
@@ -184,11 +190,9 @@ export function useSidebarAccountSettings(options: {
       setAutoOpenHelp(updated.auto_open_contextual_help);
       setNotificationsEnabled(updated.notifications_enabled);
       const updatedLocale = parseUiLocalePreference(updated.locale);
-      if (updatedLocale) {
-        applyZeroMsDomPreferences(updated.theme, updatedLocale);
-        if (updatedLocale !== locale) {
-          onLocaleChange(updatedLocale);
-        }
+      applyZeroMsDomPreferences(updated.theme, updatedLocale ?? locale);
+      if (updatedLocale && updatedLocale !== locale) {
+        onLocaleChange(updatedLocale);
       }
       const currentAst = readSavedAssistantGovernancePrefs();
       writeSavedAssistantGovernancePrefs({
@@ -198,9 +202,16 @@ export function useSidebarAccountSettings(options: {
       });
       setPrefsSavedMsg(labels.preferencesSavedMessage);
     } catch (err: unknown) {
+      if (requestSeq !== prefsRequestSeqRef.current) return;
+      if (patch.theme) {
+        setTheme(previousTheme);
+        applyZeroMsDomPreferences(previousTheme, locale);
+      }
       setPrefsError(extractUiErrorMessage(err, labels.passwordSecurity.genericError));
     } finally {
-      setIsSavingPrefs(false);
+      if (requestSeq === prefsRequestSeqRef.current) {
+        setIsSavingPrefs(false);
+      }
     }
   };
 

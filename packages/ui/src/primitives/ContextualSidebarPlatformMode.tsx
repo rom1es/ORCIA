@@ -23,6 +23,7 @@ export interface ContextualSidebarPlatformModeProps {
 const PLATFORM_SECTIONS_ORDER: readonly PlatformSectionKey[] = [
   "cockpit",
   "organization",
+  "glossary",
   "finops",
   "admin",
   "help",
@@ -105,14 +106,20 @@ export function ContextualSidebarPlatformMode({
       </div>
 
       <div className="border-t pt-2" style={{ borderColor: "var(--color-border-subtle)" }}>
-        {!railCollapsed && (
-          <div className="mb-1 flex items-center justify-between px-2.5">
-            <span
-              className="text-[10px] font-semibold uppercase tracking-wider"
-              style={{ color: "var(--color-sidebar-muted)" }}
-            >
-              {labels.mySpacesGroupLabel}
-            </span>
+        {(!railCollapsed || onOpenNewSpaceModal) && (
+          <div
+            className={`mb-1 flex items-center ${
+              railCollapsed ? "justify-center" : "justify-between px-2.5"
+            }`}
+          >
+            {!railCollapsed && (
+              <span
+                className="text-[10px] font-semibold uppercase tracking-wider"
+                style={{ color: "var(--color-sidebar-muted)" }}
+              >
+                {labels.mySpacesGroupLabel}
+              </span>
+            )}
             {onOpenNewSpaceModal && (
               <button
                 type="button"

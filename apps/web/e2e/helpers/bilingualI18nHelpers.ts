@@ -23,7 +23,7 @@ export async function assertShellAndCockpitLocale(
             finops: "FinOps",
             admin: "Administration",
             help: "Aide",
-            search: "Rechercher… (⌘K)",
+            search: "Rechercher…",
           }
         : {
             cockpit: "Cockpit",
@@ -31,7 +31,7 @@ export async function assertShellAndCockpitLocale(
             finops: "FinOps",
             admin: "Administration",
             help: "Help",
-            search: "Search… (⌘K)",
+            search: "Search…",
           };
     await expect(page.getByTestId("platform-nav-item-cockpit")).toContainText(expected.cockpit, {
       timeout: 15000,

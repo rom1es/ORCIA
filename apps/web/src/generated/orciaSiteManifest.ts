@@ -6,15 +6,15 @@
 import type { OrciaShowcaseManifestData } from "@orcia/ui";
 
 export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
-  "lastSyncedDate": "2026-12-19",
+  "lastSyncedDate": "2026-12-21",
   "stats": {
     "activeRoutesCount": 25,
-    "uiPrimitivesCount": 152,
+    "uiPrimitivesCount": 154,
     "installedPacksCount": 2,
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 365,
+    "techLeadReportsCount": 371,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -138,6 +138,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "OrciaDropdownMenu",
     "OrciaIcon",
     "OrciaInput",
+    "OrciaIntegratedPageHeader",
     "OrciaKnownUserCombobox",
     "OrciaModelCombobox",
     "OrciaPageHeader",
@@ -152,6 +153,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "OrciaTabBar",
     "OrciaTabStrip",
     "OrciaTextarea",
+    "OrciaToastContainer",
     "OrciaTooltip",
     "OrciaUserPillsSelect",
     "PLUGIN_WEBVIEW_DEFAULT_TIMEOUT_MS",
@@ -583,6 +585,48 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-21",
+      "phaseOrStory": "S1-6",
+      "reportFile": "2026-12-21-story-s1-6-establish-perennial-orcia-to-orcia-ds-sync-and-drift-guardrails-tech-lead-report.md",
+      "domain": "UI Foundation & Shell",
+      "summary": "Create deterministic SHA-256 drift checking via .sync-manifest.json (--write-manifest, --strict-proposals, --json), export English AI_STUDIO_RULES.md during --ds-only (outside --dry-run…"
+    },
+    {
+      "date": "2026-12-21",
+      "phaseOrStory": "S1-5",
+      "reportFile": "2026-12-21-story-s1-5-upgrade-createworkspacemodal-to-rgaamodaldialog-and-enrich-comma-tech-lead-report.md",
+      "domain": "UI Foundation & Shell",
+      "summary": "Migrate CreateWorkspaceModal to RgaaModalDialog with unsaved-changes guard while preserving auto-slug, 0-team alert, and RFC 9457 handling, and wrap ShellFederatedSearchModal in OrciaDialog s…"
+    },
+    {
+      "date": "2026-12-21",
+      "phaseOrStory": "S1-4",
+      "reportFile": "2026-12-21-story-s1-4-align-topbar-brand-mark-quick-theme-toggle-compact-search-trigge-tech-lead-report.md",
+      "domain": "UI Foundation & Shell",
+      "summary": "Update FourZoneTopHeaderSection with SVG brandLogo, text-sm breadcrumbs, deduplicated ⌘K trigger, backend-persisted theme toggle, and OrciaButton Help control while preserving FourZoneNoti…"
+    },
+    {
+      "date": "2026-12-20",
+      "phaseOrStory": "S1-3",
+      "reportFile": "2026-12-20-story-s1-3-align-contextual-sidebar-collapse-collapsed-controls-and-navigat-tech-lead-report.md",
+      "domain": "UI Foundation & Shell",
+      "summary": "Align FourZoneSidebarRail and mode panels with inline Space-mode collapse, 64px collapsed Space Switcher, + button, and indicator dots, adding Mon Glossaire and Processus entries and Mon Tra…"
+    },
+    {
+      "date": "2026-12-20",
+      "phaseOrStory": "S1-2",
+      "reportFile": "2026-12-20-story-s1-2-adapt-fourzonedirectioncshell-full-width-main-contract-and-toast-tech-lead-report.md",
+      "domain": "UI Foundation & Shell",
+      "summary": "Add an opt-in full-width edge-to-edge <main> layout mode to FourZoneDirectionCShell while preserving default padding for unmigrated routes, and mount a global OrciaToastContainer provider along…"
+    },
+    {
+      "date": "2026-12-20",
+      "phaseOrStory": "S1-1",
+      "reportFile": "2026-12-20-story-s1-1-promote-orciaintegratedpageheader-orciatoastcontainer-dark-token-tech-lead-report.md",
+      "domain": "UI Foundation & Shell",
+      "summary": "Promote OrciaIntegratedPageHeader and OrciaToastContainer into @orcia/ui, add ORCIA-DS dark-mode derived tints, scrollbar tokens, and missing OrciaIcon glyphs (slidersHorizontal, cornerD…"
+    },
     {
       "date": "2026-12-19",
       "phaseOrStory": "story-phase3-pack-plugin-manifest-mcp-apps-and-admin-ui",

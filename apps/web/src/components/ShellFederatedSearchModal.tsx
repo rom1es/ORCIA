@@ -1,7 +1,4 @@
 import { createOrciaApiClient } from "@orcia/api-client";
-import { useI18n } from "../i18n";
-import { resolveLocalizedClientError } from "../lib/formatRfc9457ErrorToBanner";
-import { resolveEffectiveWorkspaceId } from "./shellScopeOptions";
 import {
   TopHeaderSearchCommand,
   type ControlCenterWorkspaceGovItem,
@@ -12,13 +9,19 @@ import {
   type UiCatalogExplorerItemView,
   type UiOntologyConceptView,
 } from "@orcia/ui";
-import React, { useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useI18n } from "../i18n";
+import { resolveLocalizedClientError } from "../lib/formatRfc9457ErrorToBanner";
+import { buildShellSpeed1Hits } from "./buildShellSpeed1Hits";
+import { resolveEffectiveWorkspaceId } from "./shellScopeOptions";
 
 export interface ShellFederatedSearchModalProps {
   readonly isOpen: boolean;
   readonly isFr: boolean;
   readonly pathname: string | undefined;
   readonly activeScopeId: string;
+  readonly isPlatformAdmin?: boolean;
+  readonly primaryWorkflowKey?: string;
   readonly workspaces: readonly ControlCenterWorkspaceGovItem[];
   readonly catalogItems: readonly UiCatalogExplorerItemView[];
   readonly ontologyConcepts: readonly UiOntologyConceptView[];
@@ -49,6 +52,8 @@ export function ShellFederatedSearchModal({
   isOpen,
   pathname,
   activeScopeId,
+  isPlatformAdmin = false,
+  primaryWorkflowKey,
   workspaces,
   catalogItems,
   ontologyConcepts,
@@ -58,20 +63,71 @@ export function ShellFederatedSearchModal({
   onClose,
 }: ShellFederatedSearchModalProps): React.ReactElement | null {
   const { locale, dictionary } = useI18n();
+  const [query, setQuery] = useState<string>("");
   const [speed2Hits, setSpeed2Hits] = useState<readonly TopSearchHitItem[]>([]);
   const [speed2Loading, setSpeed2Loading] = useState<boolean>(false);
   const [speed2Executed, setSpeed2Executed] = useState<boolean>(false);
   const [speed2Error, setSpeed2Error] = useState<string | null>(null);
+  const requestSeqRef = useRef<number>(0);
+
+  useEffect(() => {
+    if (!isOpen) {
+      requestSeqRef.current += 1;
+      setQuery("");
+      setSpeed2Hits([]);
+      setSpeed2Loading(false);
+      setSpeed2Executed(false);
+      setSpeed2Error(null);
+    }
+  }, [isOpen]);
+
+  const activeWsId = activeScopeId.trim()
+    ? resolveEffectiveWorkspaceId(activeScopeId, workspaces) || activeScopeId.trim()
+    : null;
+
+  const speed1Hits = useMemo(
+    () =>
+      buildShellSpeed1Hits({
+        query,
+        activeWsId,
+        isPlatformAdmin,
+        primaryWorkflowKey,
+        workspaces,
+        catalogItems,
+        ontologyConcepts,
+        labels,
+        menuEntries: dictionary.fourZoneShell.menuEntries,
+        organizationMenuLabel: dictionary.fourZoneShell.organizationMenuLabel,
+        activityMenuLabel: dictionary.fourZoneShell.activityMenuLabel,
+        quickJumps: dictionary.shellSearchQuickJumps,
+      }),
+    [
+      query,
+      activeWsId,
+      isPlatformAdmin,
+      primaryWorkflowKey,
+      workspaces,
+      catalogItems,
+      ontologyConcepts,
+      labels,
+      dictionary.fourZoneShell.menuEntries,
+      dictionary.fourZoneShell.organizationMenuLabel,
+      dictionary.fourZoneShell.activityMenuLabel,
+      dictionary.shellSearchQuickJumps,
+    ],
+  );
 
   if (!isOpen) {
     return null;
   }
 
   const runFederatedSpeed2Search = (
-    query: string,
+    requestedQuery: string,
     requestedScope: TopSearchScopeMode = "ALL_WORKSPACES",
   ): void => {
-    const trimmed = query.trim();
+    const trimmed = requestedQuery.trim();
+    requestSeqRef.current += 1;
+    const reqId = requestSeqRef.current;
     if (!trimmed) {
       setSpeed2Hits([]);
       setSpeed2Loading(false);
@@ -82,20 +138,21 @@ export function ShellFederatedSearchModal({
     setSpeed2Loading(true);
     setSpeed2Executed(false);
     setSpeed2Error(null);
-    const activeWsId = resolveEffectiveWorkspaceId(activeScopeId, workspaces) || null;
+    const resolvedWsId = resolveEffectiveWorkspaceId(activeScopeId, workspaces) || null;
     const effectiveScope: TopSearchScopeMode =
-      activeWsId === null && requestedScope === "WORKSPACE" ? "ALL_WORKSPACES" : requestedScope;
+      resolvedWsId === null && requestedScope === "WORKSPACE" ? "ALL_WORKSPACES" : requestedScope;
     const client = createOrciaApiClient({ baseUrl: "" });
     void client
       .searchFederated(
         trimmed,
         effectiveScope,
-        activeWsId,
+        resolvedWsId,
         pathname ?? "/cockpit",
         true,
         locale,
       )
       .then((res) => {
+        if (reqId !== requestSeqRef.current) return;
         setSpeed2Loading(false);
         setSpeed2Executed(Boolean(res.speed2_executed ?? true));
         const mapped = (res.hits ?? []).map(
@@ -118,6 +175,7 @@ export function ShellFederatedSearchModal({
         setSpeed2Hits(mapped);
       })
       .catch((err: unknown) => {
+        if (reqId !== requestSeqRef.current) return;
         setSpeed2Loading(false);
         setSpeed2Executed(false);
         setSpeed2Hits([]);
@@ -128,94 +186,30 @@ export function ShellFederatedSearchModal({
       });
   };
 
-  const activeWsId = activeScopeId.trim()
-    ? resolveEffectiveWorkspaceId(activeScopeId, workspaces) || activeScopeId.trim()
-    : null;
-  const catalogDeepLink = activeWsId
-    ? `/spaces/${encodeURIComponent(activeWsId)}/agents`
-    : "/cockpit";
-  const glossaryDeepLink = activeWsId
-    ? `/spaces/${encodeURIComponent(activeWsId)}/glossary`
-    : "/organization";
-
   return (
-    <div
-      data-testid="cmdk-modal-backdrop"
-      className="fixed inset-0 z-40 flex items-center justify-center p-4"
-      style={{ backgroundColor: "var(--color-modal-backdrop)" }}
-    >
+    <div data-testid="cmdk-modal-backdrop" className="contents">
       <TopHeaderSearchCommand
         labels={labels}
         rgaaLabels={dictionary.rgaaModal}
         initialScope={activeWsId ? "WORKSPACE" : "ALL_WORKSPACES"}
-        speed1Hits={[
-          ...workspaces.map(
-            (ws): TopSearchHitItem => ({
-              itemId: ws.workspaceId,
-              family: "FOLDERS_DISCUSSIONS",
-              title: ws.name,
-              snippet: ws.lifecyclePhase,
-              workspaceId: ws.workspaceId,
-              screenRoute: `/spaces/${encodeURIComponent(ws.workspaceId)}/assistant`,
-              deepLinkUri: `/spaces/${encodeURIComponent(ws.workspaceId)}/assistant`,
-              speedTier: 1,
-              lockedTop: true,
-              score: 0.99,
-              badge: null,
-              highlightDurationMs: 2000,
-              opensContextualHelpColumn: false,
-            }),
-          ),
-          ...catalogItems.map(
-            (cat): TopSearchHitItem => ({
-              itemId: cat.resourceId,
-              family: "PROCESSES_EXECUTIONS",
-              title: cat.title,
-              snippet: cat.uri,
-              workspaceId: activeWsId ?? "",
-              screenRoute: catalogDeepLink,
-              deepLinkUri: catalogDeepLink,
-              speedTier: 1,
-              lockedTop: true,
-              score: 0.95,
-              badge: null,
-              highlightDurationMs: 2000,
-              opensContextualHelpColumn: false,
-            }),
-          ),
-          ...ontologyConcepts.map(
-            (c): TopSearchHitItem => ({
-              itemId: c.conceptKey,
-              family: "ONTOLOGY_GLOSSARY",
-              title: c.canonicalTerm,
-              snippet: c.definitionText,
-              workspaceId: activeWsId ?? "",
-              screenRoute: glossaryDeepLink,
-              deepLinkUri: glossaryDeepLink,
-              speedTier: 1,
-              lockedTop: true,
-              score: 0.92,
-              badge: null,
-              highlightDurationMs: 2000,
-              opensContextualHelpColumn: false,
-            }),
-          ),
-        ]}
+        speed1Hits={speed1Hits}
         speed2Hits={speed2Hits}
         speed2Loading={speed2Loading}
         speed2Executed={speed2Executed}
         speed2Error={speed2Error}
-        onQueryChange={(query) => {
-          if (!query.trim()) {
+        onQueryChange={(nextQuery) => {
+          setQuery(nextQuery);
+          if (!nextQuery.trim()) {
+            requestSeqRef.current += 1;
             setSpeed2Hits([]);
             setSpeed2Loading(false);
             setSpeed2Executed(false);
             setSpeed2Error(null);
           }
         }}
-        onTriggerSpeed2Now={(query, scope) => runFederatedSpeed2Search(query, scope)}
+        onTriggerSpeed2Now={(nextQuery, scope) => runFederatedSpeed2Search(nextQuery, scope)}
         onSelectDeepLink={(payload) => onSelectDeepLink(payload.deepLinkUri)}
-        onAskAssistant={(query) => onAskAssistant(query)}
+        onAskAssistant={(nextQuery) => onAskAssistant(nextQuery)}
         onClose={onClose}
       />
     </div>
