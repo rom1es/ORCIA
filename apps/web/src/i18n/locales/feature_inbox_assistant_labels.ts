@@ -36,6 +36,7 @@ export interface FeatureInboxAssistantDictionary {
     readonly turnSingular: string;
     readonly turnPlural: string;
     readonly deleteBtn: string;
+    readonly deleteConversationTooltip: string;
     readonly defaultThreadTitle: string;
     readonly defaultNewDiscussionTitle: string;
     readonly defaultModelLabel: string;
@@ -84,6 +85,17 @@ export interface FeatureInboxAssistantDictionary {
     readonly sdlcReviewDesc: string;
     readonly defaultAgents: readonly UiAssistantAutocompleteOption[];
     readonly defaultSkills: readonly UiAssistantAutocompleteOption[];
+  };
+  readonly emptyState: {
+    readonly title: string;
+    readonly subtitle: string;
+    readonly zeroPacksTitle: string;
+    readonly zeroPacksManagerBody: string;
+    readonly zeroPacksMemberBody: string;
+    readonly activatePacksCta: string;
+    readonly copyRequestCta: string;
+    readonly copyRequestTemplate: string;
+    readonly copyRequestCopiedBanner: string;
   };
   readonly citations: {
     readonly serverVerifiedSourcesTemplate: string;

@@ -47,7 +47,7 @@ export function AssistantSpeedSelectorAndStreamView(props: AssistantSpeedSelecto
     agentOptions = [], skillOptions = [],
     orciaDocuments = [], ragCitations = [], autocompleteSuggestions = [], prefillPrompt = null,
     onPrefillConsumed, activeFolderTitle = null, activeFolderNotes = null, onClearActiveFolder, previousTurnsSlot = null,
-    reflexiveTraceSlot = null, welcomeTitle, showWelcomeHero = true,
+    reflexiveTraceSlot = null, welcomeTitle, welcomeHeroSlot = null, showWelcomeHero = true,
     hideTechnicalCacheHeader = false, hideLegacySpeedPills = false, hideDuplicateCompletedStream = false, cacheHit = true,
     cacheLookupMs = 1.4, nodes1To4DeterministicMs = 18.2, ttftMs = 398.2, stepProgress, streamedText = "", activeUserPrompt,
     isGenerating = false, initialElapsedSeconds = 0, generationStopped = false, errorMessage = null,
@@ -211,11 +211,12 @@ export function AssistantSpeedSelectorAndStreamView(props: AssistantSpeedSelecto
           ttftMs={ttftMs}
         />
       )}
-      {showWelcomeHero && !cleanStreamedText && !isGenerating && !reflexiveTraceSlot && (
-        <div className="py-6 text-center"><h2 data-testid="assistant-welcome-hero-title" className="text-xl font-semibold tracking-tight text-text-primary">{resolvedWelcomeTitle}</h2></div>
+      {showWelcomeHero && !welcomeHeroSlot && !cleanStreamedText && !isGenerating && !reflexiveTraceSlot && (
+        <div className={fullHeightCanvas ? "mx-auto w-full max-w-3xl py-6 text-center" : "py-6 text-center"}><h2 data-testid="assistant-welcome-hero-title" className="text-xl font-semibold tracking-tight text-text-primary">{resolvedWelcomeTitle}</h2></div>
       )}
-      <div ref={scrollContainerRef} onScroll={handleStreamScroll} data-testid="assistant-central-scrollable-stream" data-pinned-to-bottom={isPinnedToBottom ? "true" : "false"} style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto" }} className="pr-1">
-        <div ref={streamContentRef} className="space-y-3">
+      <div ref={scrollContainerRef} onScroll={handleStreamScroll} data-testid="assistant-central-scrollable-stream" data-pinned-to-bottom={isPinnedToBottom ? "true" : "false"} style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto" }} className={fullHeightCanvas ? "px-1" : "pr-1"}>
+        <div ref={streamContentRef} className={fullHeightCanvas ? "mx-auto w-full max-w-3xl space-y-3" : "space-y-3"}>
+          {showWelcomeHero && welcomeHeroSlot && !cleanStreamedText && !isGenerating && !reflexiveTraceSlot ? welcomeHeroSlot : null}
           <AssistantActiveStreamContent
             previousTurnsSlot={previousTurnsSlot}
             reflexiveTraceSlot={reflexiveTraceSlot}
@@ -251,6 +252,7 @@ export function AssistantSpeedSelectorAndStreamView(props: AssistantSpeedSelecto
         </div>
       </div>
 
+      <div className={fullHeightCanvas ? "mx-auto w-full max-w-3xl" : undefined}>
       <AssistantStickyPromptFooter
         inputRef={inputRef}
         isPinnedToBottom={isPinnedToBottom}
@@ -306,6 +308,7 @@ export function AssistantSpeedSelectorAndStreamView(props: AssistantSpeedSelecto
         onToggleThinkingSubmenu={() => st.setThinkingSubmenuOpen((prev) => !prev)}
         onSelectEffort={st.handleSelectEffort}
       />
+      </div>
 
       <AssistantLegacySpeedPillsRow
         labels={labels}

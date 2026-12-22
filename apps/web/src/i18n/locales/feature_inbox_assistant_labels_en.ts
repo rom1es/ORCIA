@@ -19,7 +19,7 @@ export const FEATURE_INBOX_ASSISTANT_EN: FeatureInboxAssistantDictionary = {
   toolbar: {
     tabsAriaLabel: "My Assistant views",
     activeDiscussionTab: "Active discussion",
-    newConversationBtn: "+ New conversation",
+    newConversationBtn: "New conversation",
     savedConversationsLabel: "Saved conversations",
     savedConversationsCountTemplate: "Saved conversations ({count})",
     foldersLabel: "Folders",
@@ -37,6 +37,7 @@ export const FEATURE_INBOX_ASSISTANT_EN: FeatureInboxAssistantDictionary = {
     turnSingular: "turn",
     turnPlural: "turns",
     deleteBtn: "Delete",
+    deleteConversationTooltip: "Delete this conversation",
     defaultThreadTitle: "New conversation",
     defaultNewDiscussionTitle: "New discussion",
     defaultModelLabel: "My Assistant",
@@ -97,6 +98,22 @@ export const FEATURE_INBOX_ASSISTANT_EN: FeatureInboxAssistantDictionary = {
       { slug: "requirements-extraction", label: "Requirements Extraction", description: "Turn notes or documents into verifiable criteria", kind: "skill" },
       { slug: "version-comparison", label: "Version Comparison", description: "Highlight differences between two documents or standards", kind: "skill" },
     ],
+  },
+  emptyState: {
+    title: "Start a conversation",
+    subtitle:
+      "Ask a question directly or mention an active agent in this space to start a traceable analysis.",
+    zeroPacksTitle: "No pack enabled in this space",
+    zeroPacksManagerBody:
+      "Enable a business pack to unlock specialized agents and dedicated workflows.",
+    zeroPacksMemberBody:
+      "Direct dialogue remains available. Enabling specialized packs requires a Team Lead.",
+    activatePacksCta: "Activate packs",
+    copyRequestCta: "Copy request",
+    copyRequestTemplate:
+      'Hello, could you please activate the required packs on space "{spaceName}" in ORCIA? Thank you.',
+    copyRequestCopiedBanner:
+      "Activation request copied for your Team Lead.",
   },
   citations: {
     serverVerifiedSourcesTemplate: "{count} server-verified source(s)",

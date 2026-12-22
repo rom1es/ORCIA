@@ -1,8 +1,12 @@
 import { AssistantSpeedSelectorAndStreamView } from "@orcia/ui";
 import React, { useCallback } from "react";
 import { isPackSlotUnboundError, PackSlotUnboundInlineAlert } from "../../components/PackSlotUnboundInlineAlert";
+import { useOptionalPlatformSetup } from "../../components/platformSetupStore";
 import { useShellNavigation } from "../../components/ShellContainer";
 import { useAuthSessionStore } from "../../stores/authSessionStore";
+import { resolveCanManageWorkspacePacks } from "../settings/packs/packMappers";
+import { getSpacePacksProbeCache } from "../spaces/spacePacksProbeCache";
+import { AssistantEmptyStateCards } from "./AssistantEmptyStateCards";
 import {
   buildInboxStreamSlots,
   InboxBottomPanelsAndInspector,
@@ -32,7 +36,10 @@ export function InboxFeaturePanel({ mode = "assistant" }: InboxFeaturePanelProps
 }
 
 function AssistantInboxFeatureContent() {
-  const { navigateToRoute, openHelpSection } = useShellNavigation();
+  const { navigateToRoute, openHelpSection, activeSpacePacksCount } = useShellNavigation();
+  const setupCtx = useOptionalPlatformSetup();
+  const authRoles = useAuthSessionStore((s) => s.roles);
+  const authReadOnlyObserver = useAuthSessionStore((s) => s.readOnlyObserver);
   const ctrl = useInboxPanelController();
   const {
     dictionary, isFr, isMobile, authorEmail, canConfigureAiModels, sessionActiveHat,
@@ -57,6 +64,34 @@ function AssistantInboxFeatureContent() {
   const processesRoute = activeWorkspaceId
     ? `/spaces/${encodeURIComponent(activeWorkspaceId)}/processes`
     : "/processes";
+  const packsRoute = activeWorkspaceId
+    ? `/spaces/${encodeURIComponent(activeWorkspaceId)}/packs`
+    : "/settings/packs";
+  const cachedSpacePacks = activeWorkspaceId ? getSpacePacksProbeCache(activeWorkspaceId) : undefined;
+  const effectiveActivePacksCount =
+    cachedSpacePacks !== undefined
+      ? cachedSpacePacks.filter((p) => p.isActive).length
+      : activeSpacePacksCount;
+  const activeWorkspaceRecord =
+    setupCtx?.workspaces.find((ws) => ws.workspaceId === activeWorkspaceId) ?? null;
+  const canManagePacks = resolveCanManageWorkspacePacks({
+    readOnlyObserver: authReadOnlyObserver,
+    roles: authRoles,
+    activeHat: sessionActiveHat,
+    activeWorkspace: activeWorkspaceRecord,
+  });
+
+  const handleCopyPackRequest = useCallback(
+    (requestText: string) => {
+      if (typeof navigator !== "undefined" && navigator.clipboard?.writeText) {
+        void navigator.clipboard.writeText(requestText).catch((err: unknown) => {
+          console.warn("[orcia:assistant.copyPackRequest]", err instanceof Error ? err.message : String(err));
+        });
+      }
+      setGovernanceFeedback(dictionary.featureInboxAssistant.emptyState.copyRequestCopiedBanner);
+    },
+    [dictionary.featureInboxAssistant.emptyState.copyRequestCopiedBanner, setGovernanceFeedback],
+  );
 
   const capabilityPillNode = (
     <InboxDisabledBanner
@@ -143,31 +178,12 @@ function AssistantInboxFeatureContent() {
 
   return (
     <div
-      className="flex h-full min-h-0 flex-1 flex-col gap-3"
+      className="flex h-full min-h-0 flex-1 flex-col"
       data-testid="inbox-feature-panel"
     >
-      <InboxTopSection
-        isFr={isFr}
-        governanceFeedback={governanceFeedback}
-        savedConversationsCount={savedConversations.length}
-        historyDrawerOpen={historyDrawerOpen}
-        dictionary={dictionary}
-        broker={broker}
-        onNewConversation={handleNewConversation}
-        onToggleHistoryDrawer={() => setHistoryDrawerOpen((prev) => !prev)}
-        onToggleGovernanceModal={() => {
-          setGovernanceOpen((prev) => {
-            const next = !prev;
-            if (next) void governance.refreshGovernance();
-            return next;
-          });
-        }}
-        onOpenHelpSection={openHelpSection}
-      />
-
       <div
         data-testid="assistant-full-canvas-layout"
-        className="flex min-h-0 flex-1 overflow-hidden rounded-xl border border-border-subtle bg-surface-primary"
+        className="flex min-h-0 flex-1 overflow-hidden bg-surface-primary"
       >
         <AssistantHistoryDrawer
           open={historyDrawerOpen}
@@ -187,7 +203,27 @@ function AssistantInboxFeatureContent() {
           onDeleteConversation={handleDeleteConversation}
         />
 
-        <div className="flex min-h-0 min-w-0 flex-1 flex-col px-4 pb-3 pt-2">
+        <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
+          <InboxTopSection
+            isFr={isFr}
+            governanceFeedback={governanceFeedback}
+            savedConversationsCount={savedConversations.length}
+            historyDrawerOpen={historyDrawerOpen}
+            dictionary={dictionary}
+            broker={broker}
+            onNewConversation={handleNewConversation}
+            onToggleHistoryDrawer={() => setHistoryDrawerOpen((prev) => !prev)}
+            onToggleGovernanceModal={() => {
+              setGovernanceOpen((prev) => {
+                const next = !prev;
+                if (next) void governance.refreshGovernance();
+                return next;
+              });
+            }}
+            onOpenHelpSection={openHelpSection}
+          />
+
+          <div className="flex min-h-0 min-w-0 flex-1 flex-col px-4 pb-3 pt-2 sm:px-6">
           <AssistantSpeedSelectorAndStreamView
             workspaceId={activeWorkspaceId}
             userId={authorEmail}
@@ -207,6 +243,19 @@ function AssistantInboxFeatureContent() {
             reflexiveTraceSlot={activeReflexiveNode}
             previousTurnsSlot={previousTurnsNode}
             welcomeTitle={dictionary.featureInboxAssistant.assistantFlow.welcomeTitle}
+            welcomeHeroSlot={
+              <AssistantEmptyStateCards
+                welcomeTitle={dictionary.featureInboxAssistant.assistantFlow.welcomeTitle}
+                activePacksCount={effectiveActivePacksCount}
+                canManagePacks={canManagePacks}
+                workspaceName={activeWorkspaceName}
+                agentOptions={agentOptions}
+                autocompleteSuggestions={autocompleteSuggestions}
+                onSelectStarter={(prompt) => setPrefillPrompt(prompt)}
+                onNavigatePacks={() => navigateToRoute(packsRoute)}
+                onCopyPackRequest={handleCopyPackRequest}
+              />
+            }
             showWelcomeHero={
               !showActiveReflexiveSlot &&
               (!activeConversation || activeConversation.turns.length === 0)
@@ -269,6 +318,7 @@ function AssistantInboxFeatureContent() {
               handleSendTurnWithReflexive(payload);
             }}
           />
+          </div>
         </div>
       </div>
 

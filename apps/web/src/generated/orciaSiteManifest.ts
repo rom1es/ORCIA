@@ -14,7 +14,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 382,
+    "techLeadReportsCount": 383,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -593,6 +593,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-22-story-wire-ts-typecheck-and-ui-audits-in-post-worker-gate-wire-ts-typecheck-and-fast-ui-audits-in-post-worker-gate-tech-lead-report.md",
       "domain": "tooling",
       "summary": "Fix 1 (P0): Reuse resolve_ts_packages in scripts/agent_check_lib/gate_runner.py to run pnpm --filter <pkg> typecheck (plus transitive @orcia/web consumer expansion) and shell-free *-audit.te…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S3.1",
+      "reportFile": "2026-12-22-story-s3-1-refactor-mon-assistant-full-height-split-compact-header-history-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Refactor InboxFeaturePanel into a flush full-height split with a 240px collapsible AssistantHistoryDrawer (hover trash icon with tooltip), OrciaIntegratedPageHeader compact, max-w-3xl strea…"
     },
     {
       "date": "2026-12-22",

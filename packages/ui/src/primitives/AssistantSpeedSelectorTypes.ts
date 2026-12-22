@@ -106,6 +106,7 @@ export interface AssistantSpeedSelectorAndStreamViewProps {
   readonly previousTurnsSlot?: React.ReactNode;
   readonly reflexiveTraceSlot?: React.ReactNode;
   readonly welcomeTitle?: string;
+  readonly welcomeHeroSlot?: React.ReactNode;
   readonly showWelcomeHero?: boolean;
   readonly hideTechnicalCacheHeader?: boolean;
   readonly hideLegacySpeedPills?: boolean;
