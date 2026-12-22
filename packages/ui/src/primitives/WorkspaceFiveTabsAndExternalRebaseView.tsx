@@ -55,6 +55,12 @@ export interface WorkspaceDeliverableItem {
   readonly casUri: string;
   readonly versionLabel: string;
   readonly status: string;
+  readonly summary?: string;
+  readonly type?: string;
+  readonly sourceProcess?: string;
+  readonly author?: string;
+  readonly updatedAt?: string;
+  readonly previewContent?: string;
 }
 
 export interface WorkspaceFiveTabsLabels {
@@ -83,6 +89,32 @@ export interface WorkspaceFiveTabsLabels {
   readonly phaseLabel?: string;
   readonly emptyDeliverablesText?: string;
   readonly deliverablesCatalogTitle?: string;
+  readonly deliverablesStatusTabsAriaLabel?: string;
+  readonly deliverablesFilterAll?: string;
+  readonly deliverablesFilterValidated?: string;
+  readonly deliverablesFilterInReview?: string;
+  readonly deliverablesFilterDraft?: string;
+  readonly deliverablesSearchPlaceholder?: string;
+  readonly deliverablesSearchAriaLabel?: string;
+  readonly deliverablesClearSearchAriaLabel?: string;
+  readonly deliverablesFilteredCountZero?: string;
+  readonly deliverablesFilteredCountSingular?: string;
+  readonly deliverablesFilteredCountPlural?: string;
+  readonly deliverablesNoMatchText?: string;
+  readonly deliverablesColDocument?: string;
+  readonly deliverablesColVersion?: string;
+  readonly deliverablesColStatus?: string;
+  readonly deliverablesColAuthor?: string;
+  readonly deliverablesColUpdated?: string;
+  readonly deliverablesColActions?: string;
+  readonly deliverablesPreviewTooltip?: string;
+  readonly deliverablesPreviewAriaTemplate?: string;
+  readonly deliverablesPreviewTitle?: string;
+  readonly deliverablesPreviewClose?: string;
+  readonly deliverablesPreviewCasLabel?: string;
+  readonly deliverablesPreviewVersionLabel?: string;
+  readonly deliverablesPreviewNoContent?: string;
+  readonly deliverablesPreviewAuthorLabel?: string;
   readonly emptyGlossaryRulesText?: string;
   readonly membersAccessHint?: string;
 }

@@ -595,6 +595,16 @@ export {
   type WorkspaceSubTabKey,
 } from "./primitives/WorkspaceFiveTabsAndExternalRebaseView";
 export {
+  buildDeliverableStatusTabs,
+  computeDeliverableStatusCounts,
+  DeliverablePreviewDialog,
+  filterWorkspaceDeliverables,
+  resolveDeliverableStatusCategory,
+  resolveDeliverableStatusTone,
+  type DeliverablePreviewDialogProps,
+  type DeliverableStatusFilter,
+} from "./primitives/DeliverablePreviewDialog";
+export {
   DeliverablesTabPanel,
   type DeliverablesTabPanelProps,
 } from "./primitives/WorkspaceFiveTabsDeliverablesAndMembersPanels";

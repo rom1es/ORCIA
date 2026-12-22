@@ -1,15 +1,19 @@
 import {
+  buildDeliverableStatusTabs,
+  computeDeliverableStatusCounts,
+  type DeliverableStatusFilter,
   DeliverablesTabPanel,
   DnaStarlarkCompilerAndGlossaryLifecycleView,
   OrciaAlertBanner,
   OrciaDataCard,
   OrciaIntegratedPageHeader,
   OrciaPageHeader,
+  OrciaTabStrip,
   StatusBadge,
   type ControlCenterWorkspaceGovItem,
   type WorkspaceDeliverableItem,
 } from "@orcia/ui";
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { usePlatformSetup } from "../components/platformSetupStore";
 import { useShellNavigation } from "../components/ShellContainer";
 import { useWorkspacePacksController } from "../features/settings/packs/useWorkspacePacksController";
@@ -158,12 +162,21 @@ export function SpaceSourcesRouteView({ workspaceId }: { readonly workspaceId: s
 export function SpaceDeliverablesRouteView({ workspaceId }: { readonly workspaceId: string }) {
   const { dictionary } = useI18n();
   const copy = dictionary.spaceSecondaryViews;
+  const tabLabels = dictionary.workspaceFiveTabs;
   const { runs } = usePlatformSetup();
   const activeWorkspace = useResolvedSpace(workspaceId);
   const resolvedId = activeWorkspace?.workspaceId ?? workspaceId;
   const displaySlug = activeWorkspace
     ? formatWorkspaceDisplaySlug(activeWorkspace)
     : toKebabWorkspaceSlug(workspaceId);
+
+  const [statusFilter, setStatusFilter] = useState<DeliverableStatusFilter>("ALL");
+  const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    setStatusFilter("ALL");
+    setSearchQuery("");
+  }, [resolvedId]);
 
   const scopedDeliverables: readonly WorkspaceDeliverableItem[] = useMemo(
     () =>
@@ -175,31 +188,62 @@ export function SpaceDeliverablesRouteView({ workspaceId }: { readonly workspace
           casUri: `orcia://workspaces/${displaySlug}/artifacts/${toKebabWorkspaceSlug(r.title)}@v1`,
           versionLabel: "@v1",
           status: r.status,
+          type: r.executionMode,
+          sourceProcess: r.currentStepKey,
+          summary: r.blackboardSummary || undefined,
+          previewContent: r.blackboardSummary || undefined,
         })),
     [displaySlug, resolvedId, runs],
   );
 
+  const statusCounts = useMemo(
+    () => computeDeliverableStatusCounts(scopedDeliverables),
+    [scopedDeliverables],
+  );
+  const statusTabs = useMemo(
+    () => buildDeliverableStatusTabs(statusCounts, tabLabels),
+    [statusCounts, tabLabels],
+  );
+
   return (
-    <div data-testid="space-deliverables-route-view" className="flex flex-col gap-5">
-      <OrciaPageHeader
+    <div
+      data-testid="space-deliverables-route-view"
+      className="flex h-full min-h-0 flex-1 flex-col bg-[var(--color-surface-bg)]"
+    >
+      <OrciaIntegratedPageHeader
         testId="space-deliverables-header"
-        icon="pack"
+        icon="document"
         title={copy.deliverablesTitle}
         subtitle={copy.deliverablesSubtitle}
         contextBadge={
           <StatusBadge testId="space-deliverables-badge" label={copy.deliverablesTitle} tone="cobalt" />
         }
+        tabs={
+          <OrciaTabStrip<DeliverableStatusFilter>
+            ariaLabel={tabLabels.deliverablesStatusTabsAriaLabel ?? copy.deliverablesTitle}
+            variant="underline"
+            activeTabId={statusFilter}
+            onSelectTab={setStatusFilter}
+            testId="deliverables-status-tabs"
+            testIdPrefix="deliverables-status-tab"
+            tabs={statusTabs}
+          />
+        }
       />
       {activeWorkspace ? (
-        <OrciaDataCard>
-          <DeliverablesTabPanel
-            workspaceSlug={displaySlug}
-            defaultArtifactDestinationUri={`orcia://workspaces/${displaySlug}/deliverables`}
-            deliverables={scopedDeliverables}
-            rebasedChunks={[]}
-            labels={dictionary.workspaceFiveTabs}
-          />
-        </OrciaDataCard>
+        <DeliverablesTabPanel
+          workspaceSlug={displaySlug}
+          defaultArtifactDestinationUri={`orcia://workspaces/${displaySlug}/deliverables`}
+          deliverables={scopedDeliverables}
+          rebasedChunks={[]}
+          labels={tabLabels}
+          layoutMode="integrated"
+          hideInlineTabs={true}
+          statusFilter={statusFilter}
+          onStatusFilterChange={setStatusFilter}
+          searchQuery={searchQuery}
+          onSearchChange={setSearchQuery}
+        />
       ) : null}
     </div>
   );

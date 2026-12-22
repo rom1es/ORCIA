@@ -9,12 +9,12 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
   "lastSyncedDate": "2026-12-22",
   "stats": {
     "activeRoutesCount": 25,
-    "uiPrimitivesCount": 154,
+    "uiPrimitivesCount": 155,
     "installedPacksCount": 2,
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 374,
+    "techLeadReportsCount": 375,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -89,6 +89,7 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "ContextualHelpColumnAndCenter",
     "ContextualHelpColumnView",
     "ContextualInfoTriggerButton",
+    "DeliverablePreviewDialog",
     "DeliverablesTabPanel",
     "DisabledButtonAlertIndicator",
     "DnaStarlarkCompilerAndGlossaryLifecycleView",
@@ -585,6 +586,13 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     }
   ],
   "techLeadReports": [
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S2.4",
+      "reportFile": "2026-12-22-story-s2-4-align-space-deliverables-with-status-tabs-search-6-column-table-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Upgrade SpaceDeliverablesRouteView and DeliverablesTabPanel to OrciaIntegratedPageHeader with 4 status tabs, search toolbar, 6-column table, and OrciaDialog preview while preserving sanitized…"
+    },
     {
       "date": "2026-12-22",
       "phaseOrStory": "S2.3",
