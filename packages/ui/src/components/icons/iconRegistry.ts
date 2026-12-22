@@ -121,6 +121,8 @@ export type OrciaIconName =
   | "trash"
   | "slidersHorizontal"
   | "cornerDownLeft"
+  | "cornerDownRight"
+  | "userPlus"
   | "menu"
   | "layoutGrid"
   | "list"
@@ -249,6 +251,8 @@ export const ORCIA_ICONS: Record<OrciaIconName, OrciaIconDefinition> = {
   trash: { glyph: "×", category: "action", description: "Supprimer" },
   slidersHorizontal: { glyph: "≡", category: "action", description: "Filtres et réglages" },
   cornerDownLeft: { glyph: "↵", category: "action", description: "Valider ou exécuter" },
+  cornerDownRight: { glyph: "↳", category: "action", description: "Élément enfant hiérarchique" },
+  userPlus: { glyph: "+", category: "action", description: "Inviter un utilisateur" },
   menu: { glyph: "☰", category: "navigation", description: "Ouvrir le menu" },
   layoutGrid: { glyph: "⊞", category: "action", description: "Vue cartes" },
   list: { glyph: "≡", category: "action", description: "Vue liste" },

@@ -20,6 +20,7 @@ export type {
 
 export interface OrganizationTabDictionarySection extends OrganizationModalsSection {
   readonly sectionTitle: string;
+  readonly cardHeaderSubtitle: string;
   readonly pageTitle: string;
   readonly pageSubtitle: string;
   readonly helpTriggerLabel: string;
@@ -59,10 +60,26 @@ export interface OrganizationTabDictionarySection extends OrganizationModalsSect
     readonly childTeamSingular: string;
     readonly childTeamPlural: string;
   };
+  readonly search: {
+    readonly placeholder: string;
+    readonly ariaLabel: string;
+    readonly clearLabel: string;
+    readonly emptySearchText: string;
+    readonly countZero: string;
+    readonly countSingular: string;
+    readonly countPlural: string;
+  };
   readonly rowActions: {
     readonly edit: string;
     readonly members: string;
     readonly delete: string;
+    readonly membersTooltip: string;
+    readonly editTooltip: string;
+    readonly deleteTooltip: string;
+    readonly deleteBlockedHasChildren: string;
+    readonly membersAriaTemplate: string;
+    readonly editAriaTemplate: string;
+    readonly deleteAriaTemplate: string;
   };
   readonly unknownUserError: string;
   readonly noMatchingKnownUser: string;
@@ -72,12 +89,13 @@ export interface OrganizationTabDictionarySection extends OrganizationModalsSect
 export const ORGANIZATION_TAB_FR_LABELS: OrganizationTabDictionarySection = {
   ...ORGANIZATION_MODALS_FR_LABELS,
   sectionTitle: "Structure de l'Organisation (Directions / BU & Équipes)",
+  cardHeaderSubtitle: "Hiérarchie multi-niveaux & périmètres FinOps",
   pageTitle: "Mon Organisation",
   pageSubtitle:
     "Pilotez les Directions (BU), sous-BU, équipes, co-responsables et référents glossaire de votre périmètre.",
   helpTriggerLabel: "Comprendre la structure Directions (BU), Pôles et Équipes",
-  openCreateModalCta: "+ Nouvelle unité",
-  openInviteModalCta: "+ Inviter un utilisateur",
+  openCreateModalCta: "Nouvelle unité",
+  openInviteModalCta: "Inviter un utilisateur",
   emptyStateText: "Aucune unité d'organisation (Direction / BU ou Équipe) configurée.",
   scopedViewNotice:
     "Vue déléguée à votre périmètre : les unités parentes sont affichées à titre contextuel en lecture seule.",
@@ -122,22 +140,39 @@ export const ORGANIZATION_TAB_FR_LABELS: OrganizationTabDictionarySection = {
     childTeamSingular: "Équipe rattachée",
     childTeamPlural: "Équipes rattachées",
   },
+  search: {
+    placeholder: "Rechercher une direction, une équipe, un slug ou un responsable…",
+    ariaLabel: "Rechercher dans l'organigramme",
+    clearLabel: "Effacer la recherche",
+    emptySearchText: "Aucune unité organisationnelle ne correspond à votre recherche.",
+    countZero: "0 unité affichée",
+    countSingular: "{count} unité affichée",
+    countPlural: "{count} unités affichées",
+  },
   rowActions: {
     edit: "Modifier",
     members: "Membres",
     delete: "Supprimer",
+    membersTooltip: "Gérer les membres de l'équipe",
+    editTooltip: "Modifier l'unité",
+    deleteTooltip: "Supprimer l'unité",
+    deleteBlockedHasChildren: "Suppression indisponible (des sous-unités sont rattachées)",
+    membersAriaTemplate: "Membres de {name}",
+    editAriaTemplate: "Modifier {name}",
+    deleteAriaTemplate: "Supprimer {name}",
   },
 };
 
 export const ORGANIZATION_TAB_EN_LABELS: OrganizationTabDictionarySection = {
   ...ORGANIZATION_MODALS_EN_LABELS,
   sectionTitle: "Organization Structure (Divisions / BUs & Teams)",
+  cardHeaderSubtitle: "Multi-level hierarchy & FinOps scopes",
   pageTitle: "My Organization",
   pageSubtitle:
     "Manage Divisions (BUs), sub-BUs, teams, co-leads, and glossary leads within your delegated scope.",
   helpTriggerLabel: "Understand Divisions (BUs), Sub-Divisions, and Teams structure",
-  openCreateModalCta: "+ New unit",
-  openInviteModalCta: "+ Invite user",
+  openCreateModalCta: "New unit",
+  openInviteModalCta: "Invite user",
   emptyStateText: "No organization unit (Division / BU or Team) configured yet.",
   scopedViewNotice:
     "Delegated scope view: ancestor units are displayed for context in read-only mode.",
@@ -182,9 +217,25 @@ export const ORGANIZATION_TAB_EN_LABELS: OrganizationTabDictionarySection = {
     childTeamSingular: "attached Team",
     childTeamPlural: "attached Teams",
   },
+  search: {
+    placeholder: "Search a division, team, slug, or lead…",
+    ariaLabel: "Search organization structure",
+    clearLabel: "Clear search",
+    emptySearchText: "No organization unit matches your search.",
+    countZero: "0 units displayed",
+    countSingular: "{count} unit displayed",
+    countPlural: "{count} units displayed",
+  },
   rowActions: {
     edit: "Edit",
     members: "Members",
     delete: "Delete",
+    membersTooltip: "Manage team members",
+    editTooltip: "Edit unit",
+    deleteTooltip: "Delete unit",
+    deleteBlockedHasChildren: "Deletion unavailable (sub-units are attached)",
+    membersAriaTemplate: "Members of {name}",
+    editAriaTemplate: "Edit {name}",
+    deleteAriaTemplate: "Delete {name}",
   },
 };

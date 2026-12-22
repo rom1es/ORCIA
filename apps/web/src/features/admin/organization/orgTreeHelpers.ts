@@ -285,3 +285,66 @@ export function buildNonEmptyDeleteSummary(params: {
     summary,
   });
 }
+
+function collectUnitLeadSearchTokens(
+  unit: ConfiguredOrgUnit,
+  knownUsers: readonly KnownUserOption[],
+): readonly string[] {
+  const ids = new Set<string>();
+  if (unit.leadUserId) ids.add(unit.leadUserId);
+  for (const id of unit.leadUserIds ?? []) {
+    if (id) ids.add(id);
+  }
+  for (const id of unit.ontologyLeadUserIds ?? []) {
+    if (id) ids.add(id);
+  }
+  const tokens: string[] = [];
+  for (const id of ids) {
+    tokens.push(id.toLowerCase());
+    const user = findKnownUserDisplayName(knownUsers, id);
+    if (user?.displayName) tokens.push(user.displayName.toLowerCase());
+    if (user?.email) tokens.push(user.email.toLowerCase());
+  }
+  return tokens;
+}
+
+export function filterIndentedOrgTree(params: {
+  readonly rows: readonly OrgTreeRowItem[];
+  readonly query: string;
+  readonly knownUsers?: readonly KnownUserOption[];
+  readonly kindLabels: {
+    readonly rootBu: string;
+    readonly subBu: string;
+    readonly team: string;
+  };
+}): readonly OrgTreeRowItem[] {
+  const { rows, query, knownUsers = [], kindLabels } = params;
+  const q = query.trim().toLowerCase();
+  if (!q) return rows;
+
+  const byId = new Map<string, ConfiguredOrgUnit>(rows.map((r) => [r.unit.id, r.unit]));
+  const visibleIds = new Set<string>();
+
+  for (const row of rows) {
+    const { unit, isSubBu } = row;
+    const kindLabel =
+      unit.level === "TEAM" ? kindLabels.team : isSubBu ? kindLabels.subBu : kindLabels.rootBu;
+    const matches =
+      unit.name.toLowerCase().includes(q) ||
+      unit.slug.toLowerCase().includes(q) ||
+      kindLabel.toLowerCase().includes(q) ||
+      collectUnitLeadSearchTokens(unit, knownUsers).some((t) => t.includes(q));
+    if (matches) {
+      let cursor: ConfiguredOrgUnit | undefined = unit;
+      let guard = 0;
+      while (cursor && guard <= rows.length) {
+        visibleIds.add(cursor.id);
+        const parentId: string = cursor.parentId;
+        cursor = parentId && parentId !== "scope-global" ? byId.get(parentId) : undefined;
+        guard += 1;
+      }
+    }
+  }
+
+  return rows.filter((row) => visibleIds.has(row.unit.id));
+}

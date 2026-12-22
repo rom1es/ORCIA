@@ -88,11 +88,10 @@ describe("@orcia/web Settings, AI Models, Business Packs, Wizards, and Activity 
     fireEvent.click(screen.getByTestId("sidebar-rail-toggle-btn"));
     expect(screen.getByTestId("four-zone-sidebar").getAttribute("data-rail-collapsed")).toBe("false");
 
-    fireEvent.click(screen.getByTestId("delete-org-unit-btn-org-1"));
-    expect((screen.getByTestId("confirm-delete-org-unit-btn-org-1") as HTMLButtonElement).disabled).toBe(true);
-    expect(screen.getByTestId("org-unit-delete-blocked-banner").textContent).toContain("Suppression impossible");
+    const deleteBuBtn = screen.getByTestId("delete-org-unit-btn-org-1") as HTMLButtonElement;
+    expect(deleteBuBtn.disabled).toBe(true);
+    expect(deleteBuBtn.parentElement?.getAttribute("title")).toContain("sous-unités");
     expect(screen.getByTestId("org-unit-row-org-1")).toBeDefined();
-    fireEvent.click(screen.getByTestId("cancel-delete-org-unit-btn-org-1"));
 
     fireEvent.click(screen.getByTestId("platform-nav-item-admin"));
     fireEvent.click(await screen.findByTestId("settings-tab-iam"));

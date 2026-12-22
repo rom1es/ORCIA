@@ -96,11 +96,10 @@ describe("Story 17.2 — Indented Hierarchical Org Tree, Modals, Members, FinOps
     await act(async () => Promise.resolve());
     expect(screen.getByTestId("org-unit-row-org-2").textContent).toContain("Pôle IA & Connaissances");
 
-    // 5. Delete modal blocked on non-empty unit
-    fireEvent.click(screen.getByTestId("delete-org-unit-btn-org-2"));
-    expect(screen.getByTestId("org-unit-delete-blocked-banner")).toBeDefined();
-    expect((screen.getByTestId("confirm-delete-org-unit-btn-org-2") as HTMLButtonElement).disabled).toBe(true);
-    fireEvent.click(screen.getByTestId("cancel-delete-org-unit-btn-org-2"));
+    // 5. Delete icon disabled on parent unit with attached sub-units (E04-REQ-05b)
+    const deleteOrg2Btn = screen.getByTestId("delete-org-unit-btn-org-2") as HTMLButtonElement;
+    expect(deleteOrg2Btn.disabled).toBe(true);
+    expect(deleteOrg2Btn.parentElement?.getAttribute("title")).toContain("sous-unités");
 
     // 6. F5 Survival
     firstMount.unmount();
