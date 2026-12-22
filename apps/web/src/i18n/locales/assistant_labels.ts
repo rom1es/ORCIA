@@ -59,6 +59,17 @@ export interface AssistantDictionarySection {
     readonly copyRequestCta: string;
     readonly copiedRequestFeedback: string;
     readonly copyRequestTemplate: string;
+    readonly popoverTitle: string;
+    readonly closePopoverAriaLabel: string;
+    readonly popoverModelLabel: string;
+    readonly popoverToolsLabel: string;
+    readonly popoverToolsEnabled: string;
+    readonly popoverToolsDisabled: string;
+    readonly popoverRagLabel: string;
+    readonly popoverRagReadyTemplate: string;
+    readonly popoverRagUnconfigured: string;
+    readonly popoverReindexErrorLabel: string;
+    readonly nonAdminGuidance: string;
   };
 }
 

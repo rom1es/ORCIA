@@ -19,7 +19,7 @@ export const FEATURE_INBOX_ASSISTANT_FR: FeatureInboxAssistantDictionary = {
   toolbar: {
     tabsAriaLabel: "Vues de Mon Assistant",
     activeDiscussionTab: "Discussion active",
-    newConversationBtn: "+ Nouvelle conversation",
+    newConversationBtn: "Nouvelle conversation",
     savedConversationsLabel: "Conversations sauvegardées",
     savedConversationsCountTemplate: "Conversations sauvegardées ({count})",
     foldersLabel: "Dossiers",
@@ -37,6 +37,7 @@ export const FEATURE_INBOX_ASSISTANT_FR: FeatureInboxAssistantDictionary = {
     turnSingular: "échange",
     turnPlural: "échanges",
     deleteBtn: "Supprimer",
+    deleteConversationTooltip: "Supprimer cette conversation",
     defaultThreadTitle: "Nouvelle conversation",
     defaultNewDiscussionTitle: "Nouvelle discussion",
     defaultModelLabel: "Mon Assistant",
@@ -99,10 +100,40 @@ export const FEATURE_INBOX_ASSISTANT_FR: FeatureInboxAssistantDictionary = {
       { slug: "comparaison-versions", label: "Comparaison de Versions", description: "Mise en évidence des écarts entre deux documents ou normes", kind: "skill" },
     ],
   },
+  emptyState: {
+    title: "Démarrer une conversation",
+    subtitle:
+      "Posez une question directement ou mentionnez un agent actif de cet espace pour démarrer une analyse traçable.",
+    zeroPacksTitle: "Aucun pack activé sur cet espace",
+    zeroPacksManagerBody:
+      "Activez un pack métier pour débloquer des agents spécialisés et des processus dédiés.",
+    zeroPacksMemberBody:
+      "Le dialogue direct reste disponible. L'activation des packs spécialisés dépend d'un Responsable d'Équipe.",
+    activatePacksCta: "Activer des packs",
+    copyRequestCta: "Copier la demande",
+    copyRequestTemplate:
+      "Bonjour, pourriez-vous activer les packs nécessaires sur l'espace « {spaceName} » dans ORCIA ? Merci.",
+    copyRequestCopiedBanner:
+      "Demande d'activation copiée pour votre Responsable d'Équipe.",
+  },
   citations: {
     serverVerifiedSourcesTemplate: "{count} source(s) vérifiée(s) par le serveur",
     folderTitleTemplate: "Dossier « {title} »",
     defaultDraftTitle: "Synthèse",
     defaultResponseDraftTitle: "Synthèse de réponse",
+  },
+  processPicker: {
+    title: "Poursuivre dans un Processus",
+    description:
+      "Sélectionnez un processus actif à ouvrir en reprenant le contexte de cette réponse.",
+    closeLabel: "Fermer",
+    loadingLabel: "Chargement des processus actifs...",
+    emptyNoPacksBody:
+      "Aucun processus n'est disponible car aucun pack n'est activé sur cet espace.",
+    emptyNoProcessesBody:
+      "Aucun processus actif n'est encore configuré pour les packs de cet espace.",
+    activatePacksCta: "Activer des packs →",
+    humanGateLabel: "Jalon humain",
+    errorContext: "Sélection de processus",
   },
 };

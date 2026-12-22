@@ -9,12 +9,12 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
   "lastSyncedDate": "2026-12-22",
   "stats": {
     "activeRoutesCount": 25,
-    "uiPrimitivesCount": 156,
+    "uiPrimitivesCount": 158,
     "installedPacksCount": 2,
     "alembicMigrationsCount": 65,
     "architectureDecisionsCount": 26,
     "stackComponentsCount": 48,
-    "techLeadReportsCount": 382,
+    "techLeadReportsCount": 385,
     "capabilitiesCount": 70,
     "liveCapabilitiesCount": 70,
     "verifiedCapabilitiesCount": 70,
@@ -62,12 +62,14 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
     "AgentsAndSkillsManagerView",
     "AppShell",
     "ArbitrationTieBreakCard",
+    "AssistantActiveStreamContent",
     "AssistantApprovalRequiredCard",
     "AssistantAttachedFilesInlineBar",
     "AssistantCitationPillsAndArtifactCard",
     "AssistantDock",
     "AssistantFoldersAndCollaborativeThreadView",
     "AssistantGovernanceModalAndStudio",
+    "AssistantInBubbleCitations",
     "AssistantPromptPlusAndAutocomplete",
     "AssistantReplyBubble",
     "AssistantResponseFooterActionsAndCitations",
@@ -593,6 +595,27 @@ export const ORCIA_SITE_MANIFEST: OrciaShowcaseManifestData = {
       "reportFile": "2026-12-22-story-wire-ts-typecheck-and-ui-audits-in-post-worker-gate-wire-ts-typecheck-and-fast-ui-audits-in-post-worker-gate-tech-lead-report.md",
       "domain": "tooling",
       "summary": "Fix 1 (P0): Reuse resolve_ts_packages in scripts/agent_check_lib/gate_runner.py to run pnpm --filter <pkg> typecheck (plus transitive @orcia/web consumer expansion) and shell-free *-audit.te…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S3.3",
+      "reportFile": "2026-12-22-story-s3-3-add-capability-pill-popover-and-auto-growing-pill-textarea-compo-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Upgrade InboxDisabledBanner to an interactive capability pill popover and convert AssistantStickyPromptFooter to a rounded-full auto-growing <textarea> (Enter send, Shift+Enter newline) w…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S3.2",
+      "reportFile": "2026-12-22-story-s3-2-elevate-assistant-reply-cards-in-bubble-citations-all-turn-toolb-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Render assistant replies on --color-surface-card with @agentSlug, move collapsible citation cards into the bubble footer wired to SourceLineInspectorDrawer, show 28x28 action toolbar on every…"
+    },
+    {
+      "date": "2026-12-22",
+      "phaseOrStory": "S3.1",
+      "reportFile": "2026-12-22-story-s3-1-refactor-mon-assistant-full-height-split-compact-header-history-tech-lead-report.md",
+      "domain": "ui",
+      "summary": "Refactor InboxFeaturePanel into a flush full-height split with a 240px collapsible AssistantHistoryDrawer (hover trash icon with tooltip), OrciaIntegratedPageHeader compact, max-w-3xl strea…"
     },
     {
       "date": "2026-12-22",

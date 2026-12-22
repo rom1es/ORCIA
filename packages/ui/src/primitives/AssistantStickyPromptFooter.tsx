@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useEffect } from "react";
 import { OrciaIcon } from "../components/icons";
 import { useResponsiveBreakpoint } from "../hooks/useResponsiveBreakpoint";
 import {
@@ -24,7 +24,7 @@ import type {
 } from "./InferenceTierAndEffortSelector";
 
 export interface AssistantStickyPromptFooterProps {
-  readonly inputRef: React.RefObject<HTMLInputElement | null>;
+  readonly inputRef: React.RefObject<HTMLTextAreaElement | null>;
   readonly isPinnedToBottom: boolean;
   readonly isGenerating: boolean;
   readonly plusMenuOpen: boolean;
@@ -76,7 +76,7 @@ export interface AssistantStickyPromptFooterProps {
   readonly onClearActiveFolder?: () => void;
   readonly onTogglePlusMenu: () => void;
   readonly onPromptChange: (val: string) => void;
-  readonly onInputKeyDown: (e: React.KeyboardEvent<HTMLInputElement>) => void;
+  readonly onInputKeyDown: (e: React.KeyboardEvent<HTMLTextAreaElement>) => void;
   readonly onTogglePicker: () => void;
   readonly onSendOrStopClick: () => void;
   readonly onSelectTier: (tier: UiInferenceTier) => void;
@@ -99,6 +99,14 @@ export function AssistantStickyPromptFooter(props: AssistantStickyPromptFooterPr
     onToggleThinkingSubmenu, onSelectEffort,
   } = props;
   const { isMobile } = useResponsiveBreakpoint();
+  useEffect(() => {
+    const el = inputRef.current;
+    if (!el) return;
+    if (el.scrollHeight > 0) {
+      el.style.height = "auto";
+      el.style.height = `${Math.min(el.scrollHeight, 128)}px`;
+    }
+  }, [promptText, isMobile, inputRef]);
   const plusBtnNode = (
     <button
       type="button"
@@ -111,9 +119,9 @@ export function AssistantStickyPromptFooter(props: AssistantStickyPromptFooterPr
     </button>
   );
   const inputNode = (
-    <input
+    <textarea
       ref={inputRef}
-      type="text"
+      rows={1}
       disabled={disabled}
       autoComplete="off"
       data-lpignore="true"
@@ -127,7 +135,7 @@ export function AssistantStickyPromptFooter(props: AssistantStickyPromptFooterPr
       onKeyDown={onInputKeyDown}
       className={`${
         isMobile ? "w-full min-w-0 px-1" : "flex-1 min-w-[200px] px-2"
-      } border-0 bg-transparent py-1 text-xs text-text-primary focus:outline-none ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}
+      } max-h-32 resize-none overflow-y-auto border-0 bg-transparent py-1 text-xs leading-snug text-text-primary placeholder:text-[var(--color-muted-foreground)] focus:outline-none ${disabled ? "opacity-60 cursor-not-allowed" : ""}`}
     />
   );
   const pickerBtnNode = (
@@ -157,7 +165,7 @@ export function AssistantStickyPromptFooter(props: AssistantStickyPromptFooterPr
       aria-label={actionAriaLabel}
       title={isGenerating ? stopTitle : sendTitle}
       onClick={onSendOrStopClick}
-      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-action-primary text-xs font-semibold text-white hover:opacity-95 ${Boolean(disabled) && !isGenerating ? "opacity-50 cursor-not-allowed" : ""}`}
+      className={`inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-action-primary text-xs font-semibold text-[var(--color-primary-foreground)] hover:opacity-95 ${Boolean(disabled) && !isGenerating ? "opacity-50 cursor-not-allowed" : ""}`}
     >
       {isGenerating ? (
         <OrciaIcon name="stopSquare" testId="assistant-stop-square-icon" />
@@ -235,12 +243,21 @@ export function AssistantStickyPromptFooter(props: AssistantStickyPromptFooterPr
           />
         </div>
       ) : null}
-      <div className="rounded-2xl border border-border-subtle bg-surface-primary px-3 py-2 shadow-sm space-y-1.5">
-        <AssistantAttachedFilesInlineBar
-          attachedFiles={attachedFiles}
-          removeFilePrefix={plusLabels.removeFilePrefix}
-          onRemoveAttachedFile={onRemoveAttachedFile}
-        />
+      {attachedFiles.length > 0 ? (
+        <div className="mb-1.5">
+          <AssistantAttachedFilesInlineBar
+            attachedFiles={attachedFiles}
+            removeFilePrefix={plusLabels.removeFilePrefix}
+            onRemoveAttachedFile={onRemoveAttachedFile}
+          />
+        </div>
+      ) : null}
+      <div
+        data-testid="assistant-composer-pill"
+        className={`${
+          isMobile ? "rounded-2xl px-3 py-2" : "rounded-full pl-2.5 pr-2 py-1.5"
+        } border border-[var(--color-border-strong)] bg-[var(--color-surface-card)] shadow-sm transition-all focus-within:border-[var(--color-border-focus)] focus-within:ring-2 focus-within:ring-[var(--color-primary-cobalt)]/15`}
+      >
         {isMobile ? (
           <div data-testid="assistant-mobile-two-row-composer" className="flex flex-col gap-1.5 min-w-0">
             {inputNode}
@@ -253,7 +270,7 @@ export function AssistantStickyPromptFooter(props: AssistantStickyPromptFooterPr
             </div>
           </div>
         ) : (
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex items-center gap-2">
             {plusBtnNode}
             {inputNode}
             {pickerBtnNode}

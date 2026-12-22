@@ -11,7 +11,7 @@ import { I18nProvider } from "../i18n";
 import { type OrciaRouterContext, validateOrciaRouteSearch } from "./searchSchema";
 
 const INTEGRATED_LAYOUT_ROUTE_RE =
-  /^\/spaces\/[^/]+\/(?:packs|agents|sources|deliverables|settings|glossary|reviews)\/?$/;
+  /^\/spaces\/[^/]+\/(?:packs|agents|sources|deliverables|settings|glossary|reviews|assistant)\/?$/;
 
 function RootLayoutComponent() {
   const location = useLocation();

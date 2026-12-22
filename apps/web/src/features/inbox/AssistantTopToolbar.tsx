@@ -1,4 +1,4 @@
-import { OrciaIcon, OrciaPageHeader } from "@orcia/ui";
+import { OrciaIcon, OrciaIntegratedPageHeader } from "@orcia/ui";
 import React from "react";
 import { formatI18nTemplate, useI18n } from "../../i18n";
 
@@ -33,7 +33,8 @@ export function AssistantTopToolbar({
       : tbCopy.historyDrawerToggleLabel;
 
   return (
-    <OrciaPageHeader
+    <OrciaIntegratedPageHeader
+      compact={true}
       testId="assistant-page-header"
       icon="assistant"
       title={pageCopy.uriBadgeExample}
@@ -44,8 +45,11 @@ export function AssistantTopToolbar({
             type="button"
             data-testid="assistant-history-drawer-toggle-btn"
             aria-expanded={historyDrawerOpen}
+            aria-pressed={historyDrawerOpen}
             onClick={onToggleHistoryDrawer}
-            className="orcia-ds-btn orcia-ds-btn-secondary orcia-ds-btn-sm orcia-ds-nowrap"
+            className={`orcia-ds-btn orcia-ds-btn-sm orcia-ds-nowrap ${
+              historyDrawerOpen ? "orcia-ds-btn-secondary" : "orcia-ds-btn-ghost"
+            }`}
           >
             <OrciaIcon name="clock" size={14} />
             <span>{historyLabel}</span>
@@ -68,7 +72,8 @@ export function AssistantTopToolbar({
           onClick={onNewConversation}
           className="orcia-ds-btn orcia-ds-btn-primary orcia-ds-btn-sm orcia-ds-nowrap"
         >
-          {tbCopy.newConversationBtn}
+          <OrciaIcon name="plus" size={14} />
+          <span>{tbCopy.newConversationBtn}</span>
         </button>
       }
       alertSlot={alertSlot}

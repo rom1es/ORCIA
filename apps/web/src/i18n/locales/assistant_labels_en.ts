@@ -133,5 +133,17 @@ export const ASSISTANT_EN_LABELS: AssistantDictionarySection = {
     copiedRequestFeedback: "Request copied",
     copyRequestTemplate:
       'Hello, could you please configure the AI models (chat and document indexing) for workspace "{spaceName}" in Administration?',
+    popoverTitle: "Active AI capabilities in this workspace",
+    closePopoverAriaLabel: "Close AI capabilities details",
+    popoverModelLabel: "Active model",
+    popoverToolsLabel: "Tool calling support",
+    popoverToolsEnabled: "Enabled",
+    popoverToolsDisabled: "Disabled",
+    popoverRagLabel: "Document indexing (RAG)",
+    popoverRagReadyTemplate: "Ready ({count} source(s))",
+    popoverRagUnconfigured: "Not configured",
+    popoverReindexErrorLabel: "Last indexing error",
+    nonAdminGuidance:
+      "These global settings are managed by a Platform Administrator. Direct chat remains available without interruption.",
   },
 };

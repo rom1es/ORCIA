@@ -136,5 +136,17 @@ export const ASSISTANT_FR_LABELS: AssistantDictionarySection = {
     copiedRequestFeedback: "Demande copiée",
     copyRequestTemplate:
       "Bonjour, pouvez-vous configurer les modèles IA (dialogue et indexation documentaire) pour l'espace « {spaceName} » dans Administration ?",
+    popoverTitle: "Capacités IA actives sur cet espace",
+    closePopoverAriaLabel: "Fermer les détails des capacités IA",
+    popoverModelLabel: "Modèle actif",
+    popoverToolsLabel: "Prise en charge des outils (Tool Calling)",
+    popoverToolsEnabled: "Activé",
+    popoverToolsDisabled: "Désactivé",
+    popoverRagLabel: "Indexation documentaire",
+    popoverRagReadyTemplate: "Prête ({count} source(s))",
+    popoverRagUnconfigured: "Non configurée",
+    popoverReindexErrorLabel: "Dernière erreur d'indexation",
+    nonAdminGuidance:
+      "Ces réglages globaux relèvent d'un Administrateur de plateforme. Le dialogue direct reste disponible sans interruption.",
   },
 };

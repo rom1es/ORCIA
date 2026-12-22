@@ -51,11 +51,16 @@ export function ModuleWorkspaceView({
   const isFullCanvas =
     (currentModule === "inbox" && !isInboxNotifications) ||
     (currentModule === "catalog" && catalogMode === "agents");
+  const isAssistantFullSplit = currentModule === "inbox" && !isInboxNotifications;
 
   return (
     <div
       data-testid={`module-view-${currentModule}`}
-      className={isFullCanvas ? "flex h-full min-h-0 flex-1 flex-col gap-3" : undefined}
+      className={
+        isFullCanvas
+          ? `flex h-full min-h-0 flex-1 flex-col ${isAssistantFullSplit ? "gap-0" : "gap-3"}`
+          : undefined
+      }
       style={
         isFullCanvas
           ? undefined

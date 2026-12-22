@@ -217,13 +217,13 @@ describe("Mon Assistant — Full-Height Canvas, 240px History Drawer, Single Rep
     fireEvent.click(screen.getByTestId("assistant-action-save-draft-btn"));
     expect(screen.getByTestId("assistant-governance-feedback-banner")).toBeTruthy();
 
-    // Opt-in "Poursuivre dans un Processus →" navigates to Space Processes
+    // Opt-in "Poursuivre dans un Processus →" opens the active process picker modal (S3.2)
     const continueBtn = screen.getByTestId("assistant-action-continue-process-btn");
     expect(continueBtn.textContent).toContain("Poursuivre dans un Processus →");
     fireEvent.click(continueBtn);
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe(`/spaces/${WS_ALPHA}/processes`);
-    });
+    const modal = await screen.findByTestId("assistant-process-handoff-modal");
+    expect(modal).toBeTruthy();
+    expect(router.state.location.pathname).toBe(`/spaces/${WS_ALPHA}/assistant`);
   });
 
   it("resets local/submitted/stopped state on + Nouvelle conversation even when activeConversationId === null (WIP-UX-08)", async () => {

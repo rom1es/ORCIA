@@ -31,7 +31,7 @@ export function useAssistantSpeedViewState({
   readonly onPrefillConsumed?: () => void;
   readonly resetSignal?: number;
   readonly errorMessage?: string | null;
-  readonly inputRef: React.RefObject<HTMLInputElement | null>;
+  readonly inputRef: React.RefObject<HTMLTextAreaElement | null>;
 }) {
   const defaultEffort: UiInferenceEffort = !supportsTools
     ? "fast"

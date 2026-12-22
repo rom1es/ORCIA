@@ -19,7 +19,7 @@ export const FEATURE_INBOX_ASSISTANT_EN: FeatureInboxAssistantDictionary = {
   toolbar: {
     tabsAriaLabel: "My Assistant views",
     activeDiscussionTab: "Active discussion",
-    newConversationBtn: "+ New conversation",
+    newConversationBtn: "New conversation",
     savedConversationsLabel: "Saved conversations",
     savedConversationsCountTemplate: "Saved conversations ({count})",
     foldersLabel: "Folders",
@@ -37,6 +37,7 @@ export const FEATURE_INBOX_ASSISTANT_EN: FeatureInboxAssistantDictionary = {
     turnSingular: "turn",
     turnPlural: "turns",
     deleteBtn: "Delete",
+    deleteConversationTooltip: "Delete this conversation",
     defaultThreadTitle: "New conversation",
     defaultNewDiscussionTitle: "New discussion",
     defaultModelLabel: "My Assistant",
@@ -98,10 +99,40 @@ export const FEATURE_INBOX_ASSISTANT_EN: FeatureInboxAssistantDictionary = {
       { slug: "version-comparison", label: "Version Comparison", description: "Highlight differences between two documents or standards", kind: "skill" },
     ],
   },
+  emptyState: {
+    title: "Start a conversation",
+    subtitle:
+      "Ask a question directly or mention an active agent in this space to start a traceable analysis.",
+    zeroPacksTitle: "No pack enabled in this space",
+    zeroPacksManagerBody:
+      "Enable a business pack to unlock specialized agents and dedicated workflows.",
+    zeroPacksMemberBody:
+      "Direct dialogue remains available. Enabling specialized packs requires a Team Lead.",
+    activatePacksCta: "Activate packs",
+    copyRequestCta: "Copy request",
+    copyRequestTemplate:
+      'Hello, could you please activate the required packs on space "{spaceName}" in ORCIA? Thank you.',
+    copyRequestCopiedBanner:
+      "Activation request copied for your Team Lead.",
+  },
   citations: {
     serverVerifiedSourcesTemplate: "{count} server-verified source(s)",
     folderTitleTemplate: 'Folder "{title}"',
     defaultDraftTitle: "Draft",
     defaultResponseDraftTitle: "Response Draft",
+  },
+  processPicker: {
+    title: "Continue in a Process",
+    description:
+      "Select an active process to open while carrying over the context from this reply.",
+    closeLabel: "Close",
+    loadingLabel: "Loading active processes...",
+    emptyNoPacksBody:
+      "No process is available because no pack is enabled on this space.",
+    emptyNoProcessesBody:
+      "No active process is configured yet for this space's packs.",
+    activatePacksCta: "Activate packs →",
+    humanGateLabel: "Human gate",
+    errorContext: "Process picker",
   },
 };

@@ -15,6 +15,7 @@ companions: []
 after: [epic-01-ui-foundation-and-shell-chrome]
 refined: true
 risk: high
+status: done
 ---
 
 # Space Screens UI Alignment

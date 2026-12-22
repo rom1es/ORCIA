@@ -521,12 +521,19 @@ export {
   type UiAssistantOrciaDocumentOption,
 } from "./primitives/AssistantPromptPlusAndAutocomplete";
 export {
+  AssistantActiveStreamContent,
+  type AssistantActiveStreamContentProps,
+} from "./primitives/AssistantActiveStreamContent";
+export {
+  AssistantInBubbleCitations,
   AssistantReplyBubble,
   AssistantResponseFooterActionsAndCitations,
   AssistantThinkingSliderIndicator,
   AssistantUserQuestionBubble,
+  extractMentionedAgentSlug,
   sanitizeAssistantDisplayReply,
   ThinkingDots,
+  type AssistantInBubbleCitationsProps,
   type AssistantReplyBubbleProps,
   type AssistantResponseFooterActionsAndCitationsProps,
   type AssistantResponseFooterLabels,

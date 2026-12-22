@@ -147,11 +147,28 @@ export function parseServerCitationMap(rawCitationMap: unknown): ParsedServerCit
 
 export function citationMapToRagItems(rawCitationMap: unknown): readonly UiAssistantRagCitationItem[] {
   const parsed = parseServerCitationMap(rawCitationMap);
-  return parsed.sources.map((src) => ({
+  const sourceItems: UiAssistantRagCitationItem[] = parsed.sources.map((src) => ({
     title: src.title,
     uri: src.uri,
-    ...(src.snippet ? { snippet: src.snippet } : {}),
+    kind: "source",
+    tag: src.tag,
+    ...(src.snippet ? { snippet: src.snippet, detail: src.snippet } : {}),
   }));
+  const glossaryItems: UiAssistantRagCitationItem[] = parsed.glossaryItems.map((item) => ({
+    title: item.label,
+    uri: "",
+    kind: "glossary",
+    tag: item.tag,
+    ...(item.definition ? { detail: item.definition } : {}),
+  }));
+  const toolItems: UiAssistantRagCitationItem[] = parsed.toolOutputs.map((tool) => ({
+    title: tool.toolName,
+    uri: tool.connectorUri,
+    kind: "tool",
+    tag: tool.tag,
+    ...(tool.summary ? { detail: tool.summary } : {}),
+  }));
+  return [...sourceItems, ...glossaryItems, ...toolItems];
 }
 
 export function buildAssistantCitationCardPreview(params: {
