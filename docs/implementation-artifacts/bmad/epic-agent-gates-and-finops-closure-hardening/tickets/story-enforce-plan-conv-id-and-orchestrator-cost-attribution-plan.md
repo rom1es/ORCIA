@@ -3,7 +3,7 @@ title: 'Enforce plan_conv_id in close_story and Attribute Cost'
 type: feature
 ticket: '3'
 created: '2026-12-22'
-status: built
+status: done
 plan_conv_id: 'd372adf7-bbf5-447e-93b9-37868bc7721e'
 exec_conv_ids: ['3900151c-5d98-4085-bc90-05ba9ca06186']
 baseline_revision: '402f3e628c952a4e2ecafef1f3fe634631801128' # pragma: allowlist secret
