@@ -36,6 +36,8 @@ from scripts.agent_token_report import CostModelConfig, aggregate_reports
 
 from scripts import agent_finops_audit
 
+from ._finops_audit_fixtures import setup_workflow_fixture
+
 REPO_ROOT = Path(__file__).resolve().parents[3]
 
 
@@ -950,3 +952,105 @@ def test_list_projects_and_flag_conflicts(
         ["--list-projects", "--project-id", "p1"],
     ):
         assert agent_finops_audit.main(bad_args) == 2
+
+
+def test_workflow_child_discovery_filters_and_active_exclusion(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    fx = setup_workflow_fixture(tmp_path)
+    monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", fx["self_active"])
+    out_json = tmp_path / "wf.json"
+    rc = agent_finops_audit.main(
+        [
+            "--conv",
+            fx["root_id"],
+            "--transcripts-dir",
+            str(fx["tdir"]),
+            "--summaries-db",
+            str(fx["db"]),
+            "--no-tlr",
+            "--format",
+            "json",
+            "--output",
+            str(out_json),
+        ]
+    )
+    assert rc == 0
+    payload = json.loads(out_json.read_text(encoding="utf-8"))
+    assert payload["scope"]["workflow_children_discovered"] == 2
+    assert payload["scope"]["workflow_child_conv_ids"] == [fx["self_1"], fx["self_2"]]
+    assert set(payload["telemetry"]["matched_conv_ids"]) == {
+        fx["root_id"],
+        fx["self_1"],
+        fx["self_2"],
+        fx["research_1"],
+    }
+    assert payload["telemetry"]["conversations_matched"] == 4
+
+    rc_md = agent_finops_audit.main(
+        [
+            "--conv",
+            fx["root_id"],
+            "--transcripts-dir",
+            str(fx["tdir"]),
+            "--summaries-db",
+            str(fx["db"]),
+            "--no-tlr",
+            "--format",
+            "markdown",
+        ]
+    )
+    assert rc_md == 0
+    assert "**Workflow Children:** `2`" in capsys.readouterr().out
+
+
+def test_workflow_child_dedup_and_opt_out(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    fx = setup_workflow_fixture(tmp_path)
+    monkeypatch.setenv("ANTIGRAVITY_CONVERSATION_ID", fx["self_active"])
+
+    dedup_json = tmp_path / "dedup.json"
+    rc = agent_finops_audit.main(
+        [
+            "--conv",
+            fx["root_id"],
+            "--conv",
+            fx["self_1"],
+            "--transcripts-dir",
+            str(fx["tdir"]),
+            "--summaries-db",
+            str(fx["db"]),
+            "--no-tlr",
+            "--format",
+            "json",
+            "--output",
+            str(dedup_json),
+        ]
+    )
+    assert rc == 0
+    dedup = json.loads(dedup_json.read_text(encoding="utf-8"))
+    assert dedup["scope"]["workflow_children_discovered"] == 1
+    assert dedup["scope"]["workflow_child_conv_ids"] == [fx["self_2"]]
+    assert dedup["telemetry"]["conversations_matched"] == 4
+
+    opt_out_json = tmp_path / "opt_out.json"
+    rc_off = agent_finops_audit.main(
+        [
+            "--conv",
+            fx["root_id"],
+            "--no-workflow-children",
+            "--transcripts-dir",
+            str(fx["tdir"]),
+            "--summaries-db",
+            str(fx["db"]),
+            "--no-tlr",
+            "--format",
+            "json",
+            "--output",
+            str(opt_out_json),
+        ]
+    )
+    assert rc_off == 0
+    off = json.loads(opt_out_json.read_text(encoding="utf-8"))
+    assert off["scope"]["workflow_children_discovered"] == 0
+    assert off["scope"]["workflow_child_conv_ids"] == []
+    assert off["telemetry"]["matched_conv_ids"] == [fx["root_id"]]
