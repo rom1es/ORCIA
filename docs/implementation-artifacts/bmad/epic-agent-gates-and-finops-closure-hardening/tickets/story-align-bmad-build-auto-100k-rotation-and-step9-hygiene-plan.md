@@ -3,7 +3,7 @@ title: 'Align bmad-build-auto 100k Rotation and Step 9 Hygiene'
 type: chore
 ticket: '2'
 created: '2026-12-22'
-status: built
+status: done
 plan_conv_id: '74d052ef-f102-4985-a8bb-2402921d952a'
 baseline_revision: 'cfabba75af17edab3597d6df53a0a59c1f72cbda' # pragma: allowlist secret
 route: full

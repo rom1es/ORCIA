@@ -3,7 +3,7 @@ title: 'Wire TS Typecheck and Fast UI Audits in Post-Worker Gate'
 type: feature
 ticket: '1'
 created: '2026-12-22'
-status: built
+status: done
 plan_conv_id: 'a9530cc5-1704-45d7-a06a-2834fc2b7fa4'
 baseline_revision: 'bab049cca6391b79ed7f4d1926fcc40e3c08e1b2' # pragma: allowlist secret
 route: full
