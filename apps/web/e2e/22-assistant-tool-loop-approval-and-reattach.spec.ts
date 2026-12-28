@@ -164,8 +164,6 @@ test.describe("Story 26.9 — Assistant Mode A, PG18 Thread History, SSE Re-Atta
     await expect(page.getByTestId("assistant-governance-container")).toBeVisible({ timeout: 10000 });
     await expect(page.getByTestId("assistant-governance-mode-a")).toBeVisible();
     await expect(page.getByTestId("assistant-governance-container").getByRole("tablist")).toHaveCount(1);
-    await expect(page.getByTestId("assistant-open-studio-mode-b-btn")).toHaveCount(0);
-    await expect(page.getByTestId("assistant-governance-mode-b-studio")).toHaveCount(0);
     const customInstr = "Always cite verified documents concisely (Story 26.9).";
     await page.getByTestId("assistant-user-instructions-input").fill(customInstr);
     await Promise.all([

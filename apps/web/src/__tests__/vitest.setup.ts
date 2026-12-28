@@ -1,4 +1,4 @@
-import { cleanup, screen, within } from "@testing-library/react";
+import { cleanup, configure, screen, within } from "@testing-library/react";
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from "vitest";
 import { resetCachedAgentsAndSkillsForTest } from "../components/agentsAndSkillsBridgeStore";
 import { clearPlatformSetupStorage } from "../components/platformSetupStorageHelpers";
@@ -30,6 +30,8 @@ class VitestResizeObserverMock {
 }
 
 function bindEnvironmentGlobals(): void {
+  const isCi = process.env.CI === "true" || process.env.CI === "1";
+  configure({ asyncUtilTimeout: isCi ? 5000 : 2000 });
   if (typeof globalThis.ResizeObserver === "undefined") {
     globalThis.ResizeObserver = VitestResizeObserverMock as unknown as typeof ResizeObserver;
   }

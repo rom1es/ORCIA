@@ -1,5 +1,5 @@
 import { OrciaDialog, OrciaIcon } from "@orcia/ui";
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
 import type {
   CreateWorkspaceDatasourceRequest,
   EnterpriseConnectorItemResponse,
@@ -106,27 +106,30 @@ export function WorkspaceSourceAttachModal({
     setForm((prev) => ({ ...prev, [key]: value }));
   };
 
+  const hasActiveEmbeddingModelRef = useRef(hasActiveEmbeddingModel);
+  hasActiveEmbeddingModelRef.current = hasActiveEmbeddingModel;
   useEffect(() => {
-    setSubmitError(null);
-    setGitActionError(null);
-    setProbeResult(null);
-    setIsCopiedSshKey(false);
-    setAccessModeManuallySelected(false);
+    setSubmitError(null); setGitActionError(null); setProbeResult(null);
+    setIsCopiedSshKey(false); setAccessModeManuallySelected(false);
     setActiveDatasourceId(editingDatasource?.id ?? null);
     setAliasManuallyEdited(Boolean(editingDatasource));
     setGitAccessMode(inferInitialGitAccessMode(editingDatasource));
     setSshPublicKey(editingDatasource?.ssh_public_key ?? null);
     setSshKeyFingerprint(editingDatasource?.ssh_key_fingerprint ?? null);
-    setForm(buildInitialAttachFormState(editingDatasource, hasActiveEmbeddingModel));
-  }, [editingDatasource, isOpen, hasActiveEmbeddingModel]);
+    setForm(buildInitialAttachFormState(editingDatasource, hasActiveEmbeddingModelRef.current));
+  }, [editingDatasource, isOpen]);
+  useEffect(() => {
+    if (isOpen && !editingDatasource && !hasActiveEmbeddingModel) {
+      setForm((prev) =>
+        prev.nature === "SOURCE_CODE"
+          ? prev
+          : { ...prev, nature: "SOURCE_CODE", scheme: "git", cgEnabled: false },
+      );
+    }
+  }, [editingDatasource, hasActiveEmbeddingModel, isOpen]);
 
   const handleNatureChange = (newNature: WorkspaceSourceAttachFormState["nature"]) => {
-    const { nextForm, parsed } = applyNatureChangeToForm(
-      form,
-      newNature,
-      Boolean(editingDatasource),
-      aliasManuallyEdited,
-    );
+    const { nextForm, parsed } = applyNatureChangeToForm(form, newNature, Boolean(editingDatasource), aliasManuallyEdited);
     setForm(nextForm);
     if (newNature === "SOURCE_CODE" && parsed?.isSshUri && !accessModeManuallySelected) {
       setGitAccessMode("SSH_DEPLOY_KEY");
@@ -367,9 +370,7 @@ export function WorkspaceSourceAttachModal({
           />
         ) : null}
 
-        <div
-          style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "6px" }}
-        >
+        <div style={{ display: "flex", justifyContent: "flex-end", gap: "8px", marginTop: "6px" }}>
           <button
             type="button"
             data-testid="modal-source-cancel-btn"

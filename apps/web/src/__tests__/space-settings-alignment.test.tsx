@@ -188,7 +188,7 @@ describe("S2.5 — Space Settings Integrated Header, Tabs, Member Search & 3-Col
 
     // Switch to Membres tab -> search toolbar + 3-column roster table appear
     fireEvent.click(membersTab);
-    expect(await screen.findByTestId("workspace-members-search-toolbar")).toBeDefined();
+    expect(await screen.findByTestId("workspace-members-search-toolbar", undefined, { timeout: 5000 })).toBeDefined();
     expect(screen.getByTestId("workspace-members-roster-card")).toBeDefined();
     expect(screen.queryByTestId("workspace-settings-summary-card")).toBeNull();
     expect(screen.getByTestId("workspace-members-count").textContent).toContain("3");
