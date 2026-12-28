@@ -1,0 +1,17 @@
+apps/web/dist/
+packages/*/dist/
+packages/api-client/src/generated/
+pnpm-lock.yaml
+uv.lock
+.tmp/
+.gitnexus/
+.agent_check/
+.orcia-run/
+.next/
+.turbo/
+mutants/
+audit-artifacts/
+playwright-report/
+test-results/
+coverage/
+.hypothesis/

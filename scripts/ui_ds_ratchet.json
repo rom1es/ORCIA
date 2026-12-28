@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "description": "Non-increasing per-file legacy UI/DS ceilings enforced by scripts/check_ui_ds_invariants.mjs.",
+  "ceilings": {
+    "textWhite": {
+      "apps/web/src/features/admin/ai-models/AiModelReindexPanel.tsx": 1,
+      "packages/ui/src/primitives/AssistantCitationPillsAndArtifactCard.tsx": 1,
+      "packages/ui/src/primitives/AssistantFolderNotesDrawer.tsx": 1,
+      "packages/ui/src/primitives/AssistantFoldersAndCollaborativeThreadView.tsx": 1,
+      "packages/ui/src/primitives/AssistantStickyFooterBadges.tsx": 2
+    },
+    "rgba": {
+      "apps/web/src/features/admin/connectors/ConnectorGitActionsPanel.tsx": 4,
+      "apps/web/src/features/workspaces/sources/WorkspaceSourceAttachGitAccessSection.tsx": 4,
+      "packages/ui/src/primitives/OrciaKnownUserComboboxDropdown.tsx": 1,
+      "packages/ui/src/primitives/OrciaModelComboboxDropdown.tsx": 1,
+      "packages/ui/src/primitives/OrciaSearchableSelect.tsx": 1
+    },
+    "orciaPageHeader": {
+      "apps/web/src/components/ModuleWorkspaceView.tsx": 1
+    },
+    "orciaBentoCard": {
+      "apps/web/src/components/OrciaRootErrorBoundary.tsx": 1,
+      "apps/web/src/components/SimplifiedProcessBuilderSection.tsx": 2,
+      "apps/web/src/features/admin/auth/SettingsAuthenticationSection.tsx": 1,
+      "apps/web/src/features/admin/connectors/AdminMcpAppPinningPanel.tsx": 1,
+      "apps/web/src/features/admin/connectors/EnterpriseConnectorsSettingsSection.tsx": 1,
+      "apps/web/src/features/admin/iam/IamNativeRoleMatrixCard.tsx": 1,
+      "apps/web/src/features/admin/iam/IamSecopsExceptionsDrawer.tsx": 1,
+      "apps/web/src/features/admin/index.tsx": 2,
+      "apps/web/src/features/catalog/CatalogSubcomponents.tsx": 1,
+      "apps/web/src/features/cockpit/CockpitHumanLedGovernanceSection.tsx": 1,
+      "apps/web/src/features/cockpit/PlatformOnboardingChecklistCard.tsx": 1,
+      "apps/web/src/features/gates/GatesAdaptiveReviewHeaderCard.tsx": 1,
+      "apps/web/src/features/gates/OrciaDocumentationProcessCard.tsx": 1,
+      "apps/web/src/features/gates/index.tsx": 1,
+      "apps/web/src/features/inbox/InboxNotificationsCenterView.tsx": 1,
+      "apps/web/src/features/settings/packs/PackCardItem.tsx": 1,
+      "apps/web/src/features/settings/packs/Tier2PluginGovernancePanel.tsx": 1,
+      "apps/web/src/features/shared/EmbeddedCatalogExplorerSection.tsx": 1,
+      "apps/web/src/features/workspaces/CreateWorkspaceCard.tsx": 1,
+      "apps/web/src/routes/SettingsAiModelsSection.tsx": 1,
+      "apps/web/src/routes/SettingsSecondaryTabsSection.tsx": 1,
+      "packages/ui/src/components/AgentsAndSkillsSkillsPanel.tsx": 1,
+      "packages/ui/src/components/SkillStudioCardItem.tsx": 1,
+      "packages/ui/src/components/WorkspaceAssistantPinnedCard.tsx": 1,
+      "packages/ui/src/primitives/ChunkValidationCard.tsx": 1,
+      "packages/ui/src/primitives/CognitiveReviewBriefingGrid.tsx": 1,
+      "packages/ui/src/primitives/DesignSystemControls.tsx": 1,
+      "packages/ui/src/primitives/HelpCenterCatalogView.tsx": 1,
+      "packages/ui/src/primitives/OrciaDataCard.tsx": 1,
+      "packages/ui/src/primitives/OrciaPageHeader.tsx": 1
+    },
+    "legacyRouteDetours": {
+      "apps/web/src/components/buildShellSpeed1Hits.ts": 2
+    }
+  }
+}

@@ -1,0 +1,364 @@
+name: ci
+
+# Full 5-layer AD-17 test pyramid + Security + Contracts & Governance.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  static-and-contracts:
+    name: Static Analysis, Architecture, OpenAPI & Frontend Tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Python dependencies (.venv, dev extras)
+        run: uv sync --frozen --all-packages --extra dev
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Node/TS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Ruff lint & format
+        run: |
+          .venv/bin/ruff check .
+          .venv/bin/ruff format --check .
+
+      - name: Mypy strict
+        run: .venv/bin/mypy --strict packages/orcia-core packages/orcia-connectors apps/api apps/worker
+
+      - name: Import-Linter (AD-19)
+        run: .venv/bin/lint-imports
+
+      - name: Architecture Spine lint
+        run: |
+          .venv/bin/python -c '
+          import json, subprocess, sys
+          proc = subprocess.run(
+              [".venv/bin/python", "scripts/lint_spine.py", "--workspace", "docs/architecture"],
+              capture_output=True, text=True, check=False,
+          )
+          print(proc.stdout)
+          if proc.stderr:
+              print(proc.stderr, file=sys.stderr)
+          data = json.loads(proc.stdout)
+          if proc.returncode != 0 or data.get("ok") is not True or int(data.get("total_findings", 0) or 0) > 0:
+              sys.exit(1)
+          '
+
+      - name: OpenAPI 3.1 SDK 0-diff gate
+        run: .venv/bin/python scripts/export_openapi.py --check
+
+      - name: Deterministic Vitest OpenAPI Mocks 0-diff gate
+        run: .venv/bin/python scripts/generate_vitest_openapi_mocks.py --check
+
+      - name: Test Fixture Index check
+        run: .venv/bin/python scripts/generate_test_fixture_index.py --check
+
+      - name: Turborepo lint, typecheck & Vitest (Fail-Closed)
+        env:
+          DEBUG_PRINT_LIMIT: "1000"
+        run: pnpm turbo run lint typecheck test
+
+      - name: Capabilities & Showcase sync check
+        run: pnpm site:check
+
+      - name: Design System bridge check
+        run: pnpm ds:check
+
+  python-unit-evals-security:
+    name: Python Layers 1a, 3, 4 & Security ($0 LLM)
+    needs: [static-and-contracts]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Python dependencies (.venv, dev extras)
+        run: uv sync --frozen --all-packages --extra dev
+
+      - name: Pytest Unit, Contract, Conformance, Evals & Security + Coverage
+        env:
+          ORCIA_USE_CASSETTE_LLM: "true"
+        run: |
+          mkdir -p .agent_check/cov_hook
+          cat <<'EOF' > .agent_check/cov_hook/sitecustomize.py
+          import os
+          if os.environ.get("COVERAGE_PROCESS_START"):
+              try:
+                  import coverage
+                  coverage.process_startup()
+              except Exception:
+                  pass
+          EOF
+          PYTHONPATH="$(pwd)/.agent_check/cov_hook${PYTHONPATH:+:$PYTHONPATH}" \
+          COVERAGE_PROCESS_START="$(pwd)/pyproject.toml" \
+          COVERAGE_FILE="$(pwd)/.coverage.unit" \
+          .venv/bin/coverage run --parallel-mode --branch -m pytest \
+            tests/unit tests/contract tests/conformance tests/evals tests/security \
+            -n auto --dist loadfile --no-cov --durations=10 -m "not contract_fuzz and not perf and not eval_live" -q
+          COVERAGE_FILE="$(pwd)/.coverage.unit" .venv/bin/coverage combine
+          .venv/bin/coverage xml --data-file=.coverage.unit -o coverage-unit.xml
+          rm -rf .agent_check/cov_hook
+
+      - name: Upload coverage unit
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-coverage-unit
+          path: |
+            .coverage.unit
+            coverage-unit.xml
+          retention-days: 7
+
+  python-integration-pg18:
+    name: Python Layer 2 PG18 + Redis + SeaweedFS
+    needs: [static-and-contracts]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Python dependencies (.venv, dev extras)
+        run: uv sync --frozen --all-packages --extra dev
+
+      - name: Pre-pull ephemeral Docker images
+        run: |
+          docker pull pgvector/pgvector:pg18
+          docker pull redis:7.4.2-alpine
+          docker pull chrislusf/seaweedfs:4.17
+
+      - name: Pytest Vertical Integration PostgreSQL 18 + Coverage
+        env:
+          ORCIA_USE_CASSETTE_LLM: "true"
+        run: |
+          mkdir -p .agent_check/cov_hook
+          cat <<'EOF' > .agent_check/cov_hook/sitecustomize.py
+          import os
+          if os.environ.get("COVERAGE_PROCESS_START"):
+              try:
+                  import coverage
+                  coverage.process_startup()
+              except Exception:
+                  pass
+          EOF
+          PYTHONPATH="$(pwd)/.agent_check/cov_hook${PYTHONPATH:+:$PYTHONPATH}" \
+          COVERAGE_PROCESS_START="$(pwd)/pyproject.toml" \
+          COVERAGE_FILE="$(pwd)/.coverage.integration" \
+          .venv/bin/coverage run --parallel-mode --branch -m pytest \
+            tests/integration -n 4 --dist loadfile --no-cov -m "not perf" -q
+          COVERAGE_FILE="$(pwd)/.coverage.integration" .venv/bin/coverage combine
+          rm -rf .agent_check/cov_hook
+
+      - name: Upload coverage integration
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-coverage-integration
+          path: .coverage.integration
+          retention-days: 7
+
+  python-coverage-gate:
+    name: Combine Coverage, Tier-1 Gates & Executable diff-cover (>= 80%)
+    needs: [python-unit-evals-security, python-integration-pg18]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Python dependencies (.venv, dev extras)
+        run: uv sync --frozen --all-packages --extra dev
+
+      - name: Download unit coverage data
+        uses: actions/download-artifact@v4
+        with:
+          name: python-coverage-unit
+
+      - name: Download integration coverage data
+        uses: actions/download-artifact@v4
+        with:
+          name: python-coverage-integration
+
+      - name: Combine Coverage & Report
+        run: |
+          .venv/bin/coverage combine .coverage.unit .coverage.integration
+          .venv/bin/coverage xml -o coverage-combined.xml
+          .venv/bin/coverage report --show-missing --skip-covered
+
+      - name: Tier-1 Branch Coverage Gate (main only)
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.0 \
+            python -m eng_guardrails.stacks.python.coverage_gate \
+            --repo-root . \
+            --xml coverage-combined.xml \
+            --mode enforce \
+            --enforce-domain auth_iam \
+            --enforce-domain destructive_isolation \
+            --enforce-domain core_worker_packs_rag \
+            --enforce-domain llm_safety
+
+      - name: Executable diff-cover (>= 80%)
+        if: github.event_name == 'pull_request'
+        run: |
+          .venv/bin/python -m diff_cover.diff_cover_tool coverage-combined.xml \
+            --compare-branch="origin/${{ github.base_ref }}" \
+            --fail-under=80
+
+      - name: Upload combined coverage report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-coverage-combined
+          path: coverage-combined.xml
+          retention-days: 7
+
+  supply-chain-and-licenses:
+    name: Supply-Chain & Apache-2.0 License Gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Python dependencies (.venv, dev extras)
+        run: uv sync --frozen --all-packages --extra dev
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Node/TS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Python dependency hygiene (deptry)
+        run: uvx deptry .
+
+      - name: Python vulnerability audit (pip-audit)
+        run: |
+          uv export --frozen --no-dev --no-emit-workspace --format requirements-txt -o /tmp/orcia-req.txt
+          uvx pip-audit -r /tmp/orcia-req.txt
+
+      - name: Node vulnerability audit (pnpm audit --audit-level=high)
+        run: pnpm audit --audit-level=high
+
+      - name: Apache-2.0 License Allowlist (Python & Node)
+        run: |
+          .venv/bin/python -c '
+          import json, subprocess, sys
+          from pathlib import Path
+          from scripts.generate_third_party_licenses import (
+              WORKSPACE_PY_PACKAGES,
+              _load_locked_python_versions,
+              _normalize_license,
+              _normalize_pkg_name,
+          )
+          ALLOWED = {
+              "0BSD",
+              "Apache 2.0; Apache Software License",
+              "Apache Software License",
+              "Apache Software License; Apache-2.0",
+              "Apache-2.0",
+              "Apache-2.0 OR BSD-2-Clause",
+              "Apache-2.0 OR BSD-3-Clause",
+              "BSD",
+              "BSD 2-Clause License; BSD License",
+              "BSD License",
+              "BSD-2-Clause",
+              "BSD-2-Clause AND Unlicense AND MIT",
+              "BSD-3-Clause",
+              "BSD; BSD License",
+              "BlueOak-1.0.0",
+              "CC0-1.0",
+              "ISC",
+              "MIT",
+              "MIT AND PSF-2.0",
+              "MIT AND PSF-2.0 AND Apache-2.0",
+              "MIT License",
+              "MIT OR Apache-2.0",
+              "MIT-0",
+              "MIT; MIT License",
+              "MPL-2.0",
+              "PSF-2.0",
+              "Python Software Foundation License; Python-2.0.1",
+              "Python-2.0",
+              "Unlicense",
+          }
+          EXCEPTIONS = {
+              ("py", "dramatiq"): {"LGPL-3.0-or-later"},
+              ("py", "psycopg"): {"LGPL-3.0-only"},
+              ("py", "psycopg-binary"): {"LGPL-3.0-only"},
+              ("node", "caniuse-lite"): {"CC-BY-4.0"},
+          }
+          violations = []
+          locked = _load_locked_python_versions(Path("."))
+          py_data = json.loads(subprocess.check_output(
+              ["uvx", "pip-licenses", "--python", ".venv/bin/python", "--format=json"], text=True
+          ))
+          for item in py_data:
+              name = _normalize_pkg_name(str(item.get("Name", "")))
+              if not name or name in WORKSPACE_PY_PACKAGES or name not in locked:
+                  continue
+              lic = _normalize_license(name, str(item.get("License", "")))
+              if lic not in ALLOWED and lic not in EXCEPTIONS.get(("py", name), set()):
+                  violations.append(f"python:{name}={lic}")
+          node_data = json.loads(subprocess.check_output(
+              ["pnpm", "licenses", "list", "--json", "--long"], text=True
+          ))
+          for raw_lic, pkgs in node_data.items():
+              lic = _normalize_license("", str(raw_lic))
+              for pkg in pkgs:
+                  name = str(pkg.get("name", "")).strip()
+                  if lic not in ALLOWED and lic not in EXCEPTIONS.get(("node", name), set()):
+                      violations.append(f"node:{name}={lic}")
+          if violations:
+              print("Disallowed licenses found:", file=sys.stderr)
+              for v in sorted(set(violations)):
+                  print(f"  - {v}", file=sys.stderr)
+              sys.exit(1)
+          print(f"License allowlist OK ({len(locked)} locked Python packages checked).")
+          '

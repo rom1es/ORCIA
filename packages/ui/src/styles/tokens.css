@@ -1,0 +1,13 @@
+/**
+ * ORCIA Design System — Direction C ("InsideBox Crisp Studio & Rich SaaS Dropdowns")
+ * Modular stylesheet entrypoint (`DESIGN.md`). Raw hex colors live exclusively in `styles/`.
+ */
+
+@import "./tokens-palette.css";
+@import "./tokens-dark.css";
+@import "./tokens-shell.css";
+@import "./tokens-trace.css";
+@import "./tokens-components.css";
+@import "./tokens-headers.css";
+@import "./tokens-actions.css";
+@import "./tokens-overlays.css";

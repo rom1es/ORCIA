@@ -1,0 +1,182 @@
+name: e2e
+
+# Standalone sharded Playwright E2E workflow (auto-runs on main, schedule, workflow_dispatch,
+# and non-fork PRs; external fork PRs require the `run-e2e` label).
+on:
+  push:
+    branches: [main]
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+  workflow_call:
+  workflow_dispatch:
+  schedule:
+    # Nightly Playwright E2E sweep
+    - cron: "0 3 * * *"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-web-e2e:
+    name: Build Web SPA (E2E)
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'run-e2e') ||
+      (github.event.action != 'labeled' && (github.event.pull_request.head.repo.fork == false || contains(github.event.pull_request.labels.*.name, 'run-e2e')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Node/TS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build @orcia/web SPA
+        run: pnpm --filter @orcia/web build
+
+      - name: Upload prebuilt @orcia/web dist
+        uses: actions/upload-artifact@v4
+        with:
+          name: orcia-web-e2e-dist
+          path: apps/web/dist
+          if-no-files-found: error
+          retention-days: 1
+
+  playwright-e2e-sharded:
+    name: E2E Shard (${{ matrix.shard }})
+    needs: [build-web-e2e]
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.action == 'labeled' && github.event.label.name == 'run-e2e') ||
+      (github.event.action != 'labeled' && (github.event.pull_request.head.repo.fork == false || contains(github.event.pull_request.labels.*.name, 'run-e2e')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ["1/4", "2/4", "3/4", "4/4"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Python dependencies (.venv, dev extras)
+        run: uv sync --frozen --all-packages --extra dev
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - run: pnpm install --frozen-lockfile
+
+      - name: Download prebuilt @orcia/web dist
+        uses: actions/download-artifact@v4
+        with:
+          name: orcia-web-e2e-dist
+          path: apps/web/dist
+
+      - name: Resolve Playwright version
+        id: playwright-version
+        run: echo "version=$(node -p "require('./apps/web/node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright-version.outputs.version }}
+
+      - name: Install Playwright Chromium (cache miss)
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @orcia/web exec playwright install --with-deps chromium
+
+      - name: Install Playwright OS dependencies (cache hit)
+        if: steps.playwright-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @orcia/web exec playwright install-deps chromium
+
+      - name: Pre-pull ephemeral stack images
+        run: |
+          docker pull pgvector/pgvector:pg18
+          docker pull redis:7.4.2-alpine
+
+      - name: Playwright E2E tests (shard ${{ matrix.shard }}, --retries=0)
+        env:
+          ORCIA_E2E_CAMPAIGN_DIR: test-results/e2e-campaign-ci
+          ORCIA_E2E_SKIP_BUILD: "1"
+          PLAYWRIGHT_JSON_OUTPUT_NAME: playwright-results-shard-${{ strategy.job-index }}.json
+        run: |
+          mkdir -p test-results/e2e-campaign-ci
+          pnpm --filter @orcia/web exec playwright test \
+            --shard=${{ matrix.shard }} \
+            --retries=0 \
+            --max-failures=0 \
+            --reporter=list,json
+
+      - name: Upload Playwright report, traces, and PNG screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-shard-${{ strategy.job-index }}
+          path: |
+            apps/web/playwright-report
+            apps/web/test-results
+            apps/web/playwright-results-shard-*.json
+            test-results/e2e-campaign-ci
+          if-no-files-found: ignore
+          retention-days: 7
+
+  e2e-merge-and-check:
+    name: Merge E2E JSON Reports
+    needs: [playwright-e2e-sharded]
+    if: always() && needs.playwright-e2e-sharded.result != 'cancelled' && needs.playwright-e2e-sharded.result != 'skipped'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download shard artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: playwright-report-shard-*
+          path: e2e-consolidated
+          merge-multiple: true
+
+      - name: Consolidate E2E JSON, PNG count & reliability summary
+        run: |
+          uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.0 \
+            python -m eng_guardrails.core.ci_reliability_summary e2e \
+            --input-dir e2e-consolidated \
+            --merged-output e2e-consolidated/playwright-results-merged.json \
+            --output e2e-consolidated/e2e-reliability-summary.json \
+            --github-step-summary "${GITHUB_STEP_SUMMARY:-}"
+
+      - name: Upload consolidated E2E report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report-consolidated
+          path: e2e-consolidated
+          if-no-files-found: ignore
+          retention-days: 7

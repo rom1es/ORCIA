@@ -1,0 +1,536 @@
+# THIRD-PARTY LICENSES
+
+Machine-generated inventory of third-party Python and Node.js dependencies
+declared by ORCIA (default + dev lockfiles; optional `orcia-worker[indexing-cuda]`
+is excluded from default installs — see `NOTICE` for details).
+
+Regenerate:
+    .venv/bin/python scripts/generate_third_party_licenses.py
+
+Verify:
+    .venv/bin/python scripts/generate_third_party_licenses.py --check
+
+## Python Dependencies (116 packages)
+
+| Package | Version | License | Upstream |
+| --- | --- | --- | --- |
+| alembic | 1.20.1 | MIT | https://alembic.sqlalchemy.org |
+| annotated-doc | 0.0.7 | MIT | https://github.com/fastapi/annotated-doc |
+| annotated-types | 0.8.0 | MIT | https://github.com/annotated-types/annotated-types |
+| anyio | 4.16.0 | MIT | https://anyio.readthedocs.io/en/stable/versionhistory.html |
+| argon2-cffi | 25.1.0 | MIT | https://github.com/hynek/argon2-cffi/blob/main/CHANGELOG.md |
+| argon2-cffi-bindings | 26.2.0 | MIT | https://github.com/hynek/argon2-cffi-bindings/blob/main/CHANGELOG.md |
+| asgiref | 3.14.0 | BSD-3-Clause | https://github.com/django/asgiref/ |
+| ast_serialize | 0.13.1 | MIT | https://github.com/mypyc/ast_serialize |
+| asyncpg | 0.32.0 | Apache-2.0 | - |
+| certifi | 2026.11.20 | MPL-2.0 | https://github.com/certifi/python-certifi |
+| cffi | 2.1.1 | MIT-0 | https://cffi.readthedocs.io/en/latest/whatsnew.html |
+| cfgv | 3.5.0 | MIT | https://github.com/asottile/cfgv |
+| chardet | 7.8.0 | 0BSD | https://github.com/chardet/chardet |
+| charset-normalizer | 3.5.3 | MIT | https://github.com/jawah/charset_normalizer/blob/master/CHANGELOG.md |
+| click | 8.5.1 | BSD-3-Clause | https://github.com/pallets/click/ |
+| coverage | 7.18.1 | Apache-2.0 | https://github.com/coveragepy/coveragepy |
+| croniter | 8.0.1 | MIT | https://github.com/pallets-eco/croniter |
+| cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause | https://github.com/pyca/cryptography |
+| dbos | 3.6.0 | MIT; MIT License | - |
+| detect-secrets | 1.5.0 | Apache Software License | https://github.com/Yelp/detect-secrets |
+| diff_cover | 12.0.0 | Apache-2.0 | https://github.com/Bachmann1234/diff-cover |
+| distlib | 0.4.5 | Python Software Foundation License; Python-2.0.1 | https://github.com/pypa/distlib |
+| docker | 7.2.0 | Apache-2.0 | https://github.com/docker/docker-py |
+| dramatiq | 2.2.1 | LGPL-3.0-or-later | https://github.com/Bogdanp/dramatiq |
+| execnet | 2.1.2 | MIT | https://execnet.readthedocs.io/en/latest/ |
+| fastapi | 0.169.0 | MIT | https://github.com/fastapi/fastapi |
+| filelock | 4.7.0 | MIT | https://github.com/tox-dev/filelock |
+| googleapis-common-protos | 1.76.0 | Apache-2.0 | https://github.com/googleapis/google-cloud-python/tree/main/packages/googleapis-common-protos |
+| graphql-core | 3.3.2 | MIT | https://github.com/graphql-python/graphql-core |
+| greenlet | 3.5.6 | MIT AND PSF-2.0 | https://greenlet.readthedocs.io |
+| grimp | 3.21 | BSD 2-Clause License; BSD License | https://grimp.readthedocs.io/ |
+| h11 | 0.16.0 | MIT; MIT License | https://github.com/python-hyper/h11 |
+| harfile | 0.8.0 | MIT | https://github.com/schemathesis/harfile/blob/main/CHANGELOG.md |
+| httpcore | 1.0.9 | BSD-3-Clause | https://www.encode.io/httpcore/ |
+| httpx | 0.29.0 | BSD-3-Clause | https://github.com/encode/httpx |
+| hypothesis | 6.179.0 | MPL-2.0 | https://hypothesis.works |
+| hypothesis-graphql | 0.13.7 | MIT | https://github.com/Stranger6667/hypothesis-graphql/blob/master/CHANGELOG.md |
+| identify | 2.6.20 | MIT | https://github.com/pre-commit/identify |
+| idna | 3.22 | BSD-3-Clause | https://github.com/kjd/idna |
+| import-linter | 2.18 | BSD 2-Clause License; BSD License | https://import-linter.readthedocs.io/ |
+| iniconfig | 2.3.1 | MIT | https://github.com/pytest-dev/iniconfig |
+| Jinja2 | 3.1.6 | BSD License | https://github.com/pallets/jinja/ |
+| jsonschema_rs | 0.67.0 | MIT; MIT License | https://github.com/Stranger6667/jsonschema/tree/master/crates/jsonschema-py |
+| libcst | 1.10.0 | MIT AND PSF-2.0 AND Apache-2.0 | https://github.com/Instagram/LibCST/blob/main/CHANGELOG.md |
+| librt | 0.17.0 | MIT | https://github.com/mypyc/librt |
+| linkify-it-py | 2.2.3 | MIT; MIT License | https://github.com/tsutsu3/linkify-it-py |
+| Mako | 1.4.3 | MIT | https://www.makotemplates.org/ |
+| markdown-it-py | 4.4.0 | MIT License | https://github.com/executablebooks/markdown-it-py |
+| MarkupSafe | 3.0.4 | BSD-3-Clause | https://github.com/pallets/markupsafe/ |
+| mdit-py-plugins | 0.8.0 | MIT License | https://github.com/executablebooks/mdit-py-plugins |
+| mdurl | 0.1.2 | MIT License | https://github.com/executablebooks/mdurl |
+| minio | 7.2.20 | Apache Software License; Apache-2.0 | https://github.com/minio/minio-py |
+| mutmut | 3.10.0 | BSD-3-Clause | https://github.com/boxed/mutmut |
+| mypy | 2.5.0 | MIT | https://www.mypy-lang.org/ |
+| mypy_extensions | 1.2.0 | MIT | https://github.com/python/mypy_extensions |
+| nodeenv | 1.12.0 | BSD; BSD License | https://github.com/ekalinin/nodeenv |
+| opentelemetry-api | 1.46.2 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-api |
+| opentelemetry-exporter-http-transport | 0.67b2 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-python/tree/main/exporter/opentelemetry-exporter-http-transport |
+| opentelemetry-exporter-otlp-common | 0.67b2 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-python/tree/main/exporter/opentelemetry-exporter-otlp-common |
+| opentelemetry-exporter-otlp-proto-common | 1.46.2 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-python/tree/main/exporter/opentelemetry-exporter-otlp-proto-common |
+| opentelemetry-exporter-otlp-proto-http | 1.46.2 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-python/tree/main/exporter/opentelemetry-exporter-otlp-proto-http |
+| opentelemetry-instrumentation | 0.67b2 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-python-contrib/tree/main/opentelemetry-instrumentation |
+| opentelemetry-instrumentation-asgi | 0.67b2 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-python-contrib/tree/main/instrumentation/opentelemetry-instrumentation-asgi |
+| opentelemetry-instrumentation-fastapi | 0.67b2 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-python-contrib/tree/main/instrumentation/opentelemetry-instrumentation-fastapi |
+| opentelemetry-instrumentation-httpx | 0.67b2 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-python-contrib/tree/main/instrumentation/opentelemetry-instrumentation-httpx |
+| opentelemetry-instrumentation-sqlalchemy | 0.67b2 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-python-contrib/tree/main/instrumentation/opentelemetry-instrumentation-sqlalchemy |
+| opentelemetry-proto | 1.46.2 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-proto |
+| opentelemetry-sdk | 1.46.2 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-sdk |
+| opentelemetry-semantic-conventions | 0.67b2 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-python/tree/main/opentelemetry-semantic-conventions |
+| opentelemetry-util-http | 0.67b2 | Apache-2.0 | https://github.com/open-telemetry/opentelemetry-python-contrib/tree/main/util/opentelemetry-util-http |
+| packaging | 26.4 | Apache-2.0 OR BSD-2-Clause | https://github.com/pypa/packaging |
+| pathspec | 1.1.1 | MPL-2.0 | https://python-path-specification.readthedocs.io/en/latest/index.html |
+| platformdirs | 4.16.0 | MIT | https://github.com/tox-dev/platformdirs |
+| pluggy | 1.7.0 | MIT; MIT License | https://github.com/pytest-dev/pluggy |
+| pre_commit | 4.7.0 | MIT | https://github.com/pre-commit/pre-commit |
+| protobuf | 7.37.1 | BSD-3-Clause | https://developers.google.com/protocol-buffers/ |
+| psycopg | 3.3.11 | LGPL-3.0-only | https://psycopg.org/ |
+| psycopg-binary | 3.3.11 | LGPL-3.0-only | https://psycopg.org/ |
+| pycparser | 3.12 | BSD-3-Clause | https://github.com/eliben/pycparser |
+| pycryptodome | 4.8.1 | BSD-2-Clause AND Unlicense AND MIT | https://www.pycryptodome.org |
+| pydantic | 2.14.4 | MIT | https://github.com/pydantic/pydantic |
+| pydantic_core | 2.50.5 | MIT | https://github.com/pydantic |
+| Pygments | 2.21.1 | BSD-2-Clause | https://pygments.org |
+| PyJWT | 2.15.1 | MIT | https://github.com/jpadilla/pyjwt |
+| PyOTP | 2.12.5 | MIT | https://github.com/pyauth/pyotp |
+| pyrate-limiter | 4.6.0 | MIT | https://github.com/vutran1710/PyrateLimiter |
+| pytest | 9.2.0 | MIT | https://docs.pytest.org/en/latest/ |
+| pytest-asyncio | 1.5.0 | Apache-2.0 | https://github.com/pytest-dev/pytest-asyncio |
+| pytest-cov | 7.1.0 | MIT | https://pytest-cov.readthedocs.io/en/latest/changelog.html |
+| pytest-xdist | 3.9.0 | MIT | https://github.com/pytest-dev/pytest-xdist |
+| python-dateutil | 4.0.0 | BSD-3-Clause | https://github.com/dateutil/dateutil |
+| python-discovery | 1.9.16 | MIT | https://github.com/tox-dev/python-discovery |
+| python-dotenv | 1.2.5 | BSD-3-Clause | https://github.com/theskumar/python-dotenv |
+| PyYAML | 6.0.5 | MIT; MIT License | https://pyyaml.org/ |
+| redis | 8.2.1 | MIT | https://github.com/redis/redis-py |
+| requests | 2.34.2 | Apache Software License; Apache-2.0 | https://github.com/psf/requests |
+| rich | 15.0.0 | MIT; MIT License | https://github.com/Textualize/rich |
+| ruff | 0.17.8 | MIT | https://docs.astral.sh/ruff |
+| schemathesis | 4.36.5 | MIT | https://github.com/schemathesis/schemathesis/blob/master/CHANGELOG.md |
+| setproctitle | 1.3.8 | BSD-3-Clause | https://github.com/dvarrazzo/py-setproctitle |
+| sortedcontainers | 2.4.0 | Apache 2.0; Apache Software License | http://www.grantjenks.com/docs/sortedcontainers/ |
+| SQLAlchemy | 2.1.10 | MIT | https://www.sqlalchemy.org |
+| starlette | 1.11.2 | BSD-3-Clause | https://github.com/Kludex/starlette |
+| structlog | 26.1.0 | MIT OR Apache-2.0 | https://github.com/hynek/structlog/blob/main/CHANGELOG.md |
+| testcontainers | 4.16.0 | Apache-2.0 | https://github.com/testcontainers/testcontainers-python |
+| textual | 8.2.8 | MIT; MIT License | https://github.com/Textualize/textual |
+| tomli | 2.5.0 | MIT | https://github.com/hukkin/tomli |
+| typing_extensions | 4.16.0 | PSF-2.0 | https://github.com/python/typing_extensions |
+| typing-inspection | 0.4.5 | MIT | https://github.com/pydantic/typing-inspection |
+| tzdata | 2026.6 | Apache-2.0 | https://github.com/python/tzdata |
+| urllib3 | 2.8.1 | MIT | https://github.com/urllib3/urllib3/blob/main/CHANGES.rst |
+| uuid_utils | 1.3.0 | BSD-3-Clause | https://github.com/aminalaee/uuid-utils |
+| uvicorn | 0.58.0 | BSD-3-Clause | https://uvicorn.dev/ |
+| virtualenv | 21.19.0 | MIT | https://github.com/pypa/virtualenv |
+| Werkzeug | 3.1.9 | BSD-3-Clause | https://github.com/pallets/werkzeug/ |
+| wrapt | 2.5.2 | BSD-2-Clause | https://github.com/GrahamDumpleton/wrapt |
+
+## Node.js Dependencies (399 packages)
+
+| Package | Version | License | Upstream |
+| --- | --- | --- | --- |
+| @adobe/css-tools | 4.5.0 | MIT | https://github.com/adobe/css-tools#readme |
+| @asamuzakjp/css-color | 5.1.11 | MIT | https://github.com/asamuzaK/cssColor#readme |
+| @asamuzakjp/dom-selector | 7.1.1 | MIT | https://github.com/asamuzaK/domSelector#readme |
+| @asamuzakjp/generational-cache | 1.0.1 | MIT | https://github.com/asamuzaK/generationalCache |
+| @asamuzakjp/nwsapi | 2.3.9 | MIT | http://javascript.nwbox.com/nwsapi/ |
+| @babel/code-frame | 7.29.7 | MIT | https://babel.dev/docs/en/next/babel-code-frame |
+| @babel/compat-data | 7.29.7 | MIT | https://github.com/babel/babel#readme |
+| @babel/core | 7.29.7 | MIT | https://babel.dev/docs/en/next/babel-core |
+| @babel/generator | 7.29.8 | MIT | https://babel.dev/docs/en/next/babel-generator |
+| @babel/helper-compilation-targets | 7.29.7 | MIT | https://github.com/babel/babel#readme |
+| @babel/helper-globals | 7.29.7 | MIT | https://github.com/babel/babel#readme |
+| @babel/helper-module-imports | 7.29.7 | MIT | https://babel.dev/docs/en/next/babel-helper-module-imports |
+| @babel/helper-module-transforms | 7.29.7 | MIT | https://babel.dev/docs/en/next/babel-helper-module-transforms |
+| @babel/helper-plugin-utils | 7.29.7 | MIT | https://babel.dev/docs/en/next/babel-helper-plugin-utils |
+| @babel/helper-string-parser | 7.29.11 | MIT | https://babel.dev/docs/en/next/babel-helper-string-parser |
+| @babel/helper-validator-identifier | 7.29.7 | MIT | https://github.com/babel/babel#readme |
+| @babel/helper-validator-option | 7.29.7 | MIT | https://github.com/babel/babel#readme |
+| @babel/helpers | 7.29.10 | MIT | https://babel.dev/docs/en/next/babel-helpers |
+| @babel/parser | 7.29.11 | MIT | https://babel.dev/docs/en/next/babel-parser |
+| @babel/plugin-transform-react-jsx-self | 7.29.7 | MIT | https://babel.dev/docs/en/next/babel-plugin-transform-react-jsx-self |
+| @babel/plugin-transform-react-jsx-source | 7.29.7 | MIT | https://babel.dev/docs/en/next/babel-plugin-transform-react-jsx-source |
+| @babel/runtime | 7.29.10 | MIT | https://babel.dev/docs/en/next/babel-runtime |
+| @babel/template | 7.29.7 | MIT | https://babel.dev/docs/en/next/babel-template |
+| @babel/traverse | 7.29.10 | MIT | https://babel.dev/docs/en/next/babel-traverse |
+| @babel/types | 7.29.11 | MIT | https://babel.dev/docs/en/next/babel-types |
+| @bcoe/v8-coverage | 1.0.2 | MIT | https://github.com/bcoe/v8-coverage#readme |
+| @bramus/specificity | 2.4.7 | MIT | https://github.com/bramus/specificity#readme |
+| @csstools/color-helpers | 6.1.3 | MIT-0 | https://github.com/csstools/postcss-plugins/tree/main/packages/color-helpers#readme |
+| @csstools/css-calc | 3.4.4 | MIT | https://github.com/csstools/postcss-plugins/tree/main/packages/css-calc#readme |
+| @csstools/css-color-parser | 4.2.8 | MIT | https://github.com/csstools/postcss-plugins/tree/main/packages/css-color-parser#readme |
+| @csstools/css-parser-algorithms | 4.0.3 | MIT | https://github.com/csstools/postcss-plugins/tree/main/packages/css-parser-algorithms#readme |
+| @csstools/css-syntax-patches-for-csstree | 1.1.17 | MIT-0 | https://github.com/csstools/postcss-plugins/tree/main/packages/css-syntax-patches-for-csstree#readme |
+| @csstools/css-tokenizer | 4.0.3 | MIT | https://github.com/csstools/postcss-plugins/tree/main/packages/css-tokenizer#readme |
+| @esbuild/linux-x64 | 0.25.12, 0.28.2 | MIT | https://github.com/evanw/esbuild#readme |
+| @eslint-community/eslint-utils | 4.10.1 | MIT | https://github.com/eslint-community/eslint-utils#readme |
+| @eslint-community/regexpp | 4.12.4 | MIT | https://github.com/eslint-community/regexpp#readme |
+| @eslint/config-array | 0.21.2 | Apache-2.0 | https://github.com/eslint/rewrite/tree/main/packages/config-array#readme |
+| @eslint/config-helpers | 0.4.2 | Apache-2.0 | https://github.com/eslint/rewrite/tree/main/packages/config-helpers#readme |
+| @eslint/core | 0.17.0 | Apache-2.0 | https://github.com/eslint/rewrite/tree/main/packages/core#readme |
+| @eslint/eslintrc | 3.3.7 | MIT | https://github.com/eslint/eslintrc#readme |
+| @eslint/js | 9.39.5 | MIT | https://eslint.org |
+| @eslint/object-schema | 2.1.7 | Apache-2.0 | https://github.com/eslint/rewrite/tree/main/packages/object-schema#readme |
+| @eslint/plugin-kit | 0.4.1 | Apache-2.0 | https://github.com/eslint/rewrite/tree/main/packages/plugin-kit#readme |
+| @exodus/bytes | 1.16.0 | MIT | https://github.com/ExodusOSS/bytes |
+| @floating-ui/core | 1.8.0 | MIT | https://floating-ui.com |
+| @floating-ui/dom | 1.8.0 | MIT | https://floating-ui.com |
+| @floating-ui/react-dom | 2.1.9 | MIT | https://floating-ui.com/docs/react-dom |
+| @floating-ui/utils | 0.2.12 | MIT | https://floating-ui.com |
+| @humanfs/core | 0.19.2 | Apache-2.0 | https://github.com/humanwhocodes/humanfs#readme |
+| @humanfs/node | 0.16.8 | Apache-2.0 | https://github.com/humanwhocodes/humanfs#readme |
+| @humanfs/types | 0.15.0 | Apache-2.0 | https://github.com/humanwhocodes/humanfs#readme |
+| @humanwhocodes/module-importer | 1.0.1 | Apache-2.0 | https://github.com/humanwhocodes/module-importer#readme |
+| @humanwhocodes/retry | 0.4.3 | Apache-2.0 | https://github.com/humanwhocodes/retry#readme |
+| @isaacs/nonrecursive-glob-match | 1.1.13 | BlueOak-1.0.0 | https://github.com/isaacs/nonrecursive-glob-match#readme |
+| @jridgewell/gen-mapping | 0.3.13 | MIT | https://github.com/jridgewell/sourcemaps/tree/main/packages/gen-mapping |
+| @jridgewell/remapping | 2.3.5 | MIT | https://github.com/jridgewell/sourcemaps/tree/main/packages/remapping |
+| @jridgewell/resolve-uri | 3.1.2 | MIT | https://github.com/jridgewell/resolve-uri#readme |
+| @jridgewell/sourcemap-codec | 1.6.0 | MIT | https://github.com/jridgewell/sourcemaps/tree/main/packages/sourcemap-codec |
+| @jridgewell/trace-mapping | 0.3.31 | MIT | https://github.com/jridgewell/sourcemaps/tree/main/packages/trace-mapping |
+| @mermaid-js/core | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-agentflow | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-architecture | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-block | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-c4 | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-class | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-cynefin | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-er | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-eventmodeling | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-flowchart | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-gantt | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-gitgraph | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-info | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-ishikawa | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-journey | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-json | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-kanban | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-mindmap | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-packet | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-pie | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-quadrant | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-radar | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-railroad | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-requirement | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-sankey | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-sequence | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-state | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-timeline | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-treemap | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-treeview | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-usecase | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-venn | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-wardley | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-xychart | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/diagram-zenuml | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/mermaid-base | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @mermaid-js/shared | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| @napi-rs/lzma-linux-x64-gnu | 1.5.1 | MIT | https://github.com/Brooooooklyn/lzma#readme |
+| @playwright/test | 1.64.1 | Apache-2.0 | https://playwright.dev |
+| @radix-ui/number | 1.1.3 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/primitive | 1.2.0 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-arrow | 1.1.17 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-collection | 1.2.0 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-compose-refs | 1.1.5 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-context | 1.3.0 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-dialog | 1.3.1 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-direction | 1.2.0 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-dismissable-layer | 1.2.1 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-dropdown-menu | 2.2.1 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-focus-guards | 1.2.0 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-focus-scope | 1.3.1 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-id | 1.1.4 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-menu | 2.2.1 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-popper | 1.4.0 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-portal | 1.2.0 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-presence | 1.1.11 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-primitive | 2.2.0 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-roving-focus | 1.2.1 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-select | 2.4.1 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-slot | 1.5.0 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-switch | 1.4.1 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-tabs | 1.2.1 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-tooltip | 1.4.1 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-use-callback-ref | 1.1.5 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-use-controllable-state | 1.3.0 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-use-effect-event | 0.0.5 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-use-is-hydrated | 0.1.3 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-use-layout-effect | 1.1.4 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-use-rect | 1.1.4 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-use-size | 1.1.5 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/react-visually-hidden | 1.2.13 | MIT | https://radix-ui.com/primitives |
+| @radix-ui/rect | 1.1.3 | MIT | https://radix-ui.com/primitives |
+| @rolldown/pluginutils | 1.0.0-beta.27, 1.0.1 | MIT | https://github.com/rolldown/plugins/tree/main/packages/pluginutils#readme |
+| @rollup/rollup-linux-x64-gnu | 4.65.0 | MIT | https://rollupjs.org/ |
+| @rollup/rollup-linux-x64-musl | 4.65.0 | MIT | https://rollupjs.org/ |
+| @standard-schema/spec | 1.1.0 | MIT | https://standardschema.dev |
+| @tanstack/history | 1.162.5 | MIT | https://tanstack.com/router |
+| @tanstack/query-core | 5.105.0 | MIT | https://tanstack.com/query |
+| @tanstack/react-query | 5.105.0 | MIT | https://tanstack.com/query |
+| @tanstack/react-router | 1.170.46 | MIT | https://tanstack.com/router |
+| @tanstack/react-store | 0.11.2 | MIT | https://tanstack.com/store |
+| @tanstack/router-core | 1.171.39 | MIT | https://tanstack.com/router |
+| @tanstack/router-generator | 1.167.46 | MIT | https://tanstack.com/router |
+| @tanstack/router-plugin | 1.168.48 | MIT | https://tanstack.com/router |
+| @tanstack/router-utils | 1.162.4 | MIT | https://tanstack.com/router |
+| @tanstack/store | 0.11.2 | MIT | https://tanstack.com/store |
+| @tanstack/virtual-file-routes | 1.162.0 | MIT | https://tanstack.com/router |
+| @testing-library/dom | 10.4.2 | MIT | https://github.com/testing-library/dom-testing-library#readme |
+| @testing-library/jest-dom | 6.10.0 | MIT | https://github.com/testing-library/jest-dom#readme |
+| @testing-library/react | 16.3.3 | MIT | https://github.com/testing-library/react-testing-library#readme |
+| @turbo/linux-64 | 2.11.10 | MIT | https://turborepo.dev |
+| @types/aria-query | 5.0.4 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/aria-query |
+| @types/babel__core | 7.20.5 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/babel__core |
+| @types/babel__generator | 7.27.0 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/babel__generator |
+| @types/babel__template | 7.4.4 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/babel__template |
+| @types/babel__traverse | 7.28.0 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/babel__traverse |
+| @types/chai | 5.2.3 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/chai |
+| @types/d3-color | 3.1.3 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-color |
+| @types/d3-drag | 3.0.7 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-drag |
+| @types/d3-interpolate | 3.0.4 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-interpolate |
+| @types/d3-selection | 3.0.12 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-selection |
+| @types/d3-transition | 3.0.9 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-transition |
+| @types/d3-zoom | 3.0.9 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/d3-zoom |
+| @types/deep-eql | 4.0.2 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/deep-eql |
+| @types/estree | 1.0.9 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/estree |
+| @types/json-schema | 7.0.15 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/json-schema |
+| @types/node | 22.20.5 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/node |
+| @types/react | 19.3.0 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react |
+| @types/react-dom | 19.3.0 | MIT | https://github.com/DefinitelyTyped/DefinitelyTyped/tree/master/types/react-dom |
+| @typescript-eslint/eslint-plugin | 8.77.0 | MIT | https://typescript-eslint.io/packages/eslint-plugin/ |
+| @typescript-eslint/parser | 8.77.0 | MIT | https://typescript-eslint.io/packages/parser/ |
+| @typescript-eslint/project-service | 8.77.0 | MIT | https://typescript-eslint.io |
+| @typescript-eslint/scope-manager | 8.77.0 | MIT | https://typescript-eslint.io/packages/scope-manager/ |
+| @typescript-eslint/tsconfig-utils | 8.77.0 | MIT | https://typescript-eslint.io |
+| @typescript-eslint/type-utils | 8.77.0 | MIT | https://typescript-eslint.io |
+| @typescript-eslint/types | 8.77.0 | MIT | https://typescript-eslint.io |
+| @typescript-eslint/typescript-estree | 8.77.0 | MIT | https://typescript-eslint.io/packages/typescript-estree/ |
+| @typescript-eslint/utils | 8.77.0 | MIT | https://typescript-eslint.io/packages/utils/ |
+| @typescript-eslint/visitor-keys | 8.77.0 | MIT | https://typescript-eslint.io |
+| @vitejs/plugin-react | 4.7.0 | MIT | https://github.com/vitejs/vite-plugin-react/tree/main/packages/plugin-react#readme |
+| @vitest/coverage-v8 | 4.1.12 | MIT | https://vitest.dev/guide/coverage |
+| @vitest/expect | 4.1.12 | MIT | https://vitest.dev/api/expect |
+| @vitest/mocker | 4.1.12 | MIT | https://github.com/vitest-dev/vitest/tree/main/packages/mocker |
+| @vitest/pretty-format | 4.1.12 | MIT | https://github.com/vitest-dev/vitest/tree/main/packages/pretty-format |
+| @vitest/runner | 4.1.12 | MIT | https://vitest.dev/api/advanced/runner |
+| @vitest/snapshot | 4.1.12 | MIT | https://vitest.dev/guide/snapshot |
+| @vitest/spy | 4.1.12 | MIT | https://vitest.dev/api/mock |
+| @vitest/utils | 4.1.12 | MIT | https://github.com/vitest-dev/vitest/tree/main/packages/utils |
+| @xyflow/react | 12.12.0 | MIT | https://reactflow.dev |
+| @xyflow/system | 0.0.83 | MIT | https://github.com/xyflow/xyflow#readme |
+| acorn | 8.19.2 | MIT | https://github.com/acornjs/acorn |
+| acorn-jsx | 5.3.2 | MIT | https://github.com/acornjs/acorn-jsx |
+| ajv | 6.15.1 | MIT | https://github.com/ajv-validator/ajv |
+| ansi-regex | 5.0.1 | MIT | https://github.com/chalk/ansi-regex#readme |
+| ansi-styles | 4.3.0, 5.2.0 | MIT | https://github.com/chalk/ansi-styles#readme |
+| ansis | 4.4.0 | ISC | https://github.com/webdiscus/ansis#readme |
+| argparse | 2.0.1 | Python-2.0 | https://github.com/nodeca/argparse#readme |
+| aria-hidden | 1.2.6 | MIT | https://github.com/theKashey/aria-hidden#readme |
+| aria-query | 5.3.0, 5.3.2 | Apache-2.0 | https://github.com/A11yance/aria-query#readme |
+| assertion-error | 2.0.1 | MIT | https://github.com/chaijs/assertion-error#readme |
+| ast-v8-to-istanbul | 1.1.1 | MIT | https://github.com/AriPerkkio/ast-v8-to-istanbul |
+| babel-dead-code-elimination | 1.0.12 | MIT | https://github.com/pcattori/babel-dead-code-elimination#readme |
+| balanced-match | 1.0.2, 4.0.4 | MIT | https://github.com/juliangruber/balanced-match#readme |
+| baseline-browser-mapping | 2.11.34 | Apache-2.0 | https://github.com/web-platform-dx/baseline-browser-mapping#readme |
+| bidi-js | 1.1.0 | MIT | https://github.com/lojjic/bidi-js#readme |
+| brace-expansion | 1.1.22, 5.1.6 | MIT | https://github.com/juliangruber/brace-expansion#readme |
+| browserslist | 4.29.5 | MIT | https://github.com/browserslist/browserslist#readme |
+| callsites | 3.1.0 | MIT | https://github.com/sindresorhus/callsites#readme |
+| caniuse-lite | 1.0.30001819 | CC-BY-4.0 | https://github.com/browserslist/caniuse-lite#readme |
+| chai | 6.3.0 | MIT | http://chaijs.com |
+| chalk | 4.1.2 | MIT | https://github.com/chalk/chalk#readme |
+| chokidar | 5.0.0 | MIT | https://github.com/paulmillr/chokidar |
+| classcat | 5.0.5 | MIT | https://github.com/jorgebucaran/classcat#readme |
+| color-convert | 2.0.1 | MIT | https://github.com/Qix-/color-convert#readme |
+| color-name | 1.1.4 | MIT | https://github.com/colorjs/color-name |
+| concat-map | 0.0.1 | MIT | https://github.com/substack/node-concat-map#readme |
+| convert-source-map | 2.0.0 | MIT | https://github.com/thlorenz/convert-source-map |
+| cookie-es | 3.1.1 | MIT | https://github.com/unjs/cookie-es#readme |
+| cross-spawn | 7.1.2 | MIT | https://github.com/moxystudio/node-cross-spawn |
+| css-tree | 3.2.1 | MIT | https://github.com/csstree/csstree#readme |
+| css.escape | 1.5.1 | MIT | https://mths.be/cssescape |
+| csstype | 3.2.3 | MIT | https://github.com/frenic/csstype#readme |
+| d3-color | 3.1.0 | ISC | https://d3js.org/d3-color/ |
+| d3-dispatch | 3.0.1 | ISC | https://d3js.org/d3-dispatch/ |
+| d3-drag | 3.0.0 | ISC | https://d3js.org/d3-drag/ |
+| d3-ease | 3.0.1 | BSD-3-Clause | https://d3js.org/d3-ease/ |
+| d3-interpolate | 3.0.1 | ISC | https://d3js.org/d3-interpolate/ |
+| d3-selection | 3.0.0 | ISC | https://d3js.org/d3-selection/ |
+| d3-timer | 3.0.1 | ISC | https://d3js.org/d3-timer/ |
+| d3-transition | 3.0.1 | ISC | https://d3js.org/d3-transition/ |
+| d3-zoom | 3.0.0 | ISC | https://d3js.org/d3-zoom/ |
+| data-urls | 7.0.0 | MIT | https://github.com/jsdom/data-urls#readme |
+| debug | 4.4.3 | MIT | https://github.com/debug-js/debug#readme |
+| decimal.js | 10.6.0 | MIT | https://github.com/MikeMcl/decimal.js#readme |
+| deep-is | 0.1.4 | MIT | https://github.com/thlorenz/deep-is#readme |
+| dequal | 2.0.3 | MIT | https://github.com/lukeed/dequal#readme |
+| detect-node-es | 1.1.0 | MIT | https://github.com/thekashey/detect-node |
+| diff | 9.0.0 | BSD-3-Clause | https://github.com/kpdecker/jsdiff#readme |
+| dom-accessibility-api | 0.5.16, 0.6.3 | MIT | https://github.com/eps1lon/dom-accessibility-api#readme |
+| electron-to-chromium | 1.5.467 | ISC | https://github.com/Kilian/electron-to-chromium#readme |
+| entities | 9.0.0 | BSD-2-Clause | https://github.com/fb55/entities#readme |
+| es-module-lexer | 2.3.2 | MIT | https://github.com/guybedford/es-module-lexer#readme |
+| esbuild | 0.25.12, 0.28.2 | MIT | https://github.com/evanw/esbuild#readme |
+| escalade | 3.2.0 | MIT | https://github.com/lukeed/escalade#readme |
+| escape-string-regexp | 4.0.0 | MIT | https://github.com/sindresorhus/escape-string-regexp#readme |
+| eslint | 9.39.5 | MIT | https://eslint.org |
+| eslint-plugin-react-hooks | 7.1.1 | MIT | https://react.dev/ |
+| eslint-scope | 8.4.0 | BSD-2-Clause | https://github.com/eslint/js/blob/main/packages/eslint-scope/README.md |
+| eslint-visitor-keys | 3.4.3, 4.2.1, 5.0.1 | Apache-2.0 | https://github.com/eslint/js/blob/main/packages/eslint-visitor-keys/README.md |
+| espree | 10.4.0 | BSD-2-Clause | https://github.com/eslint/js/blob/main/packages/espree/README.md |
+| esquery | 1.7.0 | BSD-3-Clause | https://github.com/estools/esquery/ |
+| esrecurse | 4.3.0 | BSD-2-Clause | https://github.com/estools/esrecurse |
+| estraverse | 5.3.0 | BSD-2-Clause | https://github.com/estools/estraverse |
+| estree-walker | 3.0.3 | MIT | https://github.com/Rich-Harris/estree-walker#readme |
+| esutils | 2.0.3 | BSD-2-Clause | https://github.com/estools/esutils |
+| expect-type | 1.4.0 | Apache-2.0 | https://github.com/mmkal/expect-type#readme |
+| fast-deep-equal | 3.1.5 | MIT | https://github.com/epoberezkin/fast-deep-equal#readme |
+| fast-json-stable-stringify | 2.1.0 | MIT | https://github.com/epoberezkin/fast-json-stable-stringify |
+| fast-levenshtein | 2.0.6 | MIT | https://github.com/hiddentao/fast-levenshtein#readme |
+| fdir | 6.5.0 | MIT | https://github.com/thecodrr/fdir#readme |
+| file-entry-cache | 8.0.0 | MIT | https://github.com/jaredwray/file-entry-cache#readme |
+| find-up | 5.0.0 | MIT | https://github.com/sindresorhus/find-up#readme |
+| flat-cache | 4.0.1 | MIT | https://github.com/jaredwray/flat-cache#readme |
+| flatted | 3.6.1 | ISC | https://github.com/WebReflection/flatted#readme |
+| gensync | 1.0.0-beta.2 | MIT | https://github.com/loganfsmyth/gensync |
+| get-nonce | 1.0.1 | MIT | https://github.com/theKashey/get-nonce |
+| glob-parent | 6.0.2 | ISC | https://github.com/gulpjs/glob-parent#readme |
+| globals | 14.0.0 | MIT | https://github.com/sindresorhus/globals#readme |
+| has-flag | 4.0.0 | MIT | https://github.com/sindresorhus/has-flag#readme |
+| hermes-estree | 0.25.1 | MIT | https://github.com/facebook/hermes#readme |
+| hermes-parser | 0.25.1 | MIT | https://github.com/facebook/hermes#readme |
+| html-encoding-sniffer | 6.0.0 | MIT | https://github.com/jsdom/html-encoding-sniffer#readme |
+| html-escaper | 2.0.2 | MIT | https://github.com/WebReflection/html-escaper |
+| ignore | 5.3.2, 7.0.18 | MIT | https://github.com/kaelzhang/node-ignore#readme |
+| import-fresh | 3.3.1 | MIT | https://github.com/sindresorhus/import-fresh#readme |
+| imurmurhash | 0.1.4 | MIT | https://github.com/jensyt/imurmurhash-js |
+| indent-string | 4.0.0 | MIT | https://github.com/sindresorhus/indent-string#readme |
+| is-extglob | 2.1.1 | MIT | https://github.com/jonschlinkert/is-extglob |
+| is-glob | 4.0.3 | MIT | https://github.com/micromatch/is-glob |
+| is-potential-custom-element-name | 1.0.1 | MIT | https://github.com/mathiasbynens/is-potential-custom-element-name |
+| isbot | 5.2.2 | Unlicense | https://isbot.js.org |
+| isexe | 2.0.0 | ISC | https://github.com/isaacs/isexe#readme |
+| istanbul-lib-coverage | 3.2.2 | BSD-3-Clause | https://istanbul.js.org/ |
+| istanbul-lib-report | 3.0.1 | BSD-3-Clause | https://istanbul.js.org/ |
+| istanbul-reports | 3.2.0 | BSD-3-Clause | https://istanbul.js.org/ |
+| jiti | 2.7.0 | MIT | https://github.com/unjs/jiti#readme |
+| js-tokens | 10.0.2, 4.0.0 | MIT | https://github.com/lydell/js-tokens#readme |
+| js-yaml | 4.3.3 | MIT | https://github.com/nodeca/js-yaml#readme |
+| jsdom | 29.1.1 | MIT | https://github.com/jsdom/jsdom#readme |
+| jsesc | 3.1.0 | MIT | https://mths.be/jsesc |
+| json-buffer | 3.0.1 | MIT | https://github.com/dominictarr/json-buffer |
+| json-schema-traverse | 0.4.1 | MIT | https://github.com/epoberezkin/json-schema-traverse#readme |
+| json-stable-stringify-without-jsonify | 1.0.1 | MIT | https://github.com/samn/json-stable-stringify |
+| json5 | 2.2.3 | MIT | http://json5.org/ |
+| keyv | 4.5.4 | MIT | https://github.com/jaredwray/keyv |
+| levn | 0.4.1 | MIT | https://github.com/gkz/levn |
+| locate-path | 6.0.0 | MIT | https://github.com/sindresorhus/locate-path#readme |
+| lodash.merge | 4.6.2 | MIT | https://lodash.com/ |
+| lru-cache | 11.6.8 | BlueOak-1.0.0 | https://github.com/isaacs/node-lru-cache#readme |
+| lru-cache | 5.1.1 | ISC | https://github.com/isaacs/node-lru-cache#readme |
+| lz-string | 1.5.0 | MIT | http://pieroxy.net/blog/pages/lz-string/index.html |
+| magic-string | 0.30.21 | MIT | https://github.com/Rich-Harris/magic-string#readme |
+| magicast | 0.5.5 | MIT | https://github.com/unjs/magicast#readme |
+| make-dir | 4.0.0 | MIT | https://github.com/sindresorhus/make-dir#readme |
+| mdn-data | 2.27.1 | CC0-1.0 | https://developer.mozilla.org |
+| mermaid | 13.0.0 | MIT | https://github.com/mermaid-js/mermaid#readme |
+| min-indent | 1.0.1 | MIT | https://github.com/thejameskyle/min-indent#readme |
+| minimatch | 11.0.28 | BlueOak-1.0.0 | https://github.com/isaacs/minimatch#readme |
+| minimatch | 3.1.5 | ISC | https://github.com/isaacs/minimatch#readme |
+| ms | 2.1.3 | MIT | https://github.com/vercel/ms#readme |
+| nanoid | 3.3.20 | MIT | https://github.com/ai/nanoid#readme |
+| natural-compare | 1.4.0 | MIT | https://github.com/litejs/natural-compare-lite#readme |
+| node-releases | 2.0.60 | MIT | https://github.com/chicoxyzzy/node-releases#readme |
+| obug | 2.2.1 | MIT | https://github.com/sxzz/obug#readme |
+| openapi-fetch | 0.17.0 | MIT | https://openapi-ts.dev |
+| openapi-typescript-helpers | 0.1.0 | MIT | https://openapi-ts.dev |
+| optionator | 0.9.4 | MIT | https://github.com/gkz/optionator |
+| p-limit | 3.1.0 | MIT | https://github.com/sindresorhus/p-limit#readme |
+| p-locate | 5.0.0 | MIT | https://github.com/sindresorhus/p-locate#readme |
+| parent-module | 1.0.1 | MIT | https://github.com/sindresorhus/parent-module#readme |
+| parse5 | 8.1.1 | MIT | https://parse5.js.org |
+| path-exists | 4.0.0 | MIT | https://github.com/sindresorhus/path-exists#readme |
+| path-key | 3.1.1 | MIT | https://github.com/sindresorhus/path-key#readme |
+| pathe | 2.0.3 | MIT | https://github.com/unjs/pathe#readme |
+| picocolors | 1.1.1 | ISC | https://github.com/alexeyraspopov/picocolors#readme |
+| picomatch | 4.0.7 | MIT | https://github.com/micromatch/picomatch |
+| playwright | 1.64.1 | Apache-2.0 | https://playwright.dev |
+| playwright-core | 1.64.1 | Apache-2.0 | https://playwright.dev |
+| postcss | 8.5.31 | MIT | https://postcss.org/ |
+| prelude-ls | 1.2.1 | MIT | http://preludels.com |
+| prettier | 3.9.10 | MIT | https://prettier.io |
+| pretty-format | 27.5.1 | MIT | https://github.com/facebook/jest#readme |
+| punycode | 2.3.1 | MIT | https://mths.be/punycode |
+| react | 19.3.1 | MIT | https://react.dev/ |
+| react-dom | 19.3.1 | MIT | https://react.dev/ |
+| react-is | 17.0.2 | MIT | https://reactjs.org/ |
+| react-refresh | 0.17.0 | MIT | https://react.dev/ |
+| react-remove-scroll | 2.7.2 | MIT | https://github.com/theKashey/react-remove-scroll#readme |
+| react-remove-scroll-bar | 2.3.8 | MIT | https://github.com/theKashey/react-remove-scroll-bar#readme |
+| react-style-singleton | 2.2.3 | MIT | https://github.com/theKashey/react-style-singleton#readme |
+| readdirp | 5.1.1 | MIT | https://github.com/paulmillr/readdirp |
+| redent | 3.0.0 | MIT | https://github.com/sindresorhus/redent#readme |
+| require-from-string | 2.0.2 | MIT | https://github.com/floatdrop/require-from-string#readme |
+| resolve-from | 4.0.0 | MIT | https://github.com/sindresorhus/resolve-from#readme |
+| rollup | 4.65.0 | MIT | https://rollupjs.org/ |
+| saxes | 6.0.0 | ISC | https://github.com/lddubeau/saxes#readme |
+| scheduler | 0.28.0 | MIT | https://react.dev/ |
+| semver | 6.3.1, 7.8.6 | ISC | https://github.com/npm/node-semver#readme |
+| seroval | 1.7.2 | MIT | https://seroval.vercel.app |
+| seroval-plugins | 1.7.2 | MIT | https://seroval.vercel.app/docs/using-plugins |
+| shebang-command | 2.0.0 | MIT | https://github.com/kevva/shebang-command#readme |
+| shebang-regex | 3.0.0 | MIT | https://github.com/sindresorhus/shebang-regex#readme |
+| siginfo | 2.0.0 | ISC | https://github.com/emilbayes/siginfo#readme |
+| source-map-js | 1.2.2 | BSD-3-Clause | https://github.com/7rulnik/source-map-js |
+| stackback | 0.0.2 | MIT | https://github.com/shtylman/node-stackback#readme |
+| std-env | 4.3.0 | MIT | https://github.com/unjs/std-env#readme |
+| strip-indent | 3.0.0 | MIT | https://github.com/sindresorhus/strip-indent#readme |
+| strip-json-comments | 3.1.1 | MIT | https://github.com/sindresorhus/strip-json-comments#readme |
+| supports-color | 7.2.0 | MIT | https://github.com/chalk/supports-color#readme |
+| symbol-tree | 3.2.4 | MIT | https://github.com/jsdom/js-symbol-tree#symbol-tree |
+| tailwindcss | 4.3.3 | MIT | https://tailwindcss.com |
+| tinybench | 2.9.0 | MIT | https://github.com/tinylibs/tinybench#readme |
+| tinyexec | 1.6.0 | MIT | https://github.com/tinylibs/tinyexec#readme |
+| tinyglobby | 0.2.17 | MIT | https://superchupu.dev/tinyglobby |
+| tinyrainbow | 3.2.1 | MIT | https://github.com/tinylibs/tinyrainbow#readme |
+| tldts | 7.6.10 | MIT | https://github.com/remusao/tldts#readme |
+| tldts-core | 7.6.10 | MIT | https://github.com/remusao/tldts#readme |
+| tough-cookie | 6.1.1 | BSD-3-Clause | https://github.com/salesforce/tough-cookie |
+| tr46 | 6.0.0 | MIT | https://github.com/jsdom/tr46#readme |
+| ts-api-utils | 2.5.0 | MIT | https://github.com/JoshuaKGoldberg/ts-api-utils#readme |
+| tslib | 2.9.1 | 0BSD | https://www.typescriptlang.org/ |
+| turbo | 2.11.10 | MIT | https://turborepo.dev |
+| type-check | 0.4.0 | MIT | https://github.com/gkz/type-check |
+| typescript | 5.9.3 | Apache-2.0 | https://www.typescriptlang.org/ |
+| typescript-eslint | 8.77.0 | MIT | https://typescript-eslint.io/packages/typescript-eslint/ |
+| undici | 7.30.5 | MIT | https://undici.nodejs.org |
+| undici-types | 6.21.0 | MIT | https://undici.nodejs.org |
+| unplugin | 3.7.0 | MIT | https://unplugin.unjs.io |
+| update-browserslist-db | 1.3.4 | MIT | https://github.com/browserslist/update-db#readme |
+| uri-js | 4.4.1 | BSD-2-Clause | https://github.com/garycourt/uri-js |
+| use-callback-ref | 1.3.3 | MIT | https://github.com/theKashey/use-callback-ref#readme |
+| use-sidecar | 1.1.3 | MIT | https://github.com/theKashey/use-sidecar |
+| use-sync-external-store | 1.7.0 | MIT | https://github.com/react/react#readme |
+| vite | 6.4.6 | MIT | https://vite.dev |
+| vitest | 4.1.12 | MIT | https://vitest.dev |
+| w3c-xmlserializer | 5.0.0 | MIT | https://github.com/jsdom/w3c-xmlserializer#readme |
+| webidl-conversions | 8.0.1 | BSD-2-Clause | https://github.com/jsdom/webidl-conversions#readme |
+| webpack-virtual-modules | 0.6.2 | MIT | https://github.com/sysgears/webpack-virtual-modules#readme |
+| whatwg-mimetype | 5.0.0 | MIT | https://github.com/jsdom/whatwg-mimetype#readme |
+| whatwg-url | 16.0.1 | MIT | https://github.com/jsdom/whatwg-url#readme |
+| which | 2.0.2 | ISC | https://github.com/isaacs/node-which#readme |
+| why-is-node-running | 2.3.0 | MIT | https://github.com/mafintosh/why-is-node-running |
+| word-wrap | 1.2.5 | MIT | https://github.com/jonschlinkert/word-wrap |
+| xml-name-validator | 5.0.0 | Apache-2.0 | https://github.com/jsdom/xml-name-validator#readme |
+| xmlchars | 2.2.0 | MIT | https://github.com/lddubeau/xmlchars#readme |
+| yallist | 3.1.1 | ISC | https://github.com/isaacs/yallist#readme |
+| yocto-queue | 0.1.0 | MIT | https://github.com/sindresorhus/yocto-queue#readme |
+| zod | 4.6.7 | MIT | https://zod.dev |
+| zod-validation-error | 4.0.2 | MIT | https://github.com/causaly/zod-validation-error#readme |
+| zustand | 4.5.7, 5.0.16 | MIT | https://github.com/pmndrs/zustand |

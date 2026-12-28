@@ -1,0 +1,63 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "orcia-worker"
+version = "0.1.0"
+description = "ORCIA Worker — Dramatiq Heavy Workers & Transactional Outbox Relay (AD-2, AD-19)"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+dependencies = [
+    "orcia-core>=0.1.0",
+    "orcia-connectors>=0.1.0",
+    "dramatiq[redis]>=1.17.0",
+    "redis>=5.2.0",
+    "httpx>=0.28.0",
+    "opentelemetry-sdk>=1.45.2",
+    "opentelemetry-exporter-otlp-proto-http>=1.45.2",
+    "opentelemetry-instrumentation-sqlalchemy>=0.66b2",
+    "opentelemetry-instrumentation-httpx>=0.66b2",
+]
+
+[project.optional-dependencies]
+# Default CPU-only PyTorch wheels (avoids proprietary NVIDIA CUDA wheels; BL-04 / PREOSS-S5-002).
+# Install with: uv sync --package orcia-worker --extra indexing
+indexing = [
+    "docling>=2.91.0",
+    "tree-sitter>=0.24.0",
+    "torch>=2.5.0",
+    "torchvision>=0.20.0",
+]
+# Opt-in GPU/CUDA extra (pulls NVIDIA CUDA runtime wheels subject to NVIDIA CUDA EULA).
+# Install with: uv sync --package orcia-worker --extra indexing-cuda
+indexing-cuda = [
+    "docling>=2.91.0",
+    "tree-sitter>=0.24.0",
+    "torch>=2.5.0",
+    "torchvision>=0.20.0",
+]
+
+[tool.uv]
+conflicts = [
+    [
+        { extra = "indexing" },
+        { extra = "indexing-cuda" },
+    ],
+]
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", extra = "indexing" },
+]
+torchvision = [
+    { index = "pytorch-cpu", extra = "indexing" },
+]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.setuptools.packages.find]
+where = ["src"]

@@ -1,0 +1,54 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "orcia-api"
+version = "0.1.0"
+description = "ORCIA API — FastAPI HTTP/SSE Composition Root & OpenAPI 3.1 Schemas (AD-1, AD-19)"
+license = "Apache-2.0"
+requires-python = ">=3.12"
+dependencies = [
+    "orcia-core>=0.1.0",
+    "orcia-connectors>=0.1.0",
+    "fastapi>=0.115.0",
+    "uvicorn>=0.32.0",
+    "pydantic>=2.11.0",
+    "httpx>=0.28.0",
+    "dramatiq[redis]>=1.17.0",
+    "opentelemetry-sdk>=1.45.2",
+    "opentelemetry-exporter-otlp-proto-http>=1.45.2",
+    "opentelemetry-instrumentation-fastapi>=0.66b2",
+    "opentelemetry-instrumentation-sqlalchemy>=0.66b2",
+    "opentelemetry-instrumentation-httpx>=0.66b2",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.mutmut]
+source_paths = ["src"]
+only_mutate = [
+    "src/orcia_api/routers/assistant_llm_bridge.py",
+    "src/orcia_api/routers/_assistant_llm_stream_bridge.py",
+    "src/orcia_api/routers/_assistant_llm_tools_and_budget.py",
+    "src/orcia_api/routers/_assistant_prompt_sanitization.py",
+]
+also_copy = []
+pytest_add_cli_args = [
+    "-q",
+    "--no-cov",
+    "-c",
+    "../../../pyproject.toml",
+    "--rootdir=../../..",
+    "-p",
+    "scripts.agent_check_lib.mutmut_pytest_plugin",
+    "-o",
+    "pythonpath=apps/api/mutants/src packages/orcia-core/src packages/orcia-connectors/src apps/worker/src .",
+]
+pytest_add_cli_args_test_selection = [
+    "../../../tests/unit/test_assistant_prompt_sanitization.py",
+    "../../../tests/unit/test_assistant_agnostic_async_llm_bridge.py",
+]
+max_stack_depth = 8
+mutate_only_covered_lines = true

@@ -1,0 +1,45 @@
+{
+  "name": "@orcia/web",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "dev": "node scripts/run-next.mjs dev",
+    "build": "vite build",
+    "start": "node scripts/run-next.mjs start",
+    "lint": "eslint src && node scripts/check-feature-boundaries.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "DEBUG_PRINT_LIMIT=1000 vitest run",
+    "test:e2e": "playwright test"
+  },
+  "dependencies": {
+    "@orcia/api-client": "workspace:*",
+    "@orcia/ui": "workspace:*",
+    "@tanstack/react-query": "^5.90.0",
+    "@tanstack/react-router": "^1.166.2",
+    "@xyflow/react": "^12.12.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "zustand": "^5.0.3"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.52.0",
+    "@tanstack/router-plugin": "^1.166.2",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.2.0",
+    "@types/node": "^22.0.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.5.2",
+    "@vitest/coverage-v8": "^4.1.12",
+    "eslint": "9.39.5",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "jsdom": "^29.1.1",
+    "tailwindcss": "^4.3.0",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "8.77.0",
+    "vite": "^6.4.6",
+    "vitest": "^4.1.12"
+  }
+}

@@ -1,0 +1,27 @@
+{
+  "raw_suite_budgets_s": {
+    "tests/unit": 120.0,
+    "evals_security_contract": 45.0
+  },
+  "max_unit_test_duration_s": 2.5,
+  "max_tooling_unit_test_duration_s": 2.5,
+  "slow_unit_test_allowlist": [
+    "tests.unit.core.test_core_domain_isolation::test_core_domain_isolation_ast_and_regex",
+    "tests.unit.packs.test_apm_codec_and_security::test_apm_codec_decodes_superset_zip_and_dir_deterministically",
+    "tests.unit.test_api_schemas_validators::test_pyproject_exposes_executable_api_schemas_in_coverage_xml",
+    "tests.unit.test_codebase_architectural_anti_patterns_audit::test_story_19_4_zero_hardcoded_model_names_in_production_seeds_and_router_defaults",
+    "tests.unit.test_i18n_backend_catalog_and_english_dev_audit::test_backend_prompt_locale_neutrality_and_french_literal_ratchet",
+    "tests.unit.test_i18n_backend_catalog_and_english_dev_audit::test_english_only_comments_and_docstrings_on_diff_against_main",
+    "tests.unit.test_i18n_backend_catalog_and_english_dev_audit::test_rfc9457_error_catalog_bilingual_completeness",
+    "tests.unit.test_openapi_security::test_real_create_app_openapi_enforces_bearer_auth_on_all_protected_operations",
+    "tests.unit.test_platform_auth_policy_2fa_and_runtime_isolation::test_runtime_persona_isolation_and_oidc_state_replay_protection",
+    "tests.unit.test_site_catalog_sync::test_sync_site_catalog_check_is_up_to_date",
+    "tests.unit.test_assistant_ast_and_routes_audit::test_every_assistant_route_has_auth_scope_and_observer_guards",
+    "tests.unit.test_assistant_ast_and_routes_audit::test_zero_testclient_or_blocking_sync_io_in_src_and_assistant_core",
+    "tests.unit.test_prompt_builder_and_ast_guards::test_ast_hygiene_zero_test_branches_internal_imports_cassette_or_oversized_files",
+    "tests.unit.test_duplicate_thread_turn_removal::test_send_collaborative_thread_turn_schemas_and_openapi_path_removed",
+    "tests.unit.test_modular_monolith_kernel::test_ac5_no_router_import_time_singletons_and_composition_root_lifespan",
+    "tests.unit.test_dbos_spike::test_spike_steps_and_dramatiq_cohabitation_unit",
+    "tests.unit.test_zero_orphan_sql_adapters_audit::test_every_core_internal_sql_adapter_is_wired_to_api_or_worker_runtime"
+  ]
+}

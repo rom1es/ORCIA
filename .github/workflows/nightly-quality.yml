@@ -1,0 +1,320 @@
+name: nightly-quality
+
+# Nightly 3-Tier Quality Sweep: PG18 @pytest.mark.perf SLAs (--no-cov) & Tier-1 mutmut >= 75%.
+on:
+  workflow_dispatch:
+    inputs:
+      run_live_evals:
+        description: "Run budget-capped L4b live model evals (requires provider secrets)"
+        required: false
+        type: boolean
+        default: false
+      l4b_model_id:
+        description: "Override ORCIA_L4B_MODEL_ID for L4b live eval run"
+        required: false
+        type: string
+        default: ""
+      l4b_max_budget_usd:
+        description: "Fail-closed USD spend cap (ORCIA_L4B_MAX_BUDGET_USD)"
+        required: false
+        type: string
+        default: "1.00"
+  schedule:
+    - cron: "0 2 * * *"
+
+concurrency:
+  group: nightly-quality-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  perf-benchmarks-pg18:
+    name: Nightly PG18 Latency SLAs (@pytest.mark.perf --no-cov)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Python dependencies (.venv, dev extras)
+        run: uv sync --frozen --all-packages --extra dev
+
+      - name: Pre-pull ephemeral Docker images
+        run: |
+          docker pull pgvector/pgvector:pg18
+          docker pull redis:7.4.2-alpine
+          docker pull chrislusf/seaweedfs:4.17
+
+      - name: Pytest Performance SLAs (--no-cov)
+        env:
+          ORCIA_USE_CASSETTE_LLM: "true"
+          ORCIA_PERF_REPORT_PATH: .agent_check/perf_benchmarks_report.json
+        run: |
+          rm -f .agent_check/perf_benchmarks_report.json
+          .venv/bin/pytest tests/integration -m perf --no-cov -q --tb=short
+
+      - name: Upload Statistical Perf Benchmark Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: perf-benchmarks-pg18-${{ github.sha }}
+          path: .agent_check/perf_benchmarks_report.json
+          if-no-files-found: error
+          retention-days: 30
+
+  mutation-tier1-gate:
+    name: Nightly Tier-1 Mutation Gate (${{ matrix.package }} >= 75%)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ["apps/api", "packages/orcia-core"]
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Python dependencies (.venv, dev extras)
+        run: uv sync --frozen --all-packages --extra dev
+
+      - name: Fail-Closed Mutmut Gate (${{ matrix.package }} >= 75%)
+        id: mutmut
+        env:
+          ORCIA_USE_CASSETTE_LLM: "true"
+        run: |
+          PKG_SLUG="$(echo "${{ matrix.package }}" | tr '/_' '-')"
+          echo "pkg_slug=${PKG_SLUG}" >> "$GITHUB_OUTPUT"
+          uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.0 \
+            python -m eng_guardrails.stacks.python.run_mutmut_gate \
+            --package ${{ matrix.package }} \
+            --min-score 75 \
+            --triage-report ".agent_check/mutmut-triage-${PKG_SLUG}.json"
+
+      - name: Upload Tier-1 Mutmut Triage Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: mutmut-triage-${{ steps.mutmut.outputs.pkg_slug }}-${{ github.sha }}
+          path: .agent_check/mutmut-triage-*.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  live-model-evals-l4b:
+    name: Nightly L4b Live Model Evals (Budget-Capped)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Python dependencies (.venv, dev extras)
+        run: uv sync --frozen --all-packages --extra dev
+
+      - name: Pytest Live Model Evals (L4b, Budget-Capped)
+        env:
+          ORCIA_L4B_LIVE_ENABLED: ${{ inputs.run_live_evals == true && 'true' || vars.ORCIA_L4B_LIVE_ENABLED || 'false' }}
+          ORCIA_L4B_PROVIDER: ${{ vars.ORCIA_L4B_PROVIDER || 'openai_compatible' }}
+          ORCIA_L4B_ENDPOINT_URI: ${{ secrets.ORCIA_L4B_ENDPOINT_URI }}
+          ORCIA_L4B_API_KEY: ${{ secrets.ORCIA_L4B_API_KEY }}
+          ORCIA_L4B_MODEL_ID: ${{ inputs.l4b_model_id || vars.ORCIA_L4B_MODEL_ID || '' }}
+          ORCIA_L4B_MODEL_VERSION: ${{ vars.ORCIA_L4B_MODEL_VERSION || '' }}
+          ORCIA_L4B_MAX_BUDGET_USD: ${{ inputs.l4b_max_budget_usd || vars.ORCIA_L4B_MAX_BUDGET_USD || '1.00' }}
+          ORCIA_L4B_MAX_TOKENS: ${{ vars.ORCIA_L4B_MAX_TOKENS || '12000' }}
+          ORCIA_L4B_INPUT_PRICE_PER_1M_USD: ${{ vars.ORCIA_L4B_INPUT_PRICE_PER_1M_USD || '2.50' }}
+          ORCIA_L4B_OUTPUT_PRICE_PER_1M_USD: ${{ vars.ORCIA_L4B_OUTPUT_PRICE_PER_1M_USD || '10.00' }}
+          ORCIA_L4B_REPORT_PATH: .agent_check/l4b_live_eval_report.json
+        run: .venv/bin/pytest tests/evals -m eval_live --no-cov -rs -q --tb=short
+
+      - name: Upload L4b Live Eval Drift Report
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: l4b-live-eval-drift-${{ github.sha }}
+          path: .agent_check/l4b_live_eval_report.json
+          if-no-files-found: ignore
+          retention-days: 30
+
+  test-budgets:
+    name: Nightly Test Runtime Budgets (scripts/test_budgets.json)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Python dependencies (.venv, dev extras)
+        run: uv sync --frozen --all-packages --extra dev
+
+      - name: Enforce Test Runtime Budgets (scripts/test_budgets.json)
+        env:
+          ORCIA_USE_CASSETTE_LLM: "true"
+        run: uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.0 eng-check budget --max-unit-test-s 2.5
+
+  supply-chain-and-licenses:
+    name: Nightly Supply-Chain & Apache-2.0 License Gates
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+          enable-cache: true
+          cache-dependency-glob: "uv.lock"
+
+      - name: Python dependencies (.venv, dev extras)
+        run: uv sync --frozen --all-packages --extra dev
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Node/TS dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Python dependency hygiene (deptry)
+        run: uvx deptry .
+
+      - name: Python vulnerability audit (pip-audit)
+        run: |
+          uv export --frozen --no-dev --no-emit-workspace --format requirements-txt -o /tmp/orcia-req.txt
+          uvx pip-audit -r /tmp/orcia-req.txt
+
+      - name: Node vulnerability audit (pnpm audit --audit-level=high)
+        run: pnpm audit --audit-level=high
+
+      - name: Apache-2.0 License Allowlist (Python & Node)
+        run: |
+          .venv/bin/python -c '
+          import json, subprocess, sys
+          from pathlib import Path
+          from scripts.generate_third_party_licenses import (
+              WORKSPACE_PY_PACKAGES,
+              _load_locked_python_versions,
+              _normalize_license,
+              _normalize_pkg_name,
+          )
+          ALLOWED = {
+              "0BSD",
+              "Apache 2.0; Apache Software License",
+              "Apache Software License",
+              "Apache Software License; Apache-2.0",
+              "Apache-2.0",
+              "Apache-2.0 OR BSD-2-Clause",
+              "Apache-2.0 OR BSD-3-Clause",
+              "BSD",
+              "BSD 2-Clause License; BSD License",
+              "BSD License",
+              "BSD-2-Clause",
+              "BSD-2-Clause AND Unlicense AND MIT",
+              "BSD-3-Clause",
+              "BSD; BSD License",
+              "BlueOak-1.0.0",
+              "CC0-1.0",
+              "ISC",
+              "MIT",
+              "MIT AND PSF-2.0",
+              "MIT AND PSF-2.0 AND Apache-2.0",
+              "MIT License",
+              "MIT OR Apache-2.0",
+              "MIT-0",
+              "MIT; MIT License",
+              "MPL-2.0",
+              "PSF-2.0",
+              "Python Software Foundation License; Python-2.0.1",
+              "Python-2.0",
+              "Unlicense",
+          }
+          EXCEPTIONS = {
+              ("py", "dramatiq"): {"LGPL-3.0-or-later"},
+              ("py", "psycopg"): {"LGPL-3.0-only"},
+              ("py", "psycopg-binary"): {"LGPL-3.0-only"},
+              ("node", "caniuse-lite"): {"CC-BY-4.0"},
+          }
+          violations = []
+          locked = _load_locked_python_versions(Path("."))
+          py_data = json.loads(subprocess.check_output(
+              ["uvx", "pip-licenses", "--python", ".venv/bin/python", "--format=json"], text=True
+          ))
+          for item in py_data:
+              name = _normalize_pkg_name(str(item.get("Name", "")))
+              if not name or name in WORKSPACE_PY_PACKAGES or name not in locked:
+                  continue
+              lic = _normalize_license(name, str(item.get("License", "")))
+              if lic not in ALLOWED and lic not in EXCEPTIONS.get(("py", name), set()):
+                  violations.append(f"python:{name}={lic}")
+          node_data = json.loads(subprocess.check_output(
+              ["pnpm", "licenses", "list", "--json", "--long"], text=True
+          ))
+          for raw_lic, pkgs in node_data.items():
+              lic = _normalize_license("", str(raw_lic))
+              for pkg in pkgs:
+                  name = str(pkg.get("name", "")).strip()
+                  if lic not in ALLOWED and lic not in EXCEPTIONS.get(("node", name), set()):
+                      violations.append(f"node:{name}={lic}")
+          if violations:
+              print("Disallowed licenses found:", file=sys.stderr)
+              for v in sorted(set(violations)):
+                  print(f"  - {v}", file=sys.stderr)
+              sys.exit(1)
+          print(f"License allowlist OK ({len(locked)} locked Python packages checked).")
+          '
+
+  nightly-reliability-summary:
+    name: Nightly Reliability & Triage Summary
+    needs: [perf-benchmarks-pg18, mutation-tier1-gate, live-model-evals-l4b]
+    if: always() && !cancelled()
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: astral-sh/setup-uv@v5
+        with:
+          python-version: "3.12"
+
+      - name: Download Nightly Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: nightly-artifacts
+          merge-multiple: true
+
+      - name: Generate Nightly Reliability Summary
+        run: |
+          uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.0 \
+            python -m eng_guardrails.core.ci_reliability_summary nightly \
+            --input-dir nightly-artifacts \
+            --output nightly-artifacts/nightly-reliability-summary.json \
+            --github-step-summary "${GITHUB_STEP_SUMMARY:-}"
+
+      - name: Upload Nightly Reliability Summary
+        uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: nightly-reliability-summary-${{ github.sha }}
+          path: nightly-artifacts/nightly-reliability-summary.json
+          if-no-files-found: error
+          retention-days: 30

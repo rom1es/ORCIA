@@ -1,0 +1,271 @@
+# ORCIA engineering guardrails SSOT (tool-agnostic `.guardrails.toml`)
+stack = "python-ts"
+diff_cover_min = 80
+tier1_branch_min = 80.0
+max_story_files = 15
+unit_test_budget_s = 2.5
+max_mocks_per_test = 10
+max_agents_bytes = 4096
+max_always_on_bytes = 20480
+diff_excludes = [
+  "packages/api-client/src/generated/**",
+  "packages/api-client/openapi.json",
+  "pnpm-lock.yaml",
+  "uv.lock",
+  "docs/site-catalog/**",
+  "apps/web/dist/**",
+]
+
+planning_artifact_excludes = []
+
+barrel_hub_modules = [
+  "orcia_kernel",
+  "orcia_core",
+  "orcia_connectors",
+  "orcia_api",
+  "orcia_api.main",
+  "orcia_api._router_registry",
+  "orcia_api.routers",
+  "orcia_api.dependencies",
+  "orcia_api.dependencies._core_providers",
+  "orcia_api.dependencies._lazy_exports",
+  "orcia_core.bootstrap",
+  "orcia_core.bootstrap._lazy_exports",
+  "orcia_core.gates",
+  "orcia_core.orchestration",
+  "orcia_core.orchestration._lazy_exports",
+]
+
+tier1_enforced_domains = [
+  "auth_iam",
+  "destructive_isolation",
+  "core_worker_packs_rag",
+  "llm_safety",
+]
+
+tier1_wave1_hardened_modules = [
+  "orcia_api/routers/_auth_oidc_helpers.py",
+  "orcia_api/routers/_auth_pg_helpers.py",
+  "orcia_api/routers/_auth_policy_runtime.py",
+  "orcia_api/routers/_iam_accounts_pg_cleanup.py",
+  "orcia_api/routers/_auth_2fa_helpers.py",
+  "orcia_api/routers/auth.py",
+  "orcia_api/routers/_workflows_delete_routes.py",
+  "orcia_api/routers/_personal_workspace_sync.py",
+  "orcia_core/storage/entity_delete_tx.py",
+  "orcia_api/routers/_org_units_helpers.py",
+  "orcia_core/permissions/_broker_access_channel.py",
+  "orcia_core/permissions/hierarchical_rbac.py",
+  "orcia_core/bootstrap/_internal/sql_declarative_packs.py",
+  "orcia_core/workflows/_internal/sql_vsm_v2.py",
+  "orcia_core/packs/_internal/_sql_pack_composer_scope.py",
+  "orcia_worker/trigger_dispatcher_daemon.py",
+  "orcia_api/dependencies/finops_and_triggers.py",
+  "orcia_core/storage/claim_check.py",
+]
+
+[tier1_domain_specs]
+auth_iam = [
+  "orcia_api/routers/auth.py",
+  "orcia_api/routers/_auth_",
+  "orcia_api/routers/_iam_",
+  "orcia_api/routers/_finops_auth_guards.py",
+  "orcia_core/permissions/hierarchical_rbac.py",
+  "orcia_core/bootstrap/_internal/sql_auth_policy.py",
+  "orcia_core/bootstrap/_internal/sql_iam_",
+  "orcia_core/bootstrap/_internal/sql_org_iam_role_sync.py",
+  "orcia_core/permissions/broker.py",
+]
+destructive_isolation = [
+  "orcia_api/routers/_workflows_delete_routes.py",
+  "orcia_api/routers/_personal_workspace_sync.py",
+  "orcia_api/routers/_org_units_",
+  "orcia_core/storage/entity_delete_tx.py",
+  "orcia_core/permissions/_broker_access_channel.py",
+  "orcia_core/orchestration/assistant_folders_and_sharing.py",
+  "orcia_core/bootstrap/_internal/_sql_org_units_",
+  "orcia_core/bootstrap/_internal/sql_org_units_",
+]
+core_worker_packs_rag = [
+  "orcia_core/packs/_internal/_pack_closure_analyzer.py",
+  "orcia_core/packs/_internal/_pack_export_",
+  "orcia_core/rag/reindex.py",
+  "orcia_core/bootstrap/_internal/sql_declarative_packs.py",
+  "orcia_core/workflows/_internal/sql_vsm_v2.py",
+  "orcia_core/packs/_internal/_sql_pack_composer_scope.py",
+  "orcia_worker/trigger_dispatcher_daemon.py",
+  "orcia_worker/outbox_relay.py",
+  "orcia_worker/dbos_workflow_runner.py",
+  "orcia_api/dependencies/finops_and_triggers.py",
+  "orcia_core/storage/claim_check.py",
+]
+llm_safety = [
+  "orcia_api/routers/assistant_llm_",
+  "orcia_api/routers/_assistant_llm_",
+  "orcia_api/routers/_assistant_prompt_sanitization.py",
+  "orcia_api/routers/_assistant_context_assembly.py",
+  "orcia_core/orchestration/assistant_three_speed_steps.py",
+  "orcia_core/agents/governed_tool_router.py",
+  "orcia_core/agents/_assistant_tool_guards.py",
+  "orcia_core/agents/_assistant_tool_execution.py",
+  "orcia_core/agents/_assistant_tool_audit.py",
+  "orcia_core/agents/_assistant_tool_idempotency.py",
+  "orcia_core/agents/_assistant_tool_sanitization.py",
+]
+
+[workspace]
+python_pkg_roots = [
+  "packages/orcia-core",
+  "packages/orcia-connectors",
+  "apps/api",
+  "apps/worker",
+]
+python_src_roots = [
+  "packages/orcia-core/src",
+  "packages/orcia-connectors/src",
+  "apps/api/src",
+  "apps/worker/src",
+]
+ts_web_package = "@orcia/web"
+ts_web_root = "apps/web"
+ts_ui_roots = ["packages/ui", "apps/web"]
+e2e_dir = "apps/web/e2e"
+e2e_env_prefix = "ORCIA_E2E_"
+e2e_state_dir = ".orcia-run"
+site_check_prefixes = [
+  "docs/product/capabilities",
+  "docs/architecture/ARCHITECTURE-SPINE.md",
+  "apps/web/src/routes/",
+  "apps/web/src/router.tsx",
+  "apps/api/src/orcia_api/routers/",
+]
+
+[workspace.ts_packages]
+"packages/api-client" = "@orcia/api-client"
+"packages/ui" = "@orcia/ui"
+"apps/web" = "@orcia/web"
+
+[env]
+digest_prefix = "ORCIA_"
+
+[env.test_env]
+ORCIA_ENV = "test"
+
+[impact]
+lifespan_hub_modules = [
+  "orcia_api.dependencies.core_and_lifespan",
+  "orcia_api.dependencies._lifespan_infra",
+  "orcia_api.dependencies._lifespan_services",
+]
+always_run_audits = [
+  "tests/unit/test_integration_no_manual_app_state_audit.py",
+  "tests/unit/test_capabilities_registry.py",
+  "tests/unit/test_e2e_stack_config.py",
+  "tests/unit/test_e2e_sql_persistence_audit.py",
+  "tests/unit/test_assistant_and_rag_routes_require_rag_guard_audit.py",
+  "tests/unit/test_bimodal_sandbox_and_roles.py",
+]
+connector_protocol_tests = [
+  "tests/unit/connectors/test_connector_protocol_and_write_preview.py",
+]
+hub_wiring_smoke_tests = [
+  "tests/unit/tooling/test_shared_test_infra.py",
+  "tests/unit/test_openshift_scc_kustomize_and_ready.py",
+  "tests/unit/test_openapi_security.py",
+]
+lifespan_pg18_smoke_tests = [
+  "tests/integration/db/test_shared_topology_pg18.py",
+  "tests/integration/api/test_composition_root_postgres18.py",
+  "tests/integration/test_composition_root_zero_ram_silo_postgres18.py",
+  "tests/integration/test_http_vertical_day0_and_agents_postgres18.py",
+]
+
+[lint_tests]
+min_mocks = 3
+mock_ratio = 2.0
+min_tautological_mocks = 3
+story_test_roots = ["tests", "apps/web", "packages"]
+fast_suite_roots = ["tests/unit", "tests/security", "tests/evals"]
+exempt_factory_files = ["tests/unit/fakes/test_app_helpers.py"]
+forbidden_app_factories = ["create_app", "create_seeded_test_app"]
+lazy_app_modules = ["orcia_api.main", "orcia_api"]
+api_app_dir = "apps/api/src/orcia_api"
+api_src_root = "apps/api/src"
+api_module_prefix = "orcia_api."
+e2e_dir = "apps/web/e2e"
+prod_py_roots = [
+  "packages/orcia-core/src",
+  "packages/orcia-connectors/src",
+  "apps/api/src",
+  "apps/worker/src",
+]
+prod_ts_roots = ["packages/ui/src", "apps/web/src"]
+ts_test_roots = [
+  "packages/ui/src/__tests__",
+  "packages/api-client/src/__tests__",
+  "apps/web/src/__tests__",
+  "apps/web/e2e",
+]
+route_guard_tokens = [
+  "ScopeAccessGuard",
+  "RunAccessGuard",
+  "resolve_workspace_access",
+  "enforce_workspace",
+  "require_workspace",
+  "validate_workspace",
+  "resolve_finops_read_scope",
+  "_enforce_",
+  "access_mode",
+  "evaluator",
+  "require_scope",
+  "check_scope",
+  "has_permission",
+  "authorize",
+  "permission",
+  "assert_workspace",
+  "verify_workspace",
+  "assert_run",
+  "check_run",
+  "enforce_run",
+  "require_run",
+]
+
+[finops]
+wtu_per_story_target = 3790000.0
+deep_share_baseline_pct = 6.1
+deep_share_cap_pct = 7.0
+root_peak_target = 180000
+root_peak_hard_cap = 220000
+plan_peak_target = 60000
+plan_turns_target = 12
+coordinator_turns_cap = 45
+exec_turns_hard_cap = 65
+q08b_git_wtu_cap = 350000.0
+dup_read_rate_cap = 0.05
+verbose_output_threshold = 1500
+
+[[extra_static_checks]]
+name = "capabilities-index"
+command = ["{python}", "scripts/generate_capabilities_index.py", "--check"]
+required_path = "scripts/generate_capabilities_index.py"
+trigger_prefixes = ["docs/product/capabilities"]
+
+[[extra_pre_merge_checks]]
+name = "capabilities-index"
+command = ["{python}", "scripts/generate_capabilities_index.py", "--check"]
+required_path = "scripts/generate_capabilities_index.py"
+trigger_prefixes = ["docs/product/capabilities"]
+
+[[extra_pre_merge_checks]]
+name = "ds-drift"
+command = [
+  "{node}",
+  "scripts/check_ds_drift.mjs",
+  "--ds-dir",
+  "../ORCIA-DS",
+  "--strict-proposals",
+  "--check-promoted-proposals",
+  "--warn-sibling",
+  "--json",
+]
+required_path = "../ORCIA-DS"

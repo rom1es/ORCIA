@@ -1,0 +1,44 @@
+{
+  "name": "orcia-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "license": "Apache-2.0",
+  "packageManager": "pnpm@10.6.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "manage": ".venv/bin/python scripts/manage.py",
+    "start": ".venv/bin/python scripts/manage.py start",
+    "stop": ".venv/bin/python scripts/manage.py stop",
+    "restart": ".venv/bin/python scripts/manage.py restart",
+    "status": ".venv/bin/python scripts/manage.py status",
+    "dev": "pnpm --filter @orcia/web dev",
+    "dev:web": "pnpm --filter @orcia/web dev",
+    "dev:api": ".venv/bin/python scripts/run_api.py",
+    "db:up": "docker compose --env-file .env -f infra/docker/docker-compose.yml up -d --wait",
+    "db:migrate": ".venv/bin/alembic -c infra/migrations/alembic.ini upgrade head",
+    "db:seed:demo": ".venv/bin/python infra/scripts/maintenance/00_verify_db_invariants.py --apply && .venv/bin/python infra/scripts/maintenance/01_backfill_default_org_tree.py --apply --confirm-demo-seed && .venv/bin/python infra/scripts/maintenance/02_backfill_federated_catalog.py --apply --confirm-demo-seed && .venv/bin/python infra/scripts/maintenance/03_backfill_permission_broker.py --apply --confirm-demo-seed && .venv/bin/python infra/scripts/maintenance/04_backfill_system_bootstrap.py --apply",
+    "db:reset": ".venv/bin/python infra/scripts/maintenance/09_reset_db_first_boot.py --apply",
+    "db:auth:reset-local": ".venv/bin/python infra/scripts/maintenance/10_reset_auth_mode_local.py --apply",
+    "site:sync": ".venv/bin/python infra/scripts/sync_site_catalog.py",
+    "site:check": ".venv/bin/python infra/scripts/sync_site_catalog.py --check",
+    "ds:check": "node --test scripts/__tests__/check_ui_ds_invariants.test.mjs scripts/__tests__/check_ds_drift.test.mjs && node scripts/check_ui_ds_invariants.mjs && node scripts/export_aistudio_starter.mjs --ds-only --dry-run",
+    "ds:drift": "node scripts/check_ds_drift.mjs --ds-dir ../ORCIA-DS --strict-proposals --check-promoted-proposals --warn-sibling --json",
+    "build": "turbo run build",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "test": "turbo run test",
+    "e2e": "pnpm --filter @orcia/web test:e2e"
+  },
+  "devDependencies": {
+    "turbo": "^2.4.4",
+    "typescript": "^5.8.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "parse5": ">=8.1.1",
+      "ws": ">=8.23.0"
+    }
+  }
+}

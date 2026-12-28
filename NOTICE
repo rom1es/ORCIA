@@ -1,0 +1,89 @@
+ORCIA — Orchestration of Processes, Context, and Intelligent Agents
+Copyright 2026 ORCIA Contributors
+
+This product is licensed under the Apache License, Version 2.0
+(see the root `LICENSE` file for the full license text).
+
+================================================================================
+1. Apache-2.0 §4 Attribution & Third-Party Dependency Inventory
+================================================================================
+
+Full machine-generated inventories of installed Python and Node.js dependencies
+and their declared licenses are recorded in `THIRD_PARTY_LICENSES`.
+To regenerate or verify that inventory deterministically:
+
+    .venv/bin/python scripts/generate_third_party_licenses.py
+    .venv/bin/python scripts/generate_third_party_licenses.py --check
+
+Noticeable third-party attributions, license elections, weak-copyleft notices,
+and dynamically linked LGPL-3.0 components are summarized below.
+
+================================================================================
+2. Dual-License Elections (Apache-2.0 Elected)
+================================================================================
+
+Where upstream packages offer a dual license including Apache-2.0, ORCIA elects
+the Apache License, Version 2.0 option:
+
+- `cryptography` (`Apache-2.0 OR BSD-3-Clause`) — Apache-2.0 elected
+  Upstream: https://github.com/pyca/cryptography
+- `packaging` (`Apache-2.0 OR BSD-2-Clause`) — Apache-2.0 elected
+  Upstream: https://github.com/pypa/packaging
+- `structlog` (`MIT OR Apache-2.0`) — Apache-2.0 elected
+  Upstream: https://github.com/hynek/structlog
+
+================================================================================
+3. Weak-Copyleft File-Level Licenses (MPL-2.0, Unmodified)
+================================================================================
+
+The following dependencies include Mozilla Public License 2.0 (MPL-2.0) terms
+and are consumed unmodified as third-party packages (no ORCIA modifications to
+MPL-2.0-covered files):
+
+- `certifi` (`MPL-2.0`) — https://github.com/certifi/python-certifi
+- `pathspec` (`MPL-2.0`) — https://github.com/cpburnz/python-pathspec
+- `hypothesis` (`MPL-2.0`, dev/test only) — https://github.com/HypothesisWorks/hypothesis
+- `tqdm` (`MPL-2.0 AND MIT`, transitive indexing/eval) — https://github.com/tqdm/tqdm
+
+Source code for each MPL-2.0 package is available from its upstream repository
+listed above and in `THIRD_PARTY_LICENSES`.
+
+================================================================================
+4. Build-Time Creative Commons Attribution (CC-BY-4.0)
+================================================================================
+
+- `caniuse-lite` (`CC-BY-4.0`, build-time browser compatibility data via Node.js
+  tooling) — Data sourced from Can I Use (https://caniuse.com/), upstream
+  package https://github.com/browserslist/caniuse-lite.
+
+================================================================================
+5. Dynamically Linked LGPL-3.0 Components (Unmodified)
+================================================================================
+
+ORCIA imports and dynamically links the following unmodified third-party Python
+libraries under the GNU Lesser General Public License v3.0 (LGPL-3.0 /
+LGPL-3.0-or-later):
+
+- `dramatiq` (`LGPL-3.0-or-later`) — https://github.com/Bogdanp/dramatiq
+- `psycopg` (`LGPL-3.0-only`) — https://github.com/psycopg/psycopg
+- `psycopg-binary` (`LGPL-3.0-only`) — https://github.com/psycopg/psycopg
+
+Compliance notes for downstream redistributors:
+- ORCIA distributes no modified source or binary forks of these packages; they
+  are resolved directly from upstream PyPI via `uv.lock` (see `pyproject.toml`).
+- Users and downstream redistributors remain free to replace or upgrade these
+  libraries with compatible modified versions using standard Python packaging
+  tools (`uv` / `pip`).
+- For source code access, refer to the upstream repositories linked above.
+
+================================================================================
+6. Optional GPU/CUDA Extra (`orcia-worker[indexing-cuda]`)
+================================================================================
+
+Default ORCIA installations and `orcia-worker[indexing]` resolve CPU-only
+PyTorch wheels from `https://download.pytorch.org/whl/cpu` and include no
+proprietary NVIDIA CUDA runtime wheels.
+
+The opt-in extra `orcia-worker[indexing-cuda]` explicitly pulls NVIDIA CUDA
+runtime wheels from PyPI that are subject to NVIDIA's proprietary CUDA EULA.
+Enable that extra only if you accept the applicable NVIDIA license terms.

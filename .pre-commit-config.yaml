@@ -1,0 +1,49 @@
+repos:
+-   repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v4.5.0
+    hooks:
+    -   id: check-added-large-files
+        exclude: '^uv\.lock$'
+    -   id: check-yaml
+    -   id: end-of-file-fixer
+    -   id: trailing-whitespace
+    -   id: detect-private-key
+
+-   repo: https://github.com/Yelp/detect-secrets
+    rev: v1.5.0
+    hooks:
+    -   id: detect-secrets
+        args: ['--baseline', '.secrets.baseline']
+        exclude: '^pnpm-lock\.yaml$'
+
+-   repo: local
+    hooks:
+    -   id: ruff-check
+        name: Ruff Linter (uv)
+        entry: uv run --no-sync ruff check --force-exclude
+        language: system
+        types: [python]
+        stages: [pre-commit]
+
+    -   id: mypy-strict
+        name: Mypy Strict (uv)
+        entry: uv run --no-sync mypy --strict packages/orcia-core apps/api apps/worker
+        language: system
+        pass_filenames: false
+        stages: [pre-commit]
+
+    -   id: lint-spine
+        name: Architecture Spine Linter
+        entry: uv run --no-sync python scripts/lint_spine.py --workspace docs/architecture
+        language: system
+        pass_filenames: false
+        files: '^docs/architecture/'
+        stages: [pre-commit]
+
+    -   id: check-capabilities-index
+        name: Check Capabilities Compact Index
+        entry: uv run --no-sync python scripts/generate_capabilities_index.py --check
+        language: system
+        pass_filenames: false
+        files: '^docs/product/capabilities(\.yaml|-index\.md)$'
+        stages: [pre-commit]
