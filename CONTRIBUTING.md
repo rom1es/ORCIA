@@ -109,3 +109,5 @@ uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.1 eng-check budget 
 uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.1 python -m eng_guardrails.stacks.python.coverage_gate --repo-root . --xml coverage-combined.xml --mode enforce
 uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.1 eng-search --pattern "def main" --path apps
 ```
+
+For a visual walkthrough of how ORCIA, `eng-guardrails`, and optional BMAD workflows interact (including CI tiers, `.guardrails.toml`, and troubleshooting), see [docs/contributor-workflow-bmad-guardrails.md](docs/contributor-workflow-bmad-guardrails.md).
