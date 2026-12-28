@@ -33,7 +33,6 @@ playwright-report/
 .env
 .env.*
 !.env.example
-.secrets.baseline
 IA_REVIEW.md
 
 # Local tool cache
