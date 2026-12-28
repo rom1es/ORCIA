@@ -260,10 +260,10 @@ export function handleVitestPacksAndWizardsRoute(params: {
     const safeWs =
       workspaceId.replace(/[^A-Za-z0-9_.-]+/g, "-").replace(/^-+|-+$/g, "") || "workspace";
     const filename = `${packSlug}-${safeWs.slice(0, 64)}.zip`;
-    const zipBlob = new Blob(["PK\x05\x06" + "\x00".repeat(18)], {
-      type: "application/zip",
-    });
-    return new Response(zipBlob, {
+    // Use Uint8Array instead of jsdom Blob: Node 22 undici Response throws
+    // "object.stream is not a function" on jsdom Blob instances.
+    const zipBytes = new Uint8Array([0x50, 0x4b, 0x05, 0x06, ...new Array<number>(18).fill(0)]);
+    return new Response(zipBytes, {
       status: 200,
       headers: {
         "Content-Type": "application/zip",

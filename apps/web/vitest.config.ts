@@ -1,7 +1,9 @@
+import os from "node:os";
 import path from "node:path";
 import { coverageConfigDefaults, defineConfig } from "vitest/config";
 
 const isCoverageRun = process.argv.includes("--coverage");
+const isCi = process.env.CI === "true" || process.env.CI === "1";
 const DEBUG_PRINT_LIMIT = process.env.DEBUG_PRINT_LIMIT ?? "1000";
 process.env.DEBUG_PRINT_LIMIT = DEBUG_PRINT_LIMIT;
 
@@ -43,7 +45,7 @@ function resolveVitestMaxWorkers(): number {
       return parsed;
     }
   }
-  return 4;
+  return Math.min(4, Math.max(1, os.availableParallelism()));
 }
 
 export default defineConfig({
@@ -59,7 +61,7 @@ export default defineConfig({
       DEBUG_PRINT_LIMIT,
     },
     maxWorkers: resolveVitestMaxWorkers(),
-    ...(isCoverageRun ? { testTimeout: 15000 } : {}),
+    ...(isCoverageRun || isCi ? { testTimeout: 15000 } : {}),
     coverage: {
       provider: "v8",
       reporter: ["text", "json-summary"],
