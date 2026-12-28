@@ -38,4 +38,4 @@ ORCIA_USE_CASSETTE_LLM=true .venv/bin/pytest tests/unit tests/contract tests/con
 
 ## Optional Maintainer Tooling
 
-No guardrail tooling is required in `pyproject.toml` or `uv.lock`. Maintainers may optionally run pinned out-of-band checks via `uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.0 ...` (see `CONTRIBUTING.md`).
+No guardrail tooling is required in `pyproject.toml` or `uv.lock`. Maintainers may optionally run pinned out-of-band checks via `uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.1 ...` (see `CONTRIBUTING.md`).

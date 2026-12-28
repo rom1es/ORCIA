@@ -165,7 +165,7 @@ jobs:
 
       - name: Consolidate E2E JSON, PNG count & reliability summary
         run: |
-          uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.0 \
+          uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.1 \
             python -m eng_guardrails.core.ci_reliability_summary e2e \
             --input-dir e2e-consolidated \
             --merged-output e2e-consolidated/playwright-results-merged.json \

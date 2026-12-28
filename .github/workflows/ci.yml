@@ -230,7 +230,7 @@ jobs:
       - name: Tier-1 Branch Coverage Gate (main only)
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         run: |
-          uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.0 \
+          uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.1 \
             python -m eng_guardrails.stacks.python.coverage_gate \
             --repo-root . \
             --xml coverage-combined.xml \

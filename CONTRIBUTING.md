@@ -105,7 +105,7 @@ All participants are expected to follow our [Code of Conduct](CODE_OF_CONDUCT.md
 ORCIA has **no dependency** on `eng-guardrails` in `pyproject.toml`, `uv.lock`, or Tier A contributor workflows. Maintainers and contributors using optional AI-assisted guardrails, coverage gates, or test-budget checks can run the standalone CLI directly via a pinned `uvx` invocation:
 
 ```bash
-uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.0 eng-check budget --max-unit-test-s 2.5
-uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.0 python -m eng_guardrails.stacks.python.coverage_gate --repo-root . --xml coverage-combined.xml --mode enforce
-uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.0 eng-search --pattern "def main" --path apps
+uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.1 eng-check budget --max-unit-test-s 2.5
+uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.1 python -m eng_guardrails.stacks.python.coverage_gate --repo-root . --xml coverage-combined.xml --mode enforce
+uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.1 eng-search --pattern "def main" --path apps
 ```

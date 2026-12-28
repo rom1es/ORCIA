@@ -93,7 +93,7 @@ jobs:
         run: |
           PKG_SLUG="$(echo "${{ matrix.package }}" | tr '/_' '-')"
           echo "pkg_slug=${PKG_SLUG}" >> "$GITHUB_OUTPUT"
-          uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.0 \
+          uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.1 \
             python -m eng_guardrails.stacks.python.run_mutmut_gate \
             --package ${{ matrix.package }} \
             --min-score 75 \
@@ -167,7 +167,7 @@ jobs:
       - name: Enforce Test Runtime Budgets (scripts/test_budgets.json)
         env:
           ORCIA_USE_CASSETTE_LLM: "true"
-        run: uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.0 eng-check budget --max-unit-test-s 2.5
+        run: uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.1 eng-check budget --max-unit-test-s 2.5
 
   supply-chain-and-licenses:
     name: Nightly Supply-Chain & Apache-2.0 License Gates
@@ -304,7 +304,7 @@ jobs:
 
       - name: Generate Nightly Reliability Summary
         run: |
-          uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.0 \
+          uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.1 \
             python -m eng_guardrails.core.ci_reliability_summary nightly \
             --input-dir nightly-artifacts \
             --output nightly-artifacts/nightly-reliability-summary.json \
