@@ -311,6 +311,8 @@ test.describe("Sources d'espace multi-nature, graphe de code, glossaire, ontolog
       .getAttribute("value");
     expect(targetScopeOptVal).toBeTruthy();
     await levelSelect.selectOption(targetScopeOptVal!);
+    await page.getByTestId("ontology-tab-tripartite").click();
+    await expect(page.getByTestId("ontology-tripartite-tab-panel")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("tripartite-graph-section")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("tripartite-audit-form")).toBeVisible({ timeout: 10000 });
     await page
@@ -326,6 +328,9 @@ test.describe("Sources d'espace multi-nature, graphe de code, glossaire, ontolog
     });
 
     await reloadColdFromPg(page);
+    await expect(page.getByTestId("ontology-tab-tripartite")).toBeVisible({ timeout: 15000 });
+    await page.getByTestId("ontology-tab-tripartite").click();
+    await expect(page.getByTestId("ontology-tripartite-tab-panel")).toBeVisible({ timeout: 15000 });
     await expect(page.getByTestId("tripartite-graph-section")).toBeVisible({ timeout: 15000 });
     await expect(page.locator('[data-testid^="tripartite-edge-"]').first()).toBeVisible({
       timeout: 15000,

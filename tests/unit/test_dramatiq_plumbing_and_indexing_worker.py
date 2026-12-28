@@ -211,12 +211,13 @@ async def test_purge_confined_graph_dir_idempotent_and_deleted_ds_skips_db_updat
         assert not target.exists()
 
         target.mkdir(parents=True)
-        monkeypatch.setattr(
-            shutil,
-            "rmtree",
-            lambda *_a, **_kw: (_ for _ in ()).throw(FileNotFoundError("vanished")),
-        )
-        assert idx_mod.purge_confined_graph_dir(tmp_root, "ws-1", "ds-real") is False
+        with monkeypatch.context() as mp:
+            mp.setattr(
+                shutil,
+                "rmtree",
+                lambda *_a, **_kw: (_ for _ in ()).throw(FileNotFoundError("vanished")),
+            )
+            assert idx_mod.purge_confined_graph_dir(tmp_root, "ws-1", "ds-real") is False
 
     update_mock = AsyncMock()
     monkeypatch.setattr(

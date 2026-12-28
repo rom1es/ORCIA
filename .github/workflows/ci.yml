@@ -122,6 +122,7 @@ jobs:
             tests/unit tests/contract tests/conformance tests/evals tests/security \
             -n auto --dist loadfile --no-cov --durations=10 -m "not contract_fuzz and not perf and not eval_live" -q
           COVERAGE_FILE="$(pwd)/.coverage.unit" .venv/bin/coverage combine
+          test -s .coverage.unit
           .venv/bin/coverage xml --data-file=.coverage.unit -o coverage-unit.xml
           rm -rf .agent_check/cov_hook
 
@@ -132,6 +133,8 @@ jobs:
           path: |
             .coverage.unit
             coverage-unit.xml
+          include-hidden-files: true
+          if-no-files-found: error
           retention-days: 7
 
   python-integration-pg18:
@@ -177,6 +180,7 @@ jobs:
           .venv/bin/coverage run --parallel-mode --branch -m pytest \
             tests/integration -n 4 --dist loadfile --no-cov -m "not perf" -q
           COVERAGE_FILE="$(pwd)/.coverage.integration" .venv/bin/coverage combine
+          test -s .coverage.integration
           rm -rf .agent_check/cov_hook
 
       - name: Upload coverage integration
@@ -184,6 +188,8 @@ jobs:
         with:
           name: python-coverage-integration
           path: .coverage.integration
+          include-hidden-files: true
+          if-no-files-found: error
           retention-days: 7
 
   python-coverage-gate:

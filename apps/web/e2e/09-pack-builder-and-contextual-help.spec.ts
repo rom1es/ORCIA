@@ -35,11 +35,13 @@ test.describe("TEST-06 · 09 — Mes Processus (Objectif vs Jalons), Studio 5 bl
 
     const hub = page.getByTestId("processes-hub-v2-page");
     await expect(hub).toBeVisible({ timeout: 30000 });
+    const catalogPanel = page.getByTestId("processes-tab-panel-catalog");
+    await expect(catalogPanel).toBeVisible({ timeout: 30000 });
     await expect(
-      page.getByText("Génération & Validation d'Article d'Aide Contextuelle ORCIA").first(),
+      catalogPanel.getByText("Génération & Validation d'Article d'Aide Contextuelle ORCIA").first(),
     ).toBeVisible();
     await expect(
-      page.getByText("Qualification de demande, Rédaction PRD & Création Feature Jira").first(),
+      catalogPanel.getByText("Qualification de demande, Rédaction PRD & Création Feature Jira").first(),
     ).toBeVisible();
 
     await expect(
@@ -66,6 +68,10 @@ test.describe("TEST-06 · 09 — Mes Processus (Objectif vs Jalons), Studio 5 bl
     await page.getByTestId("open-studio-btn-wf-01-qualification-prd").click();
     await expect(page.getByTestId("workflow-five-blocks-studio-page")).toBeVisible({
       timeout: 30000,
+    });
+    await page.getByTestId("studio-view-mode-design").click();
+    await expect(page.getByTestId("workflow-orchestration-mode-selector")).toBeVisible({
+      timeout: 15000,
     });
     await expect(page.getByTestId("mode-option-milestone-driven")).toHaveAttribute(
       "aria-checked",
@@ -101,6 +107,10 @@ test.describe("TEST-06 · 09 — Mes Processus (Objectif vs Jalons), Studio 5 bl
 
     await expect(page.getByTestId("workflow-five-blocks-studio-page")).toBeVisible({
       timeout: 30000,
+    });
+    await page.getByTestId("studio-view-mode-design").click();
+    await expect(page.getByTestId("workflow-orchestration-mode-selector")).toBeVisible({
+      timeout: 15000,
     });
     await expect(page.getByTestId("mode-option-goal-driven")).toHaveAttribute(
       "aria-checked",

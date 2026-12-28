@@ -230,8 +230,10 @@ test.describe("Assistant conversationnel, citations déterministes, centre d'aid
     await expect(page.getByTestId("showcase-stat-reports")).toBeVisible();
     await expect(page.getByTestId("showcase-stat-capabilities")).toBeVisible();
 
+    await expect(page.getByTestId("showcase-changelog-reports-card")).toBeVisible();
     await page.getByTestId("showcase-changelog-search-input").fill("Story");
-    await expect(page.getByTestId("showcase-changelog-reports-list")).toBeVisible();
+    await expect(page.getByTestId("showcase-changelog-reports-list")).toBeAttached();
+    await expect(page.locator('[data-testid^="showcase-report-item-"]')).toHaveCount(0);
 
     await reloadClearingStorage(page);
     await expect(page.getByTestId("orcia-product-showcase-site-view")).toBeVisible({
