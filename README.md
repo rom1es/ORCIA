@@ -273,6 +273,7 @@ pnpm turbo run lint typecheck test
 # 4. Playwright E2E tests on an isolated ephemeral stack & capability registry consistency check
 pnpm e2e
 pnpm site:check
+pnpm ds:check
 ```
 
 ---
@@ -284,7 +285,7 @@ To learn more about how the platform works or to contribute:
 - **Delivered functional capabilities registry**: [`docs/product/capabilities.yaml`](docs/product/capabilities.yaml)
 - **Built-in help guides (FR / EN)**: [`docs/help/`](docs/help/)
 - **Architecture spine & ADRs**: [`docs/architecture/`](docs/architecture/)
-- **ORCIA-DS sync & drift guardrails**: [`docs/design-system/orcia-ds-sync-workflow.md`](docs/design-system/orcia-ds-sync-workflow.md)
+- **ORCIA & ORCIA-DS design system workflow** (architecture, bidirectional sync & drift guardrails): [`docs/design-system/orcia-ds-sync-workflow.md`](docs/design-system/orcia-ds-sync-workflow.md)
 - **Contributing guide & standard setup**: [`CONTRIBUTING.md`](CONTRIBUTING.md)
 - **Security policy & private disclosure**: [`SECURITY.md`](SECURITY.md)
 - **Code of Conduct**: [`CODE_OF_CONDUCT.md`](CODE_OF_CONDUCT.md)
