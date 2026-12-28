@@ -269,3 +269,63 @@ command = [
   "--json",
 ]
 required_path = "../ORCIA-DS"
+
+[architecture]
+lens_id = "arch-review"
+lens_name = "Architecture & Security Review (pro)"
+doc_path = "docs/architecture/ARCHITECTURE-SPINE.md"
+dag_rule = "orcia_kernel <- orcia_core <- orcia_connectors <- orcia_api/orcia_worker"
+security_invariants = [
+  "tenant/RBAC guards",
+  "SSRF/LLM safety",
+  "SQL/migration reversibility",
+  "Consolidate/Delete safety",
+]
+rule_prefix = "R-CORE-*"
+layer_docs = [
+  "AGENTS.md",
+  "docs/testing-strategy.md",
+  "docs/architecture/ARCHITECTURE-SPINE.md",
+]
+
+[closure]
+tlr_dir = "_bmad-output/tech-lead-reports"
+commit_tlr = false
+generated_commit_files = [
+  "apps/web/src/generated/orciaSiteManifest.ts",
+  "docs/site-catalog/index.html",
+  "docs/product/capabilities-index.md",
+]
+
+[[closure.post_tlr_steps]]
+name = "site:sync"
+command = ["{pnpm}", "site:sync"]
+required_path = "package.json"
+
+[[closure.post_tlr_steps]]
+name = "site:check"
+command = ["{pnpm}", "site:check"]
+required_path = "package.json"
+
+[[review.extra_lenses]]
+code = "ui-alignment"
+name = "UI Alignment Checklist (quick)"
+applies_to = "code"
+when = "Any UI, route, shell, or @orcia/ui diff during `quick` review."
+checklist = [
+  "New/changed routes are wired in `__root.tsx`, `ShellContainer.tsx`, `shellPresets.ts`, and `shellBreadcrumbBuilders.ts`.",
+  "Uses `OrciaIntegratedPageHeader` with no new legacy headers (`<OrciaPageHeader`) or cards (`.orcia-bento-card`).",
+  "Full-height scroll container chain uses `h-full min-h-0 flex-1` + `overflow-y-auto`.",
+  "Default view mode and layout match `../ORCIA-DS`.",
+  "Legacy shell tests are updated to reflect the new contract, not bypassed.",
+  "Backend/UI split respects `<= 15` files per story and `<= 400` lines per file.",
+]
+
+[[ide.project_skills]]
+name = "ds-bridge"
+description = "ORCIA <-> ORCIA-DS design system synchronization and drift verification workflow."
+doc_path = "docs/design-system/orcia-ds-sync-workflow.md"
+commands = [
+  "pnpm ds:check",
+  "pnpm ds:drift",
+]

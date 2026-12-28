@@ -43,3 +43,9 @@ IA_REVIEW.md
 .DS_Store
 *.swp
 .vscode/
+
+# Local materialized IDE skills & optional BMAD workspace
+.agents/
+_bmad/
+_bmad-output/
+skills-lock.json

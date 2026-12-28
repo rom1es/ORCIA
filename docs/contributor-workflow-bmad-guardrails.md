@@ -164,6 +164,10 @@ Summary of every section in ORCIA's [`.guardrails.toml`](../.guardrails.toml):
 | **`[lint_tests]`** | Anti-padding and mock-ratio ratchet settings (`min_mocks = 3`, `mock_ratio = 2.0`, `min_tautological_mocks = 3`), forbidden app factories in fast suites (`create_app`, `create_seeded_test_app`), source/test roots, and `route_guard_tokens`. |
 | **`[finops]`** | Optional AI-session token/turn telemetry targets and hard caps (`wtu_per_story_target`, `deep_share_cap_pct`, `root_peak_hard_cap`, `dup_read_rate_cap`, etc.). |
 | **`[[extra_static_checks]]` & `[[extra_pre_merge_checks]]`** | Repo-specific hooks: `capabilities-index` (`scripts/generate_capabilities_index.py --check`, triggered on `docs/product/capabilities`) and optional `ds-drift` (`scripts/check_ds_drift.mjs`, skipped automatically when sibling `../ORCIA-DS` is absent). |
+| **`[architecture]`** | Architecture & security review lens parameters (`lens_id`, `doc_path`, `dag_rule`, `security_invariants`, `rule_prefix`, `layer_docs`). |
+| **`[closure]` & `[[closure.post_tlr_steps]]`** | Declarative closure settings (`tlr_dir`, `commit_tlr`, `generated_commit_files`) and post-report hooks (`site:sync` / `site:check` via `{pnpm}`). |
+| **`[[review.extra_lenses]]`** | Project-specific review lenses appended to rendered overrides (`ui-alignment` 6-item checklist). |
+| **`[[ide.project_skills]]`** | Declarative project skill stubs (`ds-bridge` pointing to `docs/design-system/orcia-ds-sync-workflow.md` + `pnpm ds:check` / `pnpm ds:drift`). |
 
 ### 3.2 Key `uvx` Commands (Pinned to `@v0.1.1`)
 
@@ -211,6 +215,21 @@ uvx --from git+https://github.com/rom1es/eng-guardrails@v0.1.1 \
 ```
 
 If you use the optional BMAD adapter (`bmad-module/` in `eng-guardrails`), you can inspect its dispatched subcommands with `python3 bmad-module/scripts/eng_guardrails_cli.py --list` inside the `eng-guardrails` repository (`preflight`, `scout`, `gate`, `lint-tests`, `lint-rules`, `lint-governance`, `lint-spine`, `budget`, `stage-diff`, `token-report`, `generate-tlr`).
+
+### 3.3 Optional Local IDE & BMAD Setup (2-Step Materialization)
+
+ORCIA keeps `.agents/`, `_bmad/`, `_bmad-output/`, and `skills-lock.json` gitignored so the repository stays 100% IDE- and BMAD-agnostic in Git. AI-assisted contributors can opt in locally with two steps:
+
+1. **Install `eng-guardrails` and run `eng-sync`:**
+   ```bash
+   uv tool install git+https://github.com/rom1es/eng-guardrails@v0.2.0
+   eng-sync --root . --ide antigravity --bmad
+   eng-sync --root . --ide antigravity --bmad --check
+   ```
+   `eng-sync` reads `.guardrails.toml`, materializes skills into `.agents/skills/` (or `.claude/skills/` / `.cursor/skills/` via `--ide`), and renders BMAD overrides into `_bmad/custom/`. It fails closed via `git check-ignore -q` if any target directory is not gitignored, and supports `--clean` to remove only manifest-owned files.
+
+2. **Optional fresh upstream BMAD v7.x install:**
+   Install upstream BMAD locally (untracked under `_bmad/`). It automatically picks up the rendered `_bmad/custom/*.toml` overrides without tracking `_bmad/` in Git.
 
 ---
 
